@@ -21,8 +21,9 @@ import { findChrome } from "./findChrome";
  * "Under the organization's policy"), with a real policy file in
  * /etc/opt/chrome/policies/managed: a forced extension starts before the
  * first page, URLBlocklist refuses a page, DownloadRestrictions saves
- * nothing, and RemoteDebuggingAllowed false refuses the open before Chrome
- * starts. Writing that folder needs root and changes the computer for
+ * nothing, RemoteDebuggingAllowed false refuses the open before Chrome
+ * starts, a policy on sign-ins (outside issue #2235) leaves the pages opening
+ * or refuses the open, and one that sets the proxy refuses it. Writing that folder needs root and changes the computer for
  * every Chrome on it, so the file acts only on a throwaway GitHub-hosted
  * Linux runner that asks for it (installed-browser-policy.yml), never a
  * self-hosted one, and is skipped everywhere else.
@@ -203,6 +204,7 @@ async function opening(downloads?: string): Promise<{
       port: guard.port,
       username: guard.username,
       password: guard.password,
+      checkSignIn: guard.checkSignIn,
     },
     allow: () => true,
     onRefused: ignore,
@@ -312,5 +314,33 @@ describe.skipIf(!chrome)("Google Chrome's own managed policy in the crew's brows
       extension: missing,
     });
     await vi.waitFor(() => expect(existsSync(profileDir)).toBe(false), { timeout: 10_000 });
+  });
+
+  it.each([
+    ["Basic over plain http is off", { BasicAuthOverHttpEnabled: false }],
+    ["the schemes leave Basic out", { AuthSchemes: "digest,ntlm,negotiate" }],
+  ])("opens a page when %s", async (_name, policy) => {
+    writeChromePolicy(policy);
+    const { open, guard } = await opening();
+    const { made } = freshEngine();
+    const page = await openAsCore(made, open, guard);
+    expect(await page.load(local("/"))).toMatchObject({ ok: true });
+    page.close();
+  });
+
+  it("refuses the open when the schemes leave no sign-in the guard offers", async () => {
+    writeChromePolicy({ AuthSchemes: "ntlm,negotiate" });
+    const { open, guard } = await opening();
+    const { made } = freshEngine();
+    await expect(openAsCore(made, open, guard)).rejects.toMatchObject({ reason: "sign-in-off" });
+  });
+
+  it("refuses the open when the policy sends Chrome through another proxy", async () => {
+    writeChromePolicy({
+      ProxySettings: { ProxyMode: "fixed_servers", ProxyServer: `127.0.0.1:${site.port}` },
+    });
+    const { open, guard } = await opening();
+    const { made } = freshEngine();
+    await expect(openAsCore(made, open, guard)).rejects.toMatchObject({ reason: "guard-bypassed" });
   });
 });

@@ -109,7 +109,7 @@ html[data-phone] body {
   inset-inline-end: 9px;
   width: 6px;
   height: 6px;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--accent);
 }
 .phone-reach {
@@ -157,7 +157,6 @@ html[data-phone] body {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fg-3);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -282,7 +281,7 @@ html[data-phone] body {
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
 }
 
 /* The foot: the pager and the message box in one row, the notices under it */
@@ -369,8 +368,9 @@ html[data-phone] body {
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .phone-new > span {
@@ -378,7 +378,6 @@ html[data-phone] body {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-s);
   background: var(--accent-dim);
-  text-transform: uppercase;
 }
 [dir="rtl"] .phone-back-mark {
   transform: none;
@@ -391,7 +390,7 @@ html[data-phone] body {
 .phone-label {
   margin: var(--space-4) 0 var(--space-2);
   color: var(--fg-3);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .phone-label:first-child {
@@ -489,7 +488,7 @@ button.phone-row:active {
   width: 5px;
   height: 5px;
   margin-top: 0.6em;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--fg-3);
 }
 .phone-activity-row > i[data-kind="info"] {

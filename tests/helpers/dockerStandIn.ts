@@ -71,7 +71,7 @@ export async function withDockerStandIn(
       await containerHost({
         runtime: "docker",
         stateDir: join(dataDir, ENVIRONMENTS_DIR),
-        execScript: "/unused",
+        scriptsDir: "/unused",
         owner: containerOwner(dataDir),
       }).create(id, {
         base: { image: "debian:12" },

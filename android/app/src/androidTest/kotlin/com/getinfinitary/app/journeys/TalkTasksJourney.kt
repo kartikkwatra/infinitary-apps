@@ -1,5 +1,6 @@
 package com.getinfinitary.app.journeys
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -44,6 +45,7 @@ class TalkTasksJourney : TalkJourney() {
         picture("tasks-backlog")
         val seeded = rowMoves()
         failedStartRecord(seeded)
+        startAnyway()
         pinRow("phone-work")
         movesThroughABusyMoment("phone-work")
         pinDoneRow(seeded.getString("done"))
@@ -129,6 +131,56 @@ class TalkTasksJourney : TalkJourney() {
         // The iPhone's next step presses the harbour row at once: its Backlog is still open when the record closes.
         fact("Back from the record, Backlog is still open") { requireVisible(By.res("task-phone-work"), "the harbour row under Backlog after the record closed") }
         if (!exists(By.res("task-phone-work"))) tap(By.res("group-backlog"))
+    }
+
+    /**
+     * INF-18586: a queued task that waits for room offers Start now from its long press and from its record; each asks
+     * once, naming the computer and what it is short of, Cancel sends nothing, and the confirm sends the Mac's
+     * `start-anyway`. The home refuses each start, so the row still waits for the next step.
+     */
+    private fun startAnyway() {
+        val seeded = home("room-wait-fixture")
+        val id = seeded.getString("id")
+        val question = seeded.getString("ask")
+        val refuse = """{"channel":"inf:task:run","words":"$REFUSAL"}"""
+        fun sent() = writes(home("talk-state", method = "GET")).count { stringArgs(it) == listOf(id, "start-anyway") }
+        requireVisible(By.res("task-$id"), "the row that waits for room")
+        openMoves(id)
+        fact("Start now runs on a task that waits for room") { requireThat(moveEnabled("Start now"), "Start now is dim") }
+        picture("task-moves-start-anyway")
+        tap(move("Start now"))
+        val ask = requireVisible(By.res("row-ask"), "Start now's ask")
+        fact("The ask names the computer and what it is short of") { requireThat(wordsIn(ask) == question, "Start now asked \"${wordsIn(ask)}\"") }
+        picture("task-start-anyway-ask")
+        home("refuse-next-change", body = refuse)
+        tap(By.res("row-ask-confirm"))
+        requireVisible(By.res("change-notice"), "the refusal's notice after Start now")
+        fact("The row's Start now is the Mac's start-anyway") { requireThat(sent() == 1, "The Mac heard ${sent()} starts") }
+        requireThat(waitForGone(By.res("change-notice"), 15_000), "The refusal's notice never left")
+        tap(By.res("task-$id"))
+        val pressed = requireVisible(By.res("start-anyway"), "the record's Start now").visibleBounds
+        tap(By.res("start-anyway"))
+        val asked = requireVisible(By.res("start-anyway-question"), "the record's question")
+        fact("Cancel takes the pressed spot, so a second tap there never starts the task") {
+            val cancel = requireVisible(By.res("start-anyway-cancel"), "Cancel").visibleBounds
+            val confirm = requireVisible(By.res("start-anyway-confirm"), "the confirm").visibleBounds
+            requireThat(Rect.intersects(cancel, pressed), "Cancel at $cancel is off the pressed $pressed")
+            requireThat(!Rect.intersects(confirm, pressed), "The confirm at $confirm is on the pressed $pressed")
+        }
+        fact("The record asks in the same words") { requireThat(wordsIn(asked) == question, "The record asked \"${wordsIn(asked)}\"") }
+        picture("task-record-start-anyway")
+        tap(By.res("start-anyway-cancel"))
+        requireThat(waitForGone(By.res("start-anyway-question")), "The question stayed after Cancel")
+        fact("Cancel sends nothing") { requireThat(sent() == 1, "The Mac heard ${sent()} starts") }
+        tap(By.res("start-anyway"))
+        requireVisible(By.res("start-anyway-question"), "the record's question again")
+        home("refuse-next-change", body = refuse)
+        tap(By.res("start-anyway-confirm"))
+        requireVisible(By.text(REFUSAL), "the refusal's words on the record")
+        fact("The record's Start now is the Mac's start-anyway") { requireThat(sent() == 2, "The Mac heard ${sent()} starts") }
+        tap(By.res("record-back"))
+        home("room-wait-gone")
+        requireThat(waitForGone(By.res("group-queued"), 10_000), "The queued group stayed after its one task went")
     }
 
     /** Pin lists a row once, under Pinned above every group, and Unpin lists it under its state again. */
@@ -444,12 +496,6 @@ class TalkTasksJourney : TalkJourney() {
         requireVisible(By.res("card-title"), "Home's card")
         focusMessageBox()
         requireVisible(By.res("last-turn-you"), "Home's last turn")
-    }
-
-    /** The record's Timeline tab makes the tab strip wider than a 320 dp screen, so it scrolls toward a tab before the tap. */
-    private fun recordTab(tag: String, toward: Direction) {
-        runCatching { requireVisible(By.res("record-tabs"), "the record's tabs").scroll(toward, 1f) }
-        tap(By.res(tag))
     }
 
     companion object {

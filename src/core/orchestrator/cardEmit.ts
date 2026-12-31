@@ -1,22 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { mergeEffectOf, settleEffectOf } from "@shared/cardActionEffects";
 import { cardAnswerLines } from "@shared/cardAnswerLines";
 import { withAppDecline } from "@shared/cardDecline";
 import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
+import { MERGE_HELD_MARK } from "@shared/cardStanding";
 import {
   CARD_REPLY_MAX_CHARS,
   type Card,
   type CardMutation,
   type CardWidth,
   FIRSTMATE_CARD_META,
-  MERGE_HELD_MARK,
-  mergeEffectOf,
   onStage,
   type PastCard,
-  settleEffectOf,
 } from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
 import { mergeActionsOf, withoutHeldMark } from "@shared/mergeHeld";
-import { PANEL_READ_NAMES } from "@shared/personal/manifest";
+import { PANEL_READ_NAMES } from "@shared/personal/panelReadNames";
 import { isPublishedView } from "@shared/sql";
 import { appTool, seatTool } from "../axi/appToolWords";
 import { parseStableCardId, resolveFirstmateCardId } from "../pi/cardTool";
@@ -520,6 +519,7 @@ export class CardEmits {
         });
       });
       if (staged) this.stack.stage.hold(updated, { shown: staged });
+      else if (onStage(updated)) this.stack.carried.revised(updated);
       this.stack.cards.set(resolved, updated);
       // A crewmate's revision of a card the captain put aside brings it back
       // when that crewmate's turn ends, never mid-turn (INF-926).
@@ -587,8 +587,13 @@ export class CardEmits {
       context.author === "crewmate" ? { ...built, awaiting: "close-out" } : built,
     );
     const card = stamped.card;
+    // Read before the write below, which ends an ended card of this id and its draft.
+    const found = this.stack.carried.find(card);
     this.host.cardStore.transaction(() => {
       this.stack.evidence.write(stamped, { basis: "emitted", source: "tool", cause: "emit" });
+      // The first mate's card is up at once; a crewmate's takes its picks as it arrives (`CardRelease`).
+      if (context.author === "firstmate") this.stack.carried.give(card, found);
+      else this.stack.carried.open(card, found);
     });
     this.stack.cards.set(id, card);
     this.stack.placed(card);
@@ -788,9 +793,9 @@ export function buildEmittedCard(
         ...(danger ? { danger: true } : {}),
         ...(action.declines ? { declines: true as const } : {}),
         ...(action.care ? { care: action.care } : {}),
-        ...(action.confirmDiscard ? { confirmDiscard: true as const } : {}),
         ...(action.critique ? { critique: true as const } : {}),
         ...(action.advise ? { advise: true as const } : {}),
+        ...(action.builds ? { builds: true as const } : {}),
         ...(action.until ? { until: action.until } : {}),
       };
     });

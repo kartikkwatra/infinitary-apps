@@ -18,7 +18,7 @@ it.each([
   ["zh-Hant", "："],
 ] as const)("names what the organization allows with %s's own colon", (tag, colon) => {
   inLanguage(tag, () => {
-    const named = `${m.settingsPolicyHeading()} · ${m.settingsPolicyRemote()}`;
+    const named = `${m.settingsPolicyHeading()}\u2003${m.settingsPolicyRemote()}`;
     expect(remoteAllowsLine([])).toBe(`${named}${colon}${m.settingsPolicyRemoteOff()}`);
     expect(remoteAllowsLine(["phones", "work-computers"])).toBe(
       `${named}${colon}${remoteAllowsWords(["phones", "work-computers"])}`,

@@ -340,18 +340,18 @@ describe("compact task record frame", () => {
     const [opening, plain] = frame.node("timeline").children as [Node, Node];
     const age = plain.children[0] as Node;
     expect(age.getAttribute("tabindex")).toBe("0");
-    expect(age.getAttribute("aria-label")).toBe(`2m · ${exact(progressAt)}`);
+    expect(age.getAttribute("aria-label")).toBe(`2m, ${exact(progressAt)}`);
     expect(age.getAttribute("title")).toBeNull();
     // The line that opens is the control: its age is no stop of its own,
     // and its name carries the exact time into the line's.
     const inside = (opening.children[0] as Node).children[0] as Node;
     expect(inside.getAttribute("tabindex")).toBeNull();
-    expect(inside.getAttribute("aria-label")).toBe(`28m · ${exact(reportAt)}`);
+    expect(inside.getAttribute("aria-label")).toBe(`28m, ${exact(reportAt)}`);
     expect(inside.getAttribute("title")).toBeNull();
     // The minute's repaint keeps the name in step with the words.
     vi.setSystemTime(now + 60_000);
     frame.tick();
-    expect(age.getAttribute("aria-label")).toBe(`3m · ${exact(progressAt)}`);
+    expect(age.getAttribute("aria-label")).toBe(`3m, ${exact(progressAt)}`);
   });
 
   it("opens a line to the events folded under it, the ones before the line ahead of its whole text", () => {
@@ -651,7 +651,7 @@ describe("compact task record frame", () => {
     );
     expect(frame.node("timeline").children).toHaveLength(8);
     expect(frame.node("history").children).toHaveLength(4);
-    expect(frame.node("earlier-label").text()).toBe("Show earlier · 4");
+    expect(frame.node("earlier-label").text()).toBe("Show earlier\u20034");
     expect(frame.node("timeline").text()).toContain("1h Progress 11");
   });
 
@@ -687,8 +687,8 @@ describe("compact task record frame", () => {
     const lines = frame.node("cards").children as Node[];
     expect(lines.map((line) => line.flat())).toEqual([
       "NoteFolded noteOn the stage",
-      "DecisionMerge the fixClosed without choosing · 2h",
-      "DecisionHow to build itYou chose Approve and build · 4d",
+      "DecisionMerge the fixClosed without choosing\u20032h",
+      "DecisionHow to build itYou chose Approve and build\u20034d",
     ]);
     // Each line says whether its card is still on the stage, for a reader that does not read words.
     expect(lines.map((line) => line.attrs["data-record-card-state"])).toEqual([
@@ -746,8 +746,8 @@ describe("compact task record frame", () => {
     const lines = frame.node("knowledge").children as Node[];
     // The words of the revision it used, never the current one's in their place.
     expect(lines.map((line) => line.flat())).toEqual([
-      "Closing a task keeps its evidence.Finding · used revision 1 · current revision 2Kept the evidence when the task closed.",
-      "Retry policyConcept · used revision 3, the current one",
+      "Closing a task keeps its evidence.Finding\u2003used revision 1, current revision 2Kept the evidence when the task closed.",
+      "Retry policyConcept\u2003used revision 3, the current one",
     ]);
     const [used, current] = lines.map((line) => line.children[0] as Node);
     used?.click();
@@ -814,13 +814,13 @@ describe("compact task record frame", () => {
     ).toEqual([
       ["crewmate", "Crewmate", "crewmate 21 on GPT-6 Sol"],
       ["branch", "Branch", "fm/task-ab12"],
-      ["delivery", "Delivery", "As a pull request · rigor: Default"],
+      ["delivery", "Delivery", "As a pull request\u2003rigor: Default"],
     ]);
-    expect(frame.node("more-preview").text()).toBe("branch · delivery");
+    expect(frame.node("more-preview").text()).toBe("branch\u2003delivery");
     const facts = frame.node("facts").text();
     expect(facts).toContain("Crewmate crewmate 21 on GPT-6 Sol");
     expect(facts).toContain("Branch fm/task-ab12");
-    expect(facts).toContain("Delivery As a pull request · rigor: Default");
+    expect(facts).toContain("Delivery As a pull request\u2003rigor: Default");
     expect(facts).not.toContain("openai/gpt-6-sol");
     frame.push(task({ rigor: "quick" }));
     expect(frame.section("details").hidden).toBe(false);
@@ -833,9 +833,9 @@ describe("compact task record frame", () => {
   });
 
   it.each([
-    ["direct-pr", "quick", "As a pull request · rigor: Quick"],
-    ["local-only", "standard", "Merged locally, no pull request · rigor: Default"],
-    ["in-place", "reviewed", "Built in place · rigor: Careful"],
+    ["direct-pr", "quick", "As a pull request\u2003rigor: Quick"],
+    ["local-only", "standard", "Merged locally, no pull request\u2003rigor: Default"],
+    ["in-place", "reviewed", "Built in place\u2003rigor: Careful"],
   ] as const)(
     "reads %s delivery and %s care through the same fact identity",
     (mode, rigor, words) => {

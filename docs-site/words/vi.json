@@ -25,5 +25,10 @@
   "keyboard.scope.window": "Ở bất cứ đâu trong cửa sổ",
   "keyboard.scope.message-field": "Trong tin nhắn chính và ô trả lời của thẻ",
   "keyboard.scope.main-message": "Trong tin nhắn chính",
-  "share.imageAlt": "“Studio AI của riêng bạn” bên cạnh thuyền phó của Infinitary, một khối lập phương phát sáng có hai mắt"
+  "share.imageAlt": "“Studio AI của riêng bạn” bên cạnh thuyền phó của Infinitary, một khối lập phương phát sáng có hai mắt",
+  "notInStable.line": "Chưa có trong bản ổn định nào: {change}. Xem {link}.",
+  "notInStable.several": "Chưa có trong bản ổn định nào (xem {link}):",
+  "notInStable.alpha": "{change} (có trong bản alpha từ {version})",
+  "notInStable.unreleased": "{change} (chưa có trong bản phát hành nào khi trang này được đăng)",
+  "notInStable.link": "Ổn định hay alpha"
 }

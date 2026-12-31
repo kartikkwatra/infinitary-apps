@@ -15,6 +15,7 @@ import {
   tick,
 } from "../../../tests/helpers/firstmateHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { inSeatCommands } from "../axi/appToolWords";
 import { DELIVERY_CHANGES, DELIVERY_COMPACT, DELIVERY_COMPLETE } from "./contextDelivery";
 import { CUT_RECOVERY } from "./contextRecovery";
 
@@ -79,7 +80,10 @@ describe("a late first mate turn", () => {
     t.quietFor(60 * MINUTE);
     await t.agent.converse("an hour on");
     expect(t.cut).toHaveBeenCalledTimes(1);
-    expect(t.said()).toMatchObject({ delivery: DELIVERY_COMPACT, recovery: CUT_RECOVERY });
+    expect(t.said()).toMatchObject({
+      delivery: inSeatCommands(DELIVERY_COMPACT),
+      recovery: inSeatCommands(CUT_RECOVERY),
+    });
     expect(t.session.prompts).toHaveLength(3);
   });
 
@@ -137,7 +141,7 @@ describe("a late first mate turn", () => {
     await tick();
     expect(resumeOf(t.specs[1])).toEqual({ backend: "claude", sessionId: "claude-session" });
     const again = decodeContext(t.sessions[1]?.prompts[0] as string);
-    expect(again.delivery).toBe(DELIVERY_COMPLETE);
+    expect(again.delivery).toBe(inSeatCommands(DELIVERY_COMPLETE));
     expect(again).not.toHaveProperty("recovery");
   });
 
@@ -163,7 +167,7 @@ describe("a late first mate turn", () => {
     t.session.emit({ type: "late_cut", outcome: "refused", inputLost: true });
     await answered(t.session);
     await t.agent.converse("once more");
-    expect(t.said().delivery).toBe(DELIVERY_COMPLETE);
+    expect(t.said().delivery).toBe(inSeatCommands(DELIVERY_COMPLETE));
     expect(t.said()).not.toHaveProperty("recovery");
   });
 

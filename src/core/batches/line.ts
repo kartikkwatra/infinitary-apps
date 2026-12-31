@@ -16,6 +16,7 @@ import {
   type OpenBatch,
   repairTrialOf,
 } from "@shared/batches";
+import { namedCheck, redChecks } from "@shared/checkNames";
 import { BATCH_WAITING_WORDS } from "../forge";
 import {
   carriedBy,
@@ -70,7 +71,7 @@ import {
 } from "./repairSet";
 
 export { toldPractice } from "./crewTells";
-export { hold, promoted, release, repaired } from "./heldBatch";
+export { hold, promoted, release, repaired, sameHeldChecks } from "./heldBatch";
 export {
   approvalRefused,
   awaitedJoins,
@@ -147,7 +148,10 @@ export type Standing =
    * early run with the batch failed at this version (`repairSet.fixes[].trial`): its own
    * crewmate repairs it in a new version.
    */
-  | { state: "failed"; checks: string[]; number?: number; url?: string | null }
+  | ({ state: "failed"; number?: number; url?: string | null } & Pick<
+      BatchHold,
+      "checks" | "notRun" | "firstFailed" | "notStarted"
+    >)
   /**
    * Left out; `ahead` names the task of the unmerged change ahead it clashes
    * with; `rebuild`, the version its crewmate was told to rebuild it on
@@ -279,7 +283,7 @@ export function standing(
   if (member && record.open) {
     const hold = record.open.hold;
     return hold?.reason === "checks" && record.open.members.length === 1
-      ? { state: "failed", checks: hold.checks, ...request }
+      ? { state: "failed", ...failedThere(hold.checks, hold), ...request }
       : hold
         ? {
             state: "waiting",
@@ -298,7 +302,7 @@ export function standing(
   if (trial?.failed && trial.task === taskId && trial.version === head)
     return {
       state: "failed",
-      checks: trial.failed,
+      ...failedThere(trial.failed, trial),
       ...request,
     };
   if (record.line.some((entry) => entry.taskId === taskId && entry.head === head)) {
@@ -343,6 +347,19 @@ export function sentBackOf(record: BatchRecord, taskId: string): BatchSendBack[]
   return (record.sentBack ?? []).filter((entry) => entry.taskId === taskId);
 }
 
+/** The checks a failed place names, with what its hold or early run knows of how they ended. */
+function failedThere(
+  checks: string[],
+  { notRun, firstFailed, notStarted }: Pick<BatchHold, "notRun" | "firstFailed" | "notStarted">,
+): Pick<BatchHold, "checks" | "notRun" | "firstFailed" | "notStarted"> {
+  return {
+    checks,
+    ...(notRun ? { notRun } : {}),
+    ...(firstFailed !== undefined ? { firstFailed } : {}),
+    ...(notStarted ? { notStarted } : {}),
+  };
+}
+
 /**
  * The record after the open batch, held at `hold`, sent `taskId` back with
  * its reason: the send-back is kept with the batch's pull request, its
@@ -358,6 +375,7 @@ export function sendBack(
 ): { record: BatchRecord; sent: BatchSendBack } {
   const open = record.open;
   const notRun = open?.hold?.notRun;
+  const skipped = open?.hold?.skipped;
   const sent: BatchSendBack = {
     taskId,
     head: member.head,
@@ -368,6 +386,7 @@ export function sendBack(
     ...(open?.url !== undefined ? { url: open.url } : {}),
     failed: (open?.hold?.checks ?? []).filter((name) => !notRun?.includes(name)),
     ...(notRun ? { notRun } : {}),
+    ...(skipped ? { skipped } : {}),
   };
   const without = withdraw(record, taskId);
   const rs = without.repairSet;
@@ -398,7 +417,14 @@ export function batchStatus(place: Standing): BatchStatus {
     case "merged":
       return { kind: "passed", words: BATCH_STATUS_WORDS.merged, ...link(place.receipt.url) };
     case "failed":
-      return { kind: "failed", words: BATCH_STATUS_WORDS.failed(place.checks), ...link(place.url) };
+      return {
+        kind: "failed",
+        words: BATCH_STATUS_WORDS.failed(place.checks),
+        ...(place.checks.length
+          ? { checks: namedCheck(redChecks(place.checks, place.notRun, place.firstFailed)) }
+          : {}),
+        ...link(place.url),
+      };
     case "sent-back":
       return {
         kind: "failed",
@@ -986,7 +1012,8 @@ export function combined(
     ...result.leftOut.map((entry) => entry.change.taskId),
   ]);
   const cleanMembers: BatchMember[] = result.members.map(({ fix: _fix, ...member }) => member);
-  const { open: previous, pushing: _pushing, ...rest } = record;
+  // What was asked to go up ends with the push that carried it (`BatchRecord.goesUp`).
+  const { open: previous, pushing: _pushing, goesUp: _goesUp, ...rest } = record;
   const open: OpenBatch | undefined = cleanMembers.length
     ? {
         branch: batch.branch,

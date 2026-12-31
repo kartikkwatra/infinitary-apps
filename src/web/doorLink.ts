@@ -16,6 +16,8 @@ import {
   invokeArgs,
 } from "@shared/connection";
 import { HOME_TAKES_BY_NAME } from "@shared/homeTakes";
+import { type CoreInvokeChannel, invokeContract } from "@shared/ipc";
+import { LOST_ANSWER } from "@shared/lostAnswer";
 import { VIEW_FLOOR } from "@shared/protocolVersion";
 import { VIEW_PUSHES } from "@shared/viewPushes";
 import { WINDOW_ASK_LIVE } from "@shared/windowAsks";
@@ -51,6 +53,8 @@ export type DoorLinkOptions = {
   onEnding: (ending: DoorEnding) => void;
   /** This computer refused it control for now: it stays paired and dials again later. */
   onControlOff: () => void;
+  /** The words of a change asked while the connection is down, which is never sent later. */
+  notSent: () => string;
   /** Ms before each dial after a drop: the first at once, then longer up to the last. */
   backoff?: readonly number[];
 };
@@ -122,6 +126,8 @@ class PartsReader {
 export class DoorLink {
   private socket: WebSocket | null = null;
   private welcomed = false;
+  /** Whether any welcome came yet: until then the page is still opening, and what it asks waits. */
+  private everWelcomed = false;
   private cursor: ConnectionCursor | null = null;
   /** The newest push the latest welcome numbered: one at or before it is a replay. */
   private welcomedAt = 0;
@@ -140,7 +146,28 @@ export class DoorLink {
     void this.dial();
   }
 
-  /** A core request, sent to the first mate once welcomed. */
+  /**
+   * What the window asks. While the connection is down a read waits for the
+   * next welcome and a change is refused at once, as `HomeLink.invoke` does,
+   * so no press lands after the person moved on.
+   */
+  ask(channel: string, args: unknown[]): Promise<unknown> {
+    const change = invokeContract[channel as CoreInvokeChannel]?.effect === "change";
+    if (change && this.everWelcomed && !this.connected())
+      return Promise.reject(new Error(this.options.notSent()));
+    return this.invoke(channel, args);
+  }
+
+  private connected(): boolean {
+    return this.welcomed && this.socket?.readyState === WebSocket.OPEN;
+  }
+
+  /**
+   * A core request, sent to the first mate once welcomed: what `ask` lets
+   * through, and what the page says for itself, never at a press: its browser
+   * watches, frames and notifications, a call's end, whether someone is here
+   * and an ask it answered.
+   */
   invoke(channel: string, args: unknown[]): Promise<unknown> {
     if (this.ended) return Promise.reject(new Error("This browser is no longer paired."));
     return new Promise((resolve, reject) => {
@@ -152,7 +179,7 @@ export class DoorLink {
         this.waiting.set(id, { resolve, reject });
         for (const frame of packed.frames) this.socket?.send(frame);
       };
-      if (this.welcomed && this.socket?.readyState === WebSocket.OPEN) send();
+      if (this.connected()) send();
       else this.queued.push(send);
     });
   }
@@ -239,8 +266,11 @@ export class DoorLink {
     this.socket = null;
     const was = this.welcomed;
     this.welcomed = false;
-    for (const waiting of this.waiting.values())
-      waiting.reject(new Error("The connection to the first mate's computer went mid-request."));
+    for (const waiting of this.waiting.values()) {
+      const lost = new Error("The connection to the first mate's computer went mid-request.");
+      lost.name = LOST_ANSWER;
+      waiting.reject(lost);
+    }
     this.waiting.clear();
     if (was) this.options.onDropped();
     if (code === CONNECTION_CLOSE.unpaired) {
@@ -298,6 +328,7 @@ export class DoorLink {
     switch (frame.t) {
       case "welcome": {
         this.welcomed = true;
+        this.everWelcomed = true;
         const epoch = String(frame.epoch);
         this.welcomedAt = Number(frame.seq);
         // A replay goes on from this page's place, which moves with each replayed push, so a drop

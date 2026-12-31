@@ -75,7 +75,7 @@ function arrange(
 }
 
 describe("GitLab native evidence", () => {
-  it("sends verified bytes once as GitLab's multipart file to the confirmed numeric project", async () => {
+  it("sends verified bytes once as GitLab's multipart file using the confirmed project ID", async () => {
     const { client, fetcher } = arrange();
     const file = attachment();
     expect(await client.destination()).toEqual(destination);

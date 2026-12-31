@@ -8,8 +8,8 @@ const AppIco={
   sun:<svg width="15" height="15" viewBox="0 0 24 24" {...appIcoS}><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 };
 const DEMO_CARDS=[
-  {kind:"decision",title:"Two ways to fix the flaky test",meta:"just now · crewmate 4",body:"The retry helper races a 50ms timer. Awaiting the job queue removes the race entirely; mocking the clock is faster but leaves the race in production code.",actions:["Mock the clock","Await the queue"]},
-  {kind:"note",title:"Refactor finished",meta:"2m ago · atlas",body:"14 files changed, tests green. Two snapshots updated; nothing else moved.",actions:[]},
+  {kind:"decision",title:"Two ways to fix the flaky test",meta:"just now crewmate 4",body:"The retry helper races a 50ms timer. Awaiting the job queue removes the race entirely; mocking the clock is faster but leaves the race in production code.",actions:["Mock the clock","Await the queue"]},
+  {kind:"note",title:"Refactor finished",meta:"2m ago atlas",body:"14 files changed, tests green. Two snapshots updated; nothing else moved.",actions:[]},
   {kind:"attention",title:"Claude (Personal) needs you to sign in again.",meta:"claude",body:"Your first mate cannot use this subscription until you sign in again.",actions:["Sign in"]}
 ];
 const now=Date.now();

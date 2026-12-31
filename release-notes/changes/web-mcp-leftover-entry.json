@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "web-mcp-leftover-entry",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Settings says where to clear Infinitary at a service after you remove or sign in again",
+      "body": "A service such as Notion can keep listing Infinitary among its connected apps after you remove its MCP server or sign in again, since each sign-in adds Infinitary there once. Settings → Integrations now says where to clear it: for Notion, Disconnect under Settings, Notion MCP, Manage workspace clients; for other services, their connected apps page.",
+      "noPicture": "A short line of text under Connections; its words say all a picture would.",
+      "docsSite": ["integrations"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

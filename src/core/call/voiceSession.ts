@@ -429,8 +429,41 @@ export class VoiceRefused extends Error {
 /** The provider ended the setup because the account reached a limit, such as its credit or quota. */
 export class VoiceLimited extends Error {}
 
+/**
+ * The provider said in an error event that it does not know the key, as
+ * GPT-Realtime does on a connection it first accepts; GPT-Live refuses the
+ * connection itself with a 401.
+ */
+export class VoiceKeyRefused extends Error {}
+
 /** The provider answered the setup with an error. */
 export const REFUSED_SETUP = "refused-setup";
+
+/**
+ * The codes OpenAI's error guide lists under HTTP 429, as an error event names them. Its type is
+ * `insufficient_quota` for some whatever their code, and another for others, so both are read.
+ */
+const OPENAI_QUOTA_CODES =
+  /^(?:insufficient_quota|credit_balance_exhausted|slow_down|\w+_limit_exceeded)$/;
+
+/**
+ * OpenAI's own passing faults: its Realtime reference names `server_error` among an error event's
+ * types, and its error guide gives an overloaded model's 503 the other.
+ */
+const OPENAI_FAULTS = new Set(["server_error", "service_unavailable_error"]);
+
+/**
+ * An `error` event that answers a realtime or Live setup, by whose fault it names: the key's, the
+ * account's, OpenAI's own, or else the model's, which alone marks a voice as unable to call.
+ */
+export function setupRefused(error: unknown): Error {
+  const { type = "", code = "" } = providerError(error);
+  if (code === "invalid_api_key") return new VoiceKeyRefused(code);
+  if ([type, code].some((name) => OPENAI_QUOTA_CODES.test(name)))
+    return new VoiceLimited(code || type);
+  if (OPENAI_FAULTS.has(type)) return new VoiceUnreachable(type);
+  return new VoiceUnreachable(REFUSED_SETUP);
+}
 
 /** The provider could not be reached, or did not answer in time. */
 export class VoiceUnreachable extends Error {}
@@ -616,7 +649,7 @@ export async function openRealtimeVoice(input: {
       message.type === "session.updated"
         ? true
         : message.type === "error"
-          ? new VoiceUnreachable(REFUSED_SETUP)
+          ? setupRefused(message.error)
           : false,
     () =>
       socket.send(

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { envForReplacedAppImage, relaunchInstalledCopy } from "./appImageRestart";
+import type { SpawnOptions } from "node:child_process";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { envForReplacedAppImage } from "./appImageRestart";
+import { relaunchInstalledCopy } from "./relaunchInstalledCopy";
 
 // #697: an AppImage update must start the replaced file from this process,
 // after this process has ended, and without the old mount in its environment.
@@ -105,7 +107,6 @@ describe("an AppImage restart does not use Electron's relaunch helper", () => {
       isolated: false,
       execPath: "/bin/sh",
       args: ["-c", "true"],
-      env: { PATH: "/usr/bin:/bin" },
       pid: 1,
       electronRelaunch: () => seen.push("electron"),
       spawnImpl: ((command: string) => {
@@ -123,7 +124,6 @@ describe("an AppImage restart does not use Electron's relaunch helper", () => {
       platform: "linux",
       isolated: false,
       args: [],
-      env: {},
       pid: 1,
       electronRelaunch: () => seen.push("electron"),
     });
@@ -138,11 +138,43 @@ describe("an AppImage restart does not use Electron's relaunch helper", () => {
       isolated: true,
       execPath: "/tmp/app.AppImage",
       args: [],
-      env: {},
       pid: 1,
       electronRelaunch: () => seen.push("electron"),
     });
     expect(choice).toBe("held");
     expect(seen).toEqual([]);
+  });
+});
+
+// Outside issue #3221: git a crewmate starts gets no password helper, and the
+// person's own terminals keep theirs, which they read from the app's own
+// environment, after it opened itself again too.
+describe("an AppImage restart keeps the person's password helpers", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("starts the new copy with the helpers they chose and none of the app's settings", () => {
+    vi.stubEnv("GIT_ASKPASS", "/opt/desk/askpass");
+    vi.stubEnv("SSH_ASKPASS", "/opt/desk/ssh-askpass");
+    vi.stubEnv("SSH_ASKPASS_REQUIRE", undefined);
+    vi.stubEnv("GCM_INTERACTIVE", undefined);
+    let started: NodeJS.ProcessEnv | undefined;
+    relaunchInstalledCopy({
+      platform: "linux",
+      isolated: false,
+      execPath: "/tmp/app.AppImage",
+      args: [],
+      pid: 1,
+      electronRelaunch: () => {},
+      spawnImpl: ((_command: string, _args: string[], options: SpawnOptions) => {
+        started = options.env;
+        return { on: () => {}, unref: () => {} };
+      }) as never,
+    });
+    expect(started).toMatchObject({
+      GIT_ASKPASS: "/opt/desk/askpass",
+      SSH_ASKPASS: "/opt/desk/ssh-askpass",
+    });
+    expect(started).not.toHaveProperty("SSH_ASKPASS_REQUIRE");
+    expect(started).not.toHaveProperty("GCM_INTERACTIVE");
   });
 });

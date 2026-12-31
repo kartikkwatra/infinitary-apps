@@ -134,7 +134,7 @@ describe("a change to a shared Android journey helper", () => {
 });
 
 // INF-16910: no part owned the Settings words bundle, so a regenerated one, mostly desktop code it pulls in, ran every
-// journey on six shapes, though only a journey that opens Settings on a joined computer runs it.
+// journey on six shapes, though only a journey that opens Settings runs it.
 describe("a change to the Settings words bundle", () => {
   const helpers = (part: AndroidPartRow) => ancestors(part.test.split(".").at(-1));
   // `Journey` joins a disposable test home; a class outside it, as the sample's and the stylus's are, shows the sample.
@@ -147,7 +147,7 @@ describe("a change to the Settings words bundle", () => {
       );
     });
 
-  it("reaches the parts that open Settings on a joined computer, in fewer jobs than every part", () => {
+  it("reaches the parts that open Settings, in fewer jobs than every part", () => {
     const reach = journeyReach([ANDROID_SETTINGS_SCRIPT]);
     expect(reach.parts).toEqual([
       "join-read",
@@ -157,6 +157,7 @@ describe("a change to the Settings words bundle", () => {
       "push",
       "widget",
       "shortcuts",
+      "cards-capture",
       "cards-swipe",
       "panels",
       "big-home",
@@ -164,9 +165,13 @@ describe("a change to the Settings words bundle", () => {
       "rest",
       "google",
       "settings-pages",
+      "settings-community",
+      "settings-items",
       "secrets-approvals",
       "fold",
       "keys",
+      "stylus",
+      "sample",
     ]);
     const times = readAndroidPartTimes();
     expect(dealAndroidJobs(reach.parts, times).length).toBeLessThan(
@@ -188,11 +193,12 @@ describe("a change to the Settings words bundle", () => {
     },
   );
 
-  it("leaves out the parts whose Settings shows only the sample", () => {
+  // INF-21809: the sample's Settings builds Community's page with the bundle, so a change to it can break both parts.
+  it("chooses the parts whose Settings shows only the sample", () => {
     const sampleOnly = onDefault().filter((part) => !joins(part) && opensSettings(part));
     expect(sampleOnly.map((part) => part.name)).toEqual(["stylus", "sample"]);
-    expect(journeyReach([ANDROID_SETTINGS_SCRIPT]).parts).not.toContain("stylus");
-    expect(journeyReach([ANDROID_SETTINGS_SCRIPT]).parts).not.toContain("sample");
+    expect(journeyReach([ANDROID_SETTINGS_SCRIPT]).parts).toContain("stylus");
+    expect(journeyReach([ANDROID_SETTINGS_SCRIPT]).parts).toContain("sample");
   });
 });
 

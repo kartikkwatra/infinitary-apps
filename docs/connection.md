@@ -150,7 +150,7 @@ A home restart, or a pause in listening, starts a new epoch, so every returning 
 While the local door is open the run never pauses: a change to the addresses devices are listened on closes their connections but keeps the run and its epoch, so they come back and replay.
 Pushes made while nothing listens are not kept.
 An `inf:event` push whose event changes what Activity holds carries `changesFeed: true` beside its payload, in the journal and so on a replay too.
-The home's own `changesFeed` (`src/shared/feed.ts`) decides it (`feed-push-stamp`).
+The home's own `changesFeed` (`src/shared/feedRule.ts`) decides it (`feed-push-stamp`).
 A phone reads Activity again on that stamp alone, so a new kind of Activity line needs no new phone build (`docs/ios.md`, "Reading and returning").
 
 ### Catching up

@@ -1,6 +1,7 @@
 import type { Options, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { FmEvent } from "@shared/events";
 import { servedTextBlocks } from "@shared/servedFrame";
+import type { JobManager } from "../jobs/jobManager";
 import type { SessionClock } from "../session/bounds";
 import type { ControlProfile, SessionImage } from "../session/session";
 import { bareToolName } from "../storage/sessionReader";
@@ -16,7 +17,7 @@ import {
   createNormalizerState,
   fmEventsFromClaudeMessage,
 } from "./claudeEvents";
-import type { ClaudeNetwork } from "./claudeNetwork";
+import type { ClaudePersonEnv } from "./claudePersonEnv";
 import type { ClaudeCompanyReporting } from "./claudeReporting";
 import { CLAUDE_FIRSTMATE_TOOL_RESULT_CHARACTERS } from "./claudeToolResults";
 
@@ -114,7 +115,7 @@ export type ClaudeSessionDeps = {
   /**
    * The client reported at start a mode in which a crewmate's work would
    * stop: a Claude Code policy leaves it in neither permission bypass nor
-   * auto mode on this account (`ClaudeRollingSession.notePermissionMode`).
+   * auto mode on this account (`ClaudeSessionMode.notePermissionMode`).
    */
   onBypassWithheld?: (accountId: string) => void;
   /** A turn succeeded on this account: the provider accepted its login. */
@@ -128,19 +129,25 @@ export type ClaudeSessionDeps = {
   /** The SDK's query; tests script one. */
   query?: ClaudeQueryFactory;
   /**
-   * The person's own Claude Code token command, address and gateway headers,
-   * read as each client starts and handed to it (`carriedAccess` in
-   * `claudeAccess.ts`). Production reads them with the client library's
-   * settings reader; tests that leave it out hand the client none.
+   * The person's own Claude Code token command, address, gateway headers and
+   * choice about the check of each site it reads, read as each client starts
+   * and handed to it (`carriedAccess` in `claudeAccess.ts`). Production reads
+   * them with the client library's settings reader; tests that leave it out
+   * hand the client none.
    */
   accessSettings?: () => Promise<ClaudeAccessSettings>;
   /**
-   * The proxy and certificate authority in the person's own Claude Code
-   * settings, read as each client starts and laid over its environment
-   * (`claudeNetwork.ts`); tests that leave it out hand the client none.
+   * The person's own proxy, certificate authority and privacy choices for
+   * Claude Code, read as each client starts and laid over its environment
+   * (`claudePersonEnv.ts`); tests that leave it out hand the client none.
    */
-  network?: () => Promise<ClaudeNetwork>;
+  personEnv?: () => Promise<ClaudePersonEnv>;
   resolveWorkSettings?: ResolveClaudeSettings;
+  /**
+   * Runs the commands of a session whose working copy is inside an
+   * environment (`ClaudeInsideTools`). Absent, no such session opens.
+   */
+  runBash?: JobManager["run"];
 };
 
 export function configDirFor(deps: ClaudeSessionDeps, accountId: string): string {

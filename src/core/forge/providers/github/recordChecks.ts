@@ -45,7 +45,7 @@ export async function checksReadRecord(
   json: (path: string) => Promise<unknown>,
 ): Promise<boolean> {
   // A missing file or a refused read names nothing, and that answer holds for the version;
-  // any other failure, such as a timeout or a spent rate allowance, answers this call alone.
+  // any other failure, such as a timeout or a rate limit refusal, answers this call alone.
   let settled = true;
   const get = (path: string): Promise<unknown> =>
     json(path).catch((caught: unknown) => {

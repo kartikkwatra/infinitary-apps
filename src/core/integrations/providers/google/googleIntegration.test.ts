@@ -808,11 +808,15 @@ describe("Google as an integration", () => {
     const asks = tasks.get("task-1")?.delivery?.writeAsks ?? [];
     const send = asks.find((ask) => ask.kind === "integration" && ask.action === "send_message");
     const draft = asks.find((ask) => ask.kind === "integration" && ask.action === "draft_message");
-    google.knobs.afterTaking.push("drop", 500);
+    // The send's own draft is taken and answered; then the send, and the other draft, are not.
+    google.knobs.afterTaking.push("answer", "drop", 500);
 
     expect((await integrations.sendAsk("task-1", send?.id ?? "")).outcome).toEqual({
       kind: "unknown",
-      why: "Google's send_message has an unknown outcome: Could not reach Gmail. The change may have happened.\nDo not repeat this call; read Google to check what happened first.",
+      // Where the email was says how to tell whether it went (issue #3301: a send goes out of a draft).
+      why: expect.stringMatching(
+        /^Google's send_message has an unknown outcome: The email was a draft at https:\/\/mail\.google\.com\/mail\/u\/0\/#drafts\/[0-9a-f]{16}, and is still there if it was not sent\. Could not reach Gmail\. The change may have happened\.\nDo not repeat this call; read Google to check what happened first\.$/,
+      ),
     });
     expect((await integrations.sendAsk("task-1", draft?.id ?? "")).outcome).toEqual({
       kind: "unknown",

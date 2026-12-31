@@ -20,6 +20,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | administrative template (Windows) | modelo administrativo | Windows' own Brazilian word; the Group Policy editor's folder is “Modelos Administrativos”. |
 | administrator password | Senha de administrador | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | conselho | The Advise button: "Aconselhar". |
+| adviser (the model an Advise press asks) | conselheiro | On its finding card's Advice block. |
 | agent plugins | plugins de agente | Only the plugins turned on in the person's coding agent; a panel stays "painel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agente com IA | "agentes de IA" for AI agents in general. |
 | Allow for this task (secrets approval button) | Permitir nesta tarefa | Lets any program in one task use the secret until the task closes. |
@@ -84,6 +85,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Crew use (a secret's label for Always allowed or Asks you) | Uso pela tripulação | |
 | crew's browser (a task's own browser) | navegador da tripulação | |
 | crewmate | tripulante | Masculine by default ("o tripulante"). |
+| critic (the model a Critique press asks) | crítico | On its plan card's Critique block. |
 | critique (a plan's) | crítica |  |
 | custom API | API personalizada | Feminine: "uma API personalizada". |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | Cartões de decisão / Me perguntar / Recomendar padrões / Decidir automaticamente | |
@@ -118,6 +120,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | folder picker (the computer's own) | seletor de pastas | What Work in a folder on my computer opens; as the file picker is "seletor de arquivos". |
 | font (Settings → Appearance) | fonte | |
 | forget (a computer, on the phone) | Esquecer | Pairs with "Sair" for Leave. |
+| forward (another computer's connection passed on) | encaminhamento | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | quadro | In the administrator guide's section on the crew's browser. |
 | Full access | Acesso total | a Crew actions mode |
 | gate | crivo | What work passes before it merges: "passar por um crivo"; never "verificações", which are the checks. |
@@ -176,7 +179,9 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | middle half (Usage, Cost per task) | metade central | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | Meus | What the person made, whether or not it is shared; the mark on one item in Find is "Meu". |
 | model | modelo | |
+| Most added (an order of Community's Find) | Mais adicionados | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | montagem | "limite de montagens" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | montado | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | Mover para um computador | Opens the picker beside Mover para; its confirm button is Mover. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Mover sem isso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute / End call (a call's controls) | Silenciar / Ativar microfone / Encerrar ligação | The buttons a call shows by the message box. |
@@ -185,6 +190,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Notifications (the phone's Settings row) | Notificações | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Sob demanda / Difícil / Normal / Simples, Dificuldade | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Só desta vez | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Ordem | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | fora de alcance | |
 | Override (a merge card's state where your words pass a hold) | Exceção | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Corrigidas | |
@@ -288,7 +294,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Take back (a listing the person shared) | Retirar | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | Take control / Return control (browser) | Assumir o controle / Devolver o controle | Matches the command "Assumir ou devolver o controle do navegador". |
 | task | tarefa | Feminine, so feed lines agree: "Iniciada", "Concluída", "Mesclada". |
-| task board / its lanes | quadro de tarefas / Aguardando você, Backlog, Na fila, Trabalhando, Concluídas · 7 d | |
+| task board / its lanes | quadro de tarefas / Aguardando você, Backlog, Na fila, Trabalhando, Concluídas, últimos 7 dias | |
 | task status (Backlog / Queued / Starting / Working / Idle / Interrupted / Waiting on you / Done / Dropped) | Backlog / Na fila / Iniciando / Trabalhando / Ociosa / Interrompida / Aguardando você / Concluída / Abandonada | The word beside a task's status mark, on the desktop and the phone alike. |
 | tenant (a Microsoft Entra tenant) | locatário | Microsoft's own Portuguese word ("restrições de locatário"); in the administrator guide's section on the crew's browser. |
 | test call (a live voice model's) | ligação de teste | The one short call that checks a live voice model when it is picked. |
@@ -314,10 +320,12 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | user (another user account on this computer) | usuário | "as {user}" is "como {user}", as in "Rodando como outro usuário". |
 | version (replaces SHA, hash) | versão | Feminine, and a bare {version} takes the article: "a {version}", "uma versão mais nova". |
 | video generation, video (Settings > Intelligence list) | geração de vídeos, vídeo | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | máquina virtual | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | voto, votar | Voting is "a votação". |
 | waiting on others (sub-line under Working) | aguardando outras pessoas | |
 | warm working copy | cópia de trabalho já preparada |  |
 | watch (on a crewmate's change while its checks run) | acompanhamento, acompanhar | "A mudança é acompanhada", "o acompanhamento termina". |
+| web address (where a browser opens the first mate) | endereço web | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | pesquisa na web | Exa Free keeps its own name. |
 | where the project lives | onde o projeto fica | "o host do projeto" where the English says the project's host. |
 | window wash | véu da janela | The theme color laid over the blurred background. |

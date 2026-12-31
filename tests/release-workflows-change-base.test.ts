@@ -1,24 +1,31 @@
 import { execFile, execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { dirname, join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { batchBase } from "../scripts/affected-phone.ts";
+import { LEFT_MAIN_REF } from "../scripts/stale-version.ts";
 import { startGitHttpHost } from "./helpers/gitHttpHost";
-import { pathWithOwnPython } from "./helpers/ownPython";
-import { ciJobs, loadCi, loadYamlFile, root } from "./helpers/releaseWorkflows";
-import { scratchDir } from "./helpers/scratchDirs";
+import {
+  codeChecksName,
+  everyAnswer,
+  type Job,
+  nextRunId,
+  type Push,
+  phoneCheckout,
+  practiceOn,
+  pushRun,
+  repository,
+  scratch,
+  signIn,
+  standIn,
+} from "./helpers/pushedBranch";
+import { loadCi, root } from "./helpers/releaseWorkflows";
 
 // The branch check's step that finds a change's base, and the phone request's
 // checkout that reads the same batch and practice versions, each run against a
 // scratch origin.
 vi.setConfig({ testTimeout: 10_000 });
-
-const BRANCH_CHECKOUT = "Check out the branch with main, the batches and the release tags";
-const CREW_CLOCK = "PST8";
-const PHONE_CHECKOUT = "Check out the request with main, the batches and the practice versions";
 
 /**
  * INF-5379's plan, piece 2 (the captain chose to file it: "each round saves 30
@@ -33,41 +40,6 @@ const PHONE_CHECKOUT = "Check out the request with main, the batches and the pra
  * jobs.
  */
 describe("the change's base (ci.yml)", () => {
-  // The four jobs of the branch check share one composite action; its script
-  // is what runs.
-  const action = loadYamlFile(".github/actions/change-base/action.yml") as {
-    runs: { steps: { run?: string }[] };
-  };
-  const step = action.runs.steps[0];
-  const branchCheckout =
-    loadCi().jobs["code-checks"]?.steps.find((candidate) => candidate.name === BRANCH_CHECKOUT)
-      ?.run ?? "false";
-  const repository = "infinitary-labs/infinitary-apps";
-  // The sign-in git sends for the run's token, "token-of-this-run", as
-  // x-access-token:<token> in base64.
-  const signIn = "eC1hY2Nlc3MtdG9rZW46dG9rZW4tb2YtdGhpcy1ydW4=";
-
-  /**
-   * A batch-pull-request.yml run as GitHub lists it, with the fields the step
-   * reads, and the jobs GitHub lists for it.
-   */
-  type Run = {
-    id: number;
-    head_sha: string;
-    head_branch: string;
-    head_repository: { full_name: string };
-  };
-  type Job = {
-    name: string;
-    conclusion: string | null;
-    steps?: { name: string; conclusion: string | null }[];
-    /** Its check run's id and what its steps noted there, where a test reads them. */
-    id?: number;
-    notes?: { title: string; message: string }[];
-  };
-  /** A ci.yml run, with the event that started it and its jobs where a test reads them. */
-  type Push = Run & { event?: string; jobs?: Job[] };
-  let nextRun = 46_190_936_933;
   // A run whose batch job started lists its called workflow's jobs under the
   // batch job's name, whatever each one's conclusion; one whose `if` refused
   // it lists that job alone, skipped, as runs 46190936933 and 46107047379
@@ -92,248 +64,13 @@ describe("the change's base (ci.yml)", () => {
     { branch = "infinitary-batch/94722bef", from = repository, jobs = ranJobs } = {},
   ) => ({
     run: {
-      id: nextRun++,
+      id: nextRunId(),
       head_sha: sha,
       head_branch: branch,
       head_repository: { full_name: from },
     },
     jobs,
   });
-
-  /**
-   * GitHub's runs list and each run's jobs, answered from the runs given,
-   * failing with the status given, or answering so slowly that a byte
-   * arrives every tenth of a second and the answer never ends; it records
-   * each path it was asked for.
-   */
-  async function standIn(
-    answer:
-      | { runs: { run: Run; jobs: Job[] }[]; pushes?: Push[] }
-      | { status: number }
-      | { slow: true },
-  ) {
-    const asked: { path: string; authorization?: string }[] = [];
-    const server = createServer((request, response) => {
-      const path = request.url ?? "";
-      asked.push({ path, authorization: request.headers.authorization });
-      if ("status" in answer) {
-        response.writeHead(answer.status).end();
-        return;
-      }
-      if ("slow" in answer) {
-        response.writeHead(200, { "content-type": "application/json" });
-        const drip = setInterval(() => response.write(" "), 100);
-        response.on("close", () => clearInterval(drip));
-        return;
-      }
-      const notesOf = /\/check-runs\/(\d+)\/annotations\?/.exec(path);
-      const jobsOf = /\/actions\/runs\/(\d+)\/jobs\?/.exec(path);
-      // ci.yml's runs, which GitHub narrows to the head_sha asked for.
-      const pushed = path.includes("/actions/workflows/ci.yml/runs?")
-        ? (answer.pushes ?? [])
-            .filter(
-              (run) => run.head_sha === new URL(path, "http://x").searchParams.get("head_sha"),
-            )
-            .map(({ jobs: _listedApart, ...run }) => run)
-        : undefined;
-      const jobsById = (id: string | undefined) =>
-        answer.runs.find(({ run }) => String(run.id) === id)?.jobs ??
-        answer.pushes?.find((run) => String(run.id) === id)?.jobs ??
-        [];
-      // A run's jobs, oldest attempt first: every one when all are asked for, else each job's latest.
-      const attempts = (jobs: Job[]) =>
-        new URL(path, "http://x").searchParams.get("filter") === "all"
-          ? jobs
-          : jobs.filter(({ name }, at) => !jobs.slice(at + 1).some((job) => job.name === name));
-      const noted = (id: string | undefined) =>
-        (answer.pushes ?? [])
-          .flatMap((run) => run.jobs ?? [])
-          .find((job) => String(job.id) === id)
-          ?.notes?.map((note) => ({ path: ".github", annotation_level: "notice", ...note })) ?? [];
-      const body = pushed
-        ? { total_count: pushed.length, workflow_runs: pushed }
-        : jobsOf
-          ? { jobs: attempts(jobsById(jobsOf[1])).map(({ notes: _listedApart, ...job }) => job) }
-          : notesOf
-            ? noted(notesOf[1])
-            : { total_count: answer.runs.length, workflow_runs: answer.runs.map(({ run }) => run) };
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(body));
-    });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    const { port } = server.address() as AddressInfo;
-    onTestFinished(
-      () =>
-        new Promise<void>((done) => {
-          server.closeAllConnections();
-          server.close(() => done());
-        }),
-    );
-    return { url: `http://127.0.0.1:${port}`, asked };
-  }
-
-  function scratch() {
-    const dir = scratchDir("infinitary-change-base-");
-    const env = {
-      PATH: pathWithOwnPython(process.env.PATH),
-      HOME: dir,
-      // The crewmates' clocks, never at UTC's offset, which the app's commits carry.
-      TZ: CREW_CLOCK,
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
-      GIT_AUTHOR_NAME: "t",
-      GIT_AUTHOR_EMAIL: "t@localhost",
-      GIT_COMMITTER_NAME: "t",
-      GIT_COMMITTER_EMAIL: "t@localhost",
-    };
-    const work = join(dir, "work");
-    const git = (...args: string[]) =>
-      execFileSync("git", args, { cwd: work, env, encoding: "utf8" }).trim();
-    const commit = (file: string, text = `${file}\n`, clock = CREW_CLOCK) => {
-      mkdirSync(dirname(join(work, file)), { recursive: true });
-      writeFileSync(join(work, file), text);
-      git("add", "-A");
-      execFileSync("git", ["commit", "-q", "-m", `feat: ${file}`], {
-        cwd: work,
-        env: { ...env, TZ: clock },
-      });
-      return git("rev-parse", "HEAD");
-    };
-    execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(dir, "origin.git")], { env });
-    execFileSync("git", ["clone", "-q", join(dir, "origin.git"), work], { env });
-    git("checkout", "-q", "-b", "main");
-    const checked = join(dir, "checked");
-    const checkedGit = (...args: string[]) =>
-      execFileSync("git", args, { cwd: checked, env, encoding: "utf8" }).trim();
-    // Runs ci.yml's pushed-branch checkout against the scratch origin; a pull
-    // request's actions/checkout stands in as a fetch of every branch.
-    const checkout = (event: string) => {
-      git("push", "-q", "--force", "--all", "origin");
-      git("push", "-q", "--force", "--tags", "origin");
-      if (event === "pull_request") {
-        git("fetch", "-q", "--prune", "origin");
-        return work;
-      }
-      rmSync(checked, { recursive: true, force: true });
-      mkdirSync(checked);
-      execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", branchCheckout], {
-        cwd: checked,
-        env: {
-          ...env,
-          TOKEN: "token-of-this-run",
-          GITHUB_SERVER_URL: dir,
-          GITHUB_REPOSITORY: "origin.git",
-          GITHUB_SHA: git("rev-parse", "HEAD"),
-          GITHUB_REF_NAME: git("rev-parse", "--abbrev-ref", "HEAD"),
-        },
-        stdio: "pipe",
-      });
-      return checked;
-    };
-    /**
-     * Checks out as the event's checkout does, then runs the step at HEAD for
-     * the event given: the base it hands later steps, the batch or practice
-     * version it names, if any, and what it wrote to its log.
-     */
-    const changeBase = async (
-      api?: { url: string },
-      event = "push",
-      deadlineSeconds = "20",
-      {
-        origin,
-        serverUrl,
-        sizeHeadroom = "",
-        mainFiles = "",
-      }: { origin?: string; serverUrl?: string; sizeHeadroom?: string; mainFiles?: string } = {},
-    ) => {
-      // GitHub with no run naming any commit of the branch, unless the test gives its own.
-      const github = api ?? (await standIn({ runs: [] }));
-      const cwd = checkout(event);
-      const at = (...args: string[]) => execFileSync("git", args, { cwd, env });
-      // The remote the step lists after the checkout fetched it, such as a
-      // stand-in for GitHub's.
-      if (origin) at("remote", "set-url", "origin", origin);
-      const files = {
-        GITHUB_ENV: join(dir, "github-env"),
-        GITHUB_OUTPUT: join(dir, "github-output"),
-      };
-      for (const file of Object.values(files)) writeFileSync(file, "");
-      // GitHub runs a composite step's `shell: bash` as this command.
-      const { stdout, stderr } = await promisify(execFile)(
-        "bash",
-        ["--noprofile", "--norc", "-eo", "pipefail", "-c", step?.run ?? "false"],
-        {
-          cwd,
-          env: {
-            ...env,
-            FROM: event === "pull_request" ? "HEAD^1" : "origin/main",
-            SIZE_HEADROOM: sizeHeadroom,
-            MAIN_FILES: mainFiles,
-            EVENT: event,
-            BATCH_RUNS_TOKEN: "token-of-this-run",
-            GITHUB_API_URL: github.url,
-            OWN_BRANCH: git("rev-parse", "--abbrev-ref", "HEAD"),
-            DEFAULT_BRANCH: "main",
-            GITHUB_REPOSITORY: repository,
-            GITHUB_ACTION_PATH: join(root, ".github/actions/change-base"),
-            BATCH_RUNS_DEADLINE_SECONDS: deadlineSeconds,
-            PRACTICE_LIST_PAUSE_SECONDS: "0",
-            GIT_TERMINAL_PROMPT: "0",
-            ...(serverUrl ? { GITHUB_SERVER_URL: serverUrl } : {}),
-            ...files,
-          },
-        },
-      ).finally(() => at("remote", "set-url", "origin", join(dir, "origin.git")));
-      return {
-        env: readFileSync(files.GITHUB_ENV, "utf8").trim(),
-        output: readFileSync(files.GITHUB_OUTPUT, "utf8").trim(),
-        log: stdout + stderr,
-      };
-    };
-    /**
-     * GitHub's git address for the scratch origin: it lists the origin's refs
-     * as git's own upload-pack advertises them, only to a list carrying the
-     * run's token, and refuses the number of lists given first with a 502;
-     * it records each list's sign-in.
-     */
-    async function gitStandIn({ refuseFirst = 0 } = {}) {
-      const asked: (string | undefined)[] = [];
-      const server = createServer((request, response) => {
-        asked.push(request.headers.authorization);
-        if (!request.url?.startsWith("/origin.git/info/refs?service=git-upload-pack")) {
-          response.writeHead(404).end();
-          return;
-        }
-        if (asked.length <= refuseFirst) {
-          response.writeHead(502).end();
-          return;
-        }
-        if (request.headers.authorization !== `basic ${signIn}`) {
-          response.writeHead(403).end();
-          return;
-        }
-        const refs = execFileSync(
-          "git",
-          ["upload-pack", "--advertise-refs", "--stateless-rpc", join(dir, "origin.git")],
-          { env },
-        );
-        response.writeHead(200, { "content-type": "application/x-git-upload-pack-advertisement" });
-        response.end(Buffer.concat([Buffer.from("001e# service=git-upload-pack\n0000"), refs]));
-      });
-      await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-      const { port } = server.address() as AddressInfo;
-      onTestFinished(
-        () =>
-          new Promise<void>((done) => {
-            server.closeAllConnections();
-            server.close(() => done());
-          }),
-      );
-      const url = `http://127.0.0.1:${port}`;
-      return { url, origin: `${url}/origin.git`, asked };
-    }
-    return { git, commit, changeBase, checkout, checkedGit, gitStandIn, dir, env };
-  }
 
   // A daily velocity review's fix, the captain's pick "Fetch only main, batch
   // branches, stable tags and the pushed commit in branch-check and docs site
@@ -568,26 +305,6 @@ describe("the change's base (ci.yml)", () => {
     expect(result.log).toMatch(read(0, 0));
   });
 
-  /**
-   * The practice combine writes each change ahead in line onto the version
-   * given as a commit of its own, keeps no branch, and publishes the result
-   * at a practice ref for the change told to rebuild on it (docs/forge.md, "A
-   * change rebuilt while it waits"). It dates each at UTC's offset
-   * (src/core/batches/combine.ts).
-   */
-  function practiceOn(
-    { git, commit }: ReturnType<typeof scratch>,
-    onto: string,
-    carried: string[],
-    ref = "refs/infinitary/practice/725b77f7",
-  ) {
-    git("checkout", "-q", "--detach", onto);
-    let version = onto;
-    for (const change of carried) version = commit(change, undefined, "UTC0");
-    git("push", "-q", "origin", `${version}:${ref}`);
-    return version;
-  }
-
   // INF-8389: a change told to rebuild on a practice version was measured
   // from main, so its branch check failed the size headroom on a file only
   // the changes it carried grew, and listed every one of their release notes.
@@ -606,6 +323,12 @@ describe("the change's base (ci.yml)", () => {
     expect(result.log).toContain(
       `::notice title=Checked in the batch::This branch is built on the practice version ${practice}, which carries the changes ahead of it in line`,
     );
+    // INF-21759: the notice names what this run does on the version, and a
+    // request for the branch check runs the typecheck a push leaves out.
+    expect(result.log).not.toContain("typecheck");
+    const requested = await changeBase(undefined, "workflow_dispatch");
+    expect(requested).toMatchObject(rebuilt);
+    expect(requested.log).toContain("runs only the release notes check, the typecheck, pnpm check");
     commit("own-again.txt");
     expect(await changeBase()).toMatchObject(rebuilt);
   });
@@ -659,12 +382,42 @@ describe("the change's base (ci.yml)", () => {
     expect(await changeBase()).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
   });
 
-  /** A ci.yml run GitHub recorded for a push of a branch of this repository at the commit given. */
-  const pushRun = (sha: string, branch: string): Run => ({
-    id: nextRun++,
-    head_sha: sha,
-    head_branch: branch,
-    head_repository: { full_name: repository },
+  // The weekly CI audit's approved base-downloads option: a ref advertised by
+  // the remote is not evidence of ancestry, and asking Git must stay local.
+  it("checks advertised practice versions locally in a blobless checkout", async () => {
+    const repo = scratch();
+    const { git, commit, changeBase, dir } = repo;
+    const left = commit("docs/testing.md", "where the branch left main\n");
+    const first = practiceOn(repo, left, ["docs/checks.md"]);
+    const second = practiceOn(repo, left, ["docs/release.md"], "refs/infinitary/practice/other");
+    for (const setting of ["uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"])
+      git("--git-dir", join(dir, "origin.git"), "config", setting, "true");
+    const host = await startGitHttpHost(() => true);
+    onTestFinished(() => host.close());
+    host.setRoot(dir);
+    const api = await standIn({ runs: [] });
+
+    const cases = [
+      { branch: "ordinary", parent: left, output: "" },
+      { branch: "first-rebuild", parent: first, output: `batch=${first}` },
+      { branch: "second-rebuild", parent: second, output: `batch=${second}` },
+    ];
+    for (const { branch, parent, output } of cases) {
+      git("checkout", "-q", "-b", `inf/${branch}`, parent);
+      commit("docs/branch-check.md");
+      const before = host.seen.length;
+      const result = await changeBase(api, "push", "20", {
+        origin: `${host.origin}/origin.git`,
+        serverUrl: host.origin,
+      });
+      expect(result, branch).toMatchObject({ env: `CHANGE_BASE=${parent}`, output });
+      const wanted = host.seen
+        .slice(before)
+        .flatMap(({ body }) =>
+          Array.from(body.toString().matchAll(/want ([0-9a-f]+)/g), ([, sha]) => sha),
+        );
+      expect(wanted, branch).toEqual([]);
+    }
   });
 
   // INF-11264, the captain's "why this merge card showed up before checks
@@ -773,385 +526,6 @@ describe("the change's base (ci.yml)", () => {
     expect(result.log).toContain("::warning title=Branch runs unread::");
   });
 
-  /** The code checks' name on GitHub, read from ci.yml. */
-  const phoneRequest = (
-    loadYamlFile(".github/workflows/phone.yml") as {
-      jobs: {
-        request: {
-          steps: { id?: string; name?: string; run?: string; env?: Record<string, string> }[];
-        };
-      };
-    }
-  ).jobs.request.steps;
-
-  /**
-   * Runs phone.yml's request checkout of `branch` at `head`, asking for the
-   * stacked base `base`, against the scratch origin, into the clone
-   * `checkedGit` reads.
-   */
-  function phoneCheckout(
-    { dir, env }: ReturnType<typeof scratch>,
-    head: string,
-    branch: string,
-    base = "",
-  ) {
-    const checked = join(dir, "checked");
-    rmSync(checked, { recursive: true, force: true });
-    mkdirSync(checked);
-    const run = phoneRequest.find((candidate) => candidate.name === PHONE_CHECKOUT)?.run ?? "false";
-    execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", run], {
-      cwd: checked,
-      env: {
-        ...env,
-        TOKEN: "token-of-this-run",
-        BASE_REF: base,
-        GITHUB_SERVER_URL: dir,
-        GITHUB_REPOSITORY: "origin.git",
-        GITHUB_SHA: head,
-        GITHUB_REF_NAME: branch,
-      },
-      stdio: "pipe",
-    });
-  }
-
-  const codeChecksName = (event: "push" | "workflow_dispatch") =>
-    ciJobs(event, false).find((job) => job.id === "code-checks")?.name ?? "";
-
-  /**
-   * What other-branches.py prints for each list of lines given. One Python
-   * process runs the script afresh for every list, since a process each would
-   * spend a test's limit on interpreter starts on hosted Linux; the other
-   * tests start the script as the step does. A run the script refuses ends the
-   * process, and so fails the test.
-   */
-  async function everyAnswer(api: { url: string }, option: string, lists: string[][]) {
-    const everyList = [
-      "import contextlib, io, json, runpy, sys",
-      "script, option = sys.argv[1:]",
-      "lists = json.load(sys.stdin)",
-      "sys.argv = [script, option]",
-      "answers = []",
-      "for lines in lists:",
-      '    sys.stdin = io.StringIO("".join(f"{line}\\n" for line in lines))',
-      "    with contextlib.redirect_stdout(io.StringIO()) as printed:",
-      '        runpy.run_path(script, run_name="__main__")',
-      "    answers.append(printed.getvalue())",
-      "print(json.dumps(answers))",
-    ].join("\n");
-    const running = promisify(execFile)(
-      "python3",
-      ["-I", "-c", everyList, join(root, ".github/actions/change-base/other-branches.py"), option],
-      {
-        env: {
-          PATH: pathWithOwnPython(process.env.PATH),
-          GITHUB_API_URL: api.url,
-          GITHUB_REPOSITORY: repository,
-          OWN_BRANCH: "inf/this-change",
-          DEFAULT_BRANCH: "main",
-        },
-      },
-    );
-    running.child.stdin?.end(JSON.stringify(lists));
-    return JSON.parse((await running).stdout) as string[];
-  }
-
-  /**
-   * The ask: "a branch started on another change that was built on a practice
-   * version is measured from that version even after the app deletes the
-   * practice ref, so its branch check judges only its own changes." In run
-   * 51884042980 the fourth change above such a rebuild was measured from main:
-   * it failed on two pages another change wrote and started 20 journey parts.
-   */
-  describe("a practice version whose ref the app has deleted", () => {
-    const rebuilt = "inf/rebuilt-on-practice";
-
-    /** The code checks a push of `branch` at `sha` ran, with the notices its base step wrote to `log`. */
-    const checkedWith = (sha: string, branch: string, log: string): Push => ({
-      ...pushRun(sha, branch),
-      event: "push",
-      jobs: [
-        {
-          id: nextRun++,
-          name: codeChecksName("push"),
-          conclusion: "success",
-          notes: [...log.matchAll(/^::notice title=(.*?)::(.*)$/gm)].map(
-            ([, title = "", message = ""]) => ({ title, message }),
-          ),
-        },
-      ],
-    });
-
-    /**
-     * A change rebuilt on a practice version over an open batch, checked while
-     * the version's ref stood, which the app has deleted since.
-     */
-    async function deletedPractice() {
-      const repo = scratch();
-      const { git, commit, changeBase } = repo;
-      const left = commit("main.txt");
-      git("checkout", "-q", "-b", "infinitary-batch/f6cd5837");
-      const batch = commit("change-in-batch.txt", undefined, "UTC0");
-      const practice = practiceOn(repo, batch, ["change-ahead-1.txt", "change-ahead-2.txt"]);
-      git("checkout", "-q", "-b", rebuilt, practice);
-      const rebuild = commit("rebuilt.txt");
-      const { log } = await changeBase();
-      git("push", "-q", "origin", "--delete", "refs/infinitary/practice/725b77f7");
-      return { ...repo, left, batch, practice, rebuild, push: checkedWith(rebuild, rebuilt, log) };
-    }
-
-    it("is still where a change started on the rebuild is measured from, and one started on that change", async () => {
-      const { git, commit, changeBase, practice, rebuild, push } = await deletedPractice();
-      git("checkout", "-q", "-b", "inf/started-on-the-rebuild");
-      commit("own-1.txt");
-      const started = commit("own-2.txt");
-      const result = await changeBase(await standIn({ runs: [], pushes: [push] }));
-      expect(result).toMatchObject({ env: `CHANGE_BASE=${practice}`, output: "" });
-      expect(result.log).toContain(
-        `::notice title=Checked on its own::This branch is built on the practice version ${practice}, whose ref the app has deleted since, and carries commit ${rebuild}, which branch ${rebuilt} pushed`,
-      );
-      // That notice alone tells the next change up.
-      git("checkout", "-q", "-b", "inf/started-on-that");
-      commit("own-3.txt");
-      const above = checkedWith(started, "inf/started-on-the-rebuild", result.log);
-      expect(await changeBase(await standIn({ runs: [], pushes: [above] }))).toMatchObject({
-        env: `CHANGE_BASE=${practice}`,
-        output: "",
-      });
-    });
-
-    it("is named by a rebuild's check that could not read whose commits it carried", async () => {
-      const repo = scratch();
-      const { git, commit, changeBase } = repo;
-      const practice = practiceOn(repo, commit("main.txt"), ["change-ahead.txt"]);
-      git("checkout", "-q", "-b", rebuilt, practice);
-      const rebuild = commit("rebuilt.txt");
-      const { log, output } = await changeBase(await standIn({ status: 403 }));
-      expect(output).toBe("");
-      git("push", "-q", "origin", "--delete", "refs/infinitary/practice/725b77f7");
-      git("checkout", "-q", "-b", "inf/started-on-the-rebuild");
-      commit("own.txt");
-      const pushes = [checkedWith(rebuild, rebuilt, log)];
-      expect(await changeBase(await standIn({ runs: [], pushes }))).toMatchObject({
-        env: `CHANGE_BASE=${practice}`,
-        output: "",
-      });
-    });
-
-    // Measured from the version, main's newer lines would count as the branch's own.
-    it("gives way to main's newer commit when the branch merged main in above it", async () => {
-      const { git, commit, changeBase, push } = await deletedPractice();
-      git("checkout", "-q", "main");
-      const later = commit("main-later.txt");
-      git("checkout", "-q", "-b", "inf/started-on-the-rebuild", rebuilt);
-      git("merge", "-q", "--no-ff", "-m", "merge", "main");
-      commit("own.txt");
-      expect(await changeBase(await standIn({ runs: [], pushes: [push] }))).toMatchObject({
-        env: `CHANGE_BASE=${later}`,
-        output: "",
-      });
-    });
-
-    it("leaves the change where it was, and says so, when GitHub's record cannot be read", async () => {
-      const { git, commit, changeBase, batch } = await deletedPractice();
-      git("checkout", "-q", "-b", "inf/started-on-the-rebuild");
-      commit("own.txt");
-      const result = await changeBase(await standIn({ status: 403 }));
-      expect(result).toMatchObject({ env: `CHANGE_BASE=${batch}`, output: "" });
-      expect(result.log).toMatch(
-        /::warning title=Branch runs unread::.*built on no practice version whose ref is gone/,
-      );
-    });
-
-    /**
-     * INF-19357: the phone check picked its base from live refs and earlier
-     * batch versions alone, so on version 460593c118 it compared 1,376 files,
-     * 98 of them phone files, where the branch check compares 34. The chooser
-     * runs the branch check's reader with the environment phone.yml gives its
-     * step.
-     */
-    it("is where a phone request on a change started on the rebuild is measured from", async () => {
-      const repo = await deletedPractice();
-      const { git, commit, practice, batch, push } = repo;
-      const branch = "inf/started-on-the-rebuild";
-      git("checkout", "-q", "-b", branch);
-      const head = commit("own.txt");
-      git("push", "-q", "origin", branch);
-      const api = await standIn({ runs: [], pushes: [push] });
-      phoneCheckout(repo, head, branch);
-      const given = phoneRequest.find((candidate) => candidate.id === "request-select")?.env ?? {};
-      /**
-       * The chooser's base for a request of `on` at `at` in the phone
-       * checkout, without and with the reader, run with the environment
-       * phone.yml gives its step. It runs in its own process, since the
-       * reader holds the process it runs in until it ends, and the stand-in
-       * answers from this one.
-       */
-      const chooserBase = async (at: string, on: string) => {
-        const values: Record<string, string> = {
-          "github.token": "token-of-this-run",
-          "github.ref_name": on,
-          "github.event.repository.default_branch": "main",
-        };
-        const stepEnv = Object.fromEntries(
-          Object.entries(given).flatMap(([name, value]) => {
-            const expression = /^\$\{\{ (.*) \}\}$/.exec(value)?.[1];
-            return expression && expression in values ? [[name, values[expression]]] : [];
-          }),
-        );
-        const chooser = [
-          `import { execFileSync } from "node:child_process";`,
-          `import { batchBase, recordedDeletedPractice } from ${JSON.stringify(join(root, "scripts/affected-phone.ts"))};`,
-          `const git = (args) => execFileSync("git", args, { encoding: "utf8" });`,
-          `const [head, root] = process.argv.slice(1);`,
-          `const plain = batchBase("origin/main", head, git);`,
-          `const found = batchBase("origin/main", head, git, undefined, [], recordedDeletedPractice(root));`,
-          `console.log(JSON.stringify({ plain, found }));`,
-        ].join("\n");
-        const { stdout } = await promisify(execFile)(
-          process.execPath,
-          ["--input-type=module", "-e", chooser, at, root],
-          {
-            cwd: join(repo.dir, "checked"),
-            env: {
-              ...repo.env,
-              GITHUB_REPOSITORY: repository,
-              GITHUB_API_URL: api.url,
-              ...stepEnv,
-            },
-          },
-        );
-        return { stepEnv, ...(JSON.parse(stdout) as Record<"plain" | "found", unknown>) };
-      };
-      expect(await chooserBase(head, branch)).toEqual({
-        stepEnv: {
-          BATCH_RUNS_TOKEN: "token-of-this-run",
-          OWN_BRANCH: branch,
-          DEFAULT_BRANCH: "main",
-        },
-        plain: { base: batch, batch },
-        found: { base: practice, batch: practice },
-      });
-      // The rebuild's own later version: only another branch's push names the version.
-      git("checkout", "-q", rebuilt);
-      const later = commit("rebuilt-later.txt");
-      git("push", "-q", "origin", rebuilt);
-      phoneCheckout(repo, later, rebuilt);
-      expect(await chooserBase(later, rebuilt)).toMatchObject({ found: { base: batch, batch } });
-    });
-
-    // Every job of every push runs the step, on one hourly allowance of requests.
-    it("is never asked about on a branch with no commit the app wrote beneath its own", async () => {
-      const { git, commit, changeBase } = scratch();
-      commit("main.txt");
-      git("checkout", "-q", "-b", "inf/ordinary");
-      for (const file of ["own-1.txt", "own-2.txt", "own-3.txt"]) commit(file);
-      const api = await standIn({ runs: [] });
-      await changeBase(api);
-      expect(api.asked.filter(({ path }) => path.includes("/workflows/ci.yml/"))).toEqual([]);
-    });
-
-    /**
-     * The rule, over every stack of one or two commits between a practice
-     * version and a branch's newest commit, each in every state GitHub's
-     * record can hold it in: the change is measured from the version when a
-     * push of another task branch at one of them had its own code checks name
-     * that version, through the nearest such commit, and never otherwise.
-     */
-    it("counts only when another branch's own check beneath named it, for every pair of states", async () => {
-      const version = "a".repeat(40);
-      const elsewhere = "b".repeat(40);
-      const other = "inf/change-below";
-      const notice = (named: string) => ({
-        title: "Checked on its own",
-        message: `This branch is built on the practice version ${named}, which carries the changes ahead of it in line, and carries commit ${elsewhere}.`,
-      });
-      const told = {
-        title: "Checked in the batch",
-        message: `This branch is built on the practice version ${version}, which carries the changes ahead of it in line, so the batch's own run checks it.`,
-      };
-      const onBatch = {
-        title: "Checked in the batch",
-        message: `This branch is built on the batch version ${version}, so the batch's own run checks it.`,
-      };
-      /** A push of `sha` whose code checks ran once for each list of notices given. */
-      const noted = (
-        sha: string,
-        attempts: { title: string; message: string }[][],
-        { branch = other, from = repository, event = "push", job = codeChecksName("push") } = {},
-      ): Push => ({
-        ...pushRun(sha, branch),
-        head_repository: { full_name: from },
-        event,
-        jobs: attempts.map((notes) => ({ id: nextRun++, name: job, conclusion: "failure", notes })),
-      });
-      const named = [[notice(version)]];
-      const states: { [state: string]: { counts: boolean; run?: (sha: string) => Push } } = {
-        "never pushed": { counts: false },
-        "named it": { counts: true, run: (sha) => noted(sha, named) },
-        "left to the batch from it": { counts: true, run: (sha) => noted(sha, [[told]]) },
-        "named it before a later attempt did not": {
-          counts: true,
-          run: (sha) => noted(sha, [[notice(version)], []]),
-        },
-        "named nothing": { counts: false, run: (sha) => noted(sha, [[]]) },
-        "named it as a batch version": { counts: false, run: (sha) => noted(sha, [[onBatch]]) },
-        "named a version of another line": {
-          counts: false,
-          run: (sha) => noted(sha, [[notice(elsewhere)]]),
-        },
-        "named itself": { counts: false, run: (sha) => noted(sha, [[notice(sha)]]) },
-        "named by another job": {
-          counts: false,
-          run: (sha) => noted(sha, named, { job: "Branch push · Tests a change reaches (Linux)" }),
-        },
-        "requested by hand": {
-          counts: false,
-          run: (sha) => noted(sha, named, { event: "workflow_dispatch" }),
-        },
-        "pushed by this very branch": {
-          counts: false,
-          run: (sha) => noted(sha, named, { branch: "inf/this-change" }),
-        },
-        "pushed by a batch's branch": {
-          counts: false,
-          run: (sha) => noted(sha, named, { branch: "infinitary-batch/7" }),
-        },
-        "pushed in a fork": {
-          counts: false,
-          run: (sha) => noted(sha, named, { from: "contributor/infinitary-apps" }),
-        },
-      };
-      const names = Object.keys(states);
-      const stacks = [
-        ...names.map((name) => [name]),
-        ...names.flatMap((nearer) => names.map((further) => [nearer, further])),
-      ].map((stack, at) => ({
-        stack,
-        shas: stack.map((_, depth) => `${at}${depth}`.padStart(40, "0")),
-      }));
-      const api = await standIn({
-        runs: [],
-        pushes: stacks.flatMap(({ stack, shas }) =>
-          stack.flatMap((name, depth) => states[name]?.run?.(shas[depth] ?? "") ?? []),
-        ),
-      });
-      const answers = await everyAnswer(
-        api,
-        "--deleted-practice",
-        stacks.map(({ shas }) => [...shas.map((sha) => `${sha} -0800`), `${version} +0000`]),
-      );
-      const wrong = stacks.flatMap(({ stack, shas }, at) => {
-        const through = shas[stack.findIndex((name) => states[name]?.counts)];
-        const expected = through ? `${version} ${through} ${other}\n` : "";
-        return answers[at] === expected
-          ? []
-          : [`${stack.join(" over ")}: ${answers[at] || "none"}`];
-      });
-      expect(stacks).toHaveLength(182);
-      expect(wrong).toEqual([]);
-    });
-  });
-
   /**
    * INF-17455: "A change stacked on another change's approved version is
    * measured for file growth from that version, so only its own lines count,
@@ -1175,7 +549,7 @@ describe("the change's base (ci.yml)", () => {
       size: string | null,
       { branch = other, event = "push" as "push" | "workflow_dispatch", from = repository } = {},
     ): Push => ({
-      id: nextRun++,
+      id: nextRunId(),
       head_sha: sha,
       head_branch: branch,
       head_repository: { full_name: from },
@@ -1298,9 +672,11 @@ describe("the change's base (ci.yml)", () => {
       expect(readable(left, page)).toBe("as main had it");
       expect(readable("origin/main", "docs/newer.md")).toBe("as main has it now");
 
-      // The other jobs of the branch check read the change's base alone.
+      // The other jobs read the change's base and, for a failed test step's generators (INF-16989's follow-up), where
+      // the branch left main, by the ref that outlives main's.
       await changeBase(api, "push", "20", github);
       expect(readable(batch, page)).toBe("as the batch has it");
+      expect(readable(LEFT_MAIN_REF, page)).toBe("as main had it");
     });
 
     // A pull request's commits may come from a fork, which could carry another branch's version,

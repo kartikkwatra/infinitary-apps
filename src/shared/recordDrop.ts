@@ -1,7 +1,10 @@
-import type { DropTaskReview } from "./cards";
+import { inLanguage } from "./i18n/current.ts";
+import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type Said, said } from "./i18n/said.ts";
-import type { RecordBarEnd } from "./recordBar";
+import { type NamedLine, namedLine, namedLinesText, namesLeftOut } from "./namedList.ts";
+import type { RecordBarEnd } from "./recordBarRule";
+import type { DropTaskReview } from "./taskLifecycleOps";
 import type { DropEffects } from "./tasks";
 
 /**
@@ -22,7 +25,11 @@ export const DROP_WORDS = {
     return m.recordDropReviewStale();
   },
 };
-export const DROP_TASK_LABEL = englishOf(said("recordDropTask"));
+/**
+ * Worded by its message's own function, never `englishOf`: the design library
+ * exports it, so a lookup by name here would keep the whole catalog in every panel.
+ */
+export const DROP_TASK_LABEL = inLanguage(SOURCE_LANGUAGE, () => m.recordDropTask());
 export const DROP_CANCEL_LABEL = m.recordDropCancel();
 export const HIDE_RECORD_LABEL = "Hide";
 
@@ -40,54 +47,81 @@ export const DROP_REVIEW_STALE = englishOf(said("recordDropReviewStale"));
 
 /** Drop task's one question, saying whether unfinished work is kept (the captain's `end_verb`). */
 export function dropConfirmLead(key: string, started = false): string {
-  return started
-    ? `Drop ${key}? It ends the task and keeps a copy of its unfinished work.`
-    : `Drop ${key}? It won't start, and there is no unfinished work to keep. Its record stays.`;
+  return started ? m.recordDropStarted({ key }) : m.recordDropUnstarted({ key });
 }
 
-/** The cards a drop takes down before the captain answered them, one sentence each. */
-export function dropOpenCardsLine(
+/**
+ * The cards a drop takes down before the captain answered them: one sentence
+ * each while a sentence could name them all, and one for all of them past that.
+ */
+function openCardsLine(
   questions: readonly { title: string }[] | null | undefined,
-): string | null {
+): NamedLine | null {
   if (!questions?.length) return null;
-  return questions.map(({ title }) => m.recordDropOpenCard({ title })).join(" ");
+  const titles = questions.map(({ title }) => title);
+  if (namesLeftOut(titles) === 0)
+    return { text: titles.map((title) => m.recordDropOpenCard({ title })).join(" ") };
+  return namedLine(titles, (few) => m.recordDropOpenCards({ count: titles.length, titles: few }));
 }
 
-export function dropWaitingLine(waiting: readonly { key: string }[]): string | null {
-  if (waiting.length === 0) return null;
-  if (waiting.length === 1) {
-    return `${waiting[0]?.key} is still waiting on this work. Dropping this task will not start it.`;
-  }
-  const keys = waiting.map((task) => task.key).join(", ");
-  return `${waiting.length} tasks are still waiting on this work (${keys}). Dropping this task will not start them.`;
+type DropTask = { key: string; title?: string };
+
+/** A sentence naming tasks by key, whose rows say each one's title too. */
+function taskLine(tasks: readonly DropTask[], say: (keys: string) => string): NamedLine | null {
+  if (tasks.length === 0) return null;
+  return namedLine(
+    tasks.map(({ key }) => key),
+    say,
+    tasks.map(({ key, title }) => (title ? `${key} ${title}` : key)),
+  );
 }
 
-export function dropUnderwayLine(underway: readonly { key: string }[]): string | null {
-  if (underway.length === 0) return null;
-  const keys = underway.map((task) => task.key).join(", ");
-  return underway.length === 1
-    ? `${keys} is already working and will not be stopped.`
-    : `${underway.length} tasks are already working (${keys}) and will not be stopped.`;
+function waitingLine(waiting: readonly DropTask[]): NamedLine | null {
+  return taskLine(waiting, (keys) => m.recordDropWaiting({ count: waiting.length, keys }));
+}
+
+function underwayLine(underway: readonly DropTask[]): NamedLine | null {
+  return taskLine(underway, (keys) => m.recordDropUnderway({ count: underway.length, keys }));
 }
 
 /**
  * What a drop does to the task's open parts (INF-3169's one drop): they stay
  * planned, and one that started keeps working.
  */
+function partsLines(
+  parts: readonly { key: string; title: string; started?: boolean }[],
+): NamedLine[] {
+  const planned = parts.filter((part) => !part.started);
+  const started = parts.filter((part) => part.started);
+  return [
+    taskLine(planned, (keys) => m.recordDropPartsPlanned({ count: planned.length, keys })),
+    taskLine(started, (keys) => m.recordDropPartsStarted({ count: started.length, keys })),
+  ].filter((line) => line !== null);
+}
+
+/*
+ * Each sentence alone, as text, for a panel that draws its own question
+ * (docs/personal-panels.md): a panel saved before the rows calls these.
+ */
+
+export function dropOpenCardsLine(
+  questions: readonly { title: string }[] | null | undefined,
+): string | null {
+  return openCardsLine(questions)?.text ?? null;
+}
+
+export function dropWaitingLine(waiting: readonly { key: string }[]): string | null {
+  return waitingLine(waiting)?.text ?? null;
+}
+
+export function dropUnderwayLine(underway: readonly { key: string }[]): string | null {
+  return underwayLine(underway)?.text ?? null;
+}
+
 export function dropPartsLine(
   parts: readonly { key: string; title: string; started?: boolean }[],
 ): string | null {
-  if (parts.length === 0) return null;
-  const started = parts.filter((part) => part.started).map((part) => part.key);
-  const planned = parts.filter((part) => !part.started).map((part) => part.key);
-  const lines: string[] = [];
-  if (planned.length === 1) lines.push(`Its part ${planned[0]} stays planned.`);
-  else if (planned.length > 1)
-    lines.push(`Its ${planned.length} parts (${planned.join(", ")}) stay planned.`);
-  if (started.length === 1) lines.push(`Its part ${started[0]} has started and keeps working.`);
-  else if (started.length > 1)
-    lines.push(`Its ${started.length} parts that started (${started.join(", ")}) keep working.`);
-  return lines.join(" ");
+  return namedLinesText(partsLines(parts)) || null;
 }
 
 /**
@@ -107,25 +141,23 @@ export function dropRefusalOf(
  * Drop task's question on the record: its lead, then the cards it takes
  * down unanswered (`TaskDetail.openQuestions`), then, for never-started
  * work, what happens to its parts and to the tasks waiting on it or already
- * working.
+ * working. Each is a sentence whose view opens the names it leaves out.
  */
 export function dropQuestionOf(
   key: string,
   end: RecordBarEnd,
   effects: DropEffects | null | undefined,
   questions?: readonly { title: string }[],
-): string {
+): NamedLine[] {
   const consequences =
     end === "drop-task" && effects
-      ? [
-          dropPartsLine(effects.parts),
-          dropWaitingLine(effects.waiting),
-          dropUnderwayLine(effects.underway),
-        ]
+      ? [...partsLines(effects.parts), waitingLine(effects.waiting), underwayLine(effects.underway)]
       : [];
-  return [dropConfirmLead(key, end === "stop-task"), dropOpenCardsLine(questions), ...consequences]
-    .filter(Boolean)
-    .join(" ");
+  return [
+    { text: dropConfirmLead(key, end === "stop-task") },
+    openCardsLine(questions),
+    ...consequences,
+  ].filter((line) => line !== null);
 }
 
 export function dropStartedRefusal(taskKey: string): string {

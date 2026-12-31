@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "live-task-notices-split",
+      "reason": "Internal: Live task policy and priority notices move into their own orchestrator module without changing what the app tells users or crewmates."
+    }
+  ]
+}

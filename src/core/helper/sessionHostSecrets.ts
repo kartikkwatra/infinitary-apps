@@ -33,6 +33,11 @@ const SECRET_RUN_FILES = contractChange("secret-run-files");
 const SECRET_FIRST_RUN_IN_PLACE = contractChange("secret-first-run-in-place");
 /** A home that reads a failed Secrets run's typed reason (`secret-use-failure.md`). */
 const SECRET_USE_FAILURE = contractChange("secret-use-failure");
+/** A home that reads that a Secrets program could not load a library (`secret-library-not-loaded.md`). */
+const SECRET_LIBRARY_NOT_LOADED = contractChange("secret-library-not-loaded");
+
+/** A home that names a run's environment and decides by it (`secret-runs-inside.md`). */
+const SECRET_RUNS_INSIDE = contractChange("secret-runs-inside");
 
 /** What the uses lean on of `SessionHost`, which holds the tasks. */
 type SecretsHost = {
@@ -48,7 +53,7 @@ export class SessionHostSecrets {
   constructor(
     private readonly options: Pick<
       SessionHostOptions,
-      "tasks" | "commandFolders" | "homeChanges" | "commands"
+      "tasks" | "commandFolders" | "homeChanges" | "commands" | "environments"
     >,
     private readonly host: SecretsHost,
   ) {}
@@ -69,7 +74,12 @@ export class SessionHostSecrets {
           listsChange(this.options.homeChanges?.() ?? null, SECRET_RUN_FILES),
         takesCheckedAgain: () =>
           listsChange(this.options.homeChanges?.() ?? null, SECRET_FIRST_RUN_IN_PLACE),
+        environmentOf: async () => this.options.environments?.insideOf(held.task),
+        takesEnvironment: () =>
+          listsChange(this.options.homeChanges?.() ?? null, SECRET_RUNS_INSIDE),
         takesFailure: () => listsChange(this.options.homeChanges?.() ?? null, SECRET_USE_FAILURE),
+        takesLibraryNotLoaded: () =>
+          listsChange(this.options.homeChanges?.() ?? null, SECRET_LIBRARY_NOT_LOADED),
         kept: {
           read: () => this.options.tasks.secretReceipts(held.task),
           write: (receipts) => this.options.tasks.keepSecretReceipts(held.task, receipts),

@@ -1,5 +1,5 @@
 {
-  "noticeAskInProject": "{ask} · {project}",
+  "noticeAskInProject": "{ask}\u2003{project}",
   "noticeReadyToMerge": "可以合併",
   "noticeReply": "回覆"
 }

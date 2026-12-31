@@ -31,10 +31,10 @@ struct PhoneChromeTests {
     /// Formal verification, bounded check: every trace of 1 to 5 steps of 3 to 64 points up or down, from the top, the
     /// middle and near the end of bodies overflowing by 60, 119, 120, 300 and 2,600 points (four screens), run through
     /// the rule the app calls, with Home's move of the words as the bar leaves and returns. After each step: never
-    /// hidden within 8 points of the top, within 1 of the end, or for an overflow under 120; hidden only once the
-    /// unbroken downward travel reached 40; shown once the unbroken upward travel reaches 24; the words keep their place
-    /// on screen across every hide and show, and the reading after that move changes nothing; and while hidden inside
-    /// the end zone the foot's top edge meets the last line.
+    /// hidden within 8 points of the top or for an overflow under 120; hidden only once the unbroken downward travel
+    /// reached 40; shown once the unbroken upward travel reaches 24; the words keep their place on screen across every
+    /// hide and show, and the reading after that move changes nothing; and while hidden inside the end zone the foot's top
+    /// edge meets the last line. Where the trace rests, the chrome is whole inside the end zone and stays away before it.
     @Test func hidesOnlyWhileReadingAndComesBack() {
         var cases = 0
         for overflow in [60.0, 119, 120, 300, 2_600] {
@@ -70,7 +70,6 @@ struct PhoneChromeTests {
                             }
                             let distance = Self.travel(overflow, hidden: chrome.hidden) - offset
                             if offset <= 8 { #expect(!chrome.hidden, "\(name): hidden at the top") }
-                            if distance <= 1 { #expect(!chrome.hidden, "\(name): hidden at the end") }
                             if chrome.hidden {
                                 // The scroller keeps the zone under its words while hidden, so the last line stands
                                 // `distance` below the zone's top, and the foot rides up `ride` of the zone.
@@ -79,11 +78,36 @@ struct PhoneChromeTests {
                                 #expect(abs(lastLine - footTop) < 0.001, "\(name): foot at \(footTop), last line at \(lastLine)")
                             }
                         }
+                        let distance = Self.travel(overflow, hidden: chrome.hidden) - offset
+                        let read = chrome.hidden && distance >= Self.zone
+                        chrome.rested()
+                        #expect(chrome.hidden == read, "overflow \(overflow) from \(start) trace \(trace): at rest \(distance) from the end")
                     }
                 }
             }
         }
         #expect(cases == 5 * 3 * (10 + 100 + 1_000 + 10_000 + 100_000))
+    }
+
+    /// The captain, on a fast swipe into the end: "the whole UI will "bounce" a bit, which looks janky". The readings of one
+    /// such swipe on an iPhone 17 Pro simulator: 30 points past the end and back, which is no scroll up, so the chrome stays
+    /// aside until the words rest.
+    @Test func theSpringBackFromPastTheEndIsNoScrollUp() {
+        var chrome = PhoneChrome()
+        let read = { (offset: Double) in PhoneChrome.Reading(offset: offset, travel: 1767.33, overflow: 1821.33, zone: 90, lift: 54) }
+        for offset in [1172.67, 1206.67, 1239.67, 1491.67, 1695.33, 1744.33, 1774, 1797.33, 1790.33, 1781, 1776.67, 1773, 1768] {
+            chrome.scrolled(read(offset))
+        }
+        #expect(chrome.hidden, "the spring back showed the chrome under the coast")
+        // A second swipe before the words rest pulls them further out, and its spring back runs faster than a flick up.
+        let second: [(past: Double, speed: Double)] = [(188.67, 419), (188.34, -40), (183, -320), (174, -539), (163, -663),
+                                                       (150.67, -738), (138, -759), (125.34, -763)]
+        for (past, speed) in second {
+            chrome.scrolled(.init(offset: 1767.33 + past, travel: 1767.33, overflow: 1821.33, zone: 90, speed: speed, lift: 54))
+        }
+        #expect(chrome.hidden, "the second swipe's spring back read as a flick up")
+        chrome.rested()
+        #expect(!chrome.hidden, "the chrome stayed aside at rest at the end")
     }
 
     /// Formal verification, bounded check: while any pin holds (an assistive setting, Undo, the reason pill, the swipe

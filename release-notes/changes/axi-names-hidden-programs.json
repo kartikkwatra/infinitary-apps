@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "axi-names-hidden-programs",
+      "kind": "fix",
+      "area": "settings",
+      "title": "The Infinitary command says why it cannot work where Linux hides other accounts' programs",
+      "body": "On a Linux computer whose administrator hides other accounts' programs (the hidepid option on /proc), infinitary-axi cannot check which program asked, so it sends nothing. It now names that setting and what the administrator can change, instead of telling you to run it again, which never helped.",
+      "noPicture": "The command's refusal in a terminal changes its words; no view of the app changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

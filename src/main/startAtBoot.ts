@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { powerShellWord } from "@core/devices/joinCommand";
 import { bootPlist, bootUnit, runAgentEnv } from "@core/helper/background";
+import { type CarriedProxy, forgetCarriedProxy, keepCarriedProxy } from "@core/helper/carriedProxy";
 import { type SystemdRuntime, systemdRuntime } from "@core/helper/linuxStartup";
 import { askAgentRunStop, loginAgentFile, sessionAgentFile } from "@core/helper/runAgent";
 import {
@@ -179,8 +180,10 @@ export type BootContext = {
   launcher: Launcher;
   /** The data folder `run` opens, whose lock says whether Infinitary is open now. */
   dataDir: string;
-  /** What the service carries of this process's environment: a development run's stand-ins alone. */
+  /** What the service's own definition sets of this process's environment: a development run's stand-ins alone. */
   env: Readonly<Record<string, string>>;
+  /** The proxy this command was started with (`carriedProxy`), kept for the run the entry starts. */
+  proxy: CarriedProxy;
   cwd: string;
   /** This user's systemctl, which it asks with `--user`; null where the search path has none. */
   systemctl: Launchctl | null;
@@ -262,6 +265,7 @@ export async function runStartAtBoot(asked: BootAsked, context: BootContext): Pr
     askAgentRunStop(context.dataDir);
     const stopped = await systemd.stop(`${context.label}.service`);
     if (stopped.kept) return fail(1, BOOT_WORDS.linuxStopRefused(context.user, stopped.said));
+    await forgetCarriedProxy(context.dataDir);
     const lines = was ? BOOT_WORDS.off(context.user) : BOOT_WORDS.wasOff(context.user);
     return {
       code: 0,
@@ -286,6 +290,7 @@ export async function runStartAtBoot(asked: BootAsked, context: BootContext): Pr
   if (typeof settings === "object") return settings;
   const lingers = await lingering(context);
   try {
+    await keepCarriedProxy(context.dataDir, context.proxy);
     // With the link that starts it at the next login or boot, even when this
     // user's systemd cannot be asked now.
     systemd.write(
@@ -378,6 +383,8 @@ async function macStartAtBoot(asked: BootAsked, context: BootContext): Promise<B
     }
     rmSync(agent, { force: true });
     rmSync(prepared, { force: true });
+    // The window's own agent in the data folder may still start its run again with it.
+    if (!existsSync(sessionAgentFile(context))) await forgetCarriedProxy(context.dataDir);
     const lines = existsSync(placed)
       ? BOOT_WORDS.macOff(context.user, removal)
       : was
@@ -392,6 +399,7 @@ async function macStartAtBoot(asked: BootAsked, context: BootContext): Promise<B
   const log = join(context.homeDir, "Library", "Logs", `${context.label}.log`);
   try {
     mkdirSync(dirname(log), { recursive: true });
+    await keepCarriedProxy(context.dataDir, context.proxy);
     writeAgent(
       { label: context.label, file: agent },
       bootPlist({
@@ -475,6 +483,7 @@ async function windowsStartAtBoot(asked: BootAsked, context: BootContext): Promi
         error: said([error instanceof Error ? error.message : String(error)]),
       };
     }
+    await forgetCarriedProxy(context.dataDir);
     const lines = was ? BOOT_WORDS.windowsOff(context.user) : BOOT_WORDS.wasOff(context.user);
     return { code: 0, out: said(lines), error: "" };
   }
@@ -489,6 +498,7 @@ async function windowsStartAtBoot(asked: BootAsked, context: BootContext): Promi
   });
   let registered: boolean;
   try {
+    await keepCarriedProxy(context.dataDir, context.proxy);
     registered = await registerRunTask(schtasks, { label: context.label, file, xml });
   } catch (error) {
     return {

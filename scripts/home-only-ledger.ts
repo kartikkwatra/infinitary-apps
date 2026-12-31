@@ -41,6 +41,7 @@ export const LEDGER: Ledger = {
   "inf:standby:saved-addresses": windowOnly,
   "inf:devices:link-at": windowOnly,
   "inf:own-window:here": windowOnly,
+  "inf:own-window:unsent-words": windowOnly,
   "inf:own-window:answer": windowOnly,
   "inf:own-window:focused": windowOnly,
   "inf:own-window:secret-copy": windowOnly,

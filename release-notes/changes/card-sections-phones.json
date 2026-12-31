@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "card-sections-phones",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Go straight to a section of a card from your phone",
+      "body": "On a call from the iPhone, iPad or Android app, ask to see part of the card in front, such as its storage format, and your first mate brings that heading, folded part, question or figure to the top, opens it when it is folded, and marks the words you name. It also hears the whole card on these calls now, up to 16,000 characters, so it can answer from any part.",
+      "picture": {
+        "dark": "card-sections-phones-dark.webp",
+        "light": "card-sections-phones-light.webp",
+        "alt": "A card on an Android tablet during a call, its Storage format part open at the top with the words One row per marker marked"
+      },
+      "docsSite": [
+        "the-first-mate"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { FmEvent } from "@shared/events";
 import { forgeOf, GITHUB_COM, kindOfHost } from "@shared/forge";
 import { accountWaitTarget, hostOfSignInKey } from "@shared/forgeAccounts";
@@ -9,6 +10,7 @@ import {
   type ForgeProjectListing,
   forgeSignInCardId,
 } from "@shared/forges";
+import type { ProjectBlock } from "@shared/projectBlocks";
 import type { HostCapabilities } from "../host";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import type { FirstmateAgentOptions } from "../orchestrator/firstmateAgent";
@@ -16,7 +18,14 @@ import type { AppPaths } from "../paths";
 import type { TrackingStore } from "../releaseTracking";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
-import { type Forge, ForgeAllowanceSpent, ForgeError, type ForgeLocation } from "./forge";
+import { FIRST_READS_FILE, FirstReads } from "./firstReads";
+import {
+  type Forge,
+  ForgeAllowanceSpent,
+  ForgeError,
+  type ForgeLocation,
+  type ProjectReading,
+} from "./forge";
 import { githubCliFor } from "./githubCli";
 import { forgeHealthNoteLine } from "./healthNote";
 import { HostCalls } from "./hostCalls";
@@ -29,6 +38,7 @@ import {
   isSignInForgeFailure,
   remoteProjectsText,
 } from "./index";
+import { type ProjectAsk, ProjectBlocks } from "./projectBlocks";
 import { BitbucketForge } from "./providers/bitbucket/bitbucketForge";
 import { readBitbucketOpenChanges } from "./providers/bitbucket/changes";
 import { bitbucketApiBaseFor } from "./providers/bitbucket/client";
@@ -85,6 +95,14 @@ export type HomeForges = {
    * can open it.
    */
   accountToAdd: (origin: string) => Promise<AccountToAdd>;
+  /**
+   * Whether the person's sign-in opens a project, and the organization that
+   * stops it (docs/forge.md, "An organization that blocks the app"). With no
+   * account named, the one the project at that address records is asked.
+   */
+  projectReading: (origin: string, ask?: ProjectAsk) => Promise<ProjectReading>;
+  /** The organization alone, for a reader that acts on nothing else. */
+  projectBlock: (origin: string, ask?: ProjectAsk) => Promise<ProjectBlock | undefined>;
   /** Reads the person's star on the project when one is due (`StarRead`); settles whatever GitHub answers. */
   readStar: () => Promise<void>;
   /** The integrations read the github.com sign-in: each change to the sign-ins is one of theirs. */
@@ -96,7 +114,11 @@ export type HomeForges = {
   attachCrew: (crew: {
     supervisor: Pick<
       CrewSupervisor,
-      "cards" | "resumeForgeSignInTasks" | "finishCardForgeSignIn" | "forgeSignInWaits"
+      | "cards"
+      | "resumeForgeSignInTasks"
+      | "finishCardForgeSignIn"
+      | "forgeSignInWaits"
+      | "organizationWaits"
     >;
     tasks: Pick<TaskService, "listLive">;
     broadcastEvent: (event: FmEvent) => void;
@@ -130,7 +152,8 @@ export function accountOpening(
 export type AccountToAdd =
   | { kind: "use"; account?: string }
   | { kind: "choose"; accounts: { user: string; login: string | null }[] }
-  | { kind: "none"; host: string }
+  /** `block`: the organization that stops one of the accounts, where the host names it. */
+  | { kind: "none"; host: string; block?: ProjectBlock }
   /** An account's read failed for another reason than not finding the project: nothing is known. */
   | { kind: "unknown"; host: string };
 
@@ -149,7 +172,7 @@ export function startHomeForges(options: {
   const { host, paths, repos } = options;
   const forgeEndpoints = { packaged: host.app.packaged };
   // Every GitHub read the app makes, through one store of answers GitHub
-  // tagged: an unchanged answer is a 304 that spends no allowance (INF-2149).
+  // tagged: an unchanged answer is a 304 that does not count against the rate limit (INF-2149).
   const githubReads = conditionalGets();
   // How many calls each sign-in has left, from every answer the forges below hear.
   // Each hour's highest count goes to a file: a packaged app's console reaches none.
@@ -164,6 +187,7 @@ export function startHomeForges(options: {
     },
   });
   const watchFacts = new GitHubWatchFacts();
+  const firstReads = new FirstReads(join(paths.forgesDir, FIRST_READS_FILE));
   let onForgeHealth: (change: ForgeHealthChange) => void = () => {};
   let onForgeRenewed: (key: string) => void = () => {};
   let integrationsChanged: () => void = () => {};
@@ -246,8 +270,9 @@ export function startHomeForges(options: {
     const signIn = () => signInOf(location, forgeHost);
     return keyed(
       new GitHubForge(location, {
-        fetch: hostCalls.hearing("github", signIn, apiBaseUrl, githubReads),
+        fetch: hostCalls.hearing("github", signIn, apiBaseUrl, githubReads, githubReads.settled),
         watchFacts,
+        firstReads,
         ...through(location, forgeHost),
         apiBaseUrl,
       }),
@@ -307,6 +332,29 @@ export function startHomeForges(options: {
   const forgeFor: ReturnType<typeof createForgeResolver> = beforeAct
     ? (repo, fallbackDir) => settledFirst(resolve(repo, fallbackDir), beforeAct)
     : resolve;
+  const blocks = new ProjectBlocks({
+    signIns: forgeSignIns,
+    packaged: host.app.packaged,
+    fetchFor: (key, apiBaseUrl) => hostCalls.hearing("github", () => key, apiBaseUrl, githubReads),
+  });
+  const projectReading: HomeForges["projectReading"] = (origin, ask = {}) => {
+    const where = forgeOf(origin, forgeSignIns.knownHosts());
+    const account =
+      ask.account ??
+      repos.list().find((repo) => {
+        const lives = forgeOf(repo.origin, forgeSignIns.knownHosts());
+        return (
+          lives.host === where.host &&
+          lives.owner?.toLowerCase() === where.owner?.toLowerCase() &&
+          lives.name?.toLowerCase() === where.name?.toLowerCase()
+        );
+      })?.forgeAccount;
+    return blocks.read(origin, { ...ask, ...(account ? { account } : {}) });
+  };
+  const projectBlock: HomeForges["projectBlock"] = async (origin, ask) => {
+    const reading = await projectReading(origin, ask);
+    return reading.reads === "blocked" ? reading.block : undefined;
+  };
   /** A host's forge with no project, through one sign-in: `target`'s key, or the host's first account. */
   const forgeOnHost = (
     target: string,
@@ -338,6 +386,8 @@ export function startHomeForges(options: {
       remoteProjectsText({
         name,
         foundLocally,
+        blockOn: (forgeHost, key, fullName) =>
+          blocks.on(`https://${forgeHost}/${fullName}`, { signIn: key }),
         // Each account lists what it can open: a host with several is read once per account.
         hosts: forgeSignIns.view().hosts.flatMap((entry) => {
           const keys = forgeSignIns.accounts(entry.host).map((account) => account.key);
@@ -348,6 +398,7 @@ export function startHomeForges(options: {
             return [
               {
                 host: entry.host,
+                key,
                 name: keys.length > 1 && login ? `${entry.name} (${login})` : entry.name,
                 signedIn: forgeSignIns.isSignedIn(key),
                 login,
@@ -478,6 +529,8 @@ export function startHomeForges(options: {
     changes,
     projects: async (forgeHost) => (await projectsListed(forgeHost)).projects,
     projectsListed,
+    projectReading,
+    projectBlock,
     accountToAdd: async (origin) => {
       const where = forgeOf(origin, forgeSignIns.knownHosts());
       const forgeHost = where.host;
@@ -491,7 +544,7 @@ export function startHomeForges(options: {
           const project = await forgeOnHost(account.key)
             ?.findProject?.(fullName)
             .catch((caught: unknown) => {
-              // A signed-out account, or one the host refuses it to (such as an organization's single sign-on), cannot open it; a spent allowance or any other failure says nothing either way.
+              // A signed-out account, or one the host refuses it to (such as an organization's single sign-on), cannot open it; a rate limit refusal or any other failure says nothing either way.
               if (!cannotOpen(caught)) unknown = true;
               return null;
             });
@@ -504,7 +557,12 @@ export function startHomeForges(options: {
       const picked = accountOpening(
         read.flat().map(({ user, login, project }) => ({ user, login, canPush: project.canPush })),
       );
-      return picked.kind === "none" ? { kind: "none", host: forgeHost } : picked;
+      if (picked.kind !== "none") return picked;
+      const readings = await Promise.all(
+        held.map((account) => blocks.on(origin, { signIn: account.key })),
+      );
+      const block = readings.find((each) => each !== undefined);
+      return { kind: "none", host: forgeHost, ...(block ? { block } : {}) };
     },
     readStar: async () => {
       await starRead?.read();
@@ -548,6 +606,8 @@ export function startHomeForges(options: {
           supervisor.cards.hostCards.clearAuthDecisionCard(
             forgeSignInCardId(accountWaitTarget(forgeHost, user)),
           );
+        // Another sign-in, or another way in, may open what an organization stopped.
+        void supervisor.organizationWaits.recheck({ computerId: null });
         void supervisor
           .resumeForgeSignInTasks(forgeHost)
           .then(() =>

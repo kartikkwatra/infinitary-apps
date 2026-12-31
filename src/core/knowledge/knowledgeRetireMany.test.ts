@@ -114,7 +114,7 @@ describe("retiring an approved list", () => {
       ids: [article, claim, servers],
     });
     expect(f.announced).toEqual([
-      "First mate · retired 3 knowledge entries the captain approved (INF-9)",
+      "First mate\u2003retired 3 knowledge entries the captain approved (INF-9)",
     ]);
     expect(f.changes()).toBe(before + 1);
     for (const id of [article, claim, servers]) {
@@ -165,7 +165,7 @@ describe("retiring an approved list", () => {
       ids: [article],
     });
     expect(f.announced).toEqual([
-      "First mate · retired 1 knowledge entry the captain approved (INF-9)",
+      "First mate\u2003retired 1 knowledge entry the captain approved (INF-9)",
     ]);
     expect(f.service.get(CAPTAIN, servers).summary.retired).toBe(false);
     expect(f.service.get(CAPTAIN, review).summary.retired).toBe(false);

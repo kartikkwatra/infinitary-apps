@@ -5,6 +5,7 @@ import { basename, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { createVitest } from "vitest/node";
+import { SECOND_TRY } from "../scripts/batch-stop.mjs";
 import {
   DESKTOP_GROUPS,
   JOURNEY_GROUPS,
@@ -215,6 +216,7 @@ describe("the signed channel workflow", () => {
       "upload",
       "publish",
       "published",
+      "second-look",
     ]);
     const runner = (name: string) =>
       workflowValue(lane["runs-on"] ?? "", { matrix: { lane: name }, inputs: {}, vars: {} });
@@ -1445,19 +1447,25 @@ describe("an alpha from a push a batch partly covered", () => {
     )?.with?.script;
     const { run: main, jobs: mainJobs } = mainRun(["browser-1", "browser-2"]);
     const alphaUrl = `https://github.com/${repository}/actions/runs/123`;
-    const promote = async (groups: number[]) => {
+    const updateCheck = "Apply published-alpha update (Mac; Apple silicon)";
+    const promote = async (
+      groups: number[],
+      updates: Record<string, string> = { [updateCheck]: "success" },
+    ) => {
       const lead = "Automatic alpha · ";
       const alphaJobs = [
         `${lead}Desktop checks / ${lead}Check verification request`,
         ...groups.map((group) => serialJob(lead, group)),
-        `${lead}Published-alpha update check / ${lead}Apply published-alpha update (Mac; Apple silicon)`,
+        ...Object.keys(updates).map(
+          (name) => `${lead}Published-alpha update check / ${lead}${name}`,
+        ),
       ].map((name, index) => ({
         id: index + 1,
         name,
         run_id: 123,
         run_attempt: 1,
         status: "completed",
-        conclusion: "success",
+        conclusion: updates[name.split(" · ").at(-1) ?? ""] ?? "success",
       }));
       const outputs: Record<string, string> = {};
       const failures: string[] = [];
@@ -1529,6 +1537,16 @@ describe("an alpha from a push a batch partly covered", () => {
       outputs: { required: "false", alpha_run: alphaUrl },
       failures: [],
     });
+    // An alpha whose update check failed once and passed on its second try
+    // published, so it promotes as any other.
+    const again = `${SECOND_TRY}${updateCheck}`;
+    expect(await promote(every, { [updateCheck]: "failure", [again]: "success" })).toEqual({
+      outputs: { required: "false", alpha_run: alphaUrl },
+      failures: [],
+    });
+    expect(
+      (await promote(every, { [updateCheck]: "failure", [again]: "failure" })).failures,
+    ).toEqual(["Alpha 1.2.3-alpha.130 cannot be promoted: it has no passing update check."]);
     expect((await promote(every.filter((group) => group !== 2))).failures).toEqual([
       `Alpha 1.2.3-alpha.130 cannot be promoted: neither its release run ${alphaUrl} nor the runs it reused passed linux-serial-2.`,
     ]);

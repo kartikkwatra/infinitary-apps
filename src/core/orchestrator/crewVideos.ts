@@ -11,8 +11,8 @@ const VIDEO_GENERATION = contractChange("video-generation");
 /**
  * The video tool a crewmate session opening now is served
  * (docs/video-generation.md): `generate_video` and its line, only while the
- * computer it runs on has a Grok subscription that is on and the switch is
- * on. An unsafe data reader, which writes no file, and a computer without
+ * computer it runs on has a Grok subscription that is on and whose Use on
+ * takes the task's project, and the switch is on. An unsafe data reader, which writes no file, and a computer without
  * the change get none.
  */
 export function crewVideos(
@@ -25,7 +25,7 @@ export function crewVideos(
   if (!videos || crewmate.fenced) return {};
   const here = crewmate.machineId === LOCAL_MACHINE_ID;
   if (!here && !options.machines?.listsChange?.(crewmate.machineId, VIDEO_GENERATION)) return {};
-  if (!videos.served(crewmate.machineId)) return {};
+  if (!videos.served(crewmate.machineId, taskId)) return {};
   const own =
     binding.backend === "pi" && crewmate.model?.provider === GROK_PROVIDER_ID
       ? binding.accountId

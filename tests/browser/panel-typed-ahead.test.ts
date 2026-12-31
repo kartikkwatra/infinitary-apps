@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { noteStrayLetters, typeAhead } from "../../src/renderer/src/frameRealm/panelProps";
 import {
@@ -16,6 +16,16 @@ import {
  * while the page is born and the page types them into the field its ask
  * focuses (docs/ui-plugins.md, "A panel let go").
  */
+
+// Every limit here is on the person's own typing: how long letters are held and
+// how recent a stray one must be. A key press sent from the test takes as long
+// as a busy machine makes it, so the clock moves only when a test moves it.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 test("the window holds plain letters for a page being born, and Backspace takes one back", async () => {
   const prompt = document.createElement("textarea");
@@ -44,36 +54,26 @@ test("another key ends the hold and goes where it would have gone", async () => 
 test("letters held before another key ended the hold still go once the page is late", async () => {
   // A page not born within TYPED_AHEAD_MS gets none of the letters, so a
   // later press of the panel cannot type them minutes on.
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    holdTypedAhead("now");
-    await userEvent.keyboard("ab{Escape}");
-    vi.advanceTimersByTime(TYPED_AHEAD_MS);
-    expect(takeTypedAhead("now")).toBe("");
-  } finally {
-    vi.useRealTimers();
-  }
+  holdTypedAhead("now");
+  await userEvent.keyboard("ab{Escape}");
+  vi.advanceTimersByTime(TYPED_AHEAD_MS);
+  expect(takeTypedAhead("now")).toBe("");
 });
 
 test("a letter still reaching the window as the frame takes focus is handed over with the rest", async () => {
   // A letter reaching the window just after the frame takes focus still
   // reaches the search, in its place among the rest.
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    holdTypedAhead("now");
-    await userEvent.keyboard("p");
-    let handed: string | undefined;
-    settleTypedAhead("now", (typed) => {
-      handed = typed;
-    });
-    await userEvent.keyboard("o");
-    vi.advanceTimersByTime(TYPED_AHEAD_QUIET_MS);
-    expect(handed).toBeUndefined();
-    vi.advanceTimersByTime(TYPED_AHEAD_QUIET_MS);
-    expect(handed).toBe("po");
-  } finally {
-    vi.useRealTimers();
-  }
+  holdTypedAhead("now");
+  await userEvent.keyboard("p");
+  let handed: string | undefined;
+  settleTypedAhead("now", (typed) => {
+    handed = typed;
+  });
+  await userEvent.keyboard("o");
+  vi.advanceTimersByTime(TYPED_AHEAD_QUIET_MS);
+  expect(handed).toBeUndefined();
+  vi.advanceTimersByTime(TYPED_AHEAD_QUIET_MS);
+  expect(handed).toBe("po");
 });
 
 test("a press of a panel that held nothing is handed over at once", () => {

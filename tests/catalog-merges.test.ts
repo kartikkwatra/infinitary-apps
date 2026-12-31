@@ -26,6 +26,7 @@ import {
 } from "../scripts/generate-messages";
 import { ANDROID_APP_FIXTURES, ANDROID_KIT, ANDROID_KIT_RESOURCES } from "../scripts/phone-android";
 import { PHONE_CARD_CATALOG } from "../scripts/phone-card-modules";
+import { phoneFile } from "./helpers/phoneFiles";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-4066's direction 1, which the captain started ("only start 1"): two
@@ -163,7 +164,7 @@ function project({ phoneCards = false } = {}): string {
   if (phoneCards)
     for (const path of [
       ...git(REPO, "ls-files", "-z", "--", ...PHONE_CARD_FILES).split("\0"),
-      // The hosts and fonts are written at install, never committed. Untracked files elsewhere stay behind: the
+      // The hosts and fonts are written before the run (tests/helpers/phoneFiles.ts), never committed. Untracked files elsewhere stay behind: the
       // scratch project would commit the desktop's compiled modules, which a rebuild then changes.
       ...git(REPO, "ls-files", "-z", "--others", "--", ...PHONE_ASSET_FOLDERS).split("\0"),
     ].filter(Boolean)) {
@@ -175,6 +176,8 @@ function project({ phoneCards = false } = {}): string {
     "scripts/move-catalogs.ts",
     // How the checks print a refusal, which the compiler and the card generator import.
     "scripts/github-errors.ts",
+    // The space between facts, which the compiler writes as an escape.
+    "src/shared/factGap.ts",
     // Where the compiler writes the Android app's words, and the project root it finds them from.
     "scripts/phone-android.ts",
     "scripts/moduleRunner.ts",
@@ -430,7 +433,7 @@ function beforeTheMove(root: string): void {
     if (name.isDirectory()) rmSync(join(root, CATALOG_DIR, name.name), { recursive: true });
   write(root, ".gitignore", "node_modules\n");
   write(root, COMPILED_PATH, read(REPO, COMPILED_PATH));
-  write(root, STRINGS, read(REPO, STRINGS));
+  write(root, STRINGS, phoneFile(STRINGS));
   git(root, "add", "-A");
   git(root, "commit", "--quiet", "-m", "base");
 }

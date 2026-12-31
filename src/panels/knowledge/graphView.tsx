@@ -3,7 +3,7 @@ import type {
   PanelKnowledgeEntryConnection,
   PanelKnowledgeGraph,
 } from "@infinitary/contracts";
-import { Button, focusWithRing, IconButton } from "@infinitary/ui";
+import { Button, FACT_GAP, focusWithRing, IconButton } from "@infinitary/ui";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -100,7 +100,7 @@ function countLine(graph: ReadyGraph): string {
           count: graph.total.connections,
         })
       : m.knowledgePanelConnectionCount({ count: graph.shown.connections });
-  return `${concepts} · ${connections} · 3D`;
+  return `${concepts}${FACT_GAP}${connections}${FACT_GAP}3D`;
 }
 
 /** One of the camera's icon buttons, its name and key in the label on rest. */

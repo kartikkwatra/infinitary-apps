@@ -101,7 +101,7 @@
     {
       "name": "worker environments",
       "path": "worker-environments",
-      "about": "The draft standard for the places workers run, its container driver and its check kit"
+      "about": "The draft standard for the places workers run, its container and Tart drivers and its check kit"
     }
   ],
   "outside": [
@@ -179,11 +179,11 @@
     },
     {
       "name": "share service",
-      "about": "The service that keeps sealed shared cards and relays their votes and notes"
+      "about": "The service that keeps sealed shared cards, shows a link's preview, relays votes and notes, and counts adds from Community"
     },
     {
       "name": "container runtimes",
-      "about": "Docker, Podman or Apple container, where the person has one"
+      "about": "Docker, Podman, Apple container or Tart, where the person has one"
     }
   ],
   "links": [
@@ -220,7 +220,7 @@
     {
       "from": "main",
       "to": "renderer",
-      "why": "loads the window's page and the frame realm"
+      "why": "loads the window's page, a shared panel's preview page and the frame realm"
     },
     {
       "from": "main",
@@ -295,7 +295,7 @@
     {
       "from": "core",
       "to": "GitHub, GitLab and Bitbucket",
-      "why": "opens changes, reads checks, merges, passes git with the sign-in added, files /feedback reports and publishes what a person shares"
+      "why": "opens changes, reads checks, merges, passes git with the sign-in added, files /feedback reports, publishes what a person shares and finishes an update when the download host crawls or fails"
     },
     {
       "from": "core",
@@ -440,7 +440,7 @@
     {
       "from": "core",
       "to": "share service",
-      "why": "sends a card the person shares as a link, sealed, reads its votes and notes as the owner, and ends its link"
+      "why": "sends a card the person shares as a link, sealed, with the preview they saw, reads its votes and notes as the owner, and ends its link; tells its add counter which shared item was added"
     },
     {
       "from": "browser page",
@@ -485,15 +485,15 @@
     {
       "from": "worker environments",
       "to": "container runtimes",
-      "why": "creates, runs commands in and removes containers"
+      "why": "creates, runs commands in, pauses and removes containers and virtual machines"
     }
   ],
   "machines": [
     {
       "name": "an environment",
       "in": "worker environments",
-      "about": "One container a driver made for a caller's id",
-      "states": ["creating", "ready", "failed", "stopped", "destroyed"],
+      "about": "One container or virtual machine a driver made for a caller's id",
+      "states": ["creating", "ready", "paused", "failed", "stopped", "destroyed"],
       "moves": [
         {
           "from": "creating",
@@ -516,8 +516,32 @@
         {
           "from": "ready",
           "to": "stopped",
-          "why": "its lease ran out or its container ended",
+          "why": "its lease ran out, or its container or machine ended",
           "by": "container runtimes"
+        },
+        {
+          "from": "stopped",
+          "to": "ready",
+          "why": "its owner starts it again with the files it held",
+          "by": "core"
+        },
+        {
+          "from": "ready",
+          "to": "paused",
+          "why": "its owner pauses it, and its memory is kept",
+          "by": "worker environments"
+        },
+        {
+          "from": "paused",
+          "to": "ready",
+          "why": "its task opens again",
+          "by": "core"
+        },
+        {
+          "from": "paused",
+          "to": "destroyed",
+          "why": "its owner destroys it",
+          "by": "core"
         },
         {
           "from": "ready",

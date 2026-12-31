@@ -214,7 +214,7 @@ describe("the heavy-run line's disk hold", () => {
         "Mac mini",
       ),
     ).toBe(
-      "Waiting in line to run on \u2068Mac mini\u2069 · waiting for disk space · 3.40 GB free · 4 processors · 8.00 GB declared",
+      "Waiting in line to run on \u2068Mac mini\u2069\u2003waiting for disk space\u20033.40 GB free\u20034 processors\u20038.00 GB declared",
     );
   });
 });

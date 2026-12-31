@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BATCH_CHECK } from "./batches";
 import type { FactDotState } from "./factDot";
+import { FACT_GAP } from "./factGap.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type SaidPart, saidPart, saidTally } from "./i18n/said.ts";
 
@@ -49,7 +50,9 @@ export function isRedCheckState(state: ForgeCheckState): boolean {
  * not started: it waits in the CI's own queue, such as a GitHub Actions run
  * held by a concurrency group or a GitLab job waiting for a runner, since
  * `queuedAt`, the time the host created it (epoch ms). It is the host's
- * typed state, never a guess from how long the check took.
+ * typed state, never a guess from how long the check took. `awaited` marks
+ * a `pending` row for a workflow the version is expected to run and has no
+ * run of yet: the app's own marker, never a check that ran.
  */
 export const checkItemSchema = z.object({
   name: z.string(),
@@ -59,6 +62,7 @@ export const checkItemSchema = z.object({
   failureAllowed: z.boolean().optional(),
   queued: z.literal(true).optional(),
   queuedAt: z.number().optional(),
+  awaited: z.literal(true).optional(),
 });
 export type CheckItem = z.infer<typeof checkItemSchema>;
 
@@ -225,19 +229,32 @@ export function noCheckRan(items: readonly { state: ForgeCheckState }[]): boolea
  * The checks of a reading that ran where the project lives, any one of which
  * ends the project's record that it runs no pull request checks
  * (docs/forge.md, "A project with no checks"): a skipped check did not run,
- * a required check that has not reported (`expected`) did not either, and
- * the batch check is the app's own, by its name or an earlier queue's.
+ * a required check that has not reported (`expected`) did not either, nor
+ * did what a row of the app's own stands for (`awaited`), and the batch check is the app's own, by its name or an earlier queue's.
  */
 export function checksThatRan<
-  T extends { name: string; state: ForgeCheckState; expected?: boolean },
+  T extends { name: string; state: ForgeCheckState; expected?: boolean; awaited?: boolean },
 >(items: readonly T[]): T[] {
   return items.filter(
     (item) =>
       item.state !== "skipped" &&
       item.expected !== true &&
+      item.awaited !== true &&
       item.name !== BATCH_CHECK &&
       !item.name.startsWith(`${BATCH_CHECK} [`),
   );
+}
+
+/**
+ * Whether all a reading still waits for is a workflow run its host has not
+ * created (`awaited`): nothing at the version is running, so a conflict there
+ * is why none will come (#544).
+ */
+export function waitsOnlyForRuns(
+  items: readonly { state: ForgeCheckState; awaited?: boolean }[],
+): boolean {
+  const pending = items.filter((item) => item.state === "pending");
+  return pending.length > 0 && pending.every((item) => item.awaited === true);
 }
 
 /** Display-only tally of reported facts; never a readiness or merge decision. */
@@ -251,7 +268,7 @@ export function checkSnapshotSummary(reading: CheckSnapshot): {
   const incomplete = reading.complete === false || Boolean(reading.problem);
   const words = tallyOf(reading)
     .map((item) => item.words)
-    .join(" · ");
+    .join(FACT_GAP);
   if (reading.items.length === 0) {
     if (reading.conflict) return { ...problem, overall: "pending", words, dot: "warn" };
     const absent = reading.absenceDeclared && !incomplete;

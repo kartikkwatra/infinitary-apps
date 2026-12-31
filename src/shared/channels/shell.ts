@@ -35,6 +35,10 @@ export type WindowControl = z.infer<typeof windowControlSchema>;
 export const windowStateSchema = z.strictObject({ maximized: z.boolean() });
 export type WindowState = z.infer<typeof windowStateSchema>;
 
+/** Whether no display shows more of the window than a thin strip (src/main/parkedWindow.ts). */
+export const parkedWindowSchema = z.strictObject({ parked: z.boolean() });
+export type ParkedWindow = z.infer<typeof parkedWindowSchema>;
+
 /**
  * Whether someone is at this computer (docs/ambient-music.md, "When nobody is
  * at the computer"): `away` while its screen is off or locked, its screen
@@ -373,11 +377,29 @@ export const shellChannels = {
     request: z.tuple([]),
     response: okSchema,
   },
+  // The page paints itself fully opaque, so the asking window's see-through
+  // material can go, or is about to let the desktop through again and needs it
+  // back first (docs/translucent-window.md, "Truly solid"). Answered once the
+  // window switched.
+  "inf:window:solid": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([z.boolean()]),
+    response: okSchema,
+  },
   "inf:window:state": {
     effect: "read",
     surface: "host",
     request: z.tuple([]),
     response: windowStateSchema,
+  },
+  // Whether the asking window is parked past a display's edge
+  // (src/main/parkedWindow.ts); its first mate and crew stop drawing while it is.
+  "inf:window:parked": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([]),
+    response: parkedWindowSchema,
   },
   // Whether someone is at this computer, as its main process hears it
   // (src/main/presence.ts); the window pauses its ambient music while nobody is.

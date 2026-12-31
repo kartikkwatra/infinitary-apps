@@ -61,8 +61,8 @@ describe("the task browser's address field", () => {
   it("draws the host alone, then the rest of the address, then what the crewmate did", () => {
     const { site, did, wrapper } = field({ typable: false, did: "clicked Sign in" });
     expect(textOf(site)).toBe("mail.example.com");
-    expect(textOf(wrapper)).toBe("mail.example.com/inbox/42?view=all· clicked Sign in");
-    expect(textOf(did)).toBe("· clicked Sign in");
+    expect(textOf(wrapper)).toBe("mail.example.com/inbox/42?view=all\u2003clicked Sign in");
+    expect(textOf(did)).toBe("\u2003clicked Sign in");
   });
 
   it("is read-only with its reason while the crewmate drives", () => {

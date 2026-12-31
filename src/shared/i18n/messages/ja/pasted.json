@@ -1,5 +1,5 @@
 {
-  "pastedFileMeta": "ファイル · {lines} · {kilobytes} KB",
+  "pastedFileMeta": "ファイル\u2003{lines}\u2003{kilobytes} KB",
   "pastedFileRemove": "ファイルを削除（{lines}）",
   "pastedFileRemoveNamed": "{name} を削除"
 }

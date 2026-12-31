@@ -32,7 +32,7 @@ import { GitHubForge } from "./githubForge";
  * GitHub client. The run watch: every sequence of up to four answers, each
  * an answer or one of GitHub's five refusals. Looks: two rules on one
  * sign-in through every sequence of up to three rounds, each look an
- * answer, the recorded secondary-limit refusal or a spent allowance, with
+ * answer, the recorded secondary-limit refusal or a primary rate limit refusal, with
  * either look of a round settling first.
  */
 
@@ -184,6 +184,7 @@ async function lookCase(sequence: readonly Answer[], laterFirst: boolean) {
     integration: "github",
     connection: "github-sign-in",
     name: "GitHub",
+    kind: "github",
     event: "workflow_run_failed",
     label: "A workflow run fails",
     every: 2,

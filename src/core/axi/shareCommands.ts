@@ -108,7 +108,7 @@ export function shareAxi(
       check: {
         usage: "check --folder <full path> [--public <word>]",
         description:
-          "Everything that blocks sharing the folder, each with its file and what to do: what the registry refuses, keys, and personal details the app knows. A word the captain means to be public passes once named with --public, which may repeat; a key never does.",
+          "Everything that blocks sharing the folder, each with its file and what to do: what the registry refuses, a panel's picture that is missing, keys, and personal details the app knows. A word the captain means to be public passes once named with --public, which may repeat; a key never does.",
         flags: { "--folder": "value", "--public": "values" },
         run: async (args, connection) =>
           output(

@@ -1,5 +1,6 @@
 import type { CrewmateComputers } from "../../src/core/pi/piResources.ts";
 import { readFileSync } from "node:fs";
+import type { RunningComputerVersion } from "../../src/core/orchestrator/computerFacts.ts";
 import type { FirstmateAgentOptions } from "../../src/core/orchestrator/firstmateAgentOptions.ts";
 import type { LetWait } from "../../src/core/orchestrator/heartbeatHandoffs.ts";
 import type { ActionName } from "../../src/shared/actions.ts";
@@ -161,6 +162,8 @@ export type ApprovalCase = {
     replies: string[];
     awaiting?: "answer";
   }[];
+  /** The first mate's own `computer_versions` lines, for a module that serves its saved context. */
+  computerVersions?: RunningComputerVersion[];
   /** The task record's clock, for a module that seeds history at earlier times. */
   taskClock?: () => number;
   /**

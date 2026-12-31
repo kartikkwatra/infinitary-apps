@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
-import { SECRETS_WORDS, type SecretEntryInput } from "@shared/secrets";
+import { SECRETS_WORDS, type SecretEntryInput, secretStateSchema } from "@shared/secrets";
+import { placedSecretReceiptSchema } from "@shared/workSecrets";
 import { describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seededRandom } from "../../../tests/helpers/seededRandom";
 import type { SecretCustody } from "../secrets/custody";
 import { ProtectedSecrets } from "../secrets/protected";
 import { SecretsSettings } from "../secrets/settings";
@@ -81,7 +83,7 @@ function workComputer() {
   const tasks = new PlacedTasks(scratchDir("secret-receipts-work-"));
   tasks.ensure(TASK);
   const runsDir = scratchDir("secret-receipts-runs-");
-  const command = (settings: SecretsSettings) => {
+  const command = (settings: SecretsSettings, read = () => tasks.secretReceipts(TASK)) => {
     const context = { task: TASK, computer: BUILD_MAC };
     let calls = 0;
     return new SecretUsesThere({
@@ -95,8 +97,10 @@ function workComputer() {
       },
       runsDir,
       environment: () => ({ PATH: "/usr/bin:/bin" }),
+      takesFailure: () => true,
+      takesLibraryNotLoaded: () => true,
       kept: {
-        read: () => tasks.secretReceipts(TASK),
+        read,
         write: (receipts) => tasks.keepSecretReceipts(TASK, receipts),
       },
     });
@@ -105,11 +109,11 @@ function workComputer() {
   return { command, file };
 }
 
-async function program() {
+async function program(after = "") {
   const cwd = await realpath(scratchDir("secret-receipts-task-"));
   const out = join(cwd, "received.txt");
   const script = join(cwd, "deploy.sh");
-  await writeFile(script, `printf '%s' "$DEPLOY_TOKEN" > '${out}'\n`);
+  await writeFile(script, `printf '%s' "$DEPLOY_TOKEN" > '${out}'\n${after}`);
   return {
     use: (id: string) => ({
       id,
@@ -215,4 +219,78 @@ describe("a work computer's Secrets receipts across a restart there", () => {
       expect(await run.received()).toBe("");
     },
   );
+
+  // SCR-394, from the maintainers' review: an older build must still read a
+  // receipt kept with the library fact.
+  it("leaves an older build the receipt of a use kept with the library fact", BUDGET, async () => {
+    const h = home();
+    await h.settings.put(INPUT);
+    const work = workComputer();
+    const run = await program(
+      'echo "dyld[7]: Library not loaded: @rpath/libvendor.dylib" >&2\nkill -ABRT $$\n',
+    );
+    const first = work.command(h.settings);
+    const asked = await first.inject(run.use("deploy-no-library"));
+    await h.click(SECRETS_WORDS.once);
+    await vi.waitFor(() => expect(h.ended).toEqual([asked.request]), SETTLED);
+    const receipt = {
+      request: asked.request,
+      state: "unknown",
+      failure: { reason: "signal", signal: "SIGABRT" },
+    };
+    const whole = { ...receipt, libraryNotLoaded: true };
+    await vi.waitFor(async () => expect(await first.status(asked.request)).toEqual(whole), SETTLED);
+
+    // Both sides started again, and the home no longer knows the use as this task's there.
+    h.settings.elsewhereGone({ task: TASK, computer: BUILD_MAC.id });
+    const restarted = h.again().settings;
+    expect(await work.command(restarted).status(asked.request)).toEqual(whole);
+
+    // The reader as released before the fact: the same rows through its strict schema.
+    const released = placedSecretReceiptSchema.omit({ libraryNotLoaded: true });
+    const rows: unknown[] = JSON.parse(work.file());
+    const older = work.command(restarted, () =>
+      rows.flatMap((row) => {
+        const read = released.safeParse(row);
+        return read.success ? [read.data] : [];
+      }),
+    );
+    expect(await older.status(asked.request)).toEqual(receipt);
+  });
+});
+
+// SCR-394, from the maintainers' review: the kept file gives back what was
+// written, and a build from before the library fact reads every receipt in it.
+// Each case draws up to six receipts in any state, with and without an exit
+// code, a reason and the fact.
+describe("the kept receipts file", () => {
+  const released = placedSecretReceiptSchema.omit({ libraryNotLoaded: true });
+  const random = seededRandom(394);
+  const receipts = (round: number) =>
+    Array.from({ length: Math.floor(random() * 7) }, (_, at) => ({
+      request: `use-${round}-${at}`,
+      state:
+        secretStateSchema.options[Math.floor(random() * secretStateSchema.options.length)] ??
+        "waiting",
+      ...(random() < 0.5 ? { exitCode: Math.floor(random() * 256) } : {}),
+      ...(random() < 0.5 ? { failure: { reason: "signal" as const, signal: "SIGABRT" } } : {}),
+      ...(random() < 0.5 ? { libraryNotLoaded: true as const } : {}),
+    }));
+
+  it("reads back what was written, and an older build reads each receipt without the fact", () => {
+    const tasks = new PlacedTasks(scratchDir("secret-receipts-rule-"));
+    tasks.ensure(TASK);
+    const file = join(tasks.folders(TASK).root, "secret-receipts.json");
+    for (let round = 0; round < 200; round++) {
+      const written = receipts(round);
+      tasks.keepSecretReceipts(TASK, written);
+      expect(tasks.secretReceipts(TASK)).toEqual(written);
+      const rows: unknown[] = JSON.parse(readFileSync(file, "utf8"));
+      const older = rows.flatMap((row) => {
+        const read = released.safeParse(row);
+        return read.success ? [read.data] : [];
+      });
+      expect(older).toEqual(written.map(({ libraryNotLoaded: _fact, ...receipt }) => receipt));
+    }
+  });
 });

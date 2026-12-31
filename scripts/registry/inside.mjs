@@ -60,6 +60,12 @@ export function previewRefusal(bytes) {
   return null;
 }
 
+/**
+ * The names of a panel's pictures these files lack. The app stops a share on them before its card
+ * (docs/listing-share.md, "What stops a share"); the registry's own check does not ask it.
+ */
+export const missingPreviews = (files) => PREVIEWS.filter((name) => !files.some(({ path }) => path === name));
+
 const previewsIn = (files) => PREVIEWS.flatMap((name) => files.filter(({ path }) => path === name));
 
 /** Why a panel's previews stop its listing; empty when they do not, or when it has none. */

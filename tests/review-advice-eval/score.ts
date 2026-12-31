@@ -21,7 +21,7 @@ export type Score = {
   recall: number | null;
   f1: number | null;
   accuracy: number | null;
-  /** How often the advisor's pick was the very option the person answered. */
+  /** How often the adviser's pick was the very option the person answered. */
   samePick: number | null;
   /** Questions no verdict answered, which count as not flagged. */
   unanswered: number;

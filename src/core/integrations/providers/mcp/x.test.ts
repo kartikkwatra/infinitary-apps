@@ -253,9 +253,11 @@ describe("X through the person's own app", () => {
     expect((await world.send("create_posts", { text: "Shipped." })).refused).toBe("refused");
     const ask = world.latest();
     expect(ask.scope?.key).toBe('exact {"text":"Shipped."}');
-    expect((await world.service.sendAsk("task-1", ask.id, "task")).outcome).toEqual({
-      kind: "ran",
-    });
+    const sent = await world.service.sendAsk("task-1", ask.id, "task");
+    expect(sent.outcome).toEqual({ kind: "ran" });
+    // X's words are kept 30 days (docs/task-retention.md, "Words from
+    // outside"), so a message that leaves this answer out writes it to no file.
+    expect(sent.dated).toBe(true);
     expect((await world.send("create_posts", { text: "Shipped again." })).refused).toBe("refused");
   });
 

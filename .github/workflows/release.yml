@@ -134,11 +134,12 @@ concurrency:
   cancel-in-progress: ${{ inputs.dry_run == true }}
 
 env:
-  # A git fetch that stops receiving data never fails on its own, so the
-  # checkout's tries never start and the job ends at its time limit. git gives
-  # up when its downloads average under 1000 bytes a second for 60 seconds; a
-  # healthy fetch from GitHub starts its pack within a second and moves
-  # megabytes a second.
+  # A git fetch that stops receiving data never fails on its own. git gives up
+  # when its downloads average under 1000 bytes a second for 60 seconds, so the
+  # checkout's own next try starts; a healthy fetch from GitHub starts its pack
+  # within a second and moves megabytes a second. A connection still being set
+  # up and a trickle over that rate pass this limit, so each checkout has a time
+  # limit of its own too.
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
   BUNDLE_ID: com.getinfinitary.infinitary
@@ -217,12 +218,14 @@ jobs:
       # The resolver reads main, the release tags, the workflow's own commit
       # and an alpha's candidate, which may sit on a task branch, so this
       # checkout fetches those alone, as the notes job's does, and none of the
-      # repository's other branches. A refused checkout waits until GitHub
-      # takes the job's token again, then runs once more (docs/testing.md,
-      # "GitHub refusing a job's token").
+      # repository's other branches. A checkout GitHub refuses or leaves
+      # hanging ends here, waits until GitHub takes the job's token, then runs
+      # once more (docs/testing.md, "A checkout GitHub refuses or leaves
+      # hanging").
       - id: checkout
         name: Check out the workflow's commit with main, the release tags and the candidate
         continue-on-error: true
+        timeout-minutes: 5
         env: &resolve-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ github.sha }}
@@ -257,10 +260,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -281,6 +295,7 @@ jobs:
           done
       - name: Check out the workflow's commit with main, the release tags and the candidate again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *resolve-checkout
         run: *narrow-checkout
 
@@ -304,8 +319,11 @@ jobs:
       # counts too: it publishes nothing, but its promotion follows it, and an
       # alpha cut beside it is still cutting when that stable publishes
       # (INF-5587: 0.8.5-alpha.12, cut while 0.8.5 was rehearsed). Either
-      # counts once its first job exists. It also skips while the captain has
-      # paused the rolling pipeline
+      # counts once its first job exists. It also skips once main's workflow
+      # files differ from its source's, since GitHub would refuse this run's
+      # token the alpha's tag at the end (scripts/workflow-files-moved.sh);
+      # the check main's newer version starts cuts the next alpha. It also
+      # skips while the captain has paused the rolling pipeline
       # (ROLLING_ALPHA_PAUSED, docs/alpha.md "Pausing the rolling pipeline");
       # a cut already past this step finishes. Requested alphas, recoveries,
       # rehearsals and stables never skip.
@@ -366,6 +384,12 @@ jobs:
             ], {encoding: 'utf8'}));
             if (previous && changed.length === 0) {
               return skip(`Nothing the desktop app is built from changed between alpha ${previous} and main's ${process.env.SOURCE}, so this run cuts no alpha. The next alpha with a desktop change carries this version's notes.`);
+            }
+            const moved = execFileSync('bash', [
+              `${workspace}/scripts/workflow-files-moved.sh`, process.env.SOURCE
+            ], {cwd: workspace, encoding: 'utf8'}).split('\n').filter(Boolean);
+            if (moved.length > 0) {
+              return skip(`Main has moved past ${process.env.SOURCE} and changed ${moved.join(', ')}. GitHub refuses a run's token a tag on a commit whose workflow files differ from main's, so this alpha could not record its release, and this run cuts none. The next alpha carries this version's changes.`);
             }
             core.setOutput('skip', 'false');
 
@@ -640,6 +664,7 @@ jobs:
       - id: checkout
         name: Check out the source commit with main and the release tags
         continue-on-error: true
+        timeout-minutes: 5
         env: &notes-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ needs.resolve.outputs.source_commit }}
@@ -651,6 +676,7 @@ jobs:
         run: *wait-for-token
       - name: Check out the source commit with main and the release tags again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *notes-checkout
         run: *narrow-checkout
 
@@ -669,6 +695,7 @@ jobs:
         if: ${{ needs.resolve.outputs.highlights != '' || needs.resolve.outputs.main_run != '' || needs.resolve.outputs.promoted_from != '' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &notes-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -685,6 +712,7 @@ jobs:
       - name: Check out the workflow's own notes tooling again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *notes-tooling
 
       - name: Check the notes cover this release
@@ -755,7 +783,8 @@ jobs:
   # covered runs only the journey lanes that batch did not pass on its first
   # try, which every other lane's proof leaves to it; any other alpha
   # runs every lane. A stable omits the reusable workflow, relying on its
-  # alpha's run (no green skipped lanes).
+  # alpha's run (no green skipped lanes). A test file that fails once and then
+  # passes three more rounds in its own job does not end the cut.
   # It waits for the phone check, as the Linux packages do, so a failed phone
   # check spends no desktop check minutes.
   verify:
@@ -772,6 +801,11 @@ jobs:
       # (docs/testing.md, "A release's hosted machines").
       hosted: true
       profile: ${{ needs.resolve.outputs.channel }}
+      # A failed test file runs three more rounds in the job that failed,
+      # which passes when they all pass (docs/alpha.md, "Failed alpha
+      # checks"). A stable never does.
+      confirm_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
+      confirm_lanes_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
       # The Mac lanes, a dry run's too, run in the groups a merge batch's do:
       # on GitHub's Macs, and the last desktop group on the project's, in the
       # release_split queue for a publishing run (docs/testing.md, "Each Mac
@@ -806,6 +840,7 @@ jobs:
         name: Check out the workflow's own retry reader
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &mac-retry-checkout
           persist-credentials: false
           sparse-checkout: |
@@ -824,6 +859,7 @@ jobs:
       - name: Check out the workflow's own retry reader again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *mac-retry-checkout
       # Each read waits out a server error or a lost connection, as the
       # batch's reading does: a read that fails plans no retry, and the cut
@@ -832,13 +868,14 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         env:
           TRIGGER: ${{ needs.resolve.outputs.trigger }}
+          SECOND_TRIES: ${{ needs.resolve.outputs.channel == 'alpha' }}
         with:
           script: |
             const {pathToFileURL} = require('node:url');
             const {waitOutGitHub} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/github-patience.mjs`).href);
             waitOutGitHub(github, {log: core.info});
             const {planCutMacRetry} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/batch-mac-retry.mjs`).href);
-            await planCutMacRetry({github, context, core, attempt: Number(process.env.GITHUB_RUN_ATTEMPT), trigger: process.env.TRIGGER});
+            await planCutMacRetry({github, context, core, attempt: Number(process.env.GITHUB_RUN_ATTEMPT), trigger: process.env.TRIGGER, secondTries: process.env.SECOND_TRIES === 'true'});
 
   # The desktop checks' call once more with only the lanes to retry: each
   # lane keeps its own stop group, so the cut's stop cancels a retry too.
@@ -859,6 +896,9 @@ jobs:
       native_runner: *cut-mac
       project_mac_runner: *cut-project-mac
       lanes: ${{ needs.read-mac-retry.outputs.lanes }}
+      # As the desktop checks' call.
+      confirm_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
+      confirm_lanes_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
 
   # The live pi.dev catalog probe as the alpha's own gate, for an alpha that
   # reuses a batch's or main's Mac unit lane: a merge batch runs the probe
@@ -880,6 +920,9 @@ jobs:
       native_runner: *cut-mac
       lanes: '["mac-unit"]'
       live_catalog: only
+      # As the desktop checks' call.
+      confirm_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
+      confirm_lanes_in_group: ${{ needs.resolve.outputs.channel == 'alpha' }}
 
   # The Linux packages of this release (docs/linux-packages.md), for both
   # channels, a stable promotion included: built at the release's version
@@ -895,8 +938,9 @@ jobs:
     name: ${{ format('{0} · Linux packages', needs.resolve.outputs.trigger) }}
     # GitHub refuses the whole release at startup unless the call grants what
     # each called job asks, mark-the-change-proved's included, though a release
-    # never runs that job.
+    # never runs that job. Actions reads for an alpha's second tries.
     permissions:
+      actions: read
       contents: read
       statuses: write
     uses: ./.github/workflows/linux-packages.yml
@@ -906,6 +950,10 @@ jobs:
       version: ${{ needs.resolve.outputs.version }}
       hosted: true
       release_runner: ${{ needs.resolve.outputs.dry_run == 'false' && vars.RELEASE_LINUX_PACKAGES_RUNNER || '' }}
+      # An alpha's failed check runs once more on a new machine before the cut
+      # stops; a stable's first failure stops it (docs/alpha.md, "Failed alpha
+      # checks").
+      second_try: &second-try ${{ needs.resolve.outputs.channel == 'alpha' }}
 
   # The page a shared card's link opens (docs/card-links.md), built from the
   # release's source commit as one versioned archive with its sha256. The
@@ -918,7 +966,7 @@ jobs:
     if: ${{ needs.resolve.outputs.skip != 'true' }}
     # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     # The cut's stop enters this job's own group with cancel-in-progress once
     # one of the cut's jobs failed; nothing else enters it.
     concurrency:
@@ -932,6 +980,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &share-page-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
@@ -943,6 +992,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *share-page-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -954,7 +1004,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
-          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - name: Build the shared card page
         run: node scripts/build-share-page.ts --out "$RUNNER_TEMP/share-page" --archive "$RUNNER_TEMP/share-page-release" --version "$VERSION"
@@ -988,6 +1037,9 @@ jobs:
       # other waiting Windows 11 job; a rehearsal waits in the ordinary
       # queue, as its Mac jobs do.
       queue: ${{ needs.resolve.outputs.dry_run == 'false' && 'release' || '' }}
+      # An alpha's Windows-only tests confirm a failed file as the desktop
+      # checks do (docs/alpha.md, "Failed alpha checks").
+      confirm_tests: ${{ needs.resolve.outputs.channel == 'alpha' }}
 
   # The Android builds Play has published on its production track, which a
   # stable waits for whatever moved them there, the Android release's move or
@@ -1016,6 +1068,7 @@ jobs:
       - id: checkout
         name: Check out this workflow's commit
         continue-on-error: true
+        timeout-minutes: 5
         env: &play-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ github.sha }}
@@ -1027,6 +1080,7 @@ jobs:
         run: *wait-for-token
       - name: Check out this workflow's commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *play-checkout
         run: *narrow-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -1070,6 +1124,7 @@ jobs:
       - id: checkout
         name: Check out this workflow's commit with main and the release source
         continue-on-error: true
+        timeout-minutes: 5
         env: &phone-checkout
           TOKEN: ${{ github.token }}
           COMMIT: ${{ github.sha }}
@@ -1082,6 +1137,7 @@ jobs:
         run: *wait-for-token
       - name: Check out this workflow's commit with main and the release source again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
         env: *phone-checkout
         run: *narrow-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -1166,6 +1222,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &release-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
       - name: Wait until GitHub takes the job's token
@@ -1176,6 +1233,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *release-checkout
 
       # Same job-lifetime assertion as verify's mac lane. The definition lives
@@ -1196,8 +1254,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
 
       # INF-1613: private source never blocks the public Homebrew/Linux path.
       # Direct installers activate only after the storage setup supplies every setting.
@@ -1399,6 +1455,7 @@ jobs:
         name: Check out the workflow's own launch gate, Electron zips reader and notarization
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &release-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -1418,6 +1475,7 @@ jobs:
       - name: Check out the workflow's own launch gate, Electron zips reader and notarization again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *release-tooling
 
       # No Actions cache for Go on the Mac mini: restoring it took about 3 minutes and saving it
@@ -1878,6 +1936,7 @@ jobs:
         name: Check out the workflow's own zip reader
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &zip-checkout
           persist-credentials: false
           sparse-checkout: |
@@ -1893,6 +1952,7 @@ jobs:
       - name: Check out the workflow's own zip reader again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *zip-checkout
       - id: find
         name: Wait for the signing job's checked zip
@@ -1925,9 +1985,13 @@ jobs:
       zip_name: ${{ needs.resolve.outputs.zip_name }}
       # Asks for release_publish first, as the final copy check does: a Mac that
       # stops its running job when its disk runs low serves release_light too,
-      # and a stopped update check fails the whole release
+      # and a stopped update check says nothing of the release: a stopped first
+      # try costs an alpha its only second one, which asks for the same queue,
+      # and a stopped second try fails the alpha
       # (docs/testing/release-publish-queue.md).
       runner: ${{ needs.resolve.outputs.dry_run == 'false' && (fromJSON(vars.MAC_QUEUES || '{}').release_publish || fromJSON(vars.MAC_QUEUES || '{}').release_light) || '' }}
+      # As the Linux packages' call.
+      second_try: *second-try
 
   signed-installer:
     name: ${{ format('{0} · Signed installer publication gate', needs.resolve.outputs.trigger) }}
@@ -1944,6 +2008,8 @@ jobs:
       # placement service starts before release_sign, once MAC_QUEUES names it
       # (docs/testing.md, "Each Mac job's kind and size").
       runner: ${{ needs.resolve.outputs.dry_run == 'false' && fromJSON(vars.MAC_QUEUES || '{}').release_build || '' }}
+      # As the Linux packages' call.
+      second_try: *second-try
     # A called workflow reads its job environment's credentials only when its
     # caller hands its secrets on; this project keeps none outside environments.
     secrets: inherit
@@ -1958,12 +2024,17 @@ jobs:
   # it says which, the stop jobs cancel every job still queued or running,
   # and the watch then fails itself naming that job and saying whether any
   # job was left running to stop, so the cut's red lines
-  # are the failed job and this one, and GitHub's Re-run failed jobs re-runs
+  # are the failed job and this one, beside any reader of an alpha's first
+  # tries that started after the stops, and GitHub's Re-run failed jobs re-runs
   # the watch beside the jobs it re-runs. A watch that cannot read the run,
   # or its own script, passes and leaves the cut to run on: only a stop
-  # fails it. The cut confirms or re-runs no failed job before it stops (the
-  # captain's direction to fix a flaky test's cause rather than rely on
-  # re-runs).
+  # fails it. An alpha's job whose tests failed first runs the failed test
+  # files three more rounds itself, and it is still running to the watch until
+  # they end, so a file that passes them all never stops the cut and one that
+  # fails again does. An alpha's failed Linux package check, signed test copies
+  # or update check runs once more on a new machine inside its own workflow, so
+  # the watch waits for that second try and stops at its failure. No other
+  # failed job is tried again before the stop, and none of a stable's is.
   watch:
     needs: resolve
     if: ${{ needs.resolve.outputs.skip != 'true' }}
@@ -1988,6 +2059,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 330
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          SECOND_TRIES: ${{ needs.resolve.outputs.channel == 'alpha' }}
         with:
           script: |
             const {writeFileSync} = require('node:fs');
@@ -2008,8 +2081,8 @@ jobs:
             }
             const file = join(process.env.RUNNER_TEMP, 'batch-stop.mjs');
             writeFileSync(file, source);
-            const {watch, cut} = await import(pathToFileURL(file).href);
-            await watch({github, context, core, rule: cut});
+            const {watch, cut, alphaCut} = await import(pathToFileURL(file).href);
+            await watch({github, context, core, rule: process.env.SECOND_TRIES === 'true' ? alphaCut : cut});
       - name: Name the failed job
         if: ${{ steps.watch.outputs.stop == 'failed' }}
         env:
@@ -2026,12 +2099,14 @@ jobs:
   # queued or running: verify.yml's lanes and test groups,
   # source-journeys.yml's journey groups, the signing job, linux-packages.yml's
   # build and install checks, windows.yml's build, tests and check,
-  # mac-installer.yml's build and mac-update.yml's update. The cut never
+  # mac-installer.yml's build and mac-update.yml's update, with the second
+  # tries of the last three and the jobs that read their first. The cut never
   # requests reused installer copies, so their separate check needs no stop.
   # The resolve, phone and notes jobs end before any of these start, the
-  # verification request ends in seconds, and the upload, the publication
-  # and the last job never start after a failure, so none has a stop. Each
-  # stop passes, so the stops add no red line of their own.
+  # verification request ends in seconds, the upload, the publication and the
+  # published job never start after a failure, and the second look starts only
+  # once the watch ended, so none has a stop. Each stop passes, so the stops
+  # add no red line of their own.
   stop:
     needs: [resolve, watch]
     if: ${{ !cancelled() && needs.watch.outputs.stop == 'failed' }}
@@ -2111,13 +2186,36 @@ jobs:
           - linux-packages-check-arm64-arch-menci/archlinuxarm:latest
           - linux-packages-check-arm64-appimage-fedora:latest
           - linux-packages-check-arm64-nix-ubuntu-24.04-arm
+          - linux-packages-read-first-tries
+          - linux-packages-check-again-ubuntu-host-ubuntu-24.04
+          - linux-packages-check-again-ubuntu-host-ubuntu-26.04
+          - linux-packages-check-again-ubuntu-ubuntu:24.04
+          - linux-packages-check-again-ubuntu-ubuntu:26.04
+          - linux-packages-check-again-fedora-fedora:latest
+          - linux-packages-check-again-opensuse-opensuse/tumbleweed:latest
+          - linux-packages-check-again-opensuse-opensuse/leap:16.0
+          - linux-packages-check-again-arch-archlinux:latest
+          - linux-packages-check-again-appimage-fedora:latest
+          - linux-packages-check-again-nix-ubuntu-24.04
+          - linux-packages-check-arm64-again-ubuntu-host-ubuntu-24.04-arm
+          - linux-packages-check-arm64-again-ubuntu-ubuntu:24.04
+          - linux-packages-check-arm64-again-ubuntu-ubuntu:26.04
+          - linux-packages-check-arm64-again-fedora-fedora:latest
+          - linux-packages-check-arm64-again-opensuse-opensuse/tumbleweed:latest
+          - linux-packages-check-arm64-again-arch-menci/archlinuxarm:latest
+          - linux-packages-check-arm64-again-appimage-fedora:latest
+          - linux-packages-check-arm64-again-nix-ubuntu-24.04-arm
           - windows-build
           - windows-tests
           - windows-check
           - windows-check-card-overlay-windows
           - mac-installer-build
+          - mac-installer-read-first-try
+          - mac-installer-build-again
           - zip
           - mac-update
+          - mac-update-read-first-try
+          - mac-update-again
           - share-page
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.job) }}
@@ -2171,6 +2269,8 @@ jobs:
     outputs:
       files: ${{ steps.files.outputs.files }}
       attempt: ${{ steps.handoff-check.outputs.attempt }}
+      # The record's line on the checks that needed a second look.
+      second_looks: ${{ steps.second-looks.outputs.record }}
     env:
       CHANNEL: ${{ needs.resolve.outputs.channel }}
       DRY_RUN: ${{ needs.resolve.outputs.dry_run }}
@@ -2192,6 +2292,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &upload-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
@@ -2203,6 +2304,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *upload-checkout
 
       # Every wait for a spent rate limit, on any place, ends by this time
@@ -2340,11 +2442,13 @@ jobs:
       # (INF-1768): a stable checks out an older alpha's commit, which may
       # predate it. So is the Cloudflare upload, so a release from an older
       # commit uploads every file the workflow publishes, the Windows
-      # installer included, and the reads of what each place holds.
+      # installer included, and so are the reads of what each place holds and
+      # the script that records the release.
       - id: tooling
         name: Check out the workflow's own package check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &upload-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -2354,8 +2458,12 @@ jobs:
             .github/actions/linux-packages/
             scripts/linux-package-sums.ts
             scripts/publish-downloads.ts
+            scripts/publish-release-asset.sh
             scripts/release-storage.mjs
             scripts/gh-patience.sh
+            scripts/cut-second-look.mjs
+            scripts/batch-stop.mjs
+            scripts/github-patience.mjs
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         env:
@@ -2364,7 +2472,24 @@ jobs:
       - name: Check out the workflow's own package check again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *upload-tooling
+
+      # Every check of the cut ended before this job started, so the record
+      # can name each one that passed only on a second look (docs/alpha.md,
+      # "Failed alpha checks"). A report, never a gate: a reading that fails
+      # is said in the record instead.
+      - id: second-looks
+        name: Read which checks passed on a second look
+        if: ${{ needs.resolve.outputs.channel == 'alpha' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          script: |
+            const {pathToFileURL} = require('node:url');
+            const {recordSecondLooks} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.release-tooling/scripts/cut-second-look.mjs`).href);
+            await recordSecondLooks({github, context, core});
 
       # The Linux packages the linux job built and checked, from this run, for
       # both x64 and arm64; every check passed before this job started. Each
@@ -2652,6 +2777,7 @@ jobs:
           TARGET: ${{ needs.resolve.outputs.source_commit }}
           LATEST: ${{ needs.resolve.outputs.prerelease == 'true' && 'false' || '' }}
           RELEASE_WAIT_UNTIL: ${{ steps.patience.outputs.until }}
+          SECOND_LOOKS: ${{ steps.second-looks.outputs.record }}
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/private-release"
@@ -2671,8 +2797,9 @@ jobs:
           # The stable's record keeps these (docs/release-notes.md "Who writes what").
           [[ -z "$HIGHLIGHTS" ]] || printf '\nHighlights picked, lead first: %s\n' "$HIGHLIGHTS" >> "$NOTES_FILE"
           [[ -z "$PROMOTED_FROM" ]] || printf '\nPromoted from alpha %s: the same code, rebuilt as stable.\n' "$PROMOTED_FROM" >> "$NOTES_FILE"
+          [[ -z "$SECOND_LOOKS" ]] || printf '\n%s\n' "$SECOND_LOOKS" >> "$NOTES_FILE"
           printf '\nBuilt from source commit %s.\n' "$SOURCE_COMMIT" >> "$NOTES_FILE"
-          GITHUB_OUTPUT="$WORK/zip.out" scripts/publish-release-asset.sh adopt "$GITHUB_REPOSITORY" "$TAG_NAME" "$ARTIFACT"
+          GITHUB_OUTPUT="$WORK/zip.out" .release-tooling/scripts/publish-release-asset.sh adopt "$GITHUB_REPOSITORY" "$TAG_NAME" "$ARTIFACT"
           RECORDED_SHA="$(sed -n 's/^sha256=//p' "$WORK/zip.out")"
           [[ "$RECORDED_SHA" == "$ARTIFACT_SHA256" ]] || {
             echo "::error title=The record changed since signing::$TAG_NAME records $ZIP_NAME with sha256 $RECORDED_SHA, not the $ARTIFACT_SHA256 the signing job handed over. Another run of this version recorded it after the signing job read the record; dispatch again to sign from it." >&2
@@ -2722,7 +2849,7 @@ jobs:
           put() {
             local dir
             dir="$WORK/$1/$(basename "$4")"
-            GITHUB_OUTPUT="$dir.out" WORK="$dir" scripts/publish-release-asset.sh match "$2" "$3" "$4"
+            GITHUB_OUTPUT="$dir.out" WORK="$dir" .release-tooling/scripts/publish-release-asset.sh match "$2" "$3" "$4"
           }
           record() {
             export GH_TOKEN="$RECORD_TOKEN"
@@ -2898,6 +3025,7 @@ jobs:
         name: Checkout the source commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &publish-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
@@ -2909,6 +3037,7 @@ jobs:
       - name: Checkout the source commit again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *publish-checkout
 
       # The workflow's own launch gate, as in the signing job (INF-1768):
@@ -2926,6 +3055,7 @@ jobs:
         name: Check out the workflow's own launch gate and package check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &publish-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -2955,6 +3085,7 @@ jobs:
       - name: Check out the workflow's own launch gate and package check again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *publish-tooling
 
       - name: Use the workflow's own launch gate
@@ -2974,8 +3105,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
 
       # What every copy must be, before anything is fetched: the upload job's
       # list of names and checksums, whose zip is the one the signing job
@@ -3246,6 +3375,7 @@ jobs:
         env:
           LANES: ${{ needs.resolve.outputs.record_lanes != '' && needs.resolve.outputs.record_lanes || (needs.resolve.outputs.verify_required != 'true' || needs.resolve.outputs.main_journeys == 'true') && 'none' || needs.resolve.outputs.main_run != '' && 'linux-e2e, parallel and desktop (every journey)' || 'linux-checks, linux-e2e, mac, parallel and desktop' }}
           OMITTED: ${{ needs.resolve.outputs.record_omitted != '' && needs.resolve.outputs.record_omitted || needs.resolve.outputs.main_journeys == 'true' && format('linux-checks, linux-e2e, mac, parallel and desktop; inherited from {0}, not repeated here', needs.resolve.outputs.main_run) || needs.resolve.outputs.main_run != '' && format('linux-checks and mac; inherited from rolling main {0}, not repeated here', needs.resolve.outputs.main_run) || needs.resolve.outputs.verify_required == 'true' && 'none' || 'linux-checks, linux-e2e, mac, parallel and desktop; inherited from the published alpha, not passed in this run' }}
+          SECOND_LOOKS: ${{ needs.upload.outputs.second_looks }}
           SHA256: ${{ needs.release.outputs.sha256 }}
           HANDOFF: artifacts ${{ needs.release.outputs.handoff_id || 'none' }}, manifest sha256 ${{ needs.release.outputs.handoff_manifest || 'none' }}, from attempt ${{ needs.upload.outputs.attempt || 'unread' }}
           GATES: >-
@@ -3266,6 +3396,7 @@ jobs:
             echo "### Publication: $CHANNEL $VERSION from \`$SOURCE_COMMIT\`"
             [[ "$DRY_RUN" != true ]] || echo 'Dry run: no tag, release, cask or public feed was published.'
             echo "Verify lanes passed before anything was recorded: $LANES. Omitted: $OMITTED."
+            [[ -z "$SECOND_LOOKS" ]] || echo "$SECOND_LOOKS"
             [[ -z "$ALPHA_RUN" ]] || echo "Inherited alpha verification: $PROMOTED_FROM — $ALPHA_RUN"
             echo "The signing job's handoff: $HANDOFF."
             for stage in $GATES; do echo "- ${stage%%=*}: ${stage#*=}"; done
@@ -3284,8 +3415,9 @@ jobs:
   # as the stable-only Play job once skipped every alpha's Linux and Windows
   # jobs, skips the upload and the publication with nothing failed, and the
   # run would end green without a release; this job fails it instead. A run
-  # with a failed job is red already, so this job needs every other job and
-  # skips when any of their results is a failure. It reads those results
+  # with a failed job is red already, so this job needs every other job but
+  # the second look, which comes after it, and skips when any of their results
+  # is a failure. It reads those results
   # rather than failure(): in the alpha cut of main run 249 a Linux package
   # check failed and the watch stopped the cut, yet failure() read false and
   # this job ran, saying no job failed. The watch fails once it stopped the
@@ -3307,3 +3439,58 @@ jobs:
         run: |
           echo "::error title=Nothing published::No job failed, yet the publication job's result is ${PUBLISH:-unknown}, so this run published nothing. A job it waits for was skipped; the run's graph shows which."
           exit 1
+
+  # An alpha cut or rehearsal that needed a second look at a check starts
+  # cut-second-look.yml, whose run names the check, its job and the first
+  # failure's log, so its cause can be repaired though it stopped no cut
+  # (docs/alpha.md, "Failed alpha checks"). A cut that then stopped at another
+  # job starts it too, and one that needed no second look starts nothing. It
+  # comes after the published job, so every job it reads ended and the watch never
+  # counts it among the cut's running jobs. What it finds changes nothing of
+  # the cut, and neither does its own failure.
+  second-look:
+    name: ${{ format('{0} · Report the checks that needed a second look', needs.resolve.outputs.trigger) }}
+    needs: [resolve, published]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.skip != 'true' && needs.resolve.outputs.channel == 'alpha' }}
+    # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
+    runs-on: ubuntu-24.04
+    # Main's next check waits for this run to end (alpha-wait.yml), so GitHub
+    # not answering holds it no longer than this.
+    timeout-minutes: 25
+    continue-on-error: true
+    # Actions writes for the dispatch.
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - id: checkout
+        name: Check out the workflow's own reader
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &second-look-checkout
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/batch-stop.mjs
+            scripts/cut-second-look.mjs
+            scripts/github-patience.mjs
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out the workflow's own reader again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *second-look-checkout
+      - name: Start the run that names them
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          CUT: ${{ needs.resolve.outputs.version }}${{ needs.resolve.outputs.dry_run == 'true' && ' (rehearsal)' || '' }}
+        with:
+          script: |
+            const {pathToFileURL} = require('node:url');
+            const {startSecondLook} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/cut-second-look.mjs`).href);
+            await startSecondLook({github, context, core, cut: process.env.CUT, attempt: Number(process.env.GITHUB_RUN_ATTEMPT)});

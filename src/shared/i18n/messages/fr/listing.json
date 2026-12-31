@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "Mots à votre sujet qui deviennent publics",
   "listingStripNote": "Rien n’est envoyé avant votre clic.",
   "listingStripNumber": "GitHub numérote le dépôt à sa création, et la fiche indique alors aussi ce numéro.",
+  "listingStripPictures": "Ses images dans Communauté, dessinées à partir de données inventées",
   "listingStripPull": "{project}, par une pull request",
   "listingStripRemoved": "Fichiers que cette version retire",
   "listingStripRepository": "Dépôt",

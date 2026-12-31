@@ -306,9 +306,9 @@ describe("a secret set to Always allowed", () => {
     const shared = f.cards.at(-1);
     expect(shared?.title).toBe("Give secrets to 2 programs?");
     expect(shared?.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.eachTask,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
-      SECRETS_WORDS.eachTask,
     ]);
   });
 });

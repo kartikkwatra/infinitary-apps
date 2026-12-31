@@ -7,7 +7,12 @@ import {
   browserPushSubscriptionSchema,
   notificationsHereSchema,
 } from "../browserPush";
-import { browserIdSchema, browserInviteSchema, browsersViewSchema } from "../browsers";
+import {
+  browserIdSchema,
+  browserInviteSchema,
+  browsersViewSchema,
+  browserTailscalePermissionSchema,
+} from "../browsers";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -84,7 +89,7 @@ import {
 } from "../remoteLogin";
 import { repoViewSchema } from "../repos";
 import { computerResourcesSchema, RESOURCE_TASK_USE_DEMAND } from "../resources";
-import { runtimeFactSchema } from "../runsIn";
+import { guestsTooSchema, runtimeFactSchema } from "../runsIn";
 import { remoteProofSchema } from "../secrets";
 import {
   deviceSignInsSchema,
@@ -150,12 +155,13 @@ export const deviceChannels = {
   },
   // How the container apps of the home (null) or of one computer that runs
   // work are now, for a project's Runs in; null where it cannot say
-  // (`container-app-states.md`).
+  // (`container-app-states.md`), with its virtual machine apps where they are
+  // asked for (`tart-guests.md`).
   "inf:computers:container-apps": {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([z.string().min(1).max(64).nullable()]),
+    request: z.tuple([z.string().min(1).max(64).nullable(), guestsTooSchema.optional()]),
     response: z.array(runtimeFactSchema).nullable(),
   },
   // Devices and pairing (docs/devices.md). A paired view asks them too, as
@@ -1177,14 +1183,23 @@ export const deviceChannels = {
     request: z.tuple([browserIdSchema]),
     response: okSchema,
   },
-  // Get the certificate: the captain's press after the public-logs notice,
-  // which asks the Tailscale app on this computer for its HTTPS certificate.
+  // Get my address: the captain's press beside the line that anyone can find the name,
+  // which asks Tailscale on this computer for its HTTPS certificate.
   "inf:browsers:tailscale-certificate": {
     effect: "change",
     surface: "core",
     reach: "views",
     request: z.tuple([]),
     response: browsersViewSchema,
+  },
+  // Open Tailscale: the page of Tailscale's own that allows this computer's network such a
+  // certificate, asked of Tailscale and changing nothing.
+  "inf:browsers:tailscale-permission": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: browserTailscalePermissionSchema,
   },
   // The card bodies and panels a paired browser mounts, which the door serves it under the key
   // its welcome named (docs/browser-door.md, "Frames").

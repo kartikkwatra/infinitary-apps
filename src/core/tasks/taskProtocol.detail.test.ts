@@ -1183,7 +1183,7 @@ describe("the task protocol (task-system P3)", () => {
     tick();
     activity.record({
       kind: "info",
-      text: "First mate · remembered: squash merges",
+      text: "First mate\u2003remembered: squash merges",
     });
     tick();
     tasks.turns.recordReport("a", { text: "Built. Tests green." });
@@ -1191,7 +1191,7 @@ describe("the task protocol (task-system P3)", () => {
     expect(feed.map((line) => [line.text, line.taskKey ?? null])).toEqual([
       ["Captain: build it", null],
       ["Started", "NIA-1"],
-      ["First mate · remembered: squash merges", null],
+      ["First mate\u2003remembered: squash merges", null],
       ["Built.", "NIA-1"],
     ]);
     expect(feed.map((line) => line.kind)).toEqual(["you", "info", "info", "info"]);
@@ -1200,7 +1200,7 @@ describe("the task protocol (task-system P3)", () => {
     expect(feed.map((line) => line.event ?? null)).toEqual([null, "dispatched", null, "report"]);
     // The limit cuts the oldest, whichever table they came from.
     expect(recentFeed(tasks, activity, 2).map((line) => line.text)).toEqual([
-      "First mate · remembered: squash merges",
+      "First mate\u2003remembered: squash merges",
       "Built.",
     ]);
   });
@@ -1285,7 +1285,7 @@ describe("the task protocol (task-system P3)", () => {
       tasks.get("ordinary-child")?.key,
       program?.key,
     ]);
-    expect(feed().at(-1)?.text).toBe("0/29 parts done · Research release questions");
+    expect(feed().at(-1)?.text).toBe("0/29 parts done\u2003Research release questions");
     tasks.close("part-0", {
       status: "done",
       reason: "finished",
@@ -1300,7 +1300,7 @@ describe("the task protocol (task-system P3)", () => {
     expect(feed().at(-1)).toMatchObject({
       taskKey: program?.key,
       kind: "warn",
-      text: "1/29 parts done · 1 stopped · Research release questions",
+      text: "1/29 parts done\u20031 stopped\u2003Research release questions",
     });
     expect(tasks.get("part-0")?.status).toBe("done");
   });

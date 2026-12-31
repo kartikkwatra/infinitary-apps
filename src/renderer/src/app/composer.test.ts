@@ -671,6 +671,45 @@ describe("the main input before the first read of the gate (docs/first-launch.md
   });
 });
 
+// The approved plan for the person's stop (docs/composer.md, "Interrupting
+// your first mate"): a press names the turn the window showed, so a late one
+// ends no later turn, and a second press on a turn already ending asks nothing.
+describe("interrupting the first mate's turn", () => {
+  const state = () => useShellStore.getState();
+  const stub = () => {
+    const interrupt = vi.fn(async () => ({ outcome: "interrupted" as const }));
+    vi.stubGlobal("window", { infinitary: { conversation: { interrupt } } });
+    return interrupt;
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetShell();
+    useShellStore.setState({ firstmateTurn: undefined });
+  });
+
+  it("names the turn it shows and keeps the draft and its replacing mark", async () => {
+    const interrupt = stub();
+    useShellStore.setState({
+      firstmateTurn: { id: "turn-1", offered: false },
+      inputText: "rename the beta channel",
+      replacing: "ask-1",
+    });
+    await state().interruptFirstmate();
+    expect(interrupt).toHaveBeenCalledExactlyOnceWith("turn-1");
+    expect(state().inputText).toBe("rename the beta channel");
+    expect(state().replacing).toBe("ask-1");
+  });
+
+  it("asks nothing with no turn or one already ending", async () => {
+    const interrupt = stub();
+    useShellStore.setState({ firstmateTurn: null });
+    await state().interruptFirstmate();
+    useShellStore.setState({ firstmateTurn: { id: "turn-1", offered: true, stopping: true } });
+    await state().interruptFirstmate();
+    expect(interrupt).not.toHaveBeenCalled();
+  });
+});
+
 // INF-6763's approved plan, part 2 (docs/composer.md "Recall and a failed
 // send"): Up inside the take-back minute marks the draft as replacing the
 // newest message, Enter sends the replacement, Esc drops the mark and keeps

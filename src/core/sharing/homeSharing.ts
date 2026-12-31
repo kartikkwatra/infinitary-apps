@@ -1,9 +1,11 @@
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
+import type { StandIns } from "../standIns";
 import type { SettingsStore } from "../storage/settingsStore";
 import type { TaskService } from "../tasks/taskService";
 import { createAppTelemetry } from "../telemetry";
+import { ADD_COUNTER_URL, addCounterAt } from "./addCounter";
 import { SharingService } from "./sharingService";
 
 /** The home's sharing service, started once at boot (docs/sharing.md). */
@@ -13,12 +15,14 @@ export function startHomeSharing({
   emit,
   tasks,
   policy,
+  standIns,
 }: {
   host: Pick<HostCapabilities, "app">;
   settings: SettingsStore;
   emit: CoreEventSink;
   tasks: Pick<TaskService, "decisionBacklog" | "decisionBacklogCount">;
   policy: Pick<ManagedPolicyOwner, "current" | "subscribe">;
+  standIns: Pick<StandIns, "addCounterUrl">;
 }): SharingService {
   // The two switches (roadmap 1.4, docs/sharing.md): the wire is built here
   // from the build-time ids and handed to the sharing service, the one
@@ -26,6 +30,8 @@ export function startHomeSharing({
   // src/shared/diagnostics.ts with the anonymous install ID - is on by
   // default, goes once the person has been told, and stops with the switch.
   const appTelemetry = createAppTelemetry({ version: host.app.version });
+  // Only a build people run reaches the real counter: a development run or a test would add to an item's total.
+  const counterUrl = host.app.packaged ? ADD_COUNTER_URL : standIns.addCounterUrl;
   const sharing = new SharingService({
     settings,
     emit,
@@ -36,6 +42,7 @@ export function startHomeSharing({
       list: (since, limit) => tasks.decisionBacklog(since, limit),
       count: (since) => tasks.decisionBacklogCount(since),
     },
+    ...(counterUrl ? { addCounter: addCounterAt(counterUrl) } : {}),
     // Diagnostics leave from this computer, so its own policy alone decides.
     diagnosticsLocked: () => policy.current().effective.disableDiagnostics,
   });

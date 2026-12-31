@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { followPolicyChanges } from "../app/followPolicy";
 import { useShellStore } from "../app/store";
 import { isView } from "../devices/viewWords";
+import { addedPresses } from "./addedPresses";
 import { useAddedPanels } from "./useAddedPanels";
 import { useFound } from "./useFound";
 import { useSettingSave } from "./useSettingSave";
@@ -119,11 +120,7 @@ export function useCommunity() {
     panels,
     runbooks: {
       ...runbooks,
-      change: (change: () => Promise<unknown>) =>
-        runbooks.save(async () => {
-          await change();
-          return window.infinitary.settings.getRunbooks();
-        }),
+      presses: addedPresses(runbooks, (id) => window.infinitary.settings.removeRunbook(id)),
     },
   };
 }

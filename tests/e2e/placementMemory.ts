@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { RESOURCE_MAX_AGE_MS } from "../../src/shared/resources";
 import type { LaunchedApp } from "./launch";
 import { homeReading } from "./placementCpu";
 
@@ -105,7 +106,9 @@ type KeptReader = { keptMemory?: typeof process.getSystemMemoryInfo };
  * returned restore runs, so its line keeps every run waiting. It returns only
  * once the home reads unknown: the line goes by its last good reading until
  * the next one fails, about two seconds later, and a fast computer admits a
- * run that joins in that gap.
+ * run that joins in that gap. The view read here is the one windows draw,
+ * which keeps the last good reading until it is `RESOURCE_MAX_AGE_MS` old
+ * (docs/helper/last-good-reading.md), so unknown there is unknown to the line.
  */
 export async function failHomeReading(app: LaunchedApp): Promise<() => Promise<void>> {
   await homeSchedulerOn(app.page);
@@ -116,7 +119,9 @@ export async function failHomeReading(app: LaunchedApp): Promise<() => Promise<v
       throw new Error("Isolated unavailable load reading");
     };
   });
-  await expect.poll(async () => (await homeReading(app))?.status).toBe("unknown");
+  await expect
+    .poll(async () => (await homeReading(app))?.status, { timeout: RESOURCE_MAX_AGE_MS + 5_000 })
+    .toBe("unknown");
   return async () => {
     await app.app.evaluate(() => {
       const scope = globalThis as typeof globalThis & KeptReader;

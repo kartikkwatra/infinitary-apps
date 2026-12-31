@@ -1,14 +1,21 @@
 import { type Card, type MergeEffect, mergeEffectOf } from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
+import { type SaidPart, saidPart } from "@shared/i18n/said";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import { currentChange } from "../storage/changeProjection";
 import type { MergeReceipt } from "../storage/decisionStore";
-import type { CompletionOffer } from "../storage/taskRecords";
+import type { CompletionOffer, MergeAuthorization } from "../storage/taskRecords";
+import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
 import type { CrewmateCardsHost } from "./crewmateCards";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { currentHandoff, mergeHandoff } from "./draftHandoff";
-import { pendingMergeLine } from "./settleWords";
+import {
+  approvalEndedLine,
+  pendingMergeLine,
+  withoutApprovalEndedLine,
+  withoutMergeLine,
+} from "./settleWords";
 
 /** The one merge a card's actions declare, if any (INF-2744). */
 export function mergeOf(
@@ -25,7 +32,8 @@ export function mergeOf(
  * The app's own merge from a crewmate's merge card (INF-2744), and the
  * offer a merge card's click approves: whether the app takes the merge,
  * the approval it keeps or the merge it sends at once, the merging line in
- * place of the buttons, and the buttons back when that merge is refused. A
+ * place of the buttons, and the buttons back when that merge is refused or
+ * that approval ends. A
  * crewmate's cards compose it (`CrewmateCards`).
  */
 export class CrewmateCardMerges {
@@ -113,7 +121,7 @@ export class CrewmateCardMerges {
     this.host.cards.put({
       ...card,
       actions: [],
-      body: `${pendingMergeLine(autonomy?.source ?? "project", direction, autonomy?.source === "task" ? autonomy.direction : undefined)}${card.body}`,
+      body: `${pendingMergeLine(autonomy?.source ?? "project", direction, autonomy?.source === "task" ? autonomy.direction : undefined)}${withoutApprovalEndedLine(card.body)}`,
     });
   }
 
@@ -175,24 +183,77 @@ export class CrewmateCardMerges {
   /**
    * The app's merge from a card was refused: the card it took is put back
    * as it went up, with the captain's buttons, while the task is open and
-   * the card still shows only the merging line. With its crewmate idle no
-   * close-out is coming to release it, so it reaches the stage now. The put
-   * gives it a new offer, so the offer kept when it went up moves to that
+   * the card still shows only the merging line.
+   */
+  private restoreButtons(taskId: string, shown: Card): void {
+    const current = this.takenCard(taskId, shown.id, shown.lifecycleId);
+    if (current) this.putBack(taskId, shown, shown.offerId);
+  }
+
+  /**
+   * A policy edit that turns merging on its own off ends the app's own
+   * approval inside the edit, as invalidated (`taskFieldEdits`), so it never
+   * reaches `KeptApproval.endAuthorization`; the version still on offer goes
+   * back to the captain here once the supervisor hears the edit.
+   */
+  giveBackAfterPolicy(taskId: string, ended: MergeAuthorization | undefined): void {
+    if (ended?.status !== "invalidated" || ended.issuer === "captain") return;
+    if (ended.approvedHead !== TaskGraph.newestApproved(ended)) return;
+    this.giveBack(taskId, ended, saidPart("recordNoteMergeWhyNotOwnMerge"));
+  }
+
+  /**
+   * An approval the app gave itself from a merge card ended before its merge
+   * (`KeptApproval.endAuthorization`): a direction now forbids it, the task
+   * no longer merges on its own, or a hold took it. The card gets back the
+   * buttons its approved offer showed, ends with why the approval ended and
+   * reads its checks again, so the captain can merge or discard it now
+   * instead of waiting for a new card. A card the app no longer shows as
+   * taken - its crewmate put up another, or it already has buttons - stays
+   * as it is.
+   */
+  giveBack(taskId: string, ended: MergeAuthorization, why: string | SaidPart): void {
+    const current = this.takenCard(taskId, ended.card.id, ended.card.lifecycleId);
+    if (!current) return;
+    const actions = this.options.cardStore.offer(current.id, ended.card.offerId)?.payload.actions;
+    if (!actions?.some((action) => mergeEffectOf(action))) return;
+    this.putBack(
+      taskId,
+      {
+        ...current,
+        body: `${withoutApprovalEndedLine(withoutMergeLine(current.body))}${approvalEndedLine(why)}`,
+        actions,
+      },
+      ended.card.offerId,
+    );
+    this.host.cards.refreshSettleFacts([taskId]);
+  }
+
+  /** The open task's card, still in the lifecycle the app took it in and showing only its merging line. */
+  private takenCard(taskId: string, cardId: string, lifecycleId?: string): Card | undefined {
+    const record = this.options.tasks.get(taskId);
+    const current = this.host.cards.get(cardId);
+    if (!record || TaskService.isClosed(record) || !current || current.actions.length > 0)
+      return undefined;
+    if (current.taskId !== taskId || current.lifecycleId !== lifecycleId) return undefined;
+    return current;
+  }
+
+  /**
+   * The card goes back up with the captain's buttons. With its crewmate idle
+   * no close-out is coming to release it, so it reaches the stage now. The
+   * put gives it a new offer, so the offer kept when it went up moves to that
    * one, or the captain's press on the returned card would name no kept
    * offer and be refused (#1135).
    */
-  private restoreButtons(taskId: string, shown: Card): void {
-    const record = this.options.tasks.get(taskId);
-    const current = this.host.cards.get(shown.id);
-    if (!record || TaskService.isClosed(record) || !current || current.actions.length > 0) return;
-    if (current.lifecycleId !== shown.lifecycleId) return;
-    this.host.cards.put(shown);
-    if (!this.host.settling.locks.working(taskId)) this.host.cards.releaseHeld(shown.id);
-    const offerId = this.host.cards.get(shown.id)?.offerId;
+  private putBack(taskId: string, card: Card, keptOfferId: string | undefined): void {
+    this.host.cards.put(card);
+    if (!this.host.settling.locks.working(taskId)) this.host.cards.releaseHeld(card.id);
+    const offerId = this.host.cards.get(card.id)?.offerId;
     const offers = this.options.tasks.get(taskId)?.delivery?.completionOffers ?? [];
     const kept = (offer: CompletionOffer) =>
-      offer.cardId === shown.id && offer.offerId === shown.offerId;
-    if (!offerId || offerId === shown.offerId || !offers.some(kept)) return;
+      offer.cardId === card.id && offer.offerId === keptOfferId;
+    if (!offerId || offerId === keptOfferId || !offers.some(kept)) return;
     this.options.tasks.delivery.recordPermissionRecords(taskId, {
       completionOffers: offers.map((offer) => (kept(offer) ? { ...offer, offerId } : offer)),
     });

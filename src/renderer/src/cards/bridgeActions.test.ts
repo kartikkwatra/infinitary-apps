@@ -23,6 +23,16 @@ describe("which actions a card body may raise", () => {
     expect(bridgeActionIds(actions)).toEqual(["explain", "await-queue"]);
   });
 
+  // INF-21588's approved plan: "Only the person's own press carries picks".
+  it("withholds a plan's approval that opens the settings menu, and keeps its other replies", () => {
+    expect(
+      bridgeActionIds([
+        { id: "build", label: "Approve and build", default: true, builds: true },
+        { id: "abandon", label: "Abandon" },
+      ]),
+    ).toEqual(["abandon"]);
+  });
+
   it("withholds an id when any action sharing it carries an effect", () => {
     expect(
       bridgeActionIds([

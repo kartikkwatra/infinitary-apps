@@ -39,7 +39,7 @@ export function tellConnectionBack(
   for (const id of ended) {
     const record = core.options.tasks.get(id);
     if (!record || TaskService.isClosed(record)) continue;
-    core.options.inbox.retryNow(id);
+    core.options.inbox.holds.retryNow(id);
     core.watch.deliverLane(id);
     wentOn.push({ id, title: record.title });
   }

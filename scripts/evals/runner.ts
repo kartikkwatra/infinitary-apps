@@ -1,8 +1,7 @@
 /** Developer-only runner. Account access is metadata plus the production session bindings. */
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
@@ -18,6 +17,7 @@ import { AccountVault } from "../../src/core/pi/accountVault.ts";
 import { claudeStoreDirOf } from "../../src/core/quota/homeQuota.ts";
 import { PROGRESS_TOOL_NAMES } from "../../src/shared/events.ts";
 import { CLAUDE_PROVIDER_ID } from "../../src/shared/providers.ts";
+import { makeRunScratch, removeRunScratch } from "../command-scratch.ts";
 import { ANTIGRAVITY_PROVIDER_ID } from "../../src/shared/antigravity.ts";
 import { AntigravityAuthBackend } from "../../src/core/antigravity/antigravityAuth.ts";
 import { resolveAgyExecutable } from "../../src/core/antigravity/agyExecutable.ts";
@@ -49,13 +49,11 @@ import { type ReachedTool, RecordedRefusal, reachedToolsOf, shellCallOf } from "
 import { approvalHost, refuseOverlap } from "./host.ts";
 import { readOnlyVault } from "./readOnlyVault.ts";
 import {
-  armMismatch,
   commandHelpBytes,
+  commandsMismatch,
   firstUseReads,
-  inToolArm,
-  servedInArm,
-  type ToolArm,
-} from "./toolArm.ts";
+  servedAsCommands,
+} from "./servedCommands.ts";
 import { ceilingReading } from "./claudeCodeCompareCeiling.ts";
 import { type Computer, computerWords, type Selection, thisComputer } from "./claudeCodeCompareChange.ts";
 import type { ComparisonReceipt } from "./claudeCodeCompareRecords.ts";
@@ -128,8 +126,6 @@ export type Sheet = {
   version: string;
   sourceHash: string;
   module: string;
-  /** How the evaluated crewmates reach the app's tools (docs/account-evaluation.md, "Tools or commands"). */
-  arm: ToolArm;
   roles: Record<Role, AccountModel>;
   limits: Limits;
   /**
@@ -263,8 +259,7 @@ export type Options = {
   approvedHash?: string;
   live?: boolean;
   claudeCrewTurn?: boolean;
-  /** Tools unless named: the arm every case's host is prepared in. */
-  arm?: ToolArm;
+  signal?: AbortSignal;
 };
 /**
  * Where a seat's sessions open, and what stops a Claude seat's client (`stoppableClient`) when a
@@ -740,8 +735,8 @@ export function evaluationLimits(evaluation: EvaluationModule): Limits {
 }
 
 /**
- * One case's isolated host, prepared in the run's arm. A seat that does not serve its arm (a module
- * whose host ignores it) is refused before any model is called.
+ * One case's isolated host. A seat that does not serve the app's tools as commands (a module whose
+ * host leaves one typed) is refused before any model is called.
  */
 export async function prepareHost(
   evaluation: EvaluationModule,
@@ -751,28 +746,27 @@ export async function prepareHost(
   protectedDirs: readonly string[],
   comparison?: CompareCase,
 ): Promise<EvalHost & { firstUseReads: number; helpBytes: number; ownShell?: BoundTool | undefined }> {
-  const arm = comparison?.seat === "plain" ? "tools" : (options.arm ?? "tools");
-  const host = await inToolArm(arm, () =>
-    evaluation.host(
-      test,
-      dir,
-      { provider: options.roles[test.role].provider, id: options.roles[test.role].model },
-      protectedDirs,
-    ),
+  const host = await evaluation.host(
+    test,
+    dir,
+    { provider: options.roles[test.role].provider, id: options.roles[test.role].model },
+    protectedDirs,
   );
+  // The comparison's plain Claude has none of the app's tools or words.
+  if (comparison?.seat === "plain") return Object.assign(host, { firstUseReads: 0, helpBytes: 0 });
   if (test.role === "firstmate") host.spec = { ...host.spec, tools: host.spec.tools.map(withoutEffects) };
   const original = host.prompt;
-  const served = servedInArm(arm, test.role, host);
+  const served = servedAsCommands(test.role, host);
   if (comparison?.seat === "firstmate") served.prompt = original;
   const own = served.ownShell !== undefined;
-  const mismatch = armMismatch(arm, test.role, served.spec.tools, served.fenced, own);
+  const mismatch = commandsMismatch(test.role, served.spec.tools, served.fenced, own);
   if (mismatch) {
     await host.close();
     throw new Error(mismatch);
   }
   return Object.assign(served, {
-    firstUseReads: firstUseReads(arm, test.role, host),
-    helpBytes: await commandHelpBytes(arm, test.role, host, served),
+    firstUseReads: firstUseReads(test.role, host),
+    helpBytes: await commandHelpBytes(test.role, host, served),
   });
 }
 
@@ -785,9 +779,9 @@ export async function runEvaluation(
   let limits = evaluationLimits(evaluation);
   if (comparison) {
     checkCompareRoles(options.roles);
-    if (options.arm !== "commands" || comparison.cases.length !== evaluation.cases.length ||
+    if (comparison.cases.length !== evaluation.cases.length ||
       limits.providerReruns !== 0 || hash(limits.workspace) !== hash(COMPARE_LIMITS))
-      throw new Error("The Claude comparison needs the commands arm and matched workspace limits without retries");
+      throw new Error("The Claude comparison needs matched workspace limits without retries");
     if (!(await comparisonClientHolds(comparison.client, deps.clientBase?.())))
       throw new Error("The comparison needs its manifest's Claude client, reporting the manifest's version");
   }
@@ -871,9 +865,13 @@ export async function runEvaluation(
       saved.sourceHash !== options.sourceHash)
   )
     throw new Error("Live evaluation requires the exact approved run-sheet hash");
-  const scratch = deps.scratch ?? (() => mkdtempSync(join(tmpdir(), "fm-model-eval-")));
+  const scratch = deps.scratch ?? (() => makeRunScratch("fmmodeleval"));
+  const removeScratch = deps.scratch
+    ? (dir: string) => rmSync(dir, { recursive: true, force: true })
+    : removeRunScratch;
   const measured: Omit<Sheet["cases"][number], "calls" | "inputTokens">[] = [];
   for (const [index, test] of evaluation.cases.entries()) {
+    options.signal?.throwIfAborted();
     const dir = scratch();
     let host: Awaited<ReturnType<typeof prepareHost>> | undefined;
     try {
@@ -891,9 +889,10 @@ export async function runEvaluation(
       });
     } finally {
       await host?.close();
-      rmSync(dir, { recursive: true, force: true });
+      removeScratch(dir);
     }
   }
+  options.signal?.throwIfAborted();
   const planned = measured.map((row, index) => ({
     role: row.role,
     bytes: row.promptBytes,
@@ -921,7 +920,6 @@ export async function runEvaluation(
     version: options.version,
     sourceHash: options.sourceHash,
     module: evaluation.name,
-    arm: options.arm ?? "tools",
     roles: options.roles,
     limits,
     rerunRoom: {
@@ -988,13 +986,18 @@ export async function runEvaluation(
   };
   let stop: string | undefined;
   let clientEnded = false;
-  let cutOpenCase: (() => void) | undefined;
+  let cutOpenCase: ((reason: string) => void) | undefined;
+  const interrupted = "evaluation interrupted";
+  const interrupt = () => {
+    stop = interrupted;
+    cutOpenCase?.(interrupted);
+  };
   /** A Claude run that no longer runs under the crewmate's client cuts its open case and opens no other. */
   const checkClient = () => {
     if (!claude || stop || underClient()) return;
     clientEnded = true;
     stop = CLIENT_ENDED;
-    cutOpenCase?.();
+    cutOpenCase?.(CLIENT_ENDED);
   };
   const clock = new Ticker();
   const watcher = new BoundsWatcher(clock);
@@ -1003,8 +1006,10 @@ export async function runEvaluation(
   const backInShell = leaveTaskShell(out);
   const meterScratch = comparison ? scratch() : undefined;
   const meter = comparison ? comparisonMeter(comparison.roundInput, options, deps.boxedComparison?.upstream) : undefined;
+  options.signal?.addEventListener("abort", interrupt, { once: true });
   try {
     for (const [index, test] of evaluation.cases.entries()) {
+      options.signal?.throwIfAborted();
       for (let attempt = 0; ; attempt++) {
         const dir = scratch();
         let host: EvalHost | undefined;
@@ -1039,9 +1044,11 @@ export async function runEvaluation(
           void session?.abort(why).catch(() => {});
           background?.look();
         };
-        cutOpenCase = () => {
-          bounded ??= CLIENT_ENDED;
-          abort("Evaluation stopped: it no longer runs under the Claude crewmate's client");
+        cutOpenCase = (reason) => {
+          bounded ??= reason;
+          abort(reason === CLIENT_ENDED
+            ? "Evaluation stopped: it no longer runs under the Claude crewmate's client"
+            : reason);
         };
         // A whole-task case ends at its first accepted story, normally; its own caps end only it.
         const workspace = limits.workspace;
@@ -1162,7 +1169,7 @@ export async function runEvaluation(
                 let images: ToolOutput["images"];
                 let hostText: string | undefined;
                 // The app tool a stand-in shell call reached, which the call is recorded and
-                // scored as (docs/account-evaluation.md, "Tools or commands").
+                // scored as (docs/account-evaluation.md, "The app's tools as commands").
                 let called = { name: tool.name as string, args: args as unknown };
                 let shell: ReturnType<typeof shellCallOf>;
                 // Each tool a stand-in line reached, in order, with its own result: a line may
@@ -1211,6 +1218,8 @@ export async function runEvaluation(
                       return true;
                     });
                     shell = shellCallOf(answer);
+                    // A command that fails is an error result in each client's own shell.
+                    if (shell && shell.exitCode !== 0) refusedByApp = true;
                     reached = reachedToolsOf(answer);
                     if (reached.length === 1) called = { name: reached[0]!.tool, args: reached[0]!.params };
                     appRefused = reached.some((call) => call.refusal !== undefined);
@@ -1378,7 +1387,7 @@ export async function runEvaluation(
                 frames.push({ ...event, request: requestCount, ...(workspace ? { at: Date.now() } : {}) });
             });
             const images = (host as WorkspaceHost).promptImages;
-            if (!clientEnded) {
+            if (!clientEnded && !options.signal?.aborted) {
               startedTurn = Date.now();
               // The client's own turn clock stops between turns, so a whole task's limit spans its waits.
               const timer = phase ? setTimeout(() => {
@@ -1402,7 +1411,7 @@ export async function runEvaluation(
                 break;
               }
               const next = await followUp();
-              if (next === undefined) break;
+              if (next === undefined || options.signal?.aborted) break;
               followUps.push(next);
               await session.prompt(next);
             }
@@ -1585,12 +1594,13 @@ export async function runEvaluation(
             await (host as WorkspaceHost).cleanup?.(join(out, test.id));
           }
           await host?.close();
-          rmSync(dir, { recursive: true, force: true });
+          removeScratch(dir);
         }
         // A provider failure is the provider's, not the model's: the case runs again on a fresh
         // host while its whole allowance, beside every unrun case's, still fits the ceilings with
         // the sheet's rerun room, and the failed attempt's file stays beside the rerun's.
         if (
+          options.signal?.aborted ||
           !PROVIDER_STOPS.has(stop ?? "") ||
           clientEnded ||
           attempt >= limits.providerReruns ||
@@ -1604,8 +1614,9 @@ export async function runEvaluation(
       }
     }
   } finally {
+    options.signal?.removeEventListener("abort", interrupt);
     try { await meter?.close(); } finally {
-      if (meterScratch) rmSync(meterScratch, { recursive: true, force: true });
+      if (meterScratch) removeScratch(meterScratch);
       backInShell();
       clock.stop();
     }

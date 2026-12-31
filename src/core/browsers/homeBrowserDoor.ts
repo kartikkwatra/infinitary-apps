@@ -10,6 +10,7 @@ import {
   tailscaleOrigin,
 } from "@shared/browsers";
 import type { FrameMountAnswer, FrameMountRequest } from "@shared/plugins/frameDocument";
+import { TAILSCALE_CONSOLE_DNS_URL } from "@shared/tailscale";
 import { BrowserPairing } from "./browserPairing";
 import { BrowserPushRecords } from "./browserPushRecords";
 import {
@@ -27,11 +28,21 @@ import {
   keepCertificate,
   readTailscaleApp,
   type TailscaleAppReading,
+  tailscalePermissionPage,
   tailscaleRulesOff,
 } from "./tailscaleApp";
 
 /** How often the Tailscale app is asked again whether this computer has a certificate name. */
 const TAILSCALE_READ_MS = 60_000;
+/** And how often while a link is open with no name yet: someone may be allowing one on Tailscale's page now. */
+const TAILSCALE_SETUP_READ_MS = 5_000;
+
+/** Tailscale's own site, or nothing: an address another program answered never opens in the person's browser. */
+function onTailscale(page: string | null): string | null {
+  if (!page || !URL.canParse(page)) return null;
+  const { protocol, hostname } = new URL(page);
+  return protocol === "https:" && hostname === "login.tailscale.com" ? page : null;
+}
 
 /**
  * The desktop's frame hosts as the browser door serves them to paired
@@ -67,6 +78,7 @@ export type HomeBrowserDoorOptions = {
   port?: number;
   now?: () => number;
   readMs?: number;
+  setupReadMs?: number;
   /** A development run's own push service (`StandIns.browserPushService`). */
   pushService?: string;
   onProblem?: (text: string) => void;
@@ -98,7 +110,10 @@ export class HomeBrowserDoor {
   private readonly connected = new Map<string, number>();
   private readonly callers = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly timers: ReturnType<typeof setInterval>[];
+  /** The newest reading of the Tailscale app, which a new link waits for. */
+  private latestRead: Promise<void> = Promise.resolve();
+  private setupReading = false;
   private door: ServingDoor | null = null;
   private frameServer: BrowserFrameServer | null = null;
   private framed = new Set<string>();
@@ -153,11 +168,14 @@ export class HomeBrowserDoor {
       for (const id of this.framed) if (!this.pairing.holds(id)) this.frameServer?.forget(id);
       this.framed = new Set(this.pairing.list().map((browser) => browser.id));
       this.changed();
-      void this.read();
+      this.latestRead = this.read();
     });
-    void this.read();
-    this.timer = setInterval(() => void this.read(), options.readMs ?? TAILSCALE_READ_MS);
-    this.timer.unref?.();
+    this.latestRead = this.read();
+    this.timers = [
+      setInterval(() => void this.read(), options.readMs ?? TAILSCALE_READ_MS),
+      setInterval(() => void this.readForSetup(), options.setupReadMs ?? TAILSCALE_SETUP_READ_MS),
+    ];
+    for (const timer of this.timers) timer.unref?.();
   }
 
   /** Whether the organization's policy allows a browser, here or over Tailscale. */
@@ -292,6 +310,9 @@ export class HomeBrowserDoor {
    */
   async invite(): Promise<BrowserInvite> {
     const { handle, code, expiresAt } = this.pairing.invite();
+    // With nothing open before it, this link is what has the Tailscale app read: waited for, so
+    // Settings never says Tailscale is off here for the moment that takes.
+    await this.latestRead;
     await this.door?.reconcile();
     const serves = (address: string) => this.door?.serves(address) ?? false;
     const here = serves("127.0.0.1") && serves("::1");
@@ -311,6 +332,20 @@ export class HomeBrowserDoor {
     await door.fetch(reading);
     await this.door?.reconcile();
     return this.view();
+  }
+
+  /**
+   * Where a person allows HTTPS certificates on their Tailscale network: the
+   * page Tailscale names for it, which asks for that alone, or its DNS settings
+   * where it names none.
+   */
+  async tailscalePermissionPage(): Promise<string> {
+    const { door } = this.linked();
+    const named =
+      door === this.builtInName
+        ? await this.builtIn?.permissionPage().catch(() => null)
+        : await tailscalePermissionPage(await this.options.tailscaleCommand);
+    return onTailscale(named ?? null) ?? TAILSCALE_CONSOLE_DNS_URL;
   }
 
   /**
@@ -343,7 +378,7 @@ export class HomeBrowserDoor {
   }
 
   close(): void {
-    clearInterval(this.timer);
+    for (const timer of this.timers) clearInterval(timer);
     this.stopBuiltIn?.();
     this.pushes.close();
     this.pairing.close();
@@ -362,6 +397,18 @@ export class HomeBrowserDoor {
     this.appName.renew(this.reading);
     if (this.pairing.any()) this.builtInName.renew(this.builtInRead);
     if (this.names() !== was) this.changed();
+  }
+
+  /** Reads the app again while an open link has no name to carry, one reading at a time. */
+  private async readForSetup(): Promise<void> {
+    if (this.setupReading || !this.pairing.linkOpen()) return;
+    if (this.linked().reading.state === "ready") return;
+    this.setupReading = true;
+    try {
+      await this.read();
+    } finally {
+      this.setupReading = false;
+    }
   }
 
   private async readBuiltIn(): Promise<void> {

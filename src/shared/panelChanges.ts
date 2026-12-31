@@ -122,6 +122,10 @@ export const PANEL_CHANGES = {
   "model-pins": true,
   "decision-model": true,
   "live-voice-style": true,
+  "call-end": [
+    "window",
+    "Every window's own End ends a call; a panel changes settings, never a call",
+  ],
   "refresh-usage": true,
   "account-rename": true,
   "account-pause": true,

@@ -12,6 +12,7 @@ import { pathsOf } from "../folderMove/due";
 import { readMoveRecord } from "../folderMove/record";
 import { hostEnv } from "../hostEnv";
 import { moveLockPathFor, moveLockRunning } from "../storage/moveLock";
+import { CARRIED_PROXY_FILE, type CarriedProxy, keepCarriedProxy } from "./carriedProxy";
 import { onHomeMac } from "./homePlace";
 import type { SystemdRuntime } from "./linuxStartup";
 import { folderHolder } from "./lock";
@@ -183,8 +184,8 @@ export function writeInstalled(dataDir: string, installed: Installed): void {
 }
 
 export function forgetInstalled(dataDir: string): void {
-  rmSync(join(dataDir, INSTALLED_FILE), { force: true });
-  rmSync(join(dataDir, AUTOMATIC_STARTUP_FILE), { force: true });
+  for (const file of [INSTALLED_FILE, AUTOMATIC_STARTUP_FILE, CARRIED_PROXY_FILE])
+    rmSync(join(dataDir, file), { force: true });
 }
 
 /**
@@ -566,8 +567,15 @@ export function serviceFiles(service: Service): string[] {
  */
 export async function startInBackground(
   context: BackgroundContext,
-  options: { launcher: Launcher; env: Readonly<Record<string, string>>; app: string | null },
+  options: {
+    launcher: Launcher;
+    env: Readonly<Record<string, string>>;
+    /** The proxy a join was started with; an update names none, and the one kept stays. */
+    proxy?: CarriedProxy;
+    app: string | null;
+  },
 ): Promise<InBackgroundNow> {
+  if (options.proxy) await keepCarriedProxy(context.dataDir, options.proxy);
   const moved = await moveInBackground(context, {
     ...options,
     label: serviceLabel(context.flavor, context.spelling),

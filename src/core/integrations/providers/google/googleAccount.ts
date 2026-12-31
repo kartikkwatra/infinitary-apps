@@ -432,6 +432,11 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
         refuse();
         return inner.lists(name);
       };
+      tool.fresh = async (name, args) => {
+        refuse(name);
+        return inner.fresh(name, args);
+      };
+      if (inner.lost) tool.lost = inner.lost;
       return tool;
     },
     close: server.close,

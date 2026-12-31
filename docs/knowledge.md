@@ -197,6 +197,14 @@ The host checks the citation by the rule an override's citation keeps (`heardDir
 An action on a scheduled wake carries none of the captain's words and cites none, and a citation the record does not hold is refused, so nothing is saved.
 A click whose answers name directions by `d:` id heard only the ones it names, and a click on a merge is consent to that merge, never words about a direction.
 Yes, and make it standing on a crewmate's write card is such a click: its wake hands the first mate the words the card showed, to keep as the project's direction citing that card (`docs/forge.md`, "A write that asks").
+The mark keeps when the captain gave those words,
+not only when the revision was saved:
+the message's time (the earliest,
+where the action names several),
+the reply's or click's,
+the Crewmate tab line's,
+or when the standing reply was recorded.
+A mark saved before that time was kept counts from its save.
 A change the captain makes in the window is heard from the window; the dispatcher drops any `heard` a request carries, so only the core sets it.
 A change with no `from` still saves, on the first mate's own judgment: it guides work as an instruction, but it is no yes and passes no hold.
 Passing the read-side `heard` field instead of `from` is refused without saving, naming `from` and its four citations (`turn`, a card's id, `crewmate-tab` or `standing` with `task`).
@@ -281,7 +289,7 @@ It takes its place on that rail however many panels the rail already holds.
 The core lists the panel among the first mate's surfaces on the same gate (`listSurfaces`).
 The panel lists up to four active directions in their own words, captain instructions before advice and each group newest first, with project names as quiet tags and a First mate only tag on a captain-scope direction; an Everywhere direction carries no tag, since everyone reads it.
 Cut words appear whole in the app’s rest label for pointer and keyboard alike.
-Under a hairline, conditional All N directions and Graph · N concepts links open the corresponding browser tab.
+Under a hairline, conditional All N directions and Graph N concepts links open the corresponding browser tab.
 Collapsed, its header keeps the Knowledge title and says one total beside it as a short summary part (`rail.summarize`), never as a line in the title's place: its directions, or its concepts while there are no directions, since the title and two counts overflow the rail.
 While the collection cannot be read it says so instead.
 That total stays current while the panel is collapsed or the screen is off: a missed ping in that time does not stop the page, and a page the watchdog does stop no longer shows its last total as current.

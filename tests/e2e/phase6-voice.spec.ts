@@ -209,7 +209,7 @@ test("turning dictation off drops an active recording without losing typed text"
     }, `${PASTED_FILE}\r\n`.repeat(21));
     const file = page.locator("[data-voice-input-paste]");
     await expect(file).toHaveCount(1);
-    await expect(file).toContainText("file ·");
+    await expect(file).toContainText(/file\s\d+ lines/);
     // Keep the key down: a slow quick-press transport can otherwise become a hold release.
     await page.keyboard.down(DICTATION_KEY);
     await expect(page.getByRole("button", { name: "Abandon", exact: true })).toBeVisible();

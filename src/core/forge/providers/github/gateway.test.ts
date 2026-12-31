@@ -63,7 +63,9 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
         }),
       });
       expect(result.text).toContain(
-        method === "POST" ? "prepare_change and open_change" : "saved story with open_change",
+        method === "POST"
+          ? "infinitary-change-axi prepare and infinitary-change-axi open"
+          : "saved story with infinitary-change-axi open",
       );
       expect(f.seen).toEqual([]);
     });
@@ -81,7 +83,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
         body: "No evidence yet",
       }),
     });
-    expect(opened.text).toContain("prepare_change and open_change");
+    expect(opened.text).toContain("infinitary-change-axi prepare and infinitary-change-axi open");
     expect(f.seen).toEqual([]);
     await f.write.run({
       method: "PATCH",
@@ -96,7 +98,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
       path: "/repos/octo/meter/pulls/1",
       body: JSON.stringify({ body: "Bypass the story" }),
     });
-    expect(changed.text).toContain("saved story with open_change");
+    expect(changed.text).toContain("saved story with infinitary-change-axi open");
     expect(f.seen).toHaveLength(1);
     // INF-169 F9: GitHub accepts the issues alias for a pull request body too.
     const alias = await f.write.run({
@@ -104,7 +106,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
       path: "/repos/octo/meter/issues/1",
       body: JSON.stringify({ body: "Bypass through issues" }),
     });
-    expect(alias.text).toContain("saved story with open_change");
+    expect(alias.text).toContain("saved story with infinitary-change-axi open");
     expect(f.seen).toHaveLength(1);
   });
 
@@ -161,7 +163,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
         path: `/repos/octo/meter/pulls/${number}`,
         body: JSON.stringify({ body: "Bypass the story" }),
       });
-      expect(refused.text).toContain("saved story with open_change");
+      expect(refused.text).toContain("saved story with infinitary-change-axi open");
     }
     expect(f.seen).toEqual([]);
   });
@@ -1046,7 +1048,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
     const unwatched = (await race.write.run(dispatch)).text;
     expect(raced).not.toHaveBeenCalled();
     expect(unwatched).toContain(
-      "The write was accepted, but it supplied no run number to watch. Find the run with github_read, then call read_workflow with runId alone. Do not repeat the write.",
+      "The write was accepted, but it supplied no run number to watch. Find the run with infinitary-forge-axi read, then call infinitary-forge-axi workflow with runId alone and watch true. Do not repeat the write.",
     );
   });
 
@@ -1379,5 +1381,25 @@ describe("a kept write through a host's sign-in", () => {
     const ask = tasks.get("task-2")?.delivery?.writeAsks?.at(-1) as ForgeWriteAsk | undefined;
     await service.sendAsk("task-2", ask?.id ?? "");
     expect(seen.filter((item) => item.method === "POST")).toHaveLength(1);
+  });
+
+  // A stop before its crewmate hears is told at the next start (`CardWriteAsks.tellCutPresses`).
+  it("keeps the click's send marked as a press of its own, untold, with its outcome", async () => {
+    const { service, tasks, writeWithoutProject } = await fixture({
+      accountOfSignIn: () => "5821403",
+    });
+    await writeWithoutProject.run({
+      method: "POST",
+      path: "/repos/octo/meter/issues/1/comments",
+      body: JSON.stringify({ body: "Thanks" }),
+    });
+    const id = tasks.get("task-2")?.delivery?.writeAsks?.at(-1)?.id ?? "";
+    await service.sendAsk("task-2", id);
+    expect(tasks.get("task-2")?.delivery?.writeAsks?.at(-1)).toMatchObject({
+      id,
+      untold: id,
+      outcome: { kind: "answered" },
+    });
+    expect(tasks.delivery.withUntoldPresses().map((task) => task.id)).toEqual(["task-2"]);
   });
 });

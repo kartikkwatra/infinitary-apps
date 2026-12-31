@@ -5,6 +5,7 @@ import { hasSince16 } from "@shared/contractFeatures";
 import { HOME } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import type { CoreInvokeChannel } from "@shared/ipc";
+import { SIGN_IN_ADDRESS_MAX_BEFORE } from "@shared/signInAddress";
 import { noteWordsUnheard } from "./cardPressInput";
 import { crewmateFilesUnheard, crewmateLineTooLong } from "./crewmateTabFiles";
 
@@ -24,6 +25,11 @@ const OVER_HTTP = contractChange("browser-open-over-http");
 const MODEL_CHECK = contractChange("model-check");
 /** A check naming a computer that runs work (`model-check-on-computers.md`). */
 const MODEL_CHECK_ON_COMPUTERS = contractChange("model-check-on-computers");
+/** A sign-in's return past the length every home takes (`long-sign-in-returns.md`). */
+const LONG_SIGN_IN_RETURNS = contractChange("long-sign-in-returns");
+
+/** A sign-in's return too long for the first mate there, in words that say what to update. */
+export class ReturnTooLongThere extends Error {}
 
 /** Whether an add asks for what its form chose, which only a home with the change reads. */
 function formChoseAbilities(channel: string, rawArgs: readonly unknown[]): boolean {
@@ -79,6 +85,15 @@ export function refusedForOlderHome(
     throw new Error(
       `Update Infinitary on ${HOME.the} before changing a project's name or tags here.`,
     );
+  // An older home's request schema stops at the older length, and would refuse the return unnamed.
+  if (
+    channel === "inf:integrations:sign-in-return" &&
+    ((rawArgs[0] as { address?: string } | undefined)?.address?.length ?? 0) >
+      SIGN_IN_ADDRESS_MAX_BEFORE &&
+    homeChanges !== null &&
+    !listsChange(homeChanges, LONG_SIGN_IN_RETURNS)
+  )
+    throw new ReturnTooLongThere(m.viewReturnOlderThere({ mac: homeName() }));
   // An older home reads a schedule strictly, and would refuse further times in its own words.
   if (timesSent(channel, rawArgs) && !listsChange(homeChanges, AUTOMATION_SEVERAL_TIMES))
     throw new Error(m.settingsAutomationUpdateHomeForTimes());

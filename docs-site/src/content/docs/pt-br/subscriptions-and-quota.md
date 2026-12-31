@@ -55,6 +55,7 @@ Na aba desse computador em **Ajustes → Inteligência**, aperte **Claude** em *
 Cada conta guarda o login dela em uma pasta própria ali, e assim o login do Claude que um terminal ali usa continua como está.
 Para adicionar outra assinatura do Claude ali, aperte **Adicionar outra conta do Claude** e faça login do mesmo jeito.
 O trabalho que roda nesse computador usa as contas do Claude dele: primeiro a conta marcada com **Preferir para o trabalho da tripulação**, depois a que tiver mais franquia para gastar.
+Lá também, uma conta preferida com 10% ou menos restante dá lugar a uma com mais.
 O trabalho lá usa só as contas de lá cujo **Usar em** inclui o projeto dele.
 Quando uma conta de lá esgota a cota no meio de uma tarefa, as tarefas nela passam sozinhas, entre um turno e outro, para outra conta do Claude de lá com cota sobrando que o projeto delas pode usar, e o trabalho continua naquele computador.
 **Desconectar** faz logout da pasta dessa conta ali.
@@ -169,6 +170,7 @@ Abra o menu de uma conta, os três pontos na linha dela, para estas opções.
 As configurações vêm primeiro, cada uma com um interruptor que mostra se está ligada; escolher uma liga ou desliga e deixa o menu aberto.
 
 - **Preferir para o trabalho da tripulação** faz sua tripulação usar esta conta primeiro.
+  Quando ela tem 10% ou menos restante e outra conta da sua tripulação no mesmo provedor tem mais, o novo trabalho da tripulação usa a outra, e a Atividade avisa uma vez.
   Um ✱ a marca.
 - **Pausada** para todo o trabalho nesta conta enquanto o interruptor estiver ligado.
 - **Usar em** define quais projetos podem usar esta conta: **Todos os projetos**, o padrão, ou **Projetos escolhidos**, que você marca numa lista que se abre embaixo da linha.
@@ -182,6 +184,8 @@ Quando nenhuma conta pode rodar um projeto, o trabalho dele espera, e uma linha 
 
 Quando você tem duas ou mais contas do provedor que seu imediato usa, os Ajustes deixam você escolher em qual delas seu imediato responde.
 Uma etiqueta **imediato** marca essa conta.
+O trabalho da tripulação usa essa conta por último.
+O novo trabalho da tripulação só a usa quando nenhuma outra conta desse provedor pode fazer o trabalho, ou enquanto todas as outras que podem têm 10% ou menos restante e ela tem mais de 15%.
 
 ## Modelos novos {#new-models}
 
@@ -198,6 +202,10 @@ Em uma conta do Claude, ela diz a versão do Claude Code que respondeu.
 Em qualquer conta, ela nomeia cada modelo novo no quadro de modelos e onde ele está, ou diz que não há modelos novos.
 Uma conta conectada em outro computador seu que executa trabalho oferece a mesma opção sob o nome desse computador, e a verificação acontece nesse computador.
 Se o Infinitary desse computador for mais antigo, a opção diz para você atualizar o Infinitary lá primeiro.
+
+Depois que você muda o nível de um modelo em **Modelos**, um modelo em **Sem uso** nunca é escolhido sozinho.
+Quando nenhum modelo dos seus níveis está disponível, porque as contas dele estão pausadas, desconectadas ou sem login, o trabalho da tripulação e as revisões esperam e dizem o motivo até um voltar, e as perguntas de decisão do Infinitary ficam sem resposta.
+Um modelo que você nomeia para uma tarefa continua rodando.
 
 ## Velocidade da tripulação {#crew-speed}
 
@@ -264,7 +272,7 @@ Depois de mudar isso em opencode.ai, pressione **Atualizar** em Configurações 
 
 O ChatGPT pode dar redefinições salvas a uma conta do Codex.
 Cada uma renova uma franquia antes que ela renove sozinha.
-A linha da conta diz quantas ela tem e onde usar uma, como “1 redefinição salva · use em chatgpt.com”.
+A linha da conta diz quantas ela tem e onde usar uma, como “1 redefinição salva use em chatgpt.com”.
 
 Enquanto uma puder ser usada agora, o menu da conta tem **Usar uma redefinição salva**.
 O cartão que diz que uma franquia se esgotou também avisa isso, com o mesmo botão e um link para a página de uso em chatgpt.com.
@@ -311,8 +319,8 @@ Se nenhum **Perfil de raciocínio** servir, deixe **Detectar ao verificar** sele
 Salvar mantém uma configuração após observar uma mudança no raciocínio e verificar os níveis disponíveis ou, para níveis que seu servidor lista, depois que o servidor os aceita, como explicado abaixo. Pode enviar até quatro solicitações curtas de detecção por modelo, que um servidor pago pode cobrar.
 Quando encontra uma configuração, a linha mostra **Segue seu nível de raciocínio** ou **Raciocínio ativo em todos os níveis** se o servidor tiver apenas uma chave.
 Se a lista de modelos do seu servidor indicar os níveis de raciocínio de um modelo, a linha dele mostra **O servidor lista** e esses níveis, e Salvar testa exatamente esses, incluindo **Muito alto** e **Máximo**, com duas solicitações curtas cada. Depois, o modelo oferece só os níveis listados que o servidor aceitou; um nível recusado aparece na linha após **Não oferecido: o servidor recusou**.
-Se nenhuma resposta mostrar a configuração mudando o raciocínio do modelo, como num servidor que o oculta, o modelo ainda oferece os níveis listados que o servidor aceitou, e a linha dele mostra **Nível enviado · raciocínio não exibido**.
-Escolha **Padrão do modelo · nada é enviado** para pular a detecção. Nesse caso, ou se nada for encontrado, o Infinitary não envia configuração de raciocínio.
+Se nenhuma resposta mostrar a configuração mudando o raciocínio do modelo, como num servidor que o oculta, o modelo ainda oferece os níveis listados que o servidor aceitou, e a linha dele mostra **Nível enviado, raciocínio não exibido**.
+Escolha **Padrão do modelo, nada é enviado** para pular a detecção. Nesse caso, ou se nada for encontrado, o Infinitary não envia configuração de raciocínio.
 O quadro **Modelos** mostra então o raciocínio dele como **Padrão do modelo**: o modelo raciocina, ou não, conforme o servidor decide.
 Se **Salvar** vir o modelo raciocinar mesmo assim, a linha dele mostra **Raciocina por conta própria**.
 Se o seu servidor recusar as configurações que o **Perfil de raciocínio** de um modelo envia, mas responder sem elas, **Salvar** avisa isso abaixo do raciocínio desse modelo e mantém o perfil que você escolheu.

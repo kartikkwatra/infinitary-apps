@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "solid-window-at-full-wash",
+      "reason": "Internal performance work: at 100% Window wash, or under macOS's Reduce transparency, the Mac window also stops asking macOS to blur the desktop beneath its already opaque page. The picture is the same as before; only the graphics work behind it drops."
+    }
+  ]
+}

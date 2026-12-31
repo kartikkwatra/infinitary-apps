@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "Erledigte Aufgaben",
   "wrappedLabelTokens": "Tokens",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "von mir getroffen",
   "wrappedNoteCost": "zu Listenpreisen",
   "wrappedNoteCourse": "meiner Entscheidungen",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "Eine Linie pro Tag",
   "wrappedOrbitLineOne": "Crewmitglieder arbeiten",
   "wrappedOrbitLineTwo": "gleichzeitig",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "Andere",
   "wrappedRunUnit": {
     "plural": "count",

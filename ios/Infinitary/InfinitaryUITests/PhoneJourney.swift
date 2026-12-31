@@ -25,8 +25,8 @@ import XCTest
     /// INF-5183: the test home presses `key` once, as an attached keyboard does and naming no display
     /// (scripts/phone-hinge.ts), and answers where BackBoard sent it; the key must reach Infinitary before the journey
     /// reads what the app did with it. On the open Duo, typeKey's key reaches no app, and on any device XCTest's typist
-    /// sends no event at all for Escape. Only the Duo's parts and a part marked `keys` (scripts/phone-test-plan.ts)
-    /// have the route.
+    /// sends no event at all for Escape, and an open UIKit menu ignores the arrows and Return it types. Only the Duo's
+    /// parts and a part marked `keys` (scripts/phone-test-plan.ts) have the route.
     func pressKeyThroughHome(_ key: String) async throws {
         let result = try await home("key-\(key)")
         XCTAssertEqual(result["outcome"] as? String, "delivered", "The \(key) key must reach Infinitary: \(result)")
@@ -167,7 +167,7 @@ import XCTest
         chromeBackOnPhone(in: app)
         let settings = app.buttons["phone-settings"]
         XCTAssertTrue(settings.waitForPresence(timeout: 10), app.debugDescription)
-        let shown = (settings.value as? String)?.components(separatedBy: " · ").first ?? ""
+        let shown = (settings.value as? String)?.components(separatedBy: "\u{2003}").first ?? ""
         XCTAssertFalse(shown.isEmpty, "The Settings button names the computer shown: \(settings.value ?? "")")
         tapOnPhone(settings, repeatDiscarded: repeatDiscarded)
         let row = app.buttons["phone-settings-computer"]
@@ -208,7 +208,7 @@ import XCTest
                        .completed, message())
     }
 
-    /// INF-2820 piece 2: Settings at the bar's left says the computer shown and its reach, "<computer> · <reach>", since
+    /// INF-2820 piece 2: Settings at the bar's left says the computer shown and its reach, "<computer>  <reach>", since
     /// Filter took the computer button's place.
     var settingsButton: XCUIElement { app.buttons["phone-settings"] }
 
@@ -227,7 +227,7 @@ import XCTest
             XCTAssertTrue(line.waitForAbsence(timeout: timeout), "Live, the line under the bar goes: \(app.debugDescription)")
             return
         }
-        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value ENDSWITH %@", " · " + words), object: button, timeout: timeout), .completed, app.debugDescription)
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value ENDSWITH %@", "\u{2003}" + words), object: button, timeout: timeout), .completed, app.debugDescription)
         if words == "Live" { XCTAssertFalse(line.exists, "Live, no line under the bar repeats it") }
     }
 
@@ -520,11 +520,19 @@ import XCTest
         XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10))
     }
 
-    // A missing WebView is not a ready card. The shown pane and its separate facts host publish their own draw.
-    func waitForShownBodyRevealed(facts: Bool = false) {
-        let signal = facts ? "facts-drawn" : "frame-drawn"
+    // A missing WebView is not a ready card, so the shown pane publishes its body's draw. A merge card's facts strip is a
+    // second page in the same foot as the choices: it stands closed in the tree by the time the body is drawn, and draws
+    // later. Its height can then move the choices from the foot into the scroller, which builds each of them again, and a
+    // choice found before that move has no tap point after it, which XCTest records as a failure. So a card that holds a
+    // strip is drawn only once its strip is.
+    func waitForShownBodyRevealed() {
+        waitForCardMarker("frame-drawn", timeout: 10)
+        if app.webViews["card-facts"].exists { waitForCardMarker("facts-drawn", timeout: 20) }
+    }
+
+    private func waitForCardMarker(_ signal: String, timeout: TimeInterval) {
         let drawn = app.descendants(matching: .any).matching(identifier: signal).firstMatch
-        XCTAssertTrue(drawn.waitForPresence(timeout: facts ? 20 : 10), "The shown card never reported \(signal)\n\(app.debugDescription)")
+        XCTAssertTrue(drawn.waitForPresence(timeout: timeout), "The shown card never reported \(signal)\n\(app.debugDescription)")
     }
 
     func reveal(_ element: XCUIElement) {
@@ -828,7 +836,7 @@ import XCTest
         let cardTitle = app.staticTexts["card-title"]
         XCTAssertTrue(cardTitle.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(cardTitle.label, title)
-        XCTAssertTrue(title.contains("the Planning calendar secret to "), title)
+        XCTAssertTrue(title.contains(" use the Planning calendar?"), title)
         XCTAssertFalse(app.staticTexts["approval-secret-calendar"].exists, app.debugDescription)
         // The choices take a press once the computer's body is revealed at its drawn height, as every card's do.
         waitUntilEnabled(allow)

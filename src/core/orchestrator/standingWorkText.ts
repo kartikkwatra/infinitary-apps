@@ -1,4 +1,4 @@
-import { formatDurationShort } from "@shared/quotaSignals";
+import { formatDurationShort } from "@shared/durationWords";
 import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
 import { oldestFirst, type TaskRecord } from "../storage/taskRecords";

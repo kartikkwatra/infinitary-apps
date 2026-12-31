@@ -36,7 +36,7 @@ import { GitHubForge } from "./githubForge";
  * three listed the next older one, #12005. The limit answers are GitHub's
  * recorded refusals (`githubRateLimitAnswers`): its secondary limit, sent
  * as a 403 or, as GitHub's page says it may be, a 429 or with a
- * retry-after, and its spent hourly allowance.
+ * retry-after, and its hourly rate limit.
  */
 
 const PATH = "/repos/octocat/Hello-World/pulls";
@@ -435,7 +435,7 @@ describe("every watch on a sign-in waits as long as GitHub says", () => {
     );
   });
 
-  it("waits until the reset of a spent allowance", async () => {
+  it("waits until the rate limit resets", async () => {
     const h = await setup();
     h.rule();
     await h.tick();

@@ -2,6 +2,7 @@ import type { LoadDemand, LoadRun } from "@shared/load";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
+import type { LargestTasks } from "./lowDiskTasks";
 import { pressureBlocksAdmission, resourceCapacity } from "./resourceCapacity";
 
 export const LINE_WAIT_BOUND_MS = 30 * 60_000;
@@ -35,7 +36,13 @@ export type LineMoveOffer = {
   waitsFor?: string[];
 };
 /** A run past the bound that its line holds for its disk's low free space. */
-export type LineDiskHold = { key: string; ageMs: number; freeBytes: number };
+export type LineDiskHold = {
+  key: string;
+  ageMs: number;
+  freeBytes: number;
+  /** The open tasks holding the most of that disk; absent where they were not measured. */
+  largestTasks?: LargestTasks;
+};
 /**
  * One computer's line with a choice for the first mate: tasks that can move
  * and are neither kept nor moved by the app itself, or a run its low disk
@@ -186,6 +193,8 @@ export class LineWait {
        * after a choice the next wait offers the next id in the series.
        */
       cardId?: (stableId: string) => string;
+      /** The open tasks holding the most of the one disk there that holds runs, while its warning is open. */
+      largestTasks?: (computerId: string | null) => Promise<LargestTasks | undefined>;
       notify: (wake: TypedWake) => unknown;
       heard: (prefix: string) => string[];
       now?: () => number;
@@ -259,21 +268,32 @@ export class LineWait {
     if (last?.key === key && this.now() - last.at < LINE_WAIT_BOUND_MS) return;
     this.checked.set(computer, { key, at: this.now() });
     this.pending.add(computer);
-    void Promise.all(
+    const moves = Promise.all(
       candidates.map((wait) =>
         this.options.moveDestinations(wait.run.taskId, wait.destinations).then(
           (eligible) => [wait.run.id, eligible] as const,
           () => [wait.run.id, [] as Computer[]] as const,
         ),
       ),
-    ).then((checked) => {
+    );
+    const measured = disk
+      ? this.options.largestTasks?.(computerId).catch(() => undefined)
+      : undefined;
+    void Promise.all([moves, measured]).then(([checked, largestTasks]) => {
       this.pending.delete(computer);
-      this.publish(computerId, new Map(checked));
+      this.publish(computerId, new Map(checked), largestTasks);
     });
   }
 
-  /** The offer from the line as it reads once the move checks answered: a run must still wait, and room must still be there. */
-  private publish(computerId: string | null, eligible: Map<string, Computer[]>): void {
+  /**
+   * The offer from the line as it reads once the move checks answered and the tasks were measured,
+   * which can take over a minute: a run must still wait, and room must still be there.
+   */
+  private publish(
+    computerId: string | null,
+    eligible: Map<string, Computer[]>,
+    largestTasks: LargestTasks | undefined,
+  ): void {
     const current = [...this.waits(this.options.snapshot())].filter(
       (wait) => wait.computerId === computerId,
     );
@@ -320,6 +340,7 @@ export class LineWait {
               key: held.run.key,
               ageMs: held.run.ageMs,
               freeBytes: held.run.diskFreeBytes,
+              ...(largestTasks ? { largestTasks } : {}),
             },
           }
         : {}),

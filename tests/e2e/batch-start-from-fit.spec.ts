@@ -6,6 +6,7 @@ import batchesManifest from "../../resources/runbooks/batches/panel/manifest.jso
 };
 import * as words from "../../resources/runbooks/batches/panel/messages.generated";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
+import { FACT_GAP } from "../../src/shared/factGap";
 import { CLASHING, launchChecking } from "./batchPanelChecking";
 import { batchesPanel, CHANGES, PANEL, REPO, RUNNING } from "./batchPanelFixtures";
 import { panelBody } from "./frames";
@@ -56,7 +57,7 @@ test("Start now opens a batch from the changes that already fit while two clashi
       [
         words.batchesPanelPracticeFits({ count: 3 }),
         words.batchesPanelPracticeRebuilding({ count: 2 }),
-      ].join(" · "),
+      ].join(FACT_GAP),
       { timeout: 30_000 },
     );
     if (evidence) await regionShot(panel, join(evidence, "batches-panel-fit-after.png"));
@@ -136,7 +137,7 @@ test("each waiting change shows its own result as its try ends, while the next i
     );
     const counts = panelBody(page, PANEL).locator("[data-batches-line-practice]");
     const says = async (step: string, parts: string[], rows: Record<string, string>) => {
-      await expect(counts).toHaveText(parts.join(" · "), { timeout: 30_000 });
+      await expect(counts).toHaveText(parts.join(FACT_GAP), { timeout: 30_000 });
       for (const [title, state] of Object.entries(rows))
         await expect(details.getByRole("row").filter({ hasText: title })).toContainText(state);
       if (!evidence) return;

@@ -3,7 +3,7 @@ import type { UpdateChannel } from "@shared/update";
 import { UPDATE_CHANNEL_NAMES, UPDATE_WORDS, updateWorded } from "@shared/updateWords";
 import { useEffect } from "react";
 import { followPolicyChanges } from "../app/followPolicy";
-import { chooseHomeChannel, useHomeUpdateState } from "../app/homeUpdateState";
+import { readHomeUpdate, setHomeChannel, useHomeUpdateState } from "../app/homeUpdateState";
 import {
   channelLocked,
   chooseUpdateChannel,
@@ -15,6 +15,7 @@ import type { ViewMac } from "../devices/viewWords";
 import { homeChannel, homeChannelName, homeUpdateUnderWay } from "./homeUpdateWords";
 import { PolicyLockedValue, PolicySourcesLine } from "./policyLock";
 import { SETTINGS_QUIET_TEXT, SettingRow } from "./settingRows";
+import { useSettingSave } from "./useSettingSave";
 
 /**
  * INF-640: one installed app remembers Stable or Alpha, beside Version.
@@ -115,11 +116,12 @@ export function UpdateChannelRow() {
  */
 export function HomeChannelRow({ mac, changes }: { mac: ViewMac; changes: boolean }) {
   const update = useHomeUpdateState((state) => state.update);
-  const busy = useHomeUpdateState((state) => state.channelBusy);
-  const problem = useHomeUpdateState((state) => state.channelProblem);
+  const picked = useSettingSave(readHomeUpdate);
+  // Every reading of that computer's update is the row's saved view too.
+  useEffect(() => picked.apply(update), [picked.apply, update]);
   if (!update) return null;
   const name = mac.name;
-  const known = homeChannel(update.channel);
+  const known = homeChannel((picked.value ?? update).channel);
   const description = `${m.settingsUpdateChannelFollowsHome({ name })} ${m.settingsUpdateChannelAbout()}`;
   if (!changes || update.channelChoice !== true || known === null)
     return (
@@ -136,19 +138,22 @@ export function HomeChannelRow({ mac, changes }: { mac: ViewMac; changes: boolea
       id="update-channel"
       title={UPDATE_WORDS.channel}
       description={description}
-      error={problem}
+      error={picked.error}
       control={
         <GroupedPills<UpdateChannel>
           name={UPDATE_WORDS.channel}
           htmlName="update-channel"
           value={known}
-          disabled={busy || mac.contact !== "in-reach" || homeUpdateUnderWay(update)}
+          disabled={mac.contact !== "in-reach" || homeUpdateUnderWay(update)}
           options={[
             { value: "stable", label: UPDATE_CHANNEL_NAMES.stable },
             { value: "alpha", label: UPDATE_CHANNEL_NAMES.alpha },
           ]}
           onChange={(next) => {
-            void chooseHomeChannel(next);
+            void picked.save(
+              () => setHomeChannel(next),
+              (now) => now && { ...now, channel: next },
+            );
           }}
         />
       }

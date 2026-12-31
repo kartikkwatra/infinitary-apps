@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "remove-strip-solid",
+      "kind": "fix",
+      "area": "other",
+      "title": "Drop here to remove no longer draws over your messages",
+      "body": "While you drag one of your own panels, the Drop here to remove strip above the message box now has a solid background, both while it waits and when the pointer is on it. Before, its words were drawn over the last messages of the conversation, so both were hard to read.",
+      "picture": {
+        "dark": "remove-strip-solid-dark.webp",
+        "light": "remove-strip-solid-light.webp",
+        "alt": "A panel held over the Remove Tokyo strip above the message box, its red words on a solid background with the conversation's last reply above it"
+      },
+      "noDocsSite": "The panels page says where the strip is and what it does, not how it is drawn.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

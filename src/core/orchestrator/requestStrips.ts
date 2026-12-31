@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import type { ChangeRequestKind } from "@shared/forgeKinds";
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -81,7 +82,7 @@ export function skipRulesStrip(review: MergeReview, place: string): string {
   const rows = [
     ...skips.rules.map(
       (rule) =>
-        `<li data-inf-skip="rule">${escapeCardText(skippedRuleWords(rule))} <span class="inf-muted">· ${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
+        `<li data-inf-skip="rule">${escapeCardText(skippedRuleWords(rule))}${FACT_GAP}<span class="inf-muted">${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
     ),
     ...skips.failedChecks.map(
       (name) =>

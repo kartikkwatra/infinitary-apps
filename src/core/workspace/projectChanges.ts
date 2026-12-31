@@ -2,18 +2,22 @@ import { randomUUID } from "node:crypto";
 import { access } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { ACTIONS, type ActionActor, type ActionName, isProjectChange } from "@shared/actions";
+import { batchBranchName } from "@shared/batchBranchName";
 import { BATCH_GAP_WORDS } from "@shared/batches";
 import { type Card, FIRSTMATE_CARD_META } from "@shared/cards";
+import { CONTRIBUTION_WORDS } from "@shared/contributions";
 import { DEFAULT_CONTRIBUTOR_DISCLOSURE } from "@shared/contributorDisclosure";
 import { type CostLimit, formatUsd } from "@shared/costLimit";
 import { DECISION_CARDS_WORDS, decisionCardsOf } from "@shared/decisionCards";
 import type { DeviceView } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { cardWordsMark, englishOf, said, saidMark } from "@shared/i18n/said";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD, type PlacementRequirements } from "@shared/placement";
 import {
   opensPullRequest,
+  placeChange,
   type RepoMoveTarget,
   type RepoPolicyPatch,
   type RepoView,
@@ -109,10 +113,11 @@ export class ProjectChanges {
     }
     // A normal card choice is not authority for a different change. Only
     // the host button below applies the exact stored patch. A destination
-    // discovered in git always needs that button, even on a captain turn.
-    // His words apply at any other wake, relayed or sent mid-turn (INF-751).
-    const address =
-      action === "project-settings" && (value.changes as RepoPolicyPatch).origin !== undefined;
+    // discovered in git, or a switch between the original project and the
+    // fork, always needs that button, even on exact captain words: the
+    // captain chose to see both targets first (INF-5349). Their words apply
+    // any other change at any other wake, relayed or sent mid-turn (INF-751).
+    const address = action === "project-settings" && placeChange(value.changes as RepoPolicyPatch);
     if (
       !address &&
       actor.kind === "firstmate" &&
@@ -419,6 +424,7 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
     scope: "Scope",
     path: "Folder",
     origin: "Where it lives",
+    contributionDestination: CONTRIBUTION_WORDS.target,
     delivery: "Where changes go",
     autonomy: "Ask before merging",
     decisionCards: DECISION_CARDS_WORDS.title,
@@ -431,6 +437,7 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
     requireChecks: "Require pull request checks",
     reviewGate: m.settingsProjectsReviewGate(),
     batchGap: BATCH_GAP_WORDS.title,
+    batchBranch: m.settingsProjectsBatchBranch(),
     contributorDisclosure: m.settingsProjectsDisclosure(),
     workingBranch: m.settingsProjectsWorkingBranch(),
   };
@@ -443,7 +450,9 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
         ? reviewGateOn(previous)
         : key === "mergeNotes"
           ? previous.mergeNotes !== false
-          : previous[key as keyof typeof previous];
+          : key === "contributionDestination"
+            ? previous.contribution?.destination
+            : previous[key as keyof typeof previous];
   const words = (key: string, value: unknown): string => {
     if (key === "costLimit") {
       const limit = value as CostLimit | null | undefined;
@@ -456,10 +465,18 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
     if (key === "rigor")
       return RIGOR_WORDS[(value ?? "standard") as NonNullable<RepoView["rigor"]>];
     if (key === "origin" && value === null) return "Kept on this computer";
+    if (key === "contributionDestination") {
+      const route = previous.contribution;
+      const target = value === "fork" ? route?.fork : value === "upstream" ? route?.upstream : null;
+      if (!target) return m.settingsProjectsContributionNotChosen();
+      return `${value === "fork" ? CONTRIBUTION_WORDS.fork : CONTRIBUTION_WORDS.upstream} (${target.fullName})`;
+    }
     if (key === "requireChecks" || key === "reviewGate" || key === "mergeNotes")
       return value ? "On" : "Off";
     if (key === "runsIn") return runsInLabel(value as string | null | undefined);
     if (key === "batchGap") return BATCH_GAP_WORDS.label(value as number | null | undefined);
+    if (key === "batchBranch")
+      return batchBranchName({ batchBranch: (value as string | null | undefined) ?? undefined });
     if (key === "contributorDisclosure")
       return value == null
         ? DEFAULT_CONTRIBUTOR_DISCLOSURE
@@ -490,7 +507,7 @@ function changeRows(offer: Offer, devices: readonly DeviceView[]): string {
           ? `Required programs: ${requirements.tools.join(", ")}`
           : "No additional programs",
         profiles[requirements?.profile ?? "standard"],
-      ].join(" · ");
+      ].join(FACT_GAP);
     }
     return String(value);
   };

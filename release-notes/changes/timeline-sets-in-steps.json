@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "timeline-sets-in-steps",
+      "kind": "fix",
+      "area": "updates",
+      "title": "No long freeze at the first start after an update",
+      "body": "On a long record, the first start after some updates could leave the window unresponsive for several seconds while the app rebuilt two lists it keeps of past timeline lines. It now builds them a little at a time in the background, and the window stays responsive.",
+      "noPicture": "Nothing on screen looks different; the window just does not stop after an update.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

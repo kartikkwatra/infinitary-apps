@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACT_GAP } from "./factGap.ts";
 import { dateTimeFormat } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated";
 import { type TaskStatusInput, type TaskStatusReading, waitChainWords } from "./taskPresentation";
@@ -45,21 +46,42 @@ export function taskWaitText(
   zone?: string,
   line?: NonNullable<TaskStatusInput["waitChain"]>,
 ): string {
-  const clock = (at: number) => waitClock(at, now, zone);
-  // A wait with no next event says nothing of time (INF-6805's plan, item 3), and no
-  // line estimates an end. The one exception is below: background work says when it
-  // began, a fact that already happened.
-  const event = wait.next ? waitEventWords(wait.next.kind, wait.next.at, now, clock) : null;
-  const recorded = detail && wait.since !== undefined ? clock(wait.since) : null;
+  const recorded = detail && wait.since !== undefined ? waitClock(wait.since, now, zone) : null;
   // A lone task wait whose line goes further, or ends in a hold, says where
   // it stops in place of its label, as the tile does (INF-5578).
   if (line) {
     const words = waitChainWords(line, now);
     return recorded ? m.taskWaitLabelRecorded({ label: words, time: recorded }) : words;
   }
-  if (!detail) return event ?? "";
+  if (!detail)
+    return wait.next
+      ? waitEventWords(wait.next.kind, wait.next.at, now, (at) => waitClock(at, now, zone))
+      : "";
   // A task wait's label is the key it waits on, with its mark (`waitedTaskWords`).
-  const label = wait.kind === "dependency" ? m.taskWaitOn({ on: wait.label }) : wait.label;
+  return waitToldAs(
+    wait.kind === "dependency" ? m.taskWaitOn({ on: wait.label }) : wait.label,
+    wait,
+    now,
+    zone,
+  );
+}
+
+/**
+ * A wait as a row under a sentence that already says Waiting on: a task wait
+ * starts at its key instead of saying the words again.
+ */
+export function taskWaitRow(wait: TaskWait, now: number): string {
+  return waitToldAs(wait.label, wait, now);
+}
+
+/** The label with the wait's next event and when it was recorded. */
+function waitToldAs(label: string, wait: TaskWait, now: number, zone?: string): string {
+  const clock = (at: number) => waitClock(at, now, zone);
+  // A wait with no next event says nothing of time (INF-6805's plan, item 3), and no
+  // line estimates an end. The one exception is below: background work says when it
+  // began, a fact that already happened.
+  const event = wait.next ? waitEventWords(wait.next.kind, wait.next.at, now, clock) : null;
+  const recorded = wait.since !== undefined ? clock(wait.since) : null;
   // A known start, never a future event: background work has no end to name, so a job
   // wait without a next event says when it began. The whole line is one message so no
   // language is left with the English label.
@@ -249,7 +271,7 @@ export function taskWaitStatus(
   return reason
     ? {
         ...reading,
-        reason: [reading.reason, reason].filter(Boolean).join(" · "),
+        reason: [reading.reason, reason].filter(Boolean).join(FACT_GAP),
       }
     : reading;
 }

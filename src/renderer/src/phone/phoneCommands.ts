@@ -17,6 +17,7 @@ const ON_HOME: ReadonlySet<string> = new Set<ShellCommandId>([
   "cards.link-input",
   "cards.cursor",
   "cards.select-words",
+  "cards.clear-brought-over",
   "cards.next-revision",
   "cards.next-question",
   "cards.previous-question",
@@ -26,6 +27,7 @@ const ON_HOME: ReadonlySet<string> = new Set<ShellCommandId>([
   "cards.next-tab",
   "cards.previous-tab",
   "firstmate.reply",
+  "firstmate.interrupt",
   "message.take-back",
 ]);
 const ANYWHERE: ReadonlySet<string> = new Set<ShellCommandId>([

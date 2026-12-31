@@ -48,7 +48,6 @@ it("opens a recorded task-less line in its frame, rejects an invented line, and 
 it("grants line pointing to a feed reader without granting task pointing", () => {
   const actions = framePanelActions({
     panel: { id: "activity", title: "Activity" },
-    frame: () => null,
     reads: ["feed.recent"],
     moves: false,
     decides: false,
@@ -58,7 +57,6 @@ it("grants line pointing to a feed reader without granting task pointing", () =>
   expect(
     framePanelActions({
       panel: { id: "other", title: "Other" },
-      frame: () => null,
       reads: [],
       moves: false,
       decides: false,

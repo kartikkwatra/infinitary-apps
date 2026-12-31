@@ -487,7 +487,7 @@ describe("a crewmate's steer, as CrewSteer delivers it", () => {
     });
     expect(crewmate.steer).not.toHaveBeenCalled();
     await h.supervisor.disposeAll();
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
 
     const resumed = fakeCrewmate();
     const fresh = reboot(
@@ -956,7 +956,7 @@ describe("a crewmate's steer, as CrewSteer delivers it", () => {
     expect(wakes[1]).toContain("Keep it narrow");
     for (const wake of wakes)
       expect(wake).toContain(
-        "your next steer_crewmate message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes",
+        "your next infinitary-crew-axi steer message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes",
       );
     expect(h.tasks.get("t-other")?.delivery?.mergeAuthorization).toEqual(other);
 

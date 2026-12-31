@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "start-now-waits-for-room",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "Start a task that is waiting for room",
+      "body": "A queued task that waits because no computer has enough memory or processors free now offers Start now in its menu, on its record and on your phone. It asks once and names the computer and how short it is. You can also tell your first mate to start it anyway.",
+      "picture": {
+        "dark": "start-now-waits-for-room-dark.webp",
+        "light": "start-now-waits-for-room-light.webp",
+        "alt": "A queued task's record asks before starting it: Mac mini is low on memory. Starting this task can slow it down, with Start now and Cancel."
+      },
+      "docsSite": [
+        "troubleshooting"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

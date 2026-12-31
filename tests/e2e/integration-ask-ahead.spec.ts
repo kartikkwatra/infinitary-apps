@@ -7,6 +7,7 @@ import {
   INTEGRATION_ASK_WORDS,
 } from "../../src/shared/integrations";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle } from "./allowMenu";
 import { cardBody } from "./frames";
 import { type GitHubStub, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -60,7 +61,7 @@ test("a crewmate asks ahead with three rows on one card, and the captain's yes o
   await input.fill(`${SPAWN_PROMPT_MARKER} ${GITHUB_AHEAD_MARKER}`);
   await input.press("Enter");
 
-  const aheadTitle = AHEAD_CARD_WORDS.title("GitHub");
+  const aheadTitle = askTitle.ahead(GITHUB_AHEAD_MARKER, "GitHub");
   const card = await approval(page, aheadTitle);
   expect((await titles(page)).filter((title) => title === aheadTitle)).toHaveLength(1);
   const body = cardBody(page, aheadTitle);
@@ -100,7 +101,7 @@ test("a crewmate asks ahead with three rows on one card, and the captain's yes o
   );
 
   // The two kept rows' calls run with no card; the removal raises its own ask.
-  const removalTitle = INTEGRATION_ASK_WORDS.removalTitle("GitHub");
+  const removalTitle = askTitle.removal(GITHUB_AHEAD_MARKER, "octo/meterlab");
   const removal = await approval(page, removalTitle);
   expect(github.requests()).toEqual(
     expect.arrayContaining(

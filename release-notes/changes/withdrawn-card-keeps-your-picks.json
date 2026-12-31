@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "withdrawn-card-keeps-your-picks",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A card that ends keeps the answers you had not sent",
+      "body": "When a card's author withdrew it, or its work ended, before you answered, everything you had picked or typed on it was gone. It now stays on the card, across restarts and on every computer and phone. The card says how many picks are not sent and offers Send my answers beside Close. Its minus puts it aside with them, and a card you had already put aside stays there too.",
+      "picture": {
+        "dark": "withdrawn-card-keeps-your-picks-dark.webp",
+        "light": "withdrawn-card-keeps-your-picks-light.webp",
+        "alt": "An ended card with two picks and typed words still on it, the line 2 picks not sent, and Close and Send my answers"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

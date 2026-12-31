@@ -435,7 +435,10 @@ describe("the review job's own step", () => {
       ].join("\n"),
       { mode: 0o755 },
     );
-    execFileSync("bash", ["-e", "-c", step], {
+    // GitHub runs a step as `bash --noprofile --norc -eo pipefail`. Without --norc, a bash
+    // built to read its system bashrc when stdin is a socket (Nix's does, and Node's pipes
+    // are sockets) lets that file replace PATH, and the step no longer finds node.
+    execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step], {
       env: { PATH: process.env.PATH, RUNNER_TEMP: temp, CLAUDE_CODE_OAUTH_TOKEN: "stand-in" },
     });
     expect(JSON.parse(readFileSync(join(inTemp(upload), "review.json"), "utf8"))).toEqual({

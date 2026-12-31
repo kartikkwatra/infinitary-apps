@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { keepCarriedProxy } from "@core/helper/carriedProxy";
 import { runCli } from "@core/helper/cli";
 import { APP_FRAME_SCHEME } from "@shared/csp";
 import { afterEach, expect, it, vi } from "vitest";
@@ -18,7 +19,11 @@ const electronApp = vi.hoisted(() => {
     }),
     setActivationPolicy: vi.fn(),
     disableHardwareAcceleration: vi.fn(),
-    commandLine: { appendSwitch: vi.fn(), getSwitchValue: vi.fn(() => "x11") },
+    commandLine: {
+      appendSwitch: vi.fn(),
+      getSwitchValue: vi.fn(() => "x11"),
+      hasSwitch: vi.fn(() => false),
+    },
     setPath: vi.fn(),
     getAppPath: vi.fn(() => "/Applications/Infinitary.app/Contents/Resources/app.asar"),
     getVersion: vi.fn(() => "0.0.0"),
@@ -30,6 +35,7 @@ const electronApp = vi.hoisted(() => {
 });
 const platform = vi.hoisted(() => ({ current: process.platform as NodeJS.Platform }));
 const execFile = vi.hoisted(() => vi.fn());
+const readKeyring = vi.hoisted(() => vi.fn());
 
 vi.mock("electron", () => ({
   app: electronApp,
@@ -56,6 +62,11 @@ vi.mock("./workContext", () => ({
   })),
 }));
 vi.mock("./mediaProbe", () => ({ createMediaProbe: vi.fn(), createTypefaceProbe: vi.fn() }));
+// Only the read of this computer's own keyring is stood in; what is chosen from it is the app's.
+vi.mock("./host/linuxPasswordStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./host/linuxPasswordStore")>()),
+  readDefaultKeyring: readKeyring,
+}));
 vi.mock("./host/taskBrowser", () => ({ createTaskBrowserHost: vi.fn() }));
 vi.mock("./host/axiProcess", () => ({ createAxiProcessSpawner: vi.fn() }));
 vi.mock("./host/localDialProcess", () => ({ createLocalDialProcessSpawner: vi.fn() }));
@@ -73,7 +84,7 @@ import { frameScheme } from "./frames/frameScheme";
 import { startOwnDisplay } from "./ownDisplay";
 import { installMainProcessErrorHandlers } from "./processErrors";
 import { STOP_SIGNALS } from "./stopSignals";
-import { prepareWorkMode, runWorkMode } from "./work";
+import { prepareWorkMode, runWorkMode, takeUpWorkProxy } from "./work";
 import { workContext } from "./workContext";
 
 /**
@@ -222,13 +233,82 @@ it.each([
 );
 
 /**
+ * On a Linux computer that runs work and has no display, `work allow` and
+ * `work end` over SSH ended every time with "Missing X server or $DISPLAY"
+ * (INF-20219, found reproducing outside issue #1276): they wait for the
+ * running work's door, and Chromium's start ended them first. They now start
+ * the work mode's own display as `run` does; `status` still ends before
+ * Chromium starts, and Windows prepares its work folder for neither.
+ */
+it.each(["allow", "end"])(
+  "`work %s` on Linux with no screen starts the work mode's own display",
+  async (command) => {
+    platform.current = "linux";
+    vi.stubEnv("DISPLAY", "");
+    vi.stubEnv("WAYLAND_DISPLAY", "");
+    vi.mocked(startOwnDisplay).mockResolvedValue({
+      kind: "started",
+      display: ":7",
+      stop: () => {},
+    });
+    try {
+      expect(await prepareWorkMode([command])).toBe(true);
+      expect(startOwnDisplay).toHaveBeenCalledOnce();
+      expect(vi.mocked(startOwnDisplay).mock.calls[0]?.[0]).toMatchObject({
+        platform: "linux",
+        dataDir: "/nowhere/work",
+      });
+      expect(electronApp.exit).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
+
+it.each([
+  { command: "status", on: "linux" as const },
+  { command: "allow", on: "win32" as const },
+  { command: "end", on: "win32" as const },
+])("`work $command` on $on starts with nothing prepared", async ({ command, on }) => {
+  platform.current = on;
+  expect(await prepareWorkMode([command])).toBe(true);
+  expect(startOwnDisplay).not.toHaveBeenCalled();
+  expect(workContext).not.toHaveBeenCalled();
+});
+
+/**
+ * infinitary-labs/infinitary-apps#2149: a joined computer's service starts its work
+ * with none of the environment the join had, so the work takes up the proxy
+ * kept in the work folder. A run a person starts keeps its own terminal's.
+ */
+it.each([
+  { args: ["run", "--background"], uses: "http://proxy.example.com:8080" },
+  { args: ["run"], uses: "http://terminal.example.com:3128" },
+])("the work mode started as $args uses the proxy $uses", async ({ args, uses }) => {
+  platform.current = "linux";
+  const dataDir = scratchDir("infinitary-work-proxy-");
+  await keepCarriedProxy(dataDir, { HTTPS_PROXY: "http://proxy.example.com:8080" });
+  const context = vi.mocked(workContext)();
+  vi.mocked(workContext).mockReturnValueOnce({ ...context, place: { ...context.place, dataDir } });
+  for (const name of ["NO_PROXY", "no_proxy"]) vi.stubEnv(name, "");
+  vi.stubEnv("HTTPS_PROXY", "http://terminal.example.com:3128");
+  try {
+    await takeUpWorkProxy(args);
+    expect(process.env.HTTPS_PROXY).toBe(uses);
+  } finally {
+    vi.mocked(workContext).mockReset().mockReturnValue(context);
+    vi.unstubAllEnvs();
+  }
+});
+
+/**
  * Task Scheduler keeps nothing a run writes, so a work run on a Windows PC
  * left no reason behind when an error ended it, or when one nothing caught
  * left it going without its home.
  */
-function runOn(dataDir: string, args: string[]) {
-  // One start on every host: Linux's own reads a keyring, which these do not check.
-  platform.current = "darwin";
+function runOn(dataDir: string, args: string[], on: NodeJS.Platform = "darwin") {
+  // One start on every host: Linux's own reads a keyring, which only its own test checks.
+  platform.current = on;
   vi.mocked(workContext).mockReturnValueOnce({
     place: { dataDir },
     launcher: {},
@@ -266,3 +346,25 @@ it.each(["uncaughtException", "unhandledRejection"])(
     expect(electronApp.exit).not.toHaveBeenCalled();
   },
 );
+
+/**
+ * #2413: on a Linux server whose keyring is locked, `work version` printed a
+ * note about it on stdout before the version, and the command that adds that
+ * computer took the note for the version. The note belongs in the work log,
+ * with every other note (`noteToLog`, ./work.ts).
+ */
+it("a note about a locked keyring goes to the work log, never to the terminal", () => {
+  vi.stubEnv("XDG_CURRENT_DESKTOP", "");
+  readKeyring.mockReturnValue("locked");
+  const terminal = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const { log } = runOn(scratchDir("infinitary-work-log-"), ["version"], "linux");
+    expect(terminal).not.toHaveBeenCalled();
+    expect(log()).toContain("default keyring locked");
+    // Chromium still starts on its basic store.
+    expect(electronApp.commandLine.appendSwitch).toHaveBeenCalledWith("password-store", "basic");
+  } finally {
+    terminal.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});

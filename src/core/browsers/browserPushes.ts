@@ -1,8 +1,6 @@
 import { type BrowserPushCard, pushServiceOf } from "@shared/browserPush";
-import type { Card } from "@shared/cards";
 import { cutText } from "@shared/textCut";
 import type { CardNotice } from "../notifications";
-import { withdrawable } from "../phonePush";
 import type { BrowserPushRecords, BrowserPushTarget } from "./browserPushRecords";
 import {
   PUSH_PLAIN_LIMIT,
@@ -36,6 +34,9 @@ const GONE: ReadonlySet<number> = new Set([404, 410]);
 /** A title longer than this is cut, as a phone's is. */
 const TITLE_CUT = 200;
 
+/** One notice on its way, and whether its card still waits to be read, which each later try asks again. */
+type Sending = { notice: CardNotice; unread: () => boolean };
+
 /**
  * Sends each card to the paired browsers that asked (docs/browser-door.md,
  * "Notifications"): sealed to that browser, straight to its own push service,
@@ -50,8 +51,6 @@ export class BrowserPushes {
   /** Until when each service asked for no more pushes. */
   private readonly pauses = new Map<string, number>();
   private readonly statements = new Map<string, { key: string; text: string; madeAt: number }>();
-  /** The newest cards broadcast, which a later try reads: a card seen meanwhile notifies no one. */
-  private cards = new Map<string, Card>();
   private closed = false;
 
   constructor(
@@ -74,13 +73,10 @@ export class BrowserPushes {
     return this.options.records.targets().some(({ browserId }) => this.options.allowed(browserId));
   }
 
-  observe(cards: readonly Card[]): void {
-    this.cards = new Map(cards.map((card) => [card.id, card]));
-  }
-
-  send(notice: CardNotice): void {
+  /** `unread` says whether the card still waits to be read, asked as a later try comes due: a card seen meanwhile notifies no one. */
+  send(notice: CardNotice, unread: () => boolean): void {
     for (const { browserId } of this.options.records.targets())
-      this.attempt(browserId, notice, true);
+      this.attempt(browserId, { notice, unread }, true);
   }
 
   /** Once every post under way has answered. */
@@ -92,7 +88,7 @@ export class BrowserPushes {
     this.closed = true;
   }
 
-  private attempt(browserId: string, notice: CardNotice, again: boolean): void {
+  private attempt(browserId: string, sending: Sending, again: boolean): void {
     if (this.closed || !this.options.allowed(browserId)) return;
     const subscription = this.options.records.subscriptionOf(browserId);
     if (!subscription) return;
@@ -101,10 +97,10 @@ export class BrowserPushes {
     const wait = (this.pauses.get(service) ?? 0) - this.now();
     // Another push's answer can move the pause on while this one waits, so waiting spends no try.
     if (wait > 0) {
-      this.tryLater(browserId, notice, wait, again);
+      this.tryLater(browserId, sending, wait, again);
       return;
     }
-    const post = this.post({ browserId, subscription }, service, notice, again).catch((error) =>
+    const post = this.post({ browserId, subscription }, service, sending, again).catch((error) =>
       // i18n-exempt: the home's log line, which only a developer reads
       this.options.onProblem(`a push failed: ${(error as Error).name}`),
     );
@@ -115,9 +111,10 @@ export class BrowserPushes {
   private async post(
     { browserId, subscription }: BrowserPushTarget,
     service: string,
-    notice: CardNotice,
+    sending: Sending,
     again: boolean,
   ): Promise<void> {
+    const { notice } = sending;
     const authorization = this.authorization(service);
     if (!authorization) return;
     const { auth, endpoint } = subscription;
@@ -148,7 +145,7 @@ export class BrowserPushes {
     } catch (error) {
       // i18n-exempt: the home's log line, which only a developer reads
       this.options.onProblem(`${new URL(service).host} was not reached: ${(error as Error).name}`);
-      if (again && !policy?.aborted) this.tryLater(browserId, notice, PAUSE_MS, false);
+      if (again && !policy?.aborted) this.tryLater(browserId, sending, PAUSE_MS, false);
       return;
     }
     if (status >= 200 && status < 300) return;
@@ -158,18 +155,18 @@ export class BrowserPushes {
     if (!LATER.has(status)) return;
     const pause = pauseOf(retryAfter, this.now());
     this.pauses.set(service, this.now() + pause);
-    if (again) this.tryLater(browserId, notice, pause, false);
+    if (again) this.tryLater(browserId, sending, pause, false);
   }
 
   /** `again` is whether the try that follows may be told to wait and still go once more. */
-  private tryLater(browserId: string, notice: CardNotice, ms: number, again: boolean): void {
+  private tryLater(browserId: string, sending: Sending, ms: number, again: boolean): void {
     const later =
       this.options.later ??
       ((run, after) => {
         setTimeout(run, after).unref?.();
       });
     later(() => {
-      if (!withdrawable(this.cards.get(notice.cardId))) this.attempt(browserId, notice, again);
+      if (sending.unread()) this.attempt(browserId, sending, again);
     }, ms);
   }
 

@@ -395,6 +395,35 @@ describe("the app as a view of another Mac", () => {
     });
   });
 
+  // The home that took over set these aside, since their commands were written for this computer
+  // (docs/leftover-programs.md, "A takeover"): this computer's own work runs them.
+  it("takes each task's stops from the record it sets aside into its own work when it steps down", async () => {
+    const pro = await otherMac();
+    const grant = await claimLink(await pro.link(), { kind: "view", name: "MacBook Air" });
+    const userData = scratchDir("infinitary-shell-home-");
+    writeFileSync(join(userData, "firstmate.db"), "the record");
+    const stopsFile = `${JSON.stringify({ next: 2, stops: [{ id: "s1", label: "the dev server", command: "kill 4242", at: 1 }] })}\n`;
+    mkdirSync(join(userData, "crewmates", "t1"), { recursive: true });
+    writeFileSync(join(userData, "crewmates", "t1", "stops.json"), stopsFile);
+    const dataDir = join(scratchDir("infinitary-shell-work-"), "work");
+    const air = shell(undefined, { dataDir, background: async () => "none" as const });
+    (air.own.core.paths as { userData?: string }).userData = userData;
+    air.startCore.mockImplementation((async (hooks?: {
+      onHomeMoved?: (handOver: HomeHandOver | null) => void;
+    }) => {
+      const steppedDown = { from: "Mac Studio", at: 2, since: 1, lines: [] };
+      const name = "Mac Studio";
+      hooks?.onHomeMoved?.({ move: "took-over-1", grant, homeNumber: 2, name, steppedDown });
+      return air.own.core;
+    }) as unknown as () => Promise<typeof air.own.core>);
+    await air.shell.start();
+    await air.until(() => air.relaunch.mock.calls.length === 1);
+    expect(readFileSync(join(dataDir, "tasks", "t1", "stops.json"), "utf8")).toBe(stopsFile);
+    expect(
+      existsSync(join(userData, "moved-away", "took-over-1", "crewmates", "t1", "stops.json")),
+    ).toBe(false);
+  });
+
   it("refuses a change at once while the other Mac is out of reach, and says as of when", async () => {
     const pro = await otherMac();
     const air = shell();

@@ -61,8 +61,11 @@ La barre du haut comporte **Accueil**, **Tâches** et **Activité**.
 
 - **Accueil** affiche vos cartes, une à la fois ; balayez pour passer à la suivante.
   Répondez à une carte sur le téléphone comme sur votre ordinateur.
+  **Critiquer**, **Conseiller** et **Revoir minutieusement** y ont aussi leur petite flèche : touchez-la, ou maintenez le bouton appuyé, pour choisir le modèle.
+  Quand une carte vous demande de vous connecter dans le navigateur d’une tâche, vous pouvez aussi le faire sur le téléphone ; voir [Depuis votre téléphone ou votre tablette](/fr/the-crews-browser/#from-your-phone-or-tablet).
 - **Tâches** liste vos tâches dans les mêmes groupes que votre ordinateur, comme **En attente de vous**, **En cours** et **En attente**.
   Touchez une tâche pour ouvrir sa carte ou sa fiche, où vous pouvez la démarrer ou la poursuivre.
+  En haut, **Vos demandes** liste chacun de vos messages qui a lancé du travail, le plus récent d’abord, avec ses tâches en dessous ; touchez une tâche pour ouvrir sa fiche, ou la ligne des tâches terminées pour les voir.
 - **Activité** montre ce qui s’est passé, le plus récent en bas.
 
 Quand vos panneaux sont activés, un quatrième onglet, **Panneaux**, les affiche les uns sous les autres.
@@ -196,8 +199,9 @@ Aucune action ne répond à une carte ni ne change votre travail.
 Les Réglages du téléphone ont deux côtés, à choisir en haut.
 **Second** contient les réglages de votre ordinateur : sa ligne, puis **Projets**, **Intelligence**, **Procédures**, **Utilisation**, **Automatisation**, **Intégrations** et **Communauté**, avec les mots de votre ordinateur.
 La page de votre ordinateur dit aussi ce que ce téléphone peut y faire, affiche Infinitary sur cet ordinateur et contient **Tailscale dans cette app**.
-**Communauté** montre les procédures et panneaux que les gens partagent, et **Ajouter** y ouvre la même carte que sur votre ordinateur.
-Pour mettre à jour ou retirer une procédure ajoutée, ouvrez **Procédures** ici ; pour un panneau, utilisez les réglages sur votre ordinateur ou demandez à votre second.
+**Communauté** a trois volets : **Rechercher** trouve les procédures et panneaux que les gens partagent, **Ajoutés** met à jour ou retire ceux que vous avez ajoutés, et **De moi** partage ce que vous avez créé ou le retire.
+Sous **Rechercher**, touchez un élément pour ouvrir sa page : ce qu’il contient, l’image d’un panneau, ses versions et **Signaler**.
+Ajouter, partager et retirer du partage vous demandent d’abord votre accord sur une carte, la même que sur votre ordinateur.
 **Ce téléphone** (**Cet iPad** sur un iPad) contient ceux de l’appareil lui-même : **Notifications**, **Apparence**, **Approbations des secrets** et **À propos**, avec la version de l’app et notre politique de confidentialité.
 Une fois votre téléphone associé à un ordinateur, les textes du téléphone nomment cet ordinateur, comme dans « Studio Mac mini est hors de portée », au lieu de dire « votre ordinateur ».
 Quand votre ordinateur a une mise à jour prête, le téléphone peut la lancer, après vous avoir demandé d’abord.

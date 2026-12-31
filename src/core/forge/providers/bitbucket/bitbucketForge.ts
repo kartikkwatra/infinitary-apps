@@ -192,6 +192,7 @@ export class BitbucketForge implements Forge {
       () => this.repositoryPath(),
       () =>
         `https://${this.host}/${encodeURIComponent(location.owner ?? "")}/${encodeURIComponent(location.name ?? "")}`,
+      () => this.defaultBranch(),
     );
     const project =
       location.owner && location.name ? { owner: location.owner, name: location.name } : null;
@@ -422,10 +423,19 @@ export class BitbucketForge implements Forge {
     for (let page = 0; link && page < 5; page++) {
       const read: { values?: StatusJson[]; next?: string } | null = await this.read(link);
       if (!Array.isArray(read?.values)) throw unreadableError(this.place, `the checks on ${head}`);
-      for (const status of read.values) items.push(await this.withQueue(statusCheck(status)));
+      for (const status of read.values)
+        items.push(await this.withQueue(this.inPipeline(statusCheck(status))));
       link = typeof read.next === "string" && read.next ? read.next : undefined;
     }
     return { items, complete: link === undefined };
+  }
+
+  /** The check with the run it names, where its link is one of this repository's pipelines. */
+  private inPipeline(check: ForgeCheck): ForgeCheck {
+    const build = PIPELINE_RESULT.exec(check.link ?? "");
+    const own = `/${this.location.owner}/${this.location.name}/`.toLowerCase();
+    if (!build || !check.link?.toLowerCase().includes(own)) return check;
+    return { ...check, run: Number(build[1]) };
   }
 
   /**
@@ -435,13 +445,10 @@ export class BitbucketForge implements Forge {
    * A pipeline the app cannot read leaves the status running, as before.
    */
   private async withQueue(check: ForgeCheck): Promise<ForgeCheck> {
-    if (check.state !== "pending" || !check.link) return check;
-    const build = PIPELINE_RESULT.exec(check.link);
-    const own = `/${this.location.owner}/${this.location.name}/`.toLowerCase();
-    if (!build || !check.link.toLowerCase().includes(own)) return check;
+    if (check.state !== "pending" || check.run === undefined) return check;
     let waiting: { queuedAt?: number } | undefined;
     try {
-      waiting = await this.workflows.waiting(Number(build[1]));
+      waiting = await this.workflows.waiting(check.run);
     } catch (caught) {
       if (isSignInForgeFailure(caught)) throw caught;
       return check;

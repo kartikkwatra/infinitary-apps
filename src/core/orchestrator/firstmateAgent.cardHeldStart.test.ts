@@ -51,6 +51,7 @@ describe("FirstmateAgent start held by its own open card", () => {
       title: followUp,
       goal: "The signing job removes the key it writes when the job ends.",
       user_words: "what did the alpha cut review find?",
+      kind: "fix",
     });
     const task = f.tasks.list().find((row) => row.title === followUp);
     if (!task) throw new Error("No follow-up.");

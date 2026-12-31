@@ -61,11 +61,10 @@ export function gitRepo(name = "meterlab") {
 }
 
 /**
- * Waits for every closed task's working copy to be parked in the warm pool. The record reads
- * closed before the close retires the copy, and the park creates the pool's folder under the
- * harness's app folder. A case that ends sooner leaves the park running past its file's end,
- * where it can create that folder again after the file's scratch folders are removed, and the
- * run's temp check fails on it.
+ * Waits, inside a case, for every closed task's working copy to be parked in the warm pool, and
+ * fails on a copy that stays: the record reads closed before the close retires the copy. The
+ * harness holds the end of every case for the park itself (`setup`), so only a case that reads
+ * what a close left needs this.
  */
 export async function closedCopiesParked({
   tasks,
@@ -320,8 +319,7 @@ export async function approved(
     routedModel?: import("./crewHarness").SetupExtras["routedModel"];
     reviewerChooser?: import("./crewHarness").SetupExtras["reviewerChooser"];
     reviewerModels?: import("./crewHarness").SetupExtras["reviewerModels"];
-    /** Each runtime's app-tool commands switch, and the task channel that grants them (INF-9584 part 6). */
-    appToolCommands?: import("./crewHarness").SetupExtras["appToolCommands"];
+    /** The task channel that grants a crewmate's shell the app's commands (INF-9584 part 6). */
     taskCommands?: import("./crewHarness").SetupExtras["taskCommands"];
     /** What the merge card asks the captain to do after the merge (INF-5396 finding 1). */
     requiredActions?: import("@shared/requiredActions").RequiredAction[];
@@ -427,7 +425,6 @@ export async function approved(
     ...(where.routedModel ? { routedModel: where.routedModel } : {}),
     ...(where.reviewerChooser ? { reviewerChooser: where.reviewerChooser } : {}),
     ...(where.reviewerModels ? { reviewerModels: where.reviewerModels } : {}),
-    ...(where.appToolCommands ? { appToolCommands: where.appToolCommands } : {}),
     ...(where.taskCommands ? { taskCommands: where.taskCommands } : {}),
     checkCi: (id) => service().checks.readForOffer(id),
     mergePullRequest: (id, guard, beforeDispatch) =>

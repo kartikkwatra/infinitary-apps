@@ -190,7 +190,7 @@ async function declare(h: Harness, door: Door, wait: Wait, answer: Answer, n: nu
   if (door === "create_task")
     return h.tool("create_task", { ...reply, side_effect: true, ...taskAnswer(h, answer) });
   if (door === "update_task") {
-    await h.tool("create_task", reply);
+    await h.tool("create_task", { ...reply, kind: "fix" });
     const filed = h.tasks.list().find((row) => row.title === reply.title);
     if (!filed) throw new Error("the reply was not filed");
     if (answer === "event")
@@ -287,7 +287,11 @@ describe("an outside action's moment (INF-14081's plan, part step-moment)", () =
       expect(task).toContain(said);
     expect(h.tasks.list().some((row) => row.title === "Reply on the issue 1")).toBe(false);
     const update = await declare(h, "update_task", "work", "none", 2);
-    for (const said of ["moment merge", "moment tag", "update_task hold with on_event"])
+    for (const said of [
+      "moment merge",
+      "moment tag",
+      "infinitary-task-axi update hold with on_event",
+    ])
       expect(update).toContain(said);
     const step = await declare(h, "merge card", "nothing", "none", 3);
     for (const said of ["at_merge true", "moment tag", "waits_for naming an outside event"])
@@ -323,7 +327,7 @@ describe("an outside action's moment (INF-14081's plan, part step-moment)", () =
             title,
             goal: "Reply on https://github.com/example/meter/issues/7 once the fix ships",
             user_words: "tell the issue once the fix ships",
-            ...(marking ? {} : { side_effect: true }),
+            ...(marking ? { kind: "fix" } : { side_effect: true }),
             ...(sameCall ? {} : taskAnswer(h, answer)),
           });
           const reply = h.tasks.list().find((row) => row.title === title);

@@ -7,7 +7,7 @@
  * go, the planner's model tagged and one that cannot take the run marked
  * with why; a press with a pick runs on it, skipping the reviewer question;
  * and a picked model that can no longer take the run starts nothing, while
- * the Critique line says it did not run on that model and why.
+ * the Critique block says it did not run on that model and why.
  */
 
 import * as m from "@shared/i18n/messages.generated";
@@ -162,7 +162,7 @@ describe("Critique's model menu", () => {
     expect(h.critiques()[0]?.shape?.override_model_id).toBeUndefined();
   });
 
-  it("starts nothing on a picked model that cannot take the run, and the line says why", async () => {
+  it("starts nothing on a picked model that cannot take the run, and the block says why", async () => {
     const h = await planned();
     await h.press({ model: "fm-mock/spent-1" });
     expect(h.critiques()).toEqual([]);
@@ -173,7 +173,7 @@ describe("Critique's model menu", () => {
       miss: "spent",
     });
     expect(h.shown()?.body).toContain(
-      m.cardPlanCritiquePickedMiss({ model: "spent-1", reason: m.recordModelMenuMissSpent() }),
+      m.cardCritiquePickedMiss({ model: "spent-1", reason: m.recordModelMenuMissSpent() }),
     );
     // The planner's timeline words the reason in the reader's language too.
     const note = h.tasks
@@ -188,8 +188,8 @@ describe("Critique's model menu", () => {
   });
 
   // A model taken off every level after the pick is one the menu no longer
-  // lists; the line still names it as the button did, not by its key.
-  it("names a picked model the menu no longer lists by its name on the line", async () => {
+  // lists; the card still names it as the button did, not by its key.
+  it("names a picked model the menu no longer lists by its name on the card", async () => {
     const h = await planned();
     await h.press({ model: "fm-mock/gone-1" });
     expect(h.critiques()).toEqual([]);
@@ -200,7 +200,7 @@ describe("Critique's model menu", () => {
       miss: "unserved",
     });
     expect(h.shown()?.body).toContain(
-      m.cardPlanCritiquePickedMiss({ model: "gone-1", reason: m.recordModelMenuMissUnserved() }),
+      m.cardCritiquePickedMiss({ model: "gone-1", reason: m.recordModelMenuMissUnserved() }),
     );
   });
 });

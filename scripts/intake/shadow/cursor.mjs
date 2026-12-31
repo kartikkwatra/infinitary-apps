@@ -41,12 +41,13 @@ export function dropAlreadyRead(listing, cursor, { now, batchSize = 20 }) {
 
 /**
  * The cursor to keep after a run that started the items `started`, of which `finished` went through
- * every step. `read` adds each finished item's act time. An item whose batch did not finish goes in
- * `failed` and is read once more; after a second failure at the same act it counts as read, so a
- * batch that always fails cannot use up the day's batches. The window moves to this run's start only
- * when the list read the metadata and left nothing to read, since a later window would not list a
- * waiting or failed item again. It also stays while `settled` is false, when the posting job failed:
- * an item it was to hand over with no agent is in no batch, so only the window lists it again.
+ * every step. `read` adds each finished item's act time. An item whose batch did not finish, or that
+ * the digest left out, goes in `failed` and is read once more; after a second failure at the same
+ * act it counts as read, so a batch or an answer that always fails cannot use up the day's batches.
+ * The window moves to this run's start only when the list read the metadata and left nothing to
+ * read, since a later window would not list a waiting or failed item again. It also stays while
+ * `settled` is false, when the posting job failed: an item it was to hand over with no agent is in
+ * no batch, so only the window lists it again.
  */
 export function nextCursor(cursor, { now, listedMetadata, waiting, started, acts, finished, settled = true }) {
   const day = dayOf(now);
@@ -67,11 +68,18 @@ export function nextCursor(cursor, { now, listedMetadata, waiting, started, acts
   return { day, since: moves ? new Date(now).toISOString() : (same?.since ?? null), read, failed };
 }
 
-/** The items of every batch whose gate result, a `gate-*.json` under `dir`, says it finished. */
+/**
+ * The items that went through every step: those of each batch whose gate result, a `gate-*.json`
+ * under `dir`, says it finished, without the ones the gate calls unread, since nothing was decided
+ * on an item the digest left out.
+ */
 export function finishedItems(dir) {
   // A run that starts no batch leaves no gate result, and then no folder.
   const names = existsSync(dir) ? readdirSync(dir).filter((name) => /^gate-\d+\.json$/.test(name)) : [];
-  return names.map((name) => JSON.parse(readFileSync(join(dir, name), "utf8"))).flatMap((gate) => (gate.finished ? gate.batch : []));
+  return names.map((name) => JSON.parse(readFileSync(join(dir, name), "utf8"))).flatMap(({ batch, finished, decisions }) => {
+    const unread = new Set(decisions.filter(({ decision }) => decision === "unread").map(({ number }) => number));
+    return finished ? batch.filter((number) => !unread.has(number)) : [];
+  });
 }
 
 function main() {

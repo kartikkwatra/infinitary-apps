@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "web-browser-gives-an-address",
+      "kind": "improvement",
+      "title": "Control from a web browser gives you an address and a code to scan",
+      "body": "Settings → Devices now leads you to a web address for your first mate one step at a time, then shows it with a code to scan with your phone. Without Tailscale, sign in from there and the rest goes on by itself. On a Mac where the Tailscale app already runs, it finds the app, and one press makes the address. No time runs until there is an address to use, and when you control your first mate from another computer, each step names the computer it lives on.",
+      "area": "devices",
+      "picture": {
+        "dark": "web-browser-gives-an-address-dark.webp",
+        "light": "web-browser-gives-an-address-light.webp",
+        "alt": "Settings, Devices with Control from a web browser open: Your web address, a code to scan, an address that starts with infinitary-studio and Copy link, then how long the link works"
+      },
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

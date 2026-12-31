@@ -20,7 +20,7 @@ Tareas, a la derecha de la ventana, enumera tus tareas según en qué punto est�
 - **Pendientes**: espera a que la inicies.
   Presiona **Iniciar** en su fila cuando quieras que empiece.
   Una tarea asignada a tu primer oficial, como un paso que hace por sí mismo después de una fusión, también espera aquí: su **Iniciar** se la entrega a tu primer oficial en lugar de a un tripulante. Cuando tu primer oficial la tiene, pasa a **Trabajando**, dice *Con tu primer oficial* y ya no tiene **Iniciar**, y sigue ahí hasta que tu primer oficial la cierra.
-- **Terminadas · 7 d**: terminadas esta semana.
+- **Terminadas, 7 d**: terminadas esta semana.
 
 Una fila puede agregar una palabra después de su título, como «bloqueada», «retenida», «comprobaciones» o «no pudo iniciarse».
 Una tarea que no pudo iniciarse ofrece **Volver a intentar**.
@@ -93,7 +93,7 @@ El tablero muestra Esperándote arriba, y luego tres columnas: Pendientes, En co
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="El tablero de tareas: una fila con las etiquetas del proyecto, una tarea que te espera arriba, y luego las columnas Backlog, Queued y Working." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="El tablero de tareas: una fila con las etiquetas del proyecto, una tarea que te espera arriba, y luego las columnas Backlog, Queued y Working." width="876" height="493" />
 
-Sus vistas también enumeran todos los pendientes, Terminadas · 7 d y el trabajo abandonado esta semana.
+Sus vistas también enumeran todos los pendientes, **Terminadas, 7 d** y el trabajo abandonado esta semana.
 **Tus peticiones** enumera cada mensaje tuyo que inició trabajo en el tablero, el más reciente primero, con las tareas que inició.
 Una tarea fusionada dice si tu app ya la tiene, y las tareas terminadas se pliegan en una línea que puedes abrir.
 Escribe palabras en **Buscar una tarea** para filtrar todas las columnas por clave o título; **Coincidencias anteriores** muestra el trabajo terminado más antiguo que contiene las palabras en cualquier parte de su registro.

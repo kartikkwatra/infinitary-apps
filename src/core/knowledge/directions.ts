@@ -1,16 +1,15 @@
 import type {
   KnowledgeDirection,
-  KnowledgeDirectionArgs,
   KnowledgeDirectionChange,
   KnowledgeDirectionChanged,
   KnowledgeDirectionHeard,
   KnowledgeDirectionRead,
   KnowledgeDirectionRow,
   KnowledgeDirections,
-  KnowledgeDirectionsArgs,
   KnowledgeDirectionUntil,
 } from "@shared/knowledge";
 import { servedUntil } from "@shared/knowledge";
+import type { KnowledgeDirectionArgs, KnowledgeDirectionsArgs } from "@shared/knowledgeReadArgs";
 import type { AppDatabase } from "../storage/db";
 import type { DirectionMark, DirectionRow } from "../storage/knowledgeStore";
 import {
@@ -61,6 +60,9 @@ export const EVERYWHERE_SCOPE_NAME = "Everywhere";
  * id (`d-` and six characters) is exactly this long, so it is always named whole.
  */
 export const DIRECTION_ID_START_MIN = 8;
+
+/** A direction as work rests on it: its row, and when the captain gave its words, where that was kept. */
+export type StandingDirectionRow = KnowledgeDirectionRow & { heardAt?: number };
 
 /** Which direction a cited id names, or why none: the refusal words a read and a change share. */
 export type DirectionIdMatch =
@@ -167,12 +169,15 @@ export class StandingDirections {
   }
 
   /** Full authoritative set, never shortened to a search or formatting budget. */
-  standing(actor: KnowledgeActor): KnowledgeDirectionRow[] {
+  standing(actor: KnowledgeActor): StandingDirectionRow[] {
     return this.handle
       .open()
       .directions()
       .filter((row) => !row.retired && this.visible(actor, row))
-      .map((row) => this.row(row));
+      .map((row) => ({
+        ...this.row(row),
+        ...(row.heardAt === undefined ? {} : { heardAt: row.heardAt }),
+      }));
   }
 
   /**
@@ -302,9 +307,10 @@ export class StandingDirections {
    * reason and where the captain's words for the revision were heard, when
    * they were: a revision is heard only from what the change itself
    * carries, never from an earlier revision. A refusal throws, as every
-   * catalog change's does.
+   * catalog change's does. `heardAt` is when the captain gave the cited
+   * words, where the record says; without it they count as given now.
    */
-  change(change: KnowledgeDirectionChange): KnowledgeDirectionChanged {
+  change(change: KnowledgeDirectionChange, heardAt?: number): KnowledgeDirectionChanged {
     const store = this.handle.open();
     const rows = store.directions();
     const cited = change.id?.trim().replace(/^d:/, "");
@@ -374,6 +380,7 @@ export class StandingDirections {
         refuse("The direction changed. Read it again before writing.");
       store.saveDirection(next, change.op === "add" ? "publish" : change.op, reason, heard, {
         ...(until ? { until } : {}),
+        ...(heard ? { heardAt: heardAt ?? at } : {}),
       });
     });
     this.handle.changed();

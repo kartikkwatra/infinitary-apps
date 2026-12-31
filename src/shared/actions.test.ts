@@ -279,7 +279,7 @@ describe("action permissions and channel parity", () => {
       { ...current.settings, answerer },
     ]);
     expect(ACTIONS["decision-model"].done({ answerer })).toBe(
-      "decision model OpenRouter · jaredpalmer/kev-4b",
+      "decision model OpenRouter\u2003jaredpalmer/kev-4b",
     );
   });
   // The captain on the X change (INF-14497): "i thought we made a decision to

@@ -131,6 +131,7 @@ Una automatización muestra las preguntas de sus tareas en una sola tarjeta, con
 Cada fila nombra la tarea que pregunta, con la opción de tu tripulación ya marcada.
 Cambia la que quieras y elige **Enviar mis opciones**, o **Ahora no** para responder que no a cada fila.
 Una ejecución posterior añade sus filas a la misma tarjeta mientras no la hayas respondido.
+Una pregunta que surge de un cambio aparte hecho por una de sus tareas, o que una tarea hace después de que respondas en su tarjeta, tiene su propia tarjeta.
 La tarjeta acepta hasta ocho respuestas a la vez, menos cuando las preguntas son largas; el resto espera plegado y aparece después.
 
 Si quieres el resultado de una tarea como tarjeta, como un resumen de la mañana, dilo en el prompt de la automatización.

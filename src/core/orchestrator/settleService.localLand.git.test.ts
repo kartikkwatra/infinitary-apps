@@ -21,7 +21,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { closedCopiesParked, gitRepo } from "../../../tests/helpers/crewHarnessGit";
 import { captainMergeCommits } from "../projectFiles/captainMerges";
 import { ChangeStore } from "../storage/changeStore";
 import type { SettleOutcome } from "./settleHost";
@@ -117,6 +117,7 @@ describe("a local land's receipt", () => {
       expect(receipt).toMatchObject({ outcome: "merged", sha: lab.head, from: lab.from });
       expect(receipt?.by).toBe(clicked ? "captain" : undefined);
       expect(captainMergeCommits(changes, lab.repoId)).toEqual([{ sha: lab.head, from: lab.from }]);
+      await closedCopiesParked(lab.h);
     },
   );
 });

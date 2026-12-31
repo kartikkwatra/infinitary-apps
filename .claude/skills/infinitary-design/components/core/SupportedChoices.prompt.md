@@ -12,12 +12,14 @@ The list is a section of its own beside Models, never a box inside it: a `Sectio
 In the box a `radiogroup` named by the group's label, its first row the choice the feature makes without a pick ("Calls off", or Decisions' "Auto"), so leaving it is a choice in the list and not a menu item.
 A provider that is ready opens with a `--line-1` hairline above it, its name in the label style and "ready" beside it in mono at `--text-xs` in `--ok`.
 Rows sit two to a line, one to a line where the box is 640 px or narrower; an open picker and a ready provider take the whole line.
-A ready choice is a row with `role="radio"` and `aria-checked`: a 10 px ring (`--line-2`, filled `--accent` when checked), its name at `--text-sm` / `--fg-1`, and one `--text-xs` / `--fg-3` line under it saying what it can do and what it costs, joined by " · ".
+A ready choice is a row with `role="radio"` and `aria-checked`: a 10 px ring (`--line-2`, filled `--accent` when checked), its name at `--text-sm` / `--fg-1`, and one `--text-xs` / `--fg-3` line under it saying what it can do and what it costs, joined by " ".
 A choice that failed its check adds one `--warn` line; the line under the row says what its newest check came to, and only under the row that was tried.
 
 **Locked rows.**
 A locked provider names the choices it would offer (or a plain name for them when only a sign-in can list them), with its step at the row's end; what it needs shows on rest at that button and is its description.
 Each sign-in or key the person has that does not count gets one `--warn` line saying why in their terms: "Your Codex subscription does not include these voices.", or for a key another feature keeps, "Your Decisions Gemini key is kept apart; Live voice spends only a key added here."
+A provider that is ready through another sign-in says it too, under its name: "OpenAI refused the key added here.
+Calls use your saved OpenAI connection."
 A pick whose sign-in is gone says so on its provider's row.
 One secondary `Button` at the row's end starts the unlock with a step the app already has: an Add-account arrival, a key dialog, or a form filled in for that provider.
 Nothing locked is a radio; a provider nothing on this computer can unlock (no protected storage for a key) shows its need and why in the open, and no button.
@@ -35,9 +37,9 @@ The line naming who answers shows only for a saved choice that cannot answer, a 
 
 ```jsx
 <div role="radiogroup" aria-label="Live voice">
-  <button role="radio" aria-checked="true">Calls off · Call does nothing until you pick a voice</button>
+  <button role="radio" aria-checked="true">Calls off Call does nothing until you pick a voice</button>
   <section aria-label="Grok"><span>Grok</span><span>ready</span>
-    <button role="radio" aria-checked="false" aria-label="Grok Voice · Grok">Grok Voice …</button></section>
+    <button role="radio" aria-checked="false" aria-label="Grok Voice Grok">Grok Voice …</button></section>
   <section aria-label="OpenAI, not connected"><span>OpenAI</span>
     <span>GPT-Live 1.2 and GPT-Realtime-2.1</span>
     <span class="warn">Your Codex subscription does not include these voices.</span>

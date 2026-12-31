@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Como este projeto faz",
+  "buildMenuAsSoonAsItCan": "Assim que puder",
+  "buildMenuAsksFirstDetail": "Mesmo onde uma regra sua permitiria mesclar",
+  "buildMenuAt": "Às",
+  "buildMenuAutomatic": "Automático",
+  "buildMenuChevron": "Escolher ajustes para {button}",
+  "buildMenuChevronPicked": "Escolher ajustes para {button}, agora {picks}. Delete limpa",
+  "buildMenuComputer": "Computador",
+  "buildMenuHead": "Ajustes para {button}",
+  "buildMenuHighPriority": "Prioridade alta",
+  "buildMenuLowPriority": "Prioridade baixa",
+  "buildMenuMergesOnItsOwnDetail": "Quando as verificações passarem, com qualquer risco",
+  "buildMenuMerging": "Mesclagem",
+  "buildMenuNone": "Este botão não oferece ajustes agora",
+  "buildMenuReading": "Lendo as ajustes",
+  "buildMenuSet": "Definir",
+  "buildMenuStart": "Início",
+  "buildMenuStartTime": "Horário de início",
+  "buildMenuStartsAt": "Começa às {time}",
+  "buildMenuUnread": "Não foi possível ler as ajustes",
+  "buildMenuUsual": "Ajustes habituais"
+}

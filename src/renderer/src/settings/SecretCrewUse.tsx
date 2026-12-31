@@ -1,7 +1,7 @@
 import * as m from "@shared/i18n/messages.generated";
 import { SECRETS_CREW_OFF_WORDS, type SecretsView } from "@shared/secrets";
 import { useId } from "react";
-import { GroupedPills } from "../design";
+import { GroupedPills, WorkingMark } from "../design";
 import { ruleWords } from "./IntegrationRule";
 
 /**
@@ -13,6 +13,7 @@ export function CrewUseChoice({
   always,
   policyOff = false,
   refusal,
+  working = false,
   onChoose,
 }: {
   always: boolean;
@@ -20,6 +21,8 @@ export function CrewUseChoice({
   policyOff?: boolean | undefined;
   /** Why the choice cannot change now. */
   refusal: string | undefined;
+  /** The choice just pressed is with the first mate's computer. */
+  working?: boolean;
   onChoose: (always: boolean) => void;
 }) {
   const id = useId();
@@ -27,6 +30,11 @@ export function CrewUseChoice({
     <>
       <div className="fm-secrets-row">
         <span>{m.settingsSecretsAlwaysLabel()}</span>
+        {working && (
+          <span style={{ marginInlineStart: "auto" }}>
+            <WorkingMark />
+          </span>
+        )}
         <GroupedPills
           name={m.settingsSecretsAlwaysLabel()}
           htmlName={`${id}-crew-use`}

@@ -1,10 +1,10 @@
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CrewLine } from "@shared/crewTranscript";
-import { withTail } from "@shared/crewTranscript";
 import type { KnowledgeDirectionRow } from "@shared/knowledge";
 import { fenced } from "@shared/outsideData";
 import { servedTextBlocks } from "@shared/servedFrame";
+import { withTail } from "@shared/transcriptTail";
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";

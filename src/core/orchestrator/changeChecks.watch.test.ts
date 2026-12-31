@@ -31,7 +31,7 @@ describe('the check watch\'s side of a reading (docs/forge.md, "The check watch"
 
     const said = await service.checkTool.checkForCrew("ab12cd34");
     expect(said).toContain("- no checks reported on the head SHA");
-    expect(said).toContain("check_change absentChecks");
+    expect(said).toContain("infinitary-change-axi check absentChecks");
     // INF-2114: the crewmate records it once for the project, not per version.
     expect(said).toContain("project true");
     expect(said).not.toContain("End your turn now and wait");
@@ -62,7 +62,7 @@ describe('the check watch\'s side of a reading (docs/forge.md, "The check watch"
     expect(steers).toHaveLength(1);
     const wake = renderWake(steers[0] as TypedWake);
     expect(wake).toContain("No check started");
-    expect(wake).toContain("check_change absentChecks");
+    expect(wake).toContain("infinitary-change-axi check absentChecks");
     expect(wake).toContain("project true");
     expect(wake).not.toContain("still running");
   });
@@ -75,7 +75,7 @@ describe('the check watch\'s side of a reading (docs/forge.md, "The check watch"
     await insertDirectPrTask(tasks, repos);
     const said = await service.checkTool.checkForCrew("ab12cd34");
     expect(said).toContain(
-      "The app is watching these checks and will wake you once when the first check fails, and once when they finish. End your turn now and wait for that message; do not call check_change again until it comes.",
+      "The app is watching these checks and will wake you once when the first check fails, and once when they finish. End your turn now and wait for that message; do not call infinitary-change-axi check again until it comes.",
     );
     expect(tasks.get("ab12cd34")?.delivery?.ciWatch).toEqual({
       head: "feedbeef",
@@ -416,9 +416,9 @@ ${said}`);
     );
   });
 
-  // INF-2149: a spent hourly allowance ended every watch as unreadable and woke every crewmate,
+  // INF-2149: reaching the hourly rate limit ended every watch as unreadable and woke every crewmate,
   // so each reset began with a burst of re-armed watches. The watch now waits for GitHub's reset.
-  it("keeps a watch standing through a spent allowance and reads again at GitHub's reset", async () => {
+  it("keeps a watch standing through a rate limit refusal and reads again at GitHub's reset", async () => {
     const { tasks, repos, service, forge } = setup();
     await insertDirectPrTask(tasks, repos);
     forge.states = ["pending"];

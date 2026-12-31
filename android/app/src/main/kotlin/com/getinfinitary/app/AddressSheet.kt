@@ -184,7 +184,7 @@ private fun Typing(
 
     // The computers here with Remote Login on, under a field for the account so a tap fills the whole address, and a
     // sweep of the other addresses only after a yes.
-    Text(PhoneMessages.`phoneAddressOnThisNetwork`().uppercase(), style = PhoneFonts.micro, color = palette.secondary, modifier = Modifier.semantics { heading() })
+    Text(PhoneMessages.`phoneAddressOnThisNetwork`(), style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.semantics { heading() })
     if (computers.isEmpty()) {
         Text(
             if (refused) PhoneMessages.`phoneAddressLookingFailed`() else PhoneMessages.`phoneAddressLooking`(),

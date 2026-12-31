@@ -70,6 +70,10 @@ Otras palabras en una tarea dicen qué la retiene:
 - «Esperando mientras otra tarea trabaja»: ese Mac tiene poca memoria y empieza una tarea a la vez, así que esta empieza por su cuenta cuando la tarea que trabaja allí haga una pausa o termine.
 - «Esperando» y algo fuera de la app, como la versión de otro proyecto: una parte de un plan aprobado empieza cuando eso llegue.
 
+Una tarea en cola que espera solo porque ninguna computadora tiene suficiente memoria o procesadores libres ofrece **Iniciar ahora** en su menú y en su registro.
+La app pregunta una vez, nombra la computadora y lo que le falta, y luego inicia la tarea allí de todos modos.
+También puedes decirle a tu primer oficial que la inicie de todos modos.
+
 ## Las comprobaciones fallaron en una solicitud de incorporación de cambios {#the-checks-failed-on-a-pull-request}
 
 Cuando las comprobaciones fallan, el tripulante que hizo la solicitud de incorporación de cambios las corrige y trae una nueva versión.
@@ -161,6 +165,16 @@ Para usar una suscripción de Claude, instala primero Claude Code en esa computa
 Sin él, Infinitary dice «Claude Code no está instalado en esta computadora. Instálalo para usar Claude aquí».
 Si el tuyo es demasiado antiguo, nombra la versión necesaria y dice que ejecutes `claude update`.
 En otra computadora, Claude Code inicia sesión ahí por sí mismo: inicia sesión en él ahí una vez, e Infinitary usa ese inicio de sesión.
+
+## Los comandos no llegan a la red a través de tu proxy {#commands-cannot-reach-the-network-through-your-proxy}
+
+Infinitary usa el proxy con el que se inicia, por ejemplo cuando lo abres desde una terminal donde `HTTPS_PROXY` está definido.
+Tu primer oficial y los comandos que ejecutan los tripulantes reciben entonces `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` y `NO_PROXY`, y a las direcciones de la misma computadora se llega sin el proxy.
+Las solicitudes propias de Infinitary pasan por él solo cuando también defines `NODE_USE_ENV_PROXY=1`.
+Para agregar, cambiar o quitar el proxy, presiona **Detener** en Configuración → **General**, cierra Infinitary por completo e inícialo de nuevo con el proxy que quieras, o sin ninguno.
+**Abrir al iniciar sesión** usa el proxy de la última vez que lo iniciaste tú, si había uno.
+Otra computadora que ejecuta trabajo usa el proxy que estaba definido en ella cuando se unió.
+Los comandos que se ejecutan en un contenedor y el navegador de la tripulación no usan este proxy.
 
 ## Sigues atascado {#still-stuck}
 

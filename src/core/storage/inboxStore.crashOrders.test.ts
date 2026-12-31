@@ -56,24 +56,24 @@ function storeHeldAfter(order: readonly Step[]): { held: boolean; idleHeld: bool
   const id = inbox.enqueue("task-1", "Run the release checklist");
   inbox.enqueue("task-2", "Update the changelog");
   for (const step of order) {
-    if (inbox.stuck("task-1")) break;
+    if (inbox.holds.stuck("task-1")) break;
     if (step.end === "answered") {
       // A turn of the lane's own ended with the app up while this row waits.
-      inbox.answered("task-1");
+      inbox.holds.answered("task-1");
       continue;
     }
     if (step.running) inbox.markDelivered([id]);
     const unexpected = step.end.endsWith("crash");
     if (step.end.startsWith("app")) {
       inbox = new InboxStore(db);
-      inbox.resetInFlight([], { unexpected });
+      inbox.holds.resetInFlight([], { unexpected });
     } else {
       // That computer's end cuts only the turn it ran.
-      inbox.releaseCut(step.running ? [id] : [], { unexpected });
+      inbox.holds.releaseCut(step.running ? [id] : [], { unexpected });
     }
   }
-  const held = inbox.stuck("task-1")?.crashes !== undefined;
-  const idleHeld = inbox.stuck("task-2") !== undefined;
+  const held = inbox.holds.stuck("task-1")?.crashes !== undefined;
+  const idleHeld = inbox.holds.stuck("task-2") !== undefined;
   db.close();
   return { held, idleHeld };
 }

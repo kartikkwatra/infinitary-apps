@@ -39,6 +39,14 @@ export async function secretsArea(page: Page, area: (typeof SECRETS_AREAS)[numbe
   return summary;
 }
 
+/**
+ * The line that says what came of an act on the Secrets page. A mark that an
+ * act is still under way is a status too and can stand beside the line before
+ * it, so a read that follows such an act leaves the mark out.
+ */
+export const secretsStatus = (section: Locator) =>
+  section.getByRole("status").and(section.page().locator(":not([data-working])"));
+
 /** Test-owned host resources only; the app, controller, IPC, native chrome and sealed files are real. */
 export type SecretsJourney = {
   custody: DisposableCustody;

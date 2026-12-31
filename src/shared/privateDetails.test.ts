@@ -2,7 +2,8 @@ import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { KEY_FORMATS } from "./keyFormats";
 import { FRAME_PRIVATE_FINDER } from "./plugins/framePrivateScript";
-import { ON_SCREEN_HINT, onScreenDetails, PrivateDetailFinder } from "./privateDetails";
+import { onScreenDetails, PrivateDetailFinder } from "./privateDetails";
+import { ON_SCREEN_HINT } from "./screenPatterns";
 
 /**
  * The Share panel finds private details in a card's words and hides them (docs/card-links.md, "The Share panel"). Code

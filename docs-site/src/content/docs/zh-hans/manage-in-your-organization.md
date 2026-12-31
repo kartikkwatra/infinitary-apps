@@ -15,7 +15,7 @@ description: 面向管理员。通过 Mac 配置描述文件、Windows 组策略
 | --- | --- |
 | `disableBrowser` | 船员的浏览器。任何任务都不会在自己的浏览器中打开网页，任务也没有“**浏览器**”标签页。已经打开的浏览器会关闭。 |
 | `disableRemoteAccess` | 与其他设备之间的所有连接。手机、平板电脑和其他电脑都无法配对或连接，内置的 Tailscale、通过 SSH 的连接、保存在另一台电脑上的大副副本和手机通知都会停止。只有被管理的电脑自己的窗口和命令行能连到它的大副。 |
-| `disableDiagnostics` | 诊断。Infinitary 不会保留或发送来自被管理的电脑或与它配对的手机的诊断，并会忘记它的安装 ID 和等待发送的事件。 |
+| `disableDiagnostics` | 诊断。Infinitary 不会保留或发送来自被管理的电脑或与它配对的手机的诊断，并会忘记它的安装 ID 和等待发送的事件。它也不会计入从“**社区**”添加的内容。 |
 | `disableCardSharing` | 以链接分享卡片。没有卡片提供“**分享**”，已打开的链接仍列在设置中，可以复制或结束。 |
 | `disableUsageConnection` | 个人自己的用量报告。无法在设置中添加或编辑报告连接，已保存的连接不再发送任何内容，但仍提供“**移除**”。Claude Code 托管设置中的公司报告设置不属于这种连接，会继续报告。 |
 | `disableSecretsWithoutAsking` | 已保存机密的**始终允许**。设置 → **机密**中该选项显示为关闭，机密的卡片不提供**始终允许**，每个设为始终允许的机密在每次使用前都会再次询问。该设置仍会保存，策略解除后会再次生效。 |
@@ -46,6 +46,9 @@ description: 面向管理员。通过 Mac 配置描述文件、Windows 组策略
 多个位置都设置了列表时，只有每个位置都列出的类型仍然允许，并且 `disableRemoteAccess` 优先于任何列表。
 无法读取的位置不允许任何类型。
 某种类型一旦不在列表中，它的连接会立即关闭。
+
+`this-computer-users` 防不住转发：如果有人让另一台电脑的连接经由被管理的电脑转发，那台电脑就会被当作被管理的电脑上的另一个账户，并且可以接手工作。
+Infinitary 无法可靠地区分这两种情况，因此如果不允许任何其他电脑运行工作，请把 `work-computers` 和 `this-computer-users` 都从列表中去掉。
 
 每个示例都带有这个列表：在 Mac 描述文件中，删除 `disableRemoteAccess` 以及列表前后那两行注释；在 Windows 上，启用“**Allow only some kinds of remote access**”，每行填写一种类型；使用文件时，从 `managed-policy.json` 中删除 `disableRemoteAccess`，并把 `remote-access.json` 添加到 `managed-policy.d`。
 在 Windows 上，把该策略设为“**已禁用**”，或启用它但不填任何一行，都不会限制任何连接，与“**未配置**”相同；若要不允许任何种类，请启用“**Turn off remote access**”（`disableRemoteAccess`）。

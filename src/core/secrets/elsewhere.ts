@@ -3,6 +3,7 @@ import type {
   PlacedSecretUseAnswer,
   PlacedSecretUseInput,
 } from "@shared/workSecrets";
+import { PROCESS_BOUND_MS } from "../axi/processBound";
 import { secretAllowsWhere } from "./approvalCard";
 import { SecretHandoffs } from "./handoffs";
 import type { ProtectedSecrets } from "./protected";
@@ -85,6 +86,7 @@ export class SecretUsesElsewhere {
             ...(found.filesRemoved !== undefined ? { filesRemoved: found.filesRemoved } : {}),
             ...(found.reason ? { reason: found.reason } : {}),
             ...(found.failure ? { failure: { ...found.failure } } : {}),
+            ...(found.libraryNotLoaded ? { libraryNotLoaded: found.libraryNotLoaded } : {}),
           }
         : null;
     switch (input.op) {
@@ -95,6 +97,8 @@ export class SecretUsesElsewhere {
               input.facts as RecipientFacts,
               { task: context.task },
               input.checkedAgain,
+              // The command there ran no longer than this, so nobody waits for a later answer.
+              AbortSignal.timeout(PROCESS_BOUND_MS),
             )
           : ({ problem: "unavailable" } as const);
         // Where no allow can be carried out, a run only the captain's card could
@@ -321,5 +325,15 @@ export function withoutAllowedBy(answer: PlacedSecretUseAnswer): PlacedSecretUse
 export function withoutFailure(answer: PlacedSecretUseAnswer): PlacedSecretUseAnswer {
   if (!("receipt" in answer) || !answer.receipt?.failure) return answer;
   const { failure: _failure, ...receipt } = answer.receipt;
+  return { ...answer, receipt };
+}
+
+/**
+ * The same answer for a computer whose build lists no `secret-library-not-loaded`:
+ * its strict schema has no library fact on a receipt.
+ */
+export function withoutLibraryNotLoaded(answer: PlacedSecretUseAnswer): PlacedSecretUseAnswer {
+  if (!("receipt" in answer) || !answer.receipt?.libraryNotLoaded) return answer;
+  const { libraryNotLoaded: _libraryNotLoaded, ...receipt } = answer.receipt;
   return { ...answer, receipt };
 }

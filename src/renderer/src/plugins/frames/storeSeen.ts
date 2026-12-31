@@ -1,5 +1,6 @@
 import type { StoreEntry } from "@shared/personal/contracts";
-import type { PersonalStoreRequest, PersonalStoreResponse } from "@shared/personal/manifest";
+import type { PersonalStoreResponse } from "@shared/personal/manifest";
+import type { PersonalStoreRequest } from "@shared/personal/storeRequest";
 
 /** The frame read the key and found nothing, or deleted it. */
 const ABSENT = "absent";

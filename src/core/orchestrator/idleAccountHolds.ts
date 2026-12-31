@@ -213,7 +213,7 @@ export class AccountHolds {
       const tasks = (open.get(accountId) ?? []).filter(
         (task) => !heldModel || this.modelOf(task.id) === heldModel.model,
       );
-      const goingOn = tasks.filter((task) => this.host.inbox.endOutage(task.id));
+      const goingOn = tasks.filter((task) => this.host.inbox.holds.endOutage(task.id));
       const wake = providerBackWake(
         {
           id: accountId,

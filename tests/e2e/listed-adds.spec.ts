@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { panelAddedLine } from "../../src/core/personal/panelLines";
@@ -6,18 +6,31 @@ import { panelConsentTitle } from "../../src/core/plugins/consentWords";
 import { runbookAddedLine, runbookConsentTitle } from "../../src/core/runbooks/words";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { fencedSpans } from "../../src/shared/outsideData";
+import { findableListings } from "../helpers/findableListings";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import { cardBody, panelBody } from "./frames";
 import { redirectGitClones } from "./homeFixtures";
 import { type LaunchedApp, launchApp } from "./launch";
-import { AUTHOR, authorRepository, expectListedFiles, listing, standInIndex } from "./listedItems";
+import {
+  AUTHOR,
+  authorRepository,
+  expectListedFiles,
+  listing,
+  standInCounter,
+  standInIndex,
+} from "./listedItems";
 import { promptInput } from "./prompt";
 import { providerMessages, servedInstructions } from "./providerRequest";
 import { feedLine } from "./rails";
 import { joinByLink } from "./replacedPage";
 import { readSavedData } from "./savedData";
-import { ADD_LISTED_MARKER, FIND_LISTED_MARKER, listedAdds } from "./scenarios/listedAdds";
+import {
+  ADD_LISTED_MARKER,
+  FIND_LISTED_MARKER,
+  listedAdds,
+  MOST_ADDED_MARKER,
+} from "./scenarios/listedAdds";
 import { expectNoCard, showCard, shownCard } from "./stack";
 import { pressKey } from "./windowKeys";
 
@@ -27,7 +40,9 @@ import { pressKey } from "./windowKeys";
  * app's consent card, and Add it serves it; a moved index entry or an
  * unlisted commit is refused in plain words; it works from a window on
  * another computer; and an organization's sources judge it as the GitHub
- * repository it is. The index and the author's GitHub repository are this
+ * repository it is. A finished add tells the add counter the item's id and
+ * nothing else, once, and only while Diagnostics is on (INF-19745's approved
+ * plan, part "most-added"). The index and the author's GitHub repository are this
  * computer's own (./listedItems.ts); the first mate's words are scripted.
  */
 
@@ -70,8 +85,9 @@ async function desk() {
   const index = await standInIndex(listings);
   const homeDir = scratchDir("infinitary-listed-home-");
   redirectGitClones(homeDir, [{ origin: repo.address, local: repo.local }]);
-  const launch = (env: Record<string, string> = {}) =>
+  const launch = (env: Record<string, string> = {}, userDataDir?: string) =>
     launchApp({
+      ...(userDataDir ? { userDataDir } : {}),
       withMockProvider: true,
       scenarios: [listedAdds],
       homeDir,
@@ -241,14 +257,248 @@ test("asking for a shared panel and runbook raises the consent card, and only wh
       expect(await answered(at, "names other files")).toContain("Not added");
     });
 
-    // Every read of the index was the same plain request.
+    // Every read of the index and the files beside it was the same plain request.
     expect(
       new Set(
         index.requests.map((one) =>
           JSON.stringify([one.method, one.url, one.headers["user-agent"]]),
         ),
       ),
-    ).toEqual(new Set([JSON.stringify(["GET", "/index.json", "infinitary"])]));
+    ).toEqual(
+      new Set(
+        ["/index.json", "/adds.json", "/details.json"].map((url) =>
+          JSON.stringify(["GET", url, "infinitary"]),
+        ),
+      ),
+    );
+  } finally {
+    await at.close();
+    await index.close();
+  }
+});
+
+const PLAN = "Week plan";
+const PLAN_ID = "week-plan";
+
+/** The desk at a counter of its own, with a second runbook, and how each item is asked for. */
+async function countedDesk() {
+  const at = await desk();
+  const { repo, index, listings } = at;
+  mkdirSync(join(repo.local, PLAN_ID));
+  writeFileSync(
+    join(repo.local, PLAN_ID, "runbook.json"),
+    JSON.stringify({
+      ...{ id: PLAN_ID, name: PLAN, description: "Plans the week.", author: "Ana" },
+      ...{ version: "1.0.0", firstmate: "guide.md" },
+    }),
+  );
+  writeFileSync(join(repo.local, PLAN_ID, "guide.md"), "Plan the week on Monday.\n");
+  const commit = repo.commit("Share the plan");
+  index.serve([
+    ...listings,
+    listing({ id: PLAN_ID, kind: "runbook", name: PLAN, versions: [v(commit)] }),
+  ]);
+  return { ...at, counter: await standInCounter() };
+}
+
+const TITLES: Record<string, [title: string, line: string]> = {
+  [PANEL_ID]: [CLOCK_TITLE, panelAddedLine("Tokyo", AUTHOR)],
+  [NOTES_ID]: [runbookConsentTitle(NOTES), runbookAddedLine(NOTES, AUTHOR)],
+  [PLAN_ID]: [runbookConsentTitle(PLAN), runbookAddedLine(PLAN, AUTHOR)],
+};
+
+/** Asks for an item, reads whether its card says the add is counted, and answers its press. */
+async function askFor(page: Page, id: string, { counted }: { counted: boolean }) {
+  const [title = "", line = ""] = TITLES[id] ?? [];
+  await say(page, ADD_LISTED_MARKER + id);
+  await expect(shownCard(page, title)).toBeVisible({ timeout: 30_000 });
+  await waitForFirstmateIdle(page);
+  const body = cardBody(page, title).locator("body");
+  // Every card names where the item is from, so what it leaves out is left out of a drawn card.
+  await expect(body).toContainText(m.cardConsentListed({ listing: id, version: "1.0.0" }));
+  await expect(body.getByText(m.cardConsentCounted())).toHaveCount(counted ? 1 : 0);
+  return async () => {
+    await pressKey(page.getByRole("button", { name: "Add it", exact: true }), "Enter");
+    await expect(feedLine(page, line)).toBeVisible({ timeout: 30_000 });
+  };
+}
+
+const diagnostics = (page: Page, on: boolean) =>
+  page.evaluate((next) => window.infinitary.settings.setSharing("diagnostics", next), on);
+const readNotice = (page: Page) =>
+  page.evaluate(() => window.infinitary.settings.markSharingViewed("diagnostics"));
+const sentId = (id: string) => `{"id":"${id}"}`;
+
+test("a finished add tells the counter the item's id alone, and nothing while Diagnostics is off", async () => {
+  test.setTimeout(120_000);
+  const { index, launch, counter } = await countedDesk();
+  const at = await launch(counter.env);
+  const { page } = at;
+  try {
+    await readNotice(page);
+
+    await test.step("Diagnostics on: the card says so, and only its click sends the id", async () => {
+      const add = await askFor(page, PANEL_ID, { counted: true });
+      expect(counter.adds).toEqual([]);
+      await add();
+      await expect.poll(() => counter.adds.length).toBe(1);
+      const [sent] = counter.adds;
+      expect([sent?.line, sent?.body]).toEqual(["POST /v1/adds", sentId(PANEL_ID)]);
+      expect(sent?.headers).toEqual({
+        host: new URL(counter.env.INFINITARY_ADD_COUNTER_URL).host,
+        connection: "keep-alive",
+        "content-type": "application/json",
+        "content-length": String(sent?.body.length),
+        "user-agent": "infinitary",
+        accept: "*/*",
+        "accept-language": "*",
+        "accept-encoding": "gzip, deflate",
+        "sec-fetch-mode": "cors",
+      });
+    });
+
+    await test.step("Diagnostics off: the card says nothing of it, and an add sends nothing, then or later", async () => {
+      await diagnostics(page, false);
+      const add = await askFor(page, NOTES_ID, { counted: false });
+      await add();
+      await diagnostics(page, true);
+      await waitForFirstmateIdle(page);
+      expect(counter.adds).toHaveLength(1);
+    });
+
+    await test.step("turned off after the card said it is counted: the click sends nothing", async () => {
+      const add = await askFor(page, PLAN_ID, { counted: true });
+      await diagnostics(page, false);
+      await add();
+      // The count is decided after the feed line, once the add is whole; the next card waits for that.
+      await askFor(page, NOTES_ID, { counted: false });
+      expect(counter.adds).toHaveLength(1);
+    });
+  } finally {
+    await at.close();
+    // Closing waited for whatever was still on its way.
+    expect(counter.adds.map(({ body }) => body)).toEqual([sentId(PANEL_ID)]);
+    await index.close();
+    await counter.close();
+  }
+});
+
+test("an add stands when the counter fails or never answers, and is not sent again", async () => {
+  test.setTimeout(150_000);
+  const { index, launch, counter } = await countedDesk();
+  const both = [sentId(NOTES_ID), sentId(PANEL_ID)];
+  const sent = () => counter.adds.map(({ body }) => body);
+  let at = await launch(counter.env);
+  const { userDataDir } = at;
+  try {
+    await readNotice(at.page);
+    counter.answers(503);
+    await (await askFor(at.page, NOTES_ID, { counted: true }))();
+    await expect.poll(sent).toEqual(both.slice(0, 1));
+    counter.answers("silent");
+    await (await askFor(at.page, PANEL_ID, { counted: true }))();
+    await expect.poll(sent).toEqual(both);
+    await at.close();
+    expect(added(userDataDir).map(({ id }) => id)).toEqual([NOTES_ID, PANEL_ID]);
+
+    // A start sends what Diagnostics still holds, so a kept count would go with it.
+    counter.answers(204);
+    const before = counter.events();
+    at = await launch(counter.env, userDataDir);
+    await expect.poll(counter.events, { timeout: 30_000 }).toBeGreaterThan(before);
+    await expect(panelBody(at.page, PANEL_ID).locator("body")).toContainText(/\d{2}:\d{2}/);
+  } finally {
+    await at.close();
+    expect(sent()).toEqual(both);
+    await index.close();
+    await counter.close();
+  }
+});
+
+test("the environment's opt-out and an organization's lock on Diagnostics each stop the count", async () => {
+  test.setTimeout(150_000);
+  const { index, launch, counter } = await countedDesk();
+  const policyDir = scratchDir("infinitary-listed-lock-");
+  let at = await launch({ ...counter.env, INFINITARY_TELEMETRY: "0" });
+  const { userDataDir } = at;
+  try {
+    await test.step("the opt-out, whatever the switch says", async () => {
+      await readNotice(at.page);
+      await diagnostics(at.page, true);
+      await (await askFor(at.page, NOTES_ID, { counted: false }))();
+      await at.close();
+      expect(counter.events()).toBe(0);
+    });
+
+    await test.step("the lock, put on after a card said its add is counted", async () => {
+      at = await launch({ ...counter.env, INFINITARY_MANAGED_POLICY_DIR: policyDir }, userDataDir);
+      const add = await askFor(at.page, PANEL_ID, { counted: true });
+      writeFileSync(
+        join(policyDir, "managed-policy.json"),
+        JSON.stringify({ disableDiagnostics: true }),
+      );
+      await expect
+        .poll(
+          async () =>
+            (await at.page.evaluate(() => window.infinitary.settings.getSharing()))
+              .diagnosticsLocked,
+        )
+        .toBe(true);
+      await add();
+      await (await askFor(at.page, PLAN_ID, { counted: false }))();
+    });
+  } finally {
+    await at.close();
+    expect(counter.adds).toEqual([]);
+    await index.close();
+    await counter.close();
+  }
+});
+
+test("asked for the most added, the first mate reads what Find shows, and reads on", async () => {
+  test.setTimeout(90_000);
+  const listings = findableListings(50);
+  // Whole tens held by four items each, and the first four never added ten times.
+  const total = (at: number) => 10 * Math.floor(at / 4);
+  const index = await standInIndex(listings, {
+    adds: Object.fromEntries(
+      listings.flatMap(({ id }, at) => (total(at) ? [[id, { total: total(at), month: 0 }]] : [])),
+    ),
+  });
+  const expected = listings
+    .map(({ id, versions }, at) => ({ id, total: total(at), day: versions[0]?.listedOn ?? "" }))
+    .sort((a, b) => b.total - a.total || b.day.localeCompare(a.day) || (a.id < b.id ? -1 : 1))
+    .map(({ id }) => id);
+  const at = await launchApp({
+    withMockProvider: true,
+    scenarios: [listedAdds],
+    env: { INFINITARY_LISTINGS_URL: index.url },
+  });
+  const { page } = at;
+  /** One answer's ids and the place after them; the text is JSON inside the request's own JSON. */
+  const readFrom = async (place: string, first: string) => {
+    await say(page, MOST_ADDED_MARKER + place);
+    const [span] = fencedSpans(await answered(at, first));
+    const every = (name: string) =>
+      [
+        ...(span?.words ?? "").matchAll(
+          new RegExp(`\\{\\\\*"${name}\\\\*":\\\\*"([^"\\\\]+)`, "g"),
+        ),
+      ].map(([, value]) => value);
+    await waitForFirstmateIdle(page);
+    return { ids: every("id"), after: every("after")[0] };
+  };
+  try {
+    const one = await readFrom("first", expected[0] ?? "");
+    expect(one.ids).toEqual(expected.slice(0, 20));
+    const two = await readFrom(one.after ?? "", expected[20] ?? "");
+    expect(two.ids).toEqual(expected.slice(20, 40));
+    const three = await readFrom(two.after ?? "", expected[40] ?? "");
+    expect(three).toEqual({ ids: expected.slice(40), after: undefined });
+    const find = await page.evaluate(() =>
+      window.infinitary.listings.find({ words: "", order: "added" }),
+    );
+    expect(find.rows.map(({ id }) => id)).toEqual(one.ids);
   } finally {
     await at.close();
     await index.close();

@@ -1,6 +1,6 @@
-import { dropTaskReviewSchema, taskLifecycleOpSchema } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import type { PanelMoveResult, PanelTasks } from "@shared/personal/contracts";
+import { dropTaskReviewSchema, taskLifecycleOpSchema } from "@shared/taskLifecycleOps";
 import { z } from "zod";
 
 /**

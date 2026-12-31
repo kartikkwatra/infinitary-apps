@@ -62,8 +62,11 @@ Com dois projetos ou mais, **Filtro** à direita da barra superior foca o celula
 
 - **Início** mostra seus cartões, um de cada vez; deslize para ir ao próximo.
   Responda a um cartão no celular como faria no computador.
+  **Criticar**, **Aconselhar** e **Revisar com cuidado** também têm sua pequena seta ali: toque nela, ou mantenha o botão pressionado, para escolher o modelo.
+  Quando um cartão pede que você faça login no navegador de uma tarefa, dá para fazer isso no celular também; veja [Do seu celular ou tablet](/pt-br/the-crews-browser/#from-your-phone-or-tablet).
 - **Tarefas** lista suas tarefas nos mesmos grupos do seu computador, como **Aguardando você**, **Trabalhando** e **Na fila**.
   Toque em uma tarefa para abrir o cartão ou o registro dela, onde você pode iniciá-la ou continuá-la.
+  No topo, **Seus pedidos** lista cada mensagem sua que iniciou trabalho, a mais recente primeiro, com as tarefas dela embaixo; toque em uma tarefa para abrir o registro, ou na linha de concluídas para vê-las.
 - **Atividade** mostra o que aconteceu, com o mais recente embaixo.
 
 Quando seus painéis estão ativados, uma quarta aba, **Painéis**, mostra todos eles, um embaixo do outro.
@@ -197,8 +200,9 @@ Nenhuma ação responde a um cartão ou muda seu trabalho.
 Os Ajustes do celular têm dois lados, escolhidos no topo.
 **Imediato** reúne os ajustes do seu computador: a linha dele, depois **Projetos**, **Inteligência**, **Manuais**, **Uso**, **Automação**, **Integrações** e **Comunidade**, com as mesmas palavras do seu computador.
 A página do seu computador também diz o que este celular pode fazer lá, mostra o Infinitary naquele computador e traz **Tailscale neste app**.
-**Comunidade** mostra os manuais e painéis que as pessoas compartilham, e **Adicionar** ali abre o mesmo cartão que no seu computador.
-Para atualizar ou remover um manual adicionado, abra **Manuais** aqui; para um painel, use os Ajustes no seu computador ou peça ao seu imediato.
+**Comunidade** tem três lados: **Buscar** encontra os manuais e painéis que as pessoas compartilham, **Adicionados** atualiza ou remove os que você adicionou, e **Meus** compartilha o que você fez ou o retira.
+Em **Buscar**, toque em um item para abrir a página dele, com o que há nele, a imagem se for um painel, as versões e **Denunciar**.
+Adicionar, compartilhar e retirar perguntam a você primeiro em um cartão, o mesmo que no seu computador.
 **Este celular** (**Este iPad** em um iPad) reúne os do próprio aparelho: **Notificações**, **Aparência**, **Aprovações de Segredos** e **Sobre**, com a versão do app e nossa política de privacidade.
 Depois que seu telefone entra em um computador, as palavras do próprio telefone chamam esse computador pelo nome, como em "Studio Mac mini está fora de alcance", em vez de dizer "seu computador".
 Quando seu computador tem uma atualização pronta, o celular pode iniciá-la, depois de perguntar a você primeiro.

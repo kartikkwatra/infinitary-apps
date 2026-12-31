@@ -33,6 +33,7 @@ import { isView, leftLine, updateThereWords, waitsForUpdate } from "../devices/v
 import { useCopied } from "../settings/DevicesLinks";
 import { SettingError } from "../settings/settingRows";
 import { useManagedPolicyRead } from "../settings/useManagedPolicy";
+import { mainInputHeld } from "./composer";
 import {
   FRESH_CHECK_ACTION,
   FRESH_CHECK_PENDING,
@@ -57,8 +58,16 @@ import {
   gateWhere,
   MAC_COMMAND,
 } from "./firstRunGateWords";
+import { useCardUp } from "./LastTurn";
 import { useShellStore } from "./store";
 import "./firstRunGate.css";
+
+/** Whether the gate stands open on the stage: a card takes the stage from it (./HomeScreen.tsx). */
+export function useGateUp(): boolean {
+  const open = useShellStore(mainInputHeld);
+  const cardUp = useCardUp();
+  return open && !cardUp;
+}
 
 /**
  * The first-launch gate (captain decisions 2026-09-19; docs/first-launch.md).
@@ -249,7 +258,7 @@ export function FirstRunGate() {
   const cancel = () => {
     cancelled.current = true;
     if (busyProviderId) abandonAccountAdd(busyProviderId);
-    void window.infinitary.auth.cancel().catch(() => {});
+    return window.infinitary.auth.cancel().catch(() => {});
   };
 
   useEffect(() => {

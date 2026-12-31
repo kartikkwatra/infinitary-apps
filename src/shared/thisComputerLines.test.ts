@@ -156,6 +156,7 @@ function blankLines(): string[] {
     m.cardBrowserOpenFailed({ place: lead }),
     m.cardBrowserNone({ place: here }),
     m.cardBrowserHandFailed({ place: lead }),
+    m.cardBrowserRuleLegend({ place: here, site: "aurora.example" }),
     m.settingsAddProjectNewProject({ folder: "~/Projects/ledger", place: here }),
   ];
 }

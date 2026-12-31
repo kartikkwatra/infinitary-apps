@@ -20,7 +20,7 @@ export function deviceReachHandlers(
   | "inf:devices:stop-command"
 > {
   return {
-    "inf:computers:container-apps": (deviceId) => services.containerApps(deviceId),
+    "inf:computers:container-apps": (deviceId, guests) => services.containerApps(deviceId, guests),
     // Macs nearby while "By its address" is open (docs/devices.md, "Macs nearby").
     "inf:devices:nearby": (watching) => services.nearbyMacs.ask(watching),
     // Devices reads where devices find this computer: a Linux home looks at

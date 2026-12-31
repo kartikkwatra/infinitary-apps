@@ -60,7 +60,10 @@ OpenRouter and Amazon Bedrock join only while every enabled account of theirs ha
 A budget with no priced reply in its period gives no reading, so its models stay unknown here, never 0%; a connection's copy on a computer that runs work is ranked there by the home's budget row.
 Routing admits such a model by its slot alone (`allowanceless` and `unowned` in `src/core/routing/routingEngine.ts`), in the unknown band, so a measured subscription in the same slot comes first; the account selector then picks the account that serves it, as for any model.
 An install signed in only to OpenRouter has nothing placed, so the slot record's fallback places OpenRouter's listed aliases at medium and a crewmate starts on one under that key (INF-2523).
-Beside a subscription whose starter models are placed, OpenRouter's models arrive off and route only once placed or named; if that subscription's account is withheld, the same fallback reaches them.
+Beside a subscription whose starter models are placed,
+OpenRouter's models arrive off and route only once placed or named;
+if that subscription's account is withheld,
+the same fallback reaches them until the person changes a level themselves ("The fallback" below).
 A provider the app does not offer, such as one in the base engine's own `models.json`, is still never a choice.
 Before any allowance is read, the quota catalog is empty: at launch until the first reading lands, or while none lands.
 Then every offered model's allowance is unknown, never zero, so routing admits a subscription's placed models by their slot alone too, ahead of a model nobody reads in the same slot, as their catalog rows would once a reading came back unknown (INF-2654).
@@ -103,6 +106,42 @@ A premium hint is never premium consent; without the captain's premium ask it fa
 The compatibility migration translates the retired `teach` kind into `ongoing: true`, `intelligence: high` and `kind: unclear` while keeping saved records and historical routing decisions.
 Lesson guidance and voice live only in the Lessons runbook (`docs/lessons.md`).
 
+## The fallback
+
+What work runs on while no model in a level is available,
+because every account that serves one is paused,
+disconnected or signed out,
+turns on whether the person ever changed a level themselves (`own` in the `model-slots` record,
+`docs/saved-data/own-levels.md`).
+
+- **They never did:** the starting levels are the app's guess, so routing never stops on them.
+  It goes slotted → starter map virtually → every listed model at medium → the whole signed-in pool (`ModelSlots.routable`'s rung).
+- **They did:** a model under Not in use is one they set aside, so it is never picked on its own, and the work waits (rung `waiting`) until a model in their levels is available, or they place another.
+  A level switched on or off is a change; **Reset to defaults** for every provider takes it back, and a reset of one provider does not.
+
+A model named for the task, a review or a question, a Settings pin included, still runs from outside the levels.
+A spent allowance leaves an account's models available, so it never reaches this and keeps its own rules ("A start a spent allowance stops" below).
+Routing never chooses a model from the person's own models.json, whose allowance nobody reads.
+So when it chose nothing among levels the person set,
+work on this computer opens by name on one they placed at a level it may use (`RouteResult.runtimeModel`),
+at the level it sits at (`servedBucket`),
+so a drop is said and an On demand ask waits as for any other model.
+With none there it does not start (`RouteResult.ownLevels`): the runtime's own default could be a model Not in use.
+What each use does while it waits:
+
+| Use | While it waits |
+| --- | --- |
+| Crew work | The task goes back in line with `LEVELS_WAIT` as its wait, said once in Activity, opens no session - the runtime's own default included - and the ready sweep starts it once a model is back (`src/core/orchestrator/levelsHold.ts`). |
+| A review | The same as crew work, and it still prefers another provider than its builder's (R9) when it starts; the builder's task goes on, and only its merge card waits for the review. |
+| A critique of a plan, advice on a review's findings | Not run, with "no model can take it now" on the card, which offers it again. |
+| A running task whose model is in no level | Its next conversation waits ("A model that left every level" below). |
+| A decision question | Unanswered (`no-model`), as when nothing is signed in, so the work that asked goes on by its own rule for no answer; Settings → Intelligence → Decisions says why (`docs/decision-models.md`). |
+| A program's `ask()` | Answers `null` at once, as it does when no model can answer, and a line on the program's timeline says no model in the levels is available (`docs/programs.md`). |
+| The first mate | Answers still, on the fallback above (`ModelSlots.firstmateRoutable`), since without a model it could not say why the work waits. |
+
+Automatic placement says `LEVELS_WAIT` when every computer it asked was refused for its model and each for this reason, and otherwise the model wait.
+A task it already chose a computer for waits there with the same words.
+
 ## A model that left every level
 
 A running task's next conversation - a reopen after a quit, the restart after the model's context limit or repeated refusals, a reopen on a computer that runs work after that computer restarted, or the conversation a move to another computer opens there - asks for the model of its newest routing choice only while routing would still place that model where the conversation opens (`Router.holdsAtALevel`): a level in Settings → Intelligence → Models holds it, a Settings pin names it, or, while the starter map or the listed models stand in for placements of the person's own (`ModelSlots.routable`'s `placed`), those defaults include it among the models that computer's accounts serve.
@@ -111,14 +150,21 @@ While this Mac's pool is not yet read (`Router.poolRead`) - empty, or with the d
 A task whose approved builder rested asks first for the level its reopened conversation opened at (`keptLevel`): the builder's own, or a repair's, which routed as a grounded fix (R6, Normal) when it opened (`docs/forge.md`, "A repair of an approved change"); whether that model left every level, and which account resumes it, are judged by that level, never by a later repair's routing row (`keptOn`, `ModelReroutes.reopensOn`).
 The task also keeps the model when its newest routing choice served a model named, at its start or by a move, so a reopen never undoes the latest model the person asked for; the routing row records whether the named model was served (`named` in its facts), and a row from before that counts as named when its selection was decided by the name.
 Otherwise the task routes again on its own shape before its conversation opens (`ModelReroutes.routeAgainIfLeft`), inside `Router.inOrder`, as its start did - a review still prefers a provider other than its builder's (R9) - among the models where it opens: this Mac's, or that computer's own sign-ins (docs/helper.md, "Its own sign-ins").
-The levels are read from the whole pool there, and a replacement no account there serves is passed over within them, so passing one over never lets the starter map stand in.
+The levels are read from the whole pool there,
+and a replacement no account there serves is passed over within them,
+so passing one over never lets the starter map stand in;
+the models Use on keeps from the task there (`RoutingPool.leftOut`) are read into them the same way and then taken out.
 A task on a custom connection routes only among that connection's models, on its account, so it never moves to another server on its own.
 When the replacement chosen left its level while its account was picked, the task takes the one routing picks now.
 The new routing row, the record's model and account, and one timeline and feed line naming the model that left and the one the task uses now commit in one transaction only once the conversation opened on the new model (`RoutedAgain.commit`), on this Mac and on a computer that runs work alike, the line saved as a fact any language words.
 The commit reads routing again first, with what the accounts where it opened serve now - a computer that runs work is asked again for its sign-ins, and one that does not answer confirms nothing - and with the levels, pins and standing-in defaults as they are then: when the levels took the old model back meanwhile, or the replacement left them, the open is discarded and the task routes again, keeping the old model or taking the one routing picks now.
 A conversation that opened on another model, or bound to an account that does not serve the model now - on a computer that runs work, the account that computer says it bound, which must list it there with its own allowance there not spent, never one this Mac guessed, and never none - takes no words: it is let go, that model on that account is passed over (the whole model only when no account was asked for it), and the task routes among the rest, another account there that serves the model first, waiting only when none is left.
 When none is left because Use on alone keeps the models there from the task's project (`RouteResult.useOnOnly`; docs/subscriptions-tab.md, "Use on"), that wait says once the Use on wait naming the project and where to allow an account (`limitWaitFor`), on this Mac and on a computer that runs work alike; otherwise it says the model wait.
-There, each model is ranked on the account that would serve it now - its pin, else another that lists it, passing over one whose own allowance there is spent or that failed to open it, as the one account rule passes them over (`AccountSelector.servesNow`, `docs/quota.md`, "Which account serves") - so a model is never dropped for a spent pinned account while a sibling there can serve it, and the open binds that same account.
+There, each model is ranked on the account that would serve it now, and the open binds that same account.
+That is its pin, unless the pin is nearly spent and another crew account there has more.
+Otherwise it is another account that lists the model.
+The one account rule passes over an account whose own allowance there is spent or that failed to open the model (`AccountSelector.servesNow`, `docs/quota.md`, "Which account serves").
+So a model is never dropped for a spent pinned account while a sibling there can serve it.
 A model whose serving account has no reading of its own is left unranked, its allowance unknown, never scored by the provider's whole reading or a spent sibling's.
 A replacement whose conversation surely was not created - its open failed on this Mac, or that computer answered that its open left nothing new held there (`NothingOpenedThere`, `open-not-opened.md`), which an older computer never answers - is passed over the same way, and the words stay unspent for the next one; on this Mac the next pick passes over the account that failed and may take a sibling account on the same model.
 One on a model the task keeps, with nothing to pass over, gives its words back unspent all the same, so a failed restart stays on its lane for the next sweep, and its failure is still said once (`OpenedNothingError`).
@@ -212,7 +258,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
  - **Slots** (`src/core/routing/modelSlots.ts` + `src/shared/modelSlots.ts`): a per-OFFERING record (decision C - the same id can sit in two slots on two providers; never dedupe ids across providers).
    Seeded from `STARTER_SLOTS` on first activation only; a LISTED newcomer from a successful read arrives off unless the map names them, and is announced once, and a listed or kept model a later successful read no longer serves is announced once as gone (`ModelSlots.departures`).
    Off = in no slot.
-   The fallback ladder is slotted → starter map virtually → every listed model at medium → the whole signed-in pool: a shortlist is a preference, never a way to brick routing.
+   With nothing in a level available, routing falls back only while the person never changed a level themselves; once they have, work waits for one of theirs ("The fallback").
+   Either way, what routing stands on is chosen with the models Use on keeps from the task still in,
+   so leaving an account out never brings in a model no level holds:
+   with every model of that step left out,
+   it waits (`docs/subscriptions-tab.md`,
+   "Use on").
    Pins bypass it - naming a model is its own placement.
    Per-account control is the account's pause, not a second toggle.
    Every skip and every rung lands in `routing_decisions` / `account_decisions`; never quiet it.
@@ -224,7 +275,22 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
    A named model routes only when it can serve, which a spent allowance where the task runs rules out as it rules out no sign-in; otherwise every start waits for a computer that serves it - Automatic, which passes over a computer whose allowance for the named model is spent for one with room, This computer, a named computer, and Automatic's re-check of the computer it already chose - and the first mate hears that once and asks the captain, while a review's spawn is refused with the same ask, since a review has no queue to wait in (`docs/helper.md`, "Automatic starts"), so the first mate hears that work the captain named a model for has started only when the named one was not available or no model is recorded to confirm it, and then hears the model that took it (FI3-444, `src/core/orchestrator/namedModel.ts`, matched the way `Router.decide` matches the pin): the queued-started wake for work whose wait ended.
    Work `spawn_crewmate` (a review included) or `update_task start_now` started behind its answer (INF-3060), whose answer returns once the task is recorded, before any model takes it, wakes the first mate with `asked` only when it started on another model than the one named or with no model recorded; a start on the named model is no news, and the crew list in the first mate's context names each started task's `model` (INF-5123).
    `tasks.difficulty` still holds the tier, computed now - an older row (or a recorded spawn in replay) is translated by `legacyShapeFromDifficulty`.
-   The first mate may declare the kind; undeclared work comes from a model (`docs/kind-classifier.md`; the implementation is `DecisionKindClassifier` over the decision-model class, and the default answerer is the question's one-shot on the session contract (`session/questionSession.ts`), served by `pi/session.ts` or by its Claude twin `claude/session.ts` when the walk binds a Claude model): one bounded call on the cheapest slotted model, the cheap-first binding walk, a byte-stable versioned instruction, and fail-soft - every failure and the model's own abstention are `unclear`, which R8 still routes high, each naming itself in `kind_source` (`KIND_SOURCE`).
+   The first mate declares the kind,
+   which only read-only or operation work,
+   or work another typed fact settles such as an outside action or a panel,
+   may leave out;
+   the kind of undeclared work,
+   a program's parts included,
+   comes from a model (`docs/kind-classifier.md`;
+   the implementation is `DecisionKindClassifier` over the decision-model class,
+   and the default answerer is the question's one-shot on the session contract (`session/questionSession.ts`),
+   served by `pi/session.ts` or by its Claude twin `claude/session.ts` when the walk binds a Claude model):
+   one bounded call on the cheapest slotted model,
+   the cheap-first binding walk,
+   a byte-stable versioned instruction,
+   and fail-soft - every failure and the model's own abstention are `unclear`,
+   which R8 still routes high,
+   each naming itself in `kind_source` (`KIND_SOURCE`).
    It is skipped, with a `skipped:` source, exactly where the table decides above the kind (R0/R1a/R1b), runs at most once per row (`kindEstablished`), costs one row in `usage_events` under the task, and reaches no user surface.
    `pnpm score:kinds` scores the labelled fixtures and the hand labels in `tests/fixtures/kind-classifier/`; bump `KIND_CLASSIFIER_INSTRUCTION_VERSION` when the instruction text changes and re-run it.
    The routing numbers - tier distribution, classifier-source share, downgrade rate, escalations per lineage - have ONE home, `scoreRouting` in `scripts/interaction-metrics.ts`, fed by `ObservedDispatch` rows so the replay gate and the offline corpus export (`manifest.routing`) cannot disagree; a distribution has no good direction, so those metric rows are `direction: "either"` - written to the baseline, never graded by the gate - while the downgrade rate and the escalation depth still are.
@@ -232,6 +298,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
    The crewmate summary's reason line (below) says the same decision in the captain's words.
  - **Escalation** is that ladder's one automatic rung and the CAPTAIN opens it : `spawn_crewmate` carries `escalate_from` - no new tool, the count stays 24 - and the field is refused as text at the tool boundary on any turn that is not a captain turn (`CrewDelegate.isCaptainTurn`, the wake stamp `remember` reads), so a crewmate's own "I am blocked" never climbs; that report earns one decision card with a non-default premium way when it can serve, otherwise the stronger-model fallback when a rung remains, and only the captain's click is the say-so (O2).
    `resolveEscalation` in `workShape.ts` refuses before anything exists - an unknown task, one that never ran ("never on first dispatch"), a lineage past `maxEscalations` (2), or nothing above premium - then `applyEscalation` links the pair `discovered-from`, writes the two `escalated` timeline rows (the rejected attempt's is the move's ONE feed line; the supersede's own close is `feed: false`) and `supersedeAttempt` interrupts the attempt and closes it `dropped`/`superseded` with `escalated_to`, its worktree and branch retired like any close but ALWAYS saved first on its kept ref, which the brief names (O1).
+   The spawn is the retry's go (`docs/task-graph.md`,
+   "A queued task's go"):
+   its start is claimed before that close first waits and reads the record once the attempt is closed (`DispatchOptions.after`).
+   Until then a ready sweep passes over the retry: it asks the first mate nothing and waits for nothing, so the ready tasks listed after the retry start.
+   The start then waits until that attempt's working copy has gone or stayed (`docs/task-record.md`,
+   "After the close answers").
    Discard, rework and cancel share a best-effort close of the abandoned attempt’s open pull request; success or a failure is recorded on its timeline, and a host failure never prevents local cleanup.
    A failed turn closes its task but never its pull request, which stays open for the captain to merge, close or carry on in a fresh attempt.
    A stronger-model retry of a failed task leaves that pull request open, and its brief names the pull request, its link and branch, so the fresh crewmate decides whether to build on top of it or overwrite it (`EscalationBriefFacts.previousPullRequest`).
@@ -357,7 +429,11 @@ It also holds a premium ask that computer cannot serve on the premium reset, and
 
 Only in-reach, work-enabled computers with matching platform, known tools, project access, a model choice and fresh valid resources qualify.
 A computer whose project host refused its read for want of a sign-in the app makes reads project access unavailable, naming that host; when no computer qualifies, the task waits on that sign-in rather than on the comparison (`signInHold`, `docs/forge.md`).
+An organization that stops the sign-in reads and waits the same way (`projectBlock`, `docs/forge.md`, "An organization that blocks the app").
 A preview with no choice still qualifies a computer whose caller declares a runtime default (`runtimeDefault`); `AutomaticPlacement` declares it for the home only, which starts such a task as a This computer task starts.
+A computer where Use on alone leaves no model (`keptByUseOn`) never qualifies on its runtime default,
+so the comparison ends in the Use on wait (`leftOutHold`) with no computer chosen,
+unless another computer takes the task or a level's reset or a sign-in would.
 No model choice without a runtime default, an absent preview, a premium/escalation downgrade, stale or missing resources, and an unreadable computer identity each carry a typed rejection.
 A wait in which some computer was refused for the downgrade alone (`model-floor`) and none waits only for room is a wait for the task's own tier (`placementFloorHold`).
 `floorHold` returns the route that wait holds on: a computer whose reset can end the wait first, then one whose models at that tier all read text only for a task with pictures (`picturesUnread`), then one with no model placed at that tier (`emptyBucket`), and within each one whose routing names a model, then the strongest preference.
@@ -411,6 +487,31 @@ which the saved snapshot keeps,
 and a refused row carries `oneTaskTaken` when only the task at work or starting there holds it back,
 which the wait's words read (`docs/helper/one-task-short-on-memory.md`).
 `src/core/routing/placementEngine.oneTask.test.ts` checks the rule on recorded readings over every pair of computer states it lists, with every pick and a continued task's computer.
+
+### Starting a task that waits for room
+
+A task waits for room when Automatic finds no computer with enough memory and processors free.
+One start of it can pass that wait: `evaluatePlacement` with `anyway`, whose decision carries `anyway` and what the computer is short of.
+
+- **Who passes it.**
+  The captain's Start now on a task whose current wait is for room (`docs/task-board.md`, "Start now on a task that waits for room"),
+  or the first mate's `override` of the soft hold `room-wait` until the task ends, citing the captain's words (`docs/delivery-rigor.md`).
+  The first mate's `start_now` alone, the ready sweep, a relayed start with no override and the captain's first Start from the backlog all wait for room,
+  so starting many tasks at once never floods a computer.
+  A press covers the one start it asks for; the override covers the task's starts until it ends.
+- **Where it starts.**
+  The ordinary rules choose first, so a computer with room, or a Mac that can take its one task, still wins.
+  Otherwise the computer with the most room among those refused only for room takes it, critical memory pressure included; one macOS reads as critical comes after the rest.
+  A decision model's wait pick starts on the computer it picked, when that one is refused only for room.
+- **What it never passes.**
+  Every other refusal holds: the sign-in, model, system, tools, project access, work hours, a bound computer, a computer out of reach, and a reading that is missing or old.
+  A computer refused for one of those as well as for room is no candidate.
+  The heavy-run line (`docs/heavy-runs.md`) still holds what the started crewmate runs.
+
+A saved wait for room carries `start_now`, the computer such a start would take and what it is short of (`critical`, `warning`, `memory` or `processor`),
+absent when no computer is refused for room alone.
+`queueWaitOf` serves it as `queueWait.startNow`, which every surface's Start now reads.
+`src/core/routing/placementEngine.anyway.test.ts` checks what the start passes, and `src/core/orchestrator/starts.anyway.integration.test.ts` who may pass it.
 
 ## Placed work in the ranking
 
@@ -478,7 +579,9 @@ A model the person named or pinned shows that reason and no comparison; a choice
 A row saved before levels and outcomes draws what it holds: the models its saved status marks are dimmed with that outcome (used up, left out as the builder's provider), there is no count at no level, and a level that fell reads "No model at that level could take it".
 The projection reads only what was saved when the choice was made, so a later reading, a refresh or a restart never rewrites it.
 
-The crew account the model ranking reads is the account the task binds: at home `AccountSelector.crewAccount` previews the same model-scoped, pin-first, reserve-respecting choice `selectForSpawn` records, and on a computer that runs work the pool's own binding for that model.
+The crew account the model ranking reads is the account the task binds.
+At home `AccountSelector.crewAccount` previews the same model-scoped choice `selectForSpawn` records, by the one account rule (`docs/quota.md`, "Which account serves").
+On a computer that runs work it is the pool's own binding for that model.
 
 ## Operations
 

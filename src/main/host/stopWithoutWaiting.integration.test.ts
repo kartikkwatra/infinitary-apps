@@ -59,6 +59,13 @@ it("stops a helper that ends on SIGTERM with SIGTERM alone", async () => {
   expect(electron.waitingKills).toBe(0);
 });
 
+it("SIGKILLs a helper at once with a grace of 0, ignoring SIGTERM or not", async () => {
+  const { electron, exited } = await helper(true);
+  expect(stopsWithoutWaiting(electron, 0).kill()).toBe(true);
+  expect(await exited).toEqual([null, "SIGKILL"]);
+  expect(electron.waitingKills).toBe(0);
+});
+
 it("hands a helper with no pid, one already gone, to Electron's own kill", async () => {
   const { electron, exited } = await helper(false);
   const stoppable = stopsWithoutWaiting(electron, GRACE_MS);

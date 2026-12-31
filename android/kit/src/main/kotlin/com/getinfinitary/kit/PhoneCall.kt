@@ -65,7 +65,9 @@ sealed interface PhoneCallLive {
                 }
                 "working" -> payload["open"].whole?.let(::Working)
                 "move" -> payload["moveId"].text?.let { id ->
-                    payload["move"].text?.let { Move(PhoneVoiceMove(id, it, payload["card"].text, payload["cardId"].text)) }
+                    payload["move"].text?.let {
+                        Move(PhoneVoiceMove(id, it, payload["card"].text, payload["cardId"].text, PhoneVoiceSection.read(payload["section"]), payload["words"].text))
+                    }
                 }
                 "armed" -> Armed(payload["cardId"].text?.let { card -> payload["actionId"].text?.let { PhoneCallArmed(card, it) } })
                 else -> null
@@ -78,16 +80,36 @@ sealed interface PhoneCallLive {
 /**
  * A move a call's voice made on the phone's cards (docs/live-voice.md, "From a phone"): one of the window's card commands
  * by its id, such as `cards.next`, and for `cards.go-to` the card the voice picked from the cards list, by its id
- * (`call-voice-card-ids`) and its exact title.
+ * (`call-voice-card-ids`) and its exact title. For `cards.show-section` it names the section, and `words` a phrase to light
+ * in it (`call-voice-sections`).
  */
-data class PhoneVoiceMove(val id: String, val move: String, val card: String? = null, val cardId: String? = null)
+data class PhoneVoiceMove(
+    val id: String, val move: String, val card: String? = null, val cardId: String? = null, val section: PhoneVoiceSection? = null,
+    val words: String? = null,
+)
+
+/**
+ * A section of a card as the voice read it (docs/live-voice/sections.md): the card and its version, the section's kind and
+ * name, and which it is, from 1, among how many of that kind and name.
+ */
+data class PhoneVoiceSection(val cardId: String, val version: String?, val kind: String, val name: String, val nth: Int = 1, val of: Int = 1) {
+    companion object {
+        internal fun read(value: JsonElement?): PhoneVoiceSection? {
+            return PhoneVoiceSection(
+                value["cardId"].text ?: return null, value["version"].text, value["kind"].text ?: return null,
+                value["name"].text ?: return null, value["nth"].numeric?.toInt() ?: return null, value["of"].numeric?.toInt() ?: return null,
+            )
+        }
+    }
+}
 
 /**
  * What the phone's run of a voice move came to: it ran, with the card in front once it had and, for a card it brought
- * back from being put aside, `aside`; or it moved nothing, with its English words for why.
+ * back from being put aside, `aside`; for a section shown with a phrase, `words` says whether the phrase was `lit` there, is
+ * `missing` from it, or stays `unlit` on a page that lights none; or it moved nothing, with its English words for why.
  */
 sealed interface PhoneVoiceMoved {
-    data class Ran(val card: String?, val from: String? = null) : PhoneVoiceMoved
+    data class Ran(val card: String?, val from: String? = null, val words: String? = null) : PhoneVoiceMoved
     data class Refused(val refusal: String) : PhoneVoiceMoved
 
     /** `inf:call:moved`'s shape (`callMovedSchema`, `src/shared/liveVoice.ts`). */
@@ -98,6 +120,7 @@ sealed interface PhoneVoiceMoved {
                     "ran" to JsonPrimitive(true),
                     "cardId" to (card?.let(::JsonPrimitive) ?: JsonNull),
                     from?.let { "from" to JsonPrimitive(it) },
+                    words?.let { "words" to JsonPrimitive(it) },
                 ).toTypedArray(),
             )
             is Refused -> PhoneJson.obj("ran" to JsonPrimitive(false), "refusal" to JsonPrimitive(refusal.take(300)))
@@ -107,8 +130,21 @@ sealed interface PhoneVoiceMoved {
 /** The button a call's voice got ready on a card, which waits for the captain's yes to its read-back. */
 data class PhoneCallArmed(val card: String, val action: String)
 
-/** The card a voice's Go to a card names, as the window finds it (`goToCard`, `src/renderer/src/call/voiceMove.ts`). */
+/** The card a voice's Go to a card or Show a section names, as the window finds it (`src/renderer/src/call/voiceMove.ts`). */
 object PhoneVoiceMoves {
+    /**
+     * Why a Show a section moves nothing with [front] as the card in front: no card is, the move names no section, or the
+     * section was read on another card or another version of this one. Null when the section is this card's.
+     */
+    fun sectionRefusal(move: PhoneVoiceMove, front: PhoneCard?): String? {
+        if (front == null) return PhoneVoiceMoveRefusal.noCard
+        val section = move.section ?: return PhoneVoiceMoveRefusal.sayWhichSection
+        return if (section.cardId == front.id && section.version == front.version) null else PhoneVoiceMoveRefusal.sectionCardChanged
+    }
+
+    /** The card's page draws no such section; a long name is cut, so the answer fits what the home reads. */
+    fun sectionNotDrawn(section: PhoneVoiceSection): String = PhoneVoiceMoveRefusal.sectionNotDrawn(section.name.take(120))
+
     /**
      * The card with the move's id, or from a home that sends no id the card whose title is the move's title, whatever
      * its case; none when no card is either, so nothing moves.
@@ -132,6 +168,26 @@ enum class PhoneCallOutput(val wire: String) {
 
 /** The home's answer to a call's start. */
 data class PhoneCallStarted(val started: Boolean, val callId: String? = null, val reason: String? = null)
+
+/**
+ * What the home tells every device of the one call it holds (`inf:call:now`, `callNowSchema` in
+ * `src/shared/liveVoice.ts`): the call on now, whichever device it is on, and the last one that ended.
+ */
+data class PhoneCallNow(val call: Call?, val ended: Ended?) {
+    /** `device` is what the captain calls the device it is on; null where the home names none. */
+    data class Call(val id: String, val device: String?)
+    data class Ended(val id: String, val reason: String)
+
+    companion object {
+        fun read(payload: JsonElement?): PhoneCallNow? {
+            val call = payload["call"] ?: return null
+            val on = call["callId"].text?.let { Call(it, call["device"].text) }
+            if (on == null && call != JsonNull) return null
+            val ended = payload["ended"]
+            return PhoneCallNow(on, ended["callId"].text?.let { id -> ended["reason"].text?.let { Ended(id, it) } })
+        }
+    }
+}
 
 /** What a call asks of the home. `PhoneSession` answers it over the paired connection. */
 interface PhoneCallLink {
@@ -301,8 +357,11 @@ class PhoneCall internal constructor(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     enum class Stage { Idle, Connecting, Live }
-    /** Why a call is over without the captain ending it, or could not start, as the line under the message box says it. */
-    enum class Problem { Dropped, NotStarted, Unavailable, NoModel, Busy, Microphone, Left }
+    /**
+     * Why a call is over without the captain ending it, or could not start, as the line under the message box says it.
+     * `Limited` is the voice model's account at its limit, before or during the call (`call-end-limited`).
+     */
+    enum class Problem { Dropped, NotStarted, Unavailable, Limited, NoModel, Busy, Microphone, Left }
 
     data class Shown(
         /** `Connecting` until the voice answers and the phone's output plays. */
@@ -314,8 +373,12 @@ class PhoneCall internal constructor(
         val working: Boolean = false,
         /** The button the voice got ready and waits on the captain's yes for, lit on its card. */
         val armed: PhoneCallArmed? = null,
+        /** The call on another of the captain's devices, which this phone shows and may end; null while this phone holds one. */
+        val elsewhere: PhoneCallNow.Call? = null,
     ) {
         val on: Boolean get() = stage != Stage.Idle
+        /** A call is on, here or on another device, so the message box has its row. */
+        val onAnywhere: Boolean get() = on || elsewhere != null
     }
 
     private val _shown = MutableStateFlow(Shown())
@@ -342,7 +405,7 @@ class PhoneCall internal constructor(
     var audio: PhoneCallAudio? = null
 
     /**
-     * Runs a voice's move on the cards Home shows, as the captain's own controls would; given by Home while it is drawn.
+     * Runs a voice's move on Home's cards, as the captain's own controls would; given by the workspace while it is up.
      * Without it a move answers that no card is in front.
      */
     var mover: (suspend (PhoneVoiceMove) -> PhoneVoiceMoved)? = null
@@ -386,6 +449,12 @@ class PhoneCall internal constructor(
      */
     private var settled: Job? = null
     private var gate = PhoneSpeechGate()
+    /** The call the home holds, whichever device it is on, as the home last said. */
+    private var atHome: PhoneCallNow.Call? = null
+    /** The last call this phone held, kept once it is over: the home may still name it as on for a moment. */
+    private var lastHeld: String? = null
+    /** Every call `heardNow` heard end on this connection, and why. */
+    private val over = mutableMapOf<String, String>()
     /** Lets an ended call's turns go once they were read. */
     private var leaving: Job? = null
 
@@ -397,7 +466,7 @@ class PhoneCall internal constructor(
         current = call
         gate = PhoneSpeechGate()
         dropTurns()
-        _shown.value = Shown(Stage.Connecting)
+        put(Shown(Stage.Connecting))
         val before = settled
         settled = scope.launch {
             before?.join()
@@ -424,11 +493,11 @@ class PhoneCall internal constructor(
         val id = answer?.takeIf { it.started }?.callId ?: return finish(call, refused(answer?.reason))
         if (call.over) {
             // Hung up before the home had named it.
-            if (call.id == null) { call.id = id; end(id) }
+            if (call.id == null) { named(call, id); end(id) }
             return
         }
-        call.id = id
-        if (call.card != shown) tellCard(call)
+        named(call, id)
+        if (!call.over && call.card != shown) tellCard(call)
     }
 
     private suspend fun openSound(call: Attempt, audio: PhoneCallAudio) {
@@ -456,7 +525,10 @@ class PhoneCall internal constructor(
     fun left() { current?.let { endAndFinish(it, Problem.Left) } }
 
     /** The connection to the home ended, and the home ended the call with it. */
-    internal fun dropped() { current?.let { finish(it, broken) } }
+    internal fun dropped() {
+        over.clear()
+        current?.let { finish(it, broken) }
+    }
 
     /** What a call that broke off says: one that never came on could not start. */
     private val broken: Problem get() = if (_shown.value.stage == Stage.Live) Problem.Dropped else Problem.NotStarted
@@ -536,14 +608,14 @@ class PhoneCall internal constructor(
     internal fun heard(callId: String, live: PhoneCallLive) {
         opening?.takeIf { it.id == null }?.let { opening ->
             if (live != PhoneCallLive.Connecting) return
-            opening.id = callId
             if (opening.over) end(callId)
+            named(opening, callId)
             return
         }
         val call = current?.takeIf { it.id == callId } ?: return
         when (live) {
             PhoneCallLive.Connecting, PhoneCallLive.Live -> {}
-            is PhoneCallLive.Ended -> finish(call, refused(live.reason).let { if (it == Problem.NotStarted) broken else it })
+            is PhoneCallLive.Ended -> ended(call, live.reason)
             is PhoneCallLive.Audio -> {
                 if (call.sound) audio?.play(live.pcm, live.reply) else call.early += live
                 follow(call)
@@ -569,6 +641,37 @@ class PhoneCall internal constructor(
             is PhoneCallLive.Armed -> show { copy(armed = live.armed) }
         }
     }
+
+    /** The home named the call this start opened, which may have ended before its name came. */
+    private fun named(call: Attempt, id: String) {
+        call.id = id; lastHeld = id
+        show { this }
+        over[id]?.let { ended(call, it) }
+    }
+
+    /** The home says the call is over. */
+    private fun ended(call: Attempt, reason: String?) = finish(call, refused(reason).let { if (it == Problem.NotStarted) broken else it })
+
+    /**
+     * What the home tells every device of the call it holds; null while the home in reach tells none. It names the last
+     * call that ended, so an end asked on another device closes the microphone here even when the call's own word of it
+     * comes late or never. Another call being on ends nothing here: only this call's own id does.
+     */
+    internal fun heardNow(now: PhoneCallNow?) {
+        atHome = now?.call
+        // What kept a call from starting here is over.
+        val free = now != null && now.call == null
+        show { if (free && problem == Problem.Busy) copy(problem = null) else this }
+        val gone = now?.ended ?: return
+        over[gone.id] = gone.reason
+        current?.takeIf { it.id == gone.id }?.let { ended(it, gone.reason) }
+    }
+
+    /**
+     * End, on the call of another device. It shows as on until the home says it is over, so an end that never arrived
+     * never looks like one that did.
+     */
+    fun endElsewhere() { _shown.value.elsewhere?.let { end(it.id) } }
 
     /** Runs the voice's move after the one before it and answers what it came to, unless the call ended meanwhile. */
     private fun run(move: PhoneVoiceMove, call: Attempt, callId: String) {
@@ -626,10 +729,12 @@ class PhoneCall internal constructor(
         current = null
         gate = PhoneSpeechGate()
         keepTurns()
-        _shown.value = Shown(problem = problem)
+        put(Shown(problem = problem))
     }
 
-    private fun show(change: Shown.() -> Shown) { _shown.value = _shown.value.change() }
+    private fun show(change: Shown.() -> Shown) = put(_shown.value.change())
+
+    private fun put(shown: Shown) { _shown.value = shown.copy(elsewhere = atHome?.takeIf { !shown.on && it.id != lastHeld }) }
 
     companion object {
         /** How often the voice's words are read against its sound: a few times a word. */
@@ -650,6 +755,7 @@ class PhoneCall internal constructor(
             "hung-up" -> null
             "no-model" -> Problem.NoModel
             "unavailable" -> Problem.Unavailable
+            "limited" -> Problem.Limited
             "busy" -> Problem.Busy
             else -> Problem.NotStarted
         }

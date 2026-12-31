@@ -6,12 +6,12 @@ import spacing from "../../.claude/skills/infinitary-design/tokens/spacing.css?r
 import typography from "../../.claude/skills/infinitary-design/tokens/typography.css?raw";
 import script from "../../src/renderer/src/plugins/builtin/observe/observe.frame.js?raw";
 import html from "../../src/renderer/src/plugins/builtin/observe/observe.html?raw";
-import {
-  FIRSTMATE_SESSION_ID,
-  type ObserveSessionDetail,
-  type ObserveSessionSummary,
-  type ObserveTurn,
-  type ObserveUsageTotals,
+import { FIRSTMATE_SESSION_ID } from "../../src/shared/firstmateSession";
+import type {
+  ObserveSessionDetail,
+  ObserveSessionSummary,
+  ObserveTurn,
+  ObserveUsageTotals,
 } from "../../src/shared/observe";
 import type { ReadName, ReadResult } from "../../src/shared/reads";
 import { NOTES } from "./notesPanel";
@@ -449,28 +449,28 @@ test("shows a session's requests by kind and its re-reads after a pause by what 
   await expect
     .poll(requests)
     .toContain(
-      "turn · 233.0k in · 9.0k out · 762.0k cache read (12/14 requests) · Not available cache write · Estimated Not available (0/14 requests priced) · 14 requests",
+      "turn 233.0k in 9.0k out 762.0k cache read (12/14 requests) Not available cache write Estimated Not available (0/14 requests priced) 14 requests",
     );
   expect(requests()).toContain(
-    "summary · 96.0k in · 4.0k out · Not available cache read · Not available cache write · Estimated $0.2500 (1/1 requests priced) · 1 request",
+    "summary 96.0k in 4.0k out Not available cache read Not available cache write Estimated $0.2500 (1/1 requests priced) 1 request",
   );
   expect(requests()).toContain("Requests by kind (unmarked: request kind not recorded):");
   expect(requests()).toContain(
-    "unmarked · 1.2k in · 600 out · 0 cache read · Not available cache write · Estimated $0.0000 (1/1 records priced)",
+    "unmarked 1.2k in 600 out 0 cache read Not available cache write Estimated $0.0000 (1/1 records priced)",
   );
   expect(requests()).toContain("Re-reads after a pause: 2, by what woke the task:");
   expect(requests()).toContain(
-    "checks-finished · 82.0k in · 600 out · 0 cache read · Not available cache write · Estimated <$0.0001 (1/1 requests priced)",
+    "checks-finished 82.0k in 600 out 0 cache read Not available cache write Estimated <$0.0001 (1/1 requests priced)",
   );
-  expect(requests()).toContain("wake not recorded · 26.0k in · 600 out · Not available cache read");
-  expect(requests()).toContain("18:41:02 · after 14m · checks-finished · 82.0k in");
-  expect(requests()).toContain("after 1h 5m · wake not recorded");
+  expect(requests()).toContain("wake not recorded 26.0k in 600 out Not available cache read");
+  expect(requests()).toContain("18:41:02 after 14m checks-finished 82.0k in");
+  expect(requests()).toContain("after 1h 5m wake not recorded");
   // A re-read judged against an assumed cache lifetime is counted apart, as possible.
   expect(requests()).toContain(
     "1 possible re-read after a pause (the model lists no cache lifetime; five minutes assumed), by what woke the task:",
   );
-  expect(requests()).toContain("card-choice · 150.0k in");
-  expect(requests()).toContain("16:41:02 · possible · after 9m · card-choice");
+  expect(requests()).toContain("card-choice 150.0k in");
+  expect(requests()).toContain("16:41:02 possible after 9m card-choice");
 });
 
 test("keeps the transcript in view beside a session's twenty newest re-reads, whose lines the keyboard scrolls", async () => {
@@ -523,7 +523,7 @@ test("says who made an added panel, and only that it was added when it names no 
     ],
   });
   const badges = (id: string) => words(one(`[data-observe-mount="${id}"] .row-badges`));
-  expect(badges("mine")).not.toContain("added");
-  expect(badges("nameless")).toMatch(/added$/);
-  expect(badges("named")).toMatch(/added · Acme$/);
+  expect(badges("mine")).not.toContain("Added");
+  expect(badges("nameless")).toMatch(/Added$/);
+  expect(badges("named")).toMatch(/Added Acme$/);
 });

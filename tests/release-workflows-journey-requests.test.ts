@@ -11,6 +11,7 @@ import { downloadArtifactFolder } from "./helpers/downloadArtifact";
 import {
   chooserInputs,
   chooserSteps,
+  firstTry,
   githubScript,
   loadYamlFile,
   read,
@@ -305,7 +306,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     };
     expect(Object.keys(replay.on)).toEqual(["workflow_dispatch"]);
     const gate = replay.jobs["replay-gate"];
-    expect(gate?.steps.flatMap((step) => (step.run ? [step.run] : []))).toEqual([
+    expect(firstTry(gate?.steps ?? []).flatMap((step) => (step.run ? [step.run] : []))).toEqual([
       "pnpm install --frozen-lockfile",
       "pnpm replay:gate",
     ]);

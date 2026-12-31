@@ -34,6 +34,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { pathsOf } from "../folderMove/due";
 import { rewriteDatabases } from "../folderMove/rewrite";
+import { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import { PlacedTasks } from "../helper/placedTasks";
 import { recordUnpushed, unpushedCommits } from "../orchestrator/checkedOutHead";
 import { crewmateCardPicturesDir } from "../paths";
@@ -361,7 +362,7 @@ describe("a task that runs on a computer that runs work", () => {
     const artifact = readFileSync("tests/fixtures/forge/phone-logs-sample.zip");
     // Protected Secrets keeps selected artifact transport after its minor name retires.
     const at = await world(() => project.forge(artifact), {
-      changes: ["placed-project-address"],
+      changes: ["placed-project-address", "app-command-tool"],
     });
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
@@ -474,7 +475,7 @@ describe("a task that runs on a computer that runs work", () => {
     const main = await git(elsewhere, ["rev-parse", "HEAD"]);
 
     const at = await world(() => project.forge(Buffer.alloc(0)), {
-      changes: ["placed-project-address"],
+      changes: ["placed-project-address", "app-command-tool"],
     });
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
@@ -538,7 +539,7 @@ describe("a task that runs on a computer that runs work", () => {
     await git(project.home, ["checkout", "--quiet", "main"]);
 
     const at = await world(() => project.forge(Buffer.alloc(0)), {
-      changes: ["placed-project-address"],
+      changes: ["placed-project-address", "app-command-tool"],
     });
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
@@ -566,7 +567,7 @@ describe("a task that runs on a computer that runs work", () => {
     await git(project.home, ["checkout", "--quiet", "main"]);
 
     const at = await world(() => project.forge(Buffer.alloc(0)), {
-      changes: ["placed-project-address"],
+      changes: ["placed-project-address", "app-command-tool"],
     });
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
@@ -599,7 +600,7 @@ describe("a task that runs on a computer that runs work", () => {
   it("refuses starting work whose kept ref the home lacks, naming the ref and whose work it is", async () => {
     const project = await gitProject();
     const at = await world(() => project.forge(Buffer.alloc(0)), {
-      changes: ["placed-project-address"],
+      changes: ["placed-project-address", "app-command-tool"],
     });
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
@@ -1224,9 +1225,9 @@ describe("a task that runs on a computer that runs work", () => {
     expect(existsSync(project.home)).toBe(false);
   });
 
-  // INF-45: read_workflow's description promises a short read and a run
-  // watch for runId alone, and the release crewmate on the Mac mini was
-  // refused it ("Rejected inf:work:read-workflow: malformed request").
+  // INF-45: the release crewmate on the Mac mini was refused a short read
+  // ("Rejected inf:work:read-workflow: malformed request"). A release run on
+  // main is no branch of the task's own, so the read asks for its watch.
   it("reads a run there by its number alone, watches it here, and wakes the crewmate there when it ends (INF-45)", async () => {
     const project = await gitProject();
     // Infinitary's first alpha release run and two of its jobs, as GitHub
@@ -1277,7 +1278,7 @@ describe("a task that runs on a computer that runs work", () => {
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
     model([
-      { tools: [{ name: "read_workflow", args: { runId } }] },
+      { tools: [{ name: "read_workflow", args: { runId, watch: true } }] },
       { text: "Waiting for the release run." },
       { text: "The release passed." },
     ]);
@@ -1288,7 +1289,7 @@ describe("a task that runs on a computer that runs work", () => {
 
     const read = said(api.requests.at(-1));
     expect(read).toContain("state: in_progress");
-    expect(read).toContain("116807634269 verify / linux-checks — in_progress");
+    expect(read).toContain("116807634269,verify / linux-checks,in_progress");
     expect(read).toContain("The app watches this run for up to 3 hours");
     expect(home.tasks.get("t-run")?.delivery?.runWatches).toEqual([
       expect.objectContaining({ runId, name: "release", failureSeen: false }),
@@ -1301,6 +1302,111 @@ describe("a task that runs on a computer that runs work", () => {
     expect(said(api.requests.at(-1))).toContain("release (run 38849548350, attempt 1) passed.");
     await expect.poll(() => home.tasks.get("t-run")?.activity).toBe("idle");
     expect(home.tasks.get("t-run")?.delivery?.runWatches).toEqual([]);
+  });
+
+  // INF-17847: a run on a branch the task pushed through that computer's git
+  // endpoint is its own, though the home's endpoint never saw that branch;
+  // a run on another branch is left unwatched for the same plain read.
+  it("watches a run there on a branch the task created through that computer, and no other run it reads", async () => {
+    const project = await gitProject();
+    const branches: Record<number, string> = {
+      52100: "tmp/check-footer",
+      52101: "inf/other-task-7a1c",
+    };
+    const workflows = {
+      run: async (id: number) => ({
+        id,
+        name: "checks",
+        headSha: project.main,
+        branch: branches[id] ?? null,
+        attempt: 1,
+        status: "in_progress",
+        conclusion: null,
+        url: `https://github.com/o/r/actions/runs/${id}`,
+      }),
+      jobs: async () => ({
+        jobs: [{ id: 9, name: "unit", status: "in_progress", conclusion: null, failedAt: null }],
+        total: 1,
+        complete: true,
+      }),
+      jobLog: async () => {
+        throw new Error("No job log was asked for.");
+      },
+      download: async () => {
+        throw new Error("No artifact was asked for.");
+      },
+    };
+    const there = await GitEndpoint.open({
+      keysDir: join(scratchDir("infinitary-there-endpoint-"), "keys"),
+      createdFile: join(scratchDir("infinitary-there-endpoint-"), "created.json"),
+      hosts: () => [],
+      signInFor: async () => undefined,
+      ownedBranches: () => [],
+      log: () => {},
+    });
+    try {
+      const at = await world(() => Object.assign(project.forge(Buffer.alloc(0)), { workflows }), {
+        computerGitCreated: there,
+      });
+      const home = at.home();
+      const { repo } = await adoptHere(home.repos, project.home);
+      there.carryCreated("t-made", { "github.com/o/r": ["tmp/check-footer"] });
+      model([
+        { tools: [{ name: "read_workflow", args: { runId: 52100 } }] },
+        { tools: [{ name: "read_workflow", args: { runId: 52101 } }] },
+        { text: "Waiting for my checks." },
+      ]);
+      const requests = api.requests.length;
+      await at.start("t-made", "Check the footer.", repo.id);
+      await expect.poll(() => api.requests.length - requests).toBe(3);
+      await expect.poll(() => home.tasks.get("t-made")?.activity).toBe("idle");
+      expect(said(api.requests.at(-2))).toContain("The app watches this run");
+      expect(said(api.requests.at(-1))).toContain("Not watched");
+      expect(home.tasks.get("t-made")?.delivery?.runWatches?.map((w) => w.runId)).toEqual([52100]);
+    } finally {
+      there.close();
+    }
+  });
+
+  // read-workflow-watch.md: a crewmate on a computer without the change is still
+  // told a short read watches its run, so the home watches another's run as before.
+  it("watches another's run that a crewmate reads on a computer without the ask for a watch", async () => {
+    const project = await gitProject();
+    const workflows = {
+      run: async (id: number) => ({
+        id,
+        name: "checks",
+        headSha: project.main,
+        branch: "inf/other-task-7a1c",
+        attempt: 1,
+        status: "in_progress",
+        conclusion: null,
+        url: `https://github.com/o/r/actions/runs/${id}`,
+      }),
+      jobs: async () => ({ jobs: [], total: 0, complete: true }),
+      jobLog: async () => {
+        throw new Error("No job log was asked for.");
+      },
+      download: async () => {
+        throw new Error("No artifact was asked for.");
+      },
+    };
+    const older = CONTRACT_CHANGES.names.filter((name) => name !== "read-workflow-watch");
+    const at = await world(() => Object.assign(project.forge(Buffer.alloc(0)), { workflows }), {
+      changes: older,
+    });
+    const home = at.home();
+    const { repo } = await adoptHere(home.repos, project.home);
+    model([
+      { tools: [{ name: "read_workflow", args: { runId: 52102 } }] },
+      { text: "Waiting for the run." },
+    ]);
+    const requests = api.requests.length;
+    await at.start("t-older", "Wait for the other run.", repo.id);
+    await expect.poll(() => api.requests.length - requests).toBe(2);
+    await expect.poll(() => home.tasks.get("t-older")?.activity).toBe("idle");
+    expect(said(api.requests.at(-1))).toContain("The app watches this run");
+    expect(home.tasks.get("t-older")?.delivery?.runWatches?.map((w) => w.runId)).toEqual([52102]);
   });
 
   it("keeps a closed task's working copy there while that computer is out of reach, and brings its work home once it is back", async () => {

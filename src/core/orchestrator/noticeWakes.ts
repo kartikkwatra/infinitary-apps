@@ -8,7 +8,7 @@
  * kind's words, are in `wakes.ts`.
  */
 
-import { BATCH_CHECK } from "@shared/batches";
+import { BATCH_CHECK, type BatchHold } from "@shared/batches";
 import {
   type AlreadyAllowed,
   allowanceTakenBackWords,
@@ -18,6 +18,7 @@ import {
 } from "@shared/captainAllowances";
 import { HERE } from "@shared/deviceNames";
 import type { DiskGrowth, DiskPause } from "@shared/diskResources";
+import { formatDurationShort } from "@shared/durationWords";
 import {
   directionOverrideEndedWords,
   directionOverrideWords,
@@ -28,11 +29,12 @@ import {
 import { type LeftoversReport, leftoversKept, leftoversParts } from "@shared/leftoverPrograms";
 import type { PanelFailingRead } from "@shared/personal/manifest";
 import type { PlanCritiqueFinding } from "@shared/planCritique";
-import { formatDurationShort } from "@shared/quotaSignals";
 import type { FseventsdReading } from "@shared/resources";
 import type { AdvisedQuestion } from "@shared/reviewAdvice";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import { appTool, seatTool } from "../axi/appToolWords";
+import { notStartedCause } from "../batches/words";
+import type { StayingCopy } from "../computers/copyClose";
 import type { CorrectionInput, CorrectionReview } from "../decisions/correctionTypes";
 import type { ForgeReadiness } from "../forge";
 import type { FreezeLine } from "../freeze/freezeRecorder";
@@ -47,6 +49,7 @@ import {
   lineMoveCard,
   lineMoveOffers,
 } from "../placed/lineWait";
+import type { LargestTasks } from "../placed/lowDiskTasks";
 import type {
   PressureLeftover,
   PressureMachine,
@@ -140,7 +143,7 @@ export type NoticeFacts =
       computerId: string | null;
       label: string;
       warningId: string;
-      volumes: Omit<DiskWarningVolume, "diagnosing">[];
+      volumes: (Omit<DiskWarningVolume, "diagnosing"> & { largestTasks?: LargestTasks })[];
     }
   | {
       kind: "disk-writer-confirmed";
@@ -306,6 +309,8 @@ export type NoticeFacts =
       head: string;
       /** The failed checks' names. */
       checks: string[];
+      /** The workflows and checks that did not run on its newly named branch (`BatchHold.notStarted`). */
+      notStarted?: NonNullable<BatchHold["notStarted"]>;
       /**
        * The changes the batch carries, in its order, each with its earlier
        * send-backs from batches, oldest first (INF-5097 piece 1).
@@ -407,6 +412,24 @@ export type NoticeFacts =
     }
   | {
       /**
+       * A closed task's working copy is still there after its close
+       * answered (`tellCopyStays`): its work could not be saved, so nothing
+       * was deleted, its work is saved and the copy could not be removed, or
+       * something is, or may be, mounted in it.
+       */
+      kind: "closed-copy-stays";
+      task: WakeKeyedTask;
+      why: StayingCopy["why"];
+      reason: string;
+      /** With `mounts`, whether that computer's mounts were read. */
+      mounts?: StayingCopy["mounts"];
+      /** The computer that runs work holding it, as Devices names it; absent for the home's own. */
+      computer?: string;
+      /** The copy's folder, on the home. */
+      folder?: string;
+    }
+  | {
+      /**
        * The task left a computer that runs work while still open, as a move
        * off it does, and the close of its conversation there ran its stops,
        * ended programs or left a kept job running (docs/leftover-programs.md,
@@ -494,7 +517,7 @@ export type NoticeFacts =
       /**
        * The advice on a reviewer's Review finding card, told to that reviewer
        * once (docs/delivery-rigor.md "Advising on review findings"): the
-       * advisor's typed answers, the model it ran on, the words the captain
+       * adviser's typed answers, the model it ran on, the words the captain
        * sent with the press, and whether it read an earlier version than the
        * card shows.
        */
@@ -904,8 +927,9 @@ function renderBatchHeld(facts: Extract<WakeFacts, { kind: "batch-held" }>): str
   const earlier = history.length
     ? ` Earlier send-backs from batches: ${history.join(". ")}. Put them in the repair's brief, with the checks that never ran there.`
     : "";
+  const unstarted = facts.notStarted ? ` ${notStartedCause(facts.notStarted)}` : "";
   // i18n-exempt: a wake served to the first mate, never shown to a person
-  return `${BATCH_HELD_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head} failed ${facts.checks.length ? facts.checks.join(", ") : "its checks"}. It carries, in order: ${members}.${earlier} Changes approved meanwhile wait in line behind it. ${facts.repair ? `${facts.repair} is recorded as this batch's repair and is still open: steer it with this pull request and version, and start no other task.` : `Start one task in that project now, with no card first and repairs_batch true in its shape, whose brief names the batch-repair skill, that pull request and that version: it accounts for every failed test against every change in the batch, then sends back the change or changes at fault, each with its reason, or fixes forward with a change it declares the batch's fix, or does both in one declaration, or runs the failed checks again when it judges a flake, which still gets an owner. While the merge decision use is on and a standing direction heard from the captain lets a held batch's fix merge on its own, spawn it with autonomy_ask true, passing direction with that direction's id and direction_item with its item; when none does, pass leave_merging_to_project true. If a task is already repairing this batch, start nothing.`} Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.`;
+  return `${BATCH_HELD_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head} failed ${facts.checks.length ? facts.checks.join(", ") : "its checks"}.${unstarted} It carries, in order: ${members}.${earlier} Changes approved meanwhile wait in line behind it. ${facts.repair ? `${facts.repair} is recorded as this batch's repair and is still open: steer it with this pull request and version, and start no other task.` : `Start one task in that project now, with no card first and repairs_batch true in its shape, whose brief names the batch-repair skill, that pull request and that version: it accounts for every failed test against every change in the batch, then sends back the change or changes at fault, each with its reason, or fixes forward with a change it declares the batch's fix, or does both in one declaration, or runs the failed checks again when it judges a flake, which still gets an owner. While the merge decision use is on and a standing direction heard from the captain lets a held batch's fix merge on its own, spawn it with autonomy_ask true, passing direction with that direction's id and direction_item with its item; when none does, pass leave_merging_to_project true. If a task is already repairing this batch, start nothing.`} Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.`;
 }
 
 export const BATCH_STALLED_OPENING =
@@ -929,7 +953,7 @@ export const BATCH_NO_CHECKS_OPENING =
 
 function renderBatchNoChecks(facts: Extract<WakeFacts, { kind: "batch-no-checks" }>): string {
   // i18n-exempt: a wake served to the first mate, never shown to a person
-  return `${BATCH_NO_CHECKS_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head}, carrying ${facts.members.join(", ")}, has waited ${formatDurationShort(facts.waitedMs)} since the app pushed it, and nothing counts its empty reading as no checks, so it never merges as it stands. A change's absentChecks declaration covers only its own pushed branch: the batch pull request runs the project's pull request checks. Offer the captain on one card the way that fits what you can find out: 1. if the project's pull requests run no checks, the captain turns off Require pull request checks for it (${seatTool("app_change")}'s project-settings requireChecks false, on their words), and the batch merges at the app's next look; 2. if a change's crewmate holds evidence that the project's pull requests run none, steer it to declare that with check_change absentChecks project true; 3. if the project's pull request checks exist and the host never started them, as in a host outage, stop the batch with ${seatTool("app_change")}'s project-batch-control stop once the host runs again, which closes this pull request and puts its changes back in line, then start-now. You hear this once for this version.`;
+  return `${BATCH_NO_CHECKS_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head}, carrying ${facts.members.join(", ")}, has waited ${formatDurationShort(facts.waitedMs)} since the app pushed it, and nothing counts its empty reading as no checks, so it never merges as it stands. A change's absentChecks declaration covers only its own pushed branch: the batch pull request runs the project's pull request checks. Offer the captain on one card the way that fits what you can find out: 1. if the project's pull requests run no checks, the captain turns off Require pull request checks for it (${seatTool("app_change")}'s project-settings requireChecks false, on their words), and the batch merges at the app's next look; 2. if a change's crewmate holds evidence that the project's pull requests run none, steer it to declare that with ${appTool("check_change")} absentChecks project true; 3. if the project's pull request checks exist and the host never started them, as in a host outage, stop the batch with ${seatTool("app_change")}'s project-batch-control stop once the host runs again, which closes this pull request and puts its changes back in line, then start-now. You hear this once for this version.`;
 }
 
 export const BATCH_START_FAILED_OPENING = "[fm-op] your start-now started no batch in project";
@@ -1107,6 +1131,9 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
       `For an open task's writer, use ${seatTool("steer_crewmate")} at once. Name the task-relative file or measured folder, size, program and growth where known. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Folder growth is a lead, not proof of a particular writer. Do not delete or stop anything yourself.`,
       // i18n-exempt: Operational instructions served only to the first mate.
       "Show at most one card for this warning ID, and only if the writer belongs to no task, the data is wanted, or no crewmate can act. For an unowned writer or a low disk with no identified writer, offer Computer cleanup's read-only disk look on this computer when the runbook is enabled; start it only on yes.",
+      ...(facts.volumes.some(({ largestTasks }) => largestTasks?.tasks.length)
+        ? [largestTasksWords("largestTasks")]
+        : []),
       readerSavedAnswer(facts.warningId, JSON.stringify(facts)),
     ].join("\n"),
   "disk-writer-confirmed": (facts) =>
@@ -1141,6 +1168,7 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "batch-start-failed": (facts) => renderBatchStartFailed(facts),
   "batch-unmerged": (facts) => renderBatchUnmerged(facts),
   "away-copy-kept": (facts) => awayCopyKeptWords(facts),
+  "closed-copy-stays": (facts) => closedCopyStaysWords(facts),
   "computer-move-ended": (facts) => moveEndedWords(facts),
   "left-computer-leftovers": (facts) => leftComputerWords(facts),
   "work-handed-over": ({ running }) =>
@@ -1274,6 +1302,43 @@ function awayCopyKeptWords(facts: Extract<NoticeFacts, { kind: "away-copy-kept" 
 }
 
 /**
+ * What the first mate is told of a closed task's working copy that stays.
+ * Discarding a closed task's copy again removes it with whatever it holds, so
+ * a copy whose work is not saved goes only on the captain's yes.
+ */
+function closedCopyStaysWords(facts: Extract<NoticeFacts, { kind: "closed-copy-stays" }>): string {
+  const { task, computer, folder } = facts;
+  const where = computer ? ` on ${computer}` : folder ? `, at ${folder}` : "";
+  // i18n-exempt: operational guidance served only to the first mate's model
+  const again = computer ? `the next time ${computer} is back` : "at its next start";
+  const stays = `[fm-op] ${task.key} "${task.title}" is closed, and its working copy stays${where}`;
+  if (facts.why === "mounts") {
+    const held =
+      facts.mounts === "unknown"
+        ? // i18n-exempt: operational guidance served only to the first mate's model
+          "the app could not read what is mounted there, so a disk or another folder may be mounted in it"
+        : // i18n-exempt: operational guidance served only to the first mate's model
+          "a disk or another folder is mounted in it";
+    // i18n-exempt: operational guidance served only to the first mate's model
+    return `${stays}: ${held}, and deleting the copy could delete the files there. Nothing in the copy was deleted, and ${seatTool("settle_task")} discard on ${task.key} is refused for the same reason. The app never unmounts anything; it tries again ${again}, and the copy goes once nothing is mounted in it.`;
+  }
+  const words =
+    facts.why === "unsaved"
+      ? // i18n-exempt: operational guidance served only to the first mate's model
+        `its work could not be saved first, so nothing was deleted, and the app tries again ${again}. ${seatTool("settle_task")} discard on ${task.key} removes the copy with that work in it, so ask the captain on one card before you do that`
+      : // i18n-exempt: operational guidance served only to the first mate's model
+        `nothing it held is lost, but the copy itself could not be removed. The app tries again ${again}; ${seatTool("settle_task")} discard on ${task.key} tries sooner`;
+  // i18n-exempt: operational guidance served only to the first mate's model
+  return `${stays}: ${words}. The reason given: ${facts.reason}`;
+}
+
+/** Asking the crewmates that hold a low disk's space comes before any card (docs/heavy-runs.md, "The tasks that hold the most"). */
+function largestTasksWords(field: string): string {
+  // i18n-exempt: instructions served to the first mate
+  return `${field} names the open tasks whose own files hold the most of that disk, largest first, with bytes no file outside the folder shares; under basis allocated a cloned file still counts, under logical it is file length alone, and unmeasuredTasks counts tasks not fully measured in time. Before you offer a disk look, use ${seatTool("steer_crewmate")} for each: name the folders and sizes, and ask its crewmate to delete only its own files that it can make again, such as build output, downloads, test leftovers and throwaway copies, to keep its work, what its cards show and anything a running program uses, and to say what it freed. Delete nothing yourself. Offer the look only if the disk still reads low after they answered.`;
+}
+
+/**
  * One computer's line with a choice (`LineWait`): the tasks that can move and
  * are not kept, or a run its low disk holds. A wake saved before one wake per
  * line is read the same way, its run, running and kept lists left out.
@@ -1318,6 +1383,7 @@ function renderLineWait(facts: LineWaitFacts): string {
       ? [
           // i18n-exempt: instructions served to the first mate
           "disk.freeBytes is the free space on the disk holding that task's work, under the 10 GiB floor below which the line starts one heavy run at a time on that disk; the run starts once the run going there ends or that disk reads more. Say so beside its wait. While Computer cleanup is enabled, this wait alone is reason for one card offering its read-only disk look on this computer, unless an offer or look for disk space there is already open.",
+          ...(disk.largestTasks?.tasks.length ? [largestTasksWords("disk.largestTasks")] : []),
         ]
       : []),
     ...(room

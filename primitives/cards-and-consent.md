@@ -17,7 +17,18 @@ Any first mate or crewmate may write on a card it did not author, as itself and 
 
 Use a card for a decision the work waits on, a finished outcome, a plan or preview to approve, a host-held effect such as a merge, or a captain-only step after merging (required actions).
 Never raise a progress, CI-wait or status card: those are feed lines.
-The host raises four cards about work: the run card that lists the questions of the crew's own work an automation rule's runs led to, one per rule (`docs/automation.md`, "A run's card"), the idle ladder's stall card, after two ignored wakes (captain, 2026-09-26; `docs/report-sort.md`), the next-move check's card about a part of begun work that still waits for a start after the first mate was told (`docs/report-sort.md`, "The next-move check"), and the first mate's closing note on started work it closed without the captain's click (INF-547; `docs/card-authoring.md`).
+The host raises four cards about work:
+the run card that lists the crew's questions about what an automation rule's runs found,
+one per rule (`docs/automation.md`,
+"A run's card"),
+the idle ladder's stall card,
+after two ignored wakes (captain,
+2026-09-26;
+`docs/report-sort.md`),
+the next-move check's card about a part of begun work that still waits for a start after the first mate was told (`docs/report-sort.md`,
+"The next-move check"),
+and the first mate's closing note on started work it closed without the captain's click (INF-547;
+`docs/card-authoring.md`).
 Every other host moment (a refused settle, a dead gate, a quiet crewmate) is a feed line plus one wake, not a card.
 Do not build a feature-specific button kind, card kind, stamp or runner: a new feature declares actions and, where the host must act, one of the existing effects.
 Do not build a second path for granting consent (a confirm dialog in a panel, a frame-side button that settles, an agent tool that merges): consent is a click on a card's host chrome.
@@ -31,9 +42,22 @@ A question that needs a structured answer uses the questions in the body ([decis
 ## Owner and entry points
 
 - [`CardService`](../src/core/orchestrator/cardService.ts) is the one writer of the card stack and its threads, with [`CardStore`](../src/core/storage/cardStore.ts) beneath it (`card_revisions`, `card_messages`, `card_contributions`, `card_observations`).
-  It composes its owners: [`cardEmit.ts`](../src/core/orchestrator/cardEmit.ts) (an emitted card's add or revision), [`cardThreads.ts`](../src/core/orchestrator/cardThreads.ts) (threads, contributions and who owes an answer), [`cardEvidence.ts`](../src/core/orchestrator/cardEvidence.ts) (lifecycles, offers and `card_observations`), [`hostCards.ts`](../src/core/orchestrator/hostCards.ts) (the cards the host builds itself) and [`settleCardFacts.ts`](../src/core/orchestrator/settleCardFacts.ts) (a settle card's facts from the record).
+  It composes its owners:
+  [`cardEmit.ts`](../src/core/orchestrator/cardEmit.ts) (an emitted card's add or revision),
+  [`cardStageView.ts`](../src/core/orchestrator/cardStageView.ts) (the open cards as the stage shows them),
+  [`cardBroadcast.ts`](../src/core/orchestrator/cardBroadcast.ts) (the push to the window),
+  [`cardThreadLines.ts`](../src/core/orchestrator/cardThreadLines.ts) (the one write of a thread line),
+  [`cardThreads.ts`](../src/core/orchestrator/cardThreads.ts) (threads,
+  contributions and who owes an answer),
+  [`cardEvidence.ts`](../src/core/orchestrator/cardEvidence.ts) (lifecycles,
+  offers and `card_observations`),
+  [`hostCards.ts`](../src/core/orchestrator/hostCards.ts) (the cards the host builds itself) and [`settleCardFacts.ts`](../src/core/orchestrator/settleCardFacts.ts) (a settle card's facts from the record).
   A thread line keeps who wrote it when that is not the card's answerer, the captain message it answers, whether it was written after the card closed, and the response it carries (`card_messages.contributor_json`, `answers_message`, `clarification`, `response_id`); `card_contributions` keeps each write on someone else's card with its operation id, writer, task, reason, time and typed result.
-- The wire shape, actions and effects: `cardSchema`, `cardActionSchema`, `cardPresentation` and `isPreviewBody` in [`src/shared/cards.ts`](../src/shared/cards.ts).
+- The wire shape,
+  actions and effects:
+  `cardSchema`,
+  `cardActionSchema` and `cardPresentation` in [`src/shared/cards.ts`](../src/shared/cards.ts),
+  and `isPreviewBody` in [`src/shared/cardBodyShape.ts`](../src/shared/cardBodyShape.ts).
 - Agent entry: `emit_card` ([`src/core/pi/cardTool.ts`](../src/core/pi/cardTool.ts)), the crewmate's `reply(card_id, text)`, and `close_card` for an author's own card.
 - A write on someone else's card: `tasks card` reads it first (`CardService.cardRead`); `emit_card` with `expected_revision` revises it and without it writes its `reply` alone (`CardService.contribute`); a crewmate's `reply` writes a line (`CardService.replyAs`); `answers_message` names the captain message a line ends, and `operation_id` returns the first result when sent again.
 - A required action's words: the first mate's `update_task revise_required_action` and the crewmate's `revise_required_action`, through `CardService.reviseRequiredAction` to `TaskService.delivery.reviseRequiredAction` (`docs/required-actions.md`, "Correcting the words").
@@ -99,7 +123,13 @@ A question that needs a structured answer uses the questions in the body ([decis
   Prerequisite draft publication still uses its own exact-action card.
   A version's gaps share one host-drawn checklist whose ticked rows the click accepts, on a card with no script or field of its own.
   An accepted gap lasts until its check fails or leaves the list.
-- A crewmate's consent ask marks its yes with `emit_card.allows` (`docs/delivery-rigor.md`, "What the captain already allowed"): only the captain's own click on that ordinary action keeps the yes, and the yes is served as already allowed to the task, its reviewer, a stronger-model retry and a takeover of its work until the captain's words take it back through the first mate.
+- A crewmate's consent ask marks its yes with `emit_card.allows` (`docs/delivery-rigor.md`,
+  "What the captain already allowed"):
+  only the captain's own click on that ordinary action keeps the yes,
+  and the yes is served as already allowed to the task,
+  its reviewer,
+  a stronger-model retry and a takeover of its work until the captain's words take it back through the first mate.
+  An independent review's card takes no such mark, except for its own stopped call: a live check's yes is asked on the builder's check card (`reviewYesRefusal`).
   On a card that asks a question with options,
   `allows.when` names the answers that mean yes:
   any one of them keeps the yes,
@@ -134,7 +164,49 @@ unless a yes runs it with no reviewer (`IntegrationBinding.insteadOfAsking`;
 `docs/integrations.md`,
 "The rules").
 A task's typed yeses carry to the same work: a takeover or retry along `sameWorkLineage` reads them, a follow-up does not.
-Its rules are checked over every case in [`cover.bounded.test.ts`](../src/core/yeses/cover.bounded.test.ts), [`mode.bounded.test.ts`](../src/core/yeses/mode.bounded.test.ts), [`oneCard.bounded.test.ts`](../src/core/forge/providers/github/oneCard.bounded.test.ts), [`sentOnce.bounded.test.ts`](../src/core/yeses/sentOnce.bounded.test.ts) and [`lastingYes.bounded.test.ts`](../src/core/yeses/lastingYes.bounded.test.ts).
+Its rules are checked over every case in [`cover.bounded.test.ts`](../src/core/yeses/cover.bounded.test.ts),
+[`mode.bounded.test.ts`](../src/core/yeses/mode.bounded.test.ts),
+[`oneCard.bounded.test.ts`](../src/core/forge/providers/github/oneCard.bounded.test.ts),
+[`sentOnce.bounded.test.ts`](../src/core/yeses/sentOnce.bounded.test.ts),
+[`lastingYes.bounded.test.ts`](../src/core/yeses/lastingYes.bounded.test.ts),
+[`answerKindWrites.bounded.test.ts`](../src/core/yeses/answerKindWrites.bounded.test.ts) and,
+for the reviews and critiques the app starts,
+[`hostReviewWrites.bounded.test.ts`](../src/core/orchestrator/hostReviewWrites.bounded.test.ts).
+
+## One Allow button with a menu
+
+Two or more yeses to the same ask that differ only in how far they reach draw as one Allow button with a menu,
+the shape a review button's model menu and a plan approval's settings menu have (`MenuSplit`;
+`docs/task-graph.md`,
+"Settings picked at approval").
+Each yes stays its own card action,
+with its own id,
+effect and checks;
+the host names its kind and its words in one typed field,
+`CardAction.yes` ([`src/shared/allowMenu.ts`](../src/shared/allowMenu.ts)),
+and an agent's card that sets it is refused.
+`allowMenu` is the one reading of those actions: the button's words, the line above the footer and the press all come from it, so they name the same yes.
+
+- **Rows** run from the narrowest yes to the widest, each with one line on what it covers and when it ends; a separator comes before those that last until the person ends them.
+- **The start** is the card's default action; a card gives the start by where it puts its default, never in the window.
+- **A pick starts nothing.**
+  It changes the button's words and the one line above the footer,
+  belongs to that card alone,
+  and is part of its unsent draft,
+  so every window shows it ([`docs/card-authoring.md`](../docs/card-authoring.md),
+  "Unsent picks follow you").
+  Delete on the chevron goes back to the start, and so does a revision that no longer offers the pick.
+- **The press** sends the picked action's own id with the offer it was drawn from; `CardActions` refuses one from an older drawing as `action-changed`, whatever the card offers now.
+- **A yes left out** by a setting, a policy or the computer the card is read on stays as a dim row with why (`without`); any other yes the card cannot offer has no row.
+- **One yes** draws as a plain button, with the same line above it only where a dim row stands beside it.
+- **Older windows and the phone apps** read the same actions as separate buttons, with the body's own lines on their reach; a window that draws the menu hides those lines (`ALLOW_LINES_HIDDEN`).
+
+A merge, an action gate's question, a crewmate's own consent card, a site sign-in and a place's own question keep their buttons: their choices differ in what happens, not in how long one yes lasts.
+[`allowMenu.bounded.test.ts`](../src/core/orchestrator/allowMenu.bounded.test.ts) runs every set of the three kinds Only this time, For this task and Always, with no dim row,
+each start,
+pick and revision, through the real press:
+it gives the yes the button names,
+and never one the current card does not offer.
 
 ## Compositions
 

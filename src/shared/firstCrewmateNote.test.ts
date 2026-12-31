@@ -1,6 +1,6 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
-import { isPreviewBody } from "./cards";
+import { isPreviewBody } from "./cardBodyShape";
 import { FIRST_CREWMATE_BODY } from "./firstCrewmateNote";
 
 type Element = ReturnType<typeof DomUtils.getElementsByTagName>[number];

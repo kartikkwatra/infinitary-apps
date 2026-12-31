@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-older-versions-join-check",
+      "reason": "Repo rule: an Android upload first joins a computer on emulators of Android 10 through 15. It changes only how the project checks the app; nothing a person sees changes."
+    }
+  ]
+}

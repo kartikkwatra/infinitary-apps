@@ -1,6 +1,6 @@
 # Words from outside in what a move set aside
 
-A computer that runs work replaces the words from outside in what a move or a join set aside in its app's data folder,
+An earlier first mate can ask a computer that runs work to replace the words from outside in what a move or a join set aside in its app's data folder,
 beside its work folder:
 the task folders,
 a first mate's own record,
@@ -12,7 +12,9 @@ on the home's `inf:computer:set-aside-words` order (`setAsideWordsOnWork`,
 "Words from outside").
 The order carries the same kinds, moments, notes and older calls as `inf:session:delete-outside` and names no task, since the home's record does not say what went aside there.
 The answer names the tasks whose set-aside copies changed, and `firstmate` for a first mate's, so a delete counts a conversation once; a panel's saved entry or kept file that went names none.
-It touches nothing and answers none where a first mate lives in that data folder, whose own app cleans them, while one is arriving there, and where its work folder is not the app's own `work`.
+Updated first mates do not send this order.
+The work computer still honors it from an earlier first mate on the same protocol major.
+It touches nothing and answers none where a first mate lives in that data folder, while one is arriving there, or where its work folder is not the app's own `work`.
 It removes the Antigravity program's own folder from each of them,
 conversations and sign-in,
 and the first mate's old one,

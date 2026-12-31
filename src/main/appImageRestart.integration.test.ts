@@ -1,5 +1,5 @@
 import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
@@ -103,7 +103,8 @@ function delay(ms: number): Promise<void> {
 
 async function waitFor(path: string): Promise<void> {
   const deadline = Date.now() + 3000;
-  while (!existsSync(path)) {
+  // The shell makes the file before it writes the line.
+  while (!statSync(path, { throwIfNoEntry: false })?.size) {
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${path}`);
     await delay(20);
   }

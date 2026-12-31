@@ -4,7 +4,16 @@ import { SECRETS_WORDS } from "@shared/secrets";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { keyedService } from "../../../tests/helpers/keyedServices";
 import { decisionPlace } from "../decisions/decisionPlaceTestKit";
-import { home, OTHER, PLACES, placeCases, SECRET, stopPlaces, VALUE } from "./givePlacesTestKit";
+import {
+  home,
+  OTHER,
+  openAiVoicePlace,
+  PLACES,
+  placeCases,
+  SECRET,
+  stopPlaces,
+  VALUE,
+} from "./givePlacesTestKit";
 
 // Intent: INF-17634, from the captain's words "the app should NEVER rely on
 // the user to do manual steps like this ... the user should only need to grant
@@ -17,6 +26,12 @@ vi.setConfig({ testTimeout: 15_000 });
 afterEach(stopPlaces);
 
 describe.each(Object.entries(PLACES))("giving a kept secret to %s", placeCases);
+
+// Intent: Live voice also keeps an OpenAI key of its own, set up "as Google's
+// Gemini key dialog does", so a kept secret reaches that field in the same way.
+describe("giving a kept secret to live-voice as its OpenAI key", () => {
+  placeCases("live-voice", openAiVoicePlace);
+});
 
 /** A card's words as they are read. */
 const read = (body = "") => body.replaceAll("&#39;", "'").replaceAll("&amp;", "&");

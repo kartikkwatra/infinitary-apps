@@ -5,9 +5,12 @@ import {
   isAuthFailureMessage,
 } from "./authFailure";
 import { CLAUDE_ACCESS_REFUSED_LINE, type ClaudeAccessSource } from "./claudeAccess";
+import { type ReplyRefused, replyRefusedOf, replyRuleSaid } from "./customReplyRules";
+import { addressRefusalHost, refusedSignedOut } from "./gitRefusals";
 import { type HoldKind, holdNamedIn } from "./holds";
 import { formatTime } from "./i18n/format";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
+import { blockSaidIn } from "./projectBlocks.ts";
 
 /**
  * What a failure means for the person, in the vocabulary's words (roadmap
@@ -106,7 +109,10 @@ type Rule = {
 };
 
 /** A rule whose line is always a catalog message. */
-type WordedRule = Rule & { line: SaidPart };
+type WordedRule = Omit<Rule, "line"> & { line: SaidPart | ((error: string) => SaidPart) };
+
+/** A rule whose catalog message is the same whatever the failure's text names. */
+type FixedRule = Omit<Rule, "line"> & { line: SaidPart };
 
 /**
  * A typed failure: its cut-off class and, for a lost sign-in on Claude
@@ -127,10 +133,24 @@ export type TypedFailure = {
    */
   contextOverflow?: true;
   /**
+   * Beside `contextOverflow`: the limit came again in the one fresh
+   * conversation the first one opened, so the crewmate stopped, and only
+   * what wakes it next opens a new conversation (`TaskRuntime.contextSpent`).
+   */
+  conversationSpent?: true;
+  /**
+   * Beside `contextOverflow`: the model's window cannot hold the crewmate's
+   * instructions, tools and output limit (`turn_failed`'s `windowTooSmall`),
+   * so no new conversation is opened and only a larger-window model helps.
+   */
+  windowTooSmall?: true;
+  /**
    * The system had no room to start the crewmate's client for now
    * (`ClientStartShortage`): no model read its words, and the app tries again.
    */
   startShortage?: true;
+  /** The app itself refused a custom connection's reply, by the rule it names (`turn_failed`'s `replyRefused`). */
+  replyRefused?: ReplyRefused;
 };
 
 const PROVIDER_REFUSED_LINE = "the provider refused the crewmate's request";
@@ -145,6 +165,13 @@ const ALLOWANCE_LINE = "your plan's allowance ran out - it comes back when it re
  * Keyed on the exact texts those programs print, never on loose words.
  */
 const GIT_RULES: readonly WordedRule[] = [
+  // Before every rule that would say the project is missing or refused: the
+  // organization that stops the sign-in, named (docs/forge.md, "An
+  // organization that blocks the app").
+  {
+    test: (error) => blockSaidIn(error) !== undefined,
+    line: (error) => blockSaidIn(error) ?? saidPart("settleProblemProjectNotFound"),
+  },
   // The app's own sign-in where projects live (git integration PR 1.2):
   // the forge seam's words for no sign-in, and a host's REST answers as the
   // REST forges phrase them (`GitHub answered <status> to <request>`).
@@ -176,6 +203,13 @@ const GIT_RULES: readonly WordedRule[] = [
       answered("50[234]").test(error),
     line: HOST_UNREACHED_LINE,
   },
+  // Before git's own line, which follows these words and reads as a refused sign-in.
+  {
+    test: (error) => addressRefusalHost(error) !== undefined,
+    line: (error) =>
+      saidPart("settleProblemAddressRefused", { host: addressRefusalHost(error) ?? "" }),
+  },
+  { test: refusedSignedOut, line: saidPart("settleProblemNotSignedIn") },
   {
     test: (error) =>
       /could not read (?:Username|Password) for '|Authentication failed for '|Permission denied \(publickey\)|gh auth login|HTTP 401: Bad credentials/.test(
@@ -284,13 +318,13 @@ const namesHold =
   };
 
 /** A refusal the boundary already words from the catalog, read back as its message. */
-const wordedBy = (line: SaidPart): WordedRule => ({
+const wordedBy = (line: SaidPart): FixedRule => ({
   test: (error) => error.startsWith(englishOf(line)),
   line,
 });
 
 /** The specific reasons come first; a refusal none of them opens is named by the hold its sentence ends with. */
-const MERGE_HOLD_RULES: readonly WordedRule[] = [
+const MERGE_HOLD_RULES: readonly FixedRule[] = [
   {
     test: opensWith(MERGE_HOLD_REFUSAL.captainWait("")),
     line: saidPart("settleHoldCrewmateWaiting"),
@@ -495,8 +529,6 @@ const CUT_OFF_LINES: Record<CutOffClass, string> = {
   refused: PLAIN_PROBLEM_FALLBACK,
 };
 
-const WORD_RULES = RULES.filter((rule) => !rule.readsClass);
-
 /** The plain line for a raw error, or the fallback; a typed failure by its class. */
 export function plainProblem(error: string | undefined, typed?: TypedFailure): string {
   const line = plainProblemSaid(error, typed);
@@ -512,6 +544,8 @@ export function plainProblemSaid(
   typed?: TypedFailure,
 ): string | SaidPart {
   if (typed?.bypassWithheld) return saidPart("feedClaudeBypassWithheld");
+  const rule = typed?.replyRefused && replyRuleSaid(typed.replyRefused);
+  if (rule) return rule;
   if (typed?.cutOff?.class === "signed_out" && typed.access)
     return CLAUDE_ACCESS_REFUSED_LINE[typed.access];
   // A model held for usage credits is not the plan running out (docs/quota.md, "A hold on one model").
@@ -520,8 +554,9 @@ export function plainProblemSaid(
   if (typed?.cutOff) return CUT_OFF_LINES[typed.cutOff.class];
   const raw = error?.trim() ?? "";
   if (!raw) return PLAIN_PROBLEM_FALLBACK;
-  const rules = typed ? WORD_RULES : RULES;
-  const line = rules.find((rule) => rule.test(raw))?.line ?? PLAIN_PROBLEM_FALLBACK;
+  const line =
+    RULES.find((rule) => !(typed && rule.readsClass) && rule.test(raw))?.line ??
+    PLAIN_PROBLEM_FALLBACK;
   return typeof line === "function" ? line(raw) : line;
 }
 
@@ -533,7 +568,7 @@ export function plainProblemSaid(
 export function settleProblemSaid(error: string): SaidPart {
   const raw = error.trim();
   const line = SETTLE_RULES.find((rule) => rule.test(raw))?.line;
-  if (line) return line;
+  if (line) return typeof line === "function" ? line(raw) : line;
   return isConnectionFailure(raw) ? HOST_UNREACHED_LINE : saidPart("settleProblemUnknown");
 }
 
@@ -574,7 +609,10 @@ const MODEL_REFUSAL =
  * reads as the provider refusing the crewmate's request, which the app retries
  * on its own (INF-3714), and so does a model's typed refusal of the
  * conversation; and the model's context limit says the crewmate goes on in
- * a new conversation, since its full one is never prompted again. Only a
+ * a new conversation, since its full one is never prompted again, or, when
+ * the limit came again in that new one, that it stopped and what it is sent
+ * next starts another (`conversationSpent`), or, for a window that cannot
+ * hold any conversation, that it needs a larger one (`windowTooSmall`). Only a
  * crewmate's turn reads it: the first mate's own failure, which keeps its
  * full conversation after a second overflow, and a forge's answer keep
  * `plainProblem`'s words.
@@ -591,7 +629,12 @@ export function crewProblemSaid(
 ): string | SaidPart {
   // Many providers word the limit in ways no rule below names (Pi's
   // `isContextOverflow` reads dozens), and a 400 beside them would read as a refusal.
-  if (typed?.contextOverflow) return CREW_CONVERSATION_FULL_LINE;
+  if (typed?.contextOverflow)
+    return typed.windowTooSmall
+      ? saidPart("feedProblemCrewWindowTooSmall")
+      : typed.conversationSpent
+        ? saidPart("feedProblemCrewConversationStopped")
+        : CREW_CONVERSATION_FULL_LINE;
   if (typed?.startShortage) return saidPart("feedProblemClientStartShortage");
   if (typed?.refused && !typed.cutOff && !typed.bypassWithheld) return PROVIDER_REFUSED_LINE;
   const line = plainProblemSaid(error, typed);
@@ -726,8 +769,10 @@ export function modelRefusalWords(refused: { category?: string }): string {
  * bypass nor auto mode, which stops every turn alike until someone changes
  * it and so is stuck at once
  * (docs/claude-client.md, "A policy that turns bypass off"); a model's typed
- * refusal; or a request the provider refused, by its 4xx or its words that
- * the model is not available to the account.
+ * refusal; the app's own refusal of a custom connection's reply, by its rule,
+ * so replies that break one rule in different ways count together; or a
+ * request the provider refused, by its 4xx or its words that the model is not
+ * available to the account.
  */
 export function turnRefusalWords(
   error: string,
@@ -735,10 +780,12 @@ export function turnRefusalWords(
     refused?: { category?: string } | undefined;
     bypassWithheld?: true | undefined;
     serverReason?: string | undefined;
+    replyRefused?: ReplyRefused | undefined;
   },
 ): string | undefined {
   if (typed.bypassWithheld) return "permission_mode:bypass_withheld";
   if (typed.refused) return modelRefusalWords(typed.refused);
+  if (typed.replyRefused) return `custom_reply:${typed.replyRefused.rule}`;
   return isProviderRefusal(error) ? refusalWords(error, typed.serverReason) : undefined;
 }
 
@@ -751,9 +798,14 @@ export function typedFailureOf(
 ): TypedFailure | undefined {
   if (data?.failureSignals !== "typed") return undefined;
   const typed = typedClassOf(data);
+  const replyRefused = replyRefusedOf(data.replyRefused);
   return {
     ...typed,
+    ...(replyRefused ? { replyRefused } : {}),
     ...(data.contextOverflow === true ? { contextOverflow: true as const } : {}),
+    ...(data.windowTooSmall === true ? { windowTooSmall: true as const } : {}),
+    // The full conversation's resume token, which `TaskTurns.conversationFull` compares.
+    ...(typeof data.conversationSpent === "string" ? { conversationSpent: true as const } : {}),
     ...(data.startShortage === true ? { startShortage: true as const } : {}),
   };
 }

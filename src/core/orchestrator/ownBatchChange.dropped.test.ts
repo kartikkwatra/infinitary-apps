@@ -56,7 +56,7 @@ function crewHome(where: Parameters<typeof home>[0] = {}) {
     leftovers: async () => {
       deleting?.asked.happened();
       await deleting?.answered.comes;
-      return [];
+      return { removed: [], gone: [] };
     },
   });
   // The working copy has the pushed version checked out; changePublication's tests own
@@ -164,6 +164,7 @@ describe("open_change for a change no approval put in its project's batches", ()
     expect(opened).toBe(BATCH_OPEN_WORDS.confirmed(BRANCH));
     expect(at.batches.record(REPO)).toEqual(before);
     expect(await crew.walk()).toEqual({
+      branch: BRANCH,
       did: [],
       ready: { revision: 1, title: STORY.title, head: HEAD },
     });
@@ -228,6 +229,7 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     const walked = crew.walk();
     await crew.twoMinutesLater(walked);
     expect(await walked).toEqual({
+      branch: BRANCH,
       did: [],
       stop: {
         step: "publish",
@@ -241,6 +243,7 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     ]);
 
     expect(await crew.walk()).toEqual({
+      branch: BRANCH,
       did: [MERGE_CARD_WORDS.batchConfirmed(BRANCH)],
       ready: { revision: 2, title: STORY.title, head: HEAD },
     });

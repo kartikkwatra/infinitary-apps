@@ -285,7 +285,7 @@ describe("refusal-counts", () => {
 });
 
 // Intent: INF-16067 - since crewmates call the app's tools as shell commands
-// (docs/axi-commands.md, "The switch"), a refused command, one answering code
+// (docs/axi-commands.md, "Served as commands"), a refused command, one answering code
 // REFUSED (exit 1) or VALIDATION_ERROR (exit 2), counts as a refusal of the tool
 // its verb calls, in both formats, paired with the next call of the same verb.
 // The command answers below are a real crewmate session's, copied from Claude's

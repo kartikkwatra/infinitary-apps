@@ -16,7 +16,7 @@ import { drawWebCrewmate, drawWebLinks, drawWebPulses, drawWebSpokes } from "./c
 import type { OrbitFrame } from "./orbit";
 import { CREW_FIT } from "./sceneFrame";
 
-// The two crew canvases (./CrewOrbit.tsx): their size and their backing
+// The two crew canvases (./CrewOrbit.tsx): the stage around them, their backing
 // pixels, the colors the stage's tokens give them, and one orbit frame
 // painted across both, so a crewmate on the far leg passes behind the
 // Firstmate and one on the near leg in front.
@@ -41,11 +41,11 @@ export function layerOf(canvas: HTMLCanvasElement | null, box: CanvasBox): Layer
 }
 
 /**
- * The crew canvases' size: the window - under the rails and the input - and
- * never less than the formation's square or, with several computers, than
- * the scene itself reaches, so a wing is never clipped. One computer's crew
- * get the same room: no box holds a crewmate in, so one circling or a moon
- * past the formation's square is still drawn whole.
+ * The whole stage around the Firstmate: the window - under the rails and the
+ * input - and never less than the formation's square or, with several
+ * computers, than the scene itself reaches. A crewmate's name fits its width,
+ * and a warp, a supernova or a meteor fidget takes at least its height; the
+ * canvases themselves are as large as what they draw (./canvasFit.ts).
  */
 export function sceneBox(
   need: { halfWidth: number; halfHeight: number } | undefined,

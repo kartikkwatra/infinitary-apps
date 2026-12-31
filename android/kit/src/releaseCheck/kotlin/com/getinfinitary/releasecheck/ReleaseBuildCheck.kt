@@ -36,10 +36,10 @@ object ReleaseBuildCheck {
             if (read.tasks.size != sent.size) failures += "The board read ${read.tasks.size} of its ${sent.size} rows"
             for (row in sent.filter { it["queueWait"]?.get("said") != null }) {
                 val key = row["key"].text
-                // The computer's line and the phone's say the same wait before the " · since" that each words in its own clock.
-                val wait = row["queueWait"]["line"].text!!.substringBefore(" · ")
+                // The computer's line and the phone's say the same wait before the gap and "since" that each words in its own clock.
+                val wait = row["queueWait"]["line"].text!!.substringBefore("\u2003")
                 val shown = read.tasks.single { it.key == key }.queueWait?.line
-                if (shown?.substringBefore(" · ") != wait) failures += "$key's start wait reads \"$shown\", not \"$wait\""
+                if (shown?.substringBefore("\u2003") != wait) failures += "$key's start wait reads \"$shown\", not \"$wait\""
             }
         }, { failures += "The board was refused: ${generateSequence(it) { cause -> cause.cause }.joinToString(" <- ")}" })
 

@@ -14,6 +14,7 @@ import {
   scriptedClaudeQuery,
 } from "../../../tests/helpers/scriptedClaudeQuery";
 import { type SeatTestSpec, seatSpec } from "../../../tests/helpers/seatSession";
+import { seatCommandsNote } from "../axi/seatCommands";
 import { QUIET_FEED_MS } from "../orchestrator/crewWatch";
 import {
   FIRSTMATE_MAX_MODEL_TURNS,
@@ -260,6 +261,9 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 10; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
+/** What the prompt says of commands when a seat holds none, as these seats do. */
+const COMMANDS_NOTE = seatCommandsNote([]);
+
 /** Every store a test made: its sidecar stamps land before the test's directory goes. */
 const stores: SessionRecordStore[] = [];
 
@@ -306,7 +310,7 @@ describe("the Claude seat's options (the contract test)", () => {
     expect(options.settingSources).toEqual([]);
     // The byte-stable prompt is the cached prefix; the captain's words follow the boundary.
     expect(options.systemPrompt).toEqual([
-      buildFirstmateSystemPrompt("claude"),
+      buildFirstmateSystemPrompt("claude", COMMANDS_NOTE),
       SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
       "Say hello first.",
     ]);
@@ -347,7 +351,7 @@ describe("the Claude seat's options (the contract test)", () => {
     const session = await s.factory(spec({ instructions: { text: "", sha: "empty" } }));
     await session.prompt("hello");
     expect(s.harness().options.systemPrompt).toEqual([
-      buildFirstmateSystemPrompt("claude"),
+      buildFirstmateSystemPrompt("claude", COMMANDS_NOTE),
       SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
     ]);
     session.dispose();
@@ -553,7 +557,7 @@ describe("the Claude seat's attachment", () => {
       kind: "contract",
       at: 1,
       version: FIRSTMATE_CONTRACT_VERSION,
-      prompt_sha: firstmatePromptSha("claude"),
+      prompt_sha: firstmatePromptSha("claude", COMMANDS_NOTE),
       instructions_sha: "sha-1",
       tools_sha: toolsFingerprint([crewStatus]),
     });
@@ -579,7 +583,7 @@ describe("the Claude seat's attachment", () => {
       kind: "contract",
       at: 1,
       version: FIRSTMATE_CONTRACT_VERSION,
-      prompt_sha: firstmatePromptSha("claude"),
+      prompt_sha: firstmatePromptSha("claude", COMMANDS_NOTE),
       instructions_sha: "sha-1",
       tools_sha: toolsFingerprint([{ ...crewStatus, description: "What the crew was doing." }]),
     });
@@ -607,7 +611,7 @@ describe("the Claude seat's attachment", () => {
       kind: "contract",
       at: 1,
       version: FIRSTMATE_CONTRACT_VERSION,
-      prompt_sha: firstmatePromptSha("claude"),
+      prompt_sha: firstmatePromptSha("claude", COMMANDS_NOTE),
       instructions_sha: "sha-1",
       tools_sha: toolsFingerprint([crewStatus]),
     });
@@ -645,7 +649,7 @@ describe("the Claude seat's attachment", () => {
       kind: "contract",
       at: 1,
       version: FIRSTMATE_CONTRACT_VERSION,
-      prompt_sha: firstmatePromptSha("claude"),
+      prompt_sha: firstmatePromptSha("claude", COMMANDS_NOTE),
       instructions_sha: "sha-1",
       tools_sha: toolsFingerprint([crewStatus]),
     });
@@ -681,7 +685,7 @@ describe("the Claude seat's attachment", () => {
         kind: "contract",
         at: expect.any(Number),
         version: FIRSTMATE_CONTRACT_VERSION,
-        prompt_sha: firstmatePromptSha("claude"),
+        prompt_sha: firstmatePromptSha("claude", COMMANDS_NOTE),
         instructions_sha: "sha-1",
         tools_sha: toolsFingerprint([crewStatus]),
         tool_shas: toolFingerprints([crewStatus]),
@@ -1033,7 +1037,7 @@ describe("the Claude seat's turns", () => {
     expect(s.attachments).toHaveLength(2);
     expect(s.attachments[0]?.closed()).toBe(true);
     expect(s.harness().options.systemPrompt).toEqual([
-      buildFirstmateSystemPrompt("claude"),
+      buildFirstmateSystemPrompt("claude", COMMANDS_NOTE),
       SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
       "New rule.",
     ]);

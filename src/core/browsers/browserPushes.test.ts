@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import type { BrowserPushSubscription } from "@shared/browserPush";
-import type { Card } from "@shared/cards";
 import { describe, expect, it } from "vitest";
 import { startedPushService } from "../../../tests/helpers/browserPushService";
 import type { CardNotice } from "../notifications";
@@ -23,21 +22,9 @@ const NOTICE: CardNotice = {
   title: "Choose the harbour for Friday",
   body: "The east harbour has room on Friday.",
 };
-const CARD = {
-  id: "harbour-choice",
-  author: "firstmate",
-  priority: 15,
-  title: NOTICE.title,
-  meta: "firstmate",
-  body: "<p>The east harbour has room on Friday.</p>",
-  actions: [],
-  status: "ready",
-  createdAt: NOW,
-  currentUpdateSeen: false,
-} as Card;
 
 async function sending() {
-  const world = { allowed: true, now: NOW };
+  const world = { allowed: true, now: NOW, unread: new Set([NOTICE.cardId]) };
   const service = await startedPushService(() => world.now);
   const browser = service.browser();
   let kept: BrowserPushSubscription | null = browser.subscription;
@@ -59,15 +46,15 @@ async function sending() {
     standIn: service.origin,
     onProblem: (text) => problems.push(text),
   });
-  pushes.observe([CARD]);
-  return { service, browser, keys, pushes, later, problems, world };
+  const send = (notice: CardNotice) => pushes.send(notice, () => world.unread.has(notice.cardId));
+  return { service, browser, keys, pushes, send, later, problems, world };
 }
 
 describe("a card sent to a paired browser", () => {
   it("reaches its push service sealed, signed and with nothing readable beside it", async () => {
-    const { service, browser, keys, pushes } = await sending();
+    const { service, browser, keys, pushes, send } = await sending();
     try {
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
       expect(service.posts).toHaveLength(1);
       const [post] = service.posts;
@@ -93,14 +80,14 @@ describe("a card sent to a paired browser", () => {
   });
 
   it("goes once more after the pause its service asked for, unless the card was seen meanwhile", async () => {
-    const { service, pushes, later, world } = await sending();
+    const { service, pushes, send, later, world } = await sending();
     try {
       service.answer(429, { "retry-after": "3600" });
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
       expect(later.map((each) => each.ms)).toEqual([3_600_000]);
       // Inside the pause nothing reaches the service; the card waits its turn.
-      pushes.send({ ...NOTICE, cardId: "tide-table" });
+      send({ ...NOTICE, cardId: "tide-table" });
       expect(service.posts).toHaveLength(1);
       expect(later).toHaveLength(2);
 
@@ -112,9 +99,9 @@ describe("a card sent to a paired browser", () => {
       expect(service.posts).toHaveLength(2);
 
       service.answer(503);
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
-      pushes.observe([{ ...CARD, currentUpdateSeen: true }]);
+      world.unread.delete(NOTICE.cardId);
       world.now += 900_000;
       for (const { run } of later.splice(0)) run();
       await pushes.settled();
@@ -152,7 +139,6 @@ describe("a card sent to a paired browser", () => {
       onProblem: () => {},
     });
     const tides = { ...NOTICE, cardId: "tide-table" };
-    pushes.observe([CARD, { ...CARD, id: tides.cardId }]);
     const posted = () =>
       service.posts
         .map(({ path, body }) => {
@@ -163,8 +149,8 @@ describe("a card sent to a paired browser", () => {
     const each = ["one harbour-choice", "one tide-table", "two harbour-choice", "two tide-table"];
     try {
       service.answer(429, { "retry-after": "60" });
-      pushes.send(NOTICE);
-      pushes.send(tides);
+      pushes.send(NOTICE, () => true);
+      pushes.send(tides, () => true);
       await pushes.settled();
       expect(posted()).toEqual(each);
       // Each wait ends in its turn, and the service still refuses: once more is all a card gets.
@@ -182,11 +168,11 @@ describe("a card sent to a paired browser", () => {
   });
 
   it("is posted nowhere else when the service answers with another address", async () => {
-    const { service, pushes, problems } = await sending();
+    const { service, pushes, send, problems } = await sending();
     const elsewhere = await startedPushService();
     try {
       service.answer(307, { location: `${elsewhere.origin}/push/1` });
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
       expect(service.posts).toHaveLength(1);
       expect([...elsewhere.posts, ...elsewhere.refusals]).toEqual([]);
@@ -198,21 +184,21 @@ describe("a card sent to a paired browser", () => {
   });
 
   it("ends for good once the service says the browser is gone, and stops while browsers are off", async () => {
-    const { service, pushes, world } = await sending();
+    const { service, pushes, send, world } = await sending();
     try {
       world.allowed = false;
       expect(pushes.any()).toBe(false);
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
       expect(service.posts).toEqual([]);
 
       world.allowed = true;
       service.answer(410);
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
       expect(service.posts).toHaveLength(1);
       expect(pushes.any()).toBe(false);
-      pushes.send(NOTICE);
+      send(NOTICE);
       await pushes.settled();
       expect(service.posts).toHaveLength(1);
     } finally {

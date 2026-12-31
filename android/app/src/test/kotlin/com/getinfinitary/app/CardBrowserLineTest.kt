@@ -131,7 +131,7 @@ class CardBrowserLineTest : PhoneScreenFixture() {
 
     private companion object {
         /** The fixture's record: the browser its crewmate opened, held by nobody between its turns. */
-        const val LINE = "charts.example.org · nobody is driving"
+        const val LINE = "charts.example.org\u2003nobody is driving"
         /** Past the longest wait before the phone's second dial. */
         const val BACKOFF_MS = 5_000L
     }

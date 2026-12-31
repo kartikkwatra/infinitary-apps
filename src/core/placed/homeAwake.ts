@@ -1,5 +1,5 @@
 import { AWAKE_ORDER, type AwakeLine, awakeOrders } from "@shared/awake";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import { COMPUTER_AWAKE } from "../connection/cardCompatibility";
 import { listsChange } from "../connection/contractChanges";
 import type { HostCapabilities } from "../host";

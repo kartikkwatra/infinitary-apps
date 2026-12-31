@@ -2,7 +2,7 @@ import koffi, { type KoffiFunc } from "koffi";
 
 /**
  * The Mac's own file calls Node has none for, all from its system library.
- * Each names a path and never follows a link at its end. Those the app makes
+ * Each that names a path never follows a link at its end. Those the app makes
  * for many files in a row run on koffi's worker thread (`onWorker`): a disk
  * busy reading back pages a short-memory Mac dropped holds one such call for
  * over 100 ms, and on the main thread that is a freeze.
@@ -92,6 +92,62 @@ export async function unsharedBytes(file: string): Promise<number> {
     throw new Error(`getattrlist of ${file} failed`);
   // The length (4), the returned attribute set (20), then the size.
   return Number(reply.readBigUInt64LE(24));
+}
+
+/** One entry of a folder, and for a file how many names it has and what the disk holds for it. */
+export type FolderEntry = {
+  name: string;
+  kind: "file" | "folder" | "other";
+  inode: bigint;
+  links: number;
+  bytes: number;
+  /** Whether `bytes` leaves out the blocks a clone shares; a disk without clones does not say. */
+  unshared: boolean;
+};
+
+const ENTRIES_BUFFER_BYTES = 256 * 1024;
+
+/**
+ * Every entry of the open folder `fd`, read in bulk (getattrlistbulk(2)): one call answers
+ * hundreds of files, where a call for each takes minutes on a large working copy.
+ */
+export async function folderEntries(fd: number): Promise<FolderEntry[]> {
+  const getattrlistbulk = call(
+    // i18n-exempt: a C declaration koffi binds, never shown to a person
+    "int getattrlistbulk(int dirfd, void *attrList, void *attrBuf, size_t attrBufSize, uint64_t options)",
+  );
+  const request = Buffer.alloc(24);
+  request.writeUInt16LE(5, 0);
+  request.writeUInt32LE(0x8200_0009, 4); // ATTR_CMN_RETURNED_ATTRS | FILEID | OBJTYPE | NAME
+  request.writeUInt32LE(0x5, 16); // ATTR_FILE_LINKCOUNT | ATTR_FILE_ALLOCSIZE
+  request.writeUInt32LE(0x8, 20); // ATTR_CMNEXT_PRIVATESIZE, under FSOPT_ATTR_CMN_EXTENDED
+  const reply = Buffer.alloc(ENTRIES_BUFFER_BYTES);
+  const entries: FolderEntry[] = [];
+  for (;;) {
+    // FSOPT_ATTR_CMN_EXTENDED | FSOPT_PACK_INVAL_ATTRS: every record holds every field, in one layout.
+    const count = await onWorker(getattrlistbulk, fd, request, reply, reply.length, 0x20 | 0x8);
+    if (count < 0) throw new Error("getattrlistbulk failed");
+    if (count === 0) return entries;
+    let at = 0;
+    for (let index = 0; index < count; index++) {
+      // The length (4), the returned set's five groups (20), then the fields asked for, packed.
+      const forkReturned = reply.readUInt32LE(at + 20);
+      const name = at + 24 + reply.readInt32LE(at + 24);
+      const nameLength = reply.readUInt32LE(at + 28);
+      const type = reply.readUInt32LE(at + 32);
+      const unshared = (forkReturned & 0x8) !== 0;
+      entries.push({
+        // The length counts the name's closing NUL.
+        name: reply.toString("utf8", name, name + nameLength - 1),
+        kind: type === 1 ? "file" : type === 2 ? "folder" : "other",
+        inode: reply.readBigUInt64LE(at + 36),
+        links: reply.readUInt32LE(at + 44),
+        bytes: Number(reply.readBigInt64LE(at + (unshared ? 56 : 48))),
+        unshared,
+      });
+      at += reply.readUInt32LE(at);
+    }
+  }
 }
 
 const XATTR_NOFOLLOW = 0x0001;

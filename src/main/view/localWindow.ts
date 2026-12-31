@@ -129,8 +129,10 @@ export class LocalWindow {
       retryMs: DOOR_RETRY_MS,
       // Both ends share one process, so a long stall holds both: ping slowly.
       pingMs: 30_000,
-      onPush: (channel, payload, replayed) =>
-        options.broadcast(channel as PushChannel, payload, replayed),
+      onPush: (channel, payload, replayed) => {
+        if (channel === "inf:call:now") this.calls.heardNow(payload);
+        options.broadcast(channel as PushChannel, payload, replayed);
+      },
       onSaveUnconfirmed: () => options.broadcast("inf:save:unconfirmed", {}, false),
       onLive: (channel, payload) => {
         if (channel === "inf:browser:frame") this.browsers.show(payload);

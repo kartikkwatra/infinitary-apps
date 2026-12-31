@@ -5,10 +5,10 @@ import { conditionalGets, KEPT_ANSWER_MAX_BYTES } from "./conditionalGets";
 import { GitHubForge } from "./githubForge";
 
 /**
- * INF-2149: the fleet spent the sign-in's 5,000-call hourly allowance on
+ * INF-2149: the fleet reached the sign-in's hourly rate limit of 5,000 calls on
  * the host's own timed reads, most of which found nothing changed. GitHub
  * answers a read sent with the last answer's ETag in `If-None-Match` with a
- * 304 that it does not count against the allowance. These tests run the
+ * 304 that it does not count against the rate limit. These tests run the
  * real GitHub client through `conditionalGets` against a stand-in of
  * GitHub's REST API that tags its answers, honours `If-None-Match`, and
  * counts a call only when it answers in full, as GitHub does.
@@ -154,7 +154,7 @@ function forgeOver(fetcher: typeof fetch, token = "gho_captain") {
 }
 
 describe("conditional GitHub reads (INF-2149)", () => {
-  it("reads unchanged checks again for none of the hourly allowance, with the same result", async () => {
+  it("reads unchanged checks again without counting against the hourly rate limit, with the same result", async () => {
     const github = standInGitHub(answersFor("in_progress"));
     const reads = conditionalGets(github.fetcher as typeof fetch);
     const first = await forgeOver(reads).checks(CHANGE);
@@ -182,7 +182,7 @@ describe("conditional GitHub reads (INF-2149)", () => {
     expect(finished.items.find((check) => check.name === "unit-tests")?.state).toBe("success");
   });
 
-  it("answers the gateway's read with the kept body and the 304's fresh allowance", async () => {
+  it("answers the gateway's read with the kept body and the 304's current rate limit headers", async () => {
     const github = standInGitHub(answersFor("in_progress"));
     const reads = conditionalGets(github.fetcher as typeof fetch);
     const forge = forgeOver(reads);
@@ -248,7 +248,7 @@ describe("conditional GitHub reads (INF-2149)", () => {
     ]);
   });
 
-  it("names a spent allowance with GitHub's reset time", async () => {
+  it("reports a rate limit refusal with GitHub's reset time", async () => {
     const github = standInGitHub(answersFor("in_progress"));
     github.state.spent = true;
     const caught = await forgeOver(conditionalGets(github.fetcher as typeof fetch))

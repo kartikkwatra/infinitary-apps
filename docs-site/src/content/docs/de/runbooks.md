@@ -67,6 +67,7 @@ Sieben sind anfangs aus, bis du sie einschaltest: **Gebündelte Pull Requests**,
   Siehe [Ein Schritt, der auf Arbeit wartet](/de/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Herzschlag**: Wenn begonnene Arbeit 2 Stunden lang nicht wirklich vorankommt, oder nach langer Ruhe, sieht dein erster Offizier nach, was sie aufhält, bringt sie voran oder fragt dich einmal.
   Er sieht jedes Mal wieder nach, wenn sich diese Wartezeit verdoppelt, und spricht Arbeit, die du aufgeschoben hast, nie an, solange sich daran nichts geändert hat.
+  Wenn etwas außerhalb der Kontrolle deiner Crew, etwa ein Dienst, der jede Anfrage ablehnt, laufende Arbeit länger als einen Tag blockiert, sagt er dir einmal, was sie blockiert, seit wann, und welche Auswege es gibt und was sie kosten.
   Er bringt eine Automatisierung mit, die du in Einstellungen → **Automatisierung** pausieren kannst; schaltest du den Leitfaden aus, verschwindet sie.
 - **Selbstverbesserung**: Rückblicke darauf, wie deine Arbeit lief, die Änderungen an deinem Setup vorschlagen, jeder auf einer Karte, auf der du für jeden Befund wählst, was passiert.
   Er bringt einen wöchentlichen Crew-Rückblick am Montagmorgen mit und eine Planungskarte, auf der dein erster Offizier jedem deiner Code-Projekte einen Entwicklungs-Rückblick, einen Architektur-Rückblick und eine Backlog-Pflege anbietet, jeden an seinem eigenen Wochentag.
@@ -84,10 +85,11 @@ Sieben sind anfangs aus, bis du sie einschaltest: **Gebündelte Pull Requests**,
   Es enthält Fakten über die App und dein System, nie deine Namen, Pfade oder Projekte.
 - **Teilen**: Drück **Teilen** bei einem Panel oder Leitfaden, den du gemacht hast, oder bitte deinen ersten Offizier darum, und ein Crewmitglied bereitet ihn vor, damit alle ihn hinzufügen können.
   Eine Karte zeigt jede Datei und den Eintrag so, wie sie öffentlich werden, und nichts wird gesendet, bevor du **Öffentlich teilen** drückst.
+  Ein Panel wird nur mit zwei Bildern davon geteilt, dunkel und hell, die Infinitary aus erfundenen Daten zeichnet; kann es sie nicht zeichnen, sagt die Karte, warum, und nichts wird geteilt.
 - **Erweiterte Architektur**: zeichnet die Teile eines Projekts und ihre Verbindungen und zeigt, was eine Änderung auf dieser Karte verschiebt.
   Sie ist ein Experiment.
 - **Formale Verifikation**: Wenn eine Änderung eine Regel schafft oder ändert, die in jedem Fall gelten muss, etwa wer was darf oder in welcher Reihenfolge Dinge geschehen dürfen, prüft ein Crewmitglied diese Regel am echten Code deines Projekts, mit der stärksten Methode, die passt: einem Beweis, einer Prüfung jeder Reihenfolge von Ereignissen oder jedes Falls bis zu einer Grenze, sonst über viele erzeugte Fälle, und seine Merge-Karte nennt die Regel, wie sie geprüft wurde und was ungeprüft blieb.
-  Die Karte zeigt sie in einem Block mit der englischen Überschrift Formal verification, der jede Regel als Zeile auflistet, angeführt davon, wie sie geprüft wurde, auf Englisch etwa Property test · 2,000 cases tried, und Proof nur bei einem echten Beweis schreibt; ein Druck auf die Zeile zeigt, was die Prüfung fand, jeder nicht geprüfte Punkt hat eine eigene Zeile Not checked, und die Fußzeile der Karte zählt die geprüften Regeln.
+  Die Karte zeigt sie in einem Block mit der englischen Überschrift Formal verification, der jede Regel als Zeile auflistet, angeführt davon, wie sie geprüft wurde, auf Englisch etwa Property test 2,000 cases tried, und Proof nur bei einem echten Beweis schreibt; ein Druck auf die Zeile zeigt, was die Prüfung fand, jeder nicht geprüfte Punkt hat eine eigene Zeile Not checked, und die Fußzeile der Karte zählt die geprüften Regeln.
   Eine Änderung ohne solche Regel kostet nur eine Zeile in ihrem Bericht.
   Sie ist ein Experiment.
 

@@ -35,7 +35,14 @@ Do not use buckets to choose a computer: Automatic placement compares computers'
 - An operation skips the classifier and requests medium through R12 after named models, premium, escalation and program intelligence.
 - `tierFor` maps the shape to a rule and a requested tier; an `unclear` kind routes high.
 - Requested versus served: the rule names the requested slot, and the ladder may serve a weaker one; both land on the routing row (`bucket`, `served`), and a downgrade says so in the feed (`downgradeLine`).
-- Ladder: slotted offerings, then the starter map virtually, then every listed model at medium, then the whole signed-in pool; a shortlist is a preference, never a way to brick routing.
+- Ladder:
+  slotted offerings,
+  then the starter map virtually,
+  then every listed model at medium,
+  then the whole signed-in pool;
+  once the person has changed a level themselves,
+  the steps after the slotted offerings are gone and work waits for a placed model ([`../docs/routing.md`](../docs/routing.md),
+  "The fallback").
 - Pins: a captain-named model routes first when it can serve; otherwise every start, on Automatic or one computer, waits for a computer that serves it and the first mate hears that once, while a review's spawn, which has no queue to wait in, is refused with the same ask; saved Settings pins come next and bypass the slots, since naming a model is its own placement.
 - Reasoning: a fresh crewmate inherits the served slot's level (premium and high Extra high, medium and low Medium), clamped to what the runtime offers; a Settings choice per offering and level, or a per-task `override_reasoning`, overrides it ([`../docs/model-lists.md`](../docs/model-lists.md), "Reasoning in each level").
 - Escalation to a stronger model is the ladder's one automatic rung: `spawn_crewmate` carries `escalate_from`, `resolveEscalation` in `workShape.ts` refuses an unknown task, one that never ran, a lineage past `maxEscalations` (2) or nothing above premium, and the fresh crewmate is briefed anew, never resumed.

@@ -21,6 +21,7 @@ import { runAntigravityMultiAccount, runComingSoonProviders } from "@shared/prov
 import { someRemoteAllowed } from "@shared/remoteAccess";
 import {
   DISK_ORDER,
+  DISK_TASKS_ORDER,
   FSEVENTSD_AUTO_OFF_ORDER,
   FSEVENTSD_RESTART_ORDER,
   RESOURCE_ORDER,
@@ -61,6 +62,7 @@ import {
   WORK_SOURCE_ORDER,
   WORK_UPDATE_ORDER,
 } from "@shared/workUpdate";
+import { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { offeredAddresses } from "../connection/addresses";
 import { contractChange, listsChange } from "../connection/contractChanges";
@@ -70,13 +72,15 @@ import { dialHome } from "../devices/dial";
 import { ownFirewallLook } from "../devices/firewall";
 import { HomeLink, type HomeLinkState } from "../devices/homeLink";
 import { JoinedHome } from "../devices/joinedHome";
-import { runtimeFact } from "../environments/runtimeFacts";
+import { runtimeFactAmong } from "../environments/runtimeFacts";
 import { FileReach, protectedPlaces } from "../files/fileReach";
 import { type GitRouteHandle, openGitRoute } from "../forge/gitEndpoint/openGitRoute";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "../homeMove/arriving";
 import { JOIN_SAVE_MS, joinNotedBeside } from "../homeMove/joinHere";
+import { takeKeptFilesLeftHere } from "../homeMove/leavingKeptFiles";
 import { takeSignInsLeftHere } from "../homeMove/leavingSignIns";
 import { setAsideWordsOnWork } from "../homeMove/outsideWordsSetAside";
+import { clearArrivingSignIns } from "../homeMove/ownSignIns";
 import {
   answerDial,
   pinnedReach,
@@ -130,13 +134,14 @@ import {
   tailscaleReport,
 } from "../tailscale/privateNetwork";
 import { keptRoots, runKeptJobHere } from "../tasks/keptRunning";
+import { FIRST_MATE_LEFT_DIR } from "../tasks/leftBehind";
 import { leftBehindHere } from "../tasks/leftoverPrograms";
 import { runInTerminal } from "../terminalStep/opener";
-import { deleteTree } from "../workspace/workspaceService";
+import { deleteTree } from "../workspace/deleteTree";
 import { readAutomaticStartup, retireStrays, separateMac } from "./background";
 import { type CleanUpResult, LEFT_CLAUDE_ACCOUNTS, signOutLeftClaude } from "./cleanUp";
 import type { Conversations } from "./conversations";
-import { computerGitSource, holdsForgeSignIn } from "./forges";
+import { computerGitSource, computerKnownHosts, holdsForgeSignIn } from "./forges";
 import { HandOverEnd } from "./handOverEnd";
 import { homePlace, workKindsOf } from "./homePlace";
 import { homeDialAddress } from "./join";
@@ -144,6 +149,7 @@ import { FolderBusyError, folderHolder, lockFolder } from "./lock";
 import { handedOverMoves, workHomeMoves } from "./movedHomeWork";
 import { giveWayBackToPackage } from "./packageCopy";
 import { PlacedTasks } from "./placedTasks";
+import { ProjectAccounts } from "./projectAccounts";
 import { homeDialOptions } from "./route";
 import {
   HELPER_LET_GO_MS,
@@ -158,6 +164,7 @@ import { startSteps } from "./startSteps";
 import { settleWindowsCopies } from "./update";
 import { endTrial, forgetWentBack, readWentBack } from "./updateTrial";
 import { helperWords, homeLabel } from "./words";
+import { startedAfterUpdate, stoppedForUpdate } from "./workForUpdate";
 import { startWorkLocalYes } from "./workLocalYes";
 
 export {
@@ -228,6 +235,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // here stopped in order, which the conversations tell the home with a turn
   // that run left running (docs/inbox.md, "A turn the app stops under twice").
   const runNote = beginRunNote(dataDir, { log });
+  void startedAfterUpdate(dataDir).catch((error: unknown) => {
+    // i18n-exempt: a line of the work log, never shown
+    log(`could not clear the note of an update's stop: ${String(error)}`);
+  });
   step("silence-guard");
   const guard = options.silenceGuard
     ? startServerGuard({
@@ -248,6 +259,12 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // i18n-exempt: a line of the work log, never shown
     log(`the sign-ins a first mate left here stay where they are: ${String(error)}`);
   }
+  // The kept working files it left, in the background (docs/task-retention.md, "Kept files on a computer a first mate leaves").
+  void takeKeptFilesLeftHere({ workDir: dataDir, homeKey: joined.grant.homeKey, log }).catch(
+    (error: unknown) =>
+      // i18n-exempt: a line of the work log, never shown
+      log(`the kept files a first mate left here stay where they are: ${String(error)}`),
+  );
   step("left-copies");
   // With the folder held, an agent or copy a move left behind goes.
   if (options.background)
@@ -414,6 +431,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // "What a close leaves"), which the home lists and a cleanup look acts on.
   const leftBehind = leftBehindHere({
     tasksDir: placedTasks.tasksDir,
+    // And what a first mate here could not stop before it moved away or stepped down.
+    firstMateLeftDir: join(dataDir, FIRST_MATE_LEFT_DIR),
     closed: (task) => placedTasks.has(task) && placedTasks.state(task).closed,
     runs: () => loadLine.snapshot().runs,
   });
@@ -474,10 +493,19 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         resetHosts: gitSource.gitHosts,
       })
     : undefined;
-  gitRoute?.catch((error: unknown) =>
-    // i18n-exempt: a line of the work log, never shown
-    log(`the git endpoint did not open: ${String(error)}`),
-  );
+  const projectAccounts = new ProjectAccounts(() => computerKnownHosts(dataDir));
+  gitRoute
+    ?.then((route) =>
+      // Until the conversations load and attach their own reads, no task has a branch here.
+      route.attach({
+        ownedBranches: () => [],
+        accountFor: (_owner, host, repository) => projectAccounts.at(host, repository),
+      }),
+    )
+    .catch((error: unknown) =>
+      // i18n-exempt: a line of the work log, never shown
+      log(`the git endpoint did not open: ${String(error)}`),
+    );
   // This computer's own files, as the home reads them for a crewmate on
   // another computer (docs/files.md), with only declared working data
   // readable inside the work folder and its enclosing app data folder.
@@ -503,6 +531,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // process up while the home is out of reach.
   const alive = setInterval(() => {}, 1 << 30);
   let stopped = false;
+  // A stop can take HELPER_LET_GO_MS, so what the home asks of a container app here ends as it
+  // begins. A removal's clean-up asks later in the same stop, among questions of its own.
+  const asks = new Questions();
+  const askRuntime = runtimeFactAmong(asks);
   const privateNetwork =
     options.privateNetwork ??
     standInPrivateNetwork(readStandIns(packaged, process.env)) ??
@@ -665,6 +697,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     ...(moveFirewall ? { firewall: moveFirewall } : {}),
     log,
   });
+  void clearArrivingSignIns(dataDir, log);
   // The first mate itself, when its home moves here (docs/devices.md,
   // "Moving the first mate"): its record lands in the app's own data folder,
   // beside this work folder.
@@ -777,6 +810,9 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
             : {}),
           accounts: async () => (await signingIn()).accounts,
           ...(gitRoute ? { gitRoute } : {}),
+          projectAccounts,
+          projectBlock: async (origin, account) =>
+            (await signingIn()).forges.projectBlock(origin, account ? { account } : {}),
           signedIn: () => signIns?.then((held) => held.accounts),
           ...(options.mediaProbe ? { mediaProbe: options.mediaProbe } : {}),
           ...(options.source ? { source: options.source } : {}),
@@ -795,8 +831,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         conversationsHeld = held;
         if (awake) held.host.onWorking((working) => awake.setWorking(working));
         taskKeyOf = (task) => held.host.taskKeyOf(task);
-        if (stopped) held.host.stopping();
-        else if (link.state().contact === "in-reach") held.host.reached();
+        if (stopped) {
+          held.host.stopping();
+          void held.containerAsks?.end();
+        } else if (link.state().contact === "in-reach") held.host.reached();
         return held;
       });
     return conversations;
@@ -816,6 +854,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   const end = (how: HelperEnded, managed = false): Promise<void> => {
     if (ending) return ending;
     stopped = true;
+    const asksEnded = asks.end();
     // A stop asked for: what it cuts is a stop's cut, even past the let-go limit.
     runNote.end();
     guard?.stop();
@@ -824,6 +863,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // still waiting on the home is refused. The conversations hear the stop
     // first, so they read those refusals as the stop's, not the home's.
     conversationsHeld?.host.stopping();
+    void conversationsHeld?.containerAsks?.end();
     link.close(remoteSignal.aborted);
     policyReport?.stop();
     stopFollowingPolicy?.();
@@ -853,11 +893,13 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       Promise.all([
         leftSignedOut,
         lineWritten,
+        asksEnded,
         ...updates.pending(),
         conversations
           ?.then(async (held) => {
-            // A join beside it takes this work over once it stops, as a hand-over does.
-            if (joinNotedBeside(dataDir))
+            // A join beside it takes this work over once it stops, as a hand-over does;
+            // this Mac's own update starts it again from the app it replaces.
+            if (joinNotedBeside(dataDir) || (await stoppedForUpdate(dataDir)))
               await held.host.saveForHandOver(JOIN_SAVE_MS).catch((error: unknown) => {
                 // i18n-exempt: a line of the work log, never shown
                 log(`could not stop the conversations here safely: ${String(error)}`);
@@ -1083,8 +1125,16 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         return updates.progress();
       }
       if (channel === PLACEMENT_FACTS_ORDER) {
-        return answerPlacementFacts(args, dataDir, () =>
-          signingIn().then((held) => held.host.list()),
+        return answerPlacementFacts(
+          args,
+          dataDir,
+          () => signingIn().then((held) => held.host.list()),
+          {
+            nameAccount: (origin, account) => projectAccounts.name(origin, account),
+            projectBlock: async (origin, account) =>
+              (await signingIn()).forges.projectBlock(origin, account ? { account } : {}),
+            runtimeFact: askRuntime,
+          },
         );
       }
       if (channel === LOAD_ORDER) return answerLoad(args);
@@ -1095,8 +1145,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       }
       // Settings' marks on a project's Runs in (docs/worker-environments.md, "In the app").
       if (channel === CONTAINER_APPS_ORDER) {
-        containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
-        return containerAppsHere((runtime) => runtimeFact(runtime));
+        const [guests] = containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
+        return containerAppsHere(askRuntime, Boolean(guests));
       }
       if (channel === LEFT_BEHIND_ORDER) {
         leftBehindOrders[LEFT_BEHIND_ORDER].request.parse(args);
@@ -1117,6 +1167,10 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       if (channel === DISK_ORDER) {
         const [receipt] = resourceOrders[DISK_ORDER].request.parse(args);
         return resources.readDisk(receipt);
+      }
+      if (channel === DISK_TASKS_ORDER) {
+        const [request] = resourceOrders[DISK_TASKS_ORDER].request.parse(args);
+        return resources.readTaskSpace(request);
       }
       if (channel === FSEVENTSD_RESTART_ORDER) {
         const [expected, turnOn] = resourceOrders[FSEVENTSD_RESTART_ORDER].request.parse(args);

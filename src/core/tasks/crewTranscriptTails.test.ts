@@ -1,12 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  type CrewTranscript,
-  type CrewTranscriptRead,
-  transcriptAfter,
-  transcriptHeld,
-  transcriptTail,
-} from "@shared/crewTranscript";
+import type { CrewTranscript, CrewTranscriptRead } from "@shared/crewTranscript";
+import { transcriptAfter, transcriptHeld, transcriptTail } from "@shared/transcriptTail";
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";

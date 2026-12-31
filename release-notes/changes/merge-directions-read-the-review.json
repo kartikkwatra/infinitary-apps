@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "merge-directions-read-the-review",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Directions can ask for a review before a merge",
+      "body": "When one of your standing directions asks for an independent review before a merge, the app now tells the decision model plainly whether one passed for the version on offer, or that it had findings. A change without a passed review waits for your click when the model reads that your direction covers it.",
+      "noPicture": "No screen looks different; the merge card's usual line names the direction that leaves the merge to you.",
+      "noDocsSite": "The projects page already says that a direction which leaves a merge to you makes it wait for your click.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

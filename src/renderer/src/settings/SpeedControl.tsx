@@ -2,8 +2,7 @@ import { type CrewSpeed, SPEED_NAMES } from "@shared/crewSpeed";
 import * as m from "@shared/i18n/messages.generated";
 import { offeringKey, type SlotModelView } from "@shared/modelSlots";
 import { catalogEntry, type SpeedOffer, speedOfferFor } from "@shared/providers";
-import { useEffect, useRef, useState } from "react";
-import { focusWithRing } from "../design/focus";
+import { useState } from "react";
 
 /** Each provider's cost line, by the catalog message its speed offer names. */
 const COST_LINES: Record<SpeedOffer["costMessage"], () => string> = {
@@ -19,16 +18,8 @@ export function SpeedControl({
   model: SlotModelView;
   onSave?: (key: string, speed: CrewSpeed) => Promise<boolean>;
 }) {
-  const [saving, setSaving] = useState(false);
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState(false);
-  const select = useRef<HTMLSelectElement>(null);
-  const restore = useRef(false);
-  useEffect(() => {
-    if (!saving && restore.current) {
-      restore.current = false;
-      if (select.current) focusWithRing(select.current);
-    }
-  }, [saving]);
   const offer = speedOfferFor(model.provider);
   if (!offer) return null;
   const provider = catalogEntry(model.provider)?.name ?? model.providerLabel;
@@ -36,27 +27,19 @@ export function SpeedControl({
   const offered = model.speeds;
   const speeds: CrewSpeed[] = ["standard", ...offer.speeds];
   const save = async (speed: CrewSpeed) => {
-    if (saving) return;
-    restore.current = document.activeElement === select.current;
-    setSaving(true);
     setError(false);
-    try {
-      setError(!(await onSave?.(offeringKey(model), speed)));
-    } catch {
-      setError(true);
-    } finally {
-      setSaving(false);
-    }
+    setSaves((count) => count + 1);
+    const made = await onSave?.(offeringKey(model), speed);
+    setSaves((count) => count - 1);
+    setError(!made);
   };
   return (
     <div className="fm-models-speed">
       <label>
         <span>{m.settingsSpeedCrewSpeed()}</span>
         <select
-          ref={select}
           aria-label={m.settingsSpeedLabel({ model: model.label })}
-          aria-busy={saving}
-          disabled={saving}
+          aria-busy={saves > 0}
           value={chosen}
           onChange={(event) => void save(event.currentTarget.value as CrewSpeed)}
         >

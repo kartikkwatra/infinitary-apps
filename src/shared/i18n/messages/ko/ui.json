@@ -6,7 +6,9 @@
   "uiCallEnd": "통화 끝내기",
   "uiCallMute": "음소거",
   "uiCallMuted": "음소거됨",
-  "uiCallMutedKey": "음소거됨 · 오른쪽 {key} 키로 마이크 켜기",
+  "uiCallMutedKey": "음소거됨, 오른쪽 {key} 키로 마이크 켜기",
+  "uiCallOtherDevice": "{device}에서 통화 중이에요",
+  "uiCallOtherDeviceUnnamed": "다른 기기에서 통화 중이에요",
   "uiCallSpoken": "통화 중에 한 말",
   "uiCallStart": "일등항해사에게 전화하기",
   "uiCallUnmute": "음소거 해제",
@@ -39,7 +41,7 @@
   "uiCardNextQuestion": "다음 질문",
   "uiCardPreviousQuestion": "이전 질문",
   "uiCardPutEveryCardAside": "모든 카드 치워 두기",
-  "uiCardPutEveryCardAsideRest": "모든 카드 치워 두기 · 각 카드는 작업에서 기다리다가 바뀌면 다시 나와요",
+  "uiCardPutEveryCardAsideRest": "모든 카드 치워 두기\u2003각 카드는 작업에서 기다리다가 바뀌면 다시 나와요",
   "uiCardRestore": "카드 복원",
   "uiCardStackMarkShownRead": "이 카드를 읽음으로 표시",
   "uiCardStackNew": {
@@ -63,6 +65,35 @@
   "uiCardStackShowNew": "다음 새 카드 보기",
   "uiCardTaskRecord": "작업 기록",
   "uiCardViews": "보기",
+  "uiChecksCancelledHeading": "끝나기 전에 취소된 검사",
+  "uiChecksCountCancelled": "{count}개 취소됨",
+  "uiChecksCountFailed": "실패 {count}",
+  "uiChecksCountNotPassed": "{count}개 통과하지 못함",
+  "uiChecksCountPassed": "통과 {count}",
+  "uiChecksCountRunning": "실행 중 {count}",
+  "uiChecksFailed": "{check} 검사가 실패했어요",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "other": "검사 {count}개가 실패했어요"
+  },
+  "uiChecksFailedFirst": "{check} 검사가 가장 먼저 실패했어요",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "other": "{check} 검사가 가장 먼저 실패했고, 그 뒤로 {count}개가 더 실패했어요"
+  },
+  "uiChecksFailedList": "실패한 검사",
+  "uiChecksFailedRunning": "{check} 검사가 실패했어요. 다른 검사는 아직 실행 중이에요.",
+  "uiChecksFold": "검사",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "other": "실패한 검사는 없어요. {count}개는 끝나기 전에 취소됐어요."
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "other": "검사 {count}개가 통과하지 못했어요"
+  },
+  "uiChecksNotPassedList": "통과하지 못한 검사",
+  "uiChecksPassedOnRerun": "다시 실행해서 통과",
   "uiConsentNotNow": "나중에",
   "uiFileViewerNextPage": "다음 페이지",
   "uiFileViewerNotViewable": "이 파일은 보기에서 보여 줄 수 있는 PDF, 녹화본, 사진, 소리가 아니에요. 저장해서 여세요.",
@@ -72,6 +103,11 @@
   "uiFileViewerUnreadable": "이 파일을 보여 줄 수 없어요. 저장해서 여세요.",
   "uiFileViewerZoomIn": "확대",
   "uiFileViewerZoomOut": "축소",
+  "uiListShowFewer": "적게 보기",
+  "uiListShowMore": {
+    "plural": "count",
+    "other": "{count}개 더 보기"
+  },
   "uiLogReaderClose": "로그 닫기",
   "uiLogReaderDone": "완료",
   "uiLogReaderFrom": "{title}의 로그",
@@ -80,6 +116,14 @@
   "uiLogReaderUnreachable": "이 로그를 읽을 수 없었어요. 컴퓨터와 연락이 닿을 때 다시 시도해 주세요.",
   "uiLogReaderUnreadable": "이 로그를 읽을 수 없어요. 컴퓨터에 더 이상 남아 있지 않을 수 있어요.",
   "uiLogReaderUntitled": "카드 로그",
+  "uiNamesMore": {
+    "plural": "count",
+    "other": "그 외 {count}개"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "other": "{count}개 모두 보기"
+  },
   "uiPercentLeft": "{percent}% 남음",
   "uiPictureViewerActualSize": "실제 크기",
   "uiPictureViewerClose": "보기 닫기",
@@ -88,9 +132,9 @@
   "uiPictureViewerCopyPicture": "사진 복사",
   "uiPictureViewerDemoFrom": "{title}의 데모",
   "uiPictureViewerFitToWindow": "윈도우에 맞추기",
-  "uiPictureViewerHintFitted": "{size} · 맞춤 · 클릭하거나 Z를 눌러 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · 드래그하거나 스크롤해서 이동",
-  "uiPictureViewerHintOwn": "{size} · 원래 크기로 표시",
+  "uiPictureViewerHintFitted": "{size}\u2003맞춤\u2003클릭하거나 Z를 눌러 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003드래그하거나 스크롤해서 이동",
+  "uiPictureViewerHintOwn": "{size}\u2003원래 크기로 표시",
   "uiPictureViewerMenu": "사진 작업",
   "uiPictureViewerNext": "다음 사진",
   "uiPictureViewerPartFrom": "{title}, 전체 화면",
@@ -147,7 +191,7 @@
   "uiTaskFactsPlanDotsName": "진행: {total}개 중 {done}개 완료",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "other": "· {count}개 건너뜀"
+    "other": "{count}개 건너뜀"
   },
   "uiTaskFactsPriority": "우선순위",
   "uiTaskFactsProgress": "진행",
@@ -167,7 +211,7 @@
   "uiTaskFactsReasoning": "추론",
   "uiTaskFactsResets": "{when}에 초기화",
   "uiTaskFactsReview": "검토",
-  "uiTaskFactsShowEarlier": "이전 항목 보기 · {count}",
+  "uiTaskFactsShowEarlier": "이전 항목 보기\u2003{count}",
   "uiTaskFactsSkipped": "건너뜀",
   "uiTaskFactsTask": "작업",
   "uiTaskPriorityHigh": "높음",
@@ -181,23 +225,23 @@
   "uiTaskResourceRunAhead": "앞에 {ahead}개",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "other": "프로세서 {processors}개 · {memory}GB 선언"
+    "other": "프로세서 {processors}개\u2003{memory}GB 선언"
   },
-  "uiTaskResourceRunDisk": "디스크 공간 대기 중 · {space}GB 여유",
+  "uiTaskResourceRunDisk": "디스크 공간 대기 중\u2003{space}GB 여유",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "other": "다음 차례 · 프로세서 {processors}개와 {memory}GB 여유"
+    "other": "다음 차례\u2003프로세서 {processors}개와 {memory}GB 여유"
   },
   "uiTaskResourceRunHigh": "우선순위 높음",
   "uiTaskResourceRunLow": "우선순위 낮음",
   "uiTaskResourceRunPressure": "메모리 부족",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "other": "{computer}에서 프로그램 종료 · 남은 프로세스 {processes}개"
+    "other": "{computer}에서 프로그램 종료\u2003남은 프로세스 {processes}개"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "other": "이 컴퓨터에서 프로그램 종료 · 남은 프로세스 {processes}개"
+    "other": "이 컴퓨터에서 프로그램 종료\u2003남은 프로세스 {processes}개"
   },
   "uiTaskResourceRunReadingsUnavailable": "측정값 없음",
   "uiTaskResourceRunRebuild": "먼저 실행: 승인된 변경을 다시 만드는 중",

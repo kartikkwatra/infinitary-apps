@@ -162,8 +162,28 @@ A computer with no crew keeps no seat, so the others close up; its first crewmat
 A seat glides on a spring when the formations around it grow or shrink (each of home's first 24 crew moves both wings about 4.6 px out), a new seat appears in place, and reduced motion settles seats at once.
 The machine name sits 20 px under the cluster's edge and follows its seat.
 
-**The crew layer is the window.**
-With one computer or several, the two crew canvases grow to the window's width and to its height less the room the activity line and the input keep (`sceneBox` in `crewCanvas.ts`), centered on the first mate and never smaller than the home formation's 560 px square or than the scene reaches; they already lie under the rails, their panels, the cards and the message box, and nothing in the app moves or resizes for them.
+**The crew layer is as large as its drawing.**
+With one computer or several,
+the two crew canvases are centered on the first mate and as large as what the frame draws,
+in steps of 32 px and never under 320 px a side (`drawnBox` in `canvasFit.ts`):
+macOS blends the see-through window's changed pixels with the desktop again on every frame,
+a clear canvas's included.
+They grow in the frame that needs more room and shrink, to the most needed meanwhile, after two seconds of needing less (`CanvasFit`).
+A warp,
+the supernova or a meteor fidget takes at least 832 px of width and 960 px of height,
+and the stage's height where that is more;
+the storm's light trails up to 480 px above the first mate,
+past the window's own height in all but tall windows.
+A drawing that reaches further from its point than `drawnBox` counts is cut off,
+so it grows that reach with it;
+`canvasFit.property.test.ts` paints made-up crews and every effect and fails on any ink outside.
+The stage around them stays the window's width,
+and its height less the room the activity line and the input keep (`sceneBox` in `crewCanvas.ts`),
+never smaller than the home formation's 560 px square or than the scene reaches;
+a crewmate's name fits that width.
+The canvases lie under the rails, their panels, the cards and the message box, and nothing in the app moves or resizes for them.
+What they draw past the formation is no box's overflow (`contain: layout` around each canvas, `CrewOrbit.tsx`),
+so nothing around them can scroll to it.
 At rest the scene keeps clear of each rail that reserves room from it (below); a crewmate under a panel or a card takes no pointer and no hover, since the pointer counts only on the stage itself.
 A rail's empty space is stage: only its panels, the create-your-own-panel slot and More take the pointer (`design/styles.css`), so a crewmate under the space above collapsed headers at a rail's foot opens its summary and its task as anywhere else (`tests/browser/crew-under-rail.test.tsx`).
 No box holds a crewmate in (captain, INF-5726: "why can't we just let the crewmates render anywhere without being bounded? two computers' animations can totally overlap"): a companion's circle and a task's moons keep their formation-scaled radii wherever they ride, so they may pass beyond the window's edge, under the top bar or the input, or over another computer's cluster or the first mate, and no cluster's seat moves apart for them.
@@ -442,7 +462,10 @@ The dashes keep the ring apart from the beacon's full ring below.
 Its wires say where the wait is: ember for local work, because the crew is still somewhat active here, and ice cyan for checks, because the wait is outside; local work outranks checks, as the posture already ranks it.
 It eases in and out on the working blend's own ease, the wires easing between the two colors while the ring stays, and heats back to full ember the moment a turn runs; reduced motion draws the dashed ring whole and still.
 `WAIT_LIGHT` in `crewmate.ts` and `WAIT_ARC_RATE` in `orbit.ts` own the numbers, and `scripts/generate-phone-scene.ts` carries them to the phone's painter as `wait`.
-The shared mark draws it as a dot inside a dashed accent ring, the accent for checks and ember for local work, still reading `Working · Waiting for checks` or `Working · Background work continues`, and a checks row adds the dim word `checks`.
+The shared mark draws it as a dot inside a dashed accent ring,
+the accent for checks and ember for local work,
+still reading `Working Waiting for checks` or `Working Background work continues`,
+and a checks row adds the dim word `checks`.
 `crewSignal.test.ts` and `crewmate.test.ts` check the stage look, `tests/e2e/task-wait-reason.spec.ts` reads the checks ring off the painted stage and the mark off the row and the record, `tests/e2e/work-posture.spec.ts` reads the background command's ember ring, and `PhoneSceneRosterTests` checks the phone's two waits.
 Interrupted turns retain the danger dot unless continuing work is known.
 
@@ -493,7 +516,7 @@ Empty rosters show no names.
 
 A label fades in by opacity alone over `--dur-med` with `--ease-out` each time it shows: a model assigned while its crewmate orbits, a reroute's new name, the return from two orbits to one, a choice other than Off picked, and every time the stage is drawn again (at launch and back from Settings).
 Under reduced motion it keeps an even `--dur-fade`, like the state word; hiding is immediate (captain, FI3-843: "a quick fade in - consistent with our other transitions").
-Labels narrow at the canvas edge and ellipsize, never shrink the type.
+Labels narrow at the stage's edge and ellipsize, never shrink the type.
 The formation’s fit is countered for the text so it remains 11 px even at the minimum window height.
 A label is part of its crewmate: pointing at it, or focusing it from the keyboard, opens that crewmate's summary - which carries the complete model name and title - and pauses the stage like pointing at the crewmate itself; a click or Enter opens its task record, and Esc lets it go.
 The separate full-name plate under the formation is gone (captain, FI3-398: "fold it in").
@@ -565,7 +588,15 @@ It works at every crew size and on both orbits, independent of the model-name sw
 A click on the crewmate being read calls the shell's `openRecord(taskId)` - the record its Tasks row opens - and is not a tap on the character behind it.
 
 **The summary.**
-One DOM panel (`crew/CrewSummary.tsx`, `crew/summary.css`), 130 ms after the pointer lands, in the captain's instrument look: corner brackets round the crewmate, a hairline to the panel, squarer corners, and an uppercase micro label in a side column beside each line (the captain's pick from the FI3-427 mocks, 2026-10-01).
+One DOM panel (`crew/CrewSummary.tsx`,
+`crew/summary.css`),
+130 ms after the pointer lands,
+in the captain's instrument look:
+corner brackets round the crewmate,
+a hairline to the panel,
+squarer corners,
+and a sentence-case micro label in a side column beside each line (the captain's pick from the FI3-427 mocks,
+2026-10-01).
 The model, the task's Difficulty badge, then its pull request with its checks as one state and its time, sit in one row under a hairline, each value under its own label (INF-2528, the captain's direction B: "the preview should remain concise and only the most critical information. more details should be shown in the task card"); the reasoning, its footnote, the check counts and every wait's times are the record's alone.
 Its lines are the shared task facts (FI3-565 piece 2, the design skill's NowPanel "Shared task facts"): one projection, `taskFactsOf` (`src/shared/taskFacts.ts`), drawn by one component (`design/core/TaskFacts.tsx`), which the task record shows too, so one task reads the same values on both; the record adds the details the summary leaves out.
 The record places the fact strip just above its action bar, after its rows.
@@ -760,5 +791,5 @@ A pending batch status on the offered version adds `workPosture.batch` to the ch
 The stage replaces the dashed ring with two accent arcs at 0.8 of the glyph, each 110 degrees, 1.2 px wide and 0.6 alpha.
 Waiting and paused batches hold still; only an active batch turns the gate at 0.5 rad/s, and reduced motion holds it still.
 The crewmate stays banked at idle strength and pace with no tick or halo, in its existing seat.
-The Tasks row shows a dot between the paired arcs and the dim word `batch`, keeps the Working group, and its shared status reads “Working · Waiting for the batch check”.
+The Tasks row shows a dot between the paired arcs and the dim word `batch`, keeps the Working group, and its shared status reads “Working Waiting for the batch check”.
 The phone reads the same optional posture and generated gate tuning for its native scene and Tasks marks.

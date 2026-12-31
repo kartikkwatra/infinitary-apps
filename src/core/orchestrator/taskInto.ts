@@ -1,6 +1,6 @@
-import { BATCH_BRANCH_PREFIX } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import { isWorkingBranchName } from "@shared/workingBranch";
+import { isBatchBranch } from "../batches/leftovers";
 import type { IntoChecker } from "../pi/crewTools";
 import { branchWhereProjectLives } from "../workspace/branchWhereProjectLives";
 import { defaultBranchName } from "../workspace/changeReading";
@@ -16,8 +16,8 @@ export type IntoCheck = { refused: string } | { into?: string; note?: string };
  * Checks the branch a task starts from and its change goes into, as the
  * first mate wrote it on create_task, spawn_crewmate or update_task
  * (docs/forge.md, "A task's own branch"). It refuses a task with no project
- * or on the personal workspace, a name git takes as no branch, one under
- * the app's batch branches, the task's own branch, and a branch that is not
+ * or on the personal workspace, a name git takes as no branch, one of the
+ * project's batch branches, the task's own branch, and a branch that is not
  * where the project lives. A branch that is already the project's own is
  * kept as nothing, so the task follows its project and still batches. An
  * empty name clears it.
@@ -42,10 +42,10 @@ export async function checkTaskInto(input: {
   if (!isWorkingBranchName(into))
     // i18n-exempt: served to the first mate's tool, never shown to a person
     return { refused: `into "${into}" is not a branch name git takes.` };
-  if (into.startsWith(BATCH_BRANCH_PREFIX))
+  if (isBatchBranch(into, repo.batch))
     return {
       // i18n-exempt: served to the first mate's tool, never shown to a person
-      refused: `into "${into}" starts with ${BATCH_BRANCH_PREFIX}, which the app keeps for its batches; work never goes into one.`,
+      refused: `into "${into}" is one of the branches the app keeps for its batches; work never goes into one.`,
     };
   const own = input.ownBranches?.map((name) => name?.trim()).filter(Boolean) ?? [];
   if (own.includes(into))

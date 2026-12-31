@@ -1,4 +1,5 @@
-import { runGitProcess } from "./gitProcess";
+import { hostPlatformProfile } from "../platform";
+import { GitTookTooLong, runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
 
 /**
@@ -51,11 +52,17 @@ const GIT_HOOK_EVENTS = [
   "post-index-change",
 ] as const;
 
-/** The `GIT_CONFIG_PARAMETERS` entries that turn hooks off without reading what is configured. */
-export const HOOKS_OFF: readonly string[] = [
-  "'core.hooksPath=/dev/null'",
-  ...GIT_HOOK_EVENTS.map((event) => `'hook.${event}.enabled=false'`),
-];
+// Git LFS writes hook scripts to core.hooksPath and treats /dev/null as a
+// project folder on Windows. The native null device keeps it from writing them.
+export function fileHooksOff(): string {
+  const nullDevice = hostPlatformProfile().windows ? "NUL" : "/dev/null";
+  return `'core.hooksPath=${nullDevice}'`;
+}
+
+/** The event settings that turn configured hooks off without reading the configuration. */
+export const HOOKS_OFF: readonly string[] = GIT_HOOK_EVENTS.map(
+  (event) => `'hook.${event}.enabled=false'`,
+);
 
 /**
  * The entry that turns one configured hook off. The key is quoted apart from
@@ -73,46 +80,75 @@ function namedHookOff(name: string): string {
 const VERSION_STANDS_MS = 10 * 60 * 1000;
 
 /** By search path, whether its git needs each hook named; a read that failed is not kept. */
-const byName = new Map<string, Promise<boolean>>();
+const byName = new Map<string, boolean>();
 
-function needsNames(path: string, env: () => NodeJS.ProcessEnv): Promise<boolean> {
+/**
+ * The version reads that have not ended, by search path and limit: a caller
+ * with a limit never waits on a read that has none.
+ */
+const versionReads = new Map<string, Promise<boolean>>();
+
+function needsNames(
+  path: string,
+  env: () => NodeJS.ProcessEnv,
+  limitMs: number | undefined,
+): Promise<boolean> {
   const known = byName.get(path);
-  if (known) return known;
+  if (known !== undefined) return Promise.resolve(known);
+  const key = `${limitMs ?? ""}\0${path}`;
+  const underWay = versionReads.get(key);
+  if (underWay) return underWay;
   const reading = gitStarts
-    .start(() => runGitProcess("git", ["--version"], { env: env(), maxBuffer: 64 * 1024 }))
+    .start(() =>
+      runGitProcess("git", ["--version"], {
+        env: env(),
+        maxBuffer: 64 * 1024,
+        ...(limitMs ? { limitMs } : {}),
+      }),
+    )
     .then(
       (said) => {
         setTimeout(() => byName.delete(path), VERSION_STANDS_MS).unref();
-        return /^git version 2\.54\b/.test(said);
+        const names = /^git version 2\.54\b/.test(said);
+        byName.set(path, names);
+        return names;
       },
-      () => {
-        byName.delete(path);
+      (error: unknown) => {
+        // This git answers nothing in time, so the command itself would only wait out its limit too.
+        if (error instanceof GitTookTooLong) throw error;
         // Names are safe for a git of unknown version: a newer one turns the same hooks off
         // twice, and one before 2.31 refuses the form they take, so it runs no hook.
         return true;
       },
-    );
-  byName.set(path, reading);
+    )
+    .finally(() => versionReads.delete(key));
+  versionReads.set(key, reading);
   return reading;
 }
 
 /**
  * The entries a git from the search path needs beside `HOOKS_OFF`: on 2.54,
  * one for each hook the configuration read from `repoDir` sets. Each read
- * waits its turn among the app's git starts, as the command itself does.
+ * waits its turn among the app's git starts, as the command itself does, and
+ * has the command's `limitMs` to itself.
  */
 export async function searchPathHooksOff(
   repoDir: string,
-  options: { path: string; env: () => NodeJS.ProcessEnv; signal?: AbortSignal },
+  options: { path: string; env: () => NodeJS.ProcessEnv; signal?: AbortSignal; limitMs?: number },
 ): Promise<string[]> {
-  const { path, env, signal } = options;
-  if (!(await needsNames(path, env))) return [];
+  const { path, env, signal, limitMs } = options;
+  if (!(await needsNames(path, env, limitMs))) return [];
   const listed = await gitStarts
     .start(() =>
       runGitProcess(
         "git",
         ["-C", repoDir, "config", "--null", "--name-only", "--get-regexp", "^hook\\..*\\.event$"],
-        { env: env(), maxBuffer: 1024 * 1024, ...(signal ? { signal } : {}) },
+        {
+          env: env(),
+          maxBuffer: 1024 * 1024,
+          ...(signal ? { signal } : {}),
+          ...(limitMs ? { limitMs } : {}),
+        },
       ),
     )
     .catch((error: Error & { code?: unknown }) => {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { withAppDecline } from "@shared/cardDecline";
 import type {
   Card,
@@ -7,12 +8,13 @@ import type {
   CardObservationSource,
   CardThread,
 } from "@shared/cards";
-import { cardWord, mergeEffectOf, onStage } from "@shared/cards";
+import { cardWord, onStage } from "@shared/cards";
 import { said } from "@shared/i18n/said";
 import type { CardEvidence } from "./cardEvidence";
 import type { CardAuthorRef, CardServiceHost, CloseOut } from "./cardStackTypes";
 import type { CardStage } from "./cardStage";
 import { authorKey } from "./cardThreads";
+import type { CarriedPicks } from "./carriedPicks";
 import type { ReworkVerdict } from "./reworkHold";
 
 /**
@@ -50,6 +52,8 @@ export class CardRelease {
     private readonly cards: Map<string, Card>,
     private readonly stage: CardStage,
     private readonly evidence: CardEvidence,
+    /** The picks an ended card left for a new one that asks the same. */
+    private readonly carried: CarriedPicks,
     private readonly ops: CardReleaseOps,
   ) {}
 
@@ -165,18 +169,19 @@ export class CardRelease {
         }),
       );
     } else {
-      if (wrote) this.recommendAgain(card);
+      if (wrote) this.picksFollow(card);
       return moved;
     }
     this.stage.release(card, "shown");
     // Only now does `shown` read this version, so its picks follow it here,
     // a returned card's included.
-    this.recommendAgain(card);
+    this.picksFollow(card);
     return true;
   }
 
-  /** A crewmate's card revised on the stage: Recommend defaults' untouched picks follow it. */
-  private recommendAgain(card: Card): void {
+  /** A card's rewrite reached the stage: the picks brought over follow it, then Recommend defaults' untouched ones. */
+  private picksFollow(card: Card): void {
+    this.carried.revised(card);
     if (card.author === "crewmate") this.host.recommendAgain?.(card);
   }
 
@@ -231,6 +236,7 @@ export class CardRelease {
       this.stage.hold(card, { forCritique: true });
       return false;
     }
+    const first = !this.reachedStage(card);
     const { forChecks: before, forCritique: critiqued } = this.stage.of(card);
     this.stage.release(card, "forMerge", "forChecks", "forCritique");
     const { awaiting: _awaiting, sentBackAt: _sentBackAt, minimized: _aside, ...shown } = card;
@@ -263,12 +269,15 @@ export class CardRelease {
       ...(returned ? { returned } : {}),
       ...(before ? { heldFor: before } : {}),
     });
+    const decided = first && this.carried.arrive(shown);
     // Only a first arrival in a running app is chosen: a card back after the
     // captain's reply is theirs to answer, whatever the setting, and a card
     // released at boot reaches the stage before the supervisor
     // that would resolve it exists and its crewmate's process is gone
     // (docs/fleet.md, "Decision cards").
-    if (!returned && reason !== "restart") this.host.chooseAutomatically?.(shown);
+    if (!returned && reason !== "restart" && this.host.chooseAutomatically?.(shown)) return true;
+    // Read as late as this, so an author that asks again and then withdraws the old card in one turn counts too.
+    if (first && !decided) this.carried.give(shown, this.carried.find(shown));
     return true;
   }
 

@@ -1,7 +1,7 @@
 import type React from "react";
-import { CallChip } from "../design/voice/CallControls";
+import { CallChip, OtherCallChip } from "../design/voice/CallControls";
 import { useCardMaximized } from "./stage/cardMaximized";
-import { useCallFace } from "./useCallFace";
+import { useCallFace, useOtherCallFace } from "./useCallFace";
 
 /** The top bar's control after the chip, or the last one before it. */
 export function besideChip(chip: HTMLElement): HTMLElement | undefined {
@@ -15,11 +15,12 @@ export function besideChip(chip: HTMLElement): HTMLElement | undefined {
   return after ?? others.at(-1);
 }
 
-/** The call's chip in the top bar, while Settings or a maximized card covers the message box. */
+/** The chip of the call on here or on another device, while Settings or a maximized card covers the message box. */
 export function CoveredCall({ covered, style }: { covered: boolean; style: React.CSSProperties }) {
   const call = useCallFace();
+  const other = useOtherCallFace();
   const maximized = useCardMaximized();
-  return call && (covered || maximized) ? (
-    <CallChip call={call} style={style} leavesFocusTo={besideChip} />
-  ) : null;
+  if (!covered && !maximized) return null;
+  if (call) return <CallChip call={call} style={style} leavesFocusTo={besideChip} />;
+  return other ? <OtherCallChip call={other} style={style} leavesFocusTo={besideChip} /> : null;
 }

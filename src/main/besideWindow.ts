@@ -225,6 +225,8 @@ export class BesideWindow {
   private inFront = false;
   /** Whether someone is at this computer, as this program last read it; said again at each welcome. */
   private someoneHere: boolean | null = null;
+  /** Whether a window here holds words not yet sent, as it last said; said again at each welcome. */
+  private holdsWords = false;
   /** The command this window joined, as its note names it; null when it opened between two. */
   private joined: JoinedRun | null;
   /** When the window first saw that no command runs, for an end whose record names no time. */
@@ -267,6 +269,8 @@ export class BesideWindow {
   private recoveringNotice: CommandNotice = { state: "waiting", ending: "not-answering" };
   /** The app was to start again on its own while a recovery could still act: it does once that settled. */
   private relaunchDeferred = false;
+  /** The command came back on a replaced program: this window starts again on it (`followNewCopy`). */
+  private followsNewCopy = false;
   /** Reads the records again while they say nothing of whose run a silent one is (`notAnswering`). */
   private ownerTimer: ReturnType<typeof setInterval> | null = null;
   /** When this window last started the command, until that one welcomes it. */
@@ -548,6 +552,25 @@ export class BesideWindow {
     void this.window.dispatch("inf:window:someone-here", [someoneHere]).catch(() => {});
   }
 
+  /**
+   * Whether a window here holds words not yet sent changed: an update of the
+   * first mate's program ends or replaces this window too, so it waits for
+   * them (docs/alpha.md, "Words not yet sent"). A first mate that forgot it as
+   * the connection dropped hears it again at the next welcome.
+   */
+  unsent(holds: boolean): void {
+    if (this.holdsWords === holds) return;
+    this.holdsWords = holds;
+    // Out of reach, the next welcome reads the program and the words again.
+    if (!this.window.inReach() || this.followNewCopy() || this.held) return;
+    this.sayUnsent(holds);
+  }
+
+  /** A first mate from before this request refuses it, and its update waits for no words. */
+  private sayUnsent(holds: boolean): void {
+    void this.window.dispatch("inf:own-window:unsent-words", [holds]).catch(() => {});
+  }
+
   /** A step can advance between the last poll and a press that would end the run. */
   private stillStalled(): boolean {
     const shown = this.shown?.start;
@@ -584,6 +607,7 @@ export class BesideWindow {
     if (this.shown.ending === "not-answering") {
       if (!this.stillStalled()) return false;
       const byWindow = this.shown.byWindow === true;
+      const step = this.shown.start?.step;
       this.recovering = true;
       this.recoveringNotice = {
         state: "waiting",
@@ -591,7 +615,7 @@ export class BesideWindow {
         ...(byWindow ? { byWindow } : {}),
       };
       this.show(this.wanted);
-      void this.stopUnanswered(byWindow);
+      void this.stopUnanswered(byWindow, step !== undefined && step !== "connected");
       return true;
     }
     // Asked for in the background again, the run would only end or fail as it just did.
@@ -749,7 +773,7 @@ export class BesideWindow {
   async replacing(): Promise<void> {
     if (!this.options.beside.installsUpdates || !this.window.inReach()) return;
     await this.window.dispatch("inf:update:hold", ["replaced"]);
-    await this.options.beside.starter?.stop({ forget: false });
+    await this.options.beside.starter?.stop({ forget: false, replacing: true });
   }
 
   /** One core channel the window asked: the first mate's, but for what only this program holds. */
@@ -1200,9 +1224,12 @@ export class BesideWindow {
    * time is never joined in its own place: the notice offers Start it here
    * again. Only the run its notice names is stopped, by its process and
    * start: another that holds the folder since, started by hand or again,
-   * keeps going, and the app starting again joins it.
+   * keeps going, and the app starting again joins it. Where that run was
+   * stuck on a startup step (`startup`) and its force stop ended it, the
+   * job's next run would stop on the same step and take the folder first, so
+   * the window lets the job go as for a background start that did not last.
    */
-  private async stopUnanswered(byWindow: boolean): Promise<void> {
+  private async stopUnanswered(byWindow: boolean, startup: boolean): Promise<void> {
     const { starter, stopCommand } = this.options.beside;
     const target = this.unansweredRun;
     // Ended by force through its own agent's starter, whose job may start the run again: the window
@@ -1224,6 +1251,10 @@ export class BesideWindow {
     // only once that run let the folder go, so it is never joined again in its own place.
     else if (target && stopCommand?.(target)) await this.released(target);
     if (this.closed) return;
+    if (forced && startup) {
+      await this.leaveBackground(true);
+      return;
+    }
     // The run named still holds the folder, or the records cannot say it let it go: the window
     // never joins it again in place of starting here, and its notice offers Start it here again.
     this.opensHere(!target || this.letGo(this.options.beside.status(), target), forced);
@@ -1247,12 +1278,13 @@ export class BesideWindow {
    * first, since its next start would take the folder this window is about to
    * open, and the app starts again as this computer's own first mate only once
    * the agent's run let the folder go. Which program holds the folder is
-   * decided by its lock either way. A job that would not go is let go again by
-   * the window starting here, once it holds the folder.
+   * decided by its lock either way. A job that would not go, or one whose run
+   * this window ended by force (`forced`), is let go again by the window
+   * starting here, once it holds the folder.
    */
-  private async leaveBackground(): Promise<void> {
+  private async leaveBackground(forced = false): Promise<void> {
     const { starter, stopCommand, status, ownedRun } = this.options.beside;
-    let kept = false;
+    let kept = forced;
     await starter?.stop({ forget: false, run: null }).catch((error: unknown) => {
       kept = true;
       console.warn(`[shell] could not let the background job go: ${(error as Error).message}`);
@@ -1279,12 +1311,11 @@ export class BesideWindow {
   }
 
   /**
-   * Starts the app again on its own - a door that no longer takes the key,
-   * the command back on a replaced program - but never while a recovery
-   * this window sent can still act: the stop would outlive the window that
-   * waits on it, and on Windows the start it defers to the run's end would
-   * be lost. It starts again once that recovery settled
-   * (`relaunchAfterRecovery`). True when it started again now.
+   * Starts the app again on its own - a door that no longer takes the key -
+   * but never while a recovery this window sent can still act: the stop
+   * would outlive the window that waits on it, and on Windows the start it
+   * defers to the run's end would be lost. It starts again once that
+   * recovery settled (`relaunchAfterRecovery`). True when it started again now.
    */
   private relaunchOnItsOwn(): boolean {
     if (this.closed) return false;
@@ -1296,9 +1327,23 @@ export class BesideWindow {
     return true;
   }
 
-  /** The start again `relaunchOnItsOwn` put off, once no recovery can act any more. True when it started again. */
+  /**
+   * Starts the app again on the new copy its command came back on, once no
+   * recovery can act and no window here holds words not yet sent, which a
+   * start again would lose (docs/alpha.md, "Words not yet sent"). True when
+   * it started again now.
+   */
+  private followNewCopy(): boolean {
+    if (!this.followsNewCopy || this.holdsWords || this.closed || this.recoveryPending())
+      return false;
+    this.options.relaunch();
+    return true;
+  }
+
+  /** The start again a recovery put off, once none can act any more. True when it started again. */
   private relaunchAfterRecovery(): boolean {
-    if (!this.relaunchDeferred || this.closed || this.recoveryPending()) return false;
+    if (!this.relaunchDeferred) return this.followNewCopy();
+    if (this.closed || this.recoveryPending()) return false;
     this.relaunchDeferred = false;
     this.options.relaunch();
     return true;
@@ -1349,11 +1394,10 @@ export class BesideWindow {
     const under = this.shown !== null || this.startsOver;
     this.startsOver = false;
     this.show(null);
-    // The command came back on a new copy of the program: this window follows it, once a recovery
-    // it sent can no longer act.
-    if (this.options.beside.programReplaced() && this.relaunchOnItsOwn()) return;
+    this.followsNewCopy = this.options.beside.programReplaced();
+    if (this.followNewCopy()) return;
     // A window that stood under the notice starts over, on the command that came back.
-    if (under) this.options.restartWindows();
+    if (under) this.startWindowsOver();
     this.joined = joinedRun(this.options.beside.status()) ?? this.joined;
     const reading = this.readTheirs().then((answered) => {
       // Only a first mate that answered is back; asks refused as its link dropped say nothing.
@@ -1370,13 +1414,18 @@ export class BesideWindow {
       if (under && this.window.inReach()) {
         this.stopReading();
         this.show(null);
-        this.options.restartWindows();
+        this.startWindowsOver();
       }
       return answered;
     });
     this.reading = reading;
     // What the window asks next is answered from the copy kept here once the wait is over.
     this.answering = this.firstAnswers(reading);
+  }
+
+  /** A page started over loses its words too, so one that waits to follow a new copy keeps its page. */
+  private startWindowsOver(): void {
+    if (!(this.followsNewCopy && this.holdsWords)) this.options.restartWindows();
   }
 
   /**
@@ -1394,6 +1443,7 @@ export class BesideWindow {
       await ask("inf:own-window:here");
       if (this.inFront) this.sayFront(true);
       if (this.someoneHere !== null) this.sayHere(this.someoneHere);
+      if (this.holdsWords) this.sayUnsent(true);
       const [look, keys, presence, dictation] = await Promise.all([
         ask("inf:shell:preferences"),
         ask("inf:settings:keys:get"),

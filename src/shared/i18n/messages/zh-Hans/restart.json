@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "应用重新打开后未继续。{reason}"
+  "restartCarriedOn": "应用重新打开后已自行继续。",
+  "restartNotCarriedOn": "应用重新打开后未继续。{reason}",
+  "restartStopped": "应用重新打开后已停止：{reason}。",
+  "restartWaiting": "应用重新打开后未继续：{reason}。",
+  "restartWhyComputerReopened": "它的电脑已重新打开，但还没有确认新的请求",
+  "restartWhyComputerUpdate": "需要先更新它的电脑",
+  "restartWhyMustUpdateOn": "需要先更新 {computer} 上的 Infinitary",
+  "restartWhyNewGuidance": "自动恢复确认之前收到了新的指示",
+  "restartWhyNoConversation": "它保存的对话不可用",
+  "restartWhyNoRequestYet": "自动恢复还没有发起请求",
+  "restartWhyNotResumable": "这个任务无法继续",
+  "restartWhyOutOfReach": "它的电脑无法连接，或仍在同步",
+  "restartWhyRestartingOn": "{computer} 上的 Infinitary 正在重启",
+  "restartWhySignIn": "它的订阅正在等待登录或额度",
+  "restartWhySubscriptionGone": "它使用的订阅 Infinitary 目前不提供",
+  "restartWhyUpdating": "Infinitary 正在更新",
+  "restartWhyUpdatingOn": "{computer} 上的 Infinitary 正在更新"
 }

@@ -54,6 +54,7 @@ function taskEvent(tasks: TaskReader, spec: IntegrationEventSpec): ListenedEvent
     name: appEventSource(TASK_EVENTS_ID)?.name ?? "Tasks",
     event: spec.name,
     label: spec.label,
+    kind: TASK_EVENTS_ID,
     every: spec.every,
     filters: [...(spec.filters ?? [])],
     atOnce: true,

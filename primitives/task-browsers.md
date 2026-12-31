@@ -20,7 +20,21 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
 ## Owner and entry points
 
 - Owner: `TaskBrowsers` ([`../src/core/browser/taskBrowsers.ts`](../src/core/browser/taskBrowsers.ts)), the one owner of every task browser and every word a crewmate reads from one.
-  It composes its parts over one typed core ([`../src/core/browser/browserRecord.ts`](../src/core/browser/browserRecord.ts)): the crewmate's commands, the input actions, signed-in sites, each browser's notices, its evidence files, a site's asks, whether anything answers at a page's loopback address, who holds a browser and what each of its pages does ([`../docs/task-browser.md`](../docs/task-browser.md), "What a crewmate has").
+  It composes its parts over one typed core ([`../src/core/browser/browserRecord.ts`](../src/core/browser/browserRecord.ts)):
+  the crewmate's commands,
+  their order and what its stop ends ([`../src/core/browser/crewmateTurns.ts`](../src/core/browser/crewmateTurns.ts)),
+  the input actions,
+  signed-in sites,
+  each browser's notices,
+  its evidence files,
+  a site's asks,
+  whether anything answers at a page's loopback address,
+  who holds a browser,
+  a browser as the captain reads it,
+  who watches it,
+  a page from the project and Open again,
+  what stays of a stopped browser and what each of its pages does ([`../docs/task-browser.md`](../docs/task-browser.md),
+  "What a crewmate has").
 - One writer each: `WebSignIns` over `userData/web-sign-ins/` ([`../src/core/browser/webSignIns.ts`](../src/core/browser/webSignIns.ts)), reached only through `TaskBrowsers` ([`../docs/task-browser.md`](../docs/task-browser.md), "Signed-in sites").
 - Where a page may go: `decideRequest` ([`../src/core/browser/destinations.ts`](../src/core/browser/destinations.ts)) and the connection guard `startConnectionGuard` ([`../src/core/browser/connectionGuard.ts`](../src/core/browser/connectionGuard.ts)), with `isPublicAddress` ([`../src/core/browser/addresses.ts`](../src/core/browser/addresses.ts)).
 - The page itself: the host's effects only ([`../src/main/host/taskBrowser.ts`](../src/main/host/taskBrowser.ts), behind `HostTaskBrowser` in [`../src/core/host.ts`](../src/core/host.ts)); the core keeps every decision.
@@ -32,9 +46,26 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
 
 - A crewmate opens a public https website or an address on its computer's loopback; opening a loopback address registers that origin for that task alone.
 - It reads the page as an outline (`snapshot`, `wait`), uses it with real input (`click`, `fill`, `press`, `scroll` and the rest), and photographs it into the task's evidence folder (`screenshot`).
-- One command runs at a time per task, each answers within 30 seconds, and at most the computer's own limit of task browsers run on it, one per 4 GB of memory, at most one per processor and from 1 to 16 (`taskBrowserLimit`, `src/core/browser/browserLimit.ts`); the next is refused, never made room for, and its crewmate is woken once when a browser there stops (`onSlotFree`).
+- One command runs at a time per task,
+  in the order they came but for the crewmate's `stop`,
+  each answers within 30 seconds,
+  and at most the computer's own limit of task browsers run on it,
+  one per 4 GB of memory,
+  at most one per processor and from 1 to 16 (`taskBrowserLimit`,
+  `src/core/browser/browserLimit.ts`);
+  the next is refused,
+  never made room for,
+  and its crewmate is woken once when a browser there stops (`onSlotFree`).
 - A browser holds at most two pages; a page's own popup becomes its second page with the same site data.
-- It stops on the crewmate's `stop`, the captain's Stop browser, its task closing, half an hour unused while nobody watches or holds it, a crashed page, or the app quitting; the next open is fresh with nothing signed in.
+- It stops on the crewmate's `stop`,
+  which ends a running open or read and every command waiting,
+  and lets an action or a picture already begun finish first;
+  the captain's Stop browser,
+  its task closing,
+  half an hour unused while nobody watches or holds it,
+  a crashed page,
+  or the app quitting;
+  the next open is fresh with nothing signed in.
 - The captain watches through pictures of the hidden page, never the page itself (`TaskBrowsers.watch`), on the task card's Browser tab ([`../docs/task-card-tabs.md`](../docs/task-card-tabs.md)).
 - The captain's Point at marks a place on a held picture of the page, and `TaskBrowsers.places` reads once what the outline names on screen, by role, name and box, so the note says what the mark is on ([`../docs/task-browser.md`](../docs/task-browser.md), "Pointing at a page"); the read records nothing, and the picture leaves only when the captain sends the note.
 - A card may carry one door to the browser (`browser_button`), or to a page from the task's project (`browser_page`, served by `TaskBrowsers.openPage`); a door answers nothing and runs no effect.
@@ -98,7 +129,20 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
 
 ## Checks
 
-- The `taskBrowsers.*.test.ts` files beside the owner, over one stand-in host ([`../tests/helpers/taskBrowserStandIn.ts`](../tests/helpers/taskBrowserStandIn.ts)): reading and lifecycle ([`reading`](../src/core/browser/taskBrowsers.reading.test.ts)), the captain's view and second pages ([`view`](../src/core/browser/taskBrowsers.view.test.ts)), control, help and form resend ([`handoff`](../src/core/browser/taskBrowsers.handoff.test.ts)), signed-in pages and signed-in sites ([`signIns`](../src/core/browser/taskBrowsers.signIns.test.ts)), input actions, files and downloads ([`actions`](../src/core/browser/taskBrowsers.actions.test.ts)), and what Point at reads of a page ([`places`](../src/core/browser/taskBrowsers.places.test.ts)).
+- The `taskBrowsers.*.test.ts` files beside the owner,
+  over one stand-in host ([`../tests/helpers/taskBrowserStandIn.ts`](../tests/helpers/taskBrowserStandIn.ts)):
+  reading and lifecycle ([`reading`](../src/core/browser/taskBrowsers.reading.test.ts)),
+  the captain's view and second pages ([`view`](../src/core/browser/taskBrowsers.view.test.ts)),
+  control,
+  help and form resend ([`handoff`](../src/core/browser/taskBrowsers.handoff.test.ts)),
+  signed-in pages and signed-in sites ([`signIns`](../src/core/browser/taskBrowsers.signIns.test.ts)),
+  input actions,
+  files and downloads ([`actions`](../src/core/browser/taskBrowsers.actions.test.ts)),
+  the fact of several pages and refused addresses ([`fact`](../src/core/browser/taskBrowsers.fact.test.ts)),
+  several views on one browser ([`watching`](../src/core/browser/taskBrowsers.watching.test.ts)),
+  a page from the project and Open again stopped midway ([`opens`](../src/core/browser/taskBrowsers.opens.test.ts)),
+  what stays across a restart ([`kept`](../src/core/browser/taskBrowsers.kept.test.ts)),
+  and what Point at reads of a page ([`places`](../src/core/browser/taskBrowsers.places.test.ts)).
 - [`../src/core/browser/localDials.integration.test.ts`](../src/core/browser/localDials.integration.test.ts): the helper that holds the guard's connections to this computer's own servers.
 - [`../src/core/browser/connectionGuard.test.ts`](../src/core/browser/connectionGuard.test.ts), [`../src/core/browser/destinations.test.ts`](../src/core/browser/destinations.test.ts), [`../src/core/browser/addresses.test.ts`](../src/core/browser/addresses.test.ts): where a page may go.
 - [`../src/core/browser/webSignIns.test.ts`](../src/core/browser/webSignIns.test.ts): the list of signed-in sites: one entry per site with its rule and no cookie or page storage, a copy from before deleted unread, and a failure mark bound to its entry.

@@ -1,7 +1,7 @@
 import type { CommitIdentity, ForgeServerView } from "@shared/forges";
 import type { ForgeSignInRecord } from "./signInStore";
 import type { ForgeIssued, ForgeSignInProvider, ForgeWhoAmI } from "./signIns";
-import type { KeptSignIn } from "./signInValues";
+import type { KeptProblem, KeptSignIn } from "./signInValues";
 
 /** What a sign-in's checks read and how the health log words them, apart from any one sign-in. */
 /** A kept value's name, by which one list entry is told from another. */
@@ -18,14 +18,16 @@ export function intoOf(record: ForgeSignInRecord, kept: KeptSignIn): KeptSignIn 
   return record.secret ? { secret: record.secret } : kept;
 }
 
-export function keptReason(problem: "unavailable" | "absent"): string {
-  return problem === "absent"
-    ? "its kept sign-in cannot be opened on this computer"
-    : "its kept sign-in could not be read now";
+export function keptReason(problem: KeptProblem): string {
+  if (problem === "absent") return "its kept sign-in cannot be opened on this computer";
+  if (problem === "silent")
+    // i18n-exempt: a line of the health log, as the two beside it
+    return "its kept sign-in could not be read: this computer's keyring is not answering";
+  return "its kept sign-in could not be read now";
 }
 
 /** A kept sign-in that could not be read, as the health read takes it. */
-export function keptReading(problem: "unavailable" | "absent"): ForgeWhoAmI {
+export function keptReading(problem: KeptProblem): ForgeWhoAmI {
   return problem === "absent"
     ? { state: "rejected" }
     : { state: "unavailable", reason: keptReason(problem) };

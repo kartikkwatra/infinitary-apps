@@ -4,9 +4,10 @@ import { isDeepStrictEqual } from "node:util";
 import { isAuthFailureMessage } from "@shared/authFailure";
 import { CLAUDE_ACCESS_RENEW_WORDS, claudeAccessRefusedText } from "@shared/claudeAccess";
 import { isCustomApiProvider } from "@shared/customApi";
+import { FACT_GAP } from "@shared/factGap";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import * as m from "@shared/i18n/messages.generated";
 import { saidLine } from "@shared/i18n/said";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import { commandWaitedOn, isRunawayProviderError } from "@shared/plainProblem";
 import { backendForProvider, catalogEntry } from "@shared/providers";
 import { clockTime, type QuotaSnapshotView } from "@shared/quota";
@@ -129,8 +130,6 @@ export class FirstmateSeat {
   private disposed = false;
   boundAccountId: string | undefined;
   boundLocal = false;
-  /** The attached session is served commands in place of its tools (docs/axi-commands.md). */
-  commands = false;
   /** Consecutive thinking-runaway failures; Reset on a clean turn or Retry. */
   runawayStreak = 0;
   /** After RUNAWAY_REFUSE_AFTER, idle turns wait for Retry rather than hang. */
@@ -193,7 +192,10 @@ export class FirstmateSeat {
     private readonly options: FirstmateAgentOptions,
     private readonly host: FirstmateSeatHost,
   ) {
-    this.opening = new SeatOpening(() => host.now());
+    this.opening = new SeatOpening(
+      () => host.now(),
+      () => host.openingMoved?.(),
+    );
     this.localSeat = options.localOrchestrator;
     this.refusals = new FirstmateRefusals(options, this);
     this.summaryPoint = new SeatSummaryPoint(options.settings);
@@ -518,24 +520,18 @@ export class FirstmateSeat {
         : this.recordedResume(binding.backend);
     // Bind each tool set to its own attachment, not the seat a later pick will open.
     let writer: ModelSession | undefined;
-    const answerWhole = factory.controlProfile.toolAnswerWhole;
-    const commands = this.options.appToolCommands?.(binding.backend) ?? false;
     const calls = { over: false };
-    // Set before the tools and instructions are built, whose words follow it.
-    this.commands = commands;
-    const typed = this.host.tools(
-      commands ? undefined : answerWhole,
-      () => writer?.writingModel?.(),
-      commands,
-      () => calls.over,
+    const { tools, commands } = seatServing(
+      this.host.tools(
+        () => writer?.writingModel?.(),
+        () => calls.over,
+      ),
+      factory.controlProfile.toolAnswerWhole,
+      (event) => {
+        if (writer !== undefined && writer === this.session) this.toolHeard(event);
+      },
     );
-    const serving = commands
-      ? seatServing(typed, answerWhole, (event) => {
-          if (writer !== undefined && writer === this.session) this.toolHeard(event);
-        })
-      : undefined;
-    const tools = serving?.tools ?? typed;
-    const stamp = firstmateContractStamp(tools, binding.backend, serving?.commands);
+    const stamp = firstmateContractStamp(tools, commands, binding.backend);
     this.toolsSha = stamp.toolsSha;
     this.promptSha = stamp.promptSha;
     const sequences = this.host.sequences();
@@ -545,17 +541,7 @@ export class FirstmateSeat {
         binding,
         model,
         tools,
-        ...(serving
-          ? {
-              commands: serving.commands,
-              typed: this.host.tools(
-                answerWhole,
-                () => writer?.writingModel?.(),
-                false,
-                () => calls.over,
-              ),
-            }
-          : {}),
+        commands,
         instructions: { text: sequences.text, sha: sequences.sha },
         ...(resume ? { resume } : {}),
         summaryRule: (automatic) => this.summaryPoint.rule(automatic),
@@ -748,7 +734,7 @@ export class FirstmateSeat {
     );
   }
 
-  /** A typed tool a command ran, told as the call a first mate served tools makes of it. */
+  /** A typed tool a command ran, told as a call of that tool. */
   private toolHeard(event: Parameters<SeatToolHeard>[0]): void {
     const call = { taskId: FIRSTMATE_SESSION_ID, callId: event.id, toolName: event.tool };
     this.host.onSessionEvent(
@@ -1071,7 +1057,7 @@ export class FirstmateSeat {
           : "its previous account is no longer available.";
       // What the cut-off turn read was held for this account's reset or
       // sign-in; the sibling serves it now (INF-8296).
-      this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
       return this.rebind(sibling.id, seatSiblingLine(sibling.label, why));
     }
     // No sibling has room: a saved reset may end the pause, when the account's
@@ -1252,7 +1238,7 @@ export class FirstmateSeat {
     const resets = flagship?.savedResetsNow(accountId);
     if (!flagship || !resets) return "";
     const label = flagship.labelOf(accountId);
-    const account = label ? `${providerName} · ${label}` : providerName;
+    const account = label ? `${providerName}${FACT_GAP}${label}` : providerName;
     return ` ${savedResetsWords({ account, ...resets })}`;
   }
 
@@ -1297,7 +1283,7 @@ export class FirstmateSeat {
     if (!flagship || paused.accountId !== this.seatAccount()) return;
     this.options.supervisor.cards.hostCards.clearAuthDecisionCard(FIRSTMATE_SIGN_IN_CARD_ID);
     // What waited out the pause is due now, whatever its backoff said.
-    this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     const label = flagship.labelOf(paused.accountId) ?? "its account";
     flagship.record("serves-again", paused.accountId, [`${label}: no longer ${paused.class}`]);
     this.options.broadcastEvent({
@@ -1432,7 +1418,7 @@ export class FirstmateSeat {
     } else flagship.tryAgain(accountId);
     if (this.paused?.accountId === accountId) this.paused = undefined;
     this.options.supervisor.cards.hostCards.withdrawFirstmatePauseCards("trying again");
-    this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     void this.host.drain();
   }
 
@@ -1610,7 +1596,7 @@ export class FirstmateSeat {
     this.options.settings.setFirstmateBinding(model, accountId ?? null);
     // Rows held for the account the seat leaves (a spent allowance's reset)
     // are due on the seat it goes to.
-    this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     // A running turn's end, or the turn an attach in flight is for, passes
     // admission next, which re-opens on this model.
     if (this.host.running() || this.creating || this.session?.isStreaming()) {

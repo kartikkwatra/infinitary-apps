@@ -13,8 +13,7 @@ It takes Tab in the top bar's order; Escape from the view it opened leaves Setti
 At the top an `h3` "Wrapped" over `--fg-3` "A picture of what your crew did, for you to post.
 It is drawn on this computer and nothing is uploaded.", with a secondary small "Back to Usage" on the right.
 Below, two columns `--space-6` apart: the picture, up to 460 px wide at 1080 : 1350 with `--radius-l` corners and `--shadow-2`, and the options; under 720 px of container width the options stack under the picture, which centers.
-While the read is out the picture's place reads "Reading your numbers…"; a failed read reads "Couldn't read your numbers.
-Try opening Wrapped again." in `--warn`; a period with nothing finished reads "Nothing to draw yet.
+While the read is out the picture's place reads "Reading your numbers…"; a read that failed twice reads "Couldn't read your numbers." in `--warn` over the reason in `--fg-3`, such as "Reading them took too long, so Infinitary stopped it.", with a secondary small "Try again" `--space-3` below, which puts the focus on the checked Look and reads again; a period with nothing finished reads "Nothing to draw yet.
 Your picture fills in once your crew finishes a task in this period."
 
 **The options**, `--space-5` apart, each a `--text-sm` weight-600 `--fg-1` label over its control: Look (grouped pills Tiles · Year ring · Crew orbit), Colors (Deep space · Ember · Daylight), Period (This year · Last 30 days · All time), Name on the picture (a text field like Usage's selects, placeholder "Optional, such as @yourname", 40 characters at most), Numbers (`--fg-3` "Tiles shows 5 numbers.
@@ -35,7 +34,7 @@ Picking one swaps the two; the menu offers only numbers that land in that very p
   Daylight: `#e4e9f3` ground and `#f7f9fc` glow with no stars, white tiles, `#151b2b` words, `#4d5a75` muted, `#0e8fd0`, `#d97a1f`, `#7254c9`.
 - Every look has the Infinitary hexagon top-left, the name top-right when given, and the foot: "getinfinitary.com" and "Wrapped 2026" (or the record's dates) in mono muted.
 - Tiles: the title "My 2026" at 92 px, then a wide accent lead tile with its value huge in ink and the week's finished tasks as bars, a white tile with the second number, three small tiles in cool, hot and tile with a line, a bar of models' crew time with the top four and Others, and a day grid of the period.
-- Year ring: one line per drawn day around a circle, longer for more finished tasks, the months around it, the lead number centered with "ONE LINE PER DAY" under it, and three numbers below in color.
-- Crew orbit: "Infinitary Wrapped · 2026" on top, orbit ellipses with up to 40 crew marks, Peak crew huge bottom-left as "crewmates working / at the same time", and three numbers below.
-- A label is mono uppercase 34 px muted; a value's unit is drawn smaller beside it, so the longest run always reads "23 days".
+- Year ring: one line per drawn day around a circle, longer for more finished tasks, the months around it, the lead number centered with "One line per day" under it, and three numbers below in color.
+- Crew orbit: "Infinitary Wrapped 2026" on top, orbit ellipses with up to 40 crew marks, Peak crew huge bottom-left as "crewmates working / at the same time", and three numbers below.
+- A label is sentence case in the reading font, 34 px muted; a value's unit is drawn smaller beside it, so the longest run always reads "23 days".
 - A record under 100 days draws only its own days in the grid and the ring.

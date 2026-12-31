@@ -1,4 +1,4 @@
-import { automationEventWords } from "@shared/automationWords";
+import { automationEventFactOf, automationEventWhen } from "@shared/automationWords";
 import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationEventView, IntegrationsView } from "@shared/integrations";
 import type React from "react";
@@ -105,7 +105,7 @@ export function listenableOf(
     const labels = labelsOf(integration);
     return (integration.events ?? []).map((event) => ({
       value: `${integration.id}/${event.name}`,
-      when: automationEventWords(event.label, integration.name),
+      when: automationEventWhen(automationEventFactOf(integration, event)),
       label: m.settingsAutomationEventIn({
         event: integrationEventLabel(integration, event),
         integration: integration.name,

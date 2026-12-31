@@ -1,4 +1,5 @@
-import { type Card, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import type { Card } from "@shared/cards";
 import { heldMerges } from "@shared/mergeHeld";
 import type { CardStore } from "../storage/cardStore";
 import type { TaskRecord } from "../storage/taskRecords";

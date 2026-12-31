@@ -152,6 +152,27 @@ describe("a run whose program is refused its process", () => {
   });
 });
 
+describe("a run whose wrapper is refused a process just after its program ends", () => {
+  // INF-19775: the outer wrapper ended at its refused request for the peak, and a program that
+  // exited 3 was reported as exit 0, so a failed build read as passed.
+  const exitsThree = ["/bin/sh", "-c", "echo ran; exit 3"];
+
+  /** Failure: the run ends with another status than its program's, or says bash's own words. */
+  it("ends with its program's own status, only the peak line unsaid", async () => {
+    const start = startAnswering();
+    const [refused, answered] = await Promise.all(
+      ["WRE", "WR"].map(async (answers) => {
+        const { run } = start(answers, exitsThree);
+        return { code: await run.ended, ran: run.output(), errors: run.errors() };
+      }),
+    );
+    expect(answered).toMatchObject({ code: 3, ran: "ran\n" });
+    expect(answered?.errors).toContain("peak memory stand-in\n");
+    expect(refused).toMatchObject({ code: 3, ran: "ran\n" });
+    expect(refused?.errors).not.toMatch(/peak|fork/i);
+  });
+});
+
 function groupLives(leader: number): boolean {
   try {
     process.kill(-leader, 0);

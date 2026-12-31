@@ -42,7 +42,42 @@ export type ClaudeModePolicy = {
    * and never the app's, which is a container's only way in.
    */
   shellPrefix?: true;
+  /**
+   * A rule about single calls of the client's file or command tools, a hook
+   * asked about its calls, or a sandbox it runs every command in. For a call
+   * it sends on to a tool of the app's (`toolAliases`), the client applies no
+   * rule or hook condition with content and no sandbox, and runs every other
+   * hook but names it the app's tool, `mcp__inside__Bash`, which a hook that
+   * reads the name does not know (measured on 2.1.234 and 2.1.358; the
+   * sandbox follows from the command running elsewhere).
+   */
+  judgesCalls?: true;
 };
+
+/** The client's file and command tools a rule can name with content, such as `Bash(rm:*)`. */
+const CALL_RULE = /^(?:Bash|Read|Edit|Write|MultiEdit|Glob|Grep)\(/;
+const ASKED_TOOL = /^(?:Bash|Read|Edit|Write)(?:\(|$)/;
+// i18n-exempt: the client's own names of the hook events about one call
+const CALL_EVENTS = ["PreToolUse", "PermissionRequest", "PostToolUse", "PostToolUseFailure"];
+
+function judgesCalls(
+  settings: Record<string, unknown>,
+  permissions: Record<string, unknown>,
+): boolean {
+  const names = (list: unknown, rule: RegExp) =>
+    Array.isArray(list) && list.some((one) => typeof one === "string" && rule.test(one));
+  if (names(permissions.deny, CALL_RULE) || names(permissions.ask, ASKED_TOOL)) return true;
+  if (settings.disableAllHooks === true) return false;
+  const hooks = settings.hooks;
+  return (
+    typeof hooks === "object" &&
+    hooks !== null &&
+    CALL_EVENTS.some((event) => {
+      const groups = (hooks as Record<string, unknown>)[event];
+      return Array.isArray(groups) && groups.length > 0;
+    })
+  );
+}
 
 /** One command hook as the managed tier and an organization's policy both name it. */
 export function clientHookKey(event: string, matcher: string, command: string): string {
@@ -105,7 +140,7 @@ export type ClaudeModeRole = "crew" | "app-tools";
 /**
  * The mode a client was asked for and why, the one it last reported, once
  * it did, and whether the session moved it to auto mode itself
- * (`bypassTurnedOff`, `claudeRollingSession.ts`).
+ * (`bypassTurnedOff`, `claudeSessionMode.ts`).
  */
 export type ClaudePermissionRead = {
   requested: ClaudeRequestedMode;
@@ -133,16 +168,18 @@ export function claudeModePolicy(effective: Settings | undefined): ClaudeModePol
     string,
     unknown
   >;
+  const sandboxes = sandbox.enabled === true;
   return {
     bypassOff: permissions.disableBypassPermissionsMode === "disable",
     autoOff: permissions.disableAutoMode === "disable" || settings.disableAutoMode === "disable",
     managedRulesOnly: settings.allowManagedPermissionRulesOnly === true,
     clientHooks: managedHooks(settings),
     // The client's own defaults: no sandbox, and unsandboxed commands allowed.
-    ...(sandbox.enabled === true && sandbox.allowUnsandboxedCommands === false
+    ...(sandboxes && sandbox.allowUnsandboxedCommands === false
       ? { sandboxesCommands: true as const }
       : {}),
     ...(env.CLAUDE_CODE_SHELL_PREFIX ? { shellPrefix: true as const } : {}),
+    ...(sandboxes || judgesCalls(settings, permissions) ? { judgesCalls: true as const } : {}),
   };
 }
 
@@ -191,7 +228,7 @@ export function claudeModeWorks(
 
 /**
  * What a session does with the mode its client reports, at start or when
- * the client moves (`ClaudeRollingSession.notePermissionMode`): it goes on
+ * the client moves (`ClaudeSessionMode.notePermissionMode`): it goes on
  * where that mode works. A session that asked for bypass and runs in
  * another mode met a policy its read before the start did not hold, such
  * as a server-managed one the client fetched as it started, which turned

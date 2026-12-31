@@ -18,6 +18,8 @@ A field the act needs, such as the key, sits under the rows: a labelled mono `In
 **The buttons.**
 At the panel's foot, right-aligned: Not now (ghost), then the act (primary, the dialog's one accent), named with the act's verb ("Turn on", "Allow").
 The act stays disabled until every field it needs holds something; Enter in a field presses it.
+Pressed, it reads "Working..."
+(`acting`) while the dialog waits for the answer, and the dialog stays with the reason when it was refused.
 
 **The keys.**
 Focus starts on the first field, or on Not now when there is none, so Enter alone never agrees.

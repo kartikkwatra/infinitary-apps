@@ -121,7 +121,7 @@ describe("pinning a task (INF-3127)", () => {
   });
 
   // The approved plan's rule that a pinned task lists in Pinned and nowhere
-  // else: an old pinned part brings no old closed parent into Done · 7d,
+  // else: an old pinned part brings no old closed parent into Done, 7d,
   // while a live part still brings its parent, as before.
   it("pulls no old closed parent onto the board with old pinned work", () => {
     const f = taskProtocolFixture();

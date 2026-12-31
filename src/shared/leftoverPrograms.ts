@@ -48,6 +48,18 @@ export const taskStopSchema = z.object({
   at: z.number().int().nonnegative(),
   /** Registered by a task whose commands run in a container: it runs in one, and never on the computer. */
   inside: z.literal(true).optional(),
+  /**
+   * The task whose close took the stop and the branches it had created
+   * through that computer's git endpoint, by repository: each run of the
+   * stop, a later look's or a successor's close included, gets a key that
+   * deletes only these (docs/leftover-programs.md, "At the close").
+   */
+  git: z
+    .object({
+      task: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+      branches: z.record(z.string().max(512), z.array(z.string().min(1).max(512)).max(500)),
+    })
+    .optional(),
 });
 export type TaskStop = z.infer<typeof taskStopSchema>;
 
@@ -149,6 +161,20 @@ export const leftoversReportSchema = z.object({
   removed: z.array(stopOutcomeSchema).optional(),
   /** How many keeps went to `handedTo` with the stops. */
   handedKeeps: z.number().int().nonnegative().optional(),
+  /**
+   * What the task registered on a home this one took over from, by that
+   * home's name: none of it ran here, since its commands were written for
+   * that computer, which runs its stops if it returns.
+   */
+  leftWith: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(160),
+        stops: z.array(stopLabelSchema),
+        keeps: z.array(stopLabelSchema),
+      }),
+    )
+    .optional(),
 });
 export type LeftoversReport = z.infer<typeof leftoversReportSchema>;
 
@@ -164,6 +190,7 @@ export function reportsAnything(report: LeftoversReport): boolean {
     (report.handedKeeps ?? 0) > 0 ||
     (report.kept?.length ?? 0) > 0 ||
     (report.removed?.length ?? 0) > 0 ||
+    (report.leftWith ?? []).some((home) => home.stops.length + home.keeps.length > 0) ||
     report.holders === "unreadable"
   );
 }
@@ -322,6 +349,12 @@ export function leftoversPartsSaid(report: LeftoversReport): SaidPart[] {
   for (const job of report.removed ?? []) parts.push(removeSaid(job));
   for (const program of report.programs) parts.push(programSaid(program));
   for (const program of report.left ?? []) parts.push(leftSaid(program));
+  for (const home of report.leftWith ?? []) {
+    for (const label of home.stops)
+      parts.push(saidPart("recordNoteTaskLeftoverStopLeftWith", { label, computer: home.name }));
+    for (const label of home.keeps)
+      parts.push(saidPart("recordNoteTaskLeftoverJobLeftWith", { label, computer: home.name }));
+  }
   if (report.holders === "unreadable") parts.push(saidPart("recordNoteTaskLeftoverFoldersUnread"));
   return parts;
 }

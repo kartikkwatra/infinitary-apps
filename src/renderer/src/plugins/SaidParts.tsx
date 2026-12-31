@@ -1,18 +1,15 @@
+import { FACT_GAP } from "@shared/factGap";
 import { type CSSProperties, Fragment, useCallback, useLayoutEffect, useState } from "react";
 import { useRestLabel } from "../design/core/restLabel";
 
 export type SaidPart = { text: string; strong?: boolean; onRest?: boolean };
 
-/** The words between two parts, as the summary says them whole. */
-export const SAID_PART_JOIN = " · ";
-/** The room each side of the dot between two drawn parts: the design system's smallest space. */
-const DOT_SPACE = "--space-1";
 /** A subpixel of rounding is not a part that does not fit. */
 const FIT_SLACK_PX = 0.5;
 
 /**
  * Which parts the header draws in `room` px (INF-8181's plan, "Whole parts
- * only"): the parts in order, each whole, `dot` px between two drawn parts.
+ * only"): the parts in order, each whole, `gap` px between two drawn parts.
  * An `onRest` part is never drawn. The first part drawn always is, cut by
  * the header when even it does not fit; after it, the first part that does
  * not fit is left out with every part after it, so what shows keeps the
@@ -20,14 +17,14 @@ const FIT_SLACK_PX = 0.5;
  */
 export function wholePartsShown(
   parts: readonly { width: number; onRest?: boolean | undefined }[],
-  dot: number,
+  gap: number,
   room: number,
 ): boolean[] {
   let used: number | null = null;
   let full = false;
   return parts.map(({ width, onRest }) => {
     if (onRest || full) return false;
-    const next: number = used === null ? width : used + dot + width;
+    const next: number = used === null ? width : used + gap + width;
     if (used !== null && next > room + FIT_SLACK_PX) {
       full = true;
       return false;
@@ -81,7 +78,7 @@ export function SaidParts({
   fit: boolean;
   style?: CSSProperties;
 }) {
-  const whole = parts.map((part) => part.text).join(SAID_PART_JOIN);
+  const whole = parts.map((part) => part.text).join(FACT_GAP);
   const restMarks = parts.map((part) => (part.onRest ? "1" : "0")).join("");
   const [box, setBox] = useState<HTMLElement | null>(null);
   // Before a measure every part but those said on rest is drawn, and the header cuts the line.
@@ -99,11 +96,10 @@ export function SaidParts({
     const measure = () => {
       const widths = partWidths(box, parts);
       if (!widths) return setShown(null);
-      const space = Number.parseFloat(getComputedStyle(box).getPropertyValue(DOT_SPACE)) || 0;
-      const dot = (partWidths(box, [{ text: "·" }])?.[0] ?? 0) + 2 * space;
+      const gap = partWidths(box, [{ text: FACT_GAP }])?.[0] ?? 0;
       const next = wholePartsShown(
         widths.map((width, index) => ({ width, onRest: parts[index]?.onRest })),
-        dot,
+        gap,
         room.clientWidth,
       );
       setShown((last) =>
@@ -145,18 +141,14 @@ export function SaidParts({
     >
       {parts.map((part, index) => {
         const isDrawn = drawn[index] === true;
-        const dot = isDrawn && before;
+        const gap = isDrawn && before;
         if (isDrawn) before = true;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: the parts are a fixed row the panel says whole
           <Fragment key={index}>
             {index > 0 && (
-              <span
-                data-panel-summary-dot=""
-                // Each space of the dot is the dot's own room, not a mono space.
-                style={dot ? { wordSpacing: `calc(var(${DOT_SPACE}) - 1ch)` } : LEFT_OUT}
-              >
-                {SAID_PART_JOIN}
+              <span data-panel-summary-gap="" style={gap ? undefined : LEFT_OUT}>
+                {FACT_GAP}
               </span>
             )}
             <span

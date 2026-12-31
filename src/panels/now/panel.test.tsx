@@ -89,7 +89,7 @@ describe("the earlier group", () => {
   it("is labelled earlier, has no expand control, and is open", () => {
     const html = group("earlier", true, earlierTask);
     expect(html).toContain('data-now-group="earlier"');
-    expect(html).toContain(">earlier<");
+    expect(html).toContain(">Earlier<");
     expect(html).not.toContain("aria-expanded");
     expect(html).not.toContain("data-now-caret");
     expect(html).toContain('data-now-row="t9"');
@@ -100,7 +100,7 @@ describe("the earlier group", () => {
     // The status is in the name too: the keyboard and a screen reader get
     // what the pointer reads in the row's tooltip.
     expect(html).toContain(
-      'aria-label="FI3-81 · Investigate idle answer-task cleanup · firstmate-3000 · Done"',
+      'aria-label="FI3-81, Investigate idle answer-task cleanup, firstmate-3000, Done"',
     );
     expect(html).toContain("data-now-dot");
     expect(html).toContain('data-now-status="done"');
@@ -115,9 +115,9 @@ describe("the earlier group", () => {
       match: { in: "report", ref: "7", snippet: "…idle rows close themselves" },
     });
     expect(inReport).toContain(
-      '<span data-now-match="">In a report · <bdi>…idle rows close themselves</bdi></span>',
+      '<span data-now-match="">In a report <bdi>…idle rows close themselves</bdi></span>',
     );
-    expect(inReport).toContain('· Done · In a report: …idle rows close themselves"');
+    expect(inReport).toContain(', Done, In a report: …idle rows close themselves"');
     expect(group("earlier", true, { ...earlierTask, match: { in: "title" } })).not.toContain(
       "data-now-match",
     );

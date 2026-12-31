@@ -12,11 +12,11 @@ import { accessForClient, type ClaudeAccessSettings, carriedAccess } from "./cla
 import { claudeEnvFor, resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
 import {
-  type ClaudeNetwork,
-  readClaudeNetwork,
-  withClaudeNetwork,
+  type ClaudePersonEnv,
+  readClaudePersonEnv,
+  withClaudePersonEnv,
   withoutProxyAddresses,
-} from "./claudeNetwork";
+} from "./claudePersonEnv";
 import { handedSettings } from "./claudeSettingsFile";
 
 /**
@@ -30,7 +30,8 @@ import { handedSettings } from "./claudeSettingsFile";
  * executable (or INFINITARY_CLAUDE_CLI), the account's own folder named in
  * CLAUDE_CONFIG_DIR (or, with none given, the machine's default login with
  * it unset), no ambient key, none of the person's own Claude settings but
- * their access and network setup, and none of their connectors.
+ * their access and network setup and their privacy choices, and none of
+ * their connectors.
  */
 
 export type IdleClaudeQueryFactory<Q extends Pick<Query, "close">> = (params: {
@@ -48,10 +49,10 @@ export type IdleClaudeQueryOptions<Q extends Pick<Query, "close">> = {
   utilityQos?: boolean;
   /** The account's own folder; absent, the machine's default login. */
   configDir?: string;
-  /** The person's own token command, address and gateway headers, as a session is handed them (`claudeAccess.ts`). */
+  /** The person's own settings a session is handed, as it is handed them (`claudeAccess.ts`). */
   settings?: ClaudeAccessSettings;
-  /** The person's proxy and certificate authority; absent, read from their settings file (`claudeNetwork.ts`). */
-  network?: () => Promise<ClaudeNetwork>;
+  /** The person's proxy, certificate authority and privacy choices; absent, read as every client start does (`claudePersonEnv.ts`). */
+  personEnv?: () => Promise<ClaudePersonEnv>;
   /**
    * Laid over the child's environment after the credential boundary, as
    * `RunClaude`'s `env` is. Only tests set it, to box a client into scratch
@@ -111,11 +112,11 @@ export async function withIdleClaudeQuery<Q extends Pick<Query, "close">, T>(
     options.factory ??
     ((await import("@anthropic-ai/claude-agent-sdk"))
       .query as unknown as IdleClaudeQueryFactory<Q>);
-  const network = await (options.network ?? readClaudeNetwork)();
+  const person = await (options.personEnv ?? readClaudePersonEnv)();
   // The account's own login, or the machine's default, and nothing
   // ambient - the same boundary a crewmate session runs under (claudeCli.ts).
   const env = {
-    ...withClaudeNetwork(claudeEnvFor(undefined, options.configDir), network),
+    ...withClaudePersonEnv(claudeEnvFor(undefined, options.configDir), person),
     ...options.env,
   };
   const access = carriedAccess(await accessForClient(options.settings, env));

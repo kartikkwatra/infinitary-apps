@@ -427,6 +427,26 @@ describe("the window beside a command's first mate", () => {
       .toEqual([[true], [false], [true], [true]]);
   });
 
+  // Intent (#3530): an update never ends a window while a dictation records or its words are
+  // not yet safe. The first mate here runs in another program, whose update ends this window
+  // too, so the window says when it holds words, and again to a first mate that forgot it.
+  it("tells the first mate when the window holds words not yet sent, and again after a drop", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir);
+    await at.start();
+    const said = () => command.asked("inf:own-window:unsent-words");
+    at.shell.windowUnsent(1, true);
+    await expect.poll(said).toEqual([[true]]);
+    at.shell.windowUnsent(1, false);
+    await expect.poll(said).toEqual([[true], [false]]);
+    at.shell.windowUnsent(1, true);
+    await expect.poll(said).toEqual([[true], [false], [true]]);
+    await command.stop();
+    await command.open().settled();
+    await expect.poll(said, { timeout: 5_000 }).toEqual([[true], [false], [true], [true]]);
+  });
+
   // INF-7038's approved plan, Part 2, with the captain's answers: the phone stays quiet while
   // someone is at a computer showing the first mate, and acting on the phone counts as having
   // left it. This window's program reads its own computer and says so at each welcome and
@@ -606,6 +626,36 @@ describe("the window beside a command's first mate", () => {
     await expect.poll(() => at.relaunch.mock.calls, { timeout: 5_000 }).toEqual([[undefined]]);
   });
 
+  // Intent (#3530): an update never ends or reloads a window while a dictation records or its
+  // words are not yet safe. The first mate's program can be replaced while they stand here: they
+  // began after its last question, or a package manager replaced it without asking.
+  it("follows a replaced program only once the words its window holds are sent, and keeps their page until then", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir, { entry: "linux-unit", readyMs: 60_000 });
+    await at.start();
+    const said = () => command.asked("inf:own-window:unsent-words");
+    at.shell.windowUnsent(1, true);
+    await expect.poll(said).toEqual([[true]]);
+    at.command.records = stopped("updated", 75);
+    at.command.programReplaced = true;
+    await command.stop();
+    // The window stands under its notice when the new copy welcomes it, which starts its pages over.
+    await expect
+      .poll(() => at.shell.thisMac(), { timeout: 5_000 })
+      .toMatchObject({ command: { state: "waiting", ending: "updated" } });
+    at.command.records = { running: true, run: JOINED, lastStop: at.command.records.lastStop };
+    await command.open().settled();
+    await expect.poll(said, { timeout: 5_000 }).toEqual([[true], [true]]);
+    await expect.poll(() => at.shell.thisMac()).not.toHaveProperty("command");
+    expect(at.relaunch).not.toHaveBeenCalled();
+    expect(at.restartWindows).not.toHaveBeenCalled();
+    // What the window asks meanwhile is answered, so the words can be sent.
+    expect(await at.shell.dispatch("inf:repos:list", [])).toEqual({ run: "inf:repos:list" });
+    at.shell.windowUnsent(1, false);
+    expect(at.relaunch.mock.calls).toEqual([[undefined]]);
+  });
+
   // "This window installs it for the run, while the run holds the crew's saved work."
   it("installs an update itself where only a window can, with the first mate ending first", async () => {
     const command = commandRun();
@@ -627,9 +677,10 @@ describe("the window beside a command's first mate", () => {
     await at.shell.updateReplacing();
     expect(command.there.holds.at(-1)).toBe("replaced");
     // Then its starter lets it go, not forgotten: its agent would start the old copy again, and
-    // macOS's installer refuses to replace a copy that runs (INF-4113). The new window starts it.
+    // macOS's installer refuses to replace a copy that runs (INF-4113). The new window starts it,
+    // opened with none of this one's environment, so the stop says to keep its proxy (#2149).
     expect(heldAtStop).toEqual(["replaced"]);
-    expect(at.starter.stop.mock.calls).toEqual([[{ forget: false }]]);
+    expect(at.starter.stop.mock.calls).toEqual([[{ forget: false, replacing: true }]]);
   });
 
   // INF-1352's plan, piece 7, starter=login-agent: an earlier command's stop is not this one's.

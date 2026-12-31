@@ -111,7 +111,7 @@ export function AboutPage({ version }: { version: string | null }) {
       <div className="phone-heading">
         {/* i18n-exempt: the product's name */}
         <h3>Infinitary</h3>
-        {version && <p className="phone-path">{m.phoneSettingsVersion({ version })}</p>}
+        {version && <p>{m.phoneSettingsVersion({ version })}</p>}
       </div>
       <div className="phone-links">
         <a href={PRIVACY_POLICY_PAGE} target="_blank" rel="noopener noreferrer">

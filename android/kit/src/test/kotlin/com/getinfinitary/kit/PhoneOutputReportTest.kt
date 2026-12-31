@@ -195,6 +195,7 @@ class PhoneOutputReportTest {
         assertTrue(PhoneOutputReport.reportable(reply))
         assertFalse("a problem line the app wrote", PhoneOutputReport.reportable(reply.copy(text = "Claude is out of reach.", problem = true)))
         assertFalse("a withdrawn message", PhoneOutputReport.reportable(reply.copy(withdrawn = true)))
+        assertFalse("an interrupted turn", PhoneOutputReport.reportable(reply.copy(text = "Interrupted", interrupted = true)))
         assertFalse("no reply yet", PhoneOutputReport.reportable(null))
     }
 }

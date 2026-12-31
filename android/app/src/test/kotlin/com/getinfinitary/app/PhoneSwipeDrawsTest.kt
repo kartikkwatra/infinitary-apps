@@ -6,6 +6,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -39,6 +42,10 @@ import org.robolectric.annotation.GraphicsMode
  * a slight jitter ... or when something new arrives in the background": what the deck may draw and make from the first
  * touch until the next card is in place (docs/android/ui-thread.md). It counts, and never reads a clock. The cards are the
  * iPhone kit's own Home fixture, each with its own choices, so a choice names the card it was made on.
+ *
+ * INF-20538, the person's words: "make sure we don't break any preloading optimizations we have that relies on knowing
+ * which card comes next". New cards come up before read ones, so the page the deck prepares can stand anywhere in the
+ * stack: it is the page that comes up all the same, and the right arrow's page is made too.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,11 +55,11 @@ class PhoneSwipeDrawsTest : PhoneScreenFixture() {
     private val computer = StandInComputer()
     private val stack = mutableListOf<JsonElement>()
     private lateinit var session: PhoneSession
-    private var made = 0
+    private var cards = 0
     private var seq = 0
 
     private fun card(): JsonObject {
-        val n = ++made
+        val n = ++cards
         return JsonObject(StandInComputer.home.list.first().jsonObject + mapOf(
             "id" to JsonPrimitive("c-$n"), "title" to JsonPrimitive("Chart buoy $n"),
             "actions" to StandInComputer.json(listOf(
@@ -63,12 +70,15 @@ class PhoneSwipeDrawsTest : PhoneScreenFixture() {
         ))
     }
 
-    private fun joined(cards: Int) {
+    private fun read(card: JsonElement) = JsonObject(card.jsonObject + ("currentUpdateSeen" to JsonPrimitive(true)))
+
+    /** A stack of `cards`, of which those named in `read` were read before; `memory` is the phone's class in MB. */
+    private fun joined(cards: Int, read: Set<Int> = emptySet(), memory: Int = 256) {
         // A phone with room for the next card's body: under 192 MB for an app, the deck keeps only the shown card's.
-        shadowOf(context.getSystemService(ActivityManager::class.java)).setMemoryClass(256)
+        shadowOf(context.getSystemService(ActivityManager::class.java)).setMemoryClass(memory)
         val saved = PreferencesSaved(context)
         PhoneSwipeToDecide.save(true, saved)
-        repeat(cards) { stack += card() }
+        repeat(cards) { stack += card().let { if (this.cards in read) read(it) else it } }
         session = inReach(computer, cards = JsonArray(stack.toList()), appearance = PhoneAppearance(saved), decoding = Dispatchers.Main, drawn = { drawn += it })
         compose.mainClock.autoAdvance = false
         rest()
@@ -93,6 +103,9 @@ class PhoneSwipeDrawsTest : PhoneScreenFixture() {
         frames(LANDING_FRAMES) { false }
     }
 
+    /** Every page and body made since the list was last cleared. */
+    private fun made() = drawn.filter { ':' in it }.toSet()
+
     /** Every choice sent, as the card it names and the choice. */
     private fun sent() = computer.invokes.filter { it["channel"].text == PhoneCardRequest.`act`.raw }.map { it["args"].list[0].text!! to it["args"].list[1].text!! }
 
@@ -113,6 +126,119 @@ class PhoneSwipeDrawsTest : PhoneScreenFixture() {
         compose.onNodeWithTag("card-c-2").assertIsDisplayed()
         rest()
         assertEquals("the next page is made once, at rest", listOf("page:c-3", "body:c-3"), drawn.filter { ':' in it })
+    }
+
+    /** Cards 1, 4 and 6 are new: each is ready before the swipe that brings it up, and the arrow's card beside it. */
+    @Test fun thePagePreparedAtRestIsTheNewCardThatComesUp() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7))
+        assertEquals(setOf("page:c-1", "body:c-1", "page:c-4", "body:c-4", "page:c-2", "body:c-2"), made())
+        for ((up, ahead) in listOf("c-4" to setOf("page:c-6", "body:c-6", "page:c-5", "body:c-5"), "c-6" to setOf("page:c-7", "body:c-7"))) {
+            drawn.clear()
+            swipe(shown)
+            assertEquals("the card prepared comes up", up, shown)
+            assertEquals("neither the touch nor the landing makes a page", emptySet<String>(), made())
+            rest()
+            assertEquals("ready after $up", ahead, made())
+        }
+    }
+
+    /** The stack stays as it was, and the card underneath changes. */
+    @Test fun aCardReadElsewhereGivesItsPlaceUnderneathToTheNextNewCard() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7))
+        drawn.clear()
+        stack[3] = read(stack[3])
+        push(stack)
+        rest()
+        assertEquals(setOf("page:c-6", "body:c-6"), made())
+        drawn.clear()
+        swipe("c-1")
+        assertEquals("c-6", shown)
+        assertEquals("neither the touch nor the landing makes a page", emptySet<String>(), made())
+    }
+
+    @Test fun theRightArrowsCardComesUpAsItWasLoaded() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7))
+        drawn.clear()
+        compose.onNodeWithTag("card-pager").onChildren().onLast().performClick()
+        frames(LANDING_FRAMES) { false }
+        assertEquals("c-2", shown)
+        assertEquals("the arrow's page was made ahead", emptySet<String>(), made())
+    }
+
+    /**
+     * INF-20538, the person's words: "a card that i've already seen repeatedly". The computer takes none of the sightings,
+     * so every card stays new to it, and one this phone showed still comes up no more while a card it did not show waits.
+     */
+    @Test fun aCardThisPhoneShowedStaysReadWhenTheComputerRefusesItsSighting() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7))
+        var refused = 0
+        fun refuse() {
+            val sightings = computer.invokes.filter { it["channel"].text == PhoneCardRequest.`seenUpdate`.raw }
+            for (sighting in sightings.drop(refused)) computer.frame("t" to "result", "id" to sighting["id"].whole, "ok" to false, "error" to "The harbour log is busy")
+            refused = sightings.size
+            rest()
+        }
+        refuse()
+        assertFalse("the computer's mark stands", session.cards.value.first { it.id == "c-1" }.currentUpdateSeen)
+        compose.onNodeWithTag("card-pager").onChildren().onLast().performClick()
+        rest()
+        assertEquals("c-2", shown)
+        for (up in listOf("c-4", "c-6", "c-7")) {
+            swipe(shown)
+            assertEquals(up, shown)
+            refuse()
+        }
+        assertEquals("the sightings of cards 1, 4 and 6 were refused", 3, refused)
+    }
+
+    /** The bug: with a new card underneath, the card a turn left lost its page, and the turn back drew it again. */
+    @Test fun aTurnBackShowsTheCardJustLeftAsItWas() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7))
+        val arrows = { compose.onNodeWithTag("card-pager").onChildren() }
+        for (stay in listOf(LANDING_FRAMES, REST_FRAMES)) {
+            drawn.clear()
+            arrows().onFirst().performClick()
+            frames(stay) { false }
+            assertEquals("c-7", shown)
+            arrows().onLast().performClick()
+            rest()
+            assertEquals("c-1", shown)
+            assertEquals("made again after $stay frames", emptySet<String>(), made().filterTo(mutableSetOf()) { it.endsWith("c-1") || it.endsWith("c-4") })
+        }
+    }
+
+    /** The bug: the turn ended the preparation, and with the same card underneath nothing started it again. */
+    @Test fun aTurnRightAfterALandingStillLeavesTheNextPageReady() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7), memory = 128)
+        swipe("c-1")
+        assertEquals("c-4", shown)
+        drawn.clear()
+        compose.onNodeWithTag("card-pager").onChildren().onLast().performClick()
+        rest()
+        assertEquals("c-5", shown)
+        assertTrue("the page underneath is ready at rest", "page:c-6" in made())
+    }
+
+    /** The bug: the arrival took the place underneath, and the card loaded there was dropped and made again for the arrow. */
+    @Test fun aNewCardArrivingOnAReadStackMakesOnlyItsOwnPage() {
+        joined(cards = 5, read = (1..5).toSet())
+        assertEquals(setOf("page:c-1", "body:c-1", "page:c-2", "body:c-2"), made())
+        drawn.clear()
+        stack += card()
+        push(stack)
+        rest()
+        assertEquals(listOf("page:c-6", "body:c-6"), drawn.filter { ':' in it })
+        drawn.clear()
+        compose.onNodeWithTag("card-pager").onChildren().onLast().performClick()
+        frames(LANDING_FRAMES) { false }
+        assertEquals("c-2", shown)
+        assertEquals("the arrow's page was kept", emptySet<String>(), made())
+    }
+
+    /** INF-17652's limit on a phone short of memory: only the shown card's body, and no page for the arrow. */
+    @Test fun aPhoneShortOfMemoryLoadsNoNeighbour() {
+        joined(cards = 7, read = setOf(2, 3, 5, 7), memory = 128)
+        assertEquals(setOf("page:c-1", "body:c-1", "page:c-4"), made())
     }
 
     /** The bug: the gesture kept the deck of the first touch on its card, so a later swipe threw away the page made since. */
@@ -141,8 +267,10 @@ class PhoneSwipeDrawsTest : PhoneScreenFixture() {
             false
         }
         assertEquals("c-1", shown)
+        assertEquals("only the card that came back is made by then", listOf("page:c-1", "body:c-1"), drawn.filter { ':' in it })
         rest()
-        assertEquals("only the card that came back is made", listOf("page:c-1", "body:c-1"), drawn.filter { ':' in it })
+        // Card 2 is read by now, so the next new one stands underneath, and card 2 stays loaded for the right arrow.
+        assertEquals("the next new card's page is made at rest", listOf("page:c-1", "body:c-1", "page:c-3", "body:c-3"), drawn.filter { ':' in it })
     }
 
     /** The bug: a step of preparing the next card ran after the press of Undo, and the card on screen went empty again. */
@@ -153,9 +281,11 @@ class PhoneSwipeDrawsTest : PhoneScreenFixture() {
         for (late in settled - 8..settled + 8) {
             swipe("c-1")
             frames(late) { false }
+            // Card 2 once, then another: a card is read once it has shown, so the next new one comes up after it.
+            val on = shown
             compose.onNodeWithTag("swipe-undo").performClick()
             frames(LANDING_FRAMES) {
-                compose.onNodeWithTag("card-c-2", useUnmergedTree = true).assertExists("Undo $late frames on: the card on screen went as the held one flew back")
+                compose.onNodeWithTag("card-$on", useUnmergedTree = true).assertExists("Undo $late frames on: the card on screen went as the held one flew back")
                 false
             }
             assertEquals("c-1", shown)

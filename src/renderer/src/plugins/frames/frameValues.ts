@@ -1,4 +1,4 @@
-import type { CardWidth } from "@shared/cards";
+import type { CardWidth } from "@shared/cardWidth";
 import { FRAME_BRIDGE_VERSION, type HostMessage } from "@shared/plugins/bridge";
 import type { Maximized } from "./frameController";
 

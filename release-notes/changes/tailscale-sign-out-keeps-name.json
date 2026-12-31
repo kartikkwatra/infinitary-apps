@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "tailscale-sign-out-keeps-name",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Signing built-in Tailscale back in after Sign out keeps the computer's Infinitary device name",
+      "body": "After Sign out, built-in Tailscale forgot its settings, so signing in again added the computer to your tailnet under the computer's own name instead of the one Infinitary gave it. Now it signs in again under the same name.",
+      "noPicture": "The Devices row looks as it always does; the change is which name the computer joins the tailnet under.",
+      "noDocsSite": "The docs site does not describe which name built-in Tailscale signs in under.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

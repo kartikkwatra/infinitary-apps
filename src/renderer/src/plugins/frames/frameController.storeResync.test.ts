@@ -1,5 +1,6 @@
 import type { StoreValue } from "@shared/personal/contracts";
-import type { PersonalStoreChange, PersonalStoreRequest } from "@shared/personal/manifest";
+import type { PersonalStoreChange } from "@shared/personal/manifest";
+import type { PersonalStoreRequest } from "@shared/personal/storeRequest";
 import type { HostMessage } from "@shared/plugins/bridge";
 import { describe, expect, it, vi } from "vitest";
 import { ReadExecutor } from "../reads/executor";

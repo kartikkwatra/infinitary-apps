@@ -45,10 +45,12 @@ export function parseGitLabApiRequest(
     scope: SCOPE,
     example: "/projects/group%2Fname/merge_requests/12",
   });
-  if (segments[0]?.toLowerCase() === "graphql") {
+  // Decoded, as the host reads it, so an escaped letter names the same place.
+  const lead = decodeURIComponent(segments[0] ?? "").toLowerCase();
+  if (lead === "graphql") {
     refuse("GraphQL is not available: the gateway sends REST calls only.");
   }
-  const inProject = segments[0]?.toLowerCase() === "projects" && segments[1] !== undefined;
+  const inProject = lead === "projects" && segments[1] !== undefined;
   const [, id = "", ...restSegments] = segments;
   const placeholder = inProject && standsForOwnProject([id], PROJECT_PATH, project !== null);
   if (write && verb === "DELETE" && inProject && restSegments.length === 0) {
@@ -59,6 +61,11 @@ export function parseGitLabApiRequest(
     (inProject &&
       project !== null &&
       decodeURIComponent(id).toLowerCase() === project.toLowerCase());
+  // GitLab reads an id with no slash as a project ID, since every project's path holds one.
+  // With no project of its own to read, a call's limits come from the project it names either way.
+  const named = decodeURIComponent(id);
+  const repositoryId =
+    inProject && !isProject && (project === null || !named.includes("/")) ? named : undefined;
   const rest = inProject ? restSegments.join("/") : "";
   const decoded = restSegments.map((segment) => decodeURIComponent(segment));
   const base =
@@ -72,6 +79,7 @@ export function parseGitLabApiRequest(
     rest,
     rerun: isProject && write && verb === "POST" && GITLAB_RERUN.test(decoded.join("/")),
     own: isProject,
+    ...(repositoryId !== undefined ? { repositoryId } : {}),
   };
 }
 

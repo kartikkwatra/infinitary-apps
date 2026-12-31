@@ -46,10 +46,8 @@ import { SettingError } from "./settingRows";
 const CARD_MAX_ROWS_HEIGHT = 232;
 
 const LABEL_STYLE = {
-  fontSize: "var(--text-xs)",
+  fontSize: "var(--text-sm)",
   fontWeight: 500,
-  letterSpacing: "var(--tracking-label)",
-  textTransform: "uppercase",
   color: "var(--fg-3)",
 } as const;
 
@@ -97,8 +95,8 @@ export function DecisionsGroup({
    * own broker in Secrets, so Gemini Decision 1's locked row says so (INF-16350's plan).
    */
   liveVoiceGeminiKept?: boolean;
-  /** Settles once the home answered, a provider pick's test question included. */
-  onSetDecisions: (decisions: DecisionsSettings) => unknown;
+  /** Settles once the home answered; `asks` is a provider's pick, which stands only once its test question was answered. */
+  onSetDecisions: (decisions: DecisionsSettings, asks?: boolean) => unknown;
   onSetDecisionKey: (id: DecisionModelId, key: string) => Promise<boolean>;
   onRemoveDecisionKey: (id: DecisionModelId) => void;
   onSetDecisionUse: (request: DecisionUseRequest) => void;
@@ -122,7 +120,7 @@ export function DecisionsGroup({
   const [keyState, setKeyState] = useState<"saving" | "refused" | null>(null);
 
   const answerer = decisions.settings.answerer;
-  const write = (next: DecisionsSettings) => onSetDecisions(next);
+  const write = (next: DecisionsSettings, asks = false) => onSetDecisions(next, asks);
   const chooseAdapted = (offering: string) =>
     write({ ...decisions.settings, answerer: { kind: "adapted", offering } });
   /**
@@ -163,15 +161,19 @@ export function DecisionsGroup({
    * the list stays open, saying what the question came to, until it did.
    */
   const chooseProvider = (provider: string, model: DecisionOffering, justApproved: boolean) => {
-    const saving = write({
-      ...decisions.settings,
-      answerer: decisionAnswererFor(decisions, provider, model.id),
-      egress: {
-        ...decisions.settings.egress,
-        [provider]: justApproved ? approved(provider) : kept(provider),
+    const again = pick?.provider === provider && pick.model === model.id;
+    const saving = write(
+      {
+        ...decisions.settings,
+        answerer: decisionAnswererFor(decisions, provider, model.id),
+        egress: {
+          ...decisions.settings.egress,
+          [provider]: justApproved ? approved(provider) : kept(provider),
+        },
       },
-    });
-    if (pick?.provider === provider && pick.model === model.id) {
+      !again,
+    );
+    if (again) {
       setPickingProvider(null);
       return;
     }
@@ -228,7 +230,10 @@ export function DecisionsGroup({
     }
     // A placed model that is gone is never named: its id may be all that is left.
     if (pinned === "fallback") return m.settingsDecisionsChosenFallback();
-    if (pinned === "held") return m.settingsDecisionsChosenHeld();
+    if (pinned === "held")
+      return answerer.kind === "adapted" && answerer.offering === "auto"
+        ? m.settingsDecisionsAutoHeld()
+        : m.settingsDecisionsChosenHeld();
     return undefined;
   })();
 
@@ -344,6 +349,7 @@ export function DecisionsGroup({
               mono
               autoComplete="off"
               aria-label={m.settingsDecisionsKeyLabel({ model: row.name })}
+              wordHint
               placeholder={m.settingsDecisionsKeyPlaceholder({ vendor: row.vendor })}
               value={keyDraft}
               disabled={keyState === "saving"}
@@ -509,7 +515,7 @@ export function DecisionsGroup({
                 </span>
                 <span
                   style={{
-                    fontFamily: "var(--font-mono)",
+                    fontFamily: "var(--font-ui)",
                     fontSize: "var(--text-sm)",
                     flex: 1,
                     minWidth: 0,
@@ -824,8 +830,8 @@ function ProviderCheckLine({
     <div
       role="status"
       style={{
-        fontFamily: "var(--font-mono)",
-        fontSize: "var(--text-xs)",
+        fontFamily: "var(--font-ui)",
+        fontSize: "var(--text-sm)",
         color: "var(--fg-2)",
         padding: text ? "0 8px 4px" : 0,
       }}
@@ -925,7 +931,7 @@ function DecisionAnswerer({
           ref={lineFit.ref}
           style={{
             lineHeight: "var(--space-5)",
-            fontFamily: "var(--font-mono)",
+            fontFamily: "var(--font-ui)",
             fontSize: "var(--text-sm)",
             color: danger ? "var(--danger)" : "var(--fg-2)",
             whiteSpace: "nowrap",
@@ -942,8 +948,8 @@ function DecisionAnswerer({
           <span
             data-decision-last-answer
             style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
+              fontFamily: "var(--font-ui)",
+              fontSize: "var(--text-sm)",
               color: "var(--fg-3)",
               overflowWrap: "anywhere",
             }}

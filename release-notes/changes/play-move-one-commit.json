@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "play-move-one-commit",
+      "reason": "The Android release workflow now sends a Google Play move's store listing and build in one commit, so the review its own listing starts cannot refuse the build; this changes only how the project releases its Android app, not the app itself."
+    }
+  ]
+}

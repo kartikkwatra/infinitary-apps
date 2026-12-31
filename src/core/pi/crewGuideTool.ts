@@ -4,9 +4,9 @@ import { crewmateTool, stringEnum } from "../session/tools";
 
 /**
  * `guide`: a crewmate's rules for one kind of work, read whole when that work
- * comes (`crewGuides.ts`). It is served only as a command
- * (`COMMAND_ONLY_TOOLS`) and bound only where the session's prompt names it
- * (`CrewmateToolDelegate.guides`), so the words and the command always agree.
+ * comes (`crewGuides.ts`). It is bound only where the session's prompt names
+ * it (`CrewmateToolDelegate.guides`), so the words and the command always
+ * agree.
  * A computer that runs work answers it from its own build, asking its home
  * nothing (`RUN_THERE_TOOLS`).
  */

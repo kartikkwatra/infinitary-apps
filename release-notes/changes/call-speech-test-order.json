@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "call-speech-test-order",
+      "reason": "Makes the iPhone call speech tests wait until the last piece of speech has been sent before they check what the computer heard. The app does not change."
+    }
+  ]
+}

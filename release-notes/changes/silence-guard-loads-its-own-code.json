@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "silence-guard-loads-its-own-code",
+      "reason": "Internal: the helper that wakes a paused first mate loads only its own code, so it takes about 16 MB less memory; when it wakes or restarts one stays as it was, and the main build refuses a guard that loads the message catalog again."
+    }
+  ]
+}

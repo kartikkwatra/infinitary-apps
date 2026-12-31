@@ -63,15 +63,15 @@
 }
 
 .fm-forges-sub {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
   overflow-wrap: anywhere;
 }
 
 .fm-forges-state {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 
@@ -141,10 +141,8 @@
 }
 
 .fm-forges-group-label {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
 }
 

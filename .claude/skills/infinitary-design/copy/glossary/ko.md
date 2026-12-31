@@ -2,8 +2,8 @@
 
 The reader is a Korean-speaking person who runs their own projects with an AI crew and has never opened a terminal.
 Sentences use 해요체, polite and warm without the stiffness of 합니다체, and labels, buttons and menu items are plain noun phrases (e.g. "설정 열기", "병합됨").
-The person is addressed as "선장님" when the first mate speaks to them, and "선장" alone in feed labels such as "선장 · …"; "your" is usually left out, as Korean does, and the person's own voice is "나" / "내".
-Korean uses Western punctuation: a period, comma, question mark and colon with no space before them, and "·" and "→" kept as in English.
+The person is addressed as "선장님" when the first mate speaks to them, and "선장" alone in feed labels such as "선장 …"; "your" is usually left out, as Korean does, and the person's own voice is "나" / "내".
+Korean uses Western punctuation: a period, comma, question mark and colon with no space before them, and "→" kept as in English.
 A number sits directly against its counter or unit with no space ("3개", "5분", "{count}줄"), but a measurement unit written in Latin letters keeps a space ("1.6 GB", "{kilobytes} KB").
 Particles after a filled value are avoided by word order, or written in the paired form "을(를)", "은(는)", "이(가)" where they cannot be avoided; "에", "에서" and "의" need no pair.
 
@@ -20,6 +20,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | administrative template (Windows) | 관리 템플릿 | Windows's own Korean name in the Group Policy editor. |
 | administrator password | 관리자 암호 | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | 조언 | The Advise button: "조언". |
+| adviser (the model an Advise press asks) | 조언자 | On its finding card's Advice block. |
 | agent plugins | 에이전트 플러그인 | Only the plugins turned on in the person's coding agent; a panel stays 패널. |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | AI 기반 에이전트 | "AI 에이전트" for AI agents in general. |
 | Allow for this task (secrets approval button) | 이 작업에 허용 | Lets any program in one task use the secret until the task closes. |
@@ -83,6 +84,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Crew actions | 선원들의 동작 | Settings → General's setting |
 | Crew use (a secret's label for Always allowed or Asks you) | 선원들의 사용 | |
 | crewmate | 선원 | One helper; "Crewmate" as a tab label is 선원 |
+| critic (the model a Critique press asks) | 비평자 | On its plan card's Critique block. |
 | critique (a plan's) | 비평 |  |
 | custom API | 사용자 지정 API | A connection to a model server the person adds themselves; macOS Korean says 사용자 지정 |
 | Decision / Note / Attention | 결정 / 알림 / 주의 | Card kinds |
@@ -120,6 +122,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | folder picker | 폴더 선택 창 | The system window for choosing a folder, as the app's own message names it. |
 | font (Settings → Appearance) | 글꼴 | |
 | forget (a computer, on the phone) | 지우기 | As iOS forgets a network; kept apart from 제거 and 나가기. |
+| forward (another computer's connection passed on) | 포워딩 | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | 프레임 | In the administrator guide's section on the crew's browser. |
 | Full access | 전체 권한 | a Crew actions mode |
 | gate | 관문 | What work passes before it merges; kept apart from 검사 |
@@ -181,7 +184,9 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Mine (Community's tab, and the mark on the person's own item) | 만든 항목 | What the person made, whether or not it is shared; the mark on one item in Find is "내가 만듦". |
 | model | 모델 | |
 | Models board | 모델 보드 | The board of models under Intelligence in Settings |
+| Most added (an order of Community's Find) | 많이 추가된 순 | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | 마운트 | "마운트 한도" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | 마운트되어 있는 | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | 컴퓨터로 옮기기 | Opens the picker beside 옮길 곳; its confirm button is 옮기기. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | 그것 없이 옮기기 | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute (on a call) | 음소거 / 음소거 해제 | The call controls; 음소거됨 while muted. |
@@ -192,6 +197,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | offline, disconnected | (not used) | 연락 닿지 않음 instead |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | 온디맨드 / 어려움 / 보통 / 간단, 난이도 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | 이번만 | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | 정렬 | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | 연락 닿지 않음 | Avoids 오프라인 and 연결 끊김 |
 | Override (a merge card's state where your words pass a hold) | 보류 넘기기 | Names what your words do: pass a hold (보류). |
 | Overruled (the Wrapped number) | 추천 변경 | |
@@ -293,6 +299,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | tag (a project's name for a kind of task) | 태그 | The app's own word and the usual Korean software loanword, never 라벨; no plural form. "Tag a task" is 작업에 태그를 붙이다, taking one off is 태그를 떼다, "By tag" is 태그별. |
 | tailnet (a person's Tailscale network) | Tailscale 네트워크 | Never "tailnet", as the Tailscale rows already say. |
 | Take back (a listing the person shared) | 내리기 | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | 제어 넘겨받기 / 제어 돌려주기 | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | task | 작업 | |
 | task board | 작업 보드 | 보드 alone for the board itself. |
 | task key (a project's task numbering, "INF") | 작업 키 | The project's own key is 프로젝트의 키 |
@@ -320,11 +327,13 @@ Particles after a filled value are avoided by word order, or written in the pair
 | user (another user account on this computer) | 사용자 | "as {user}" is "{user}(으)로", as in "다른 사용자로 실행" |
 | version | 버전 | Replaces SHA and hash |
 | video generation, video (Settings > Intelligence list) | 동영상 생성, 동영상 | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | 가상 머신 | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | 투표, 표 | A count takes 표 with no space: "{count}표". |
 | waiting on others (sub-line under Working) | 다른 사람을 기다림 | |
 | Waiting on you (board lane) | 선장님을 기다림 | |
 | warm working copy | 미리 준비된 작업 사본 |  |
 | watch (on a crewmate's change while its checks run) | 지켜보기 | "지켜보기가 끝나요". |
+| web address (where a browser opens the first mate) | 웹 주소 | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | 웹 검색 | Exa Free keeps its own name. |
 | where the project lives | 프로젝트가 있는 곳 | "the project's host" is 프로젝트 호스트 |
 | workflow run (GitHub Actions) | 워크플로 실행 | "워크플로 실행이 실패함"; the workflow itself is 워크플로. |

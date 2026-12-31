@@ -335,7 +335,8 @@ export class ChangeContext {
    */
   locate(
     taskId: string,
-    purpose: "check" | "open" = "check",
+    /** `close` reaches a pull request the task still has after its delivery moved to local-only. */
+    purpose: "check" | "open" | "close" = "check",
     on: "current" | "own" | "new-request" | { repoId?: string } = "current",
   ): { said: string; stop?: "identity" } | Located {
     const record = this.options.tasks.get(taskId.trim());
@@ -353,7 +354,10 @@ export class ChangeContext {
       return { said: `Task ${record.id}'s repository is no longer registered; cannot check CI.` };
     }
     const delivery = deliveryForRecord(record, repo?.delivery, repo);
-    if (!opensPullRequest(delivery)) {
+    if (
+      !opensPullRequest(delivery) &&
+      !(purpose === "close" && record.delivery?.prNumber !== undefined)
+    ) {
       return {
         said:
           purpose === "open"
@@ -407,7 +411,7 @@ export class ChangeContext {
       destination &&
       (identity
         ? !requestAtRepo(destination, identity)
-        : purpose === "check" &&
+        : purpose !== "open" &&
           on !== "new-request" &&
           ownNumber !== undefined &&
           !savedRequestAtRepo(record, destination, ownNumber, record.branch, ownURL))

@@ -105,6 +105,14 @@ html[data-window-material="translucent"] body {
     background: var(--bg-0);
   }
 }
+/* While the window itself may be solid, the page stays as opaque as it was
+   when it asked for that, whatever the wash says by now: a see-through page
+   over a solid window would show no desktop, then all of it in one frame.
+   app/windowSolid.ts takes the mark off once the material is back, and the
+   body fades from here (docs/translucent-window.md, "Truly solid"). */
+html[data-window-material="translucent"][data-window-solid] body {
+  background: var(--bg-0);
+}
 
 /* Focus (design skill: --focus-ring, never a browser-default outline;
    docs/keyboard.md, "Seeing where focus is"). Every control the keyboard
@@ -501,6 +509,10 @@ html[data-list-covers-right-rail] [data-rail="right"] {
   overflow: hidden;
 }
 
+[data-word-hint]::placeholder {
+  font-family: var(--font-ui);
+}
+
 /* Placeholder text stays centered in the empty voice input, but the field
    itself is left-aligned so the caret blinks on the left, not the center.
    It takes the theme's placeholder token: the browser's own grey is the
@@ -690,7 +702,10 @@ html[data-panel-dragging] iframe {
 }
 /* The remove zone above the message box, shown while a removable panel is
    held (components/panel/Panel.prompt.md, "Removing a panel"). Under the
-   pointer it turns danger and the ghost and line go. */
+   pointer it turns danger and the ghost and line go. It sits over the
+   conversation's last messages, so both states draw on an opaque surface: the
+   danger tint is translucent and lies over that surface, never over the words
+   behind it. */
 [data-panel-remove-zone] {
   position: fixed;
   z-index: 998;
@@ -702,6 +717,7 @@ html[data-panel-dragging] iframe {
   padding: 0 var(--space-4);
   border: 1px dashed var(--line-2);
   border-radius: var(--radius-l);
+  background: var(--bg-1);
   font-family: var(--font-ui);
   font-size: var(--text-sm);
   color: var(--fg-3);
@@ -718,7 +734,7 @@ html[data-panel-dragging] iframe {
 }
 [data-panel-remove-zone][data-lit] {
   border: 1px solid var(--danger);
-  background: var(--danger-dim);
+  background: linear-gradient(var(--danger-dim), var(--danger-dim)), var(--bg-1);
   color: var(--danger);
 }
 
@@ -733,8 +749,8 @@ html[data-panel-dragging] iframe {
   padding: 0 var(--space-2);
 }
 [data-rail-more-titles] {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
   overflow: hidden;
   text-overflow: ellipsis;

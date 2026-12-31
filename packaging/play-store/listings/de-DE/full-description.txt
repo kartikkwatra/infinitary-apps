@@ -10,6 +10,8 @@ Das Widget auf dem Startbildschirm zeigt, was auf dich wartet. Halte das App-Sym
 
 Deine Arbeit bleibt deine. Deine Nachrichten und Antworten gehen nur an deinen eigenen Computer, über eine verschlüsselte Verbindung, die nur dem Schlüssel deines Computers vertraut. Damit dich die Karten deines Computers auch bei geschlossener App erreichen, meldet sich das Telefon außerdem beim Benachrichtigungs-Relay von Infinitary an, das versiegelte Karten weiterleitet, die es nicht lesen kann. Es sendet nichts an KI-Anbieter, braucht kein Konto und zeigt keine Werbung.
 
+Manche Karten können deine Kamera oder dein Mikrofon verwenden, solange sie geöffnet sind, etwa ein kleines Spiel, das deinen Bewegungen folgt. Du erlaubst es jedes Mal auf der Karte, die App zeigt es an, solange es an ist, und nichts, was die Karte sieht oder hört, wird gesendet, bis du etwas in ihr drückst.
+
 So startest du: Installiere Infinitary auf deinem Mac-, Windows- oder Linux-Computer von getinfinitary.com, öffne dann Einstellungen, Geräte, Ein Telefon und scanne den Code mit dieser App.
 
 Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Arbeit auszuprobieren.

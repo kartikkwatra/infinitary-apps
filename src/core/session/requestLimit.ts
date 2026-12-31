@@ -120,6 +120,14 @@ export function untilLimit<T>(work: () => Promise<T>): Promise<T> {
   return store?.running ? Promise.race([run, store.running.limited]) : run;
 }
 
+/**
+ * Work a request starts and others go on needing, such as a sign-in's renewal:
+ * giving up on that request never aborts it.
+ */
+export function outsideRequest<T>(work: () => T): T {
+  return current.exit(work);
+}
+
 /** What the crewmate hears when the home gives up on a request. */
 export function limitText(channel: ToolRequest, tool: string, step: string): string {
   const minutes = REQUEST_QUIET_MS / 60_000;

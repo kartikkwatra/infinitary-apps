@@ -23,10 +23,10 @@ const finding = (patch: Partial<KnowledgeRef> = {}): KnowledgeRef => ({
 describe("a knowledge reference", () => {
   it("is read by what it is, its id, what it says and where it stands", () => {
     expect(referenceLabel(finding())).toBe(
-      "Finding f-abc123: A retry keeps the original message identity · Checked",
+      "Finding f-abc123: A retry keeps the original message identity\u2003Checked",
     );
     expect(referenceLabel(finding({ standing: "recheck" }))).toBe(
-      "Finding f-abc123: A retry keeps the original message identity · Needs rechecking",
+      "Finding f-abc123: A retry keeps the original message identity\u2003Needs rechecking",
     );
     expect(
       referenceLabel(
@@ -37,7 +37,7 @@ describe("a knowledge reference", () => {
       referenceLabel(
         finding({ kind: "concept", title: "Old idea", standing: null, retired: true }),
       ),
-    ).toBe("Concept f-abc123: Old idea · Retired");
+    ).toBe("Concept f-abc123: Old idea\u2003Retired");
   });
 
   it("marks a finding checked with evidence, one worth another look, and the rest alike", () => {

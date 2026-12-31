@@ -72,7 +72,7 @@ it("reuses compaction statements while reading fresh history and parameters", ()
 
 // INF-2238's scaling reproduction: recompilation was not the whole cost.
 // Trimming revisited protected payloads on every over-cap write. Exercise
-// the installed index on saved data, and ask SQLite for each actual plan.
+// the compaction set on saved data, and ask SQLite for each actual plan.
 it("seeks compactable candidates after reopening saved data and keeps every exemption", () => {
   const dir = scratchDir("infinitary-compaction-index-");
   const before = openDatabase(dir);
@@ -111,7 +111,8 @@ it("seeks compactable candidates after reopening saved data and keeps every exem
   });
   stored.insertConcerns(concerned, [{ taskId: "review", relation: "waiter", via: null }]);
   const retained = stored.listFor("checks");
-  before.exec("DROP INDEX task_events_compaction");
+  // A record whose set an older build never made: the next open makes and fills it.
+  before.exec("DROP TABLE task_events_compactable");
   before.close();
 
   const db = openDatabase(dir);
@@ -145,7 +146,7 @@ it("seeks compactable candidates after reopening saved data and keeps every exem
       }[];
       expect(
         plan.some((row) =>
-          /SEARCH task_events USING INDEX task_events_compaction/.test(row.detail),
+          /SEARCH task_events_compactable USING PRIMARY KEY \(event_task=\?/.test(row.detail),
         ),
       ).toBe(true);
       expect(plan.some((row) => /TEMP B-TREE/.test(row.detail))).toBe(false);

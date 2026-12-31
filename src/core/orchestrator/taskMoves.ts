@@ -1045,7 +1045,7 @@ export class TaskMoves {
       const prepared = router ? await router.inOrder(move) : await move();
       if (!prepared) return;
       this.host.clearSignInCard(taskId);
-      this.options.inbox.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
+      this.options.inbox.holds.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
       const resumed = await this.host.resumeTask(taskId, "switch-reopen", prepared);
       if (this.carrying.has(taskId)) this.host.carryOn(resumed);
       else if (deliver) this.host.deliverPendingToTask(resumed);

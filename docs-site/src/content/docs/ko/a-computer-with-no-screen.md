@@ -50,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 Fedora에서는 같은 방법으로 `sudo dnf install ./infinitary-*.rpm`으로 .rpm을 설치하세요.
 패키지는 Infinitary가 그곳에서 실행하는 데 필요한 git과 Xvfb도 설치해요.
 
+NixOS에서는 시스템 구성으로 설치하세요.
+그 페이지에서 Nix 레시피의 링크를 복사한 다음, 레시피를 구성 옆에 저장하세요:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+그 구성에 패키지를 추가한 다음 `sudo nixos-rebuild switch`를 실행하세요:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+레시피는 git과 Xvfb도 함께 가져와요.
+구성이 git 저장소에 있는 flake라면 먼저 레시피에 `git add`를 실행하세요. Nix는 git이 아는 파일만 읽어요.
+
 다른 x64 또는 ARM64 Linux 시스템에서는 AppImage를 받고 `chmod +x`로 실행할 수 있게 하세요.
 AppImage에는 git, Xvfb, FUSE 2가 설치되어 있어야 하고, GTK 3처럼 데스크톱에는 있지만 서버에는 흔히 없는 라이브러리도 필요해요.
 이 페이지에서 `infinitary`라고 하는 곳에는 대신 AppImage 파일의 경로를 입력하세요.
@@ -146,6 +162,9 @@ Windows PC는 암호를 묻지 않으므로, Windows PC에서 참여하려면 �
 
 1단계와 같은 방법으로 새 패키지를 설치하세요.
 그곳의 Infinitary가 새 버전을 알아차리고, 멈춘 다음 새 버전으로 알아서 다시 시작해요.
+
+NixOS에서는 1단계처럼 새 레시피를 이전 레시피에 덮어써서 저장하고 `sudo nixos-rebuild switch`를 실행하세요.
+그런 다음 `infinitary start-at-boot`를 다시 실행하세요. 그전까지는 그곳에서 이전 버전이 계속 실행돼요.
 
 Ubuntu나 Fedora 패키지를 암호 없이 업데이트하도록 허용하려면 일등항해사 컴퓨터의 업데이트 행에서 명령 옆에 있는 **SSH로 실행**을 선택하세요.
 계정, 주소, 명령을 확인한 다음 관리자 암호를 입력하고 **명령 실행**을 선택하세요.

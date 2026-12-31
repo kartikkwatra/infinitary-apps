@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-keys-and-call-journeys-wait",
+      "reason": "Test-only fix: the Android keys journey waits for every Settings row above Integrations before its arrow keys, and the Android call journey waits for its second card before it shows the first. No app behavior changes."
+    }
+  ]
+}

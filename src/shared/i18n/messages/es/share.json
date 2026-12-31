@@ -52,9 +52,9 @@
   "shareNotesShow": "Mostrar notas, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "one": "Notas · {count}",
-    "many": "Notas · {count}",
-    "other": "Notas · {count}"
+    "one": "Notas\u2003{count}",
+    "many": "Notas\u2003{count}",
+    "other": "Notas\u2003{count}"
   },
   "shareOpenLink": "Abrir",
   "sharePausedHeading": "Esta página está en pausa",

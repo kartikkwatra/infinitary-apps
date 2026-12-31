@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "Слова о вас, которые станут публичными",
   "listingStripNote": "До вашего нажатия ничего не отправляется.",
   "listingStripNumber": "GitHub присваивает репозиторию номер при создании, и запись затем указывает и его.",
+  "listingStripPictures": "Её изображения в Сообществе, нарисованные по вымышленным данным",
   "listingStripPull": "{project}, через pull request",
   "listingStripRemoved": "Файлы, которых нет в этой версии",
   "listingStripRepository": "Репозиторий",

@@ -63,7 +63,7 @@ struct PhoneSentPictureRow: View {
         if gone.contains(index) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(name).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
-                Text(PhoneMessages.sentPictureGone()).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).lineLimit(2)
+                Text(PhoneMessages.sentPictureGone()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).lineLimit(2)
             }
             .padding(.horizontal, PhoneTheme.space2)
             .frame(width: Self.height * 2, height: Self.height, alignment: .leading)

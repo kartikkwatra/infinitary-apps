@@ -108,10 +108,10 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   answerStack(bridge, home);
   await openSize();
   await openWindow(bridge);
-  const label = askedLabel({ at: Date.now() }).split(" · ")[0] as string;
+  const label = askedLabel({ at: Date.now() }).split("\u2003")[0] as string;
 
   await shownCard(SHORT_TITLE);
-  expect(inShown("[data-card-asked-label]").textContent).toMatch(new RegExp(`^${label} · `));
+  expect(inShown("[data-card-asked-label]").textContent).toMatch(new RegExp(`^${label}\\s`));
   expect(inShown("[data-question-bubble-words]").textContent).toContain(
     askedWords(SHORT_ASK, false),
   );
@@ -166,7 +166,7 @@ test("a card shows the message it answers, folding a long one to two lines", asy
 
   await shownCard(AUTOMATION.title);
   expect(inShown("[data-card-asked-label]").textContent).toMatch(
-    new RegExp(`^${ASKED_LABELS.automation} · `),
+    new RegExp(`^${ASKED_LABELS.automation}\\s`),
   );
   expect(inShown("[data-card-asked-name]").textContent).toBe(AUTOMATION.name);
   expect(shownEntry()?.querySelector("[data-question-bubble]")).toBeNull();
@@ -178,11 +178,11 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   await shownCard(CLICK.title);
   const clickLabel = inShown("[data-card-asked-label]");
   expect(clickLabel.textContent).toMatch(
-    new RegExp(`^${ASKED_LABELS.chose} on “${CLICK.card}” · `),
+    new RegExp(`^${ASKED_LABELS.chose} on “${CLICK.card}”\\s`),
   );
   expect(clickLabel.getAttribute("data-card-asked-open")).toBe("card-plan");
   expect(inShown("[data-question-bubble-words]").textContent).toContain(
-    `${CLICK.choice} · ${CLICK.written}`,
+    `${CLICK.choice}\u2003${CLICK.written}`,
   );
   await userEvent.click(clickLabel);
   await shownCard(CLICK.card);
@@ -195,7 +195,7 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   await shownCard(REPLY.title);
   const replyLabel = inShown("[data-card-asked-label]");
   expect(replyLabel.textContent).toMatch(
-    new RegExp(`^${ASKED_LABELS.replied} on “${REPLY.card}” · `),
+    new RegExp(`^${ASKED_LABELS.replied} on “${REPLY.card}”\\s`),
   );
   expect(replyLabel.getAttribute("data-card-asked-open")).toBe("card-draft");
   expect(inShown("[data-question-bubble-words]").textContent).toContain(REPLY.words);

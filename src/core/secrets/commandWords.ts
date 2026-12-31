@@ -223,6 +223,9 @@ export const SECRETS_FAILURE_WORDS = {
   signal: (signal: string) =>
     `A signal, ${signal}, stopped the program, so it may have done part of its work.`,
   // i18n-exempt: served to the asking agent, which reads English
+  libraryNotLoaded:
+    "A signal, SIGABRT, stopped the program, so it may have done part of its work. Its error output holds the system loader's line for a library it could not load: check that the libraries it needs are there. A program can print that line itself, so the use stays unknown.",
+  // i18n-exempt: served to the asking agent, which reads English
   "task-command":
     "Its error output holds the lines one of Infinitary's own task commands prints when it has no channel to its task: the run called one, and it never reaches its task from a protected run. Run that command from your own shell instead, before or after the protected run.",
   // i18n-exempt: served to the asking agent, which reads English
@@ -244,8 +247,9 @@ export const SECRETS_FAILURE_WORDS = {
 
 /** What a failed run's reason says, or what its exit code usually means; nothing otherwise. */
 export function failureWords(
-  receipt: Pick<UseReceipt, "exitCode" | "failure">,
+  receipt: Pick<UseReceipt, "exitCode" | "failure" | "libraryNotLoaded">,
 ): string | undefined {
+  if (receipt.libraryNotLoaded) return SECRETS_FAILURE_WORDS.libraryNotLoaded;
   const failure: UseFailure | undefined = receipt.failure;
   if (!failure) {
     if (receipt.exitCode === 126) return SECRETS_FAILURE_WORDS.exit126;

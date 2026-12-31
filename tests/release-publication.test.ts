@@ -732,6 +732,52 @@ describe("a release's published assets", () => {
     expect(gh.calls().flat()).not.toContain("--clobber");
   });
 
+  // Alpha run 52354145963: main's workflow files changed while it was cut, and
+  // GitHub then refused the run's own token the tag.
+  it("makes no tag when GitHub refuses it and says how to, then records on the tag once it is there", () => {
+    const gh = standInGh(COMMIT);
+    const tag = `v${VERSION}`;
+    const zip = gh.zip(VERSION, "build");
+    const adopt = () => gh.run("adopt", PRIVATE, tag, zip, { PRERELEASE: "true", LATEST: "false" });
+    const creates = () =>
+      gh.calls().filter(([command, verb]) => command === "release" && verb === "create").length;
+    gh.moveWorkflows(PRIVATE, COMMIT);
+    const refused = adopt();
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("::error title=GitHub refused the release's tag::");
+    expect(refused.stderr).toContain(`make the tag ${tag} on that commit`);
+    expect(refused.outputs).toEqual({});
+    expect(gh.published(PRIVATE, tag)).toBeNull();
+    expect(gh.gh("api", `repos/${PRIVATE}/git/ref/tags/${tag}`, "--jq", ".ref").status).toBe(1);
+
+    // A tag on any other commit is refused before a release goes on it.
+    gh.tag(PRIVATE, tag, OTHER_COMMIT);
+    const elsewhere = adopt();
+    expect(elsewhere.status).toBe(1);
+    expect(elsewhere.stderr).toContain(`tag ${tag} names ${OTHER_COMMIT}`);
+    expect(creates()).toBe(1);
+
+    gh.tag(PRIVATE, tag, COMMIT);
+    const recorded = adopt();
+    expect(recorded.status, recorded.stderr).toBe(0);
+    expect(recorded.outputs.state).toBe("uploaded");
+    expect(gh.published(PRIVATE, tag)?.[NAME]).toBe(`${VERSION} build`);
+    expect(gh.created(PRIVATE, tag)).toEqual(
+      expect.arrayContaining(["--verify-tag", "--prerelease"]),
+    );
+  });
+
+  it("makes no release while GitHub does not say whether the tag is there", () => {
+    const gh = standInGh(COMMIT);
+    gh.refuse([PRIVATE], [{ kind: "taken" }, { kind: "forbidden" }]);
+    const unread = gh.run("adopt", PRIVATE, `v${VERSION}`, gh.zip(VERSION, "build"), {
+      PRERELEASE: "true",
+    });
+    expect(unread.status).toBe(1);
+    expect(unread.stderr).toContain(`did not say whether ${PRIVATE} holds the tag v${VERSION}`);
+    expect(gh.calls().filter(([command]) => command === "release")).toEqual([]);
+  });
+
   // INF-2771: release run 42122748351's upload failed when GitHub answered the
   // record's create with HTTP 500 and made nothing.
   it("reads the release again after GitHub answers its create with a server error, and creates it once more only while missing", () => {
@@ -1014,6 +1060,51 @@ function cloudflareUpload(): string {
   if (!command) throw new Error("release.yml's upload step has no Cloudflare upload");
   return command;
 }
+
+// A stable promoted from an alpha 50 commits behind main: that source's own
+// copies of the release scripts knew nothing of a tag already there.
+it("records a release from an older source with the workflow's own script, on the tag already there", () => {
+  const dir = scratchDir("infinitary-older-record-");
+  const workspace = olderSourceWorkspace(dir, "upload");
+  writeFileSync(join(workspace, "packaging/alpha-notice.txt"), NOTICE);
+  const repository = releaseSource.repository;
+  const gh = standInGh(COMMIT);
+  gh.moveWorkflows(repository, COMMIT);
+  gh.tag(repository, "v0.8.23", COMMIT);
+  const zip = gh.zip("0.8.23", "build");
+  const sha = sha256Of("0.8.23 build");
+  const output = join(dir, "output");
+  const recorded = spawnSync(
+    "bash",
+    ["--noprofile", "--norc", "-e", "-c", declaredRun("upload", "private")],
+    {
+      cwd: workspace,
+      encoding: "utf8",
+      env: {
+        ...baseEnv(dir),
+        PATH: `${gh.bin}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: repository,
+        ARTIFACT: zip,
+        ARTIFACT_SHA256: sha,
+        TITLE: "infinitary 0.8.23",
+        TARGET: COMMIT,
+        SOURCE_COMMIT: COMMIT,
+        TAG_NAME: "v0.8.23",
+        ZIP_NAME: "Infinitary-0.8.23-universal.zip",
+        CHANNEL: "stable",
+        PROMOTED_FROM: "0.8.23-alpha.289",
+        HIGHLIGHTS: "lead-change",
+        SECOND_LOOKS: "",
+        WINDOWS_NAME: "Infinitary-0.8.23-windows-x64-setup.exe",
+      },
+    },
+  );
+  expect(recorded.status, recorded.stderr).toBe(0);
+  expect(readFileSync(output, "utf8")).toContain(`sha256=${sha}\nstate=uploaded\n`);
+  expect(gh.published(repository, "v0.8.23")).toHaveProperty("Infinitary-0.8.23-universal.zip");
+});
 
 // INF-640: replacement feeds publish without Homebrew; exact artifacts precede one atomic commit.
 describe("the Homebrew-free feed publication", () => {

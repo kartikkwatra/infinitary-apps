@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Dọn dẹp máy tính đã bật trở lại, nên Infinitary giữ nguyên trạng thái tự động khởi động lại.",
   "fseventsdOffThere": "Hộp thoại quản trị viên chỉ xuất hiện trên {computer}. Hãy nhấn Tắt tự động khởi động lại trong Infinitary trên máy Mac đó.",
   "fseventsdOffer": "Khởi động lại sẽ giải phóng phần lớn bộ nhớ này. macOS sẽ yêu cầu quản trị viên phê duyệt, và Infinitary sẽ lưu một mẫu chẩn đoán 10 giây trước đó. Các ứng dụng đang theo dõi tệp có thể cần mở lại.",
-  "fseventsdPressureLine": "{heading} · fseventsd: chiếm {size} GB",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd: chiếm {size} GB",
   "fseventsdReadingChanged": "Số liệu đo đã thay đổi. Infinitary không yêu cầu khởi động lại.",
   "fseventsdRecovered": "Đã thu hồi {size} trên {computer}",
   "fseventsdReplaced": "Dịch vụ theo dõi thay đổi tệp đã khởi động lại trên {computer}",

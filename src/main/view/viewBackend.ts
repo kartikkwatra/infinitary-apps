@@ -231,8 +231,9 @@ export type ViewBackendOptions = ViewNetworkOptions & {
   /**
    * The controlling computer confirms the first device with Touch ID or a
    * Mac's password, Windows Hello or a Windows password.
-   * A Windows PC also confirms Take over with it, since a copy there approves no
-   * other computer's uses (docs/devices.md, "Taking over"); elsewhere Take over
+   * A Windows PC and a Linux computer also confirm Take over with it (Windows
+   * Hello or the Windows password, polkit), since no approver of theirs
+   * confirms the person (docs/devices.md, "Taking over"); a Mac's Take over
    * asks the approver's Touch ID or password.
    */
   ownAuthentication?: () => FreshAuthentication | undefined;
@@ -432,7 +433,10 @@ export class ViewBackend {
     );
     this.pictures = new HomePictures((channel, args) => this.link.invoke(channel, args));
     this.pages = new HomePages({
-      invoke: (channel, args) => this.link.invoke(channel, args),
+      invoke: async (channel, args) => {
+        refusedForOlderHome(channel, args, this.link.state(), () => this.homeName());
+        return this.link.invoke(channel, args);
+      },
       ...(options.openPage ? { openPage: options.openPage } : {}),
       ...(options.returnHost ? { returnHost: options.returnHost } : {}),
       background: () => this.background,
@@ -477,9 +481,9 @@ export class ViewBackend {
             workDir: options.workDir,
             deviceId: options.record.grant.deviceId,
             authentication: () =>
-              ((options.platform ?? hostPlatform()) === "win32"
-                ? options.ownAuthentication?.()
-                : undefined) ?? macAuthentication(options.approver?.()),
+              ((options.platform ?? hostPlatform()) === "darwin"
+                ? undefined
+                : options.ownAuthentication?.()) ?? macAuthentication(options.approver?.()),
             words: viewTakeOverWords(options.platform ?? hostPlatform()),
             started: () => options.onMovedHere?.(),
             changed: () => this.changed(),
@@ -593,6 +597,7 @@ export class ViewBackend {
         if (channel === "inf:secrets:changed") void this.approver.refresh();
         if (channel === "inf:cards") this.notices.observe(payload);
         if (channel === "inf:settings:focus-mode") this.notices.observeFocusMode(payload);
+        if (channel === "inf:call:now") this.calls.heardNow(payload);
         if (channel === "inf:app:open-page") this.pages.openPage(payload, replayed);
         if (channel === "inf:window:captain-on-phone" && !replayed) options.phoneActed?.();
         if (channel === "inf:app:sign-in-page") void this.pages.openSignInPage(payload, replayed);
@@ -784,10 +789,20 @@ export class ViewBackend {
     return splitDialAddress(at)?.host ?? at;
   }
 
-  /** The other Mac's name: as it says it, as it was saved when this Mac joined, or its address. */
+  /**
+   * The other Mac's name: as it says it, as it was saved when this Mac
+   * joined, as its welcome told this computer's work, or its address. A
+   * window refused for Can control is never welcomed, so it learns the name
+   * only from its work, once that work was let in (docs/view.md, "A computer
+   * that cannot control").
+   */
   private homeName(): string {
     return (
-      this.link.state().name ?? this.joined.read()?.name ?? this.record.name ?? this.homeAddress()
+      this.link.state().name ??
+      this.joined.read()?.name ??
+      this.record.name ??
+      this.workHere?.homeName() ??
+      this.homeAddress()
     );
   }
 
@@ -850,7 +865,7 @@ export class ViewBackend {
 
   /**
    * The captain's Take over (docs/devices.md, "Taking over"), confirmed with
-   * Touch ID or the password, then asked of this Mac's own work.
+   * this computer's own confirmation, then asked of its own work.
    */
   async takeOver(): Promise<TakeOverOutcome> {
     if (!this.taking)
@@ -923,6 +938,12 @@ export class ViewBackend {
       const signed = await this.approver.bring(rawArgs[0] as SecretBringInput);
       if ("answer" in signed) return signed.answer as InvokeResponse<C>;
       forwarded = [signed.input];
+    }
+    if (channel === "inf:integrations:sign-in-return") {
+      const [{ id, address }] = rawArgs as [{ id: string; address: string }];
+      return this.pages.paste(id, address).catch((caught: unknown) => {
+        throw namedHereError(caught, () => this.homeName());
+      }) as Promise<InvokeResponse<C>>;
     }
     const refused = refusedForOlderHome(channel, rawArgs, this.link.state(), () => this.homeName());
     if (refused) return refused as InvokeResponse<C>;

@@ -5,7 +5,7 @@
       "kind": "feature",
       "area": "cards",
       "title": "Ask another model for advice on a review's findings",
-      "body": "When an independent review asks what to do about something it found, its card now has an Advise button beside the main choice. Another model reads the change and says whether each finding is correct, which option it would pick and whether a better one is missing. Pressing it answers nothing: the card leaves your stack and comes back once the reviewer has weighed the advice, changed where it agrees. The arrow beside Advise chooses the model. On iPhone, iPad and Android, the app chooses it.",
+      "body": "When an independent review asks what to do about something it found, its card now has an Advise button beside the main choice. Another model reads the change and says whether each finding is correct, which option it would pick and whether a better one is missing. Pressing it answers nothing: the card leaves your stack and comes back once the reviewer has weighed the advice, changed where it agrees. The arrow beside Advise chooses the model.",
       "picture": {
         "dark": "review-advice-dark.webp",
         "light": "review-advice-light.webp",

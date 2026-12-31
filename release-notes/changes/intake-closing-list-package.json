@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-closing-list-package",
+      "reason": "Internal: GitHub's look for fixed and repeated issues starts without a package its jobs never install. Nothing in the app changes."
+    }
+  ]
+}

@@ -12,7 +12,8 @@ import type {
  * writes the store over its task records; the service only calls it.
  */
 export type IntegrationAskStore = {
-  keep: (taskId: string, ask: IntegrationAsk) => void;
+  /** With `replaces`, the ask takes the place of the task's waiting one it names, or nothing is kept and this throws. */
+  keep: (taskId: string, ask: IntegrationAsk, replaces?: string) => void;
   /**
    * Put the ask on its task's approval card: the card already waiting for
    * the same connection, or a new one (INF-2993 piece 2). It answers
@@ -22,21 +23,25 @@ export type IntegrationAskStore = {
   /**
    * The first mate has no task (INF-1108): the host files the row its card
    * gates (`TaskService.capture.fileHostCardTask`), keeps the ask there and
-   * presents the card, answering with its id. Absent, the first mate's call
-   * is refused.
+   * presents the card, answering with its id: the first mate's card already
+   * waiting for the same connection, or a new one named for the ask
+   * (`ownCardId`). With `replaces`, the ask takes the place of the waiting
+   * one it names, or nothing is kept and this throws. Absent, the first
+   * mate's call is refused.
    */
-  keepForFirstmate?: (ask: IntegrationAsk) => string;
+  keepForFirstmate?: (ask: IntegrationAsk, replaces?: string) => string;
   /**
-   * A panel has no task either: the host keeps its ask on a row it files
-   * for the card, one card per panel and action at a time
-   * (docs/integrations.md, "Panels"). It answers the new card's id, or that
+   * A panel has no task either: the host keeps its ask on the row it files
+   * for the card, one ask per panel and action at a time
+   * (docs/integrations.md, "Panels"). It answers the id of the card that lists it, or that
    * one is already up for that panel and action, or that the captain chose
    * Not now and the panel's line has not asked again since. Absent, a
    * panel's call that asks is refused.
    */
   keepForPanel?: (ask: IntegrationAsk) => PanelAskKept;
   take: (taskId: string, askId: string) => IntegrationAskTaken;
-  record: (taskId: string, askId: string, outcome: WriteAskOutcome) => void;
+  /** `given` marks a yes that covered this one call (`IntegrationAsk.given`). */
+  record: (taskId: string, askId: string, outcome: WriteAskOutcome, given?: "once") => void;
   /**
    * Keep the captain's Allow for the rest of this task on the asking task
    * (INF-2993), and read a task's allowances, none once it closed. Absent,
@@ -50,6 +55,14 @@ export type IntegrationAskStore = {
    * never screens (docs/integrations.md, "Inside a job you allowed").
    */
   declines?: (taskId: string) => readonly IntegrationDecline[];
+  /** What a card's Why it asks reads (`whyActionAsks`); absent, it counts no other task. */
+  past?: (taskId: string, since: number) => PastAsks;
+};
+
+/** The integration asks of a task, and of each other task in its project live since a time. */
+export type PastAsks = {
+  own: readonly IntegrationAsk[];
+  others: readonly (readonly IntegrationAsk[])[];
 };
 
 /** What keeping a panel's ask came to (`IntegrationAskStore.keepForPanel`). */
@@ -67,6 +80,8 @@ export type IntegrationAskSent = {
   place: string;
   outcome: WriteAskOutcome;
   answer?: string;
+  /** The answer holds words kept only for some days (`keptLabelOf`), so no file may keep it. */
+  dated?: true;
   /** The captain's Allow for the rest of this task this click kept (INF-2993). */
   allowance?: IntegrationAllowance;
 };

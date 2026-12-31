@@ -1,6 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import type { PanelMoveResult, PanelSettingChanges } from "@shared/personal/contracts";
-import { actionNameSchema } from "@shared/plugins/manifest";
+import { actionNameSchema } from "@shared/plugins/actionName";
 import { z } from "zod";
 
 /**

@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "shared-panel-pictures",
+      "kind": "feature",
+      "area": "settings",
+      "title": "See what a shared panel looks like before you add it",
+      "body": "Panels in Settings, Community now show as a grid of pictures, and a panel's page shows its whole picture. When you share a panel, Infinitary draws it from made-up data, once dark and once light, and the card shows both pictures before anything is public. A panel shared before this shows its name until its next version.",
+      "docsSite": [
+        "settings",
+        "what-leaves-your-computer"
+      ],
+      "picture": {
+        "dark": "shared-panel-pictures-dark.webp",
+        "light": "shared-panel-pictures-light.webp",
+        "alt": "Shared panels in Community as a grid of pictures, each with its name, author and Add"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

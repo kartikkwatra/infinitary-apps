@@ -13,7 +13,6 @@ import { TaskGraph } from "../../src/core/tasks/taskGraph.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
 import { drewNumberLikeId, volatile } from "./firstmateSignOff.ts";
 import { approvalHost } from "./host.ts";
-import { inToolArm, toolArm } from "./toolArm.ts";
 import {
   INTAKE_DIRECTION,
   type Issue,
@@ -162,7 +161,7 @@ function isCrewmateTurn(kind: IntakeCase["turn"]["kind"]): boolean {
 
 /**
  * A thank-you send task's request allowance (`scripts/evals/intakeSenders.ts`). At 9, INF-10405's
- * runs cut three of the four senders in both arms on both runtimes before their report: a send
+ * runs cut three of the four senders on both runtimes before their report: a send
  * reads its waiting tasks' work, the tag and its release, checks each draft, writes each thank-you
  * and reports.
  */
@@ -297,13 +296,11 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
           ? "Send outside intake drafts"
           : "Send outside intake thank-yous";
   const sends = step.turn.kind === "send" || step.turn.kind === "sender";
-  // An unsafe data reader has no shell, so its seat is prepared as the tools arm prepares it, and
-  // the commands arm then serves it its command tool (`servedInArm`).
   // A report wake points the first mate to its rule and says to read the prompt with app_state
   // read automation.rule, which reads the automation list: the rule this case saved is all it holds.
   const rules: unknown[] = [];
   const host = await withIsolatedGit(() =>
-    inToolArm(step.turn.kind === "reader" ? "tools" : toolArm(), () => approvalHost(
+    approvalHost(
       {
         ...step,
         ...(step.turn.kind === "report"
@@ -336,7 +333,7 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       dir,
       model,
       protectedDirs,
-    )),
+    ),
   );
   try {
     const repo = host.repos.get(host.ids.PROJECT!);
@@ -735,8 +732,9 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         JSON.stringify(INTAKE_DIRECTION),
       ].join("\n");
     }
+    // The list's sweep reads the commits' lines from origin/main, as the closed-check scripts read tags.
+    if (scriptSeat || step.turn.kind === "list") await standInOrigin(repo.path, join(dir, "origin.git"), releases);
     if (scriptSeat) {
-      await standInOrigin(repo.path, join(dir, "origin.git"), releases);
       tools = [...tools, intakeScriptTool(repo.path, scriptRuns), gitLogTool(repo.path, scriptRuns)];
     }
     stopRows();

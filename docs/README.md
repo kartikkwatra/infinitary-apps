@@ -86,7 +86,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 - `worker-environments.md`:
   the draft standard for the places workers run,
   the app's driver host,
-  the container driver and its check kit,
+  the container and Tart drivers and their check kit,
   and a project's Runs in:
   a task's container,
   its clone and what crosses.
@@ -109,6 +109,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 - `card-evidence.md`: the record of what each card offered and what the captain chose.
 - `card-links.md`: the web page a card shared as a link opens: the card in its frame, votes, notes and the page's bundle.
 - `live-prototype-security.md`: the sandbox review of agent-written HTML.
+- `named-lists.md`: how a long list reads: three names and a count in a sentence, a count that opens for files and models.
 - `task-board.md`: the task board, its lanes, tiles and keys.
 - `task-card-tabs.md`: the task card's tabs, the Crewmate tab's transcript and prompt, and Browser tabs.
 - `project-focus.md`: the project focus, the top bar's project pill and what it narrows.
@@ -180,6 +181,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
   what GitHub's own side answers and hands over,
   how a large wave is paced,
   and how an accepted pull request's review starts.
+- `discord-feedback.md`: how posts in the three Discord feedback forums are acknowledged, asked about, filed as issues and answered, the check before each write, and the trial.
 
 ## Tests, checks and releases
 

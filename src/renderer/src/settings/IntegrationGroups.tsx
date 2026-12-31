@@ -84,7 +84,7 @@ export function GroupedActions({
     groupRules: NonNullable<IntegrationView["groupRules"]>;
   };
   renderAction: (action: IntegrationActionView) => ReactNode;
-  onGroupRule: (effect: IntegrationEffect, allowed: boolean) => Promise<unknown>;
+  onGroupRule: (effect: IntegrationEffect, allowed: boolean) => void;
 }) {
   const many = integration.actions.length > ACTIONS_SHOWN_OPEN;
   const [open, setOpen] = useState<ReadonlySet<IntegrationEffect>>(() =>
@@ -167,8 +167,7 @@ export function GroupedActions({
 /**
  * A group's line: its name and count, which fold and open its actions,
  * the standing rule a tool the server adds takes when it is Always allowed,
- * and its one rule button. The press shows the rule it asked for at once and
- * goes back to the view's once the home answers.
+ * and its one rule button.
  */
 function GroupLine({
   integration,
@@ -183,27 +182,23 @@ function GroupLine({
   actions: readonly IntegrationActionView[];
   open: boolean;
   onToggle: () => void;
-  onGroupRule: (effect: IntegrationEffect, allowed: boolean) => Promise<unknown>;
+  onGroupRule: (effect: IntegrationEffect, allowed: boolean) => void;
 }) {
   const state = groupState(actions);
-  // The press shows until the view it was made on changes: the home answered it or refused it.
-  const seen = `${state.rule} ${state.allowed} ${state.count}`;
-  const [pending, setPending] = useState<{ rule: GroupState["rule"]; on: string } | null>(null);
-  const shownRule = pending?.on === seen ? pending.rule : state.rule;
   const destructive = actions.filter((action) => action.destructive).length;
   const standing = standsAllowed(integration, effect);
   const name = GROUP_WORDS[effect]();
   const sends = effect === "sends";
   const words =
-    shownRule === "mixed"
+    state.rule === "mixed"
       ? m.settingsIntegrationsGroupMixed({
           allowed: String(state.allowed),
           count: String(state.count),
         })
-      : ruleWords(shownRule, integration.asker);
+      : ruleWords(state.rule, integration.asker);
   // A send reaches other people, so its group's press only ever asks.
-  const allowed = sends ? false : shownRule !== "allow";
-  const pressable = state.count > 0 && (!sends || shownRule !== "ask");
+  const allowed = sends ? false : state.rule !== "allow";
+  const pressable = state.count > 0 && (!sends || state.rule !== "ask");
   const note =
     destructive === actions.length
       ? m.settingsIntegrationsGroupAllDestructive()
@@ -261,18 +256,14 @@ function GroupLine({
         variant="ghost"
         size="sm"
         className="fm-forges-state fm-integration-rule"
-        data-integration-group-rule={shownRule}
+        data-integration-group-rule={state.rule}
         aria-label={m.settingsIntegrationsGroupRuleLabel({
           group: name,
           rule: words,
         })}
         off={!pressable}
         note={note}
-        onClick={() => {
-          if (!pressable) return;
-          setPending({ rule: allowed ? "allow" : "ask", on: seen });
-          onGroupRule(effect, allowed).catch(() => setPending(null));
-        }}
+        onClick={() => onGroupRule(effect, allowed)}
       >
         {words}
       </Button>

@@ -111,7 +111,7 @@ describe("task tools", () => {
 
   // Intent: INF-1177 piece 2 keeps the same declared facts when work is filed before it starts.
   it.each([true, false])(
-    "files ongoing %s and requested intelligence without a special kind",
+    "files ongoing %s and requested intelligence beside the declared kind",
     async (ongoing) => {
       const { delegate, byName } = toolset();
       await byName.get("create_task")?.execute("subject", {
@@ -120,9 +120,10 @@ describe("task tools", () => {
         user_words: "teach me chess",
         ongoing,
         intelligence: "high",
+        kind: "chore",
       });
       expect(delegate.plan).toHaveBeenCalledWith(
-        expect.objectContaining({ shape: { ongoing, intelligence: "high" } }),
+        expect.objectContaining({ shape: { ongoing, intelligence: "high", kind: "chore" } }),
       );
     },
   );
@@ -162,6 +163,7 @@ describe("task tools", () => {
       user_words: "fix it on release",
       repo_id: "repo-meter",
       into: "release",
+      kind: "fix",
     });
     expect(filed?.content[0]?.text).toBe(
       'Nothing was filed. into "release" is not a branch where meter lives.',
@@ -191,6 +193,7 @@ describe("task tools", () => {
       user_words: "fix it on hotfix",
       repo_id: "repo-meter",
       into: "hotfix",
+      kind: "fix",
     });
     expect(filed?.content[0]?.text).toBe(
       "Nothing was filed. into cannot be checked here. Leave into out.",
@@ -214,6 +217,7 @@ describe("task tools", () => {
       user_words: "fix it on hotfix",
       repo_id: "repo-meter",
       into: " hotfix ",
+      kind: "fix",
     });
     expect(delegate.plan).toHaveBeenCalledWith(
       expect.objectContaining({ shape: expect.objectContaining({ into: "hotfix" }) }),
@@ -230,6 +234,7 @@ describe("task tools", () => {
       blocked_by: ["SCR-2"],
       start_policy: "when-ready",
       priority: 1,
+      kind: "implement",
     });
     expect(delegate.plan).toHaveBeenCalledWith({
       title: "Write the ADR",
@@ -238,6 +243,7 @@ describe("task tools", () => {
       blockedBy: ["SCR-2"],
       startPolicy: "when-ready",
       priority: 1,
+      shape: { kind: "implement" },
     });
     expect(result?.content[0]?.text).toBe("Planned SCR-3");
     await expect(
@@ -247,9 +253,11 @@ describe("task tools", () => {
 
   // INF-143: declaration presence, not the words of the task, controls automatic admission.
   it("keeps safe drafting and explicitly independent automatic creation available", async () => {
-    const input = JSON.parse(
+    const recorded = JSON.parse(
       readFileSync("tests/fixtures/accepted-plan/inf143-early-starts.json", "utf8"),
     ).calls[0].args;
+    // The recording predates the refusal of a filing that names no kind (#3364).
+    const input = { ...recorded, kind: "implement" };
     const { delegate, byName } = toolset();
     const refused = await byName.get("create_task")?.execute("undeclared", input);
     expect(delegate.plan).not.toHaveBeenCalled();
@@ -277,7 +285,9 @@ describe("task tools", () => {
       });
       expect(refused).toHaveProperty("details.refusal.kind", "undeclared-prerequisites");
       // INF-461: the refusal points to the one home of what [] declares.
-      expect(refused?.content[0]?.text).toContain("as create_task's blocked_by says");
+      expect(refused?.content[0]?.text).toContain(
+        "as infinitary-task-axi create's blocked_by says",
+      );
       expect(delegate.update).not.toHaveBeenCalled();
       expect(delegate.startNow).not.toHaveBeenCalled();
     }
@@ -304,6 +314,7 @@ describe("task tools", () => {
       title: "Implement the meter",
       goal: "The meter shows the week",
       user_words: "add a weekly meter",
+      kind: "implement",
       constraints: [{ kind: "free", text: line }, { kind: "tests-required" }],
       delivery_note: "stack on top of PR 41",
     });

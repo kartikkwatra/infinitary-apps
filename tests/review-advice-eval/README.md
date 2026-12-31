@@ -1,18 +1,18 @@
 # Review advice eval
 
-This eval scores the words the advisor on a review's findings runs on (docs/delivery-rigor.md, "Advising on review findings").
+This eval scores the words the adviser on a review's findings runs on (docs/delivery-rigor.md, "Advising on review findings").
 Each case is one past Review finding card as it first went up, with the finding the review recorded, the builder's goal and last report before the card, and the change at the version the findings read.
 The label is the person's own answer: what they picked for each question, against the option the reviewer recommended.
 
-An advisor flags a question when it picks another option than the recommended one, or a new one.
+An adviser flags a question when it picks another option than the recommended one, or a new one.
 A question is positive when the person answered it with another option than the recommended one.
 So precision says how often a flag was right, recall how many of the person's changes the advice saw coming, F1 joins the two, and accuracy counts every question.
-The score also says how often the advisor's pick was the person's own option, which is stricter.
+The score also says how often the adviser's pick was the person's own option, which is stricter.
 A person can turn a sound recommendation down for reasons no code shows, so recall has a ceiling below one.
 
 - `build-cases.ts` builds the case folders from an app's record, opened read-only, and a clone of the project that holds the reviewed versions.
   It writes each brief with the product's own `renderReviewAdviceBrief`, so a changed wording is scored by building again.
-- `run-one.sh` runs one advisor on one case with file reading alone.
+- `run-one.sh` runs one adviser on one case with file reading alone.
   It makes the case's working copy for that run and removes it when the run ends, so a round holds only as many copies as run at once.
 - `score.ts` reads each run's verdict against its label.
 

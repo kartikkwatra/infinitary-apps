@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import { tsOf } from "../../src/core/integrations/providers/mcp/slackEvents";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { openDatabase } from "../../src/core/storage/db";
@@ -125,7 +126,7 @@ test("a task held until someone replies in a Slack thread starts again on someon
       await expect.poll(async () => (await opened()).length, { timeout: 30_000 }).toBe(1);
       await slack.browse((await opened())[0] ?? "");
       await expect(tab.locator('[data-integration-row="mcp-slack"]')).toContainText(
-        INTEGRATIONS_MCP_WORDS.connected,
+        sentenceCase(INTEGRATIONS_MCP_WORDS.connected),
         { timeout: 30_000 },
       );
       await pressWindowKey(app, "Escape", []);

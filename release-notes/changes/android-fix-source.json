@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-fix-source",
+      "reason": "Repository release tooling: the script, workflow input and written procedure that build an Android crash fix on the build people already have; nothing in the apps changes."
+    }
+  ]
+}

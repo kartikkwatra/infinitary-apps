@@ -25,6 +25,13 @@ export const AUTOMATION_PROJECT_FILES = contractChange("project-file-rules");
  */
 export const AUTOMATION_STOPPED_BY = contractChange("integration-use-on");
 
+/**
+ * An event rule's event as typed facts (`automation-event-fact.md`): an older
+ * view reads a rule strictly, so it gets the rule without `event` and shows
+ * its English `when` as before.
+ */
+export const AUTOMATION_EVENT_FACT = contractChange("automation-event-fact");
+
 /** The answers that carry rules: the list, and the one rule a save, a state change or an Apply answers. */
 const RULE_ANSWERS = new Set([
   "inf:automation:list",
@@ -35,9 +42,10 @@ const RULE_ANSWERS = new Set([
 
 type Listed = { rules?: readonly { id?: unknown; spec?: object; source?: unknown }[] };
 
-function withoutStoppedBy(rule: unknown): unknown {
-  if (!rule || typeof rule !== "object" || !("stoppedBy" in rule)) return rule;
-  const { stoppedBy: _by, ...rest } = rule as Record<string, unknown>;
+function without(rule: unknown, fields: readonly string[]): unknown {
+  if (!rule || typeof rule !== "object" || !fields.some((field) => field in rule)) return rule;
+  const rest = { ...(rule as Record<string, unknown>) };
+  for (const field of fields) delete rest[field];
   return rest;
 }
 
@@ -51,12 +59,16 @@ export function automationFor(
   changes: readonly string[] | null | undefined,
 ): unknown {
   if (!RULE_ANSWERS.has(channel)) return value;
-  if (!listsChange(changes, AUTOMATION_STOPPED_BY)) {
+  const unread = [
+    ...(listsChange(changes, AUTOMATION_STOPPED_BY) ? [] : ["stoppedBy"]),
+    ...(listsChange(changes, AUTOMATION_EVENT_FACT) ? [] : ["event"]),
+  ];
+  if (unread.length > 0) {
     const list = value as Listed;
     value =
       list && Array.isArray(list.rules)
-        ? { ...list, rules: list.rules.map(withoutStoppedBy) }
-        : withoutStoppedBy(value);
+        ? { ...list, rules: list.rules.map((rule) => without(rule, unread)) }
+        : without(value, unread);
   }
   if (channel !== "inf:automation:list") return value;
   const times = listsChange(changes, AUTOMATION_SEVERAL_TIMES);

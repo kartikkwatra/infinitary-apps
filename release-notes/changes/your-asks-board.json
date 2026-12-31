@@ -5,7 +5,7 @@
       "kind": "feature",
       "area": "tasks",
       "title": "See the work each of your messages started",
-      "body": "The task board has a Your asks view after Done · 7d. It lists each of your messages that started work, newest first, with its tasks and how many are done. A merged task says whether your app has it yet, and finished tasks fold into one line you can open. Run Show your asks from command search to open it.",
+      "body": "The task board has a Your asks view after Done, 7d. It lists each of your messages that started work, newest first, with its tasks and how many are done. A merged task says whether your app has it yet, and finished tasks fold into one line you can open. Run Show your asks from command search to open it.",
       "picture": {
         "dark": "your-asks-board-dark.webp",
         "light": "your-asks-board-light.webp",

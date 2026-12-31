@@ -27,7 +27,7 @@ import { CLAUDE_SEAT_ACCOUNT, launchClaudeSeat, say } from "./claudeSeat";
 import { type LaunchedApp, launchApp } from "./launch";
 import { mockModelsJson } from "./mockModels";
 import {
-  CLASSIFY_CHORE_MARKER,
+  LOOKUP_ASK_MARKER,
   type MockProviderServer,
   SPAWN_PROMPT_MARKER,
   startMockProvider,
@@ -99,7 +99,7 @@ async function startStubJev(): Promise<StubJev> {
     url: "",
     seen: [],
     status: 200,
-    choice: "chore",
+    choice: "retrieval",
     confidence: 0.93,
     served: "jev-1.13.0",
   };
@@ -316,8 +316,12 @@ test.describe("the surface", () => {
     return page.locator('[data-slot-group="decisions"]');
   }
 
+  /**
+   * By its Back button: a closed dialog hands focus to the button that opened
+   * it, and once that button's fact shows, Escape lets the fact go and stops.
+   */
   async function closeSettings(page: Page) {
-    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.locator("[data-screen-label]")).not.toHaveAttribute(
       "data-screen-label",
       "Settings",
@@ -582,7 +586,7 @@ test.describe("the calls", () => {
 
   test("off by default: a fresh install classifies a spawn without touching the endpoint", async () => {
     const { userDataDir } = launched;
-    const task = await spawn("Meter fix");
+    const task = await spawn(`Meter fix: ${LOOKUP_ASK_MARKER}`);
 
     // The classification happened - on one of the captain's own subscription
     // models, through the adapter, exactly as it did before S7.
@@ -604,7 +608,7 @@ test.describe("the calls", () => {
     await turnOnJev();
 
     const before = stub.seen.length;
-    const task = await spawn("Wire the meter");
+    const task = await spawn(`Wire the meter: ${LOOKUP_ASK_MARKER}`);
 
     // ONE request per spawn, with the captain's own key as a bearer and
     // nothing claiming to be a browser.
@@ -628,12 +632,12 @@ test.describe("the calls", () => {
 
     // The answer reaches the record as the native model, and its certainty
     // is prose on the routing decision rather than a typed field.
-    expect(shapeOf(task).kind).toBe("chore");
+    expect(shapeOf(task).kind).toBe("retrieval");
     expect(shapeOf(task).kind_source).toBe("classifier:jev/jev-1.13.0");
     expect(shapeOf(task)).not.toHaveProperty("kind_confidence");
     expect(shapeOf(task).kind_detail).toBe("p=0.93");
     expect(readReasons(userDataDir, task.id).join("\n")).toContain(
-      "shape kind=chore (classifier:jev/jev-1.13.0)",
+      "shape kind=retrieval (classifier:jev/jev-1.13.0)",
     );
     expect(readUsage(userDataDir)).toContainEqual({ provider: "typesafe", model: "jev-1.13.0" });
   });
@@ -643,7 +647,7 @@ test.describe("the calls", () => {
     await turnOnJev();
     stub.status = 401;
     const before = stub.seen.length;
-    const task = await spawn("Read the trailer");
+    const task = await spawn(`Read the trailer: ${LOOKUP_ASK_MARKER}`);
 
     // It tried once, was refused, and one of the captain's own subscription
     // models answered in its place - never a stall, never a card.
@@ -674,7 +678,7 @@ test.describe("the calls", () => {
 
     stub.status = 200;
     const before = stub.seen.length;
-    const task = await spawn("Back to our own");
+    const task = await spawn(`Back to our own: ${LOOKUP_ASK_MARKER}`);
     expect(stub.seen.slice(before)).toEqual([]);
     expect(String(shapeOf(task).kind_source ?? "")).not.toContain("jev");
   });
@@ -739,7 +743,7 @@ test("with Secrets, Jev's key moves in from its file, answers with no question, 
         DECISION_FIRST_APPROVAL_VERSION,
       );
       const before = stub.seen.length;
-      const task = await spawnIn(first, "Sweep the porch");
+      const task = await spawnIn(first, `Sweep the porch: ${LOOKUP_ASK_MARKER}`);
       expect(stub.seen.slice(before).map((call) => call.bearer)).toEqual([STUB_KEY]);
       expect(shapeOf(task).kind_source).toBe("classifier:jev/jev-1.13.0");
       const { history } = await page.evaluate(() => window.infinitary.secrets.view());
@@ -758,7 +762,7 @@ test("with Secrets, Jev's key moves in from its file, answers with no question, 
       expect(existsSync(keyDir)).toBe(false);
       expect(savedText()).not.toContain(replaced);
       const before = stub.seen.length;
-      await spawnIn(first, "Oil the hinge");
+      await spawnIn(first, `Oil the hinge: ${LOOKUP_ASK_MARKER}`);
       expect(stub.seen.slice(before).map((call) => call.bearer)).toEqual([replaced]);
     });
 
@@ -879,7 +883,7 @@ for (const world of [
 
     test("classifies a spawn's kind on the machine's own Claude client", async () => {
       const { page, userDataDir } = launched;
-      const title = `Please ${CLASSIFY_CHORE_MARKER}`;
+      const title = `Please ${LOOKUP_ASK_MARKER}`;
       await say(page, `${SPAWN_PROMPT_MARKER} ${title}`);
       await expect(startedLine(page, await taskKey(page, title))).toBeVisible({
         timeout: 30_000,
@@ -889,7 +893,7 @@ for (const world of [
 
       // The kind came from Claude's cheapest slotted model, answering the one
       // question through the adapter - not an abstention, not a failure.
-      expect(shapeOf(task as TaskRow).kind).toBe("chore");
+      expect(shapeOf(task as TaskRow).kind).toBe("retrieval");
       expect(shapeOf(task as TaskRow).kind_source).toBe(
         "classifier:anthropic-claude/claude-haiku-5-5",
       );
@@ -903,7 +907,7 @@ for (const world of [
         .filter(
           (body, index) =>
             body.includes(KIND_CLASSIFIER_OPENING) &&
-            body.includes(CLASSIFY_CHORE_MARKER) &&
+            body.includes(LOOKUP_ASK_MARKER) &&
             headers[index]?.["user-agent"]?.startsWith("claude-cli/") === true,
         )
         .map(
@@ -971,7 +975,7 @@ test("a chosen model answers decisions in use or not, and a chosen model that is
     await expect(group).toContainText(row.label);
     await page.keyboard.press("Escape");
     const asked = askedModels().length;
-    const picked = await spawn(`Please ${CLASSIFY_CHORE_MARKER} on the chosen model`);
+    const picked = await spawn(`Please ${LOOKUP_ASK_MARKER} on the chosen model`);
     expect(picked.kind_source).toBe(`classifier:anthropic-claude/${chosen}`);
     expect(askedModels().slice(asked)).toEqual([chosen]);
 
@@ -993,7 +997,7 @@ test("a chosen model answers decisions in use or not, and a chosen model that is
     await expect(reopened).not.toContainText(gone);
     await expect(modelsSection(page)).not.toContainText(gone);
     await page.keyboard.press("Escape");
-    const walked = await spawn(`Please ${CLASSIFY_CHORE_MARKER} with the chosen model gone`);
+    const walked = await spawn(`Please ${LOOKUP_ASK_MARKER} with the chosen model gone`);
     expect(walked.kind_source).toBe("classifier:anthropic-claude/claude-haiku-5-5");
   } finally {
     await launched.close();
@@ -1102,7 +1106,7 @@ test("OpenRouter selection uses its account, records what served it, remembers c
     const picker = group.getByRole("group", { name: "OpenRouter decision models" });
     await expect(picker.getByRole("button")).toHaveCount(offered?.length ?? 0);
     // Every decision model OpenRouter lists is offered, Respan's included (INF-8891).
-    await expect(picker.getByRole("button", { name: /^Span-01 ·/ })).toBeVisible();
+    await expect(picker.getByRole("button", { name: /^Span-01 \$/ })).toBeVisible();
     await picker.getByRole("button", { name: /^Jev 1.13/ }).click();
     const dialog = launched.page.getByRole("dialog", {
       name: "Turn on Jev 1.13 through OpenRouter",
@@ -1130,11 +1134,11 @@ test("OpenRouter selection uses its account, records what served it, remembers c
     // marks Span-01 until a later check passes.
     await group.locator('[data-decision-choice="provider-openrouter"]').click();
     const span = offering("respan/span-01");
-    await picker.getByRole("button", { name: /^Span-01 ·/ }).click();
+    await picker.getByRole("button", { name: /^Span-01 \$/ }).click();
     await expect(picker.getByRole("status")).toHaveText(
       decisionCheckLine({ model: span.id, outcome: "refused" }, span, "openrouter") ?? "",
     );
-    await expect(picker.getByRole("button", { name: /^Span-01 ·/ })).toContainText(
+    await expect(picker.getByRole("button", { name: /^Span-01 \$/ })).toContainText(
       m.settingsDecisionsCannotAnswer(),
     );
     expect(
@@ -1143,7 +1147,7 @@ test("OpenRouter selection uses its account, records what served it, remembers c
     await expectProviderPick(group, "openrouter", jev.name);
     await launched.page.keyboard.press("Escape");
     const checked = local.seen.length;
-    const task = await spawn("OpenRouter decision work");
+    const task = await spawn(`OpenRouter decision work: ${LOOKUP_ASK_MARKER}`);
     // The captain asked that decision models be treated like the person's other
     // models, under one approval that covers every use: the captain's message
     // is checked on the chosen model too, so OpenRouter sees one reply check
@@ -1163,7 +1167,7 @@ test("OpenRouter selection uses its account, records what served it, remembers c
       new Set(["fake-openrouter-decisions"]),
     );
     expect(shapeOf(task)).toMatchObject({
-      kind: "chore",
+      kind: "retrieval",
       kind_source: "classifier:openrouter/typesafe/jev-1.13-20260917",
       kind_detail: "p=0.93",
     });
@@ -1192,7 +1196,7 @@ test("OpenRouter selection uses its account, records what served it, remembers c
       (await launched.page.evaluate(() => window.infinitary.models.decisions())).providers?.find(
         (entry) => entry.provider === "openrouter",
       )?.last,
-    ).toMatchObject({ value: "chore", tokens: 412 });
+    ).toMatchObject({ value: "retrieval", tokens: 412 });
     await launched.close();
     launched = await launchApp({ userDataDir, withMockProvider: true, modelsJson, env });
     await launched.page.evaluate(() =>
@@ -1207,9 +1211,9 @@ test("OpenRouter selection uses its account, records what served it, remembers c
     await expect(launched.page.getByRole("dialog")).toHaveCount(0);
     await launched.page.keyboard.press("Escape");
     local.status = 402;
-    const fallback = await spawn(`Please ${CLASSIFY_CHORE_MARKER}`);
+    const fallback = await spawn(`Please ${LOOKUP_ASK_MARKER}`);
     expect(shapeOf(fallback).kind_detail).toContain("decision model openrouter failed: no-credit");
-    expect(shapeOf(fallback).kind).toBe("chore");
+    expect(shapeOf(fallback).kind).toBe("retrieval");
     expect(String(shapeOf(fallback).kind_source)).toMatch(/^classifier:openrouter\//);
     expect(shapeOf(fallback).kind_detail).toContain("answered by adapted:openrouter/");
     const journey = test.info().outputPath("openrouter-journey.json");
@@ -1322,7 +1326,7 @@ test("an OpenRouter sign-in turned on with Settings open turns its decision mode
     await test.step("its row opens the grouped list, and a pick asks its test question before it answers", async () => {
       await group.locator('[data-decision-choice="provider-openrouter"]').click();
       const picker = group.getByRole("group", { name: "OpenRouter decision models" });
-      await expect(picker.getByRole("button", { name: /^Jev 1.13 · / })).toBeVisible();
+      await expect(picker.getByRole("button", { name: /^Jev 1.13 / })).toBeVisible();
       await picker.getByRole("button", { name: /^Jev 1.13/ }).click();
       const dialog = page.getByRole("dialog", { name: "Turn on Jev 1.13 through OpenRouter" });
       await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
@@ -1451,7 +1455,7 @@ test("OpenCode Go's decision model is chosen from its own row, named with its co
     await group.locator(`[data-decision-choice="provider-${OPENCODE_GO_PROVIDER_ID}"]`).click();
     const picker = group.getByRole("group", { name: "OpenCode Go decision models" });
     await expect(picker.getByRole("button")).toHaveCount(offered?.length ?? 0);
-    await picker.getByRole("button", { name: /^Jev 1.14 · \$0.042/ }).click();
+    await picker.getByRole("button", { name: /^Jev 1.14 \$0.042/ }).click();
     const dialog = page.getByRole("dialog", { name: "Turn on Jev 1.14 through OpenCode Go" });
     for (const sentence of providerDecisionConsent(jev, OPENCODE_GO_PROVIDER_ID))
       await expect(dialog).toContainText(sentence);
@@ -1461,14 +1465,14 @@ test("OpenCode Go's decision model is chosen from its own row, named with its co
     // Go answered the test question on the Go account before the pick turned on.
     expect(local.seen).toHaveLength(1);
     await page.keyboard.press("Escape");
-    const title = "OpenCode Go decision work";
+    const title = `OpenCode Go decision work: ${LOOKUP_ASK_MARKER}`;
     await say(page, `${SPAWN_PROMPT_MARKER} ${title}`);
     await expect(startedLine(page, await taskKey(page, title))).toBeVisible({ timeout: 30_000 });
     const task = readTasks(userDataDir).find((row) => row.title === title) as TaskRow;
     await expect.poll(() => local.seen.length).toBeGreaterThan(1);
     expect(new Set(local.seen.map((call) => call.bearer))).toEqual(new Set([goKey]));
     expect(shapeOf(task)).toMatchObject({
-      kind: "chore",
+      kind: "retrieval",
       kind_source: "classifier:opencode-go/jev-1.14.0",
     });
     expect(readUsage(userDataDir)).toContainEqual({
@@ -1477,7 +1481,7 @@ test("OpenCode Go's decision model is chosen from its own row, named with its co
     });
     // A Go call that fails leaves the work to the person's own models, with the reason recorded.
     local.status = 402;
-    const failedTitle = "OpenCode Go decision that fails";
+    const failedTitle = `OpenCode Go failure: ${LOOKUP_ASK_MARKER}`;
     await say(page, `${SPAWN_PROMPT_MARKER} ${failedTitle}`);
     await expect(startedLine(page, await taskKey(page, failedTitle))).toBeVisible({
       timeout: 30_000,
@@ -1496,7 +1500,7 @@ test("OpenCode Go's decision model is chosen from its own row, named with its co
     });
     // With Go signed out, the next decision asks Go nothing and the person's own models answer.
     const askedOfGo = local.seen.length;
-    const afterTitle = `After Go ${CLASSIFY_CHORE_MARKER}`;
+    const afterTitle = `After Go ${LOOKUP_ASK_MARKER}`;
     await say(page, `${SPAWN_PROMPT_MARKER} ${afterTitle}`);
     await expect(startedLine(page, await taskKey(page, afterTitle))).toBeVisible({
       timeout: 30_000,
@@ -1506,7 +1510,7 @@ test("OpenCode Go's decision model is chosen from its own row, named with its co
     );
     expect(local.seen).toHaveLength(askedOfGo);
     // fm-mock/mock-1 is the person's own model this test set at its start.
-    expect(after).toMatchObject({ kind: "chore", kind_source: "classifier:fm-mock/mock-1" });
+    expect(after).toMatchObject({ kind: "retrieval", kind_source: "classifier:fm-mock/mock-1" });
   } finally {
     await launched.close();
     local.server.closeAllConnections();
@@ -1557,8 +1561,8 @@ async function startStubGemini(): Promise<StubGemini> {
           answers: {
             kind: {
               type: "choice",
-              choice: "chore",
-              probabilities: { chore: 0.91, fix: 0.09 },
+              choice: "retrieval",
+              probabilities: { retrieval: 0.91, research: 0.09 },
               confidence: 0.91,
             },
           },
@@ -1622,7 +1626,7 @@ test.describe("Gemini Decision 1", () => {
   });
 
   test("a fresh install makes zero requests to Google", async () => {
-    const task = await spawn("Meter fix");
+    const task = await spawn(`Meter fix: ${LOOKUP_ASK_MARKER}`);
     expect(String(shapeOf(task).kind_source ?? "")).not.toContain("gemini");
     expect(gemini.seen).toEqual([]);
     expect(existsSync(join(launched.userDataDir, "decisions"))).toBe(false);
@@ -1633,7 +1637,7 @@ test.describe("Gemini Decision 1", () => {
     gemini.status = 200;
     await turnOnGemini();
     const before = gemini.seen.length;
-    const task = await spawn("Wire the meter");
+    const task = await spawn(`Wire the meter: ${LOOKUP_ASK_MARKER}`);
 
     const calls = gemini.seen.slice(before);
     expect(calls).toHaveLength(1);
@@ -1648,7 +1652,7 @@ test.describe("Gemini Decision 1", () => {
     expect(sent.questions.kind?.type).toBe("choice");
     expect(Object.keys(sent.questions.kind?.criteria ?? {})).not.toContain("unclear");
 
-    expect(shapeOf(task).kind).toBe("chore");
+    expect(shapeOf(task).kind).toBe("retrieval");
     expect(shapeOf(task).kind_source).toBe("classifier:gemini/gemini-decision-1");
     expect(shapeOf(task).kind_detail).toBe("p=0.91");
     expect(readUsage(userDataDir)).toContainEqual({
@@ -1664,7 +1668,7 @@ test.describe("Gemini Decision 1", () => {
     await turnOnGemini();
     gemini.status = 403;
     const before = gemini.seen.length;
-    const task = await spawn("Verify the project");
+    const task = await spawn(`Verify the project: ${LOOKUP_ASK_MARKER}`);
     expect(gemini.seen.slice(before)).toHaveLength(1);
     expect(String(shapeOf(task).kind_detail ?? "")).toContain(
       "decision model gemini failed: http-403",
@@ -1678,7 +1682,7 @@ test.describe("Gemini Decision 1", () => {
     const { page } = launched;
     await turnOnGemini();
     gemini.status = 401;
-    await spawn("Read the trailer");
+    await spawn(`Read the trailer: ${LOOKUP_ASK_MARKER}`);
     await expect(
       feedLine(page, decisionKeyRejectedNote(decisionModelRow("gemini").name)),
     ).toBeVisible({ timeout: 20_000 });
@@ -1696,7 +1700,7 @@ test.describe("Gemini Decision 1", () => {
       .toBe(false);
     gemini.status = 200;
     const before = gemini.seen.length;
-    await spawn("Back to our own");
+    await spawn(`Back to our own: ${LOOKUP_ASK_MARKER}`);
     expect(gemini.seen.slice(before)).toEqual([]);
   });
 });

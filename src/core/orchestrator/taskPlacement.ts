@@ -6,6 +6,7 @@ import { COMPUTER, HERE, PLACE_SAID } from "@shared/deviceNames";
 import {
   computerForgeHost,
   computerForgeName,
+  DEVICE_SETUP_ACTIONS,
   deviceForgeGateReason,
   deviceForgeGateRef,
   deviceForgeWaitLine,
@@ -17,7 +18,7 @@ import { noNewWorkDayLine, noNewWorkWaitLine } from "@shared/deviceUpdateNudge";
 import { GITHUB_COM } from "@shared/forge";
 import { forgeSignInCardId } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
-import { type Said, said, saidLine, wordedLine, wordSaid } from "@shared/i18n/said";
+import { type Said, type SaidPart, said, saidLine, wordedLine, wordSaid } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { findNamedOffering, namesOffering, offeringKey, type Slot } from "@shared/modelSlots";
 import {
@@ -44,6 +45,7 @@ import type { PreparedRouteOptions, RouteOptions, RouteResult, Router } from "..
 import type { PiModelRef } from "../routing/routingEngine";
 import { LOCAL_MACHINE_ID, type SessionBinding } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
+import { type RunsOnPlace, runsOnChange, runsOnPlaceOf } from "../tasks/fieldChanges";
 import { TaskService } from "../tasks/taskService";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
 import type { CardService } from "./cardService";
@@ -192,11 +194,13 @@ export class TaskPlacement {
   /**
    * Whether a start with this routing finds a model where it runs, as the
    * start itself decides (`starts.ts`): a routed model, or with none, this
-   * Mac's runtime serving without an account; never a computer that runs work.
+   * Mac's runtime serving without an account; never a computer that runs
+   * work, nor one whose person's own levels leave it none (`RouteResult.ownLevels`).
    */
   startFindsModel(machine: string | null, routed: RouteResult | undefined): boolean {
     if (!routed || routed.choice) return true;
-    if (machine !== null && machine !== LOCAL_MACHINE_ID) return false;
+    if (routed.levelsWait || routed.ownLevels || (machine !== null && machine !== LOCAL_MACHINE_ID))
+      return false;
     return this.options.accountlessServes?.() !== false;
   }
 
@@ -251,16 +255,17 @@ export class TaskPlacement {
    * that the allowance is back before its reset (`SpentStarts.allowanceRead`).
    * With `taskId`, it routes as that task's start would, among the accounts
    * whose Use on names its project too. False with no routing or an unread
-   * computer.
+   * computer, and for a placed models.json model, which shows no allowance back.
    */
   async routesOnLadder(deviceId: string, shape: WorkShape, taskId?: string): Promise<boolean> {
-    return (await this.ladderChoice(deviceId, shape, taskId)) !== undefined;
+    return (await this.onLadder(deviceId, shape, taskId))?.choice !== undefined;
   }
 
   /**
    * The model, as `provider/id`, that work of this shape would route to on
    * its usual ladder where it runs now, by the same dry run as
-   * `routesOnLadder`; undefined when nothing would take it. A failed start's
+   * `routesOnLadder`, or the placed models.json model it would open on
+   * (`RouteResult.runtimeModel`); undefined when nothing would take it. A failed start's
    * retry reads it as the room it would start on (`RoomRetries`).
    */
   async ladderChoice(
@@ -268,11 +273,19 @@ export class TaskPlacement {
     shape: WorkShape,
     taskId?: string,
   ): Promise<string | undefined> {
+    const result = await this.onLadder(deviceId, shape, taskId);
+    const model = result?.choice ?? result?.runtimeModel;
+    return model ? `${model.provider}/${model.id}` : undefined;
+  }
+
+  private async onLadder(
+    deviceId: string,
+    shape: WorkShape,
+    taskId?: string,
+  ): Promise<RouteResult | undefined> {
     const route = taskId === undefined ? {} : { taskId };
     const prepared = await this.prepared(deviceId === LOCAL_MACHINE_ID ? null : deviceId, route);
-    const choice = prepared?.router.preview("", shape, { ...prepared.options, ...route }).result
-      .choice;
-    return choice ? `${choice.provider}/${choice.id}` : undefined;
+    return prepared?.router.preview("", shape, { ...prepared.options, ...route }).result;
   }
 
   /**
@@ -322,6 +335,20 @@ export class TaskPlacement {
         return choice ? { provider: choice.provider, id: choice.id } : undefined;
       },
     };
+  }
+
+  /**
+   * Each model placed at a level, with why it cannot take new work of the
+   * task's project where that would run (`machine` null for this Mac), as a
+   * plan's settings menu lists them (`BuildMenus`); undefined with no
+   * routing or an unread computer.
+   */
+  async placedModels(
+    machine: string | null,
+    taskId: string,
+  ): Promise<ReturnType<Router["switchModels"]> | undefined> {
+    const prepared = await this.prepared(machine, { taskId });
+    return prepared?.router.switchModels("", { kind: "implement" }, prepared.options);
   }
 
   /**
@@ -689,28 +716,41 @@ export class TaskPlacement {
     // it runs only once the captain, or its parent, chose.
     if (!record.deviceId && !record.repoId && !this.ownRunsOn(record)) return undefined;
     const settled = TaskService.isClosed(record) || this.placeSettled(record);
-    const device = settled ? (record.deviceId ?? null) : this.placementOf(record);
+    const place = this.runsOnPlace(record, settled);
+    const waiting = !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER;
+    const wait = record.shape?.placement_wait ?? UNCOMPARED_WAIT;
+    const reason: { text: string; said?: Said | undefined } | undefined = record.placement
+      ? saidLine(placementReasonSaid(record.placement.snapshot))
+      : !waiting
+        ? undefined
+        : record.startPolicy === "when-ready"
+          ? { text: waitWords(wait), said: wait.said }
+          : {
+              text: "Your first mate chooses a computer when this task starts. It stays there.",
+              said: said("recordRunsOnAutomaticReason"),
+            };
     return {
       label:
-        !record.placement && !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
+        place.kind === "automatic"
           ? AUTOMATIC_WORD
-          : device
-            ? machines.placeOf(device).label
-            : HERE.This,
-      source: this.ownRunsOn(record)?.from ?? "project",
-      ...(record.placement
-        ? {
-            reason: wordedLine(saidLine(placementReasonSaid(record.placement.snapshot))),
-            candidates: placementCandidateLines(record.placement.snapshot),
-          }
-        : !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
-          ? {
-              reason:
-                record.startPolicy === "when-ready"
-                  ? waitWords(record.shape?.placement_wait ?? UNCOMPARED_WAIT)
-                  : "Your first mate chooses a computer when this task starts. It stays there.",
-            }
+          : place.kind === "here"
+            ? HERE.This
+            : place.label,
+      ...(place.kind === "automatic"
+        ? { labelSaid: said("recordRunsOnAutomatic") }
+        : place.kind === "here"
+          ? { labelSaid: said("recordRunsOnThisComputer") }
           : {}),
+      source: this.ownRunsOn(record)?.from ?? "project",
+      ...(reason
+        ? {
+            reason: record.placement ? wordedLine(reason) : reason.text,
+            ...(reason.said ? { reasonSaid: reason.said } : {}),
+          }
+        : {}),
+      ...(record.placement
+        ? { candidates: placementCandidateLines(record.placement.snapshot) }
+        : {}),
     };
   }
 
@@ -833,18 +873,53 @@ export class TaskPlacement {
     };
   }
 
+  /** Where the Details row says a task runs: Automatic, this computer, or a computer by its label. */
+  private runsOnPlace(
+    record: TaskRecord,
+    settled: boolean,
+  ):
+    | { kind: "automatic" }
+    | { kind: "here" }
+    | { kind: "computer"; label: string; place: RunsOnPlace } {
+    if (!record.placement && !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER)
+      return { kind: "automatic" };
+    const device = settled ? (record.deviceId ?? null) : this.placementOf(record);
+    const place = device ? this.options.machines?.placeOf(device) : undefined;
+    return place
+      ? {
+          kind: "computer",
+          label: place.label,
+          place: runsOnPlaceOf(place.said.label, place.label),
+        }
+      : { kind: "here" };
+  }
+
+  /** The task once its own Runs on is `ask`, before it starts anywhere. */
+  private withRunsOn(record: TaskRecord, ask: string | null): TaskRecord {
+    const { runs_on_ask: _now, ...shape } = record.shape ?? { kind: "unclear" as const };
+    return { ...record, deviceId: null, shape: { ...shape, ...(ask ? { runs_on_ask: ask } : {}) } };
+  }
+
   /** The Details row's words once a task's own Runs on is `ask` ("Mac mini (This task)"). */
   runsOnWords(taskId: string, ask: string | null): string {
     const record = this.options.tasks.get(taskId);
     if (!record) return "";
-    const { runs_on_ask: _now, ...shape } = record.shape ?? { kind: "unclear" as const };
-    const next = {
-      ...record,
-      deviceId: null,
-      shape: { ...shape, ...(ask ? { runs_on_ask: ask } : {}) },
-    };
-    const fact = this.runsOnFact(next);
+    const fact = this.runsOnFact(this.withRunsOn(record, ask));
     return fact ? `${fact.label} (${RUNS_ON_SOURCE_WORDS[fact.source]})` : HERE.This;
+  }
+
+  /** `runsOnWords` as the item its field edit's note lists, worded where it is shown. */
+  runsOnChangeSaid(taskId: string, ask: string | null): SaidPart {
+    const record = this.options.tasks.get(taskId);
+    const next = record && this.withRunsOn(record, ask);
+    const fact = next && this.runsOnFact(next);
+    if (!next || !fact) return runsOnChange(undefined);
+    const settled = TaskService.isClosed(next) || this.placeSettled(next);
+    const place = this.runsOnPlace(next, settled);
+    return runsOnChange({
+      place: place.kind === "computer" ? place.place : place,
+      source: fact.source,
+    });
   }
 
   /**
@@ -1181,8 +1256,7 @@ export class TaskPlacement {
     const place = this.options.machines?.placeOf(deviceId);
     if (!place) return;
     // A project that records its account asks that computer for that account, by its login.
-    const repo = subject.repoId ? this.options.repos.get(subject.repoId) : undefined;
-    const user = repo?.host?.name === host ? repo.forgeAccount : undefined;
+    const user = this.forgeAccountOn(host, subject.repoId);
     const login = user ? this.options.forgeAccountOf?.(host, user)?.login : undefined;
     const name = login ? `${computerForgeName(host)} (${login})` : computerForgeName(host);
     // Said once per subject and computer, until that computer signs in.
@@ -1194,11 +1268,17 @@ export class TaskPlacement {
         text: deviceForgeWaitLine(subject.name, place.who, name),
       });
     }
-    // The setup card asks for github.com's sign-in alone, so only that
-    // host's card waits behind it; every other host asks for its own.
-    if (host === GITHUB_COM && this.host.cards.has(deviceSetupCardId(deviceId))) return;
+    // The setup card asks for a first github.com sign-in alone, so only that
+    // waits behind it: every other host, and a further account, asks for its own.
+    const setup = this.host.cards.get(deviceSetupCardId(deviceId));
+    if (
+      host === GITHUB_COM &&
+      setup &&
+      (!user || setup.actions.some((action) => action.id === DEVICE_SETUP_ACTIONS.github))
+    )
+      return;
     this.host.cards.hostCards.addForgeSignInCard(forgeSignInCardId(host, deviceId), host, name, 0, {
-      there: { deviceId, project: subject.project, place },
+      there: { deviceId, project: subject.project, place, ...(user ? { account: user } : {}) },
     });
     this.host.cards.scheduleBroadcast();
   }
@@ -1231,21 +1311,53 @@ export class TaskPlacement {
     }
   }
 
+  /** The account a project on `host` records, by the host's number; none for one that records none. */
+  private forgeAccountOn(host: string, repoId: string | null | undefined): string | undefined {
+    const repo = repoId ? this.options.repos.get(repoId) : undefined;
+    return repo?.host?.name === host ? repo.forgeAccount : undefined;
+  }
+
   /**
-   * A computer reported its own sign-in for a host where projects live: its
-   * GitHub card comes down, and every task held for that sign-in starts.
+   * A computer reported its own sign-ins for a host where projects live, as
+   * `accounts` by the host's numbers: every task held for one of them
+   * starts, and the host's card comes down. A task whose project records
+   * another account keeps its hold, and the card stays or asks for that one;
+   * a computer that names no account (`accounts` absent) starts them all.
    * A quit, even one during a start here, lifts no more holds: each task
    * left keeps its hold until that computer next says its sign-in.
    */
-  async resumeDeviceForgeSignInTasks(deviceId: string, host: string): Promise<void> {
+  async resumeDeviceForgeSignInTasks(
+    deviceId: string,
+    host: string,
+    accounts?: readonly string[],
+  ): Promise<void> {
     if (this.host.disposed()) return;
-    this.host.cards.hostCards.clearAuthDecisionCard(forgeSignInCardId(host, deviceId));
     const ref = deviceForgeGateRef(host, deviceId);
+    const stillWaits = (record: TaskRecord) => {
+      const user = this.forgeAccountOn(host, record.repoId);
+      return user !== undefined && accounts !== undefined && !accounts.includes(user);
+    };
+    const waiting = this.options.tasks
+      .listOpen()
+      .filter((record) => record.kind === "work" && record.gate?.ref === ref && stillWaits(record));
+    const saidStill = new Set(waiting.map((each) => `${ref}\n${this.waitSubject(each).key}`));
     for (const said of [...this.deviceForgeSaid])
-      if (said.startsWith(`${ref}\n`)) this.deviceForgeSaid.delete(said);
+      if (said.startsWith(`${ref}\n`) && !saidStill.has(said)) this.deviceForgeSaid.delete(said);
+    // The one card a host has for this computer names one account, so it is
+    // raised again when the account it asks for is no longer one waited for.
+    const id = forgeSignInCardId(host, deviceId);
+    const asked = this.host.cards
+      .get(id)
+      ?.actions.map(({ effect }) =>
+        effect?.kind === "open" ? effect.forgeSignInOn?.account : undefined,
+      )
+      .find((account) => account !== undefined);
+    if (!waiting.some((each) => this.forgeAccountOn(host, each.repoId) === asked))
+      this.host.cards.hostCards.clearAuthDecisionCard(id);
+    if (waiting[0]) this.deviceForgeSignInNeeded(deviceId, host, this.waitSubject(waiting[0]));
     for (const record of this.options.tasks.listOpen()) {
       if (this.host.disposed()) return;
-      if (record.kind !== "work" || record.gate?.ref !== ref) continue;
+      if (record.kind !== "work" || record.gate?.ref !== ref || stillWaits(record)) continue;
       this.options.tasks.placement.setGate(
         record.id,
         null,

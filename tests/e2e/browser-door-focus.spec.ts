@@ -94,7 +94,7 @@ test("a card's script in a paired browser takes no keys, opens no link and write
     const tab = await context.newPage();
     const opened: string[] = [];
     context.on("page", (each) => opened.push(each.url()));
-    await pairTab(launched.page, tab);
+    await pairTab(launched.app, launched.page, tab);
     await expect(shownCard(tab, TITLE)).toBeVisible({ timeout: 30_000 });
     const body = cardBody(tab, TITLE);
     await expect(body.getByRole("status")).toHaveText("waiting");

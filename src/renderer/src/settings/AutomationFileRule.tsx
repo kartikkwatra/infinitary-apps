@@ -88,7 +88,7 @@ export function FileRulePending({
           <Side
             title={m.projectFilesBefore()}
             name={rule.name ?? ""}
-            when={automationWhenWords(rule.spec, rule.when)}
+            when={automationWhenWords(rule.spec, rule)}
             prompt={rule.prompt}
             data="before"
           />
@@ -106,7 +106,7 @@ export function FileRulePending({
         <Button
           type="button"
           variant="primary"
-          disabled={busy}
+          pending={busy}
           onClick={() => void apply()}
           data-automation-apply
         >
@@ -139,8 +139,8 @@ function Side({
         style={{
           whiteSpace: "pre-wrap",
           overflowWrap: "anywhere",
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-xs)",
+          fontFamily: "var(--font-ui)",
+          fontSize: "var(--text-sm)",
           color: "var(--fg-1)",
         }}
       >

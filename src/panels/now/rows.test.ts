@@ -1078,7 +1078,7 @@ describe("where a task that could not start lists (INF-8181)", () => {
 
   // INF-13309's finding 3: a failed start says why on its row, in Backlog too.
   it("says why under its row in Backlog, where a waiting row stays one line", () => {
-    const line = "Could not start. its working copy could not be made · since Nov 6, 8:10 AM";
+    const line = "Could not start. its working copy could not be made\u2003since Nov 6, 8:10 AM";
     const queueWait = { line, since: 0 };
     expect(rowWaitLine(failed({ queueWait }), "backlog", "backlog")).toBe(line);
     expect(rowWaitLine(failed({ queueWait }), "pinned", "backlog")).toBe(line);

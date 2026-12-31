@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "cards-use-camera-and-microphone-phones",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Cards can use the camera and microphone on phones",
+      "body": "A card open on your iPhone, iPad or Android phone can use its camera and microphone, as one on your computer can. The same row asks first, and Stop, leaving the app, locking the phone or a phone call turns both off. On an Android phone set to silent or vibrate, a phone call does so once you answer.",
+      "picture": {
+        "dark": "cards-use-camera-and-microphone-phones-dark.webp",
+        "light": "cards-use-camera-and-microphone-phones-light.webp",
+        "alt": "A card on an iPhone with a row above its body: Camera and microphone on, the sound level, the time and Stop."
+      },
+      "docsSite": [
+        "cards-and-decisions",
+        "what-leaves-your-computer"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

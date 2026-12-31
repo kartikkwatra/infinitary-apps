@@ -5,7 +5,7 @@ import type { ResolvedSettings, ResolveSettingsOptions } from "@anthropic-ai/cla
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import { loginPathCapture } from "../hostEnv";
 import { hostPlatform } from "../platform";
-import { refusePolicyPrefix } from "./claudeCrewShell";
+import { refusePolicyEscape } from "./claudeCrewShell";
 import { type ClaudeModePolicy, claudeModePolicy } from "./claudePermissionMode";
 import { claudeConfigFile, defaultClaudeConfigDir } from "./claudeQuota";
 
@@ -30,16 +30,18 @@ import { claudeConfigFile, defaultClaudeConfigDir } from "./claudeQuota";
  * Infinitary never runs the command and never sees what it prints. The
  * organization's tier needs nothing from the app: the client reads it in
  * every session whatever `settingSources` says. Of the person's own
- * settings only these two keys, and the custom headers a gateway asks for
- * (`ANTHROPIC_CUSTOM_HEADERS`, such as a team id), reach a session
- * (`accessSettings`), in the client's environment (`carriedAccess`). The
- * only other parts of that file read are a company's usage reporting setup,
- * which the app's receiver passes on (`claudeReporting.ts`), the Amazon
- * Bedrock address, region and profile the Bedrock sign-in starts from
- * (`readClaudeBedrockSetup`), and the proxy and certificate authority a
- * client's environment carries (`claudeNetwork.ts`); everything else stays
- * out. The headers may also come from the person's login shell, where the
- * settings file's own win, as they do in the client.
+ * settings only these two keys, the custom headers a gateway asks for
+ * (`ANTHROPIC_CUSTOM_HEADERS`, such as a team id) and the choice not to have
+ * the client ask Anthropic about each site before it reads a page there
+ * (`skipWebFetchPreflight`) reach a session (`accessSettings`), the first
+ * three in the client's environment (`carriedAccess`). The only other parts
+ * of that file read are a company's usage reporting setup, which the app's
+ * receiver passes on (`claudeReporting.ts`), the Amazon Bedrock address,
+ * region and profile the Bedrock sign-in starts from
+ * (`readClaudeBedrockSetup`), and the proxy, certificate authority and
+ * privacy choices a client's environment carries (`claudePersonEnv.ts`);
+ * everything else stays out. The headers may also come from the person's
+ * login shell, where the settings file's own win, as they do in the client.
  */
 
 /** The organization's access, or the person's own, as a fact the row and the store stamp read. */
@@ -57,6 +59,8 @@ export type ClaudeAccess = {
 export type ClaudeAccessSettings = {
   apiKeyHelper?: string;
   env?: { ANTHROPIC_BASE_URL?: string; ANTHROPIC_CUSTOM_HEADERS?: string };
+  /** Theirs turned on: the client reads a page without first sending Anthropic the site's name. */
+  skipWebFetchPreflight?: true;
 };
 
 /** Those settings for one client start (`accessForClient`). */
@@ -68,7 +72,7 @@ export type ClientClaudeAccess = ClaudeAccessSettings & {
 export type ClaudeAccessRead = {
   /** Present when a token command is set: the client signs in with it, ahead of a subscription. */
   access?: ClaudeAccess;
-  /** The person's own token command, address and gateway headers, as `carriedAccess` hands them over. */
+  /** The person's own keys a session is handed, as `carriedAccess` hands them over. */
   settings?: ClaudeAccessSettings;
   /**
    * Who set the address requests go to when no tier sets a token command:
@@ -146,7 +150,7 @@ export type BedrockClaudeSetup = {
  * Why a Claude crewmate's turn stopped under a policy that turns permission
  * bypass off where the client, asked for auto mode or for ask-first mode
  * under a policy that turns auto mode off too, runs in no mode its action
- * gate can work in (`ClaudeRollingSession.notePermissionMode`): served to
+ * gate can work in (`ClaudeSessionMode.notePermissionMode`): served to
  * the first mate in the task's failure, so it names the ways that can work.
  */
 export const CLAUDE_BYPASS_WITHHELD_TEXT =
@@ -210,20 +214,21 @@ export async function readClaudeWorkSettings(
 /**
  * The policy a conversation's client starts under, `bypassOff` once that
  * client refused the bypass mode. A policy that would keep a contained task's
- * commands out of its container refuses the start (`refusePolicyPrefix`).
+ * commands out of its container, or that its calls would escape, refuses the
+ * start (`refusePolicyEscape`).
  */
 export async function sessionPolicy(
   deps: { resolveWorkSettings?: ResolveClaudeSettings },
   configDir: string,
-  shell: Parameters<typeof refusePolicyPrefix>[0],
+  shell: Parameters<typeof refusePolicyEscape>[0],
   bypassRefused: boolean,
 ): Promise<ClaudeModePolicy> {
   const read = await readClaudeWorkSettings(deps.resolveWorkSettings, configDir);
-  refusePolicyPrefix(shell, read);
+  refusePolicyEscape(shell, read);
   return bypassRefused ? { ...read, bypassOff: true } : read;
 }
 
-type TierKeys = { command?: string; address?: string; headers?: string };
+type TierKeys = { command?: string; address?: string; headers?: string; skipsSiteCheck?: true };
 
 function tierKeys(settings: unknown): TierKeys {
   if (!settings || typeof settings !== "object") return {};
@@ -241,6 +246,7 @@ function tierKeys(settings: unknown): TierKeys {
     ...(command ? { command } : {}),
     ...(address ? { address } : {}),
     ...(headers.trim() ? { headers } : {}),
+    ...(record.skipWebFetchPreflight === true ? { skipsSiteCheck: true } : {}),
   };
 }
 
@@ -279,6 +285,7 @@ export async function readClaudeAccess(
   const settings: ClaudeAccessSettings = {
     ...(own.command ? { apiKeyHelper: own.command } : {}),
     ...(Object.keys(env).length > 0 ? { env } : {}),
+    ...(own.skipsSiteCheck ? { skipWebFetchPreflight: true } : {}),
   };
   const command = organization.command ?? own.command;
   const source: ClaudeAccessSource | undefined = organization.command
@@ -309,10 +316,7 @@ function accessDigest(source: ClaudeAccessSource, command: string, address: stri
     .slice(0, 16);
 }
 
-/**
- * What a session is handed of the person's access settings: their token
- * command, address and gateway headers, and nothing else.
- */
+/** What a session is handed of the person's own settings (`ClaudeAccessSettings`), and nothing else. */
 export function accessFlagSettings(read: ClaudeAccessRead | undefined): ClaudeAccessSettings {
   return read?.settings ?? {};
 }
@@ -366,15 +370,20 @@ const TOKEN_COMMAND_FROM_ENV = `eval "$${CLAUDE_TOKEN_COMMAND_ENV}"`;
  * names would stay as written if it came out of another. Where the client's
  * own configuration file would replace the address or a header, both are flag
  * settings too, which puts that start's flag settings in a file
- * (`handedSettings`). The client lays its organization's tier over all of
- * them, so where that tier sets any of these, its own wins.
+ * (`handedSettings`). The choice about the check of each site has no
+ * variable, so it is always a flag setting. The client lays its
+ * organization's tier over all of them, so where that tier sets any of
+ * these, its own wins.
  */
 export function carriedAccess(access: ClientClaudeAccess = {}): {
   env: NonNullable<ClaudeAccessSettings["env"]> & { [CLAUDE_TOKEN_COMMAND_ENV]?: string };
   settings: ClaudeAccessSettings;
 } {
   const { apiKeyHelper: command, env } = access;
-  const settings = access.overridden && env ? { env } : {};
+  const settings: ClaudeAccessSettings = {
+    ...(access.overridden && env ? { env } : {}),
+    ...(access.skipWebFetchPreflight ? { skipWebFetchPreflight: true } : {}),
+  };
   if (command === undefined) return { env: { ...env }, settings };
   if (hostPlatform() === "win32")
     return { env: { ...env }, settings: { ...settings, apiKeyHelper: command } };

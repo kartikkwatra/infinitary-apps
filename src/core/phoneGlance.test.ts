@@ -10,6 +10,7 @@ import {
 } from "@shared/phonePush";
 import type { TaskBoard } from "@shared/tasks";
 import { describe, expect, it } from "vitest";
+import { phoneFile } from "../../tests/helpers/phoneFiles";
 import { NOTICE_BODY_LIMIT } from "./notifications";
 import { GLANCE_TITLE_CUT, glanceOf } from "./phoneGlance";
 import { APPLE_PAYLOAD_LIMIT, PhonePushes } from "./phonePush";
@@ -23,10 +24,7 @@ import { APPLE_PAYLOAD_LIMIT, PhonePushes } from "./phonePush";
  * (PhonePush.json, `glanced`), so both sides read the same facts.
  */
 
-const FIXTURES = join(
-  __dirname,
-  "../../ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures",
-);
+const FIXTURES = "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures";
 
 type Focus = {
   board: Pick<TaskBoard, "tasks" | "projects">;
@@ -35,7 +33,7 @@ type Focus = {
 };
 
 function focus(): Focus {
-  return JSON.parse(readFileSync(join(FIXTURES, "PhoneProjectFocus.generated.json"), "utf8"));
+  return JSON.parse(phoneFile(`${FIXTURES}/PhoneProjectFocus.generated.json`));
 }
 
 function openText(key: string, sealed: string): unknown {
@@ -63,7 +61,9 @@ describe("glanceOf", () => {
     expect(glance.waiting).toBe(home.pills.waiting);
     expect(glance.working).toBe(home.pills.working);
     // The push sealed for the phone's own tests, which read it against the record the app writes.
-    const pushes = JSON.parse(readFileSync(join(FIXTURES, "PhonePush.json"), "utf8"));
+    const pushes = JSON.parse(
+      readFileSync(join(__dirname, "../..", FIXTURES, "PhonePush.json"), "utf8"),
+    );
     const sealed = phonePushCardSchema.parse(openText(pushes.key, pushes.glanced.sealed));
     expect(sealed.glance).toEqual(glance);
     const withdrawal = phonePushWithdrawalSchema.parse(

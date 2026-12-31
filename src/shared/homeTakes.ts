@@ -1,3 +1,4 @@
+import { BUILD_MENU } from "./buildMenu";
 import { CARD_DRAFTS } from "./cardDrafts";
 import { homeTakesChoiceAttachments } from "./choiceCarried";
 import { hasSince16, homeAnswersUpdate, readsSeenUpdate } from "./contractFeatures";
@@ -35,6 +36,7 @@ export type HomeCardReads = Pick<
   | "seenUpdates"
   | "cardDrafts"
   | "reviewModelMenu"
+  | "buildMenu"
 >;
 
 export type HomeTakes = HomeCardReads &
@@ -59,6 +61,7 @@ export function homeCardReads(
     ...(readsSeenUpdate(version ?? undefined, changes ?? undefined) ? { seenUpdates: true } : {}),
     ...(lists(CARD_DRAFTS) ? { cardDrafts: true } : {}),
     ...(lists(REVIEW_MODEL_MENU) ? { reviewModelMenu: true } : {}),
+    ...(lists(BUILD_MENU) ? { buildMenu: true } : {}),
   };
 }
 

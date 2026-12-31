@@ -274,7 +274,13 @@ No persisted format revision changes.
 
 A GitHub host's `forges/<host>/sign-in.json` may name the way `cli` and GitHub CLI's `program` and hold no `token` (`docs/forge.md`, "GitHub CLI's sign-in").
 Files written before it read the same.
-An older build reads such a file as unreadable, because it has no token: the row reads "signed in · checking", git gets no answer and fails at once, and the sign-in card asks for GitHub; nothing is rewritten or deleted, so the sign-in works again in a build that knows the way.
+An older build reads such a file as unreadable,
+because it has no token:
+the row reads "signed in checking",
+git gets no answer and fails at once,
+and the sign-in card asks for GitHub;
+nothing is rewritten or deleted,
+so the sign-in works again in a build that knows the way.
 The format revision therefore stays at 1.
 
 ## Linux TPM credentials and the keyring copy
@@ -291,7 +297,14 @@ Neither the TPM credentials nor the keyring item is part of the database copy ke
 Where Secrets is offered, `forges/<host>/sign-in.json` holds no `token` or `refreshToken`: it names the sign-in's hidden Secrets entry (`secret`) beside its own `id`, the host's user number (`user`) and `renews` for one that renews; on a computer that runs work with a native store it holds the value sealed (`sealed`) instead (`docs/forge.md`, "Where a sign-in is kept").
 `forges/forgetting.json` lists entries a sign-out could not forget yet.
 A file written before holds its tokens and reads the same; at launch it moves once and loses its token fields, and a computer without a native store keeps writing files as before.
-An older build reads a moved file as unreadable, because it has no token: the row reads "signed in · checking", git gets no answer and fails at once, and the sign-in card asks for the host, as for GitHub CLI's way above; nothing is rewritten or deleted, so the sign-in works again in a build that knows the fields.
+An older build reads a moved file as unreadable,
+because it has no token:
+the row reads "signed in checking",
+git gets no answer and fails at once,
+and the sign-in card asks for the host,
+as for GitHub CLI's way above;
+nothing is rewritten or deleted,
+so the sign-in works again in a build that knows the fields.
 A sign-in made again in that older build writes a whole file with its token, which the next newer launch moves into a new entry; the entry the earlier file named stays hidden in Secrets until Reset Infinitary.
 An older build ignores `forgetting.json`.
 The vault record carries nothing new, so an older build opens it and lists it as a kept sign-in.
@@ -1152,7 +1165,10 @@ On a computer that runs work, a task's `secret-receipts.json` may carry the same
 
 ## A reword and a full approval card
 
-A reword keeps its ask's id and adds `revision` to the `ForgeWriteAsk` in a task's `writeAsks`, and an approval card's ninth ask waits there unpruned until its own card comes up (`docs/forge.md`, "A write that asks"); both ride the existing delivery JSON.
+A reword keeps its ask's id and adds `revision` to the `ForgeWriteAsk` in a task's `writeAsks`,
+and an ask past a full approval card waits there unpruned until its own card comes up (`docs/forge.md`,
+"A write that asks");
+both ride the existing delivery JSON.
 A migration that changes nothing marks the boundary (`guardStableWriteAsks`), and an older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 That build would otherwise send a reword from a card still showing its earlier words, and prune asks past eight that nobody answered.
 Removing the migration's history row undoes it; the older build then reads `revision` as an unknown field it drops, and the two risks above come back for any ask still waiting.
@@ -1347,7 +1363,7 @@ An answer recorded before the question read the radar names the earlier question
 `merge1`,
 so it is never reused;
 the current version names each question's version,
-such as `merge15+reading11+words1`,
+such as `merge16+reading11+words2`,
 the merge question's served-bytes hash beside the first,
 so a change to either asks again;
 raising the reading version from `reading5` leaves earlier kept readings unread,

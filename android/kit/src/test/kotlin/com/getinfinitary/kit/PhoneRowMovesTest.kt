@@ -1,10 +1,12 @@
 package com.getinfinitary.kit
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -129,6 +131,21 @@ class PhoneRowMovesTest {
             assertEquals("$name: the line before Drop task",
                 reading["menu"].list.count { it["separator"].bool == true }, press.count { it == PhoneRowMoves.Item.separator })
         }
+    }
+
+    /**
+     * INF-18586: a shortage a newer Mac names has no words here, so the phone offers no Start now it could not ask about,
+     * and the row still reads.
+     */
+    @Test fun aShortageThePhoneCannotWordOffersNoStartNow() {
+        val row = readings.first { it["name"].text == "queued, waiting for room: critical" }["row"]!!
+        val newer = Json.parseToJsonElement(row.toString().replace("\"short\":\"critical\"", "\"short\":\"disk\""))
+        val before = PhoneTask.read(row)
+        val task = PhoneTask.read(newer)
+        assertEquals(PhoneTask.RoomStart.Short.critical, before.queueWait?.startNow?.short)
+        assertEquals("The wait still reads", before.queueWait?.line, task.queueWait?.line)
+        assertNull(task.queueWait?.startNow)
+        assertNull("The record offers no Start now", PhoneRecord.bar(task)?.next)
     }
 
     @Test fun dropTaskAsksInTheRecordsWords() {

@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "应用对此合并的批准已结束：{why}。",
   "mergeButtonAfterFixing": "修复错误后合并",
   "mergeButtonAnyway": "仍然合并",
   "mergeButtonBatch": "随下一批改动合并",

@@ -47,7 +47,8 @@ public enum PhoneCallLive: Sendable, Equatable {
         case "move":
             payload["moveId"].text.flatMap { id in
                 payload["move"].text.map {
-                    .move(PhoneVoiceMove(id: id, move: $0, card: payload["card"].text, cardID: payload["cardId"].text))
+                    .move(PhoneVoiceMove(id: id, move: $0, card: payload["card"].text, cardID: payload["cardId"].text,
+                                         section: PhoneVoiceSection.read(payload["section"]), words: payload["words"].text))
                 }
             }
         case "armed":
@@ -60,29 +61,55 @@ public enum PhoneCallLive: Sendable, Equatable {
 
 /// A move a call's voice made on the phone's cards (docs/live-voice.md, "From a phone"): one of the window's card
 /// commands by its id, such as `cards.next`, and for `cards.go-to` the card the voice picked from the cards list, by
-/// its id (`call-voice-card-ids`) and its exact title.
+/// its id (`call-voice-card-ids`) and its exact title. For `cards.show-section` it names the section, and `words` a
+/// phrase to light in it (`call-voice-sections`).
 public struct PhoneVoiceMove: Sendable, Equatable {
     public let id: String
     public let move: String
     public let card: String?
     public let cardID: String?
-    public init(id: String, move: String, card: String? = nil, cardID: String? = nil) {
-        self.id = id; self.move = move; self.card = card; self.cardID = cardID
+    public let section: PhoneVoiceSection?
+    public let words: String?
+    public init(id: String, move: String, card: String? = nil, cardID: String? = nil, section: PhoneVoiceSection? = nil,
+                words: String? = nil) {
+        self.id = id; self.move = move; self.card = card; self.cardID = cardID; self.section = section; self.words = words
+    }
+}
+
+/// A section of a card as the voice read it (docs/live-voice/sections.md): the card and its version, the section's kind
+/// and name, and which it is, from 1, among how many of that kind and name.
+public struct PhoneVoiceSection: Sendable, Equatable {
+    public let cardID: String
+    public let version: String?
+    public let kind: String
+    public let name: String
+    public let nth: Int
+    public let of: Int
+    public init(cardID: String, version: String?, kind: String, name: String, nth: Int = 1, of: Int = 1) {
+        self.cardID = cardID; self.version = version; self.kind = kind; self.name = name; self.nth = nth; self.of = of
+    }
+    static func read(_ value: PhoneJSON) -> PhoneVoiceSection? {
+        guard let card = value["cardId"].text, let kind = value["kind"].text, let name = value["name"].text,
+              let nth = value["nth"].numeric, let of = value["of"].numeric else { return nil }
+        return PhoneVoiceSection(cardID: card, version: value["version"].text, kind: kind, name: name, nth: Int(nth), of: Int(of))
     }
 }
 
 /// What the phone's run of a voice move came to: it ran, with the card in front once it had and, for a card it
-/// brought back from being put aside, `aside`; or it moved nothing, with its English words for why.
+/// brought back from being put aside, `aside`; for a section shown with a phrase, `words` says whether the phrase was
+/// `lit` there, is `missing` from it, or stays `unlit` on a page that lights none; or it moved nothing, with its English
+/// words for why.
 public enum PhoneVoiceMoved: Sendable, Equatable {
-    case ran(card: String?, from: String? = nil)
+    case ran(card: String?, from: String? = nil, words: String? = nil)
     case refused(String)
 
     /// `inf:call:moved`'s shape (`callMovedSchema`, `src/shared/liveVoice.ts`).
     var payload: [String: Any] {
         switch self {
-        case .ran(let card, let from):
+        case .ran(let card, let from, let words):
             var ran: [String: Any] = ["ran": true, "cardId": card ?? NSNull()]
             if let from { ran["from"] = from }
+            if let words { ran["words"] = words }
             return ran
         case .refused(let refusal): return ["ran": false, "refusal": String(refusal.prefix(300))]
         }
@@ -96,8 +123,21 @@ public struct PhoneCallArmed: Sendable, Equatable {
     public init(card: String, action: String) { self.card = card; self.action = action }
 }
 
-/// The card a voice's Go to a card names, as the window finds it (`goToCard`, `src/renderer/src/call/voiceMove.ts`).
+/// The card a voice's Go to a card or Show a section names, as the window finds it (`src/renderer/src/call/voiceMove.ts`).
 public enum PhoneVoiceMoves {
+    /// Why a Show a section moves nothing with `front` as the card in front: no card is, the move names no section, or
+    /// the section was read on another card or another version of this one. Nil when the section is this card's.
+    public static func sectionRefusal(_ move: PhoneVoiceMove, front: PhoneCard?) -> String? {
+        guard let front else { return PhoneVoiceMoveRefusal.noCard }
+        guard let section = move.section else { return PhoneVoiceMoveRefusal.sayWhichSection }
+        return section.cardID == front.id && section.version == front.version ? nil : PhoneVoiceMoveRefusal.sectionCardChanged
+    }
+
+    /// The card's page draws no such section; a long name is cut, so the answer fits what the home reads.
+    public static func sectionNotDrawn(_ section: PhoneVoiceSection) -> String {
+        PhoneVoiceMoveRefusal.sectionNotDrawn(String(section.name.prefix(120)))
+    }
+
     /// The card with the move's id, or from a home that sends no id the card whose title is the move's title,
     /// whatever its case; none when no card is either, so nothing moves.
     public static func goTo(_ move: PhoneVoiceMove, among cards: [(id: String, title: String)]) -> String? {
@@ -124,6 +164,27 @@ public struct PhoneCallStarted: Decodable, Sendable {
     public let reason: String?
     public init(started: Bool, callId: String? = nil, reason: String? = nil) {
         self.started = started; self.callId = callId; self.reason = reason
+    }
+}
+
+/// What the home tells every device of the one call it holds (`inf:call:now`, `callNowSchema` in
+/// `src/shared/liveVoice.ts`): the call on now, whichever device it is on, and the last one that ended.
+public struct PhoneCallNow: Sendable, Equatable {
+    public struct Call: Sendable, Equatable {
+        public let id: String
+        /// What the captain calls the device it is on; nil where the home names none.
+        public let device: String?
+    }
+    struct Ended: Sendable, Equatable { let id: String, reason: String }
+    let call: Call?
+    let ended: Ended?
+
+    static func read(_ payload: PhoneJSON) -> PhoneCallNow? {
+        guard case .object(let now) = payload, let call = now["call"] else { return nil }
+        let on = call["callId"].text.map { Call(id: $0, device: call["device"].text) }
+        guard on != nil || call == .null else { return nil }
+        let ended = payload["ended"]
+        return PhoneCallNow(call: on, ended: ended["callId"].text.flatMap { id in ended["reason"].text.map { Ended(id: id, reason: $0) } })
     }
 }
 
@@ -273,7 +334,8 @@ struct PhoneSpeechOnItsWay {
 @MainActor @Observable public final class PhoneCall {
     public enum Stage: Sendable { case idle, connecting, live }
     /// Why a call is over without the captain ending it, or could not start, as the line under the message box says it.
-    public enum Problem: Sendable, Equatable { case dropped, notStarted, unavailable, noModel, busy, microphone, left }
+    /// `limited` is the voice model's account at its limit, before or during the call (`call-end-limited`).
+    public enum Problem: Sendable, Equatable { case dropped, notStarted, unavailable, limited, noModel, busy, microphone, left }
 
     /// `connecting` until the voice answers and the phone's output plays.
     public private(set) var stage = Stage.idle
@@ -290,6 +352,14 @@ struct PhoneSpeechOnItsWay {
     /// The button the voice got ready and waits on the captain's yes for, lit on its card.
     public private(set) var armed: PhoneCallArmed?
     public var on: Bool { stage != .idle }
+    /// The call the home holds, whichever device it is on, as the home last said.
+    private var atHome: PhoneCallNow.Call?
+    /// The last call this phone held, kept once it is over: the home may still name it as on for a moment.
+    private var lastHeld: String?
+    /// The call on another of the captain's devices, which this phone shows and may end; nil while this phone holds one.
+    public var elsewhere: PhoneCallNow.Call? { on || atHome?.id == lastHeld ? nil : atHome }
+    /// A call is on, here or on another device, so the message box has its row.
+    public var onAnywhere: Bool { on || elsewhere != nil }
 
     /// Read by the drawn level on each frame, never observed.
     @ObservationIgnored public var captainLevel: Double { gate.level }
@@ -298,8 +368,8 @@ struct PhoneSpeechOnItsWay {
 
     /// The phone's sound, given by the app before a call starts.
     @ObservationIgnored public var audio: (any PhoneCallAudio)?
-    /// Runs a voice's move on the cards Home shows, as the captain's own controls would; given by Home while it is
-    /// drawn. Without it a move answers that no card is in front.
+    /// Runs a voice's move on Home's cards, as the captain's own controls would; given by Home once it first draws and
+    /// kept until the workspace goes. Without it a move answers that no card is in front.
     @ObservationIgnored public var mover: (@MainActor (PhoneVoiceMove) async -> PhoneVoiceMoved)?
     @ObservationIgnored weak var link: (any PhoneCallLink)?
     /// The newest moment on the record as the phone knows it, by the home's clock; given by the session.
@@ -339,6 +409,8 @@ struct PhoneSpeechOnItsWay {
     /// call the home names after a start is that start's.
     @ObservationIgnored private var settled: Task<Void, Never>?
     @ObservationIgnored private var gate = PhoneSpeechGate()
+    /// Every call `heardNow` heard end on this connection, and why.
+    @ObservationIgnored private var over: [String: String] = [:]
     /// Lets an ended call's turns go once they were read.
     @ObservationIgnored private var leaving: Task<Void, Never>?
 
@@ -389,11 +461,11 @@ struct PhoneSpeechOnItsWay {
         }
         if call.over {
             // Hung up before the home had named it.
-            if call.id == nil { call.id = id; end(id) }
+            if call.id == nil { named(call, id); end(id) }
             return
         }
-        call.id = id
-        if call.card != shown { tellCard(call) }
+        named(call, id)
+        if !call.over, call.card != shown { tellCard(call) }
     }
 
     private func openSound(_ call: Attempt, audio: any PhoneCallAudio) async {
@@ -422,7 +494,10 @@ struct PhoneSpeechOnItsWay {
     public func left() { if let current { endAndFinish(current, .left) } }
 
     /// The connection to the home ended, and the home ended the call with it.
-    func dropped() { if let current { finish(current, broken) } }
+    func dropped() {
+        over = [:]
+        if let current { finish(current, broken) }
+    }
 
     /// What a call that broke off says: one that never came on could not start.
     private var broken: Problem { stage == .live ? .dropped : .notStarted }
@@ -511,16 +586,14 @@ struct PhoneSpeechOnItsWay {
     func heard(_ callID: String, _ live: PhoneCallLive) {
         if let opening, opening.id == nil {
             guard live == .connecting else { return }
-            opening.id = callID
             if opening.over { end(callID) }
+            named(opening, callID)
             return
         }
         guard let call = current, call.id == callID else { return }
         switch live {
         case .connecting, .live: break
-        case .ended(let reason):
-            let problem = Self.refused(reason)
-            finish(call, problem == .notStarted ? broken : problem)
+        case .ended(let reason): ended(call, reason)
         case .audio(let pcm, let reply):
             if call.sound { audio?.play(pcm, reply: reply) } else { call.early.append((pcm, reply)) }
             follow(call)
@@ -542,6 +615,34 @@ struct PhoneSpeechOnItsWay {
         case .armed(let lit): if armed != lit { armed = lit }
         }
     }
+
+    /// The home named the call this start opened, which may have ended before its name came.
+    private func named(_ call: Attempt, _ id: String) {
+        call.id = id; lastHeld = id
+        if let reason = over[id] { ended(call, reason) }
+    }
+
+    /// The home says the call is over.
+    private func ended(_ call: Attempt, _ reason: String?) {
+        let problem = Self.refused(reason)
+        finish(call, problem == .notStarted ? broken : problem)
+    }
+
+    /// What the home tells every device of the call it holds; nil while the home in reach tells none. It names the last
+    /// call that ended, so an end asked on another device closes the microphone here even when the call's own word of it
+    /// comes late or never. Another call being on ends nothing here: only this call's own id does.
+    func heardNow(_ now: PhoneCallNow?) {
+        if atHome != now?.call { atHome = now?.call }
+        // What kept a call from starting here is over.
+        if let now, now.call == nil, problem == .busy { problem = nil }
+        guard let gone = now?.ended else { return }
+        over[gone.id] = gone.reason
+        if let current, current.id == gone.id { ended(current, gone.reason) }
+    }
+
+    /// End, on the call of another device. It shows as on until the home says it is over, so an end that never arrived
+    /// never looks like one that did.
+    public func endElsewhere() { if let elsewhere { end(elsewhere.id) } }
 
     /// Runs the voice's move after the one before it and answers what it came to, unless the call ended meanwhile.
     private func run(_ move: PhoneVoiceMove, on call: Attempt, _ callID: String) {
@@ -611,6 +712,7 @@ struct PhoneSpeechOnItsWay {
         case "hung-up": nil
         case "no-model": .noModel
         case "unavailable": .unavailable
+        case "limited": .limited
         case "busy": .busy
         default: .notStarted
         }

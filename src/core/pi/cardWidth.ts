@@ -1,5 +1,6 @@
+import { isPreviewBody } from "@shared/cardBodyShape";
 import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "@shared/cardHeadings";
-import { type CardPicture, type CardWidth, isPreviewBody, widerCardWidth } from "@shared/cards";
+import { type CardPicture, type CardWidth, widerCardWidth } from "@shared/cards";
 import { hasHook, hasHookClass } from "@shared/codeNames";
 import { parseDocument } from "htmlparser2";
 

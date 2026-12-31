@@ -18,7 +18,7 @@ import {
 /** Pi's bundled catalog entry for Claude Fable 5.2 on Anthropic, as the profile list carries it. */
 const FABLE: CustomCapabilityProfile = {
   id: "anthropic/claude-fable-5-2",
-  label: "Claude Fable 5.2 · anthropic",
+  label: "Claude Fable 5.2\u2003anthropic",
   protocol: "anthropic-messages",
   cacheRetentions: ["none", "short", "long"],
   sizes: { context: 1000000, output: 128000 },
@@ -26,7 +26,7 @@ const FABLE: CustomCapabilityProfile = {
 /** A profile whose catalog entry states no usable sizes. */
 const UNSIZED: CustomCapabilityProfile = {
   id: "openai/o-unsized",
-  label: "Unsized · openai",
+  label: "Unsized\u2003openai",
   protocol: "anthropic-messages",
   cacheRetentions: ["none"],
 };
@@ -86,7 +86,7 @@ test("a line with no sizes offers its profile's catalog sizes, and one press fil
   try {
     await expect.poll(() => offer(host)).not.toBeNull();
     const shown = offer(host) as HTMLElement;
-    expect(shown.innerText).toContain("Claude Fable 5.2 · anthropic");
+    expect(shown.innerText).toContain("Claude Fable 5.2\u2003anthropic");
     expect(shown.innerText).toContain("1,000,000 context");
     expect(shown.innerText).toContain("128,000 output tokens");
     // Nothing fills until the press.

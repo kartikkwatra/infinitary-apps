@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   CARD_CAPTURE_VERSION,
   type Card,
+  type CardAnswer,
   type CardObservation,
   type CardObservationActor,
   type CardObservationKind,
@@ -43,6 +44,28 @@ type Converted = {
   json: string;
   payload: CardObservation["payload"] | null;
 };
+
+/**
+ * The answers the captain's replies under this opening of a card sent, newest
+ * reply first: what their picks are compared with to say which are unsent.
+ */
+export function sentAnswers(db: AppDatabase, cardId: string, lifecycleId: string): CardAnswer[] {
+  const rows = prepared(
+    db,
+    // i18n-exempt: SQL, never shown to a person
+    `SELECT payload_json FROM card_observations
+      WHERE card_id = ? AND lifecycle_id = ? AND kind = 'message_ref'
+        AND json_extract(payload_json, '$.who') = 'captain'
+        AND json_type(payload_json, '$.answers') = 'array'
+      ORDER BY seq DESC`,
+  ).all(cardId, lifecycleId) as { payload_json: string }[];
+  return rows.flatMap((row) => {
+    const payload = cardObservationPayloadSchemas.message_ref.safeParse(
+      JSON.parse(row.payload_json),
+    );
+    return payload.success ? (payload.data.answers ?? []) : [];
+  });
+}
 
 /**
  * The action observation that closed a resolution, among a card's action
@@ -460,6 +483,19 @@ export class CardEvidenceStore {
          WHERE card_id = ? AND lifecycle_id = ? AND kind = 'offer'
            AND json_extract(payload_json, '$.basis') = 'emitted'`,
     ).get(cardId, lifecycleId) as { at: number | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
+  /** When its author wrote the version of a card that `offerId` shows: the newest `emitted` offer up to that one. */
+  writtenAt(cardId: string, lifecycleId: string, offerId: string): number | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT MAX(recorded_at) AS at FROM card_observations
+         WHERE card_id = ? AND lifecycle_id = ? AND kind = 'offer'
+           AND json_extract(payload_json, '$.basis') = 'emitted'
+           AND seq <= (SELECT seq FROM card_observations WHERE id = ?)`,
+    ).get(cardId, lifecycleId, offerId) as { at: number | null } | undefined;
     return row?.at ?? undefined;
   }
 

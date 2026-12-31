@@ -6,7 +6,9 @@ import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { describe, expect, it, vi } from "vitest";
 import { presentationCardBody } from "./forge/presentation";
 import { authorAnswer, CardNotifier, NOTICE_BODY_LIMIT, type NoticeFacts } from "./notifications";
+import { drawnWithCritique } from "./orchestrator/planCritiqueDraw";
 import { placePlanStrips, planPartsStrip, planStepsPanel } from "./orchestrator/planPartsStrip";
+import { askedQuestions, drawnWithAdvice } from "./orchestrator/reviewAdviceDraw";
 import { pendingMergeLine } from "./orchestrator/settleWords";
 
 function card(overrides: Partial<Card> & { id: string }): Card {
@@ -299,6 +301,96 @@ describe("CardNotifier", () => {
       expect(notice.body).toBe(
         "Give each journey its own port\nTwo journeys read the same port, so one fails when both run at once.",
       );
+    });
+
+    // INF-22217's approved plan: the app's Advice block opens a finding card, and the notice of
+    // that card still reads the reviewer's own first sentence.
+    it("a finding card shows its reviewer's first sentence, past the Advice block that opens it", () => {
+      const body =
+        '<p>The daily card and the thread both show the line.</p><fieldset><legend>Where should it show?</legend><label><input type="radio" name="where" value="daily" data-inf-recommended> On the daily card</label><label><input type="radio" name="where" value="own"> On a card of its own</label></fieldset>';
+      const asked = askedQuestions({ title: "Show the line once", body, actions: [] });
+      const drawn = drawnWithAdvice(
+        { title: "Show the line once", body, actions: [{ id: "send", label: "Send my choice" }] },
+        {
+          cardId: "finding",
+          version: "v2",
+          run: {
+            reviewerId: "review",
+            version: "v1",
+            state: "done",
+            model: "Grok 5 Heavy",
+            recommended: { where: "daily" },
+            asked,
+            questions: [
+              {
+                question: "where",
+                correct: "yes",
+                evidence: "src/daily.ts:88 adds the line for each card.",
+                pick: "daily",
+                new_options: [],
+                why: "The daily card is where people look first.",
+              },
+            ],
+            at: 1,
+            toldAt: 2,
+            toldVersion: "v1",
+          },
+        },
+        false,
+      ).body;
+      expect(drawn.indexOf("The daily card is where people look first.")).toBeLessThan(
+        drawn.indexOf("The daily card and the thread"),
+      );
+      expect(drawn).toContain("The daily card is where people look first.");
+      const notice = noticeOf(
+        card({ id: "finding", author: "crewmate", title: "Show the line once", body: drawn }),
+        () => ({ project: "infinitary" }),
+      );
+      expect(notice.body).toBe(
+        "Show the line once\nThe daily card and the thread both show the line.",
+      );
+    });
+
+    // INF-22217's approved plan: the app's Critique block opens a plan card, and the notice of
+    // that card still reads the planner's own first sentence.
+    it("a plan card shows its planner's first sentence, past the Critique block that opens it", () => {
+      const drawn = drawnWithCritique(
+        {
+          title: "Show the line once",
+          body: "<p>Part 1 moves the line to the daily card.</p>",
+          actions: [{ id: "approve", label: "Approve and build" }],
+        },
+        {
+          cardId: "plan",
+          version: "v1",
+          state: "done",
+          model: "Grok 5 Heavy",
+          findings: [
+            {
+              id: "f1",
+              seriousness: "serious",
+              where: "Part 1",
+              sentence: "The thread loses the line it reads today.",
+              instead: "Keep the line in the thread.",
+              way: "change-plan",
+              evidence: "src/daily.ts:88 adds the line for each card.",
+            },
+          ],
+          toldVersion: "v1",
+          at: 1,
+        },
+        "v2",
+        true,
+      ).body;
+      expect(drawn.indexOf("The thread loses the line")).toBeGreaterThan(-1);
+      expect(drawn.indexOf("The thread loses the line")).toBeLessThan(
+        drawn.indexOf("Part 1 moves"),
+      );
+      const notice = noticeOf(
+        card({ id: "plan", author: "crewmate", title: "Show the line once", body: drawn }),
+        () => ({ project: "infinitary" }),
+      );
+      expect(notice.body).toBe("Show the line once\nPart 1 moves the line to the daily card.");
     });
 
     // INF-7341's approved plan, part 3: the app draws "When each part and step starts" in a plan
@@ -651,5 +743,53 @@ describe("CardNotifier in focus mode", () => {
     expect(posted()).toEqual([]);
     instance.observe([card({ id: "note", actions: ask })]);
     expect(posted()).toEqual(["note"]);
+  });
+});
+
+// A question stays marked ended when its task closes first, in place of the
+// task's closing note, which told a person who was away.
+describe("CardNotifier and an ended card", () => {
+  const ended = (id: string, patch: Partial<NonNullable<Card["ended"]>> = {}): Card =>
+    card({
+      id,
+      seen: true,
+      ended: {
+        by: "host",
+        at: 2,
+        line: "INF-12 was dropped before you answered, so nothing here was done.",
+        ...patch,
+      },
+    });
+
+  it("notifies once for one standing in for its task's closing note, whenever its mark arrives", () => {
+    const { instance, show } = notifier();
+    instance.observe([card({ id: "charts" })]);
+    instance.observe([ended("charts")]);
+    expect(show).not.toHaveBeenCalled();
+    instance.observe([ended("charts", { note: true })]);
+    instance.observe([ended("charts", { note: true })]);
+    expect(show.mock.calls.map(([notice]) => notice)).toEqual([
+      {
+        kind: "card",
+        cardId: "charts",
+        title: "Ended",
+        body: "A note\nINF-12 was dropped before you answered, so nothing here was done.",
+      },
+    ]);
+  });
+
+  it("stays quiet for one found at start, and for one that ended in front of them", () => {
+    const found = notifier();
+    found.instance.observe([ended("charts", { note: true })]);
+    found.instance.observe([ended("charts", { note: true })]);
+    expect(found.show).not.toHaveBeenCalled();
+    let focused = true;
+    const show = vi.fn();
+    const instance = new CardNotifier({ enabled: () => true, focused: () => focused, show });
+    instance.observe([]);
+    instance.observe([ended("charts", { note: true })]);
+    focused = false;
+    instance.observe([ended("charts", { note: true })]);
+    expect(show).not.toHaveBeenCalled();
   });
 });

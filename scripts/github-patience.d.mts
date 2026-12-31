@@ -10,6 +10,11 @@ export type HookedClient = {
     ): void;
   };
 };
+/** Make `github.paginate` read a run's jobs in shorter pages when GitHub answers a page of them with a server error. */
+export declare function readJobsInShorterPages(
+  github: HookedClient,
+  options?: { log?: (line: string) => void },
+): void;
 /** Make every read the client sends wait out GitHub not answering; a write is sent once. */
 export declare function waitOutGitHub(
   github: HookedClient,

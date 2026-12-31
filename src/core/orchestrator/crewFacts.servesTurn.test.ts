@@ -19,7 +19,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { idleLadderHarness, idleWakes, minutes } from "../../../tests/helpers/idleLadderHarness";
-import { INBOX_BACKOFF_MS } from "../storage/inboxStore";
+import { INBOX_BACKOFF_MS } from "../storage/laneHolds";
 import { SERVABLE_BOUND_MS } from "./crewFacts";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
 
@@ -77,7 +77,7 @@ describe("CrewFacts.servesTurn", () => {
     const tried = created + 20 * 60_000;
     vi.setSystemTime(tried);
     inbox.markDelivered([id]);
-    inbox.releaseAfterProviderFailure([id]);
+    inbox.holds.releaseAfterProviderFailure([id]);
     expect(supervisor.facts.servesTurn(taskId, tried + 60_000)).toBe(true);
     const due = tried + (INBOX_BACKOFF_MS[0] ?? 0);
     expect(supervisor.facts.servesTurn(taskId, due + SERVABLE_BOUND_MS - 1)).toBe(true);

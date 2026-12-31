@@ -10,13 +10,14 @@ import {
 } from "../../src/renderer/src/personal/panelBoundaryWords";
 import { fakeBridge } from "./bridge";
 import { freshHome, subscribed } from "./freshHome";
+import { centreOf, expectGrownFrom } from "./popoverGrowth";
 import { openSize, openWindow } from "./window";
 
 /**
  * A panel's status mark from the keyboard (the captain's plan for the mark;
  * the captain's rule that every feature works from the keyboard): focus on
  * the mark shows its most urgent line, Enter opens its details with
- * focus on their first button, Esc closes them with focus back on the mark,
+ * focus on their first button, grown from the mark, Esc closes them with focus back on the mark,
  * Space opens them again, and a button sends its request.
  */
 
@@ -77,8 +78,12 @@ test("a panel's status mark opens, closes and presses from the keyboard", async 
   expect(details()).toBeNull();
 
   // Section: Enter opens the details, most urgent first, focus on the first button.
-  await userEvent.keyboard("{Enter}");
-  await expect.poll(details).not.toBeNull();
+  // The first opening grows from the mark's centre (design skill, Motion).
+  await expectGrownFrom(
+    '[data-panel-status-details="growth"]',
+    centreOf(mark() as HTMLElement),
+    () => userEvent.keyboard("{Enter}"),
+  );
   const sections = [...(details() as HTMLElement).querySelectorAll("[data-panel-status-section]")];
   expect(sections.map((section) => section.getAttribute("data-panel-status-section"))).toEqual([
     "stopped",

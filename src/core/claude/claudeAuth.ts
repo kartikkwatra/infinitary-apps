@@ -859,13 +859,13 @@ export class ClaudeAuthBackend implements AccountBackend {
   /**
    * Sessions own renewal. After a vendor rejection only, and only while no
    * client, a session or a model list read, is live on the account and its
-   * store slot is free, ask the idle
-   * client its own usage read once (`askClaudeUsage`): the client refreshes
-   * its saved sign-in before sending it. No proactive refresh, command ladder
-   * or wait. The outcome is judged only by whether the saved sign-in changed,
-   * read after the step on every path: a client that renewed and then failed
-   * or ran out of time still renewed. This keeps AccountBackend.renew as the
-   * one recovery seam for every provider.
+   * store slot is free, ask the idle client its own usage read once
+   * (`askClaudeUsage`), through which it refreshes its saved sign-in;
+   * `CLAUDE_USAGE_READ` names when it does not. No proactive refresh, command
+   * ladder or wait. The outcome is judged only by whether the saved sign-in
+   * changed, read after the step on every path: a client that renewed and then
+   * failed or ran out of time still renewed. This keeps AccountBackend.renew as
+   * the one recovery seam for every provider.
    */
   async renew(account: AccountRef, reason: RenewReason): Promise<RenewalOutcome> {
     if (reason !== "vendor_rejected") return { outcome: "unsupported" };

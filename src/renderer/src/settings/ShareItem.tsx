@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design";
 import { isView } from "../devices/viewWords";
+import { shareRefusal } from "./communityWords";
 
 /**
  * Share on a row of the captain's own panels and runbooks (docs/listing-share.md,
@@ -17,23 +18,11 @@ const pressOf = (item: ShareItem, ask: ShareAskKind) => `${ask}:${keyOf(item)}`;
 
 type ShareLine = { words: string; failed: boolean };
 
-const failedWords = (ask: ShareAskKind) =>
-  ask === "take-back" ? m.communityTakeBackFailed() : m.listingShareFailed();
-
 function lineOf(answer: ShareStart, ask: ShareAskKind): ShareLine {
-  if (answer.started)
-    return {
-      words: answer.already ? m.listingShareAlready() : m.listingShareStarted(),
-      failed: false,
-    };
-  if (answer.why === "runbook-off")
-    return {
-      words: m.listingShareRunbookOff({ runbook: m.settingsRunbookShareName() }),
-      failed: true,
-    };
+  if (!answer.started) return { words: shareRefusal(answer, ask), failed: true };
   return {
-    words: answer.why === "not-yours" ? m.listingShareNotYours() : failedWords(ask),
-    failed: true,
+    words: answer.already ? m.listingShareAlready() : m.listingShareStarted(),
+    failed: false,
   };
 }
 
@@ -54,7 +43,7 @@ export function useShare() {
       const request = ask === "share" ? { kind, id } : { kind, id, ask };
       line = lineOf(await window.infinitary.settings.share(request), ask);
     } catch {
-      line = { words: failedWords(ask), failed: true };
+      line = { words: shareRefusal(null, ask), failed: true };
     }
     setLines((was) => new Map(was).set(key, line));
     setPending((now) => (now === press ? null : now));

@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { connect, createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { INTEGRATIONS_MCP_WORDS } from "../../src/shared/integrations";
 import { serveSignInNotes } from "../helpers/mcpSignInStandIn";
@@ -79,7 +80,9 @@ test("restrictLoopbackMcp holds a saved server on ::1 with its reason, refuses o
     await test.step("without the key, a server on ::1 connects as before", async () => {
       await addByKeys(tab, "Local notes", `http://[::1]:${v6.port}/mcp`);
       const row = tab.locator('[data-integration-row="mcp-local-notes"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       expect(v6.reached()).toBeGreaterThan(0);
     });
 
@@ -129,12 +132,12 @@ test("restrictLoopbackMcp holds a saved server on ::1 with its reason, refuses o
     await test.step("localhost and 127.0.0.1 with a written port connect", async () => {
       await addByKeys(tab, "Loopback notes", `http://127.0.0.1:${notesPort}/mcp`);
       await expect(tab.locator('[data-integration-row="mcp-loopback-notes"]')).toContainText(
-        INTEGRATIONS_MCP_WORDS.connected,
+        sentenceCase(INTEGRATIONS_MCP_WORDS.connected),
         { timeout: 30_000 },
       );
       await addByKeys(tab, "Named notes", `http://localhost:${notesPort}/mcp`);
       await expect(tab.locator('[data-integration-row="mcp-named-notes"]')).toContainText(
-        INTEGRATIONS_MCP_WORDS.connected,
+        sentenceCase(INTEGRATIONS_MCP_WORDS.connected),
         { timeout: 30_000 },
       );
     });

@@ -525,6 +525,48 @@ describe("a closed task's working files kept longer", () => {
     expect(kept.view()).toMatchObject({ tasks: 0, bytes: 0 });
   });
 
+  /** INF-20701: neither an old due attachment nor a current outside file belongs in Kept working files. */
+  it("excludes the home copies of outside files when a worker task closes and keeps its files forever", async () => {
+    const { paths, reads, tasks, kept, now, pass, closed } = setup("forever");
+    const task = closed("invoice-task");
+    tasks.placement.setDevice(task.id, "mini");
+    const home = join(paths.crewmatesDir, task.id, TEMP_DIR_NAME, HANDOVER_IN_DIR_NAME);
+    mkdirSync(home, { recursive: true });
+    const due = "734fcba385914d4c-invoice-2214.pdf";
+    const recent = "24a6db78f123b402-receipt.pdf";
+    const brief = "002dacfb054d9a10-brief.pdf";
+    const missing = "5a022c02743b42d8-remote-only.pdf";
+    for (const file of [due, recent, brief]) writeFileSync(join(home, file), file);
+    await reads.rememberFilesDueOnReturn(task.id, home, [due, missing]);
+    expect(reads.filesDueOnReturn(task.id)).toEqual([due]);
+    reads.saved(task.id, recent, "google-data", now());
+    const worker = new PlacedTasks(join(paths.userData, "worker"));
+    const temp = worker.ensure(task.id).temp;
+    const away = join(temp, HANDOVER_IN_DIR_NAME);
+    mkdirSync(away, { recursive: true });
+    writeFileSync(join(away, recent), "receipt saved on its worker");
+    writeFileSync(join(away, brief), "brief from the captain");
+    worker.writeState(task.id, { ...worker.state(task.id), closed: true });
+    const sweep = new ClosedTaskFiles({
+      paths,
+      tasks,
+      now,
+      keep: kept,
+      deleteInBackground: () => {},
+      placed: {
+        inReach: () => true,
+        keepsThere: () => true,
+        remove: (record, keep) => worker.removeLeftovers(record.id, keep),
+      },
+    });
+    pass(CLOSED_TASK_FILES_KEPT_MS);
+    await sweep.sweep();
+    expect(
+      readdirSync(join(keptDir(paths, task.key), TEMP_DIR_NAME, HANDOVER_IN_DIR_NAME)),
+    ).toEqual([brief]);
+    expect(new OutsideReads(paths.integrationsDir).filesDueOnReturn(task.id)).toEqual([]);
+  });
+
   // The captain's choice on the review: a work computer's temporary folder still goes at the close
   // ("Delete it at the close as today, until part 2"); only its other working files wait.
   it("send a work computer clean-temp at the close and hold clean-files until the chosen time ends", async () => {

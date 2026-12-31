@@ -93,11 +93,14 @@ Bitte ihn um einen, und er bringt dir eine Karte, zum Beispiel „Website-Veröf
 
 ## Eine Nutzung erlauben {#allow-a-use}
 
-Wenn ein Crewmitglied ein Geheimnis nutzen möchte, zeigt Infinitary eine Karte, zum Beispiel „App-Store-Connect-Schlüssel an python3 geben?“, mit der Aufgabe, die gefragt hat, über dem Titel.
+Wenn ein Crewmitglied ein Geheimnis nutzen möchte, zeigt Infinitary eine Karte, deren Titel die fragende Aufgabe nennt, zum Beispiel „‚Build ausliefern‘ die Nutzung von App-Store-Connect-Schlüssel erlauben?“.
 Die Karte sagt genau, was es erhalten würde:
 
+- **Warum gefragt wird**: warum du jetzt gefragt wirst, etwa weil diese Aufgabe das Geheimnis zum ersten Mal nutzt.
 - **Geheimnis**: jedes Geheimnis und der Name, unter dem das Programm es bekommt.
 - **Führt aus**: der genaue Befehl.
+- **Läuft in**: der eigene Container oder die eigene virtuelle Maschine der Aufgabe, wenn ihre Befehle [dort laufen](/de/projects/#working-copies).
+  Das Programm startet dort, und andere Programme darin sind während des Laufs nicht vom Geheimnis abgeschirmt.
 - **Grund des Crewmitglieds**: der Grund des Crewmitglieds, in seinen eigenen Worten.
 
 **Alles, was überprüft wurde** listet auf, was Infinitary am Programm überprüft hat und was es nicht überprüfen konnte.
@@ -113,7 +116,8 @@ Wähl dann:
   Es wird nur in Infinitary auf dem Computer angeboten, auf dem dein erster Offizier lebt.
 - **Nicht jetzt** lehnt ab, und der nächste Lauf fragt erneut.
 
-Eine Zeile über den Schaltflächen sagt, wie weit jede reicht.
+Die Erlaubnisse teilen sich einen Knopf zum **Erlauben**, der auf **Für diese Aufgabe erlauben** steht, wenn die Karte das anbietet; sein Pfeil öffnet die anderen ([Die Erlaubnis wählen](/de/cards-and-decisions/#choose-which-yes)).
+Die Zeile über dem Knopf sagt, wie weit die genannte reicht.
 
 Jedes Erlauben bittet dich zuerst um eine Bestätigung: auf einem Mac mit Touch ID oder deinem Passwort, unter Linux mit deinem Passwort und unter Windows mit Windows Hello oder deinem Windows-Passwort.
 Wo Windows Hello eingerichtet ist, fragt Windows nach deinem Gesicht, deinem Fingerabdruck oder deiner PIN statt nach deinem Passwort.
@@ -153,7 +157,7 @@ Die Verbindung behält eine eigene Kopie: **Ersetzen** aktualisiert sie auch dor
 
 Dein erster Offizier kann ein aufbewahrtes Geheimnis auch allem anderen in den Einstellungen geben, das einen Schlüssel braucht, sodass du ihn dort nie einfügen musst:
 
-- einem Dienst für die **Websuche**, Gemini unter **Live-Sprache**, einem Entscheidungsmodell und den **Nutzungsberichten**
+- einem Dienst für die **Websuche**, Gemini oder OpenAI unter **Live-Sprache**, einem Entscheidungsmodell und den **Nutzungsberichten**
 - dem Discord-Bot, deinem eigenen Google-Client und deiner eigenen App für einen MCP-Server
 - einem Code-Host wie GitLab und einer eigenen API
 
@@ -274,6 +278,7 @@ Auf einem Linux-Computer mit dem .deb-, .rpm- oder Arch-Paket, der keinen Deskto
 Auf einem solchen Windows-PC nennt der Hinweis, ein Passwort in den Windows-Einstellungen unter Konten → Anmeldeoptionen festzulegen; dort kannst du auch Windows Hello einrichten.
 Nach jedem Start von Infinitary erscheint er, sobald du in Windows-Sicherheit auf OK klickst, ohne ein Passwort einzugeben.
 **Geheimnis hinzufügen** und **Aus einem anderen Werkzeug übernehmen** sind aus, ebenso **Gibt Geheimnisse frei** in Einstellungen → **Geräte** auf diesem Computer, **entfernen** in **Gespeicherte Entscheidungen** und **Freigaben beenden**.
+**Verschlüsselte Sicherung speichern** und **Aus Sicherung wiederherstellen** sind ebenfalls aus, da beide brauchen, dass dieser Computer bestätigt, dass du es bist.
 Eine Nutzung, die eine gespeicherte Entscheidung abdeckt oder deren Geheimnisse alle auf Immer erlaubt stehen, läuft weiter.
 Wenn ein Telefon, Mac oder Windows-PC schon Geheimnisse freigibt, nennen der Bereich und jede wartende Nutzung es: Erlaube jede Nutzung von dort, einmal oder für ihre Aufgabe, und **Geheimnis hinzufügen** und **Aus einem anderen Werkzeug übernehmen** bleiben an.
 Auf einem Mac oder Windows-PC, der Freigaben erteilen kann, kannst du auch **Immer erlauben** oder **10 Minuten lang erlauben** wählen, wenn die Karte es anbietet, oder **Immer erlaubt** für einen Schlüssel ein- oder ausschalten.

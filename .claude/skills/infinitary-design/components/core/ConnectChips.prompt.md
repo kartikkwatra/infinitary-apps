@@ -4,8 +4,8 @@ The provider chip row and its sign-in aside: how an account joins, wherever the 
 <ConnectChips providers={PROVIDERS} accounts={ACCOUNTS} busyProviderId="openai-codex" variant="foot" onConnect={connect}/>
 ```
 One wrapping row in catalog order: the providers whose accounts can serve the first mate itself - today every one of them (Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go with a mono `connects through Pi` note, then OpenRouter with a mono `browser sign-in or API key` note; Claude serves the first mate since 2026-09-26).
-A provider whose accounts could only run crew would follow a hairline apart, under the micro label `CREW ONLY` at `--fg-3`; the grouping is the guidance, it is derived from the catalog's roles, and the current catalog has no such provider, so the row is one group.
-On the `stage` the row sits under the first launch's This computer choice, and One already running opens, a hairline apart, the group under the micro label `YOUR FIRST MATE IS ON ANOTHER COMPUTER` (readme, "The first launch"): on a Mac or an x64 or ARM64 Linux computer three chips on their own line, "+ Set up from your first mate's computer" first, then "+ Paste its link" and "+ Join by its address"; elsewhere the last two alone.
+A provider whose accounts could only run crew would follow a hairline apart, under the micro label `Crew only` at `--fg-3`; the grouping is the guidance, it is derived from the catalog's roles, and the current catalog has no such provider, so the row is one group.
+On the `stage` the row sits under the first launch's This computer choice, and One already running opens, a hairline apart, the group under the micro label `Your first mate is on another computer` (readme, "The first launch"): on a Mac or an x64 or ARM64 Linux computer three chips on their own line, "+ Set up from your first mate's computer" first, then "+ Paste its link" and "+ Join by its address"; elsewhere the last two alone.
 Each opens its aside in place (`components/devices/JoinAnotherMac.prompt.md`).
 It is not a provider and never appears on the `foot`.
 Every chip stays a live button.
@@ -33,7 +33,7 @@ Connection facts and fingerprint text use the mono face and wrap, never truncate
 A key stays masked and clears on preparation/cancel.
 Separate checkbox labels approve the destination, local HTTP, public CA fingerprints, and optional server-retention defaults.
 Saving paused makes no requests; a billable synthetic check and explicit first mate or model-board placement are distinct actions.
-Fetch from server lists the server's models in a dashed box above the model lines, each a mono pill reading "+ id", "✓ id" with an `--accent` border once added (pressing it again removes the line), or disabled with "· Not a chat model".
+Fetch from server lists the server's models in a dashed box above the model lines, each a mono pill reading "+ id", "✓ id" with an `--accent` border once added (pressing it again removes the line), or disabled with " Not a chat model".
 Above the pills sits one wrapping row: a search Input "Filter models" that narrows them by any part of the ID, ignoring case, a mono `--text-xs` `--fg-3` count ("12 of 41") and a small secondary Button "Add N shown", which reads "All shown are added" and is disabled when nothing shown is left to add.
 The account row uses the existing rename, Pause/Resume and Disconnect actions.
 Disconnect asks once with its work-stopping and local-only consequences.

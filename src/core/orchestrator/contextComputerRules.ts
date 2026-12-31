@@ -27,3 +27,12 @@ export const SSH_REACH_RULE =
 export const CARD_FILES_RULE =
   // i18n-exempt: served to the first mate model, not shown to a person
   "A report handing files meant for the captain goes back to its crewmate to put on its card's files, which the captain saves on the computer in use; never start a task to copy them.";
+
+/**
+ * Served beside `computer_versions`, its one home. Asked about a page that
+ * described what only an alpha held, the first mate answered from the
+ * installed version alone (issue #679).
+ */
+export const OWN_BUILD_NOTE =
+  // i18n-exempt: served to the first mate model, not shown to a person
+  "In computer_versions, your own computer's line (role home) is the Infinitary you run in: channel is the update channel it follows, and offered is a newer version ready on it, absent while none is known. When the captain asks for something this build does not offer, or names an Infinitary page, release or version, answer from that version, its channel and any offered version. Your first reply names all of them, even when a crewmate checks the rest. A newer build may have what this one lacks, so never say Infinitary cannot when only this build lacks it.";

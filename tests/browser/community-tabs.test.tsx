@@ -272,7 +272,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   const added = (id: string) => shown(`[data-setting="community-added-${id}"]`);
   const older = await added("older-clock");
   expect(older.querySelector("[data-added-from]")?.textContent).toBe(
-    "By ana-r · github.com/ana-r/desk/older-clock · version 1.0.0",
+    "By ana-r\u2003github.com/ana-r/desk/older-clock\u2003version 1.0.0",
   );
   const link = button(older, "github.com/ana-r/desk/older-clock");
   expect(getComputedStyle(link).textDecorationLine).toBe("underline");

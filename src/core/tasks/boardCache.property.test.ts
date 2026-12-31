@@ -1,5 +1,6 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import type { Card } from "@shared/cards";
-import { applyTaskBoardDelta, BOARD_RECENT_MS, type TaskBoard } from "@shared/tasks";
+import { BOARD_RECENT_MS, type TaskBoard } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
 import { describe, expect, it } from "vitest";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";

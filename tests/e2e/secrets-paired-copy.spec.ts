@@ -10,7 +10,12 @@ import {
 import { resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
 import { joinByLink } from "./replacedPage";
-import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import {
+  launchSecrets,
+  type SecretsJourneyGlobal,
+  secretsArea,
+  secretsStatus,
+} from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
@@ -96,7 +101,7 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
       });
       await focusOn(copy);
       await pressKey(copy, "Enter");
-      await expect(section.getByRole("status")).toHaveText(SECRET_COPY_WORDS.refused);
+      await expect(secretsStatus(section)).toHaveText(SECRET_COPY_WORDS.refused);
       expect(
         await mac.app.evaluate(
           () => (globalThis as SecretsJourneyGlobal).secretsJourney.clipboard.writes,
@@ -183,7 +188,7 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
         { label: added, value: "disposable-staging-signing-token" },
       );
       await expect(section.locator("[data-secret-row]").filter({ hasText: added })).toBeVisible();
-      await expect(section.getByRole("status")).toHaveText(SECRET_COPY_WORDS.unavailable);
+      await expect(secretsStatus(section)).toHaveText(SECRET_COPY_WORDS.unavailable);
       await expect(clear).toHaveCount(0);
       await pressKey(
         homeSection.getByRole("button", { name: m.settingsSecretsRefresh(), exact: true }),

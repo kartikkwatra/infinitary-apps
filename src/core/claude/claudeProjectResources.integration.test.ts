@@ -37,7 +37,7 @@ import { openInMemoryDatabase } from "../storage/db";
 import { SessionRecordStore } from "../storage/sessionRecordStore";
 import { SettingsStore } from "../storage/settingsStore";
 import { resolveClaudeExecutable } from "./claudeCli";
-import { CLAUDE_PROJECT_SKILLS_DIR } from "./claudeProjectResources";
+import { CLAUDE_PROJECT_SKILLS_DIR, runbookSkillsUnstagedText } from "./claudeProjectResources";
 import { CLAUDE_MODEL_PROVIDER } from "./claudeQueryCore";
 import { resetStoreLeasesForTest } from "./claudeStoreLease";
 import { createClaudeSessionFactory } from "./session";
@@ -449,13 +449,18 @@ describe("a Claude crewmate's working copy", () => {
     }
   });
 
-  it("INF-2054 answers when the runbooks' skills cannot be staged, and says so in its log", async () => {
+  it("INF-2054 answers when the runbooks' skills cannot be staged, and says why to the crewmate and the task", async () => {
     // The stage FIRS-5 failed in was the one failure that ended the turn and
     // dropped the task; a failed stage costs the skills, never the attach.
     // The disk refuses the staging folder here: a file stands in its place,
-    // which every runner refuses, root included.
+    // which every runner refuses, root included. The crewmate's instructions
+    // still name the skills, so it and the person are told why they are
+    // missing and what clears it (INF-19729).
     const crewmate = box();
-    crewmate.spec.runbookSkills = servedRunbookSkills();
+    const runbookSkills = servedRunbookSkills();
+    crewmate.spec.runbookSkills = runbookSkills;
+    const reasons: string[] = [];
+    crewmate.spec.runbookSkillsUnstaged = (reason) => reasons.push(reason);
     writeFileSync(join(crewmate.recordDir, STAGED_FOLDER), "");
     api.answer((request, res) => answerText(request, res, "Counted."));
     const first = api.requests.length;
@@ -463,10 +468,19 @@ describe("a Claude crewmate's working copy", () => {
     await session.prompt("Count rivets.");
     session.dispose();
     await session.closed();
-    expect(api.requests.slice(first)).toHaveLength(1);
+    const openings = api.requests.slice(first);
+    expect(openings).toHaveLength(1);
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/ENOTDIR|EEXIST|ENOENT/);
     expect(
-      crewmate.logs.some((line) => line.startsWith("the runbook skills were not staged")),
+      crewmate.logs.some((line) => line === `the runbook skills were not staged: ${reasons[0]}`),
     ).toBe(true);
+    const served = JSON.stringify(openings[0]?.body.system);
+    expect(served).toContain(
+      JSON.stringify(runbookSkillsUnstagedText(reasons[0] ?? "")).slice(1, -1),
+    );
+    for (const skill of runbookSkills)
+      expect(openings[0]?.raw).not.toContain(`runbooks:${skill.name}`);
   });
 });
 

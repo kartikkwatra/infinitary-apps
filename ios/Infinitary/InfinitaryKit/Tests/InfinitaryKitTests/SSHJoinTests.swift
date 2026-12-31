@@ -106,12 +106,71 @@ import Testing
         }
     }
 
+    /// Where a sign-in is when its connection closes.
+    enum Step: CaseIterable { case beforeItsHandlerIsFound, beforeTheSessionIsAskedFor, duringTheSignIn, onceTheCommandRuns }
+
+    /// A sign-in ends once its connection closes, whatever step it had reached. One that closed after its SSH handler was
+    /// found and before the session was asked for never ended, and a test that waits forever stops the whole run.
+    @Test(arguments: Step.allCases) func aConnectionThatClosesEndsTheSignIn(at step: Step) async throws {
+        let client = NIOLockedValueBox<Channel?>(nil)
+        let home = try await Home.start { reached in
+            guard reached == (step == .onceTheCommandRuns ? .command : .signIn) else { return }
+            client.withLockedValue { $0 }?.close(promise: nil)
+        }
+        defer { home.stop() }
+        let phone = PhoneSSHKey(NIOSSHPrivateKey(p256Key: .init()))
+        home.letIn(phone)
+        let found = NIOLockedValueBox<EventLoopFuture<NIOSSHHandler>?>(nil)
+        let channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
+            .channelInitializer { channel in
+                channel.eventLoop.makeCompletedFuture {
+                    client.withLockedValue { $0 = channel }
+                    try channel.pipeline.syncOperations.addHandler(NIOSSHHandler(
+                        role: .client(.init(userAuthDelegate: SignIn(phone), serverAuthDelegate: SignIn(phone))),
+                        allocator: channel.allocator, inboundChildChannelInitializer: nil))
+                    found.withLockedValue { $0 = channel.pipeline.handler(type: NIOSSHHandler.self) }
+                }
+            }
+            .connect(host: "127.0.0.1", port: home.address.port).get()
+        var ssh = try #require(found.withLockedValue { $0 })
+        if step == .beforeItsHandlerIsFound || step == .beforeTheSessionIsAskedFor { try await channel.closeFuture.get() }
+        if step == .beforeItsHandlerIsFound { ssh = channel.pipeline.handler(type: NIOSSHHandler.self) }
+        let handler = ssh
+        let ended = channel.eventLoop.makePromise(of: String.self)
+        ended.completeWithTask { try await SSHJoin.said(by: PhoneSSHCommand.link, over: channel, ssh: handler, host: "127.0.0.1") }
+        // A sign-in that never ends fails this test instead of stopping every other one.
+        let limit = channel.eventLoop.scheduleTask(in: .seconds(20)) { ended.fail(NeverEnded()) }
+        do { _ = try await ended.futureResult.get() }
+        catch is NeverEnded { Issue.record("The sign-in never ended") }
+        catch {}
+        limit.cancel()
+        #expect(home.commands == (step == .onceTheCommandRuns ? [PhoneSSHCommand.link] : []))
+    }
+
     private func throwsUnknownHost(_ body: () async throws -> some Any) async -> SSHHostKey? {
         do { _ = try await body(); return nil }
         catch SSHJoinError.unknownHost(let key) { return key }
         catch { return nil }
     }
 }
+
+private struct NeverEnded: Error {}
+
+/// A phone that takes any home's key and offers its own.
+private final class SignIn: NIOSSHClientUserAuthenticationDelegate, NIOSSHClientServerAuthenticationDelegate, Sendable {
+    private let phone: PhoneSSHKey
+    init(_ phone: PhoneSSHKey) { self.phone = phone }
+    func validateHostKey(hostKey: NIOSSHPublicKey, validationCompletePromise: EventLoopPromise<Void>) {
+        validationCompletePromise.succeed(())
+    }
+    func nextAuthenticationType(availableMethods: NIOSSHAvailableUserAuthenticationMethods,
+                                nextChallengePromise: EventLoopPromise<NIOSSHUserAuthenticationOffer?>) {
+        nextChallengePromise.succeed(.init(username: "kun", serviceName: "", offer: .privateKey(.init(privateKey: phone.key))))
+    }
+}
+
+/// What a home tells its test as it happens, before it answers.
+private enum Reached { case signIn, command }
 
 /// A home's SSH server: its own key, the keys it lets in, at most one password, and what each
 /// command it runs prints.
@@ -134,10 +193,11 @@ private final class Home: Sendable {
         fingerprint = "SHA256:" + Data(SHA256.hash(data: blob)).base64EncodedString().replacingOccurrences(of: "=", with: "")
     }
 
-    static func start(password: String? = nil, answer: String = "") async throws -> Home {
+    static func start(password: String? = nil, answer: String = "",
+                      reached: @escaping @Sendable (Reached) -> Void = { _ in }) async throws -> Home {
         let hostKey = NIOSSHPrivateKey(p256Key: .init())
         let state = NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>(([], []))
-        let users = Users(password: password, state: state)
+        let users = Users(password: password, state: state, reached: reached)
         let channel = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .childChannelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture {
@@ -146,7 +206,7 @@ private final class Home: Sendable {
                         allocator: channel.allocator,
                         inboundChildChannelInitializer: { child, _ in
                             child.eventLoop.makeCompletedFuture {
-                                try child.pipeline.syncOperations.addHandler(Run(answer: answer, state: state))
+                                try child.pipeline.syncOperations.addHandler(Run(answer: answer, state: state, reached: reached))
                             }
                         }))
                 }
@@ -161,13 +221,16 @@ private final class Home: Sendable {
 private final class Users: NIOSSHServerUserAuthenticationDelegate, Sendable {
     let password: String?
     let state: NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>
-    init(password: String?, state: NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>) {
-        self.password = password; self.state = state
+    let reached: @Sendable (Reached) -> Void
+    init(password: String?, state: NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>,
+         reached: @escaping @Sendable (Reached) -> Void) {
+        self.password = password; self.state = state; self.reached = reached
     }
     var supportedAuthenticationMethods: NIOSSHAvailableUserAuthenticationMethods {
         password == nil ? .publicKey : [.publicKey, .password]
     }
     func requestReceived(request: NIOSSHUserAuthenticationRequest, responsePromise: EventLoopPromise<NIOSSHUserAuthenticationOutcome>) {
+        reached(.signIn)
         switch request.request {
         case .publicKey(let offer) where state.withLockedValue({ $0.keys.contains(offer.publicKey) }):
             responsePromise.succeed(.success)
@@ -184,12 +247,15 @@ private final class Run: ChannelDuplexHandler {
     typealias OutboundOut = SSHChannelData
     let answer: String
     let state: NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>
-    init(answer: String, state: NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>) {
-        self.answer = answer; self.state = state
+    let reached: @Sendable (Reached) -> Void
+    init(answer: String, state: NIOLockedValueBox<(keys: [NIOSSHPublicKey], commands: [String])>,
+         reached: @escaping @Sendable (Reached) -> Void) {
+        self.answer = answer; self.state = state; self.reached = reached
     }
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         guard let exec = event as? SSHChannelRequestEvent.ExecRequest else { return context.fireUserInboundEventTriggered(event) }
         state.withLockedValue { $0.commands.append(exec.command) }
+        reached(.command)
         let bytes = context.channel.allocator.buffer(string: answer)
         context.writeAndFlush(wrapOutboundOut(SSHChannelData(type: .channel, data: .byteBuffer(bytes))), promise: nil)
         context.triggerUserOutboundEvent(SSHChannelRequestEvent.ExitStatus(exitStatus: 0), promise: nil)

@@ -8,8 +8,8 @@ import { resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeNormalizeResult, ClaudeTurnFailure } from "./claudeEvents";
 import { claudeModelName } from "./claudeModels";
-import { withoutProxyAddresses } from "./claudeNetwork";
 import { claudeRequestedMode } from "./claudePermissionMode";
+import { withoutProxyAddresses } from "./claudePersonEnv";
 import {
   CLAUDE_CONTROL_PROFILE,
   CLAUDE_MODEL_PROVIDER,
@@ -58,7 +58,7 @@ export class ClaudeOneShotSession extends ClaudeQueryCore<SessionEvent> implemen
     private readonly deps: ClaudeSessionDeps,
     /** Hands the account's store back; the lease ignores a second call. */
     private readonly releaseLease: () => void,
-    /** The person's own token command, address and gateway headers, read as the session opened. */
+    /** The keys of the person's own settings a session is handed, read as this one opened. */
     private readonly access?: ClientClaudeAccess,
   ) {
     super(spec.owner);

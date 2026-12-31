@@ -1,17 +1,13 @@
 import { z } from "zod";
+import { PANEL_NAME_PATTERN } from "../plugins/panelCardEmit";
 import {
   PANEL_CARD_VIEWS_MAX,
-  PANEL_NAME_PATTERN,
   panelCardsDeclarationSchema,
   panelHeaderSchema,
 } from "../plugins/panelCards";
 import { sqlViewNameSchema } from "../sql";
-import {
-  panelReadNameSchema,
-  panelSettingNameSchema,
-  personalIdSchema,
-  personalPlacementSchema,
-} from "./manifest";
+import { panelReadNameSchema, panelSettingNameSchema, personalPlacementSchema } from "./manifest";
+import { personalIdSchema } from "./storeRequest";
 
 /**
  * The app's own panels a view that carries no copy of this build may draw

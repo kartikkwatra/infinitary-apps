@@ -776,6 +776,19 @@ export class DecisionStore {
     );
   }
 
+  /** Whether a report sorted on the task since then answered its program and was held (`heldPart`). */
+  heldPartSince(taskId: string, since: number): boolean {
+    return (
+      this.db
+        .prepare(
+          // i18n-exempt: SQL, never shown to a person
+          `SELECT 1 FROM decisions WHERE kind = 'sort' AND task_id = ? AND at >= ?
+           AND json_extract(facts_json, '$.heldPart') = 1 LIMIT 1`,
+        )
+        .get(taskId, since) !== undefined
+    );
+  }
+
   /** The newest sort outcomes, newest first - the Firstmate's log. */
   recent(limit = 20): SupervisionOutcome[] {
     const rows = this.db

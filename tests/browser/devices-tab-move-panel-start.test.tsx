@@ -96,6 +96,6 @@ test("the start's row says what the computer it moves to does, with its count, a
   bridge.push("inf:home-move:progress", atStart({ ...said[3]?.[0], state: "waiting" }));
   await expect
     .poll(() => detail(panel))
-    .toBe(`${m.devicesMoveStepLaunching()} · ${m.devicesMoveStepWaiting()}`);
+    .toBe(`${m.devicesMoveStepLaunching()}\u2003${m.devicesMoveStepWaiting()}`);
   expect(segment(panel).getAttribute("data-tone")).toBe("warn");
 });

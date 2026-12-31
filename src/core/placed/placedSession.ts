@@ -32,7 +32,7 @@ import {
   type ThinkingLevel,
 } from "../session/session";
 import type { CrewmateToolDelegate } from "../session/tools";
-import { UseOnRefusal } from "./crewMachines";
+import { KeptUntilBack, UseOnRefusal } from "./crewMachines";
 import { nextMark } from "./placedState";
 
 /**
@@ -75,6 +75,8 @@ export type PlacedSessionLink = {
   hooks?(): HookRun[] | undefined;
   /** Hears what the conversation there opened without (`SessionSpec.projectFilesSkipped`). */
   projectFilesSkipped?(files: readonly SkippedProjectFile[]): void;
+  /** Hears why the conversation there opened without its runbook skills (`SessionSpec.runbookSkillsUnstaged`). */
+  runbookSkillsUnstaged?(reason: string): void;
   inReach(): boolean;
   /** The computer lists the idle form of the detach order (`idle-let-go.md`). */
   takesIdleLetGo(): boolean;
@@ -170,6 +172,13 @@ export class PlacedSession implements ModelSession {
   private lastEnded = 0;
   private undelivered: string[] = [];
   private heardFailure: string | undefined;
+  /**
+   * A turn's closing words taken while this session follows no turn: the
+   * home kept its place past that turn's start, then restarted, so the turn
+   * is first known at its end (`ended`). Said once that end starts it, since
+   * the start empties what the turn said so far.
+   */
+  private closedUnfollowed: Extract<SessionEvent, { type: "turn_closed" }> | undefined;
   private unreadPrompt = false;
   /** Orders the computer could not be reached for, asked again in order once it is back. */
   private waiting: Waiting[] = [];
@@ -184,7 +193,7 @@ export class PlacedSession implements ModelSession {
     opened: PlacedState,
   ) {
     this.state = opened;
-    this.saySkipped(undefined);
+    this.saySkipped(undefined, undefined);
     this.sessionId = opened.sessionId;
     this.renewal = opened.renewal;
     this.retired = new Promise((resolve) => {
@@ -233,16 +242,21 @@ export class PlacedSession implements ModelSession {
   }
 
   private hold(state: PlacedState): void {
-    const before = this.state.skippedProjectFiles;
+    const { skippedProjectFiles, runbookSkillsUnstaged } = this.state;
     this.state = state;
-    this.saySkipped(before);
+    this.saySkipped(skippedProjectFiles, runbookSkillsUnstaged);
   }
 
-  /** Says what the conversation there opened without, once each time the list changes. */
-  private saySkipped(before: PlacedState["skippedProjectFiles"]): void {
+  /** Says what the conversation there opened without, once each time the list or reason changes. */
+  private saySkipped(
+    before: PlacedState["skippedProjectFiles"],
+    unstagedBefore: PlacedState["runbookSkillsUnstaged"],
+  ): void {
     const files = this.state.skippedProjectFiles;
     if (files?.length && JSON.stringify(files) !== JSON.stringify(before))
       this.link.projectFilesSkipped?.(files);
+    const reason = this.state.runbookSkillsUnstaged;
+    if (reason && reason !== unstagedBefore) this.link.runbookSkillsUnstaged?.(reason);
   }
 
   /**
@@ -308,6 +322,8 @@ export class PlacedSession implements ModelSession {
         (error: unknown) => {
           if (this.prompts.get(orderId) !== asked) return;
           this.prompts.delete(orderId);
+          // Refused with no turn begun there: no model read it, so a close hands its rows back.
+          this.unreadPrompt = asked.turn === undefined;
           reject(error instanceof Error ? error : new Error(String(error)));
         },
       );
@@ -359,19 +375,39 @@ export class PlacedSession implements ModelSession {
       images,
       undefined,
     );
-    const asked = this.send("inf:session:steer", [
-      { ...args, ...(first ? { first: true as const } : {}) },
-    ]).then(({ delivered }) => {
+    let keep = () => {};
+    const keeping = new Promise<"kept">((resolve) => {
+      keep = () => resolve("kept");
+    });
+    const asked = this.send(
+      "inf:session:steer",
+      [{ ...args, ...(first ? { first: true as const } : {}) }],
+      keep,
+    ).then(({ delivered }) => {
       // No turn ran there to take them: the words are left over, newest
       // last, and the turn's end here gives them back.
       if (!delivered) this.undelivered.push(text);
     });
     this.steering.add(asked);
+    let kept: boolean;
     try {
-      await asked;
-    } finally {
+      kept = (await Promise.race([asked, keeping])) === "kept";
+    } catch (error) {
       this.steering.delete(asked);
+      throw error;
     }
+    if (!kept) {
+      this.steering.delete(asked);
+      return;
+    }
+    // The turn's end waits for a kept steer too, so its words are not lost to that end.
+    void asked
+      .catch(() => {
+        // Refused once back, after its caller stopped waiting: the turn's end gives the words back.
+        if (!this.disposed) this.undelivered.push(text);
+      })
+      .finally(() => this.steering.delete(asked));
+    throw new KeptUntilBack(this.link.task);
   }
 
   /**
@@ -415,20 +451,29 @@ export class PlacedSession implements ModelSession {
   async abort(failure?: string): Promise<void> {
     if (this.disposed) return;
     const promptOrderId = this.running?.orderId ?? this.prompts.keys().next().value;
-    const asked = this.send("inf:session:abort", [
-      {
-        orderId: `abort:${randomUUID()}`,
-        task: this.link.task,
-        ...(failure ? { failure } : {}),
-        ...(promptOrderId ? { promptOrderId } : {}),
-      },
-    ]);
-    // Out of reach, it goes once the computer is back; nothing here waits for that.
-    if (!this.link.inReach()) {
-      void asked.catch(() => undefined);
-      return;
-    }
-    const { promptUnread } = await asked;
+    let keep = () => {};
+    const keeping = new Promise<undefined>((resolve) => {
+      keep = () => resolve(undefined);
+    });
+    const asked = this.send(
+      "inf:session:abort",
+      [
+        {
+          orderId: `abort:${randomUUID()}`,
+          task: this.link.task,
+          ...(failure ? { failure } : {}),
+          ...(promptOrderId ? { promptOrderId } : {}),
+        },
+      ],
+      keep,
+    );
+    void asked.catch(() => undefined);
+    // Out of reach, it goes once the computer is back; nothing here waits for that, also when
+    // the computer is found out of reach only after the stop was asked.
+    if (!this.link.inReach()) return;
+    const answer = await Promise.race([asked, keeping]);
+    if (!answer) return;
+    const { promptUnread } = answer;
     if (promptUnread !== undefined) {
       this.unreadPrompt = promptUnread;
       if (promptOrderId) {
@@ -494,6 +539,10 @@ export class PlacedSession implements ModelSession {
         return;
       case "turn_ended":
         await this.ended(event);
+        return;
+      case "turn_closed":
+        if (this.isStreaming()) this.emit(event);
+        else this.closedUnfollowed = event;
         return;
       case "input_read":
         for (const asked of this.prompts.values())
@@ -660,6 +709,9 @@ export class PlacedSession implements ModelSession {
     }
     this.running = { turn, orderId, adopted: true, seen: true };
     this.emit({ type: "continuation_started", order: orderId });
+    const closed = this.closedUnfollowed;
+    this.closedUnfollowed = undefined;
+    if (closed) this.emit(closed);
   }
 
   private async ended(
@@ -669,6 +721,7 @@ export class PlacedSession implements ModelSession {
     // A bare interruption leaves stranded rows to catch-up, not the provider retry lane.
     if (event.orderId && !this.running && (event.outcome !== "interrupted" || event.failure))
       this.started(event.turn, event.orderId);
+    this.closedUnfollowed = undefined;
     const knownFailure = event.failure?.error ?? this.heardFailure;
     if (event.failure && this.heardFailure !== event.failure.error) this.emit(event.failure);
     this.heardFailure = undefined;
@@ -752,13 +805,18 @@ export class PlacedSession implements ModelSession {
     for (const listener of [...this.listeners]) listener(event);
   }
 
-  /** One order, which waits for the computer to be back when it is out of reach. */
+  /**
+   * One order, which waits for the computer to be back when it is out of reach; `kept` hears
+   * when it starts waiting, so a caller need not wait as long.
+   */
   private send<C extends WorkOrderChannel>(
     channel: C,
     args: unknown,
+    kept?: () => void,
   ): Promise<WorkOrderResponse<C>> {
     return this.link.order(channel, args).catch((error: unknown) => {
       if (!(error instanceof DeviceOutOfReachError) || this.disposed) throw error;
+      kept?.();
       return new Promise<WorkOrderResponse<C>>((resolve, reject) => {
         this.waiting.push({
           channel,

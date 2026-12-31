@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-public-release-docs",
+      "reason": "The Android release docs, one release run's summary line and one workflow step name change; the app itself does not."
+    }
+  ]
+}

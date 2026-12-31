@@ -1,0 +1,36 @@
+#!/bin/sh
+# What a crewmate's shell runs in place of a page opener while the app works
+# in the background on Linux, on a display of its own that nobody sees
+# (docs/axi-commands/no-page-from-the-background.md). The person's own
+# browser opened there would show them nothing and then keep their desktop's
+# browser from opening, so no page opens and no browser starts: the command
+# is told so and where to go instead. Every opener in this folder is a copy
+# of this file; it knows which it is by its own name.
+#
+# gio does more than open, so only `gio open` stops here; anything else runs
+# the next gio on the search path.
+
+name=${0##*/}
+if [ "$name" = gio ] && [ "${1:-}" != open ]; then
+  here=$(cd "${0%/*}" 2>/dev/null && pwd -P)
+  rest=$PATH
+  while [ -n "$rest" ]; do
+    dir=${rest%%:*}
+    case $rest in *:*) rest=${rest#*:} ;; *) rest= ;; esac
+    [ -n "$dir" ] || continue
+    [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$here" ] && continue
+    [ -x "$dir/gio" ] && exec "$dir/gio" "$@"
+  done
+  printf '%s\n' "gio: command not found" >&2
+  exit 127
+fi
+[ "$name" = gio ] && shift
+
+{
+  printf '%s\n' "No page opened. Infinitary runs this command in the background, on a display nobody sees, so $name starts no browser there or on the person's desktop."
+  for page do
+    case $page in -*) ;; *) printf 'Page: %s\n' "$page" ;; esac
+  done
+  printf '%s\n' "To use the page yourself, open it in your task's own browser (infinitary-browser-axi). When the person must see it or act on it, ask them on a card."
+} >&2
+exit 1

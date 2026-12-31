@@ -2,16 +2,17 @@ import { z } from "zod";
 import { sentPictureOwnerSchema, sentPictureReadSchema } from "../attachments";
 import { batchAnswerSchema, batchControlSchema, batchesViewSchema } from "../batches";
 import { cardNotesSchema } from "../cardNotes";
-import {
-  CARD_REPLY_MAX_CHARS,
-  CONVERSE_TEXT_MAX_CHARS,
-  dropTaskReviewSchema,
-  taskLifecycleOpSchema,
-  taskMoveFromSchema,
-} from "../cards";
+import { CARD_REPLY_MAX_CHARS, CONVERSE_TEXT_MAX_CHARS, taskMoveFromSchema } from "../cards";
 import { pastedFilesSchema } from "../composer";
 import { conversationPageRequestSchema, conversationPageSchema } from "../conversation";
 import { crewSendResultSchema } from "../crewTranscript";
+import {
+  firstmateTurnSchema,
+  interruptFirstmateRequestSchema,
+  interruptFirstmateResultSchema,
+  tryAgainRequestSchema,
+  tryAgainResultSchema,
+} from "../firstmateTurn";
 import { saidSchema } from "../i18n/said";
 import { lastTurnSchema } from "../lastTurn";
 import { slotSchema } from "../modelSlots";
@@ -30,6 +31,7 @@ import {
   repoViewSchema,
 } from "../repos";
 import { takeBackRequestSchema, takeBackResultSchema } from "../takeBack";
+import { dropTaskReviewSchema, taskLifecycleOpSchema } from "../taskLifecycleOps";
 import { moveAnswerSchema, moveOptionsSchema } from "../tasks";
 import { commitSchema } from "../workIdentity";
 import { type ChannelDeclaration, okSchema } from "./common";
@@ -112,7 +114,25 @@ export const talkChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([]),
-    response: z.object({ busy: z.boolean() }),
+    // `turn` is what a window can interrupt, null while there is nothing; a
+    // home from before `interrupt-first-mate.md` sends none, and offers none.
+    response: z.object({ busy: z.boolean(), turn: firstmateTurnSchema.nullable().optional() }),
+  },
+  // The captain's own stop of the first mate's turn, and Try again on the
+  // message it was on (docs/composer.md, "Interrupting your first mate").
+  "inf:firstmate:interrupt": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([interruptFirstmateRequestSchema]),
+    response: interruptFirstmateResultSchema,
+  },
+  "inf:firstmate:try-again": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([tryAgainRequestSchema]),
+    response: tryAgainResultSchema,
   },
   // The last turn above the input (docs/composer.md "The last turn"): the
   // captain's newest message and the Firstmate's reply line kept beside it,

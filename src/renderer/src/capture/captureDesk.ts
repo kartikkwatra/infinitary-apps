@@ -78,6 +78,11 @@ export type CaptureDeps = {
    * up, so nothing the card does next counts as pressed.
    */
   takePress: () => boolean;
+  /**
+   * Lets sound the capturing card starts play with no press, where the browser
+   * would not (Android); then, `started`, that it started.
+   */
+  startSound?: (started: boolean) => Promise<void>;
   changed: (view: CaptureView) => void;
 };
 
@@ -92,6 +97,8 @@ type Track = {
   kind: CaptureKind;
   constraints: CaptureConstraints;
   real: MediaStreamTrack | null;
+  /** Picked devices still opening for it: an iPhone ends the camera that is open as another one opens. */
+  picking: number;
   feed: CaptureFeed | null;
   port: MessagePort;
 };
@@ -134,7 +141,7 @@ const MESSAGES: Record<CaptureErrorName, string> = {
   AbortError: "The capture ended while it was starting", // i18n-exempt: read by a card's code
 };
 
-function refusal(name: CaptureErrorName, constraint?: string): CaptureRefusal {
+export function captureRefusal(name: CaptureErrorName, constraint?: string): CaptureRefusal {
   return {
     ok: false,
     name,
@@ -148,8 +155,8 @@ function refusalOf(error: unknown): CaptureRefusal {
   const { name, constraint } = (error ?? {}) as { name?: string; constraint?: string };
   const known = CAPTURE_ERRORS.find((one) => one === name);
   return known === "OverconstrainedError"
-    ? refusal(known, constraint ?? "")
-    : refusal(known ?? "NotReadableError");
+    ? captureRefusal(known, constraint ?? "")
+    : captureRefusal(known ?? "NotReadableError");
 }
 
 const wants = (ask: OpenAsk): Kinds => ({
@@ -251,13 +258,19 @@ export class CaptureDesk {
   async ask(door: CaptureDoor, ask: CaptureAsk): Promise<CaptureAnswer> {
     if (ask.op === "devices") return { ok: true, devices: await this.devices(door) };
     if (ask.op === "constrain") return this.constrain(door, ask.track, ask.constraints);
+    if (ask.op === "sound") {
+      if (!this.grantedTo(door)) return captureRefusal("NotAllowedError");
+      await this.deps.startSound?.(ask.started === true);
+      return { ok: true, sound: true };
+    }
     const { documents } = door;
-    if (!door.shown || door.refused) return refusal("NotAllowedError");
+    if (!door.shown || door.refused) return captureRefusal("NotAllowedError");
     const kinds = wants(ask);
     const there = await this.present();
     if (door.documents !== documents || !door.shown || door.refused)
-      return refusal("NotAllowedError");
-    if (CAPTURE_KINDS.some((kind) => kinds[kind] && !there[kind])) return refusal("NotFoundError");
+      return captureRefusal("NotAllowedError");
+    if (CAPTURE_KINDS.some((kind) => kinds[kind] && !there[kind]))
+      return captureRefusal("NotFoundError");
     const capture = this.capture;
     const allowed = ({ granted }: Capture) =>
       CAPTURE_KINDS.every((kind) => !kinds[kind] || granted[kind]);
@@ -265,7 +278,7 @@ export class CaptureDesk {
       await capture.started;
       return !capture.over && allowed(capture)
         ? this.open(capture, ask)
-        : refusal("NotAllowedError");
+        : captureRefusal("NotAllowedError");
     }
     return new Promise((settle) => {
       const before = this.asking(door);
@@ -327,7 +340,7 @@ export class CaptureDesk {
       : this.begin(capture, before);
     const started = await capture.started;
     if (started !== null) {
-      for (const { settle } of asked) settle(refusal("NotAllowedError"));
+      for (const { settle } of asked) settle(captureRefusal("NotAllowedError"));
       if (started !== "ended") this.shut = { cardId: door.cardId, why: started };
       this.opened(capture);
       this.draw();
@@ -413,10 +426,15 @@ export class CaptureDesk {
       if (track.kind !== kind) continue;
       const { deviceId: _asked, groupId: _group, ...rest } = track.constraints;
       const constraints = { ...rest, deviceId: { exact: deviceId } };
+      track.picking += 1;
       const real = await this.openDevice(capture, kind, constraints);
+      track.picking -= 1;
       if (real === null) return;
-      // The device picked could not open: the one before it stays on.
-      if ("ok" in real) return;
+      // The device picked could not open: the one before it stays on, unless the browser ended it for the pick.
+      if ("ok" in real) {
+        if (track.real?.readyState === "ended") this.trackEnded(capture, track);
+        return;
+      }
       if (!capture.tracks.has(track)) {
         real.stop();
         continue;
@@ -448,7 +466,7 @@ export class CaptureDesk {
     const waiting = door.waiting;
     door.waiting = [];
     if (this.asker === door) this.asker = null;
-    for (const { settle } of waiting) settle(refusal("NotAllowedError"));
+    for (const { settle } of waiting) settle(captureRefusal("NotAllowedError"));
     this.draw();
   }
 
@@ -536,7 +554,7 @@ export class CaptureDesk {
         return track;
       }
       for (const late of stream.getTracks()) late.stop();
-      return stale() ? null : refusal("NotReadableError");
+      return stale() ? null : captureRefusal("NotReadableError");
     } catch (error) {
       return stale() ? null : refusalOf(error);
     }
@@ -560,10 +578,13 @@ export class CaptureDesk {
       else opened.push({ kind, real });
       if (real !== null && !("ok" in real)) capture.unhanded.add(real);
     }
-    for (const { real } of opened) if (real) capture.unhanded.delete(real);
-    if (capture.over) refused ??= refusal("AbortError");
+    if (capture.over) refused ??= captureRefusal("AbortError");
     if (refused) {
-      for (const { real } of opened) real?.stop();
+      for (const { real } of opened) {
+        if (!real) continue;
+        real.stop();
+        capture.unhanded.delete(real);
+      }
       port.close();
       this.opened(capture);
       return refused;
@@ -574,6 +595,7 @@ export class CaptureDesk {
         kind,
         constraints: ask[kind] ?? {},
         real: null,
+        picking: 0,
         feed: null,
         port,
       };
@@ -582,6 +604,8 @@ export class CaptureDesk {
       const kept = real && (kind === "camera" || capture.releaseMicrophone) ? real : null;
       if (kept) this.attach(capture, track, kept);
       else real?.stop();
+      // Only now: were its feed to fail, the capture's end would still close it.
+      if (real) capture.unhanded.delete(real);
       return track;
     });
     port.onmessage = (event) => this.heard(capture, port, event.data);
@@ -611,7 +635,7 @@ export class CaptureDesk {
     track.real = real;
     // Fired when the device goes, never by this window's own stop.
     real.addEventListener("ended", () => {
-      if (track.real === real) this.trackEnded(capture, track);
+      if (track.real === real && !track.picking) this.trackEnded(capture, track);
     });
     track.feed = this.deps.feed(
       track.kind,
@@ -675,7 +699,7 @@ export class CaptureDesk {
     const capture = this.capture;
     const track =
       capture?.door === door ? [...capture.tracks].find((one) => one.id === id) : undefined;
-    if (!track) return refusal("AbortError");
+    if (!track) return captureRefusal("AbortError");
     const { real } = track;
     if (real) {
       try {

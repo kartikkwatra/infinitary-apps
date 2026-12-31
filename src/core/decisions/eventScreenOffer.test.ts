@@ -68,6 +68,7 @@ function setup(uses: DecisionUseSwitches = {}) {
               integration: "google",
               connection: "google-1",
               name: "Google",
+              kind: "google",
               event,
               label: "A message arrives",
               every: 1,

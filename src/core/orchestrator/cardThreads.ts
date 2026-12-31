@@ -4,6 +4,7 @@ import { ANYTHING_ELSE_MAX_CHARS, withAnythingElse } from "@shared/cardAnswers";
 import { ANSWER_DONE, buttonLabel, SIGNED_OFF_ACTION_ID } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
 import { cardPlaceWords, shownToCaptain } from "@shared/cardPlace";
+import { takesTaskFacts } from "@shared/cardStanding";
 import {
   CARD_REPLY_MAX_CHARS,
   type Card,
@@ -20,7 +21,6 @@ import {
   cardWord,
   onStage,
   type PastCard,
-  takesTaskFacts,
 } from "@shared/cards";
 import type { CrewResponse } from "@shared/crewResponses";
 import {
@@ -28,9 +28,9 @@ import {
   putOffLineOf,
   SETTLED_BY_REPLY_ACTION_ID,
 } from "@shared/endedCard";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import * as m from "@shared/i18n/messages.generated";
 import type { Said } from "@shared/i18n/said";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import type { PutOffUntil } from "@shared/putOff";
 import type { RequiredActionText } from "@shared/requiredActions";
 import { cutText } from "@shared/textCut";
@@ -83,6 +83,7 @@ import type { WakeCard } from "./reportWakes";
 import { requiredActionCard, requiredActionProvenance } from "./requiredActionCard";
 import { openReviewQuestions } from "./reviewCard";
 import { revisionLine } from "./revisionLine";
+import { requestNames, waitingRequestsOn } from "./validationQuestion";
 
 /**
  * A card's thread and every write on someone else's card
@@ -656,6 +657,7 @@ export class CardThreads {
     const task = until.kind === "close" ? this.host.tasks.get(until.task)?.key : undefined;
     // Read before the resolve, whose write deletes the card's draft.
     const draft = this.host.keptDraft?.(card.id);
+    const stood = draft && this.host.endedDrafts?.stood(card.id);
     this.stack.resolve(
       { ...card, actions: [action] },
       PUT_OFF_BY_REPLY_ACTION_ID,
@@ -663,7 +665,7 @@ export class CardThreads {
       undefined,
       by,
       undefined,
-      () => this.putOffs.keep(card, PUT_OFF_BY_REPLY_ACTION_ID, until, draft),
+      () => this.putOffs.keep(card, PUT_OFF_BY_REPLY_ACTION_ID, until, draft, stood),
       { by, putOff: putOffLineOf(until, this.host.now(), task) },
     );
     // i18n-exempt: part of a tool answer served only to a model
@@ -1521,6 +1523,11 @@ export class CardThreads {
     }
     if (raw.taskId && raw.taskId !== card.taskId) {
       return "a contribution keeps the card on its own task; drop task_id.";
+    }
+    const waiting = waitingRequestsOn(task, card.id);
+    if (waiting.length > 0) {
+      // i18n-exempt: a refusal served only to the writer's model, never shown to a person
+      return `it asks the captain about ${requestNames(waiting)}, unanswered, and its buttons answer only the version its author bound to that, so a revision by anyone else would leave it with none that work. Write on its thread instead, as a reply alone without expected_revision, or leave the revision to the card's author.`;
     }
     const effect = [...card.actions, ...raw.actions].find((action) => action.effect);
     if (effect || takesTaskFacts(card)) {

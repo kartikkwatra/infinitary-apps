@@ -88,11 +88,13 @@ describe("a task that runs on a computer that runs work", () => {
     expect(kept.trim().split("\n")).toHaveLength(1);
     expect(JSON.parse(kept)).toMatchObject({
       callId: request.callId,
-      error: expect.stringContaining("Read your task with tasks"),
+      error: expect.stringContaining("Read your task with infinitary-task-axi tasks"),
     });
     expect(JSON.parse(kept).report).toBeUndefined();
-    expect(JSON.parse(kept).error).toContain("Read your task with tasks before continuing");
-    expect(JSON.parse(kept).error).not.toContain("timeline with tasks");
+    expect(JSON.parse(kept).error).toContain(
+      "Read your task with infinitary-task-axi tasks before continuing",
+    );
+    expect(JSON.parse(kept).error).not.toContain("timeline with infinitary-task-axi tasks");
     expect(JSON.parse(kept).error).not.toMatch(/inf:work:|the destination/);
     await expect(
       home.placed.answer(at.deviceId, "inf:work:report", {
@@ -248,7 +250,11 @@ describe("a task that runs on a computer that runs work", () => {
   // INF-18706: a change's begun mark waits for the disk off the main thread,
   // where the turn goes on sending (docs/helper/kept-answers-off-the-main-thread.md): what
   // happened after the change was asked is still heard after it.
-  it("takes the turn's next events only after a change whose begun mark still waits for the disk", async () => {
+  // The wait for its answers' file to be read again, once words were cleared from it, is the same.
+  it.each([
+    "begun mark still waits for the disk",
+    "answers' file is still being read again",
+  ] as const)("takes the turn's next events only after a change whose %s", async (waits) => {
     const at = await world();
     const slow = gate();
     const disk = gate();
@@ -265,9 +271,21 @@ describe("a task that runs on a computer that runs work", () => {
       this: AppendLog,
       values,
     ) {
-      if (this.file.endsWith("begun.jsonl")) await disk.held;
+      if (waits === "begun mark still waits for the disk" && this.file.endsWith("begun.jsonl"))
+        await disk.held;
       return appendAway.call(this, values);
     });
+    if (waits === "answers' file is still being read again") {
+      const { outlines } = AppendLog.prototype;
+      vi.spyOn(AppendLog.prototype, "outlines").mockImplementation(async function (
+        this: AppendLog,
+        ...asked
+      ) {
+        await disk.held;
+        return outlines.apply(this, asked);
+      });
+      await home.placed.legacyBrowserGrant("t-marked").rewriteCalls(async () => 1);
+    }
     const order: string[] = [];
     const noteProgress = home.tasks.noteProgress.bind(home.tasks);
     vi.spyOn(home.tasks, "noteProgress").mockImplementation((...args) => {

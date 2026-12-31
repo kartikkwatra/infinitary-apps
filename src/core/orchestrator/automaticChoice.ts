@@ -51,6 +51,43 @@ export function cardConsents(
 }
 
 /**
+ * The card whose kept offer names the plan's parts or steps. A card that sent
+ * an empty list keeps an offer too, and it names nothing.
+ */
+export function planCardOf(delivery: TaskRecord["delivery"] | undefined): string | undefined {
+  const offer = delivery?.requiredActionOffer;
+  if (!offer?.actions.length && !offer?.chain?.parts.length) return undefined;
+  return offer.cardId;
+}
+
+/**
+ * Whether the card asks a permission its own crewmate goes on from: its task
+ * keeps a marked yes (`allows`) or a live check's approval
+ * (`validation_request`) on it. The captain's choice on such a card, a no
+ * included, goes back to that crewmate alone, and never answers its task or
+ * reaches a reviewer's builder (#3264). A card that is the answer itself -
+ * marked `answering`, or offering the plan's parts or steps - only carries the
+ * yes along, so its choice still answers the task.
+ *
+ * Unlike `cardConsents`, an approval already decided still counts, since the
+ * task's close and a builder's basis read the card after its click.
+ */
+export function asksPermission(
+  delivery: TaskRecord["delivery"] | undefined,
+  card: Pick<Card, "id" | "offerId" | "answering">,
+): boolean {
+  if (card.answering || planCardOf(delivery) === card.id) return false;
+  return (
+    cardConsents(delivery, card.id).allowance ||
+    Boolean(
+      delivery?.liveValidation?.permissions.some(
+        ({ decision }) => decision?.card === card.id && decision.offer === card.offerId,
+      ),
+    )
+  );
+}
+
+/**
  * What a card's task holds on it for the captain's own click, beside its
  * buttons' own fields: the buttons a marked yes rides on, a live validation
  * question waiting on the whole card (every button on it answers that

@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { parseServedInput } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import {
   type FakeSession,
   fakeClockEachTest,
@@ -23,6 +24,7 @@ import {
   InboxStore,
   WAKE_COALESCE_MS,
 } from "../storage/inboxStore";
+import { LaneHolds } from "../storage/laneHolds";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./hostCards";
 import { TURN_ROWS } from "./routineWakes";
 import { OPENING_LIMIT_MS } from "./seatOpening";
@@ -185,7 +187,7 @@ function heldCommand(f: ReturnType<typeof app>) {
   });
   return {
     run: () => {
-      const tool = f.specs[0]?.tools.find(({ name }) => name === "app_change");
+      const tool = heldTools(f.specs[0]).find(({ name }) => name === "app_change");
       if (!tool) throw new Error("the first mate holds no app_change");
       return tool.run({ action: "project-batch-control", value, evidence: ASKED }, undefined);
     },
@@ -700,7 +702,7 @@ describe("a fault in the record keeping at a turn's end", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = app();
     await f.agent.converse(MESSAGE);
-    const fault = vi.spyOn(InboxStore.prototype, "endOutage").mockImplementation(locked);
+    const fault = vi.spyOn(LaneHolds.prototype, "endOutage").mockImplementation(locked);
     await f.finish();
     fault.mockRestore();
     expect(f.agent.isBusy()).toBe(false);

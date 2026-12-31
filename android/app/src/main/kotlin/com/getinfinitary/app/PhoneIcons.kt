@@ -54,6 +54,11 @@ object PhoneIcons {
         "M22 2 2 22",
     )
     val microphone = lucide("mic", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
+    val video = lucide("video", "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5", "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z")
+    val switchCamera = lucide(
+        "switch-camera", "M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5", "M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5",
+        "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z", "m18 22-3-3 3-3", "m6 2 3 3-3 3",
+    )
     val microphoneOff = lucide(
         "mic-off", "m2 2 20 20", "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2", "M5 10v2a7 7 0 0 0 12 5",
         "M15 9.34V5a3 3 0 0 0-5.68-1.33", "M9 9v3a3 3 0 0 0 5.12 2.12", "M12 19v3",
@@ -65,6 +70,10 @@ object PhoneIcons {
     val keyboardDown = lucide(
         "keyboard-down", "M4 2h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z",
         "M6 6h.01", "M10 6h.01", "M14 6h.01", "M18 6h.01", "M8 11h8", "m8 19 4 3 4-3",
+    )
+    val keyboard = lucide(
+        "keyboard", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+        "M6 8h.01", "M10 8h.01", "M14 8h.01", "M18 8h.01", "M8 12h.01", "M12 12h.01", "M16 12h.01", "M7 16h10",
     )
     val play = lucide("play", "M6 3l14 9-14 9V3z")
     val pause = lucide("pause", "M6 4h4v16H6z", "M14 4h4v16h-4z")

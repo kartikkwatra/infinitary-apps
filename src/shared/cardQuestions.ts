@@ -227,11 +227,30 @@ export type QuestionForm = {
 
 const SKIPPED_INPUTS = new Set(["hidden", "submit", "button", "reset", "image", "file"]);
 
-function wordsOf(node: DomNode | undefined): string {
+function allWordsOf(node: DomNode | undefined): string {
   return node ? textOf(node).replace(/\s+/g, " ").trim() : "";
 }
 
-export function questionForms(body: string): QuestionForm[] {
+/** Whether an element is a muted note beside an option's or question's own words, such as its size. */
+function isHint(node: ControlNode): boolean {
+  return /(?:^|\s)inf-muted(?:\s|$)/.test(node.attribs?.class ?? "");
+}
+
+/** A node's words without its hints; all of them when it holds nothing else. */
+function mainWordsOf(node: DomNode | undefined): string {
+  const without = (each: DomNode): DomNode => ({
+    ...each,
+    children: (each.children ?? []).filter((child) => !isHint(child)).map(without),
+  });
+  return (node && allWordsOf(without(node))) || allWordsOf(node);
+}
+
+export function questionForms(
+  body: string,
+  /** `main` leaves each option's and question's hints (`.inf-muted`) out of its words. */
+  { words = "all" }: { words?: "all" | "main" } = {},
+): QuestionForm[] {
+  const wordsOf = words === "main" ? mainWordsOf : allWordsOf;
   const document = parseDocument(body, { decodeEntities: true });
   const labelsFor = new Map<string, string>();
   const findLabels = (nodes: DomNode[]): void => {

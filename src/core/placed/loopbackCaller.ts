@@ -26,10 +26,16 @@ import { readWindowsLoopbackOwners } from "./windowsProcesses";
 
 export type LoopbackEnds = { clientPort: number; serverPort: number };
 
-/** What the reading says, or why there is none: a system it cannot read, or a failed read. */
+/**
+ * What the reading says, or why there is none: a system it cannot read, or a
+ * failed read. `hidden` marks a failed read on a Linux computer whose /proc
+ * hides other accounts' programs (its hidepid option), where every reading
+ * fails the same way and asking again cannot help.
+ */
 export type CallerReading =
   | { status: "checked"; crew: boolean }
-  | { status: "unsupported" | "unreadable" };
+  | { status: "unsupported" }
+  | { status: "unreadable"; hidden?: true };
 
 /** A loopback address and port as lsof and the kernel's table name it. */
 const LOOPBACK = "127.0.0.1";
@@ -168,6 +174,29 @@ export async function loopbackCaller(
   if (!peers || peers.length === 0) return { status: "unreadable" };
   const rows = await readProcesses();
   if (!rows) return { status: "unreadable" };
+  return callerOf(peers, rows, { ...options, platform });
+}
+
+/**
+ * The reading for the programs holding the connection's client end, from the
+ * process table (`loopbackCaller`).
+ *
+ * Every parent walk ends at the system's first program, number 1, which
+ * belongs to the administrator; a table without it is one where /proc hides
+ * other accounts' programs, and there a walk ends at the first hidden parent
+ * of every caller. It stays unreadable: a hidden parent may be one the app
+ * started, such as sudo in a crewmate's shell, so the caller is not taken as
+ * the person's.
+ */
+export function callerOf(
+  peers: readonly number[],
+  rows: readonly ProcessReading[],
+  options: {
+    appPid?: number;
+    shells?: (group: number) => ShellGroup | undefined;
+    platform: NodeJS.Platform;
+  },
+): CallerReading {
   const byPid = new Map(rows.map((row) => [row.pid, row]));
   const appPid = options.appPid ?? process.pid;
   const { shells } = options;
@@ -177,6 +206,10 @@ export async function loopbackCaller(
     return descendsFrom(pid, appPid, byPid);
   });
   if (answers.includes(true)) return { status: "checked", crew: true };
-  if (answers.includes(undefined)) return { status: "unreadable" };
+  if (answers.includes(undefined)) {
+    const hidden =
+      options.platform === "linux" && !byPid.has(1) && peers.some((pid) => byPid.has(pid));
+    return hidden ? { status: "unreadable", hidden: true } : { status: "unreadable" };
+  }
   return { status: "checked", crew: false };
 }

@@ -16,6 +16,7 @@ import {
   type CustomStatedReasoning,
   customUnprofiledRetentions,
 } from "@shared/customApi";
+import { FACT_GAP } from "@shared/factGap";
 import { CustomApiError } from "./customApiPolicy";
 import type { CustomApiProtocol, CustomModelLimits } from "./customApiProtocol";
 import { createCatalogRuntime, withHonestReasoning } from "./modelRuntime";
@@ -209,7 +210,7 @@ export function customCapabilityProfiles(
     return [
       {
         id,
-        label: `${model.name.replace(/^[^:]+:\s*/, "")} · ${model.provider}`,
+        label: `${model.name.replace(/^[^:]+:\s*/, "")}${FACT_GAP}${model.provider}`,
         protocol: model.api as CustomApiProtocol,
         cacheRetentions: snapshot.cacheRetentions,
         ...catalogSizes(model),

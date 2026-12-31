@@ -131,6 +131,7 @@ Một tự động hóa hiện câu hỏi của các tác vụ của nó trên m
 Mỗi hàng nêu tên tác vụ đang hỏi, với lựa chọn của thủy thủ đoàn đã được đánh dấu sẵn.
 Thay đổi bất kỳ lựa chọn nào, rồi chọn **Gửi các lựa chọn của tôi**, hoặc **Để sau** để trả lời không cho mọi hàng.
 Một lần chạy sau sẽ thêm các hàng của nó vào cùng thẻ đó khi bạn chưa trả lời.
+Câu hỏi nảy sinh từ một thay đổi riêng do một tác vụ thực hiện, hoặc được tác vụ hỏi sau khi bạn trả lời trên thẻ của nó, sẽ có thẻ riêng.
 Thẻ nhận tối đa tám câu trả lời mỗi lần, ít hơn khi câu hỏi dài; phần còn lại chờ trong một phần thu gọn và hiện lên tiếp theo.
 
 Nếu bạn muốn kết quả của một tác vụ hiện thành thẻ, chẳng hạn một bản tóm tắt buổi sáng, hãy nói điều đó trong yêu cầu của tự động hóa.

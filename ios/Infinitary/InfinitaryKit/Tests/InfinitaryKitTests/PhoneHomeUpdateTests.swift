@@ -68,6 +68,16 @@ struct PhoneHomeUpdateTests {
             == "Saving work on Mac mini. Waiting for 2 running tasks to finish what they are running.")
     }
 
+    /// Outside issue 3530's rule: an update waits for a message typed or dictated on the computer, and the phone says so,
+    /// with Update later.
+    @Test func saysTheUpdateWaitsForWordsNotYetSent() throws {
+        let json = #"{"version":"0.7.2-alpha.585","channel":"alpha","offered":"0.7.2-alpha.590","step":"saving","waitingFor":[],"words":true,"stops":{"tasks":[],"jobs":0},"problem":null}"#
+        let waiting = try JSONDecoder().decode(PhoneHomeUpdate.self, from: Data(json.utf8))
+        #expect(waiting.line(name: "Mac mini", checks: true, now: 0)
+            == "The update on Mac mini waits until the message or reply being typed or dictated there is sent or cleared.")
+        #expect(waiting.offersLater && !waiting.offersUpdate)
+    }
+
     /// The captain's "this gigantic text blob is bad UX": the open lines carry counts, the computers that follow and
     /// that nothing undoes it, and the names wait for the closed list.
     @Test func confirmsAgainstTheWorkItStops() {

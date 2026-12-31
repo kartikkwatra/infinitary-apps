@@ -15,6 +15,7 @@ import {
   standInHome,
   TASK,
 } from "../../../tests/helpers/sessionHostWorld";
+import { FolderHoldsMount } from "../folderMounts";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import { PlacedTasks } from "./placedTasks";
 import { SessionHost, type SessionHostOptions } from "./sessionHost";
@@ -226,6 +227,7 @@ describe("a conversation held on a computer that runs work", () => {
       thinking: { level: "off" },
       instructions: "You are a crewmate on another Mac.",
       tools: [],
+      appCommandTool: true,
     };
     const host = (ask: SessionHostOptions["ask"]) =>
       new SessionHost({
@@ -306,6 +308,7 @@ describe("a conversation held on a computer that runs work", () => {
       thinking: { level: "off" },
       instructions: "You are a crewmate on another Mac.",
       tools: [],
+      appCommandTool: true,
     };
     // The home's record closes before it orders the conversation closed, and
     // from then on it refuses that task's events, as the real home does.
@@ -389,6 +392,7 @@ describe("a conversation held on a computer that runs work", () => {
       thinking: { level: "off" },
       instructions: "You are a crewmate on another Mac.",
       tools: [],
+      appCommandTool: true,
     };
     let refusing = true;
     let refusals = 0;
@@ -649,6 +653,56 @@ describe("a conversation held on a computer that runs work", () => {
     expect((await at.order("inf:session:roster", [])).tasks).toEqual([]);
     expect(await remove("remove:3")).toEqual({ ok: true });
     expect(existsSync(folder)).toBe(false);
+  });
+
+  // INF-21923: what stays because of a mount is tried again under the same
+  // order, whose last answer would otherwise be repeated from memory.
+  it("tries leftovers a mount kept again when asked again, and answers what went the same", async () => {
+    const at = await placed();
+    await at.open();
+    await at.order("inf:session:close", [{ orderId: "close:1", task: TASK }]);
+    const lab = join(at.dataDir, "tasks", TASK, "lab");
+    mkdirSync(lab, { recursive: true });
+    const clean = () =>
+      at.order("inf:session:clean-files", [{ orderId: "clean-files:1", task: TASK }]);
+    vi.spyOn(PlacedTasks.prototype, "removeLeftovers").mockResolvedValueOnce({
+      removedFiles: [],
+      bytes: 0,
+      mounts: "mounted",
+    });
+    await clean();
+    expect(existsSync(lab)).toBe(true);
+
+    const went = await clean();
+    expect(went).toMatchObject({ removedFiles: expect.arrayContaining(["lab"]) });
+    expect(went).not.toHaveProperty("mounts");
+    expect(existsSync(lab)).toBe(false);
+    expect(await clean()).toEqual(went);
+  });
+
+  // INF-21923: a home from before reads any answer as a copy that went.
+  it("answers why a working copy stays only to a home that asks for it, and fails the order otherwise", async () => {
+    const held = async () => {
+      throw new FolderHoldsMount("mounted", "/work/held");
+    };
+    const at = await placed({ copies: { keep: held, retire: held } });
+    mkdirSync(join(at.dataDir, "worktrees", TASK), { recursive: true });
+    await at.open();
+    await at.order("inf:session:close", [{ orderId: "close:1", task: TASK }]);
+    const keep = (sayMounts?: true) =>
+      at.order("inf:working-copy:keep", [
+        { orderId: "keep:1", task: TASK, ...(sayMounts ? { sayMounts } : {}) },
+      ]);
+    await expect(keep()).rejects.toThrow("may still be mounted in it");
+    expect(await keep(true)).toEqual({ kept: null, mounts: "mounted" });
+    await expect(keep()).rejects.toThrow("may still be mounted in it");
+    const retire = (sayMounts?: true) =>
+      at.order("inf:working-copy:retire", [
+        { orderId: "retire:1", task: TASK, kept: null, ...(sayMounts ? { sayMounts } : {}) },
+      ]);
+    await expect(retire()).rejects.toThrow("may still be mounted in it");
+    expect(await retire(true)).toEqual({ ok: true, mounts: "mounted" });
+    await expect(retire()).rejects.toThrow("may still be mounted in it");
   });
 });
 

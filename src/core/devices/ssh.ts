@@ -144,10 +144,7 @@ export function sshArguments(
 
 /** The app's environment for ssh: batch mode asks nothing, and nothing may ask on its behalf. */
 export function sshEnv(): NodeJS.ProcessEnv {
-  const env = hostEnv();
-  delete env.SSH_ASKPASS;
-  delete env.SSH_ASKPASS_REQUIRE;
-  return env;
+  return hostEnv();
 }
 
 /** Runs one remote command over the captain's own SSH; never rejects for what the other Mac answered. */

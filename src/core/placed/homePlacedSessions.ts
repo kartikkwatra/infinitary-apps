@@ -23,7 +23,7 @@ export function startHomePlacedSessions({
   onDisk,
   homeDevices,
   browsers,
-  leftRecordHome,
+  copyReturnedRecord,
   sessionFactories,
   repos,
   workspace,
@@ -38,7 +38,14 @@ export function startHomePlacedSessions({
   saidPolicies,
 }: Pick<
   PlacedSessionsOptions,
-  "tasks" | "paths" | "browsers" | "leftRecordHome" | "now" | "onDisk" | "selectors" | "policyOf"
+  | "tasks"
+  | "paths"
+  | "browsers"
+  | "copyReturnedRecord"
+  | "now"
+  | "onDisk"
+  | "selectors"
+  | "policyOf"
 > & {
   /** What each computer said of its policy: the personal set waits for this contact's report. */
   saidPolicies?: Pick<SaidPolicies, "reportedInContact" | "subscribe">;
@@ -73,7 +80,7 @@ export function startHomePlacedSessions({
       return !!device && reachedByCaptainKey(device, (address) => devices.ownKeyPlacedIn(address));
     },
     browsers,
-    leftRecordHome,
+    copyReturnedRecord,
     profiles: {
       pi: sessionFactories.pi.controlProfile,
       ...(sessionFactories.antigravity ? { antigravity: ANTIGRAVITY_CONTROL_PROFILE } : {}),

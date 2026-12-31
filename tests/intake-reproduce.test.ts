@@ -258,6 +258,9 @@ describe("the agent's run", () => {
     expect(() => checkAnswer({ ...answer, why: "See https://example.com/x" })).toThrow(
       "why holds a link",
     );
+    expect(() => checkAnswer({ ...answer, why: "See _https://example.com/x_" })).toThrow(
+      "why holds a link",
+    );
     expect(() => checkAnswer({ ...answer, failureLine: null })).toThrow("failureLine is not text");
     expect(() => checkAnswer({ ...answer, high: "very" })).toThrow("high is not yes or no");
   });

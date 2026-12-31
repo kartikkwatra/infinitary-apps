@@ -94,7 +94,7 @@ test("a declared run waits visibly, starts after readings recover, and releases 
           processes?.status === "sampled" &&
           processes.tasks.find((share) => share.taskId === task.id);
         const use = await recordCard(page).locator("[data-task-resource-use]").textContent();
-        return !!share && use === `${home?.label} · ${taskResourceWords(share)}`;
+        return !!share && use === `${home?.label}\u2003${taskResourceWords(share)}`;
       })
       .toBe(true);
     writeFileSync(join(work, LOAD_RUN_RELEASE), "done");

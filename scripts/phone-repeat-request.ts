@@ -33,11 +33,15 @@ export type RequestRun = {
 };
 export type { RunJob };
 /**
- * Why a request is refused: `tmp-failure` when a `tmp/` branch's newest whole request failed, at any version, and
+ * Why a request is refused: `tmp-failure` when a `tmp/` branch's newest whole request failed, at any version,
  * `same-head` when an earlier request of the same inputs already checked this version, passed (no `failed` jobs) or
- * failed.
+ * failed, and `same-head-running` when one is still checking it.
  */
-export type Refusal = { rule: "tmp-failure" | "same-head"; run: RequestRun; failed: RunJob[] };
+export type Refusal = {
+  rule: "tmp-failure" | "same-head" | "same-head-running";
+  run: RequestRun;
+  failed: RunJob[];
+};
 
 const FAILED = new Set(["failure", "timed_out"]);
 
@@ -61,8 +65,9 @@ async function newestDecided(
 
 const earlierWhole = (check: Check, runs: readonly RequestRun[], current: number) => {
   const titles: readonly string[] = WHOLE_REQUEST_TITLES[check];
-  return runs.filter((run) => run.id < current && run.status === "completed" && titles.includes(run.display_title));
+  return runs.filter((run) => run.id < current && titles.includes(run.display_title));
 };
+const ended = (runs: readonly RequestRun[]) => runs.filter((run) => run.status === "completed");
 
 /**
  * The `tmp/` rule: the newest whole request among `runs` that started before the run `current` and ended in a pass or
@@ -74,7 +79,7 @@ export async function repeatRefusal(
   current: number,
   readJobs: (run: number) => Promise<readonly RunJob[]>,
 ): Promise<Refusal | undefined> {
-  const decided = await newestDecided(check, earlierWhole(check, runs, current), readJobs);
+  const decided = await newestDecided(check, ended(earlierWhole(check, runs, current)), readJobs);
   return decided?.failed.length ? { rule: "tmp-failure", ...decided } : undefined;
 }
 
@@ -85,6 +90,12 @@ export async function repeatRefusal(
  * version's proof and a failure is retried by rerunning its failed jobs (docs/testing.md, "A retry after a failed
  * phone request"). `marked` lists the runs holding this request's mark (request-mark.mjs), which names its branch and
  * inputs; it is read only when an earlier whole request at this version exists.
+ *
+ * With none decided, one still checking this version refuses it too, since its result will be that version's proof;
+ * decided runs are read first, so a refused repeat still ending never stands in for the result before it. The replace step
+ * keeps that run rather than cancelling it for this one (keep-same-version in .github/actions/replace-older-request).
+ * `repeated` lists the runs holding this request's repeat mark, whose inputs leave out fewer names, so a request that
+ * differs from the running one in its priority alone is no repeat: it replaces the waiting run.
  */
 export async function sameHeadRefusal(
   check: Check,
@@ -93,12 +104,19 @@ export async function sameHeadRefusal(
   head: string,
   marked: () => Promise<ReadonlySet<number>>,
   readJobs: (run: number) => Promise<readonly RunJob[]>,
+  repeated: () => Promise<ReadonlySet<number>> = marked,
 ): Promise<Refusal | undefined> {
   const atHead = earlierWhole(check, runs, current).filter((run) => run.head_sha === head);
   if (!atHead.length) return undefined;
   const same = await marked();
-  const decided = await newestDecided(check, atHead.filter((run) => same.has(run.id)), readJobs);
-  return decided ? { rule: "same-head", ...decided } : undefined;
+  const decided = await newestDecided(check, ended(atHead.filter((run) => same.has(run.id))), readJobs);
+  if (decided) return { rule: "same-head", ...decided };
+  const live = atHead.filter((run) => run.status !== "completed");
+  if (!live.length) return undefined;
+  const repeats = await repeated();
+  // The oldest, since any newer one still going is a repeat this rule is refusing.
+  const running = live.filter((run) => repeats.has(run.id)).sort((a, b) => a.id - b.id)[0];
+  return running && { rule: "same-head-running", run: running, failed: [] };
 }
 
 const SHOWN_JOBS = 4;
@@ -113,6 +131,11 @@ export function refusalLines(check: Check, refusal: Refusal, repository: string)
     ? '`{"parts":"<the failed part>","device":"<the device it failed on>"}`'
     : '`{"parts":"<the failed part>"}`';
   const rerun = `POST /repos/${repository}/actions/runs/${run.id}/rerun-failed-jobs`;
+  if (refusal.rule === "same-head-running")
+    return [
+      `This branch's whole ${check} request run ${run.id} is still checking ${version} with the same inputs, so this repeat runs nothing and that run is kept.`,
+      "Its result is this version's proof; request the check again only at a new version (docs/testing.md, \"What a task branch requests\").",
+    ];
   if (refusal.rule === "same-head" && !failed.length)
     return [
       `This branch's whole ${check} request run ${run.id} already passed ${version} with the same inputs, so it is this version's proof and nothing runs again.`,
@@ -139,7 +162,8 @@ const MAX_FAILED_READS = 5;
 
 /**
  * What the guard step reads of its run: GitHub's `GITHUB_REF`, `GITHUB_SHA` and `GITHUB_RUN_ID`, and the step's
- * `BRANCH`, `SELECTION` and `LEAVE_OUT` (phone.yml, android.yml).
+ * `BRANCH`, `SELECTION`, `LEAVE_OUT` and `REPEAT_LEAVE_OUT` (phone.yml, android.yml), the replace step's leave-out and
+ * repeat-leave-out.
  */
 export type GuardEnv = Readonly<Record<string, string | undefined>>;
 
@@ -160,13 +184,23 @@ export async function guardRequest(
     return (await read<{ jobs: RunJob[] }>(`/actions/runs/${run}/jobs?filter=latest&per_page=100`)).jobs;
   };
   const current = Number(env.GITHUB_RUN_ID);
-  const mark = requestMark(check, env.GITHUB_REF ?? "", JSON.parse(env.SELECTION ?? "{}"), env.LEAVE_OUT);
-  const marked = async () => {
+  const selection = JSON.parse(env.SELECTION ?? "{}");
+  const runsOf = (mark: string) => async () => {
     const marks = new URLSearchParams({ name: mark, per_page: "100" });
     const { artifacts } = await read<{ artifacts: { workflow_run?: { id?: number } }[] }>(`/actions/artifacts?${marks}`);
     return new Set(artifacts.map((artifact) => artifact.workflow_run?.id ?? 0));
   };
-  const sameHead = await sameHeadRefusal(check, workflow_runs, current, env.GITHUB_SHA ?? "", marked, readJobs);
+  const mark = requestMark(check, env.GITHUB_REF ?? "", selection, env.LEAVE_OUT);
+  const repeat = requestMark(check, env.GITHUB_REF ?? "", selection, env.REPEAT_LEAVE_OUT ?? env.LEAVE_OUT);
+  const sameHead = await sameHeadRefusal(
+    check,
+    workflow_runs,
+    current,
+    env.GITHUB_SHA ?? "",
+    runsOf(mark),
+    readJobs,
+    runsOf(repeat),
+  );
   if (sameHead || !(env.BRANCH ?? "").startsWith("tmp/")) return sameHead;
   return repeatRefusal(check, workflow_runs, current, readJobs);
 }

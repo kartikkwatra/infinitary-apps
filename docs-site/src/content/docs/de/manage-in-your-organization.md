@@ -15,7 +15,7 @@ Jede Einstellung ist ein Schalter: `true` schaltet ihren Teil aus, und `false` o
 | --- | --- |
 | `disableBrowser` | Den Browser der Crew. Keine Aufgabe öffnet eine Webseite in einem eigenen Browser, und eine Aufgabe hat keinen Tab **Browser**. Ein bereits offener Browser schließt sich. |
 | `disableRemoteAccess` | Jede Verbindung von oder zu einem anderen Gerät. Telefone, Tablets und andere Computer können sich weder koppeln noch verbinden, und das eingebaute Tailscale, Verbindungen über SSH, Kopien des ersten Offiziers, die auf einem anderen Computer liegen, und Benachrichtigungen aufs Telefon enden. Nur das eigene Fenster und die Befehlszeile des verwalteten Computers erreichen seinen ersten Offizier. |
-| `disableDiagnostics` | Die Diagnose. Infinitary behält und sendet keine Diagnose vom verwalteten Computer oder den damit gekoppelten Telefonen und vergisst seine Installations-ID und die Ereignisse, die auf das Senden warten. |
+| `disableDiagnostics` | Die Diagnose. Infinitary behält und sendet keine Diagnose vom verwalteten Computer oder den damit gekoppelten Telefonen und vergisst seine Installations-ID und die Ereignisse, die auf das Senden warten. Auch was aus **Community** hinzugefügt wird, zählt es nicht. |
 | `disableCardSharing` | Das Teilen von Karten als Link. Keine Karte bietet **Teilen** an, und offene Links bleiben in den Einstellungen aufgelistet, zum Kopieren oder Beenden. |
 | `disableUsageConnection` | Die eigenen Nutzungsberichte der Person. In den Einstellungen lässt sich keine Berichtsverbindung hinzufügen oder bearbeiten, und eine bereits gespeicherte sendet nichts, während **Entfernen** weiter angeboten wird. Eine Berichtseinrichtung der Firma in den verwalteten Einstellungen von Claude Code ist nicht diese Verbindung und berichtet weiter. |
 | `disableSecretsWithoutAsking` | **Immer erlaubt** für aufbewahrte Geheimnisse. Einstellungen → **Geheimnisse** zeigt die Wahl ausgeschaltet, die Karte eines Geheimnisses bietet kein **Immer erlauben** an, und jedes Geheimnis auf Immer erlaubt fragt wieder vor jeder Nutzung. Die Einstellung bleibt gespeichert und gilt wieder, sobald die Richtlinie aufgehoben wird. |
@@ -46,6 +46,10 @@ Eine leere Liste erlaubt keine Art, genau wie `disableRemoteAccess`.
 Setzen mehrere Orte die Liste, bleiben nur die Arten erlaubt, die jeder von ihnen aufführt, und `disableRemoteAccess` hat Vorrang vor jeder Liste.
 Ein Ort, der nicht gelesen werden kann, erlaubt keine Art.
 Eine Verbindung einer Art, die aus der Liste fällt, schließt sich sofort.
+
+`this-computer-users` hält einer Weiterleitung nicht stand: Leitet jemand eine Verbindung von einem anderen Computer über den verwalteten Computer weiter, zählt dieser andere Computer als weiteres Konto dort und kann Arbeit übernehmen.
+Infinitary kann beides nicht zuverlässig unterscheiden.
+Darf kein anderer Computer Arbeit ausführen, lass deshalb sowohl `work-computers` als auch `this-computer-users` weg.
 
 Jedes Beispiel enthält die Liste: Lösche im Mac-Profil `disableRemoteAccess` und die beiden Zeilen des Kommentars um die Liste herum; aktiviere unter Windows **Allow only some kinds of remote access** und schreib eine Art in jede Zeile; lösche bei Dateien `disableRemoteAccess` aus `managed-policy.json` und füge `remote-access.json` zu `managed-policy.d` hinzu.
 Unter Windows schränkt **Deaktiviert** für diese Richtlinie nichts ein, ebenso wenig wie **Aktiviert** ohne eine Zeile, genau wie **Nicht konfiguriert**; um dort keine Art zu erlauben, aktiviere **Turn off remote access** (`disableRemoteAccess`).

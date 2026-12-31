@@ -166,9 +166,11 @@ export function storyBodies(story: StagedChangePresentation): string[] {
 
 /**
  * prepare_change's and show_merge_card's story on its way to the home: its
- * markup's code libraries and binary files and its pictures travel first, and its staged copies go once it is sent. Work
- * admission requires the home's own contract major, which reads a story's
- * validation rows, map view and free-form part.
+ * markup's data files, code libraries and binary files and its pictures
+ * travel first, as a card's do, so a merge card's script finds them, and its
+ * staged copies go once it is sent. Work admission requires the home's own
+ * contract major, which reads a story's validation rows, map view and
+ * free-form part and keeps a card's data files.
  */
 export async function carryStory(
   media: PlacedMedia,
@@ -178,7 +180,10 @@ export async function carryStory(
 ): Promise<string> {
   try {
     if (story) {
-      for (const body of storyBodies(story)) await sendCardLibraries(media, body, signal);
+      for (const body of storyBodies(story)) {
+        await sendCardData(media, body, signal);
+        await sendCardLibraries(media, body, signal);
+      }
       await sendPictures(media, story.pictures, signal);
     }
     return await send();

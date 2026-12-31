@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "Palavras sobre você que ficam públicas",
   "listingStripNote": "Nada é enviado antes do seu clique.",
   "listingStripNumber": "O GitHub numera o repositório ao criá-lo, e a ficha passa a citar esse número também.",
+  "listingStripPictures": "As imagens dele na Comunidade, desenhadas com dados inventados",
   "listingStripPull": "{project}, por um pull request",
   "listingStripRemoved": "Arquivos que esta versão deixa de fora",
   "listingStripRepository": "Repositório",

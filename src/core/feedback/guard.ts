@@ -1,4 +1,5 @@
-import { type OnScreenKind, onScreenDetails, SSH_ADDRESS } from "@shared/privateDetails";
+import { onScreenDetails, SSH_ADDRESS } from "@shared/privateDetails";
+import type { OnScreenKind } from "@shared/screenPatterns";
 import { plainQuotes } from "@shared/searchText";
 
 /**

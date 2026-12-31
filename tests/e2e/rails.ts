@@ -2,7 +2,7 @@ import { expect, type FrameLocator, type Locator, type Page } from "@playwright/
 import type { FmEvent } from "../../src/shared/events";
 import { feedLineFrom } from "../../src/shared/feed";
 import type { NowGroup } from "../../src/shared/nowPanel";
-import { type RecordBar, recordBarOf } from "../../src/shared/recordBar";
+import { type RecordBar, recordBarOf } from "../../src/shared/recordBarRule";
 import { HIDE_RECORD_LABEL } from "../../src/shared/recordDrop";
 import type { RecordFact } from "../../src/shared/recordFacts";
 import type { TaskFactId } from "../../src/shared/taskFacts";

@@ -1,5 +1,5 @@
 import type { MineItem } from "@shared/listingShare";
-import type { Listing } from "@shared/listings";
+import type { ListedAdds, Listing } from "@shared/listings";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { seedTask } from "../tasks/seedTask";
@@ -33,11 +33,16 @@ const listing = (change: Partial<Listing> = {}): Listing => ({
 
 function world() {
   const tasks = new TaskService({ db: freshDatabase() });
-  const read = async (listings: Listing[] | null, login: string | undefined = "octo-cat") => {
+  const read = async (
+    listings: Listing[] | null,
+    login: string | undefined = "octo-cat",
+    adds?: ListedAdds,
+  ) => {
     const [made] = await madeItems({
       items: async () => [CLOCK],
       login: () => login,
       held: async () => listings,
+      facts: async () => ({ adds: null, of: () => (adds ? { adds } : {}) }),
       tasks,
     });
     return made as MineItem;
@@ -90,6 +95,7 @@ describe("What the person made, as it stands in the public list", () => {
             items: async () => [CLOCK],
             login: () => login,
             held: async () => listings,
+            facts: async () => ({ adds: null, of: () => ({}) }),
             tasks,
           }).then(([made]) => made as MineItem);
           const said = JSON.stringify({ login, kind, id, author, reason });
@@ -119,6 +125,16 @@ describe("What the person made, as it stands in the public list", () => {
       name: "Tokyo",
       stands: "unshared",
     });
+  });
+
+  // INF-19745's approved plan: "In Mine, each shared item shows its adds."
+  it("shows the adds of a shared one alone", async () => {
+    const { read } = world();
+    const adds = { total: 1200, month: 140 };
+    expect(await read([listing()], "octo-cat", adds)).toMatchObject({ stands: "shared", adds });
+    const back = listing({ withdrawn: { reason: "author" } });
+    expect(await read([back], "octo-cat", adds)).not.toHaveProperty("adds");
+    expect(await read([listing()])).not.toHaveProperty("adds");
   });
 
   it("says what the item's open share task was asked for, until it closes", async () => {

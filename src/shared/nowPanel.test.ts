@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Card, MERGE_HELD_MARK } from "./cards";
+import { MERGE_HELD_MARK } from "./cardStanding";
+import type { Card } from "./cards";
 import { nowGroupOf, nowGroupsOf, taskStatusWord } from "./nowPanel";
 import type { RequiredActionStatus } from "./requiredActions";
 import { taskStatusOf } from "./taskPresentation";
@@ -428,7 +429,7 @@ describe("waiting on you holds only what the captain can act on now", () => {
     expect(nowGroupOf({ ...held, requiredAction: stepOf("ready") })).toBe("waiting");
     expect(taskStatusOf({ ...held, requiredAction: stepOf("deferred") })).toMatchObject({
       mark: "waiting",
-      reason: "Put off · nothing is set to bring its card back",
+      reason: "Put off. Nothing is set to bring its card back",
     });
   });
 

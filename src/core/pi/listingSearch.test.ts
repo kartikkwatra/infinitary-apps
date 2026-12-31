@@ -1,4 +1,4 @@
-import type { Listing, ListingsView } from "@shared/listings";
+import type { ListedAdds, ListedOrder, Listing, ListingsView } from "@shared/listings";
 import { fencedSpans } from "@shared/outsideData";
 import { describe, expect, it } from "vitest";
 import { listed, NOW } from "../../../tests/helpers/listedAdds";
@@ -16,12 +16,25 @@ const one = (kind: "panel" | "runbook", id: string, change = {}) =>
 /** The read as `app_state` runs it, over a home that added and made nothing. */
 async function search(
   listings: Listing[],
-  args: { text?: string; kind?: "panel" | "runbook"; after?: string },
+  args: { text?: string; kind?: "panel" | "runbook"; order?: ListedOrder; after?: string },
   state: ListingsView["state"] = "ready",
+  adds: ReadonlyMap<string, ListedAdds> | null = null,
 ) {
   const view = async () => ({ state, readAt: NOW, listings });
   const lists = communityLists({
     listings: { view, keptView: view, held: async () => listings },
+    facts: {
+      refresh: async () => {},
+      held: async () => ({
+        adds,
+        of: ({ id }) => (adds ? { adds: adds.get(id) ?? { total: 0, month: 0 } } : {}),
+      }),
+    },
+    pictures: {
+      refresh: async () => {},
+      recorded: async () => () => [],
+      read: async () => null,
+    },
     installer: {
       holdsListed: () => false,
       lookListed: () => Promise.reject(new Error("no look")),
@@ -30,11 +43,14 @@ async function search(
     records: { view: () => undefined },
     made: { items: async () => [], login: () => undefined },
   });
-  return foundListings(await lists.find(listingAsk(listingSearchArgs.parse(args))), NOW);
+  const ask = listingAsk(listingSearchArgs.parse(args));
+  return foundListings(await lists.find(ask), NOW, ask);
 }
 
 /** The lines a model reads, each from between the marks. */
-function lines(answer: Awaited<ReturnType<typeof search>>): { id?: string; after?: string }[] {
+function lines(
+  answer: Awaited<ReturnType<typeof search>>,
+): { id?: string; after?: string; adds?: unknown }[] {
   const spans = fencedSpans(answer.listings ?? "").filter((span) => span.label === LISTINGS_FENCE);
   expect(spans.length).toBeLessThanOrEqual(1);
   return (spans[0]?.words ?? "")
@@ -85,5 +101,59 @@ describe("the first mate's search of shared panels and runbooks", () => {
     const last = await search(many, { text: "clock", ...(after ? { after } : {}) });
     expect(lines(last).map((row) => row.id)).toEqual(many.slice(20).map((row) => row.id));
     expect(last).not.toHaveProperty("more");
+  });
+
+  // INF-19745's approved plan: "Your first mate's search of Community gets the same facts and orders,
+  // so you can ask it for the most added calendar panel."
+  // INF-19239's approved plan: the first mate reads on from "a place to continue from".
+  it("reads on through the most added, repeating and losing nothing", async () => {
+    const all = Array.from({ length: 45 }, (_, at) => one("panel", `clock-${10 + at}`));
+    // Whole tens, so four at a time tie, and the greatest are the last by id.
+    const total = (at: number) => 10 * Math.floor(at / 4);
+    const adds = new Map(
+      all.flatMap(({ id }, at) => (total(at) ? [[id, { total: total(at), month: 0 }]] : [])),
+    );
+    const read: (string | undefined)[] = [];
+    let after: string | undefined;
+    do {
+      const page = lines(
+        await search(all, { order: "added", ...(after ? { after } : {}) }, "ready", adds),
+      );
+      after = page.at(-1)?.after;
+      read.push(...page.filter((row) => row.id).map((row) => row.id));
+    } while (after);
+    const expected = all
+      .map(({ id }, at) => ({ id, total: total(at) }))
+      .sort((a, b) => b.total - a.total || (a.id < b.id ? -1 : 1))
+      .map(({ id }) => id);
+    expect(read).toEqual(expected);
+  });
+
+  it("answers the most added first, and says when no totals were ever read", async () => {
+    const all = [one("panel", "a-clock"), one("panel", "b-clock"), one("panel", "c-clock")];
+    const adds = new Map([
+      ["b-clock", { total: 1200, month: 140 }],
+      ["c-clock", { total: 860, month: 0 }],
+    ]);
+    const answer = await search(all, { order: "added" }, "ready", adds);
+    expect(lines(answer).map(({ id, adds }) => [id, adds])).toEqual([
+      ["b-clock", { total: 1200, last30Days: 140 }],
+      ["c-clock", { total: 860 }],
+      ["a-clock", "fewer than 10"],
+    ]);
+    expect(answer).not.toHaveProperty("order");
+    const unread = await search(all, { order: "added" });
+    expect(lines(unread).map(({ id }) => id)).toEqual(["a-clock", "b-clock", "c-clock"]);
+    expect(unread.order).toContain("newest first");
+    // Both were listed on one day, so only the words put the one named for them first.
+    const matched = await search(
+      [
+        one("panel", "a-timer", { name: "Timer", description: "A clock that counts down." }),
+        one("panel", "b-clock", { name: "Clock" }),
+      ],
+      { order: "added", text: "clock" },
+    );
+    expect(lines(matched).map(({ id }) => id)).toEqual(["b-clock", "a-timer"]);
+    expect(matched.order).toContain("best match first");
   });
 });

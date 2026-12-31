@@ -46,7 +46,6 @@ export function CommunityAdded({
         empty={m.communityAddedNoRunbooks()}
         question={(name) => m.settingsRunbooksRemoveAsk({ name })}
         saved={runbooks}
-        remove={(id) => window.infinitary.settings.removeRunbook(id)}
       />
       <div style={{ marginTop: SECTION_GAP }}>
         <AddedKind
@@ -56,7 +55,6 @@ export function CommunityAdded({
           empty={m.communityAddedNoPanels()}
           question={(name) => m.settingsAddedPanelRemoveAsk({ name })}
           saved={panels}
-          remove={(id) => window.infinitary.settings.removeAddedPanel(id)}
         />
       </div>
     </>
@@ -70,7 +68,6 @@ function AddedKind({
   empty,
   question,
   saved,
-  remove,
 }: {
   kind: "runbook" | "panel";
   onOpen: (item: OpenedItem) => void;
@@ -78,8 +75,7 @@ function AddedKind({
   rows: readonly AddedRow[] | undefined;
   empty: string;
   question: (name: string) => string;
-  saved: Pick<Community["panels"], "saving" | "error" | "change">;
-  remove: (id: string) => Promise<unknown>;
+  saved: Pick<Community["panels"], "error" | "presses">;
 }) {
   /** Only an item added by its listing has a page. */
   const door = (id: string) => {
@@ -99,9 +95,7 @@ function AddedKind({
           <SettingRow id={`community-added-${id}`} onTitle={door(id)} {...drawn} />
         )}
         question={question}
-        saving={saved.saving}
-        save={saved.change}
-        remove={remove}
+        presses={saved.presses}
         pageOf={addedPage}
       />
       <SettingError error={saved.error} surface={`community-added-${kind}`} />

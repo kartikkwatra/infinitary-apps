@@ -95,7 +95,7 @@ test("a verified external release closes reported work, not a dismissed note, an
       .toMatchObject({ status: "done", closedReason: "released" });
     await expect
       .poll(() =>
-        mockProvider?.requestBodies().some((body) => body.includes("uncommitted edits, saved")),
+        mockProvider?.requestBodies().some((body) => body.includes("uncommitted edits, kept")),
       )
       .toBe(true);
     await expect.poll(() => existsSync(worktreeDir)).toBe(false);

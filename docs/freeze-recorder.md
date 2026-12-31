@@ -19,10 +19,16 @@ A stable build and an ordinary development run never start it.
 The main thread beats every 10 ms (`HEARTBEAT_MS`), each beat stamped on the process's monotonic clock (`process.hrtime`), which the main thread and the watchdog on its own worker thread read alike.
 It writes each beat's stamp and its speed probe ("The record") to memory the two threads share, and posts the watchdog a message only for a beat that ends a silence near the line, carries a changed window state, or is the run's first.
 That message carries `process.threadCpuUsage()`, the other readings of its own beat and of the beat before it, and the steps that ended between them ("The minute pass's steps"), so the watchdog notes the span before a stall from what the main thread took then, however long it rested before (INF-15537's plan, part quiet-heartbeat: a message every beat woke the watchdog a hundred times a second at rest).
-The watchdog looks the moment the main thread's silence would reach the line, and at least once each line's length, so it notices a stall within a millisecond or two of the line.
-When no heartbeat has come for 50 ms (`FREEZE_THRESHOLD_MS`, INF-2078's plan: the stall a person feels while typing or scrolling), the watchdog asks the main thread once for its call path, through the inspector (`inspector.Session.connectToMainThread()`).
-The watchdog asks first and hands on the incident's start right after,
-before it handles the answer or another heartbeat:
+The line is 50 ms without a heartbeat (`FREEZE_THRESHOLD_MS`, INF-2078's plan: the stall a person feels while typing or scrolling).
+The watchdog looks 5 ms before the main thread's silence would reach it (`ASK_EARLY_MS`) and asks the main thread once for its call path,
+through the inspector (`inspector.Session.connectToMainThread()`).
+It looks again at the line, and only a silence that reaches it is a stall:
+one that ends before it writes nothing, and its answer is dropped.
+Asking early keeps the place of a stall that ends just past the line,
+since the watchdog's own look comes up to a few milliseconds late on a busy computer:
+asked at the line, 36 of an alpha's newest 500 stalls had ended first, 34 of them of 50 to 53 ms (INF-21502).
+One question costs the main thread about a quarter of a millisecond.
+It hands on the incident's start at the line without waiting for the answer:
 a stall just past the line can end within milliseconds (INF-9755,
 which found a third of call paths read after their stall had ended while two rewrites of the record went ahead of the request).
 When the next heartbeat arrives, it completes the same incident with the processor time the main thread spent during it.
@@ -31,11 +37,10 @@ so nothing that happens after the watchdog notices the stall counts in it (INF-7
 which found stalls just past the line recorded 8 to 16 ms too long with a record an alpha user's size and,
 whatever its size,
 many never recorded).
-A gap the watchdog did not see while it lasted,
-such as one just past the line,
+A gap the watchdog did not see reach the line,
+such as one just past it,
 is recorded complete when its ending heartbeat arrives,
-with no start,
-no call path and no capture times;
+with no start and the call path it had asked for by then, if any;
 a long one can still hold a native sample ("The native sample").
 Elapsed times use the monotonic clock; wall time labels the record only.
 A gap through which the watchdog itself did not run for 50 ms past its next look's due time is the whole process or computer pausing,
@@ -368,8 +373,8 @@ A task's close (`TaskClosing.closeTask`) runs each of its synchronous parts as a
 - `close-cards`: retiring its cards, placing the outcome and releasing its kept notes.
 - `close-asks`: asking for the first mate's answer check, which runs apart (`answer-check`, "Work outside the pass").
 - `close-broadcast`: scheduling the cards' broadcast and asking the presentation pass for the crew counts.
-- `close-children`: starting the delivery tasks' closes, such as its review's, which run beside the folder cleanup after it.
-- `close-worktree`: starting the working copy's retirement, once the programs holding its folders have ended.
+- `close-children`: starting the delivery tasks' closes, such as its review's.
+- `close-worktree`: starting the working copy's retirement, once the programs holding its folders have ended, which can be after the close has answered.
 - `close-gates`: the sweep of the rows that waited on the task, on a turn of its own (`takeOwnTurn`), since the board update the close set off is often due by then.
 
 A part the close awaits is timed only to its synchronous start, so the waits between parts, such as for the crewmate's stop, are in no step.
@@ -457,6 +462,10 @@ Since the main thread goes on meanwhile,
 it can close a port while the new program still holds a copy of it;
 the connection waits that out before it listens there again (`docs/connection.md`,
 "When and where it listens").
+
+Chromium collects the app's own helper processes the same way, on the app's main thread, whoever asked for their end.
+Such a stall is a wait named `(anonymous)` in Electron's `browser_init`, where the helper's exit is told to the app.
+So a helper that would end many times a minute is kept instead, such as the one task commands run in (`docs/axi-commands/kept-process.md`).
 
 Two kinds of program still start on the main thread, so the wait stays possible there:
 
@@ -599,6 +608,13 @@ On a record of 7,847 tasks with 13 live, every place that reading timed ran 2 to
 Earlier readings add the rest: 33 open messages in 13 chains, INF-3896's closed goals, 6,449 answered cards with the offers that carry their words, the change stories, live validation and CI repair records the board's closed rows keep, the earlier work the open cards name, and a heaviest task record of 248 offers.
 INF-4224's reading adds what makes each task heavier to read: the work shape a started task carries, delivery evidence on 6,030 tasks, 1,727 required-action offers and the 67 tasks the captain's required actions filed, and its column sizes add the words each task holds: every task's brief, the closed tasks' final reports and the words in the delivery evidence.
 Only counts and sizes come from the captain's record; every word is made in the seed, and every row goes through the stores the app writes with.
+Only the progress lines,
+most of the events,
+are written many at once instead,
+as the rows the one writer would leave (`seedProgressLines`,
+held to it by `tests/helpers/taskDelivery.test.ts`):
+one at a time,
+they took most of the journey's ten minutes on a slow hosted Linux machine.
 The seed prints how long each of its parts took.
 
 Before the app opens the record, the journey times the places the app repeats at rest on a copy of it, so the app opens the record as the seed left it, each the app's own code wired as `services.ts` wires it (`tests/e2e/recordPlaces.ts`): machine ties against one machine's 3,471 open files, a board build and push after one write, the first mate's context, the ready sweep, the closed-task pass a close sets off, and a minute pass.

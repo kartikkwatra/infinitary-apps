@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appPathsFor, crewmateHandoverDir } from "../paths";
@@ -8,6 +9,7 @@ import { openInMemoryDatabase } from "../storage/db";
 import { CLOSED_TASK_FILES_KEPT_MS, ClosedTaskFiles } from "./closedTaskFiles";
 import {
   deliverHandoverFile,
+  heldFileWords,
   keepHandoverFiles,
   keptHandoverFiles,
   verifyHandoverFiles,
@@ -97,6 +99,70 @@ describe("files one task hands another", () => {
     const refused = await verifyHandoverFiles(out, [kept]).catch((error: Error) => error.message);
     expect(refused).toBe(`${kept.file} did not arrive whole; report it again.`);
     expect(JSON.stringify(refusals) + refused).not.toContain(SECRET);
+  });
+
+  // INF-19405's lab: four held files at once kept every thread of Node's shared file pool,
+  // and an unrelated file read in the app waited 1.4 seconds behind them.
+  describe("a file the system holds", () => {
+    const heldFs = resolve(__dirname, "../../../tests/helpers/heldFileSystem.cjs");
+
+    it("gives up when nothing moves for the limit, naming the held path, and holds up no other read", async () => {
+      const source = clientFile();
+      const outs = [0, 1, 2, 3, 4].map((n) =>
+        join(scratchDir("infinitary-handover-out-"), `o${n}`),
+      );
+      const held = [0, 1, 2, 3, 4].map((n) => {
+        const file = join(scratchDir("infinitary-handover-held-"), `held-${n}.log`);
+        writeFileSync(file, `log ${n}\n`);
+        return file;
+      });
+      const started = performance.now();
+      const keeps = held.map((file, n) =>
+        keepHandoverFiles([source, file], outs[n] ?? "", { stallMs: 300, fs: heldFs }).then(
+          () => "kept",
+          (error: Error) => error.message,
+        ),
+      );
+      // Five keeps are held at once, more than Node's pool has threads, and a pool read still answers.
+      const unrelated = performance.now();
+      await expect(readFile(source, "utf8")).resolves.toContain(SECRET);
+      expect(performance.now() - unrelated).toBeLessThan(250);
+      const refusals = await Promise.all(keeps);
+      expect(refusals).toEqual(held.map((file) => heldFileWords(file, 300)));
+      expect(performance.now() - started).toBeLessThan(2_000);
+      // The file kept before the held one is not left behind as a copy no report names.
+      for (const out of outs) expect(readdirSync(out)).toEqual([]);
+      expect(JSON.stringify(refusals)).not.toContain(SECRET);
+      // A held thread is never handed the next keep.
+      const [kept] = await keepHandoverFiles([source], outs[0] ?? "", { stallMs: 300, fs: heldFs });
+      expect(readFileSync(join(outs[0] ?? "", kept?.file ?? ""))).toEqual(readFileSync(source));
+    });
+
+    it("keeps a slow file that keeps moving, however long past the limit it takes", async () => {
+      const source = join(scratchDir("infinitary-handover-slow-"), "slow-trace.bin");
+      writeFileSync(source, "a slow disk answers every read, late\n");
+      const out = join(scratchDir("infinitary-handover-out-"), "handover-out");
+      const started = performance.now();
+      const [kept] = await keepHandoverFiles([source], out, {
+        stallMs: 300,
+        fs: heldFs,
+        chunkBytes: 4,
+      });
+      // The source is read twice, ten reads each at 40 ms, so the keep runs well past the
+      // 300 ms limit; the copy's own read-back is not slow.
+      expect(performance.now() - started).toBeGreaterThan(750);
+      expect(readFileSync(join(out, kept?.file ?? ""))).toEqual(readFileSync(source));
+      expect(readdirSync(out)).toEqual([kept?.file]);
+    });
+
+    it("tells the crewmate what holds the file and what to do", () => {
+      expect(heldFileWords("/Volumes/Share/a.log", 4_000, "darwin")).toBe(
+        "Reading /Volumes/Share/a.log stopped for 4 seconds, so no file was handed on: the system is holding it. macOS may be asking on this Mac's own screen whether Infinitary may open it, and the read waits until someone answers there. Report it again once it is answered, or report without it.",
+      );
+      expect(heldFileWords("/mnt/share/a.log", 4_000, "linux")).toBe(
+        "Reading /mnt/share/a.log stopped for 4 seconds, so no file was handed on: the system is holding it. Report it again once the disk answers, or report without it.",
+      );
+    });
   });
 
   it("outlives its task's close, so a later steer still delivers it, and goes with the week-old leftovers", async () => {

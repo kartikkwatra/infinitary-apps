@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "community-most-added",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Put the most added runbooks and panels first",
+      "body": "Find in Settings, Community has an Order menu: Newest, Most added or Recently updated. Each item says how many times it was added, and a runbook's row says how many skills, card parts and panels it holds. While Diagnostics is on, adding one tells Infinitary Labs which item it was, by its public ID and nothing else, so its total can be shown to everyone. While Diagnostics is off, nothing is counted.",
+      "docsSite": [
+        "settings",
+        "what-leaves-your-computer",
+        "manage-in-your-organization"
+      ],
+      "picture": {
+        "dark": "community-most-added-dark.webp",
+        "light": "community-most-added-light.webp",
+        "alt": "Community's Find ordered by Most added, each shared item with its adds and what it holds"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

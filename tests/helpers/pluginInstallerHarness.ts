@@ -7,7 +7,7 @@ import { PanelPresses } from "@core/personal/panelPresses";
 import { PersonalExtensions } from "@core/personal/personalExtensions";
 import { PersonalStore } from "@core/personal/personalStore";
 import type { ListingIndex } from "@core/plugins/listingIndex";
-import { PluginInstaller } from "@core/plugins/pluginInstaller";
+import { PluginInstaller, type PluginInstallerOptions } from "@core/plugins/pluginInstaller";
 import { PluginRecords } from "@core/plugins/pluginRecords";
 import type { PluginFetcher } from "@core/plugins/pluginSource";
 import { Runbooks } from "@core/runbooks/runbooks";
@@ -60,10 +60,13 @@ export async function harness(
     policy?: () => ManagedPolicy;
     fetch?: PluginFetcher;
     listings?: ListingIndex;
+    counted?: PluginInstallerOptions["counted"];
     gitAddress?: (address: string) => Promise<string>;
+    /** Makes the folder everything here lives in: `checkoutScratchDir` for a test on hosted Windows. */
+    scratch?: (prefix: string) => string;
   } = {},
 ): Promise<InstallerHarness> {
-  const root = realpathSync(scratchDir("infinitary-plugin-install-"));
+  const root = realpathSync((options.scratch ?? scratchDir)("infinitary-plugin-install-"));
   const paths = appPathsFor(join(root, "user-data"));
   const db: Database.Database = freshDatabase();
   const store = new PersonalStore(db);
@@ -154,6 +157,7 @@ export async function harness(
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.listings ? { listings: options.listings } : {}),
+    ...(options.counted ? { counted: options.counted } : {}),
     ...(options.gitAddress ? { gitAddress: options.gitAddress } : {}),
   });
   supervisor.hostOps.setPluginConsent({

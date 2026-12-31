@@ -300,7 +300,7 @@ describe("who a sign-in is (the health read)", () => {
     });
   });
 
-  it("answers unavailable - never a sign-out - on a spent allowance, a 5xx, or no host", async () => {
+  it("answers unavailable - never a sign-out - on a rate limit refusal, a 5xx, or no host", async () => {
     const limited = await stub(() => ({
       status: 403,
       json: { message: "rate limited" },

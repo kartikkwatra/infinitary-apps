@@ -68,8 +68,17 @@ Nothing older is invented.
 ### What the captain saw
 
 `seen` supplies the snapshot's legacy lifecycle-wide `seen` fact without changing its meaning.
-An availability observation's identifier supplies `currentUpdateId`; `currentUpdateSeen` is true once a `seen` observation names that exact identifier, or one earlier in the quiet run the update ends: decision revisions that each ask what the update before them asked, with nobody but the app writing in the thread between them (`QuietUpdates.read` in `src/core/storage/quietUpdates.ts`; `docs/card-threads.md`, "A quiet revision").
-A quiet update records no sighting of its own; the window reports one only for an update that does not read as seen.
+An availability observation's identifier supplies `currentUpdateId`;
+`currentUpdateSeen` is true once a `seen` observation names that exact identifier,
+or one earlier in the quiet run the update ends (`QuietUpdates.read` in `src/core/storage/quietUpdates.ts`).
+A quiet run is decision revisions that each ask what the update before them asked,
+with nobody but the app writing in the thread between them and the card on the stage throughout (`docs/card-threads.md`, "A quiet revision").
+An ended card has no availability observation to name.
+The ending of one standing in for its task's closing note carries an identifier of its own,
+and a sighting of it is saved on the card's row as `ended.read` with no observation (`EndedCards.noteRead`);
+every other ended card comes with `currentUpdateSeen` true and no identifier.
+The release of a quiet update records no sighting.
+A window and an iPhone report each update they draw in front, quiet or not (`useSeenReport`, `markSeen`); an Android phone reports only one that does not read as seen.
 A released revision or final author answer gets a new identifier, including an unchanged-body, unchanged-offer answer; status pushes, repeated close-outs and redraws do not.
 `inf:cards:seen-update(cardId, lifecycleId, updateId)` rejects stale lifecycle/update reports, deduplicates accepted sightings and broadcasts the new snapshot.
 The existing `inf:cards:seen(cardId, offerId)` still records historical offers for revision highlights, but cannot acknowledge a released answer without its identifier.

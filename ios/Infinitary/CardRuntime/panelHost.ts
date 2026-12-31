@@ -1,9 +1,6 @@
 import { setCurrentLanguage } from "../../../src/shared/i18n/current";
-import {
-  INSTALLED_PLUGIN_PREFIX,
-  PERSONAL_PLUGIN_PREFIX,
-  type PanelIntegrationsRequest,
-} from "../../../src/shared/personal/manifest";
+import type { PanelIntegrationsRequest } from "../../../src/shared/personal/manifest";
+import { INSTALLED_PLUGIN_PREFIX, PERSONAL_PLUGIN_PREFIX } from "../../../src/shared/personal/storeRequest";
 import { BUILTIN_PLUGIN_ID } from "../../../src/shared/plugins/appPlugin";
 import type { MediatedFetchCall, MediatedFetchResult } from "../../../src/shared/plugins/fetch";
 import { FRAME_SANDBOX, panelFrameCsp } from "../../../src/shared/plugins/containment";
@@ -27,13 +24,15 @@ import {
 } from "../../../src/shared/plugins/panelActionIds";
 import { PANEL_DRAFT_MAX } from "../../../src/shared/personal/contracts";
 import { PANEL_KEPT_FILE_ID } from "../../../src/shared/personal/keptFiles";
-import { settingsShowSchema } from "../../../src/shared/showActions";
-import { panelCardEmitSchema, panelCardIdSchema, panelCardKeptSchema } from "../../../src/shared/plugins/panelCards";
+import { settingsShowSchema } from "../../../src/shared/settingsShow";
+import { panelCardEmitSchema, panelCardIdSchema, panelCardKeptSchema } from "../../../src/shared/plugins/panelCardEmit";
+import { panelSummaryOf } from "../../../src/shared/plugins/panelSummary";
 import { FrameController } from "../../../src/renderer/src/plugins/frames/frameController";
 import { panelStylesheet } from "../../../src/renderer/src/plugins/frames/frameStylesheet";
 import { FRAME_BRIDGE_VERSION } from "../../../src/shared/plugins/bridge";
 import { changesSettings, panelPageActions, type PhonePagePanel, phonePanelChanges } from "./panelActions";
 import { pageScheme } from "./pageScheme";
+import { panelSettling } from "./panelSettling";
 import { phonePanelStore, phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { phoneTextRule, textScale } from "./textSize";
@@ -66,6 +65,8 @@ declare global {
       /** The computer's pushes, in order, handed over at once so the panel's reads run once for them all. */
       pushes(list: { channel: string; payload: unknown }[]): void;
       resync(): void;
+      /** Answers `settled` with this mark once the page has drawn all it was handed before it (`panelSettling`). */
+      settle(mark: number): void;
       textScale(value: number): void;
       pressMoved(): void;
     };
@@ -133,11 +134,15 @@ const native = (message: unknown) =>
 /** Asks the computer through native code, which passes only the channels the phone may ask for panels. */
 const ask = (channel: string, args: unknown[]) => native({ type: "ask", channel, args });
 
+/** The page's reads and store asks, watched so native code hears once the panel has drawn their answers. */
+const settling = panelSettling(ask);
 /** The panel's reads, under the desktop's executor and catalog (phoneReads.ts). */
-const reads = phoneReads(ask);
+const reads = phoneReads(settling.ask);
 
 let frame: HTMLIFrameElement | undefined;
 let controller: FrameController | undefined;
+/** Resolves once the panel's document is born: until then its frame answers nothing. */
+let born: Promise<void> = Promise.resolve();
 let input: Input;
 /** The panel's task moves and setting changes, made at each mount from what it was granted. */
 let changes: ReturnType<typeof phonePanelChanges> | undefined;
@@ -284,8 +289,16 @@ async function onAction(id: string, value: unknown): Promise<unknown> {
     void native({ type: "shown", shown }).catch(() => {});
     return undefined;
   }
-  // The header's summary is drawn by the computer's rail; the phone's header is the title alone.
-  if (id === "rail.summarize") return undefined;
+  if (id === "rail.summarize") {
+    // Native code draws the parts in the folded header. The feed line a part may name is read on rest, which a phone has not.
+    const parts = (panelSummaryOf(value) ?? []).map((part) => {
+      if (!("line" in part)) return part;
+      const { feed: _feed, ...line } = part;
+      return line;
+    });
+    void native({ type: "summary", parts }).catch(() => {});
+    return undefined;
+  }
   throw new Error(`"${id}" is not something a panel can do on this phone yet.`);
 }
 
@@ -341,12 +354,14 @@ window.phonePanel = {
     await native({ type: "document", body, csp });
     state = { collapsed: value.collapsed, shown: true, asks: {} };
     pageScheme(value.theme);
-    const store = phonePanelStore(ask, reads);
+    const store = phonePanelStore(settling.ask, reads);
     frame = document.createElement("iframe");
     frame.title = card ? card.title : panel.title;
     frame.setAttribute("sandbox", FRAME_SANDBOX);
     // A content panel starts at the card frame's height (cardHost.ts) until its page reports its own.
     frame.style.cssText = `display:block;width:100%;height:${fill ? "100%" : "48px"};border:0;background:transparent`;
+    let onBorn = () => {};
+    born = new Promise<void>((done) => { onBorn = done; });
     controller = new FrameController(
       {
         pluginId: pluginIdOf(panel),
@@ -359,6 +374,7 @@ window.phonePanel = {
           frame.style.height = `${Math.max(0, Math.ceil(height))}px`;
           void native({ type: "height", height: Math.max(0, Math.ceil(height)) }).catch(() => {});
         },
+        onBorn: () => onBorn(),
         onDrawn: (height) => { sendScale(); void native({ type: "drawn", height: Math.max(0, Math.ceil(height)) }).catch(() => {}); },
         onUnresponsive: () => { void native({ type: "unresponsive" }).catch(() => {}); },
         onSteady: () => { void native({ type: "steady" }).catch(() => {}); },
@@ -398,6 +414,12 @@ window.phonePanel = {
   },
   pushes(list) { for (const { channel, payload } of list) reads.push(channel, payload); },
   resync() { reads.resync(); },
+  settle(mark) {
+    void born
+      .then(() => settling.settled(async () => (await controller?.heard()) === true))
+      .then((settled) => (settled ? native({ type: "settled", mark }) : undefined))
+      .catch(() => {});
+  },
   // The device's Text Size changed while the panel shows: it redraws at it in place.
   textScale(value) { scale = textScale(value); sendScale(); },
   // The finger on the panel moved on the screen as the column's scroller takes it: the press does nothing.

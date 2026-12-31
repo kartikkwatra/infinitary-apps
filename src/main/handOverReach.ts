@@ -5,6 +5,7 @@ import type { FolderMove } from "@core/folderMove/due";
 import type { MoveDeps } from "@core/folderMove/move";
 import { olderRunAgent, type TakeOverDeps } from "@core/folderMove/takeOver";
 import { pauseInBackground, resumeInBackground } from "@core/helper/background";
+import { carriedProxy } from "@core/helper/carriedProxy";
 import { handBackgroundOver } from "@core/helper/moveWork";
 import { userUnitsDir } from "@core/helper/serviceLifecycle";
 import { APP_IDENTITIES } from "@shared/codeNames";
@@ -95,6 +96,7 @@ export function handOverReach(
               }),
               launcher: work.launcher,
               env: work.backgroundEnv,
+              proxy: carriedProxy(process.env),
               log: workLog(dataDir),
             });
           },

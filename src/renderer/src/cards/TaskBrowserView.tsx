@@ -1,32 +1,23 @@
 import { HERE } from "@shared/deviceNames";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { KeySystem } from "@shared/platform";
 import {
-  ALLOW_ONCE_LABEL,
-  ASK_EACH_TIME_LABEL,
-  ASK_FAILED_WORDS,
   askWords,
   attachmentStanding,
   blockedWords,
   browserDriverOf,
-  CLOSE_PAGE_LABEL,
   canOpenAgain,
   googleRefusedWords,
   heldHttpOffer,
-  NOT_NOW_LABEL,
   notSecureAddress,
-  OPEN_AGAIN_LABEL,
   onTypedHttps,
   REPORT_PROBLEM_DRAFT,
-  RETURN_CONTROL_LABEL,
-  RETURN_CONTROL_NOTICE,
-  SHOW_CHROME_WINDOW_LABEL,
   STALE_ATTACHMENT_WORDS,
   signInCaption,
   signInPlace,
   signInRuleLegend,
   stopViewWords,
-  TAKE_CONTROL_LABEL,
   TASK_BROWSER_PAGE,
   TASK_BROWSER_PAGE_MAX,
   TASK_BROWSER_PAGE_MIN,
@@ -37,8 +28,6 @@ import {
   type TaskBrowserFrame,
   type TaskBrowserInput,
   toldWords,
-  USE_PASSKEY_LABEL,
-  USE_WITHOUT_ASKING_LABEL,
   unansweredWords,
   VIEW_DRIVER_WORDS,
 } from "@shared/taskBrowser";
@@ -801,7 +790,7 @@ export function TaskBrowserView({
   // The words name the computer the first mate lives on, as every other
   // sentence on a computer that controls it does (docs/view.md).
   const place = firstMatePlace(thisMac);
-  // The sign-in legend and caption are still typed in English, so they name this computer in English.
+  // The sign-in caption is still typed in English, so it names this computer in English.
   const typedPlace = isView(thisMac) ? place : HERE;
   // Every control here changes the browser on the first mate's computer:
   // while changes are off they are marked off with the reason, as every
@@ -1095,7 +1084,7 @@ export function TaskBrowserView({
                   aria-description={offWords ?? undefined}
                   onClick={() => void openAgain()}
                 >
-                  {OPEN_AGAIN_LABEL}
+                  {m.cardBrowserOpenAgain()}
                 </Button>
               </span>
               <div style={{ color: "var(--fg-3)", fontSize: "var(--text-xs)" }}>
@@ -1170,7 +1159,7 @@ export function TaskBrowserView({
     // Navigation belongs to whoever has control; watching is not control.
     captain && offWords !== null ? (
       // Its label says why, as a watcher's says who drives.
-      <IconButton label={`${label} · ${offWords}`} off style={{ flexShrink: 0 }}>
+      <IconButton label={`${label}${FACT_GAP}${offWords}`} off style={{ flexShrink: 0 }}>
         {glyph}
       </IconButton>
     ) : captain ? (
@@ -1192,7 +1181,7 @@ export function TaskBrowserView({
       </IconButton>
     ) : (
       // Marked off, so the keyboard reaches who has control as the pointer does.
-      <IconButton label={`${label} · ${who}`} off style={{ flexShrink: 0 }}>
+      <IconButton label={`${label}${FACT_GAP}${who}`} off style={{ flexShrink: 0 }}>
         {glyph}
       </IconButton>
     );
@@ -1231,9 +1220,9 @@ export function TaskBrowserView({
     driver === "captain" ? (
       // A browser his own click opened has no crewmate to hand to: it closes.
       fact.own ? (
-        controlButton(CLOSE_PAGE_LABEL, () => void handOver("return"), "primary", false)
+        controlButton(m.cardBrowserClosePage(), () => void handOver("return"), "primary", false)
       ) : (
-        controlButton(RETURN_CONTROL_LABEL, () => void handOver("return"), "primary", true)
+        controlButton(m.cardBrowserReturnControl(), () => void handOver("return"), "primary", true)
       )
     ) : driver === "taking" ? (
       // The crewmate's current action finishes first: the place shows that, with no button.
@@ -1254,7 +1243,7 @@ export function TaskBrowserView({
       </span>
     ) : (
       controlButton(
-        TAKE_CONTROL_LABEL,
+        m.cardBrowserTakeControl(),
         () => void handOver("take"),
         driver === "waiting" ? "primary" : "secondary",
         true,
@@ -1300,7 +1289,7 @@ export function TaskBrowserView({
       const result = await window.infinitary.browser.ask(taskId, handle, asked.id, answer);
       if (!result.ok) setRefusal(result.text);
     } catch {
-      setRefusal(ASK_FAILED_WORDS);
+      setRefusal(m.cardBrowserDialogFailed());
     } finally {
       setAnswering(null);
     }
@@ -1312,14 +1301,14 @@ export function TaskBrowserView({
   const askButtons =
     ask?.kind === "passkey"
       ? ask.allowed
-        ? ([["show", SHOW_CHROME_WINDOW_LABEL, "primary"]] as const)
+        ? ([["show", m.cardBrowserShowChrome(), "primary"]] as const)
         : ([
-            ["show", USE_PASSKEY_LABEL, "primary"],
-            ["not-now", NOT_NOW_LABEL, "secondary"],
+            ["show", m.cardBrowserUsePasskey(), "primary"],
+            ["not-now", m.cardBrowserNotNow(), "secondary"],
           ] as const)
       : ([
-          ["allow", ALLOW_ONCE_LABEL, "primary"],
-          ["not-now", NOT_NOW_LABEL, "secondary"],
+          ["allow", m.cardBrowserAllowOnce(), "primary"],
+          ["not-now", m.cardBrowserNotNow(), "secondary"],
         ] as const);
   const asks = (
     <>
@@ -1515,7 +1504,7 @@ export function TaskBrowserView({
               }}
             >
               <p style={{ margin: 0, lineHeight: "var(--leading-normal)" }}>
-                {m.cardBrowserCrewmateCannotSee()} {RETURN_CONTROL_NOTICE}
+                {m.cardBrowserCrewmateCannotSee()} {m.cardBrowserReturnNotice()}
               </p>
               {signInRows.map((row) => (
                 <fieldset
@@ -1535,12 +1524,12 @@ export function TaskBrowserView({
                   }}
                 >
                   <legend style={{ ...LINE, float: "inline-start", padding: 0, maxWidth: "100%" }}>
-                    {signInRuleLegend(row.site, signInPlace(fact, typedPlace))}
+                    {signInRuleLegend(row.site, signInPlace(fact, place))}
                   </legend>
                   {(
                     [
-                      [true, USE_WITHOUT_ASKING_LABEL],
-                      [false, ASK_EACH_TIME_LABEL],
+                      [true, m.cardBrowserRuleAutomatic()],
+                      [false, m.cardBrowserRuleAsk()],
                     ] as const
                   ).map(([value, label]) => (
                     <label
@@ -1751,7 +1740,8 @@ export function TaskBrowserView({
               {m.cardBrowserRecord()}
             </button>
             <span data-browser-sign-ins="" style={{ color: "var(--fg-3)", whiteSpace: "nowrap" }}>
-              · {signInCaption(fact, captain, signInPlace(fact, typedPlace), hidePage)}
+              {FACT_GAP}
+              {signInCaption(fact, captain, signInPlace(fact, typedPlace), hidePage)}
             </span>
           </div>
           {(refusal || saveWarning || (captain && offNote)) && (

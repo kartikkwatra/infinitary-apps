@@ -10,6 +10,8 @@ Xem việc đang chờ bạn ngay trên tiện ích ở màn hình chính. Nhấ
 
 Công việc của bạn vẫn là của bạn. Tin nhắn và câu trả lời của bạn chỉ đến máy tính của chính bạn, qua một kết nối được mã hóa chỉ tin cậy khóa của máy tính đó. Để thẻ từ máy tính vẫn đến được với bạn khi ứng dụng đóng, điện thoại cũng đăng ký với dịch vụ chuyển tiếp thông báo của Infinitary, dịch vụ này chỉ chuyển đi những thẻ đã niêm phong mà nó không thể đọc. Ứng dụng không gửi gì đến nhà cung cấp AI, không cần tài khoản và không có quảng cáo.
 
+Một số thẻ có thể dùng camera hoặc micro của bạn khi thẻ đang mở, chẳng hạn một trò chơi nhỏ theo dõi chuyển động của bạn. Mỗi lần, bạn là người cho phép ngay trên thẻ, ứng dụng hiển thị suốt thời gian đang bật, và không có gì thẻ thấy hoặc nghe được gửi đi cho đến khi bạn nhấn vào thứ gì đó trong thẻ.
+
 Bắt đầu: cài Infinitary trên máy tính Mac, Windows hoặc Linux của bạn từ getinfinitary.com, rồi mở Cài đặt, Thiết bị, Một điện thoại, và quét mã bằng ứng dụng này.
 
 Chưa có máy tính? Chạm Xem thử bản mẫu để dùng thử ứng dụng với công việc giả lập.

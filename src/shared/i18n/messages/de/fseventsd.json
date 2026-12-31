@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup ist wieder an, deshalb hat Infinitary den automatischen Neustart gelassen, wie er war.",
   "fseventsdOffThere": "Der Administratordialog erscheint nur auf {computer}. Wähle „Automatischen Neustart ausschalten“ in Infinitary auf diesem Mac.",
   "fseventsdOffer": "Ein Neustart sollte den Großteil des Speichers freigeben. macOS bittet um Administratorfreigabe. Infinitary speichert zuerst eine zehnsekündige Diagnoseprobe. Apps, die Dateien überwachen, müssen möglicherweise neu geöffnet werden.",
-  "fseventsdPressureLine": "{heading} · Speicherbedarf von fseventsd: {size} GB",
+  "fseventsdPressureLine": "{heading}\u2003Speicherbedarf von fseventsd: {size} GB",
   "fseventsdReadingChanged": "Der Messwert hat sich geändert. Infinitary hat keinen Neustart angefordert.",
   "fseventsdRecovered": "{size} auf {computer} freigegeben",
   "fseventsdReplaced": "Der Dateiänderungsdienst wurde auf {computer} neu gestartet",

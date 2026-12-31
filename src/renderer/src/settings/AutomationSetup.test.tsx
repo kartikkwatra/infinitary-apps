@@ -66,13 +66,7 @@ describe("Save for an unchanged rule that waits", () => {
     });
   const save = (rule: ReturnType<typeof waiting>) => {
     const markup = renderToStaticMarkup(
-      <AutomationSetup
-        initial={formOf(rule)}
-        rule={rule}
-        projects={[]}
-        onSaved={() => {}}
-        onDeleted={() => {}}
-      />,
+      <AutomationSetup initial={formOf(rule)} rule={rule} projects={[]} onSave={async () => {}} />,
     );
     return markup.match(/<button[^>]*data-automation-save[^>]*>/)?.[0];
   };
@@ -114,13 +108,7 @@ it("says a clock rule's first mate turns under When", () => {
     captainRequested: true,
   });
   const markup = renderToStaticMarkup(
-    <AutomationSetup
-      initial={formOf(rule)}
-      rule={rule}
-      projects={[]}
-      onSaved={() => {}}
-      onDeleted={() => {}}
-    />,
+    <AutomationSetup initial={formOf(rule)} rule={rule} projects={[]} onSave={async () => {}} />,
   );
   expect(markup).toMatch(
     /<span data-automation-when-cost[^>]*>Runs about 96 times a day\. Each run is a first mate turn, even when nothing changed\.<\/span>/,

@@ -34,12 +34,16 @@ function excerptOf(row: InboxRow): string {
   return clip(span ? served.slice(span.from, span.to) : served);
 }
 
-export function waitingGuidance(inbox: InboxStore, taskId: string, now: number): WaitingMessage[] {
-  const rows = [
+/** The rows of a task's lane that no turn finished with, oldest first. */
+export function waitingRows(inbox: InboxStore, taskId: string): InboxRow[] {
+  return [
     ...inbox.allFor(taskId).filter((row) => row.escalatedAt === null),
     ...inbox.inFlight(taskId),
   ].sort((a, b) => a.id - b.id);
-  return rows.map((row) => ({
+}
+
+export function waitingGuidance(inbox: InboxStore, taskId: string, now: number): WaitingMessage[] {
+  return waitingRows(inbox, taskId).map((row) => ({
     id: row.id,
     ageMs: Math.max(0, now - row.createdAt),
     state: row.deliveredAt !== null ? "handed" : row.attempts > 0 ? "tried" : "queued",

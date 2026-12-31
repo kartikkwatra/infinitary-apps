@@ -3,6 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, join } from "node:path";
+import { computerSizeStandIn, thisComputerSize } from "@core/browser/browserLimit";
 import { changesWithout } from "@core/connection/contractChanges";
 import { shellSignIn } from "@core/devices/addressSignIn";
 import { ownComputerName } from "@core/devices/computerName";
@@ -15,9 +16,11 @@ import {
   resumeInBackground,
   startInBackground,
 } from "@core/helper/background";
+import { carriedProxy } from "@core/helper/carriedProxy";
 import { grantFollowed } from "@core/helper/fromWindow";
+import { workForUpdate } from "@core/helper/workForUpdate";
 import { JoinHeldError } from "@core/homeMove/joinHeld";
-import { hostEnv, hostPath } from "@core/hostEnv";
+import { hostPath } from "@core/hostEnv";
 import type { Core } from "@core/index";
 import { isAllowedOpenExternalUrl } from "@core/openExternal";
 import { PanelLog } from "@core/panels/panelLog";
@@ -63,7 +66,7 @@ import type { ReleaseNotesView } from "@shared/releaseTracking";
 import { remoteAllowed } from "@shared/remoteAccess";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session } from "electron";
 import { hostDesktop, hostPlatform, hostSystemVersion } from "../core/platform";
-import { relaunchInstalledCopy } from "./appImageRestart";
+import { giveProgramsOnlyTheirDescriptors } from "../core/programDescriptors";
 import { nameAppMenu } from "./appMenu";
 import {
   betweenStops,
@@ -90,6 +93,7 @@ import { frameFontFiles } from "./frames/fontFiles";
 import { frameLibPins } from "./frames/frameLibFiles";
 import { FrameMountRegistry } from "./frames/frameMounts";
 import { type FrameHosts, handleFrameProtocol } from "./frames/frameProtocol";
+import { panelMountLimit } from "./frames/panelMountLimit";
 import { armFreezeRecorder } from "./freezeArming";
 import { handOverProfileDir, runHandOver } from "./handOver";
 import { handOverNames, handOverReach } from "./handOverReach";
@@ -100,6 +104,7 @@ import {
   startAtLoginFor,
 } from "./host/electronHost";
 import { createElectronKeychainFile } from "./host/electronKeychain";
+import { readFoldersInUtilityProcess } from "./host/folderReadProcess";
 import {
   approverCustodyForMoves,
   type NativeApprover,
@@ -111,6 +116,7 @@ import { openWindowStandIn } from "./host/openWindowStandIn";
 import { followWindowHiding } from "./host/outsideWords";
 import { chooseSecretRecoveryPaths } from "./host/secretRecoveryDialogs";
 import { sessionScreen } from "./host/sessionScreen";
+import { followInstall, startInstalledCopy } from "./installedCopy";
 import { broadcast, registerIpc } from "./ipc";
 import { KeyReminderStore } from "./keyReminders";
 import { launchMarks } from "./launchMarks";
@@ -120,8 +126,10 @@ import { WorkLocalYes } from "./localYesWork";
 import { openMainWindow } from "./mainWindow";
 import { removeOldCompileCache } from "./oldCompileCache";
 import { startOwnDisplay, xvfbFailedWords } from "./ownDisplay";
+import { createPanelPreviewer } from "./panelPreviewWindow";
 import { choosePresenceReading, presenceWatch } from "./presence";
 import { followSecondLaunches, watchRefusedLaunch } from "./refusedLaunch";
+import { relaunchInstalledCopy } from "./relaunchInstalledCopy";
 import { resetsFor } from "./reset/wiring";
 import {
   clearWindowAnswers,
@@ -290,6 +298,8 @@ export async function startApp(
     viewApprover?: NativeApprover;
   } = {},
 ): Promise<void> {
+  // On already where ./index.ts started this; the isolated Secrets start comes straight here.
+  giveProgramsOnlyTheirDescriptors();
   const windowless = run !== null;
   const options = run ? runOptions(run.args) : {};
   if (!options) {
@@ -309,6 +319,7 @@ export async function startApp(
     });
   }
   const rendererSource = defaultRendererSourceOptions(mainDir);
+  readFoldersInUtilityProcess(mainDir);
 
   // Privileged schemes must be registered before the app is ready, all in
   // one call: the voice model's and the plugin frames' (./schemes.ts).
@@ -411,7 +422,6 @@ export async function startApp(
       isolated: false,
       execPath,
       args,
-      env: hostEnv(),
       pid: process.pid,
       electronRelaunch: (next, nextArgs) => {
         app.relaunch({ args: [...nextArgs], ...(next ? { execPath: next } : {}) });
@@ -689,9 +699,10 @@ export async function startApp(
     // The stop and force stop a run reads once its folder and saved data are accepted, before its
     // first mate finishes starting (`read`, below).
     const readers: (() => void)[] = [];
-    // Start it here over a run that did not answer ended that run alone and asked its service
-    // manager nothing (`stopRunAgent`'s force), and over a background start that did not last its
-    // service manager may have refused to let the job go: either job may start a run again. Now that this
+    // Start it here over a run that did not answer ended that run by force (`stopRunAgent`'s
+    // force), and asked its service manager nothing unless that run was stuck on a startup step,
+    // and over a background start that did not last its service manager may have refused to let
+    // the job go: either job may start a run again. Now that this
     // window holds the folder, whatever that job runs is a start the folder refuses, so the job is
     // let go and stops starting one; the agent stays in place for the next login.
     // Only after that force stop or that refusal, and only on the folder's own lock: never during
@@ -939,11 +950,11 @@ export async function startApp(
         });
       const host = createElectronHost({
         resetForController: resets.forController,
-        // Beside a command's first mate, that first mate ends first, with its
-        // crew's work saved, before this window's update replaces the copy.
-        prepareUpdateRestart: async () => {
-          await shell.updateReplacing();
-          await shell.dispose();
+        // What else runs from this copy ends first, with its work saved,
+        // before this window's update replaces it.
+        updateRestart: {
+          prepare: (stillWanted) => shell.quitForUpdate(stillWanted),
+          notReplaced: () => shell.updateNotReplaced(),
         },
         // A run has no window to reopen: it ends for its starter to start the new copy.
         ...(windowless ? { relaunch: life.endUpdated } : {}),
@@ -979,10 +990,16 @@ export async function startApp(
         sourceOnOwnData,
         flavor: work.place.flavor,
         frameLib,
+        panelPreviewer: createPanelPreviewer({
+          mainDir,
+          devServerUrl: rendererSource.devServerUrl,
+          lib: frameLib,
+          fonts: frameFontFiles,
+          version: app.getVersion(),
+        }),
         keychainProcessPath: join(mainDir, "keychainProcessMain.js"),
         sqlProcessPath: join(mainDir, "sqlProcess.js"),
         diskVolumeProcessPath: join(mainDir, "diskVolumeProcess.js"),
-        graphicsProcessPath: join(mainDir, "graphicsProcess.js"),
         recordProcessPath: join(mainDir, "recordProcess.js"),
         axiProcessPath: join(mainDir, "axiProcess.js"),
         programProcessPath: join(mainDir, "programProcess.js"),
@@ -1071,21 +1088,24 @@ export async function startApp(
         isDev ? settingFrom(process.env, "DNS_SD")?.trim() || undefined : undefined,
       );
       const { serviceManager } = work;
+      const workBackground = serviceManager
+        ? {
+            flavor: work.place.flavor,
+            dataDir: work.place.dataDir,
+            spelling: work.place.folderSpelling,
+            homeDir: homedir(),
+            uid: process.getuid?.() ?? userInfo().uid,
+            ...serviceManager,
+          }
+        : null;
       // This user's own work service, as an update pauses and resumes it
       // (`pauseInBackground`), for a first mate that joins its work at its
       // start (docs/devices.md, "Work a move left beside the first mate"). None
       // where its folder is not the first mate's own `work` folder, which is
       // where a move put it beside the first mate.
       const ownWorkService = () => {
-        if (!serviceManager || work.place.dataDir !== join(dataDir, "work")) return null;
-        const background = {
-          flavor: work.place.flavor,
-          dataDir: work.place.dataDir,
-          spelling: work.place.folderSpelling,
-          homeDir: homedir(),
-          uid: process.getuid?.() ?? userInfo().uid,
-          ...serviceManager,
-        };
+        const background = workBackground;
+        if (!background || work.place.dataDir !== join(dataDir, "work")) return null;
         return {
           pause: async () => {
             const { service } = readInstalled(background.dataDir);
@@ -1117,6 +1137,7 @@ export async function startApp(
       const shell: Shell = new Shell({
         keyReminders: () => keyReminders,
         chooseBrowserFiles: host.browser?.chooseFiles,
+        ...(host.unsentWords ? { unsentWords: host.unsentWords } : {}),
         keySystem: desktop.keys,
         speech: {
           userData: dataDir,
@@ -1174,20 +1195,19 @@ export async function startApp(
           dataDir: work.place.dataDir,
           // A disk image or a copy macOS moved aside cannot be started later (`placeDoesNotLast`).
           appPath: process.execPath,
-          ...(serviceManager
+          ...(workBackground
             ? {
                 background: ({ launcher, app: kept }) =>
-                  startInBackground(
-                    {
-                      flavor: work.place.flavor,
-                      dataDir: work.place.dataDir,
-                      spelling: work.place.folderSpelling,
-                      homeDir: homedir(),
-                      uid: process.getuid?.() ?? userInfo().uid,
-                      ...serviceManager,
-                    },
-                    { launcher: launcher ?? work.launcher, env: work.backgroundEnv, app: kept },
-                  ),
+                  startInBackground(workBackground, {
+                    launcher: launcher ?? work.launcher,
+                    env: work.backgroundEnv,
+                    proxy: carriedProxy(process.env),
+                    app: kept,
+                  }),
+                // Only a Mac's installer refuses an app that still runs.
+                ...("launchctl" in workBackground
+                  ? { forUpdate: workForUpdate(workBackground) }
+                  : {}),
               }
             : {}),
         },
@@ -1342,7 +1362,7 @@ export async function startApp(
         ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
         ...(host.secrets?.recovery ? { secretRecovery: host.secrets.recovery } : {}),
         // This computer's own system confirmation, as its Secrets confirm a use:
-        // it confirms the first approving device, and on a Windows PC also Take over (docs/devices.md, "Taking over").
+        // it confirms the first approving device, and on a Windows PC and Linux also Take over (docs/devices.md, "Taking over").
         ownAuthentication: () => secrets?.authentication,
         // The view's dial hands the look its own signal, which ends with the
         // policy's remote access and with the view's connection, so a look
@@ -1375,6 +1395,8 @@ export async function startApp(
                 work: crewWorkHeldThere((step) => shell.dispatch("inf:update:hold", [step])),
               }
             : {}),
+          // It waits for the words this window holds, however it was started.
+          ...(host.unsentWords ? { words: host.unsentWords } : {}),
           // This computer's own policy locks the channel this copy reads
           // (docs/managed-policy.md, "The update channel").
           policy: channelPolicyOf(policy),
@@ -1481,6 +1503,11 @@ export async function startApp(
       // version asked for, whichever computer it is on - with the first mate's
       // panel library when those files were built for another version.
       const frameMounts = new FrameMountRegistry({
+        // Sized from this computer's memory as its task browsers are; the
+        // dev and end-to-end stand-in INFINITARY_COMPUTER_SIZE answers here.
+        panelCap: panelMountLimit(
+          computerSizeStandIn(process.env, app.isPackaged) ?? thisComputerSize(),
+        ),
         panels: {
           libPins: frameLibPins,
           version: app.getVersion(),
@@ -1604,6 +1631,12 @@ export async function startApp(
       if (desktop.closeToIcon && !quitsWithWindow) showTrayIcon(reopen);
 
       deferCoreDisposal(app, () => shell.dispose());
+      // Only once a quit stops the first mate in order: an earlier restart would read as a crash
+      // to the next start. An install that already moved this copy away is seen just the same.
+      followInstall(() => {
+        startInstalledCopy(process.argv.slice(1));
+        app.quit();
+      });
     });
     // The window's start leaves a failure to the process's own handlers
     // (./processErrors.ts); a run that could not start ends with its reason,

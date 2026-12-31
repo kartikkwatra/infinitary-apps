@@ -22,6 +22,14 @@ the app
   A signal to its group reaches the program by itself.
   A program the app starts outside a group of its own, a coding client, gets a signal sent to front once, passed on.
   Killing front kills the program, as killing the program did.
+- **When something in the program's group is stopped.**
+  As a program ends whose parent is in another group of the same session,
+  Linux may send SIGHUP to every process of the program's group if any of them is stopped.
+  A program the app starts outside a group of its own is in the app's group,
+  so that would end the app.
+  Outer and inner therefore each wait in a session of their own,
+  and the program starts only once both do,
+  so neither its end nor a leftover's hangs up anyone.
 - **When the program ends.**
   Front ends at once with the same exit code or signal and waits for no leftover; outer and inner stay while a leftover runs, and end after the last.
   They hold neither the program's folder nor its output, and their command line reads `infinitary-keeper`, so `pgrep -f` and `pkill -f` never find a command that has ended.
@@ -30,7 +38,7 @@ the app
   Those still there five seconds later end by force; a program the stop did not reach runs on.
 - **Killed outright.**
   The one that is left ends the leftovers at once, before another kill could reach what stands above, and keeps none past the program's end; the program itself runs on.
-  Outer and inner lead a process group each, so killing the group of a leftover's parent ends only one of them.
+  Outer and inner lead a session each, so killing the group of a leftover's parent ends only one of them.
   Only kills that end every keeper before the last one has acted, front included while the program runs, give a leftover the service manager as its parent again.
 - **The app's own stops.**
   A job's stop, a task's close and a quit signal the program's group as before, which the keeper is not in.

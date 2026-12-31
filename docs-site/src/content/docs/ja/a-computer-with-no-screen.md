@@ -50,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 Fedora では、同じように `sudo dnf install ./infinitary-*.rpm` で .rpm をインストールします。
 パッケージは、Infinitary がそこで動くのに必要な git と Xvfb もインストールします。
 
+NixOS では、システム構成からインストールします。
+そのページで Nix のレシピのリンクをコピーし、レシピを構成の隣に保存します：
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+パッケージをその構成に追加してから、`sudo nixos-rebuild switch` を実行します：
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+レシピは git と Xvfb も用意します。
+構成が git リポジトリ内の flake の場合、Nix は git が把握しているファイルだけを読むので、先にレシピに対して `git add` を実行します。
+
 そのほかの x64 または ARM64 の Linux システムでは、AppImage をダウンロードし、`chmod +x` で実行を許可します。
 git、Xvfb、FUSE 2 がインストールされている必要があり、GTK 3 など、デスクトップにはあってもサーバーには入っていないことが多いライブラリも必要です。
 このページで `infinitary` と書かれているところでは、代わりに AppImage ファイルのパスを入力します。
@@ -146,6 +162,9 @@ Windows PC はパスワードを尋ねないため、Windows PC から参加す�
 
 手順 1 と同じ方法で新しいパッケージをインストールします。
 そこで動いている Infinitary が新しいバージョンに気づき、停止してから、新しいバージョンで自動的に起動し直します。
+
+NixOS では、手順 1 と同じように新しいレシピを古いレシピに上書き保存し、`sudo nixos-rebuild switch` を実行します。
+そのあと `infinitary start-at-boot` をもう一度実行します。実行するまで、そこでは古いバージョンが動き続けます。
 
 Ubuntu または Fedora のパッケージのパスワードなしでのアップデートを許可するには、一等航海士のコンピュータのアップデート行でコマンドの横の **SSH で実行** を選びます。
 アカウント、アドレス、コマンドを確認し、管理者パスワードを入力して **コマンドを実行** を選びます。

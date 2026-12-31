@@ -1,6 +1,8 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import {
   isSearchService,
+  SEARCH_SERVICES,
   type SearchService,
   WEB_SEARCH_SOURCE_NAMES,
   type WebSearchAddProblem,
@@ -20,6 +22,7 @@ import {
 import { useFocusAfter } from "./UsageConnectionRow";
 import "./usageConnection.css";
 import { useHereAs } from "../devices/useFirstMatePlace";
+import { rowAt } from "./settingSave";
 import { useDeviceSignIns } from "./useDeviceSignIns";
 import { useSettingSave } from "./useSettingSave";
 
@@ -76,8 +79,7 @@ const LIST = "[data-web-search-list]";
  * with instead of opening a browser, each with a switch. A plan row shows
  * only while its plan is connected here or on a computer that runs work; Exa
  * Free always shows, last. The list is read again whenever those accounts
- * change (`accountsKey` here, `thereKey` on the computers). Saves queue in
- * order, so the switch stays enabled and keeps keyboard focus. A service the
+ * change (`accountsKey` here, `thereKey` on the computers). A service the
  * person adds takes a key, kept in Secrets (docs/web-search.md, "Services you
  * add"); its Remove asks on its row.
  */
@@ -97,17 +99,21 @@ export function WebSearchSection({ accountsKey }: { accountsKey: string }) {
   const [adding, setAdding] = useState<SearchService | null>(null);
   const focusAfter = useFocusAfter(() => document.querySelector(LIST), [save.value, armed, adding]);
   const removed = (service: SearchService) => {
-    void save
-      .save(() =>
+    void save.save(
+      () =>
         window.infinitary.settings.removeWebSearchService(service).catch(() => {
           throw new Error(m.settingsWebSearchSaveFailed());
         }),
-      )
-      .then((done) => {
-        setArmed(null);
-        // The next service's Remove, or the add button the removal brought back.
-        if (done) focusAfter(`[data-web-search-add="${service}"]`);
-      });
+      (now) => ({
+        ...now,
+        rows: now.rows.filter((row) => row.id !== service),
+        addable: SEARCH_SERVICES.filter((one) => one === service || now.addable?.includes(one)),
+      }),
+      rowAt(service, "remove"),
+    );
+    setArmed(null);
+    // The add button the removal brought back.
+    focusAfter(`[data-web-search-add="${service}"]`);
   };
   return (
     // A section of its own between Models and the rows under it: the board
@@ -132,17 +138,16 @@ export function WebSearchSection({ accountsKey }: { accountsKey: string }) {
         {m.settingsWebSearchIntro()}
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
-        {rows.map((row, index) => {
+        {rows.map((row) => {
           const words = ROW_WORDS[row.id];
           const name = words.name();
           return (
             <SettingRow
               key={row.id}
               id={`web-search-${row.id}`}
-              // One error line, under the last row, so a failed save shows once.
-              error={index === rows.length - 1 ? save.error : null}
+              error={save.errors?.[row.id]}
               title={name}
-              description={`${words.uses()} · ${words.where()}`}
+              description={`${words.uses()}${FACT_GAP}${words.where()}`}
               detail={
                 isSearchService(row.id) ? (
                   <ServiceDetail
@@ -177,10 +182,18 @@ export function WebSearchSection({ accountsKey }: { accountsKey: string }) {
                     aria-label={m.settingsWebSearchAllow({ source: name })}
                     checked={row.allowed}
                     onChange={(allowed) =>
-                      void save.save(() =>
-                        window.infinitary.settings.setWebSearch(row.id, allowed).catch(() => {
-                          throw new Error(m.settingsWebSearchSaveFailed());
+                      void save.save(
+                        () =>
+                          window.infinitary.settings.setWebSearch(row.id, allowed).catch(() => {
+                            throw new Error(m.settingsWebSearchSaveFailed());
+                          }),
+                        (now) => ({
+                          ...now,
+                          rows: now.rows.map((one) =>
+                            one.id === row.id ? { ...one, allowed } : one,
+                          ),
                         }),
+                        rowAt(row.id, "allowed"),
                       )
                     }
                   />
@@ -350,7 +363,7 @@ function AddServiceForm({
       </div>
       <SettingError error={problem} surface="web-search-add" />
       <div className="fm-usage-conn-acts">
-        <Button type="submit" variant="primary" size="sm" disabled={saving || !key.trim()}>
+        <Button type="submit" variant="primary" size="sm" disabled={!key.trim()} pending={saving}>
           {m.settingsWebSearchAdd()}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>

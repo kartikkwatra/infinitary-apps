@@ -6,7 +6,9 @@
   "uiCallEnd": "Завершить звонок",
   "uiCallMute": "Выключить микрофон",
   "uiCallMuted": "Микрофон выключен",
-  "uiCallMutedKey": "Микрофон выключен · правый {key} включает его",
+  "uiCallMutedKey": "Микрофон выключен, правый {key} включает его",
+  "uiCallOtherDevice": "На устройстве {device} идёт звонок",
+  "uiCallOtherDeviceUnnamed": "На другом устройстве идёт звонок",
   "uiCallSpoken": "Сказано во время звонка",
   "uiCallStart": "Позвонить старпому",
   "uiCallUnmute": "Включить микрофон",
@@ -45,7 +47,7 @@
   "uiCardNextQuestion": "Следующий вопрос",
   "uiCardPreviousQuestion": "Предыдущий вопрос",
   "uiCardPutEveryCardAside": "Убрать все карточки в сторону",
-  "uiCardPutEveryCardAsideRest": "Убрать все карточки в сторону · каждая ждёт в Задачах и вернётся, когда изменится",
+  "uiCardPutEveryCardAsideRest": "Убрать все карточки в сторону\u2003каждая ждёт в Задачах и вернётся, когда изменится",
   "uiCardRestore": "Восстановить размер карточки",
   "uiCardStackMarkShownRead": "Отметить эту карточку как прочитанную",
   "uiCardStackNew": {
@@ -81,6 +83,47 @@
   "uiCardStackShowNew": "Показать следующую новую карточку",
   "uiCardTaskRecord": "Журнал задачи",
   "uiCardViews": "Виды",
+  "uiChecksCancelledHeading": "Отменены до завершения",
+  "uiChecksCountCancelled": "отменено {count}",
+  "uiChecksCountFailed": "не прошло: {count}",
+  "uiChecksCountNotPassed": "без успеха {count}",
+  "uiChecksCountPassed": "прошло: {count}",
+  "uiChecksCountRunning": "идёт: {count}",
+  "uiChecksFailed": "Проверка {check} не пройдена",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "one": "Не пройдена {count} проверка",
+    "few": "Не пройдены {count} проверки",
+    "many": "Не пройдено {count} проверок",
+    "other": "Не пройдено {count} проверки"
+  },
+  "uiChecksFailedFirst": "Первой не пройдена проверка {check}",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "one": "Первой не пройдена проверка {check}, после неё ещё {count}",
+    "few": "Первой не пройдена проверка {check}, после неё ещё {count}",
+    "many": "Первой не пройдена проверка {check}, после неё ещё {count}",
+    "other": "Первой не пройдена проверка {check}, после неё ещё {count}"
+  },
+  "uiChecksFailedList": "Непройденные проверки",
+  "uiChecksFailedRunning": "Проверка {check} не пройдена. Остальные проверки ещё выполняются.",
+  "uiChecksFold": "Проверки",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "one": "Непройденных проверок нет. Отменено до завершения: {count}.",
+    "few": "Непройденных проверок нет. Отменено до завершения: {count}.",
+    "many": "Непройденных проверок нет. Отменено до завершения: {count}.",
+    "other": "Непройденных проверок нет. Отменено до завершения: {count}."
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "one": "{count} проверка не завершилась успешно",
+    "few": "{count} проверки не завершились успешно",
+    "many": "{count} проверок не завершились успешно",
+    "other": "{count} проверки не завершились успешно"
+  },
+  "uiChecksNotPassedList": "Проверки, не завершившиеся успешно",
+  "uiChecksPassedOnRerun": "Пройдены при повторном запуске",
   "uiConsentNotNow": "Не сейчас",
   "uiFileViewerNextPage": "Следующая страница",
   "uiFileViewerNotViewable": "Этот файл не PDF, не запись, не изображение и не звук, которые может показать просмотр. Сохраните его, чтобы открыть.",
@@ -90,6 +133,14 @@
   "uiFileViewerUnreadable": "Не удалось показать этот файл. Сохраните его, чтобы открыть.",
   "uiFileViewerZoomIn": "Увеличить",
   "uiFileViewerZoomOut": "Уменьшить",
+  "uiListShowFewer": "Показать меньше",
+  "uiListShowMore": {
+    "plural": "count",
+    "one": "Показать ещё {count}",
+    "few": "Показать ещё {count}",
+    "many": "Показать ещё {count}",
+    "other": "Показать ещё {count}"
+  },
   "uiLogReaderClose": "Закрыть лог",
   "uiLogReaderDone": "Готово",
   "uiLogReaderFrom": "Лог: {title}",
@@ -98,6 +149,20 @@
   "uiLogReaderUnreachable": "Не удалось прочитать этот лог. Попробуйте снова, когда ваш компьютер будет в зоне досягаемости.",
   "uiLogReaderUnreadable": "Не удалось прочитать этот лог. Возможно, ваш компьютер его больше не хранит.",
   "uiLogReaderUntitled": "Лог карточки",
+  "uiNamesMore": {
+    "plural": "count",
+    "one": "ещё {count}",
+    "few": "ещё {count}",
+    "many": "ещё {count}",
+    "other": "ещё {count}"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "one": "Показать все {count}",
+    "few": "Показать все {count}",
+    "many": "Показать все {count}",
+    "other": "Показать все {count}"
+  },
   "uiPercentLeft": "осталось {percent} %",
   "uiPictureViewerActualSize": "Фактический размер",
   "uiPictureViewerClose": "Закрыть просмотр",
@@ -106,9 +171,9 @@
   "uiPictureViewerCopyPicture": "Скопировать изображение",
   "uiPictureViewerDemoFrom": "Демо: {title}",
   "uiPictureViewerFitToWindow": "По размеру окна",
-  "uiPictureViewerHintFitted": "{size} · по размеру окна · клик или Z — масштаб 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · перетащите или прокрутите, чтобы сдвинуть",
-  "uiPictureViewerHintOwn": "{size} · в собственном размере",
+  "uiPictureViewerHintFitted": "{size}\u2003по размеру окна\u2003клик или Z — масштаб 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003перетащите или прокрутите, чтобы сдвинуть",
+  "uiPictureViewerHintOwn": "{size}\u2003в собственном размере",
   "uiPictureViewerMenu": "Действия с изображением",
   "uiPictureViewerNext": "Следующее изображение",
   "uiPictureViewerPartFrom": "{title}, во весь экран",
@@ -171,10 +236,10 @@
   "uiTaskFactsPlanDotsName": "Прогресс: выполнено {done} из {total}",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· пропущено: {count}",
-    "few": "· пропущено: {count}",
-    "many": "· пропущено: {count}",
-    "other": "· пропущено: {count}"
+    "one": "пропущено: {count}",
+    "few": "пропущено: {count}",
+    "many": "пропущено: {count}",
+    "other": "пропущено: {count}"
   },
   "uiTaskFactsPriority": "Приоритет",
   "uiTaskFactsProgress": "Прогресс",
@@ -194,7 +259,7 @@
   "uiTaskFactsReasoning": "Рассуждения",
   "uiTaskFactsResets": "сброс: {when}",
   "uiTaskFactsReview": "Ревью",
-  "uiTaskFactsShowEarlier": "Показать более ранние · {count}",
+  "uiTaskFactsShowEarlier": "Показать более ранние\u2003{count}",
   "uiTaskFactsSkipped": "пропущено",
   "uiTaskFactsTask": "Задача",
   "uiTaskPriorityHigh": "Высокий",
@@ -208,35 +273,35 @@
   "uiTaskResourceRunAhead": "впереди: {ahead}",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} процессор · заявлено {memory} ГБ",
-    "few": "{processors} процессора · заявлено {memory} ГБ",
-    "many": "{processors} процессоров · заявлено {memory} ГБ",
-    "other": "{processors} процессора · заявлено {memory} ГБ"
+    "one": "{processors} процессор\u2003заявлено {memory} ГБ",
+    "few": "{processors} процессора\u2003заявлено {memory} ГБ",
+    "many": "{processors} процессоров\u2003заявлено {memory} ГБ",
+    "other": "{processors} процессора\u2003заявлено {memory} ГБ"
   },
-  "uiTaskResourceRunDisk": "ждёт места на диске · свободно: {space} ГБ",
+  "uiTaskResourceRunDisk": "ждёт места на диске\u2003свободно: {space} ГБ",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "первый в очереди · свободно: {processors} процессор и {memory} ГБ",
-    "few": "первый в очереди · свободно: {processors} процессора и {memory} ГБ",
-    "many": "первый в очереди · свободно: {processors} процессоров и {memory} ГБ",
-    "other": "первый в очереди · свободно: {processors} процессора и {memory} ГБ"
+    "one": "первый в очереди\u2003свободно: {processors} процессор и {memory} ГБ",
+    "few": "первый в очереди\u2003свободно: {processors} процессора и {memory} ГБ",
+    "many": "первый в очереди\u2003свободно: {processors} процессоров и {memory} ГБ",
+    "other": "первый в очереди\u2003свободно: {processors} процессора и {memory} ГБ"
   },
   "uiTaskResourceRunHigh": "высокий приоритет",
   "uiTaskResourceRunLow": "низкий приоритет",
   "uiTaskResourceRunPressure": "нехватка памяти",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Программа завершилась на компьютере {computer} · остался {processes} процесс",
-    "few": "Программа завершилась на компьютере {computer} · осталось {processes} процесса",
-    "many": "Программа завершилась на компьютере {computer} · осталось {processes} процессов",
-    "other": "Программа завершилась на компьютере {computer} · осталось {processes} процесса"
+    "one": "Программа завершилась на компьютере {computer}\u2003остался {processes} процесс",
+    "few": "Программа завершилась на компьютере {computer}\u2003осталось {processes} процесса",
+    "many": "Программа завершилась на компьютере {computer}\u2003осталось {processes} процессов",
+    "other": "Программа завершилась на компьютере {computer}\u2003осталось {processes} процесса"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Программа завершилась на этом компьютере · остался {processes} процесс",
-    "few": "Программа завершилась на этом компьютере · осталось {processes} процесса",
-    "many": "Программа завершилась на этом компьютере · осталось {processes} процессов",
-    "other": "Программа завершилась на этом компьютере · осталось {processes} процесса"
+    "one": "Программа завершилась на этом компьютере\u2003остался {processes} процесс",
+    "few": "Программа завершилась на этом компьютере\u2003осталось {processes} процесса",
+    "many": "Программа завершилась на этом компьютере\u2003осталось {processes} процессов",
+    "other": "Программа завершилась на этом компьютере\u2003осталось {processes} процесса"
   },
   "uiTaskResourceRunReadingsUnavailable": "показания недоступны",
   "uiTaskResourceRunRebuild": "вне очереди: пересборка одобренного изменения",

@@ -213,6 +213,27 @@ describe("a capture that runs", () => {
     expect([stage.live("camera"), stage.live("microphone")]).toEqual([1, 1]);
   });
 
+  // INF-17697's review: an iPhone ends the camera that is open as another one opens, and the card lost its picture.
+  it.each([
+    ["opens", { camera: true, microphone: true }, ["facts"]],
+    ["does not open", { camera: false, microphone: true }, ["end"]],
+  ])("where a second camera ends the first and %s, says so", async (how, on, told) => {
+    stage.cameras.push("camera-2");
+    const { door } = doorOf();
+    const answer = await captured(stage, door);
+    if (!answer.ok || !("tracks" in answer)) throw new Error("no tracks");
+    const camera = answer.tracks.find(({ kind }) => kind === "camera")?.id ?? -1;
+    void stage.desk.pick("camera", "camera-2");
+    await settled();
+    stage.tracks.find(({ kind }) => kind === "camera")?.unplug();
+    if (how === "opens") stage.opening.shift()?.open();
+    else stage.opening.shift()?.refuse("NotReadableError");
+    await settled();
+    expect(stage.view.on).toMatchObject(on);
+    expect(stage.told.get(camera)).toEqual(told);
+    expect(stage.live("camera")).toBe(on.camera ? 1 : 0);
+  });
+
   it("ends every track on Stop, and an unplugged device's own alone", async () => {
     const { door } = doorOf();
     await captured(stage, door);

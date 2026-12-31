@@ -35,13 +35,37 @@ export type CrewWorkForUpdate = {
   resuming: () => string[];
 };
 
+/**
+ * The words the end of this program would lose, in any window it answers
+ * (`UnsentWords`, docs/alpha.md, "Words not yet sent"): a dictation still
+ * recording or becoming words, and words written and not yet sent.
+ */
+export type WordsForUpdate = {
+  left: () => boolean;
+  /** Calls `sent` each time no window holds any longer; answers its stop. */
+  onSent: (sent: () => void) => () => void;
+};
+
 export type UpdateSaving = {
   status: () => UpdateWork | undefined;
   /**
-   * Saves the crew's work for the update; false when Update later let the
-   * update go first. Past its limit the save cuts what still runs and is saved.
+   * Waits until no window holds words not yet sent, then saves the crew's
+   * work for the update; false when Update later let the update go first.
+   * Words begun while the work was saved are waited for too, the crew
+   * carrying on meanwhile. Past its limit the save cuts what still runs and
+   * is saved. An update that follows another computer (`followed`) waits
+   * for no words here: it lets itself go and tries again by its own rule
+   * (./appFollowsHome.ts).
    */
-  save: () => Promise<boolean>;
+  save: (options?: { followed?: boolean }) => Promise<boolean>;
+  /**
+   * Asked right before this program ends, after the copy was replaced or
+   * handed over: true while no window holds words, and otherwise once the
+   * update waited and saved again; false when Update later let it go.
+   */
+  stillSaved: () => Promise<boolean>;
+  /** Whether a window holds words not yet sent now. */
+  wordsLeft: () => boolean;
   /** Update later: lets the update go while work is being saved; false when none is. */
   later: () => boolean;
   /** The update did not replace the copy after its work was saved: the work carries on. */
@@ -51,12 +75,84 @@ export type UpdateSaving = {
 export function createUpdateSaving(
   work: CrewWorkForUpdate | undefined,
   now: () => number = Date.now,
+  words?: WordsForUpdate,
 ): UpdateSaving {
-  let saving:
-    | { controller: AbortController; tasks: string[]; until: number | undefined }
-    | undefined;
+  type Saving = {
+    controller: AbortController;
+    tasks: string[];
+    until: number | undefined;
+    /** Waiting for words not yet sent, with no crew's work held. */
+    words: boolean;
+  };
+  let saving: Saving | undefined;
   // Saved and not let go: the copy is being replaced, and nothing resumes yet.
   let saved = false;
+  const wordsLeft = () => words?.left() ?? false;
+
+  /** Resolves true once no window holds words, false once Update later lets the update go. */
+  function wordsSent(own: Saving): Promise<boolean> {
+    const { signal } = own.controller;
+    return new Promise((resolve) => {
+      const settle = () => {
+        if (!signal.aborted && wordsLeft()) return;
+        stop?.();
+        signal.removeEventListener("abort", settle);
+        resolve(!signal.aborted);
+      };
+      const stop = words?.onSent(settle);
+      signal.addEventListener("abort", settle);
+      settle();
+    });
+  }
+
+  async function saveWork(own: Saving): Promise<boolean> {
+    if (!work) return true;
+    // The crew counts the same limit from this same moment (`CrewUpdates.saveForUpdate`).
+    own.until = work.limitThere ? undefined : now() + UPDATE_SAVE_LIMIT_MS;
+    const outcome = await work.save({
+      signal: own.controller.signal,
+      waiting: (tasks, until) => {
+        own.tasks = tasks;
+        if (work.limitThere) own.until = until;
+      },
+    });
+    return outcome === "saved";
+  }
+
+  function release(): void {
+    saved = false;
+    work?.release();
+  }
+
+  async function save(options?: { followed?: boolean }): Promise<boolean> {
+    if (saving) return false;
+    const held = () => !options?.followed && wordsLeft();
+    const own: Saving = {
+      controller: new AbortController(),
+      tasks: [],
+      until: undefined,
+      words: false,
+    };
+    saving = own;
+    try {
+      for (;;) {
+        if (held()) {
+          own.words = true;
+          own.tasks = [];
+          own.until = undefined;
+          if (!(await wordsSent(own))) return false;
+          own.words = false;
+        }
+        saved = await saveWork(own);
+        if (!saved || !held()) return saved;
+        // Nobody knows how long the person writes: the crew carries on until they are done.
+        release();
+      }
+    } finally {
+      if (saving === own) saving = undefined;
+    }
+  }
+
   return {
     status: () => {
       if (saving)
@@ -64,35 +160,19 @@ export function createUpdateSaving(
           state: "saving",
           tasks: saving.tasks,
           ...(saving.until !== undefined ? { until: saving.until } : {}),
+          ...(saving.words ? { words: true as const } : {}),
         };
       if (saved || !work) return undefined;
       const tasks = work.resuming();
       return tasks.length > 0 ? { state: "resuming", tasks } : undefined;
     },
-    save: async () => {
-      if (!work) return true;
-      if (saving) return false;
-      // The crew counts the same limit from this same moment (`CrewUpdates.saveForUpdate`).
-      const own = {
-        controller: new AbortController(),
-        tasks: [] as string[],
-        until: work.limitThere ? undefined : now() + UPDATE_SAVE_LIMIT_MS,
-      };
-      saving = own;
-      try {
-        const outcome = await work.save({
-          signal: own.controller.signal,
-          waiting: (tasks, until) => {
-            own.tasks = tasks;
-            if (work.limitThere) own.until = until;
-          },
-        });
-        saved = outcome === "saved";
-        return saved;
-      } finally {
-        if (saving === own) saving = undefined;
-      }
+    save,
+    stillSaved: async () => {
+      if (!wordsLeft()) return true;
+      release();
+      return save();
     },
+    wordsLeft,
     later: () => {
       if (!saving) return false;
       saving.controller.abort();
@@ -100,10 +180,7 @@ export function createUpdateSaving(
       saving = undefined;
       return true;
     },
-    release: () => {
-      saved = false;
-      work?.release();
-    },
+    release,
   };
 }
 

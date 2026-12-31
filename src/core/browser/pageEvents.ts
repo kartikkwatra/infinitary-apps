@@ -99,11 +99,13 @@ export class PageEvents {
         entry.chooser = undefined;
         entry.lastUrl = url;
         if (!entry.loading && browser.control !== "captain") entry.moved = url;
+        // A page its site's own service worker answers starts no request for `allow` to hear.
+        if (browser.kept) this.core.grants.shownKept({ url, topLevel: true });
         // A sign-in page the captain passes through in the kept profile is the task's to open too.
         if (browser.kept && browser.control === "captain") {
           this.core.grants.passedThrough(browser, url);
           void this.core.grants.readSignIns(taskId, browser);
-        } else if (browser.kept) this.core.grants.openedKept(browser, url);
+        }
         if (live()) this.core.options.onChange?.(taskId);
       },
       onLoadFailed: () => {

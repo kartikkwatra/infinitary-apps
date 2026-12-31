@@ -29,6 +29,7 @@ import { planItemStateSchema } from "@shared/taskPlan";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { z } from "zod";
 import { bridgedToolFromShellCommand } from "../axi/appToolRegistry";
+import { lineCalls } from "../axi/lineCalls";
 import { APP_COMMAND_TOOL_NAME, runsTaskCommand, taskCommandShown } from "../axi/names";
 import {
   clipHidden,
@@ -1014,11 +1015,9 @@ function assistantLines(
     const args = (
       part.arguments && typeof part.arguments === "object" ? part.arguments : {}
     ) as JsonRecord;
-    const block = blockLine(marks, part.name, args, `${id}#${partIndex}`, at);
-    if (block) {
-      lines.push(block);
-      return;
-    }
+    const { blocks, others } = blocksOf(marks, part.name, args, `${id}#${partIndex}`, at);
+    lines.push(...blocks);
+    if (blocks.length > 0 && !others) return;
     lines.push(callLine(marks, part.name, args, shortCallId(callId), at, worktree));
   });
   flush(content.length);
@@ -1373,6 +1372,29 @@ function placeByTime(lines: CrewLine[], line: CrewLine): void {
   const at = lines.findIndex((other) => other.at > line.at);
   if (at < 0) lines.push(line);
   else lines.splice(at, 0, line);
+}
+
+/**
+ * The blocks a call reads as, and whether it did anything else, which the call's own line then
+ * shows. A crewmate runs the app's tools as commands, several to a line; a session from before
+ * holds them as calls of the tools themselves.
+ */
+function blocksOf(
+  marks: MarksOf,
+  name: string,
+  args: JsonRecord,
+  id: string,
+  at: number,
+): { blocks: CrewLine[]; others: boolean } {
+  const line =
+    carriesCommand(name) && typeof args.command === "string"
+      ? lineCalls(args.command)
+      : { calls: [{ tool: name, args }], others: false };
+  const blocks = line.calls.flatMap(({ tool, args: fields }, index) => {
+    const block = blockLine(marks, tool, fields, index === 0 ? id : `${id}.${index}`, at);
+    return block ? [block] : [];
+  });
+  return { blocks, others: line.others || blocks.length < line.calls.length };
 }
 
 /** A call to one of the app's own tools that reads as a block, or null for an ordinary call. */

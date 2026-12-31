@@ -59,6 +59,12 @@ export type TurnFacts =
        * for the restart the words offer.
        */
       conversationFull?: string;
+      /**
+       * Its model's window cannot hold the crewmate's instructions, tools and
+       * output limit (`turn_failed`'s `windowTooSmall`), so no new
+       * conversation can help, named by the task's key for the move the words offer.
+       */
+      windowTooSmall?: string;
     }
   | {
       /**
@@ -397,11 +403,25 @@ function openCallsText(calls: readonly OpenCallFact[] | undefined): string {
   return calls?.length ? ` It is inside ${callsList(calls)}.` : "";
 }
 
+type TurnFailedFacts = Extract<TurnFacts, { kind: "turn-failed" }>;
+
+/** What a failed crewmate turn's wake says the first mate can do next. */
+function turnFailedWays(facts: TurnFailedFacts): string {
+  // i18n-exempt: a wake served to the first mate, not shown to a person
+  if (facts.windowTooSmall)
+    return ` Its model's context window is too small for the crewmate's instructions, tools and output limit together, so a new conversation fails the same way and unstick restart cannot help: it needs a model with a larger context window. ${seatTool("update_task")} task ${facts.windowTooSmall} override_model_id moves it to the model the captain names; unless their words already name one, ask them on a card which model to move it to.`;
+  // i18n-exempt: a wake served to the first mate, not shown to a person
+  if (facts.conversationFull)
+    return ` Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as ${seatTool("steer_crewmate")}, starts it in a new conversation from its brief; ${seatTool("update_task")} task ${facts.conversationFull} unstick restart starts one now.`;
+  // i18n-exempt: a wake served to the first mate, not shown to a person
+  return " The crewmate is still steerable; you can retry, steer, or interrupt it.";
+}
+
 export const TURN_WORDS: KindWords<TurnFacts> = {
   "repair-returned": (facts) => repairReturnedText(facts),
   // i18n-exempt: a wake served to the first mate, not shown to a person
   "turn-failed": (facts) =>
-    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${facts.conversationFull ? ` Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as ${seatTool("steer_crewmate")}, starts it in a new conversation from its brief; ${seatTool("update_task")} task ${facts.conversationFull} unstick restart starts one now.` : " The crewmate is still steerable; you can retry, steer, or interrupt it."}`,
+    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${turnFailedWays(facts)}`,
   "commit-failed": (facts) =>
     `[fm-op] the host could not commit the personal workspace at the end of ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}", so the task stays open and cannot close as finished. What it changed is saved in the workspace but not committed. Its crewmate's next report tries the commit again: steer it to look into the error and report again, or tell the captain. The error: ${facts.error}`,
   "task-failed": (facts) =>

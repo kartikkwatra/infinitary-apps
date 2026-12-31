@@ -10,7 +10,7 @@ import {
   AFTER_MERGE_DOER_WORDS,
   AFTER_MERGE_LEAD,
   AFTER_MERGE_TITLE_PREFIX,
-  afterMergeWaitWords,
+  afterMergeWaitLine,
 } from "../../src/shared/afterMerge";
 import { MERGE_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -187,7 +187,9 @@ for (const variant of ["steps", "none", "waits", "firstmate"] as const) {
       if (variant === "waits") {
         await expect(listed).toContainText(`${DASHBOARD_EXISTING_KEY} ${DASHBOARD_EXISTING.title}`);
         await expect(listed).toContainText(DASHBOARD_EXISTING.goal);
-        await expect(listed.getByText(afterMergeWaitWords([DASHBOARD_FEED_KEY]))).toHaveCount(2);
+        await expect(listed.getByText(afterMergeWaitLine([DASHBOARD_FEED_KEY]).text)).toHaveCount(
+          2,
+        );
       }
       if (variant === "none") {
         await expect(listed).toHaveCount(0);

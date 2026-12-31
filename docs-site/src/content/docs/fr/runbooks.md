@@ -67,6 +67,7 @@ Sept restent désactivées jusqu’à ce que vous les activiez : **Demandes de 
   Voir [Une étape qui attend du travail](/fr/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Battement de cœur** : quand un travail commencé n’avance pas vraiment pendant 2 heures, ou après un long calme, votre second regarde ce qui le retient, le fait avancer ou vous pose la question une fois.
   Il regarde de nouveau chaque fois que cette attente double, et ne reparle jamais d’un travail que vous avez remis à plus tard, sauf si quelque chose y a changé.
+  Quand quelque chose qui échappe à votre équipage, comme un service qui refuse chaque demande, bloque un travail en cours depuis plus d’un jour, il vous dit une fois ce qui le bloque, depuis combien de temps, et les solutions de rechange avec leur coût.
   Elle apporte une automatisation que vous pouvez mettre en pause dans Réglages → **Automatisation**, et désactiver la procédure la retire.
 - **Auto-amélioration** : des revues du déroulement de votre travail qui proposent des changements à votre configuration, chacune sur une carte où vous choisissez ce qu’il advient de chaque constat.
   Elle apporte une revue hebdomadaire de l’équipage le lundi matin, et une carte de planification où votre second propose à chacun de vos projets de code une revue du développement, une revue de l’architecture et un entretien du backlog, chacune un jour de semaine différent.
@@ -84,10 +85,11 @@ Sept restent désactivées jusqu’à ce que vous les activiez : **Demandes de 
   Il contient des faits sur l’app et votre système, jamais vos noms, chemins ou projets.
 - **Partager** : appuyez sur **Partager** sur un panneau ou une procédure que vous avez créés, ou demandez à votre second, et un équipier les prépare pour que chacun puisse les ajouter.
   Une carte montre chaque fichier et la fiche tels qu’ils seront publics, et rien n’est envoyé avant que vous appuyiez sur **Partager publiquement**.
+  Un panneau n’est partagé qu’avec deux images de lui, sombre et claire, qu’Infinitary dessine à partir de données inventées ; s’il ne peut pas les dessiner, la carte dit pourquoi et rien n’est partagé.
 - **Architecture avancée** : cartographie les parties d’un projet et leurs liens, et montre ce qu’une modification déplace sur cette carte.
   C’est une expérimentation.
 - **Vérification formelle** : quand une modification crée ou change une règle qui doit tenir dans tous les cas, comme qui peut faire quoi ou dans quel ordre les choses peuvent arriver, un membre d’équipage vérifie cette règle sur le vrai code de votre projet, avec la méthode la plus forte qui convient : une preuve, une vérification de chaque ordre d’événements ou de chaque cas jusqu’à une limite, ou sinon à travers de nombreux cas générés, et sa carte de fusion nomme la règle, la manière dont elle a été vérifiée et ce qui reste non vérifié.
-  La carte les montre dans un bloc intitulé en anglais Formal verification qui liste chaque règle sur une ligne menée, en anglais, par la façon dont elle a été vérifiée, par exemple Property test · 2,000 cases tried, et n’écrit Proof que pour une vraie preuve ; appuyer sur une ligne montre ce que la vérification a trouvé, chaque point non vérifié a sa propre ligne Not checked, et le pied de la carte compte les règles vérifiées.
+  La carte les montre dans un bloc intitulé en anglais Formal verification qui liste chaque règle sur une ligne menée, en anglais, par la façon dont elle a été vérifiée, par exemple Property test 2,000 cases tried, et n’écrit Proof que pour une vraie preuve ; appuyer sur une ligne montre ce que la vérification a trouvé, chaque point non vérifié a sa propre ligne Not checked, et le pied de la carte compte les règles vérifiées.
   Une modification sans règle de ce genre ne coûte qu’une ligne dans son rapport.
   C’est une expérimentation.
 

@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneChoice
+import com.getinfinitary.kit.PhoneCommunity
+import com.getinfinitary.kit.PhoneCommunityPage
 import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneCrewGrouping
 import com.getinfinitary.kit.PhoneLook as LookChoice
@@ -177,6 +180,8 @@ fun SettingsSheet(
     val settings = remember(session) { home.settings(session) }
     val community = remember(session) { home.community(session) }
     val communityPage by community.page.collectAsState()
+    val communitySide by community.side.collectAsState()
+    val communityFile by community.file.collectAsState()
     var path by rememberSaveable { mutableStateOf(listOf<SettingsDetail>()) }
     val detail = path.lastOrNull()
     val settingsRead = settings?.read?.collectAsState()?.value == true
@@ -190,12 +195,13 @@ fun SettingsSheet(
     val settingsRevision by session.settingsRevision.collectAsState()
     val board by session.taskBoard.collectAsState()
     fun shown(of: SettingsPage) = settingsRead && pages.of(of) != null
+    val scope = rememberCoroutineScope()
     val back = {
         settings?.clearProblem()
-        if (path.isNotEmpty()) path = path.dropLast(1) else { phoneSide = page.onPhoneSide; page = SettingsPage.List }
+        if (page == SettingsPage.Community && communityPage?.item != null) scope.launch { community.back() }
+        else if (path.isNotEmpty()) path = path.dropLast(1) else { phoneSide = page.onPhoneSide; page = SettingsPage.List }
         if (path.none { it !is SettingsDetail.Project }) settings?.closeRule()
     }
-    val scope = rememberCoroutineScope()
     fun openPage(to: SettingsPage) { settings?.clearProblem(); path = emptyList(); settings?.closeRule(); page = to }
     fun open(to: SettingsDetail, over: Boolean = false) {
         settings?.clearProblem()
@@ -266,14 +272,17 @@ fun SettingsSheet(
 
     // Community draws with no answer, so it is drawn again on what this phone knows of the computer.
     LaunchedEffect(community, reach, mac.name) { community.build() }
-    // The public list is asked for once as the page opens; what changes on the computer reads its kept copy.
+    // The public list is asked for once as the page opens, on Find; what changes on the computer reads its kept copy. How
+    // a made item stands follows its share task, which nothing but the work itself tells of.
     val communityOpen = page == SettingsPage.Community
-    val communityOpened = remember { mutableStateOf(false) }
-    LaunchedEffect(community, communityOpen, settingsRevision) {
+    // Saved, since a turned phone or a new appearance draws this sheet anew and must not send the person back to Find.
+    val communityOpened = rememberSaveable { mutableStateOf(false) }
+    val made = communityOpen && communitySide == PhoneCommunity.Side.Mine
+    LaunchedEffect(community, communityOpen, settingsRevision, if (made) board?.seq else null) {
         var fresh = communityOpen && !communityOpened.value
         communityOpened.value = communityOpen
         if (!communityOpen) return@LaunchedEffect
-        if (!fresh) delay(400)
+        if (fresh) community.restart() else delay(400)
         session.follow { community.read(fresh); fresh = false }
     }
 
@@ -297,7 +306,13 @@ fun SettingsSheet(
     PhoneSheet(frosted, onClose = { if (page == SettingsPage.List) onClose() else back() }, tall = true, onKey = keys) {
         BackHandler(enabled = page != SettingsPage.List, onBack = back)
         // Each page opens at its top, whatever the page it came from was scrolled to.
-        val scroll = key(page, path.size) { rememberScrollState() }
+        val pageScroll = key(page, path.size) { rememberScrollState() }
+        // Community waits under an item's page, and that under a file of it, each scrolled where it was left.
+        val sharedItem = communityPage?.item?.takeIf { page == SettingsPage.Community }
+        val sharedFile = communityFile?.takeIf { sharedItem != null }
+        val itemScroll = key(sharedItem?.id) { rememberScrollState() }
+        val fileScroll = key(sharedFile?.name) { rememberScrollState() }
+        val scroll = when { sharedFile != null -> fileScroll; sharedItem != null -> itemScroll; else -> pageScroll }
         PhoneMotion.Scroll(scroll)
         Column(
             // A scroll by TalkBack or another accessibility service moves only the page: through the sheet's nested
@@ -318,7 +333,8 @@ fun SettingsSheet(
                 ) {
                     BackChevron(18.dp, palette.accent)
                     Spacer(Modifier.width(PhoneTheme.space2))
-                    Text(PhoneMessages.`phoneSettingsBack`(), style = PhoneFonts.callout, color = palette.accent)
+                    val to = sharedItem?.let { if (sharedFile == null) it.back else it.name }
+                    Text(to ?: PhoneMessages.`phoneSettingsBack`(), style = PhoneFonts.callout, color = palette.accent)
                 }
             }
             when (page) {
@@ -401,11 +417,28 @@ fun SettingsSheet(
                     GoogleSection(session, google)
                 }
                 SettingsPage.Community -> {
-                    Heading(PhoneMessages.`panelSettingsCommunity`())
-                    communityPage?.let { shown ->
-                        CommunityPage(shown, community, changes = changesOff == null) { id ->
-                            // The sheet's own scope: a person who closes Settings first is not brought to the card.
-                            scope.launch { community.add(id)?.let { card -> if (page == SettingsPage.Community) openCard(card) } }
+                    val sides = rememberSaveableStateHolder()
+                    // The lists of the open item's page a press opened whole; another item's start closed.
+                    var whole by rememberSaveable(sharedItem?.id) { mutableStateOf(listOf<String>()) }
+                    val press = { press: PhoneCommunityPage.Press, row: String ->
+                        // The sheet's own scope: a person who closes Settings first is not brought to the card.
+                        scope.launch { community.press(press, row)?.let { card -> if (page == SettingsPage.Community) openCard(card) } }
+                        Unit
+                    }
+                    // The sheet's own scope again: the page an item is opened from leaves as it opens, and its scope would end the read.
+                    val open = { item: PhoneCommunityPage.Open ->
+                        scope.launch { community.open(item) }
+                        Unit
+                    }
+                    when {
+                        sharedFile != null -> CommunityFilePage(sharedFile)
+                        sharedItem != null -> key(sharedItem.id) {
+                            CommunityItemPage(sharedItem, community, changes = changesOff == null, whole, { whole = whole + it }, open, press)
+                        }
+                        else -> communityPage?.let { shown ->
+                            Heading(PhoneMessages.`panelSettingsCommunity`())
+                            // The words typed stay while an item's page shows.
+                            sides.SaveableStateProvider("side") { CommunityPage(shown, community, changes = changesOff == null, open, press) }
                         }
                     }
                 }

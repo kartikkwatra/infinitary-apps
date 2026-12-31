@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "一緒に公開されるあなたに関する言葉",
   "listingStripNote": "クリックするまで何も送信されません。",
   "listingStripNumber": "GitHub はリポジトリの作成時に番号を付け、掲載内容にもその番号が入ります。",
+  "listingStripPictures": "コミュニティに表示される画像（架空のデータで描画）",
   "listingStripPull": "{project}（プルリクエスト経由）",
   "listingStripRemoved": "このバージョンで外れるファイル",
   "listingStripRepository": "リポジトリ",

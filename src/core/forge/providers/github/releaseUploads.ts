@@ -56,7 +56,7 @@ export class GitHubReleaseUploads {
       .map((part) => decodeURIComponent(part))
       .join("/")
       .replace(/\/+$/, "");
-    if (!RELEASE_ASSET.test(rest)) {
+    if (route.repositoryId !== undefined || !RELEASE_ASSET.test(rest)) {
       throw new ForgeError(
         "refused",
         "A release file goes to the release's upload address, /repos/{owner}/{repo}/releases/{id}/assets, not this path.",

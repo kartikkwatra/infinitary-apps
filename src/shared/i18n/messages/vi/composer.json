@@ -5,7 +5,7 @@
   "composerFolderNotProject": "Không thể thêm thư mục đó làm dự án.",
   "composerFolderProject": "Thư mục đó đã là một trong các dự án của bạn.",
   "composerHintFeedback": "{command}: báo cho người tạo Infinitary về một vấn đề hoặc ý tưởng",
-  "composerHintReplaces": "thay thế ·",
+  "composerHintReplaces": "thay thế",
   "composerHintSendsAsNew": "gửi như tin mới",
   "composerLines": {
     "plural": "count",

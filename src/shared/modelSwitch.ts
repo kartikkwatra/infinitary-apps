@@ -134,7 +134,7 @@ export const switchMissSchema = z.enum([
 ]);
 export type SwitchMiss = z.infer<typeof switchMissSchema>;
 
-/** Why a model cannot take the run, in the catalog's words: the record's model menu, a review button's menu and the Critique and Advice lines. */
+/** Why a model cannot take the run, in the catalog's words: the record's model menu, a review button's menu, and the Critique and Advice blocks. */
 export const SWITCH_MISS_MESSAGES = {
   provider: "recordModelMenuMissProvider",
   unserved: "recordModelMenuMissUnserved",

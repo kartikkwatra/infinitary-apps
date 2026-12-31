@@ -11,7 +11,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { STORY } from "../../../tests/helpers/ownBatchChangeHome";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { mergeEffectOf } from "../../shared/cards";
+import { mergeEffectOf } from "../../shared/cardActionEffects";
 import { seedProject } from "../workspace/seedProject";
 import { type ChangeDelivery, createChangeDelivery } from "./changeDelivery";
 import { ChangePresentations } from "./changePresentations";

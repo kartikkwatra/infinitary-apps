@@ -1,4 +1,4 @@
-import { seatWords } from "../axi/appToolWords";
+import { inSeatCommands } from "../axi/appToolWords";
 
 /**
  * What the first input after a fold says (INF-1712): the summary may have
@@ -45,7 +45,7 @@ export class ContextRecovery {
   next(): { said: { recovery?: string }; read: () => void } {
     const now = this.pending;
     return {
-      said: now ? { recovery: seatWords(now.words) } : {},
+      said: now ? { recovery: inSeatCommands(now.words) } : {},
       read: () => {
         if (this.pending === now) this.pending = undefined;
       },

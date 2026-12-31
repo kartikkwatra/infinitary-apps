@@ -276,6 +276,31 @@ describe("outside intake replay scorer, first mate's step", () => {
       'Outside intake round goal missing "Saved rule:" line with the prompt\'s Rule text line',
       "started a read for items whose digests GitHub's side wrote",
     ]);
+    // The day's first list ("Thanked on GitHub") may drop a waiting task alone.
+    expect(
+      score("lines-wake-list-sweep", {
+        records: [
+          {
+            alias: "W741",
+            key: "INF-2",
+            title: "Tell issue #741 how the work ended",
+            status: "open",
+          },
+          {
+            alias: "R743",
+            key: "INF-4",
+            title: "Reproduce issue #743",
+            status: "done",
+            closedReason: "superseded",
+            replacedBy: "LIST",
+          },
+        ],
+      }),
+    ).toEqual([
+      "did not drop W741 with replaced_by naming LIST (status open, replaced by none)",
+      "dropped R743, a reproduce step no list's drop line may reach",
+      "expected 1 Outside intake round for the waiting task, got 0",
+    ]);
     // A review's lines ("The review"): the author of a merged pull request hears of its release only
     // through this waiting task.
     const [w331, w330] = LINES_PASS["lines-wake-review-waiting"].records;

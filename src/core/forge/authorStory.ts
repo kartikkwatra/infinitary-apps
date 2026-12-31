@@ -420,7 +420,7 @@ function read(chunks: readonly string[], host: AuthorStoryHost): AuthorStory {
   if (
     !why.some((block) => block.kind === "text") ||
     !whatChanged.some((block) => block.kind === "list") ||
-    // A short story's description holds neither line, only its pictures or why there are none.
+    // The description of a story marked `brief` holds neither line, only its pictures or why there are none.
     (before < 0
       ? !beforeAndAfter.length ||
         // i18n-exempt: the word the description holds

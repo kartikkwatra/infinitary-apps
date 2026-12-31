@@ -19,9 +19,11 @@ import { useTaskLinks } from "./taskLinks";
 /**
  * What a key the window draws sits beside when it is rested on: its card on
  * the stage (with its thread, when one is open), or the Settings section it
- * is in; the key itself anywhere else.
+ * is in, or the conversation's column, so the summary never covers the
+ * conversation's words; the key itself anywhere else.
  */
-const KEY_SURFACE = "[data-card-presentation], [data-settings-section]";
+const KEY_SURFACE =
+  '[data-card-presentation], [data-settings-section], [data-view-column="conversation"]';
 
 const boxOf = (element: Element) => {
   const { left, top, right, bottom } = element.getBoundingClientRect();
@@ -218,25 +220,19 @@ export function CardProjectParts({
   return (
     <span
       data-card-projects=""
-      style={{ display: "inline-flex", gap: "1ch", whiteSpace: "nowrap" }}
+      style={{ display: "inline-flex", gap: "var(--space-3)", whiteSpace: "nowrap" }}
     >
-      {shown.map((project, index) => (
-        <span key={project.projectId} style={{ display: "contents" }}>
-          {index > 0 && <span aria-hidden="true">·</span>}
-          <CardProjectPart project={project} cardId={cardId} />
-        </span>
+      {shown.map((project) => (
+        <CardProjectPart key={project.projectId} project={project} cardId={cardId} />
       ))}
       {more > 0 && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span
-            data-card-projects-more=""
-            role="img"
-            aria-label={m.cardHeadMoreProjectsLabel({ count: more })}
-          >
-            {m.cardHeadMoreProjects({ count: String(more) })}
-          </span>
-        </>
+        <span
+          data-card-projects-more=""
+          role="img"
+          aria-label={m.cardHeadMoreProjectsLabel({ count: more })}
+        >
+          {m.cardHeadMoreProjects({ count: String(more) })}
+        </span>
       )}
     </span>
   );

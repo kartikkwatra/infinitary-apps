@@ -1,6 +1,8 @@
 import { windowsWord } from "../helper/windowsTask";
+import { powerShellWord } from "./powerShellWord";
 import { shellWord } from "./shellWord";
 
+export { powerShellWord } from "./powerShellWord";
 export { shellWord } from "./shellWord";
 
 import { dirname } from "node:path";
@@ -29,6 +31,7 @@ import {
   commandNeeds,
   commandNothingToSend,
   commandUsed,
+  installedStartFailed,
   lingerStays,
   macAsk,
   needsCurl,
@@ -36,6 +39,7 @@ import {
   otherVersion,
   sandboxOff,
 } from "../helper/words";
+import { githubTwin, HOME_COPY_BYTES_PER_SECOND } from "../update/updateSource";
 import { LINUX_APP_FILE, LINUX_TOOL_NEEDS, SANDBOX_PROBE } from "./farSystems";
 import { DOWNLOAD_IDLE_SECONDS, MAC_DOWNLOAD, oneLine } from "./remoteDownload";
 import {
@@ -112,15 +116,6 @@ export type JoinCommandInput = {
 };
 
 /**
- * A PowerShell word: single quotes, each quote inside doubled. PowerShell
- * also reads the typographic single quotes as quotes, so those are doubled
- * too, and nothing inside is expanded.
- */
-export function powerShellWord(text: string): string {
-  return `'${text.replace(/['\u2018\u2019\u201A\u201B]/g, "$&$&")}'`;
-}
-
-/**
  * The line another Windows user on this PC runs in PowerShell (docs/helper.md,
  * "Another user here"). Windows installs Infinitary for each user in their
  * own `%LOCALAPPDATA%\Programs`, which no other user may read, so the line
@@ -165,13 +160,11 @@ const INSTALL_LINES: Readonly<Record<LinuxInstaller, string>> = {
  * this Mac instead of its download (INF-369 F2, the captain's choice: time
  * sized to the copy, so a slow network still finishes): a minute to unpack
  * it and join, plus the time a copy of the download's stated size needs at
- * `SLOW_COPY_BYTES_PER_SECOND` - the copy from here is the same app,
+ * `HOME_COPY_BYTES_PER_SECOND` - the copy from here is the same app,
  * compressed alike. Its download stops once less is left (`MAC_DOWNLOAD`'s
  * `$5` and `$6`).
  */
 const JOIN_SECONDS = 60;
-/** The slowest copy from this Mac the reserve allows for: 1 MB a second, as on a phone's hotspot. */
-const SLOW_COPY_BYTES_PER_SECOND = 1024 * 1024;
 
 /** The command for a link: the words a person pastes into Terminal. */
 export function joinCommand(input: JoinCommandInput): string {
@@ -205,6 +198,8 @@ export function joinCommand(input: JoinCommandInput): string {
     // The fixed script that finds what Linux lacks, as a value so it is quoted once.
     LINUX_NEEDS_SCRIPT,
     updateArm64,
+    // GitHub's copy of the download, for one that crawls or fails; empty when it has none.
+    (input.download && githubTwin(input.download.url)) ?? "",
     ...targets.slice(1),
   ];
   return ["/bin/sh", "-c", MAC_SCRIPT, "firstmate", ...values].map(shellWord).join(" ");
@@ -331,21 +326,24 @@ const INSTALL_CASES = Object.entries(INSTALL_LINES)
  * says its release in and `${13}` the Ubuntu package's program,
  * `${14}` the fixed script that finds what Linux lacks for the AppImage, as
  * `printf %b` reads it, `${15}` the line that updates an ARM64 Ubuntu package
- * there to it, or empty, and any later words are the link's other addresses.
+ * there to it, or empty, `${16}` GitHub's copy of the Mac download, or empty,
+ * and any later words are the link's other addresses.
  *
  * On Linux it first looks for an Infinitary installed there, which joins by
- * itself when it is this computer's version and stops with the line that
- * updates it when not; on Ubuntu 24.04 and 26.04 with none, after the yes it
- * gets the Ubuntu package from this computer and installs it with sudo, as
- * adding the computer by its address does; any other Linux names what the
- * AppImage and its work lack before it asks, and gets the AppImage. A Linux
- * computer that joined keeps its work running after its user logs out where
- * systemd lets that user say so, or names the one line that does.
+ * itself when it is this computer's version, stops with the line that
+ * updates it when not and with its own error when it could not start; on
+ * Ubuntu 24.04 and 26.04 with none, after the yes it gets the Ubuntu package
+ * from this computer and installs it with sudo, as adding the computer by
+ * its address does; any other Linux names what the AppImage and its work
+ * lack before it asks, and gets the AppImage. A Linux computer that joined
+ * keeps its work running after its user logs out where systemd lets that
+ * user say so, or names the one line that does.
  *
  * A Mac given a download asks the home first whether the code is still open
  * (`check`), then downloads and checks it there with `MAC_DOWNLOAD`, its
- * count rewritten in place, and stops after two minutes with nothing moving
- * or once what is left of the link is only what a copy from this computer
+ * count rewritten in place, moves to GitHub's copy when the first address
+ * crawls or fails, and stops when that is no better, after two minutes with
+ * nothing moving or once what is left of the link is only what a copy from this computer
  * needs (`JOIN_SECONDS`); one that could not, or whose
  * download did not match, says so and gets it from this computer. A
  * request to this computer names the system and chip (`W`, `M`), so the
@@ -357,7 +355,7 @@ const INSTALL_CASES = Object.entries(INSTALL_LINES)
  * answered.
  */
 const MAC_SCRIPT = [
-  'L="$1"; N="$2"; A="$3"; H="$4"; P="$5"; C="$6"; D="$7"; S="$8"; E="$9"; V="${10}"; Q="${11}"; R="${12}"; O="${13}"; U="$(id -un)"; M="$(uname -m)"',
+  'L="$1"; N="$2"; A="$3"; H="$4"; P="$5"; C="$6"; D="$7"; S="$8"; E="$9"; V="${10}"; Q="${11}"; R="${12}"; O="${13}"; gh="${16}"; U="$(id -un)"; M="$(uname -m)"',
   // Infinitary runs on a Mac, and on Linux with an x64 or ARM64 chip: any other computer stops here.
   `case "$(uname -s)" in Darwin) K=/usr/bin/curl; W=macos; if [ "$M" = arm64 ]; then M=arm64; else M=x64; fi;; Linux) K="$(command -v curl)"; W=linux; case "$M" in x86_64|amd64) M=x64;; aarch64|arm64) M=arm64; Q="\${15}";; *) ${say(otherSystem())}; exit 1;; esac;; *) ${say(otherSystem())}; exit 1;; esac`,
   // Whether the account's programs keep running after it logs out.
@@ -371,8 +369,13 @@ const MAC_SCRIPT = [
   // the search path - joins by itself, asking its own yes, with nothing got
   // from this computer; one of another version stops with the line that
   // updates it (captain's picks on INF-1181).
+  // Its version is on the line that starts with its name and a digit, since
+  // copies released since v0.8.20 can print a note about the keyring first.
+  // One that names no version could not start, and what it said is shown
+  // instead. The braces and `:` keep the shell's own word on a crash, such as
+  // "Trace/breakpoint trap", with what it said rather than ahead of it.
   'I=""; if [ "$W" = linux ]; then if [ -x "$O" ]; then I="$O"; else I="$(command -v infinitary 2>/dev/null)"; fi; fi',
-  `if [ -n "$I" ]; then v="$("$I" work version 2>/dev/null | head -n 1)"; v="\${v#Infinitary }"; v="\${v%% *}"; if [ "$v" != "$V" ]; then ${say(OTHER_VERSION.slice(0, 1))}; if [ -n "$Q" ] && command -v dpkg-query >/dev/null 2>&1 && dpkg-query -W infinitary >/dev/null 2>&1; then Z="$Q"; ${say(OTHER_VERSION.slice(1, -1))}; else ${say(otherVersion(NAME, VERSION, null).slice(1, -1))}; fi; ${say(OTHER_VERSION.slice(-1))}; exit 1; fi; j "$I" work join; exit "$r"; fi`,
+  `if [ -n "$I" ]; then Z="$( { "$I" work version; :; } 2>&1)"; v="$(printf "%s\\n" "$Z" | sed -n "s/^Infinitary \\([0-9][^ ]*\\).*/\\1/p" | head -n 1)"; if [ -z "$v" ]; then if [ -n "$Z" ]; then ${say(installedStartFailed(WHAT))}; else ${say(installedStartFailed(null))}; fi; exit 1; fi; if [ "$v" != "$V" ]; then ${say(OTHER_VERSION.slice(0, 1))}; if [ -n "$Q" ] && command -v dpkg-query >/dev/null 2>&1 && dpkg-query -W infinitary >/dev/null 2>&1; then Z="$Q"; ${say(OTHER_VERSION.slice(1, -1))}; else ${say(otherVersion(NAME, VERSION, null).slice(1, -1))}; fi; ${say(OTHER_VERSION.slice(-1))}; exit 1; fi; j "$I" work join; exit "$r"; fi`,
   // Ubuntu 24.04 and 26.04 with none get the Ubuntu package, which keeps the
   // sandbox on and brings git and Xvfb, and install it with sudo, as adding
   // the computer by its address does; an account that may not stops here.
@@ -396,7 +399,7 @@ const MAC_SCRIPT = [
   'k() { "$K" -sS --proto "=https" -k --pinnedpubkey "$P" --connect-timeout 10 "$@"; }',
   'k -o /dev/null "https://$A/" 2>/dev/null; r=$?',
   // The first address did not answer: try each later one the link carries, and keep the first that does.
-  'if [ "$r" != 0 ]; then bad=$r; shift 15; while [ $# -gt 0 ]; do A="$1"; H="${1%%:*}"; k -o /dev/null "https://$A/" 2>/dev/null; r=$?; if [ "$r" = 0 ]; then bad=0; break; fi; if [ "$r" = 90 ]; then bad=90; fi; shift; done; r=$bad; fi',
+  'if [ "$r" != 0 ]; then bad=$r; shift 16; while [ $# -gt 0 ]; do A="$1"; H="${1%%:*}"; k -o /dev/null "https://$A/" 2>/dev/null; r=$?; if [ "$r" = 0 ]; then bad=0; break; fi; if [ "$r" = 90 ]; then bad=90; fi; shift; done; r=$bad; fi',
   `if [ "$r" = 90 ]; then ${say([`Something answered at ${HOST}, but not the ${COMPUTER.one} that made this command.`, "Nothing was sent to it."])}; exit 1; fi`,
   `if [ "$r" != 0 ]; then ${say([`Could not reach ${NAME} at ${HOST}.`, `Both ${COMPUTER.many} need the same network, or the same private network.`])}; exit 1; fi`,
   // What the link's add form allowed, from its `can` part, which only a narrowed link has.
@@ -433,7 +436,7 @@ const MAC_SCRIPT = [
   'if [ "$s" != 204 ]; then refused "$s"; fi',
   `printf "%s" ${line(COMMAND_DOWNLOADING)}`,
   // Each count rewrites the line; the first, with nothing yet and no size, says nothing.
-  `{ /bin/sh -c ${shellWord(oneLine(MAC_DOWNLOAD))} infinitary "$T" "$S" "$D" ${DOWNLOAD_IDLE_SECONDS} "$E" ${SLOW_COPY_BYTES_PER_SECOND} 2>/dev/null; echo "$?" > "$T/e"; } | while IFS= read -r l; do case "$l" in infinitary:download=*) set -- \${l#infinitary:download=}; if [ "$1" -gt 0 ] || [ "$2" -gt 0 ]; then if [ "$2" -gt 0 ] && [ "$1" -le "$2" ]; then w="$(z "$1") of $(z "$2")"; else w="$(z "$1") so far"; fi; printf "\\r\\033[K%s %s" ${line(COMMAND_DOWNLOADING)} "$w"; fi;; esac; done`,
+  `{ /bin/sh -c ${shellWord(oneLine(MAC_DOWNLOAD))} infinitary "$T" "$S" "$D" ${DOWNLOAD_IDLE_SECONDS} "$E" ${HOME_COPY_BYTES_PER_SECOND} "$gh" 2>/dev/null; echo "$?" > "$T/e"; } | while IFS= read -r l; do case "$l" in infinitary:download=*) set -- \${l#infinitary:download=}; if [ "$1" -gt 0 ] || [ "$2" -gt 0 ]; then if [ "$2" -gt 0 ] && [ "$1" -le "$2" ]; then w="$(z "$1") of $(z "$2")"; else w="$(z "$1") so far"; fi; printf "\\r\\033[K%s %s" ${line(COMMAND_DOWNLOADING)} "$w"; fi;; esac; done`,
   'e="$(cat "$T/e" 2>/dev/null)"',
   `if [ "$e" = 0 ]; then echo ", done."; B="$(ls -d "$T"/*.app | head -n 1)"; elif [ "$e" = 7 ]; then echo; ${say([commandDownloadFallback(NAME, true)])}; else echo; ${say([commandDownloadFallback(NAME, false)])}; fi`,
   "fi",

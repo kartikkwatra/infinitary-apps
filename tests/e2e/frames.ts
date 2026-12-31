@@ -42,7 +42,8 @@ export async function frameGesturesDecided(page: Page): Promise<void> {
  * `panelCards.ts`) and are built here.
  */
 
-const DRAWN = "[data-frame-drawn]";
+/** Drawn, and on screen: a panel's newer page draws out of sight until it takes the older one's place (`FrameMount`). */
+const DRAWN = "[data-frame-drawn]:not([data-frame-waits])";
 
 type Scope = Page | Locator;
 
@@ -70,7 +71,9 @@ const RAILS_FOLDED = "[data-rails-folded]";
  * folded panel can still meet the empty first document.
  */
 export function railFrame(scope: Page, selector: string): FrameLocator {
-  return scope.frameLocator(`${selector}${DRAWN}, ${RAILS_FOLDED} ${selector}`);
+  return scope.frameLocator(
+    `${selector}${DRAWN}, ${RAILS_FOLDED} ${selector}:not([data-frame-waits])`,
+  );
 }
 
 /** The iframe element matching `selector`, drawn or not: for a journey about the frame's own states. */

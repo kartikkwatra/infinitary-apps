@@ -1,4 +1,4 @@
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import { describe, expect, it } from "vitest";
 import { startHomeAwake } from "./homeAwake";
 import type { AwakePort } from "./stayAwake";

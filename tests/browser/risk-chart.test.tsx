@@ -136,7 +136,7 @@ test("a merge card's risk chart sits at its top right, and each dot opens its ow
     await expect
       .poll(() => note(dimension)?.textContent)
       .toBe(
-        `${RISK_WORDS[dimension].label} · ${RISK_WORDS[dimension].levels[rating.level]}${rating.why}`,
+        `${RISK_WORDS[dimension].label}\u2003${RISK_WORDS[dimension].levels[rating.level]}${rating.why}`,
       );
   }
   await userEvent.keyboard("{Escape}");

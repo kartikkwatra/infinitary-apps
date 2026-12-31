@@ -22,6 +22,13 @@ export const CREW_SHELL_PROGRAM = "infinitary-crew-shell";
  * which may set another `PATH`, leave this name alone.
  */
 export const CREW_SHELL_PATH_ENV = "INFINITARY_CREW_SHELL_PATH";
+/**
+ * The folder in `resources/axi-bin` whose page openers (`xdg-open` and its
+ * kin) open no page and say why, put on a crewmate's search path while the
+ * app works in the background on Linux
+ * (docs/axi-commands/no-page-from-the-background.md).
+ */
+export const NO_PAGE_DIR = "no-page";
 /** Names the program that runs each command in the task's container (`TaskShell.enter`). */
 export const CREW_ENTER_ENV = "INFINITARY_CREW_ENTER";
 

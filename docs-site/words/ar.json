@@ -25,5 +25,10 @@
   "keyboard.scope.window": "في أي مكان في النافذة",
   "keyboard.scope.message-field": "في الرسالة الرئيسية وفي رد البطاقة",
   "keyboard.scope.main-message": "في الرسالة الرئيسية",
-  "share.imageAlt": "«استوديو الذكاء الاصطناعي الخاص بك» بجانب نائب القبطان في Infinitary، مكعب مضيء بعينين"
+  "share.imageAlt": "«استوديو الذكاء الاصطناعي الخاص بك» بجانب نائب القبطان في Infinitary، مكعب مضيء بعينين",
+  "notInStable.line": "لم يصل بعد إلى أي إصدار مستقر: {change}. راجع {link}.",
+  "notInStable.several": "لم يصل بعد إلى أي إصدار مستقر (راجع {link}):",
+  "notInStable.alpha": "{change} (في ألفا بدءًا من {version})",
+  "notInStable.unreleased": "{change} (لم يكن في أي إصدار عند نشر هذه الصفحة)",
+  "notInStable.link": "الإصدار المستقر أو ألفا"
 }

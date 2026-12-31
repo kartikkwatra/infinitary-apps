@@ -57,7 +57,7 @@ A project with nothing waiting, nothing working and nothing idle reads dimmer.
 - A panel set to other projects leaves its rail (below, "Panels and the focus").
 
 Focused, the pill names the project, wears the accent border and has a × beside it, Show all projects.
-A quiet mono tail after it says how many tasks wait on the captain in other projects ("2 waiting elsewhere"), and a press on it opens the row.
+A quiet tail after it says how many tasks wait on the captain in other projects ("2 waiting elsewhere"), and a press on it opens the row.
 It counts an archived project's waiting tasks too, and never the row for a card put aside about no task, such as the first mate's own, since the focus lets that card through (#1690).
 Put every card aside or bring them back follows the focus: it brings back the focused project's cards and those about no task, and leaves other projects' cards put aside (`docs/keyboard.md`).
 

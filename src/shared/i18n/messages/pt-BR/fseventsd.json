@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup está ativado de novo, então o Infinitary deixou o reinício automático como estava.",
   "fseventsdOffThere": "O aviso de administrador só aparece em {computer}. Escolha “Desativar o reinício automático” no Infinitary nesse Mac.",
   "fseventsdOffer": "Reiniciar deve liberar a maior parte dessa memória. O macOS pede autorização de administrador, e o Infinitary salva antes uma amostra de diagnóstico de dez segundos. Talvez seja preciso reabrir os apps que monitoram arquivos.",
-  "fseventsdPressureLine": "{heading} · Memória ocupada pelo fseventsd: {size} GB",
+  "fseventsdPressureLine": "{heading}\u2003Memória ocupada pelo fseventsd: {size} GB",
   "fseventsdReadingChanged": "A leitura mudou. O Infinitary não solicitou um reinício.",
   "fseventsdRecovered": "{size} recuperados em {computer}",
   "fseventsdReplaced": "O serviço de alterações de arquivos reiniciou em {computer}",

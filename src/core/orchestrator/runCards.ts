@@ -1,3 +1,4 @@
+import { isPlayableBody } from "@shared/cardBodyShape";
 import { cardWindowLength } from "@shared/cardSize";
 import {
   ANYTHING_ELSE_ANSWER,
@@ -9,12 +10,11 @@ import {
   type Card,
   type CardAction,
   type CardAnswer,
-  isPlayableBody,
   onStage,
 } from "@shared/cards";
-import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { FRAME_TEMPLATE_MAX_BYTES } from "@shared/plugins/frameDocument";
+import { waitRecordedTime } from "@shared/taskPresentation";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { AutomationOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
@@ -126,10 +126,16 @@ export type RunCardsHost = {
   task(id: string): TaskRecord | undefined;
   /** The run a task's work came from and when that was kept, in one read (`TaskCapture.automationRunKept`). */
   runOf(taskId: string): { run: AutomationOrigin; at: number } | undefined;
+  /** Whether a task's work came out of another task's own change (`TaskCapture.cameFromAChange`). */
+  cameFromAChange(taskId: string): boolean;
+  /** Whether the captain had replied by then on a card of the task or of one it was started again from (`CardStore.captainRepliedOn`). */
+  captainRepliedOn(taskId: string, by: number): boolean;
   /** Whether a captain's validation question is this card (`LiveValidation`): it keeps its own card. */
   validationCard(task: TaskRecord, cardId: string): boolean;
   put(card: Card, options: { revise?: boolean }): void;
   takeDown(id: string, resolution: string): void;
+  /** The host's clock, which says what day the card's title is read on. */
+  now(): number;
 };
 
 /**
@@ -204,7 +210,7 @@ function crewPick(card: Pick<Card, "actions">): CardAction | undefined {
  * (`reconcile`), so no card is ever out of sight without a card that shows it.
  */
 export class RunCards {
-  /** Rows that left each rule's card while it stood, newest last; gone with the card. */
+  /** Rows whose question ended while each rule's card stood, newest last; gone with the card. */
   private readonly finished = new Map<string, FinishedRow[]>();
   /** The cards each rule's card last listed, to tell a row that left from one never shown. */
   private readonly listed = new Map<string, Map<string, ListedRow>>();
@@ -218,6 +224,8 @@ export class RunCards {
   private reconciling = false;
   /** Each listed card's run card, as the last reconcile published it. */
   private shownIn = new Map<string, string>();
+  /** The day the last reconcile wrote each title for. */
+  private drawnOn = "";
   /** When a run fired (`schedule_runs.fired_at`), bound once the Scheduler's store exists. */
   private firedAt: ((runId: number) => number | undefined) | undefined;
 
@@ -245,7 +253,19 @@ export class RunCards {
     return [...this.shownIn].flatMap(([cardId, id]) => (id === runCardId ? [cardId] : []));
   }
 
-  /** Every rule's rows, oldest first. */
+  /** Whether a day has begun since the run cards were drawn, so a title may owe its run's date. */
+  dayTurned(): boolean {
+    return this.shownIn.size > 0 && this.drawnOn !== dayOf(this.host.now());
+  }
+
+  /**
+   * Every rule's rows, oldest first. A run's name travels to all the work
+   * filed after it, so two facts of the record tell a question that is no
+   * longer about what the run found, and it keeps its own card: the captain
+   * replied on one of its task's cards before it was asked, or its task came
+   * out of another task's own change. A reply typed on the run card itself is
+   * on no task's card, so the round it is about stays together.
+   */
   rows(): Map<string, RunRow[]> {
     const byRule = new Map<string, RunRow[]>();
     for (const open of this.host.cards()) {
@@ -256,10 +276,12 @@ export class RunCards {
       if (!card || !takesRow(card, task)) continue;
       const kept = this.host.runOf(task.id);
       if (!kept || this.host.validationCard(task, card.id)) continue;
+      if (this.host.captainRepliedOn(task.id, card.createdAt)) continue;
+      if (this.host.cameFromAChange(task.id)) continue;
       const fired = kept.run.run !== undefined ? this.firedAt?.(kept.run.run) : undefined;
       const row = { card, task, run: kept.run, at: fired ?? kept.at };
       // A card whose row alone would pass what a card may hold or send keeps its own card.
-      if (!runCard(kept.run.ruleId, [row], [])) continue;
+      if (!runCard(kept.run.ruleId, [row], [], this.host.now())) continue;
       const rows = byRule.get(kept.run.ruleId) ?? [];
       rows.push(row);
       byRule.set(kept.run.ruleId, rows);
@@ -331,7 +353,8 @@ export class RunCards {
   /**
    * Bring each rule's card in step with its rows: raised with its first
    * row, revised in place as rows come and go, and taken down once none is
-   * left. A row that left since the card last drew is counted as finished.
+   * left. A row that left since the card last drew is counted as finished,
+   * unless its question is still open on its own card.
    * Answers the ids of the cards an open run card lists, which the stack
    * draws only there: none is hidden without a card that shows it.
    */
@@ -351,15 +374,17 @@ export class RunCards {
   private bringInStep(): Set<string> {
     const held = new Set<string>();
     const shownIn = new Map<string, string>();
+    const now = this.host.now();
     const rows = this.rows();
     const shownRules = new Set<string>();
     for (const [ruleId, ruleRows] of rows) {
       const id = runCardIdOf(ruleId);
       const before = this.listed.get(ruleId) ?? new Map<string, ListedRow>();
-      const now = new Set(ruleRows.map((row) => row.card.id));
+      const asking = new Set(ruleRows.map((row) => row.card.id));
       const finished = this.finished.get(ruleId) ?? [];
       for (const [cardId, row] of before) {
-        if (now.has(cardId)) continue;
+        // A row still open left for a card of its own, so it has not finished.
+        if (asking.has(cardId) || this.host.get(cardId)) continue;
         finished.push({ ...row, how: this.answered.get(cardId) ?? m.cardRunRowLeft() });
         this.answered.delete(cardId);
       }
@@ -367,10 +392,10 @@ export class RunCards {
       // A first row that fits no composition, its folds' counts beside it,
       // keeps its own card, and the rows after it are tried without it.
       let listing = ruleRows;
-      let made = runCard(ruleId, listing, finished);
+      let made = runCard(ruleId, listing, finished, now);
       while (!made && listing.length > 1) {
         listing = listing.slice(1);
-        made = runCard(ruleId, listing, finished);
+        made = runCard(ruleId, listing, finished, now);
       }
       if (!made) continue;
       shownRules.add(ruleId);
@@ -401,6 +426,7 @@ export class RunCards {
     }
     this.last = held;
     this.shownIn = shownIn;
+    this.drawnOn = dayOf(now);
     return held;
   }
 
@@ -430,9 +456,14 @@ function same(open: Card | undefined, card: Card): boolean {
   );
 }
 
+/** The local day a time falls on. */
+function dayOf(at: number): string {
+  return new Date(at).toDateString();
+}
+
 /**
  * A rule's card and the rows it draws: its name and the time of its
- * earliest run still asking, one row per card it lists - the task that
+ * earliest run still asking, with the date once that day is over, one row per card it lists - the task that
  * asks, its card's title and body under the row's aliases, and its buttons
  * as one choice with the crew's pick chosen - the rows past what one card
  * may hold or send (`RUN_CARD_ROWS`, `fits`) named in a fold to answer
@@ -443,13 +474,14 @@ export function runCard(
   ruleId: string,
   rows: readonly RunRow[],
   finished: readonly FinishedRow[],
+  now = Date.now(),
 ): { card: Card; drawn: DrawnRow[] } | undefined {
   if (rows.length === 0) throw new Error("A run card lists at least one row.");
   // The most open rows that fit, then the fewest folded names: the folds'
   // counts and every row stay, only the names listed under them shorten.
   for (let count = Math.min(RUN_CARD_ROWS, rows.length); count >= 1; count--)
     for (const detail of FOLD_DETAIL) {
-      const made = composed(ruleId, rows, count, finished, detail);
+      const made = composed(ruleId, rows, count, finished, detail, now);
       if (fits(made.card, made.drawn, rows.slice(0, count))) return made;
     }
   return undefined;
@@ -464,6 +496,7 @@ function composed(
   count: number,
   finished: readonly FinishedRow[],
   detail: number,
+  now: number,
 ): { card: Card; drawn: DrawnRow[] } {
   const first = rows[0] as RunRow;
   const text = escapeCardText;
@@ -512,7 +545,7 @@ function composed(
     id: runCardIdOf(ruleId),
     author: "host" as const,
     priority: Math.max(...rows.map((row) => row.card.priority)),
-    title: m.cardRunTitle({ rule, time: formatTime(at, { hour: "numeric", minute: "2-digit" }) }),
+    title: m.cardRunTitle({ rule, time: waitRecordedTime(at, now) }),
     meta: m.cardRunMeta(),
     answeredBy: "firstmate" as const,
     body: [

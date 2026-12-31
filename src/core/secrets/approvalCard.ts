@@ -1,3 +1,14 @@
+import {
+  ALLOW_LINE,
+  ALLOW_LIST_SPACE,
+  type AllowWhy,
+  type AskingTask,
+  allowWhySaid,
+} from "@shared/allowMenu";
+import { FACT_GAP } from "@shared/factGap";
+import * as m from "@shared/i18n/messages.generated";
+import { wordSaid } from "@shared/i18n/said";
+import { SECRET_INSIDE_WORDS } from "@shared/secretInsideWords";
 import { secretName } from "@shared/secretNames";
 import {
   SECRET_APPROVAL_CARD_WORDS,
@@ -6,12 +17,14 @@ import {
   SECRET_ROWS_WORDS,
   SECRETS_WORDS,
   type SecretsView,
+  secretProgramName,
   secretRowField,
 } from "@shared/secrets";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { BrokerFacts } from "./brokers";
+import { COMMAND_STYLE, commandDrawn, shellWords } from "./commandText";
 import type { ProtectedSecrets } from "./protected";
-import type { RecipientFacts } from "./recipient";
+import type { RecipientFacts, RunsInside } from "./recipient";
 
 type Use = SecretsView["uses"][number];
 
@@ -33,10 +46,22 @@ type ProgramRun = {
   cwd: string;
   /** The computer that runs work it runs on, by the name the person knows it by; absent here. */
   computer?: string;
+  /** The task's own environment it runs in; absent for a run on the computer itself. */
+  inside?: RunsInside;
 };
 
-/** Who asks and what runs, beside the use: the task's own title when a task asked. */
-export type SecretAsk = { task: string | null; run: SecretRun };
+/** Who asks and what runs, beside the use: the task's own title when a task asked, how its card names it and why the use waits. */
+export type SecretAsk = {
+  task: string | null;
+  run: SecretRun;
+  asker?: AskingTask;
+  why?: AllowWhy;
+};
+
+/** The task's title with its key, which the card's window links once it finds the task. */
+function askerWords(asker: AskingTask): string {
+  return asker.key ? `${asker.title} (${asker.key})` : asker.title;
+}
 
 /** The use's own secrets as prepared, then every other saved one, so the card names each as Settings does (`secretNames.secretName`). */
 /**
@@ -61,6 +86,13 @@ export async function secretAllowsWhere(
 /** The label of each enrolled phone, Mac or Windows PC, which the card names when only they can allow. */
 export function secretApprovers(owner: Pick<ProtectedSecrets, "approvers">): string[] {
   return owner.approvers().map((device) => device.label);
+}
+
+/** What a card says after an allow that could not read this computer's store; `home` is that computer's name. */
+export function secretStoreClosed(owner: Pick<ProtectedSecrets, "silent">, home: string): string {
+  return owner.silent()
+    ? m.secretsApprovalUnanswered({ computer: home })
+    : SECRET_APPROVAL_CARD_WORDS.locked;
 }
 
 /**
@@ -89,16 +121,7 @@ export function runWords(run: ProgramRun | Exclude<SecretRun, ProgramRun>): stri
   const [, ...args] = run.argv;
   const folder = `${run.cwd.replace(/\/+$/, "")}/`;
   const shown = args.map((arg) => (arg.startsWith(folder) ? arg.slice(folder.length) : arg));
-  return [run.program, ...shown].map(shellWord).join(" ");
-}
-
-/**
- * One argument as a shell would read it back: bare when it needs no quotes,
- * otherwise in single quotes, which keep every character as it is, with an
- * inner single quote written '\''.
- */
-function shellWord(arg: string): string {
-  return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
+  return shellWords([run.program, ...shown]);
 }
 
 /** A path a Windows computer bound: a drive letter then a separator, or a share's `\\server\`. */
@@ -132,7 +155,7 @@ export function checkedFacts(
         ? words.inPlaceWindows
         : words.inPlace;
   const bound = (file: { path: string; sha256: string; copied: boolean }) =>
-    `${file.path} · ${placement(file)} · ${print(file.sha256)}`;
+    `${file.path}${FACT_GAP}${placement(file)}${FACT_GAP}${print(file.sha256)}`;
   return [
     ...(computer ? [{ name: words.computer, value: words.computerValue(computer) }] : []),
     { name: words.program, value: bound(facts.executable) },
@@ -140,15 +163,15 @@ export function checkedFacts(
       ? [
           {
             name: words.interpreter,
-            value: `${bound(facts.interpreter)}${facts.interpreter.arg ? ` · ${facts.interpreter.arg}` : ""}`,
+            value: `${bound(facts.interpreter)}${facts.interpreter.arg ? `${FACT_GAP}${facts.interpreter.arg}` : ""}`,
           },
         ]
       : []),
     ...facts.inputs.map((input) => ({
       name: words.file,
-      value: `${input.path} · ${words.input} · ${print(input.sha256)}`,
+      value: `${input.path}${FACT_GAP}${words.input}${FACT_GAP}${print(input.sha256)}`,
     })),
-    { name: words.arguments, value: facts.argv.map(shellWord).join(" ") },
+    { name: words.arguments, value: shellWords(facts.argv) },
     { name: words.folder, value: facts.cwd },
     { name: words.secrets, value: goesIn(facts.env, secrets) },
     { name: words.output, value: words.outputValue },
@@ -185,22 +208,22 @@ export function brokerCheckedFacts(
   if (program) {
     const print = (sha256: string) => `${words.fingerprint} ${sha256.slice(0, FINGERPRINT_SHOWN)}`;
     const bound = (file: { path: string; sha256: string }) =>
-      `${file.path} · ${words.startsInPlace} · ${print(file.sha256)}`;
+      `${file.path}${FACT_GAP}${words.startsInPlace}${FACT_GAP}${print(file.sha256)}`;
     return [
       { name: words.program, value: bound(program.executable) },
       ...(program.interpreter
         ? [
             {
               name: words.interpreter,
-              value: `${bound(program.interpreter)}${program.interpreter.arg ? ` · ${program.interpreter.arg}` : ""}`,
+              value: `${bound(program.interpreter)}${program.interpreter.arg ? `${FACT_GAP}${program.interpreter.arg}` : ""}`,
             },
           ]
         : []),
       ...program.inputs.map((input) => ({
         name: words.file,
-        value: `${input.path} · ${words.readInPlace}`,
+        value: `${input.path}${FACT_GAP}${words.readInPlace}`,
       })),
-      { name: words.arguments, value: program.argv.map(shellWord).join(" ") },
+      { name: words.arguments, value: shellWords(program.argv) },
       { name: words.folder, value: program.cwd },
       { name: words.secrets, value: goesIn(facts.secrets, secrets) },
       { name: words.output, value: words.keepsRunningOutput },
@@ -225,12 +248,6 @@ export function brokerCheckedFacts(
  * that too, every lasting one where it allows one use, every one where it
  * allows none. Each outranks the card's own `dl.inf-asks-buttons` rules
  * (0,2,1 and 0,2,2), whatever order the window adds it in.
- *
- * With every line left out, the list no longer holds the space above the
- * fine print, so under one use's Everything that was checked the fine print
- * takes the list's top margin, as the card's own line where nothing can be
- * allowed (`secret-request-none`) does. A card listing several uses has a
- * paragraph above its fine print, which spaces it already.
  */
 export function secretAllowLinesHidden(offers: "task" | "once" | "none"): string {
   const hidden =
@@ -239,12 +256,12 @@ export function secretAllowLinesHidden(offers: "task" | "once" | "none"): string
       : offers === "once"
         ? '.secret-request dl.inf-asks-buttons > [data-secret-allow="lasting"]'
         : ".secret-request dl.inf-asks-buttons[aria-label]";
-  const spaced =
-    offers === "none"
-      ? " .secret-request details + dl.inf-asks-buttons[aria-label] + p { margin-top:var(--space-4); }"
-      : "";
-  return `${hidden} { display:none; }${spaced}`;
+  return `${hidden} { display:none; }${offers === "none" ? ` ${ALLOW_LIST_SPACE}` : ""}`;
 }
+
+/** The spending cap sentence, which the menu's own line above the footer says instead where a window draws it. */
+const capLine = () =>
+  `<span ${ALLOW_LINE}>${escapeCardText(SECRET_APPROVAL_CARD_WORDS.alwaysCap)} </span>`;
 
 /** One secret a card binds, as its checked rows name it: its name, reference and version. */
 export function secretCheckedLine(
@@ -252,7 +269,22 @@ export function secretCheckedLine(
   secret: { ref: string; version: number },
 ): string {
   const text = escapeCardText;
-  return `${text(secretName(identities, secret.ref))} · <code>${text(secret.ref)}</code> · version ${secret.version}`;
+  return `${text(secretName(identities, secret.ref))}${FACT_GAP}<code>${text(secret.ref)}</code>${FACT_GAP}version ${secret.version}`;
+}
+
+/** One checked fact's value: the arguments as every command is drawn, any other as words. */
+function factDrawn(fact: { name: string; value: string }, request: string): string {
+  return fact.name === SECRET_CHECKED_WORDS.arguments
+    ? commandDrawn(fact.value, `arguments/${request}`)
+    : escapeCardText(fact.value);
+}
+
+/**
+ * What a card says of the press being answered or the one before it, as its
+ * body's first line.
+ */
+export function secretCardNotice(notice: string | undefined): string {
+  return notice ? `<p role="status">${escapeCardText(notice)}</p>` : "";
 }
 
 /** A one-use card's look, which a give's card shares (`giveCard.ts`). */
@@ -271,7 +303,6 @@ export const SECRET_REQUEST_STYLE = `<style>
     .secret-request ul { list-style:none; margin:0; padding:0; display:grid; row-gap:4px; }
     .secret-request li { margin:0; }
     .secret-request-as { margin-inline-start:6px; color:var(--fg-3); }
-    .secret-request-cmd { display:block; padding:7px 10px; background:var(--bg-0); border:1px solid var(--line-1); border-radius:var(--radius-s); line-height:1.5; }
     .secret-request details { margin:var(--space-3) 0 0; padding:0; border:0; border-radius:0; }
     .secret-request summary { font-size:var(--text-sm); font-weight:400; color:var(--fg-2); }
     .secret-request details[open] > summary { margin-bottom:10px; }
@@ -284,7 +315,7 @@ export const SECRET_REQUEST_STYLE = `<style>
     .secret-request details + p.inf-muted { margin:var(--space-4) 0 0; }
     .secret-request-none { margin:var(--space-4) 0 var(--space-2); }
     .secret-request dl.inf-asks-buttons dt { font-size:var(--text-sm); font-weight:500; color:var(--fg-1); }
-    .secret-request dl.inf-asks-buttons dd { font-size:var(--text-sm); color:var(--fg-2); }
+    .secret-request dl.inf-asks-buttons dd { font-size:var(--text-sm); color:var(--fg-2); }${COMMAND_STYLE}
     @media (max-width:480px) {
       .secret-request dl > div { grid-template-columns:minmax(0,1fr); row-gap:2px; }
       .secret-request-as { display:block; margin-inline-start:0; }
@@ -341,16 +372,19 @@ export function secretApprovalBody(
     .join("")}</ul>`;
   const what =
     run.kind === "program"
-      ? row(words.runs, `<code class="secret-request-cmd">${text(runWords(run))}</code>`) +
-        (run.computer ? row(words.on, `<b>${text(run.computer)}</b>`) : "")
-      : row(words.sends, `<code class="secret-request-cmd">${text(run.destination)}</code>`) +
+      ? row(words.runs, commandDrawn(runWords(run), `command/${use.request}`)) +
+        (run.computer ? row(words.on, `<b>${text(run.computer)}</b>`) : "") +
+        (run.inside
+          ? row(SECRET_INSIDE_WORDS.label, text(SECRET_INSIDE_WORDS.of(run.inside, many)))
+          : "")
+      : row(words.sends, commandDrawn(run.destination, `destination/${use.request}`)) +
         row(words.request, text(run.operation));
   const checked = [
     ...use.secrets.map((secret) =>
       row(SECRET_CHECKED_WORDS.secret, secretCheckedLine(identities, secret)),
     ),
     // Each check reads as words; a path inside one wraps anywhere.
-    ...use.facts.map((fact) => row(fact.name, text(fact.value))),
+    ...use.facts.map((fact) => row(fact.name, factDrawn(fact, use.request))),
   ].join("");
   const lasting = offersLasting(confirms);
   const offersAlways = lasting && !use.shortReadEligible && always;
@@ -374,8 +408,10 @@ export function secretApprovalBody(
   // i18n-exempt: only markup; its words come from the catalog
   return `${SECRET_REQUEST_STYLE}
   <div class="secret-request">
-    ${notice ? `<p role="status">${text(notice)}</p>` : ""}
+    ${secretCardNotice(notice)}
     <dl aria-label="${text(words.listRequest)}">
+      ${ask.asker ? row(m.allowLabelTask(), text(askerWords(ask.asker))) : ""}
+      ${ask.why ? row(m.allowLabelWhy(), text(wordSaid(allowWhySaid(ask.why)) ?? "")) : ""}
       ${row(many ? words.secrets : words.secret, secrets)}
       ${what}
       ${row(words.reason(ask.task), `“${text(use.reason)}”${ask.task ? "" : `<small>${text(words.askedApp)}</small>`}`, true)}
@@ -388,7 +424,7 @@ export function secretApprovalBody(
       confirms === "nowhere"
         ? `<p class="secret-request-none">${text(words.cannotConfirm(noPassword))}</p>`
         : `<dl class="inf-asks-buttons" aria-label="${text(words.listAllows)}">${choices}</dl>
-    <p class="inf-muted">${text(`${words.keep(many)} ${offersAlways ? `${words.alwaysCap} ` : ""}${confirms === "here" ? words.confirm : words.confirmElsewhere(approvers)}`)}</p>`
+    <p class="inf-muted">${text(words.keep(many))} ${offersAlways ? capLine() : ""}${text(confirms === "here" ? words.confirm : words.confirmElsewhere(approvers))}</p>`
     }
   </div>`;
 }
@@ -398,11 +434,14 @@ export function secretAskOf(
   owner: Pick<ProtectedSecrets, "describe" | "describeBrokered">,
   request: string,
   task: string | null,
+  asker?: AskingTask,
 ): SecretAsk & { operation: string; operations?: readonly string[] } {
   const script = owner.describe(request);
   if (script)
     return {
       task,
+      ...(asker ? { asker } : {}),
+      ...(script.asks ? { why: script.asks.why } : {}),
       operation: script.operation,
       operations: script.operations,
       run: {
@@ -412,11 +451,13 @@ export function secretAskOf(
         cwd: script.facts.cwd,
         env: script.facts.env,
         ...(script.computer ? { computer: script.computer.label } : {}),
+        ...(script.facts.environment ? { inside: script.facts.environment } : {}),
       },
     };
   const broker = owner.describeBrokered(request);
   return {
     task,
+    ...(asker ? { asker } : {}),
     operation: broker?.operation ?? "",
     run: {
       kind: "service",
@@ -473,20 +514,27 @@ export function secretRowsBody(
           `<div><dt>${text(SECRET_CHECKED_WORDS.secret)}</dt><dd>${secretCheckedLine(identities, secret)}</dd></div>`,
       ),
       ...use.facts.map(
-        (fact) => `<div><dt>${text(fact.name)}</dt><dd>${text(fact.value)}</dd></div>`,
+        (fact) => `<div><dt>${text(fact.name)}</dt><dd>${factDrawn(fact, use.request)}</dd></div>`,
       ),
     ].join("");
     return [
       `<li class="inf-ask" data-secret-row="${text(use.request)}">`,
       '<div class="inf-ask-head">',
       `<span class="inf-ask-n">${index + 1}</span>`,
-      `<code class="inf-ask-name inf-ask-call">${text(runWords(run))}</code>`,
+      `<span class="inf-ask-name inf-ask-call">${text(run.kind === "program" ? secretProgramName(run.program) : run.label)}</span>`,
       joined ? `<span class="inf-ask-joined">${text(words.joined)}</span>` : "",
       `<label class="inf-ask-out"><input type="checkbox" name="${text(secretRowField(use.request))}" value="${SECRET_ROW_VALUE}" checked> ${text(words.allow)}</label>`,
       "</div>",
       `<ul class="secret-row-secrets" aria-label="${text(card.listSecrets)}">${secrets}</ul>`,
       `<p class="inf-ask-why">“${text(use.reason)}”</p>`,
-      `<p class="secret-row-task">${text(ask.task ? words.askedBy(ask.task) : card.askedApp)}${run.kind === "program" && run.computer ? ` · ${text(words.on(run.computer))}` : ""}</p>`,
+      `<p class="secret-row-task">${text(ask.asker ? words.askedBy(askerWords(ask.asker)) : ask.task ? words.askedBy(ask.task) : card.askedApp)}${run.kind === "program" && run.computer ? `${FACT_GAP}${text(words.on(run.computer))}` : ""}</p>`,
+      ask.why
+        ? `<p class="secret-row-task">${text(m.allowLabelWhy())}: ${text(wordSaid(allowWhySaid(ask.why)) ?? "")}</p>`
+        : "",
+      run.kind === "program" && run.inside
+        ? `<p class="secret-row-task"><b>${text(SECRET_INSIDE_WORDS.label)}</b> ${text(SECRET_INSIDE_WORDS.of(run.inside, use.secrets.length > 1))}</p>`
+        : "",
+      `<div class="secret-row-command">${commandDrawn(runWords(run), `command/${use.request}`)}</div>`,
       `<details class="secret-row-checked"><summary>${text(card.checked)}</summary><dl class="secret-request-deep" aria-label="${text(card.listChecked)}">${checked}</dl></details>`,
       "</li>",
     ].join("");
@@ -508,6 +556,7 @@ export function secretRowsBody(
     .secret-request b { font-weight:500; color:var(--fg-1); }
     .secret-request code { font-family:var(--font-mono); font-size:var(--text-sm); color:var(--fg-1); }
     .secret-request .inf-ask-call { white-space:normal; overflow-wrap:anywhere; }
+    .secret-row-command { margin:var(--space-2) 0 0; }${COMMAND_STYLE}
     .secret-row-secrets { list-style:none; margin:var(--space-1) 0 0; padding:0; display:grid; row-gap:2px; font-size:var(--text-sm); }
     .secret-request-as { margin-inline-start:6px; color:var(--fg-3); }
     .secret-row-task { margin:var(--space-1) 0 0; font-size:var(--text-sm); color:var(--fg-3); }
@@ -525,7 +574,7 @@ export function secretRowsBody(
     }
   </style>
   <div class="secret-request secret-rows">
-    ${notice ? `<p role="status">${text(notice)}</p>` : ""}
+    ${secretCardNotice(notice)}
     <p>${text(words.lead)}</p>
     <ol class="inf-asks" aria-label="${text(card.listRequest)}">${drawn.join("")}<li class="inf-asks-tally" data-of="${text(words.of)}" data-ticked="${text(words.ticked)}"></li></ol>
     <p class="inf-muted">${text(card.never)}</p>
@@ -533,7 +582,7 @@ export function secretRowsBody(
       confirms === "nowhere"
         ? `<p class="secret-request-none">${text(card.cannotConfirm(noPassword))}</p>`
         : `<dl class="inf-asks-buttons" aria-label="${text(card.listAllows)}">${legend}</dl>
-    <p class="inf-muted">${text(`${card.keep(many)} ${lasting && buttons.always ? `${card.alwaysCap} ` : ""}${confirms === "here" ? words.confirm : words.confirmElsewhere(approvers)}`)}</p>`
+    <p class="inf-muted">${text(card.keep(many))} ${lasting && buttons.always ? capLine() : ""}${text(confirms === "here" ? words.confirm : words.confirmElsewhere(approvers))}</p>`
     }
   </div>`;
 }

@@ -241,8 +241,6 @@
 }
 .fm-crew-who {
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
   margin-inline-end: var(--space-2);
 }
@@ -270,10 +268,7 @@
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-crew-block .ti {
@@ -331,8 +326,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-crew-status .state {

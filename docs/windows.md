@@ -41,6 +41,11 @@ It looks in Git for Windows' Program Files folders, then in its install for one 
 The app uses the first one it finds: its children find that `git` on their search path (`src/core/hostEnv.ts`), and Pi runs commands in its Git Bash (`src/core/pi/windowsBash.ts`).
 Nothing changes the PC's own search path or Git settings.
 
+The app's own git turns hook files off (`src/core/workspace/gitHooksOff.ts`): it points `core.hooksPath` at the null device, `/dev/null` on a Mac or Linux and `NUL` on Windows.
+Git LFS writes its hook scripts wherever that setting points, and on Windows it takes `/dev/null` for a `dev\null` folder in the project.
+An empty folder of the app's own would not do: Git LFS would fill it, and git would run what it holds.
+`src/core/workspace/gitLfsHooksOff.integration.test.ts` clones a Git LFS project this way, on Windows too (`.github/windows-tests/lfs-hooks-off.yml`).
+
 With no suitable Git, the app asks once in a system dialog whether to install Git for Windows (`src/main/windowsGitSetup.ts`), with Install Git for Windows and Quit.
 On the person's yes it downloads the pinned release, `GIT_FOR_WINDOWS` in `src/core/windowsGit.ts`, from Git for Windows' own GitHub releases.
 Before running it, the app checks the download's SHA-256 against the pinned one and reads its Authenticode signature through Windows PowerShell: the signature must be valid and name Git for Windows' publisher.
@@ -170,9 +175,23 @@ and that place then needs Visual Studio's C++ build tools for the runtime files 
 `hosted` always takes the hosted machine.
 It installs, builds and packages the installer and the zip of the same app folder, unpacks the zip with Windows' own `tar.exe` and asks its `Infinitary.exe` for `work version`, keeps both on the run with their `SHA256SUMS` as the `windows-installer` artifact (a request keeps them as `windows-installer-<key>`, "Named journeys" below), and hands both lines of `SHA256SUMS` to a calling workflow as the `sums` output; only a release's upload job publishes them.
 Beside the build, on the same Windows, `tests` runs the Windows-only tests, so the fresh Windows 11 check starts once the installer is built; a failed test still fails the workflow, and so its caller's Windows check, and a batch's or a cut's stop cancels it with the build.
+An alpha cut's call passes `confirm_tests`,
+so a file that fails there runs three more rounds in the same job,
+which goes on with its list when they all pass ([alpha](alpha.md),
+"Failed alpha checks").
 A call that names `tests`, as a pushed branch's check does for the Windows-only tests its change reaches (`docs/testing.md`, "What a pull request runs"), builds nothing, so the fresh Windows 11 check skips too, and `tests` runs only the named files, each alone, every one though another failed.
 It runs `src/core/policy/readPolicy.registry.integration.test.ts`, which reads a policy from the machine's real registry (`docs/managed-policy.md`), `src/core/hooks/hookRunner.integration.test.ts`, which runs hooks whose program is missing under the real `cmd.exe` ([hooks](hooks.md), "Where it runs"), and `src/core/integrations/providers/mcp/windowsRuns.integration.test.ts`, which starts MCP servers from Runs lines written as a person on Windows writes them ([integrations](integrations.md), "MCP servers"); Each test the job runs is one file in `.github/windows-tests/` with its name, its test file and why it runs there, so a new test adds a file; `scripts/windows-paths.ts` counts those entries and the test files they name as the check's own, so a change to one runs the Windows check.
-It also runs `src/core/terminalStep/wrapper.integration.test.ts`, a terminal step's PowerShell wrapper under the real Windows PowerShell ([required actions](required-actions.md), "A step that runs in your terminal"), and `src/core/helper/updateTrial.windows.integration.test.ts`, which runs a Windows PC's own copy under the real Windows: the update's PowerShell watcher in every order of the trial's actors, a copy unpacked by `tar.exe` into an owner-only folder, and a script started outside the program that asked (`docs/helper.md`, "A Windows PC's own copy").
+It also runs `src/core/terminalStep/wrapper.integration.test.ts`,
+a terminal step's PowerShell wrapper under the real Windows PowerShell ([required actions](required-actions.md),
+"A step that runs in your terminal"),
+`src/core/terminalStep/opener.integration.test.ts`,
+which opens a terminal step through the Windows PowerShell fallback from a folder whose path holds `&` and reads the wrapper's pid file,
+and `src/core/helper/updateTrial.windows.integration.test.ts`,
+which runs a Windows PC's own copy under the real Windows:
+the update's PowerShell watcher in every order of the trial's actors,
+a copy unpacked by `tar.exe` into an owner-only folder,
+and a script started outside the program that asked (`docs/helper.md`,
+"A Windows PC's own copy").
 And it runs `src/main/windowsPowerShell.integration.test.ts`, which reads a data folder's access list and an installer's signature through the app's own Windows PowerShell calls with the module path PowerShell 7 hands its children ("Windows PowerShell" above).
 It also runs `src/core/placed/windowsJobRestart.integration.test.ts`, which reopens a heavy run's job by its name after the program that made it exited ([heavy runs](heavy-runs.md), "On Windows"), and `src/core/jobs/jobStop.integration.test.ts`, which stops a task's background job whose heavy run runs in Git Bash by its id, by its task's end and by the app's quit, and reads Windows' own process list for anything left ([heavy runs](heavy-runs.md), "Cancelling a run").
 And `src/main/awakeHold.windows.integration.test.ts` runs the stay-awake hold in a real Electron and reads it from `powercfg /requests` while work runs, after it ends and after the app quits (`docs/helper.md`, "Staying awake while it works"); Windows shows that list only to an administrator, as the hosted machine's account is, so the case fails on a standard account such as `vars.WINDOWS_RUNNER` may name.
@@ -182,10 +201,18 @@ It takes the built-in task browser's pictures in a real Electron, one after anot
 It runs `src/main/host/panelCapture.windows.integration.test.ts` too ([personal panels](personal-panels.md), "Build, live").
 It photographs a docked personal panel in both themes in a real Electron, beside the app's window shown and minimized.
 It runs `src/main/crashFile.windows.integration.test.ts` too, where a run in a real Electron lets go of its crash files and Windows deletes the folder they are in (`docs/crash-file.md`).
+It runs `src/core/removeWhole.windows.integration.test.ts` too,
+which finishes a reset,
+changes a kept personal set and deletes folders holding junctions inside the Electron the app ships (`docs/reset.md`,
+"Your projects").
 It runs `src/core/helper/windowsHeldTask.windows.integration.test.ts` too, the PowerShell that starts a PC's work while Windows holds the start back (`docs/helper/a-start-windows-holds-back.md`).
 It runs `src/core/placed/loadCancel.windows.integration.test.ts` too, which cancels a heavy run of a native program and one of a Git Bash script by its id through the real launcher under Git Bash and expects each to exit 143 with the ended line ([heavy runs](heavy-runs.md), "Cancelling a run").
 Every job first unpacks Git for Windows' portable build, pinned by its SHA-256, and put it first on their own steps' search path, so the job's bash, git and curl are that release's: the places' own Git 2.45.2 has a curl that refuses a plain download (exit 43), and the fresh machine has no Git.
-Each job's checkout then waits while GitHub refuses the job's token and checks out once more, as every checkout a release reaches does (`docs/testing.md`, "GitHub refusing a job's token"); the wait runs in that Git Bash, in the PowerShell job too.
+A checkout GitHub refuses or leaves hanging then waits and checks out once more,
+as every checkout does (`docs/testing.md`,
+"A checkout GitHub refuses or leaves hanging");
+the wait runs in that Git Bash,
+in the PowerShell job too.
 The project's composite actions are bash, which that Git Bash runs; the pnpm action writes a `.cmd` shim beside each sh one on Windows, so PowerShell steps find `pnpm` too.
 Each job takes those actions, and the Electron zip reader the build runs, from a sparse checkout of the workflow's own commit in `.release-tooling`, and runs them against the source: a stable's source is its alpha's commit, which may predate an action the workflow uses (`tests/release-workflows-windows-actions.test.ts`).
 
@@ -260,6 +287,7 @@ That journey checks, in order:
    A port nobody answers is refused as SSH off; the check line names the server's own key, read by `ssh.exe`; after the yes, `ssh.exe` signs in with the person's own key, the home's door answers a one-use link, and the window joins, sets up the same task, and leaves the same way when the home removes it.
    The PC's first mate offers no add by address, since Windows' own ssh keeps no control connection.
    A run asked with `home_link`, a one-use link from a throwaway home on another computer, also has the window join that home over the network, run its work until that home removes the PC, and end it.
+   These steps are in `tests/windows/homeJoins.ts`.
 7. The removal entry's own command removes the app silently, as Settings does: the program, its removal entry and its Start menu entry are gone, and `%APPDATA%\infinitary` still holds the saved data.
 
 The card overlay's own job installs the checked installer, silently and without opening it, and runs `tests/windows/card-overlay-windows.spec.ts`, the card overlay's journey (`docs/card-overlay.md`, "On Windows").
@@ -362,7 +390,25 @@ It checks, in order:
 8. The feed offers it as published: Try again saves the running turn, the command ends, the installer replaces the copy (the journey keeps every process of the hand-over it sees meanwhile), and the new copy's window opens through the Start menu entry, the hand-over ends once it sees that window, and the window starts the command again, which carries the turn on once more.
 9. Opened again, the new copy names the newer version on the same channel, with the same task, now finished by the resumed turn, setting and sign-in, the same Task Scheduler entry, the channel saved as the alpha job chose it, with no version, or in the stable job as the hand-over wrote it, with the newer version, one removal entry for this person, and no installer left in the data folder.
 
-A second test runs the hand-over itself (`windowsHandOverScript`) for the ways back the journey cannot reach, with a program it compiles standing in for the installer (recording its arguments and exiting as told) and a data folder of its own, with a space and an apostrophe in its name, opened with `--user-data-dir`, beside a window of the installed copy it opens on another folder, which every step finds still running: a disposable process still running after a wait shortened to seconds gets nothing installed, its channel marker put back and the copy opened on that folder once the process ends; a finished update runs the installer without `--force-run`, ends that folder's window and opens the copy there again; and an installer that stops beside a copy that starts but never shows a window, or a copy without its app, and a finished installer for the person's own folder that opens no window, each get the message naming the download page, which opens once the message is answered.
+A second test runs the hand-over itself (`windowsHandOverScript`) for the ways back the journey cannot reach,
+with a program it compiles standing in for the installer (recording its arguments and exiting as told) and a data folder of its own,
+with a space and an apostrophe in its name,
+opened with `--user-data-dir`,
+beside a window of the installed copy it opens on another folder,
+which every step finds still running:
+an update let go while the hand-over waits,
+or once it gave up,
+installs and opens nothing when a disposable process it waits for ends,
+and leaves the channel marker as it is;
+a disposable process still running after a wait shortened to seconds gets nothing installed,
+its channel marker put back and the copy opened on that folder once the process ends;
+a finished update runs the installer without `--force-run`,
+ends that folder's window and opens the copy there again;
+and an installer that stops beside a copy that starts but never shows a window,
+or a copy without its app,
+and a finished installer for the person's own folder that opens no window,
+each get the message naming the download page,
+which opens once the message is answered.
 It stops every process it started when it ends, and keeps the hand-overs' error output.
 
 Then `tests/windows/windows-work-copy.spec.ts` runs on the version the update left installed, for a Windows PC's own copy (`docs/helper.md`, "A Windows PC's own copy").

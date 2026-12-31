@@ -178,7 +178,7 @@ struct PhoneQueuedNotes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
-            Text(PhoneCardWords.queuedNotes(notes.count)).font(PhoneFont.mono).foregroundStyle(PhoneTheme.accent)
+            Text(PhoneCardWords.queuedNotes(notes.count)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.accent)
                 .accessibilityIdentifier("queued-notes-count")
             ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
                 PhoneNoteRow(note: note, queued: true, commentLines: 2) { $0.lineLimit(1) } below: {

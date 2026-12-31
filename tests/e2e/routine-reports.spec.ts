@@ -7,7 +7,7 @@ import { DecisionStore } from "../../src/core/storage/decisionStore";
 import { FIRSTMATE_RECIPIENT } from "../../src/core/storage/inboxStore";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { isReplyCheck, SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { latestServedTurn } from "./providerRequest";
@@ -46,7 +46,12 @@ let userDataDir: string;
 /** Every request the first mate's model got, with when it came. */
 const requests: Request[] = [];
 
-const launch = () => launchApp({ reuseMockProvider: provider, userDataDir, env: SHIPPED_LIMITS });
+const launch = () =>
+  launchApp({
+    reuseMockProvider: provider,
+    userDataDir,
+    env: { ...SHIPPED_LIMITS, ...SHORT_TICK },
+  });
 
 test.beforeAll(async () => {
   userDataDir = scratchDir("infinitary-routine-reports-");

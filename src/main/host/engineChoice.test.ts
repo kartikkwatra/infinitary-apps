@@ -67,6 +67,13 @@ describe("which engine a task browser opens in", () => {
     expect(lines[1]).toContain("edge declined (would-not-start)");
   });
 
+  // Outside issue #2235: Chrome's policy refused every sign-in and no Edge was
+  // there, so "neither is installed" would have hidden the policy.
+  it("keeps the reason Chrome gave when Edge is not installed", async () => {
+    const { open } = openWith("sign-in-off", "not-installed");
+    expect((await open()).engine).toEqual({ kind: "built-in", fallback: "sign-in-off" });
+  });
+
   it("does not try either installed browser in ordinary journeys", async () => {
     const { open, tried } = openWith();
     expect((await open({ INFINITARY_TASK_BROWSER_ENGINE: "built-in" })).engine).toEqual({
@@ -94,7 +101,8 @@ describe("which engine a task browser opens in", () => {
  * The rule (the managed policy key `disableBuiltInBrowserEngine`,
  * docs/managed-policy.md): under it a task browser opens only in an
  * installed Chrome or Edge, and when neither can, the open is refused with
- * the last typed reason - it never lands on the built-in engine.
+ * the last typed reason - it never lands on the built-in engine. A browser
+ * that is not installed gives the reason only when no other gave one.
  *
  * A bounded check: every engine order a computer may try, every outcome of
  * each installed browser (opens, or declines for each typed reason), with
@@ -107,6 +115,8 @@ describe("under the managed key no outcome lands on the built-in engine", () => 
     "too-old",
     "would-not-start",
     "debugging-off",
+    "sign-in-off",
+    "guard-bypassed",
     "extension-missing",
   ];
   const OUTCOMES = ["opens", ...REASONS] as const;
@@ -165,9 +175,9 @@ describe("under the managed key no outcome lands on the built-in engine", () => 
               : -1;
             const tries = stop >= 0 ? kinds.slice(0, stop + 1) : kinds;
             const opener = tries.find((kind) => outcome[kind] === "opens");
-            const lastDeclined = [
-              ...tries.slice(0, opener ? tries.indexOf(opener) : tries.length),
-            ].at(-1);
+            const refusing = tries.slice(0, opener ? tries.indexOf(opener) : tries.length);
+            const lastDeclined =
+              refusing.filter((kind) => outcome[kind] !== "not-installed").at(-1) ?? refusing[0];
             if (opener) {
               expect((result as HostBrowserPage).engine?.kind, label).toBe(opener);
             } else if (installedOnly) {
@@ -190,7 +200,7 @@ describe("under the managed key no outcome lands on the built-in engine", () => 
             ).toEqual(opener ? tries.slice(0, tries.indexOf(opener) + 1) : tries);
             cases++;
           }
-    // 3 orders x 6 Chrome outcomes x 6 Edge outcomes x with and without the key.
-    expect(cases).toBe(3 * 6 * 6 * 2);
+    // 3 orders x 8 Chrome outcomes x 8 Edge outcomes x with and without the key.
+    expect(cases).toBe(3 * 8 * 8 * 2);
   });
 });

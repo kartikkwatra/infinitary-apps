@@ -24,7 +24,7 @@ import {
   settle,
 } from "../../../tests/helpers/idleLadderHarness";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
-import { inboxBackoffMs } from "../storage/inboxStore";
+import { inboxBackoffMs } from "../storage/laneHolds";
 
 fakeCrewTimersEachTest();
 

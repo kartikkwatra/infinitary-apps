@@ -11,7 +11,7 @@ The picture viewer's: `--bg-0` at 80% under `--blur-overlay`, over the whole win
 
 **Three rows, top to bottom.**
 
-- **Header**, 52 px: the file's own name in mono `--fg-1`, one line with an ellipsis; then, pushed right, what it shows in mono `--text-xs` / `--fg-3` - a PDF's page and zoom, `2 / 3 · 75%`, a recording's or a sound's length, `0:12`, a picture's size, `480 × 270`; for a PDF, `IconButton`s "Zoom out" and "Zoom in"; an `IconButton` "Save to Downloads", the download glyph; and an `IconButton` "Close the viewer".
+- **Header**, 52 px: the file's own name in mono `--fg-1`, one line with an ellipsis; then, pushed right, what it shows in mono `--text-xs` / `--fg-3` - a PDF's page and zoom, `2 / 3 75%`, a recording's or a sound's length, `0:12`, a picture's size, `480 × 270`; for a PDF, `IconButton`s "Zoom out" and "Zoom in"; an `IconButton` "Save to Downloads", the download glyph; and an `IconButton` "Close the viewer".
   The header drags the window as the picture viewer's does.
 - **The file**, the rest of the height, `--space-8` from the window's sides: drawn in a sandboxed frame of its own, which the captain's click may focus but which holds no words, buttons or keys of its own.
   A PDF shows one page at a time on white, fitted to the row by default, with `--shadow-2`; zoomed past the row it scrolls inside the frame.

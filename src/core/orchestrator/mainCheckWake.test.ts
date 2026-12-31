@@ -106,8 +106,8 @@ function setup() {
 }
 
 describe("a main failure's wake (INF-833 Fix 4)", () => {
-  // INF-2149: on a spent hourly allowance the read waits for GitHub's reset, not the usual pause.
-  it("reads the default branch again only at the reset GitHub named for a spent allowance", async () => {
+  // INF-2149: after reaching the hourly rate limit the read waits for GitHub's reset, not the usual pause.
+  it("reads the default branch again only at the reset GitHub named for a rate limit refusal", async () => {
     const { db, answer, poll, reads } = setup();
     try {
       const at = 1_700_000_060_000;

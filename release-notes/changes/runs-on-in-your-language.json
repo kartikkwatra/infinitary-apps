@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "runs-on-in-your-language",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task's Runs on reads in your language",
+      "body": "In a language other than English, a task record's Runs on row now says Automatic, and why Automatic has not chosen a computer yet, in that language, on the desktop, iPhone, iPad and Android. Before, they were in English. On the phones, the row names your first mate's computer instead of saying this computer.",
+      "noPicture": "The row keeps its layout; only its words change, in the other languages and in the computer's name the phones show.",
+      "noDocsSite": "No docs site page shows the words of a task record's Runs on row; the pages about Runs on describe the project setting.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

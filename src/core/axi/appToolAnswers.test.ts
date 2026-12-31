@@ -4,6 +4,7 @@ import type { ForgeApi } from "../forge/api";
 import { renderSearch } from "../knowledge/render";
 import { render as renderGatewayAnswer } from "../orchestrator/gatewayAnswer";
 import { savedPlanText } from "../orchestrator/savedPlan";
+import { batchReads } from "../pi/batchPages";
 import {
   renderProjectsResult,
   renderTaskOverview,
@@ -272,6 +273,35 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(empty.decoded.tasks).toBe("0 matching tasks");
   });
 
+  // The approved plan for reading the batches (INF-20846): the shell prints the page the tool
+  // served, a line per fact, and names the command for the rest.
+  it("shapes a page of the batches as its lines, with the command for the next page", async () => {
+    const reads = batchReads();
+    const lines = ["MTR-18: fits", "MTR-19: waits for MTR-18"].map((text) => ({
+      project: "MTR, meter",
+      part: "In line, in the order they join (2)",
+      text,
+    }));
+    const page = await reads.first(lines, 1);
+    const { decoded } = renderAndDecode("infinitary-task-axi", "tasks", "tasks", {}, page);
+    const next = decoded.next as string;
+    expect(decoded).toMatchObject({
+      lines: "1 to 1 of 2",
+      batches: ["MTR, meter", "In line, in the order they join (2):", "- MTR-18: fits"],
+      help: [`Run \`infinitary-task-axi tasks --next ${next}\` for the next page`],
+    });
+    const last = renderAndDecode(
+      "infinitary-task-axi",
+      "tasks",
+      "tasks",
+      { next },
+      (await reads.next({ next })) ?? "",
+    );
+    expect(last.decoded.lines).toBe("2 to 2 of 2");
+    expect((last.decoded.batches as string[]).at(-1)).toBe("- MTR-19: waits for MTR-18");
+    expect(last.decoded.next).toBeUndefined();
+  });
+
   // INF-16593's plan, part task-markers: a list by marker is the answer intake's switch reads,
   // and its usual page is one row, which keeps the list's shape like any longer page.
   it("shapes a one-row marker list as a list, keeping each row's matching markers", () => {
@@ -402,6 +432,43 @@ describe("appToolAnswers AXI output shaping", () => {
       emptyRun,
     ).decoded;
     expect(emptyDecoded.jobs).toBe("0 jobs");
+  });
+
+  // INF-18531's approved plan, part read-together: several runs answer the fields a single read does.
+  it("shapes each run of a read of several as its own read, keeping a refusal's words and the runs left out", () => {
+    const run = (id: number, failed: boolean) =>
+      [
+        "ci",
+        `state: completed, ${failed ? "failure" : "success"}`,
+        "version: 5548f702da5f0521649c167826b69a0377791cdb",
+        "attempt: 2",
+        `link: https://github.com/o/r/actions/runs/${id}`,
+        "jobs: 1",
+        failed
+          ? `${id}1 unit-tests — completed, failure — failed at "Typecheck"`
+          : `${id}1 unit-tests — completed, success`,
+        "The run has ended; no wake will come for this reading.",
+      ].join("\n");
+    const shape = (runId: number | number[], text: string) =>
+      renderAndDecode("infinitary-forge-axi", "workflow", "read_workflow", { runId }, text).decoded;
+    const refusal = "Cannot read workflow evidence (not-found): GitHub has no such run.";
+    const together = shape(
+      [51, 52, 53, 54, 55],
+      [
+        `=== run 51 ===\n${run(51, false)}`,
+        `=== run 52 ===\n${refusal}`,
+        `=== run 53 ===\n${run(53, true)}`,
+        "Not shown, past this answer's length; read them again: 54, 55",
+      ].join("\n\n"),
+    );
+    const { help: _, ...passed } = shape(51, run(51, false));
+    const { help, ...failed } = shape(53, run(53, true));
+    expect(together).toEqual({
+      count: 3,
+      not_shown: "54, 55",
+      runs: [passed, { run_id: 52, result: refusal }, failed],
+      help: [(help as string[]).find((line) => line.includes("--run-id 53 --job-id 531"))],
+    });
   });
 
   it("shapes read_workflow job logs: summarizes passing steps and keeps failed steps and log window", () => {

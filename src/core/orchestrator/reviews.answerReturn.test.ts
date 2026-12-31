@@ -797,9 +797,20 @@ describe("a builder's report made before a finding reached it", () => {
     const { turn } = world;
     if (move === "commit")
       return turn && world.version === 0 ? { ...world, version: 1 } : undefined;
+    // A later report call in the turn joins its words to the earlier ones,
+    // while what it heard is the newest call's.
     if (move === "report")
       return (
-        turn && { ...world, turn: { ...turn, report: { text: words(at), heard: world.heard } } }
+        turn && {
+          ...world,
+          turn: {
+            ...turn,
+            report: {
+              text: turn.report ? `${turn.report.text}\n\n${words(at)}` : words(at),
+              heard: world.heard,
+            },
+          },
+        }
       );
     if (move === "read")
       return world.reading === undefined ? { ...world, reading: world.version } : undefined;
@@ -855,7 +866,8 @@ describe("a builder's report made before a finding reached it", () => {
     };
   }
   const ALL: Move[] = ["commit", "report", "read", "verdict", "hear", "end"];
-  // A report call right after another only replaces it, so no order holds two in a row.
+  // A report call right after another only adds its words, as one after a commit does, so no
+  // order holds two in a row.
   const orders = (world: World, length: number, at = 0, last?: Move): Move[][] =>
     at === length
       ? [[]]
@@ -924,9 +936,11 @@ describe("a builder's report made before a finding reached it", () => {
           }
           world = worldAfter(world, move, at) ?? world;
           const delivered = reviewer.promptCalls.flatMap((prompt) =>
-            [...prompt.matchAll(/Host handoff from \S+ at (\w+): (Words of move \d+\.)/g)].map(
-              ([, head, text]) => `${versions.indexOf(head ?? "")} ${text}`,
-            ),
+            [
+              ...prompt.matchAll(
+                /Host handoff from \S+ at (\w+): (Words of move \d+\.(?:\n\nWords of move \d+\.)*)/g,
+              ),
+            ].map(([, head, text]) => `${versions.indexOf(head ?? "")} ${text}`),
           );
           if (JSON.stringify(delivered) !== JSON.stringify(world.delivered)) {
             wrong.push(

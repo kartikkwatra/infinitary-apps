@@ -1,0 +1,202 @@
+name: missing-basics
+
+# Asks the author of an accepted outside pull request for what its newest
+# version still lacks, with no model (docs/outside-intake.md, "Missing
+# basics"): every 30 minutes, and once the check-file flag has read a push, it
+# checks each open one's size, conflicts with main, release note, catalog
+# languages, commit accounts and edits by maintainers, and posts one comment a
+# version. Its artifact also lists the versions that lack nothing and so are
+# ready for a review. It approves, starts, closes and merges nothing.
+#
+# It judges files a stranger wrote, so it checks out only this project's
+# default branch, reads a pull request's files as text from git and never
+# checks out, imports or runs one, installs nothing, uses no secret beyond its
+# own token, and runs on GitHub's own machines. The job that reads them holds
+# no write; the job that writes takes only their findings, as data, and reads
+# GitHub again before each comment. GITHUB_ASKS_BASICS in
+# scripts/intake/sending.mjs turns the comments off. Started by hand it writes
+# nothing unless dry_run is turned off.
+
+on:
+  schedule:
+    - cron: "4,34 * * * *"
+  # The flag runs once on each push to a pull request, with the write token a
+  # fork's own event never gets here.
+  workflow_run:
+    workflows: [check-file-flag]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show what it would ask and write nothing
+        type: boolean
+        default: true
+
+# A read of the project; each job names what else it needs.
+permissions:
+  contents: read
+
+# One run reads every open pull request, so a waiting one stands for all the pushes before it.
+concurrency:
+  group: missing-basics${{ github.ref != 'refs/heads/main' && format('-{0}', github.ref) || '' }}
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || github.event_name == 'workflow_run' && 'Pull request' || 'Every 30 minutes' }} · Read missing basics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    steps:
+      # The checks compare each pull request with where it left main, so they need main's whole
+      # history; file contents are fetched as they are read.
+      #
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &read-checkout
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *read-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          # GitHub answers a large query with a server error now and then.
+          retries: 3
+          script: |
+            const {writeFileSync} = require('node:fs');
+            const {pathToFileURL} = require('node:url');
+            const {basicsPulls} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/intake/basics-post.mjs`).href);
+            writeFileSync(`${process.env.RUNNER_TEMP}/pulls.json`, JSON.stringify(await basicsPulls({github, context, core})));
+      - run: node scripts/intake/basics.ts --pulls "$RUNNER_TEMP/pulls.json" --out "$RUNNER_TEMP/basics.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: missing-basics
+          path: ${{ runner.temp }}/basics.json
+          retention-days: 3
+      - if: ${{ github.ref != 'refs/heads/main' || inputs.dry_run }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          retries: 3
+          script: |
+            const {readFileSync} = require('node:fs');
+            const {pathToFileURL} = require('node:url');
+            const {postBasics, readFindings} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/intake/basics-post.mjs`).href);
+            const findings = readFindings(readFileSync(`${process.env.RUNNER_TEMP}/basics.json`, 'utf8'));
+            await postBasics({github, context, core, findings, dryRun: true});
+
+  post:
+    needs: read
+    if: ${{ github.ref == 'refs/heads/main' && !inputs.dry_run }}
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || github.event_name == 'workflow_run' && 'Pull request' || 'Every 30 minutes' }} · Ask for missing basics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # GitHub refuses a comment or a label on a pull request to a token
+    # without pull request writes, even with issue writes.
+    permissions:
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: read
+    steps:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &post-checkout
+          persist-credentials: false
+          sparse-checkout: |
+            docs/outside-intake.md
+            scripts/check-file-flag.mjs
+            scripts/ci-job-names.mjs
+            scripts/failed-checks.mjs
+            scripts/intake-labels.mjs
+            scripts/intake/basics-post.mjs
+            scripts/intake/discord-mark.mjs
+            scripts/intake/draft-check.mjs
+            scripts/intake/outside.mjs
+            scripts/intake/sending.mjs
+            scripts/intake/turn-facts.mjs
+            scripts/intake/whose-turn.mjs
+            scripts/triage-mark.mjs
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *post-checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: missing-basics
+          path: ${{ runner.temp }}/missing-basics
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          script: |
+            const {readFileSync} = require('node:fs');
+            const {pathToFileURL} = require('node:url');
+            const {postBasics, readFindings} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/intake/basics-post.mjs`).href);
+            const findings = readFindings(readFileSync(`${process.env.RUNNER_TEMP}/missing-basics/basics.json`, 'utf8'));
+            await postBasics({github, context, core, findings});

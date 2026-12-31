@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "app-stays-open-while-browsing",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Infinitary stays open while a task browses",
+      "body": "On a computer without Google Chrome or Microsoft Edge, Infinitary could close while a task browsed, stopping every running task. The app and your other tasks now keep running.",
+      "noPicture": "No screen changes: the app keeps running where it closed before.",
+      "noDocsSite": "No page describes the app closing while a task browses.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

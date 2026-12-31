@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative, sep } from "node:path";
 import { z } from "zod";
+import { clearOlderPieces, completeGitFolders } from "../files/heldTogether";
 import { sha256Of } from "./bundles";
 import { innerCheckouts } from "./cloneCommands";
 import { cloneAround } from "./cloneSettings";
@@ -304,8 +305,9 @@ export function readManifest(pack: string): { manifest: MoveManifest; offset: nu
  * checkout of the manifest's commit, and into the task's folders: the
  * staged patch into the index and the files, the unstaged one into the
  * files, each untracked file and folder file where it was. A folder file
- * or kept ignored file already here is replaced by the moved one; nothing
- * else here is touched.
+ * or kept ignored file already here is replaced by the moved one, with what
+ * only reads right beside it (`clearOlderPieces`); nothing else here is
+ * touched.
  * Then the index and working tree must read as the trees the packing side
  * read, or it throws.
  */
@@ -387,14 +389,35 @@ async function unpackFiles(
   start: number,
   withWork: boolean,
 ): Promise<void> {
+  const rootOf = (area: MoveEntry["area"]) => (area === "work" ? cwd : folders[area]);
+  const areas = ["work", ...MOVED_FOLDERS] as const;
+  const arrivingIn = (area: MoveEntry["area"]) =>
+    manifest.entries
+      .filter((entry) => entry.area === area && (area !== "work" || entry.ignored))
+      .map((entry) => entry.path);
+  const strayLogs = new Set<string>();
+  for (const area of areas) {
+    const root = rootOf(area);
+    const arriving = arrivingIn(area);
+    if (!root || arriving.length === 0) continue;
+    for (const path of arriving) refuseLinkAbove(root, inside(root, path), path);
+    // The checkout, the patches or a first unpack put every file git does not
+    // ignore here, so a log among them is the newer database's own.
+    const landed = area === "work" ? (names: string[]) => unignoredAmong(cwd, names) : undefined;
+    const stray = await clearOlderPieces(arriving, root, landed);
+    // A log kept in the working copy can belong to a database git tracks, which the checkout holds.
+    if (area !== "work") for (const path of stray) strayLogs.add(`${area}/${path}`);
+  }
   let position = start;
   const fd = await open(pack, "r");
   try {
     for (const entry of manifest.entries) {
       const carried = entry.link === undefined ? entry.size : 0;
-      const skip = entry.area === "work" && !entry.ignored && !withWork;
+      const skip =
+        (entry.area === "work" && !entry.ignored && !withWork) ||
+        strayLogs.has(`${entry.area}/${entry.path}`);
       if (!skip) {
-        const root = entry.area === "work" ? cwd : folders[entry.area];
+        const root = rootOf(entry.area);
         if (root) {
           const target = inside(root, entry.path);
           refuseLinkAbove(root, target, entry.path);
@@ -416,6 +439,38 @@ async function unpackFiles(
   } finally {
     await fd.close();
   }
+  for (const area of areas) {
+    const root = rootOf(area);
+    const arrived = manifest.entries.filter((entry) => entry.area === area);
+    if (root)
+      await completeGitFolders(
+        arrived.map((entry) => entry.path),
+        root,
+      );
+  }
+}
+
+/** Which of these files at `cwd`, given relative to it, git tracks or would offer to add. */
+async function unignoredAmong(cwd: string, files: string[]): Promise<ReadonlySet<string>> {
+  const found = new Set<string>();
+  // In parts, since Windows takes no command line past 32,767 characters.
+  for (let at = 0; at < files.length; at += 50) {
+    const listed = await git(
+      cwd,
+      [
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        ...files.slice(at, at + 50),
+      ],
+      { env: { GIT_LITERAL_PATHSPECS: "1" }, trim: false },
+    );
+    for (const file of listed.split("\0").filter(Boolean)) found.add(file);
+  }
+  return found;
 }
 
 /** The submodules the index at `cwd` names, by path. */

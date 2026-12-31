@@ -1239,6 +1239,7 @@ describe.skipIf(!POSIX)("a force stop the window's Restart asks", () => {
       unitsDir: "/nowhere",
       launcher: { executable: "/Applications/Infinitary.app/Contents/MacOS/Infinitary", args: [] },
       env: {},
+      proxy: {},
       processes: {
         alive: () => {
           for (const name of readdirSync(dir).filter((file) => file.endsWith(".json"))) {

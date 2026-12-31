@@ -3,7 +3,10 @@ import { frameCsp } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
 import { expect, test } from "vitest";
 import { commands } from "vitest/browser";
+import { drawnBody } from "../../src/renderer/src/app/stage/entryView";
 import { cardStylesheet } from "../../src/renderer/src/cards/prototypeSrcdoc";
+import type { CardAction } from "../../src/shared/cards";
+import { said } from "../../src/shared/i18n/said";
 import type { SecretsView } from "../../src/shared/secrets";
 import type { SecretUseCard } from "../helpers/browserProvided";
 
@@ -53,8 +56,28 @@ test("another Mac's window shows only the allow lines it offers", async () => {
   expect(await shownLines("none")).toEqual([]);
 });
 
-/** Draws the card's body in a card frame named `name`, with the card stylesheet a window gives it. */
-async function framed(name: string, offers?: "once" | "none"): Promise<void> {
+/** Two yeses, which a window that draws the Allow menu joins in one button. */
+const YESES: CardAction[] = (["once", "task"] as const).map((kind) => ({
+  id: kind,
+  label: kind,
+  yes: {
+    kind,
+    row: said("allowRowTask"),
+    detail: said("secretsApprovalOnce"),
+    button: said("secretsAllowTask"),
+    reach: [said("allowReachRun")],
+  },
+}));
+
+/**
+ * Draws the card's body in a card frame named `name`, with the card stylesheet a window gives it, as a window that
+ * draws `actions` in its footer adds to it.
+ */
+async function framed(
+  name: string,
+  offers?: "once" | "none",
+  actions: CardAction[] = [],
+): Promise<void> {
   const frame = document.createElement("iframe");
   frame.name = name;
   frame.setAttribute("sandbox", "allow-scripts");
@@ -71,7 +94,7 @@ async function framed(name: string, offers?: "once" | "none"): Promise<void> {
     csp: frameCsp([]),
     theme: "dark",
     style: cardStylesheet(),
-    html: await commands.secretUseCardBody(card, offers),
+    html: drawnBody({ body: await commands.secretUseCardBody(card, offers), actions }),
   });
   document.body.append(frame);
 }
@@ -100,18 +123,21 @@ function gapUnderChecked(name: string, open: boolean): Promise<number> {
   ) as Promise<number>;
 }
 
-// A window that offers no allow leaves the list out, and with it the space
-// the list kept above the fine print: the fine print starts where the list
-// would have, so it never touches the disclosure above it.
-test("another Mac's window that offers no allow keeps the gap under Everything that was checked", async () => {
+// A window that offers no allow, or draws the Allow menu, leaves the list out, and with it the space the list kept
+// above the fine print: the fine print starts where the list would have, so it never touches the disclosure above it
+// (clean-ui: "distance shows what belongs together").
+test("a window that leaves out every allow line keeps the gap under Everything that was checked", async () => {
   document.body.replaceChildren();
   await framed("every-allow");
   await framed("one-allow", "once");
   await framed("no-allow", "none");
+  await framed("menu", undefined, YESES);
   await expect.poll(() => gapUnderChecked("every-allow", false)).toBeGreaterThan(0);
   const gap = await gapUnderChecked("every-allow", false);
 
   await expect.poll(() => gapUnderChecked("one-allow", false)).toBe(gap);
   await expect.poll(() => gapUnderChecked("no-allow", false)).toBe(gap);
   await expect.poll(() => gapUnderChecked("no-allow", true)).toBe(gap);
+  await expect.poll(() => gapUnderChecked("menu", false)).toBe(gap);
+  await expect.poll(() => gapUnderChecked("menu", true)).toBe(gap);
 });

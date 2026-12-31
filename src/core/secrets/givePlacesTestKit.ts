@@ -10,6 +10,7 @@ import { keyedService } from "../../../tests/helpers/keyedServices";
 import { serveSignInNotes } from "../../../tests/helpers/mcpSignInStandIn";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { liveVoiceKeys } from "../call/liveVoiceKeys";
+import { openAiVoiceKey } from "../call/openAiVoiceKey";
 import { decisionPlace } from "../decisions/decisionPlaceTestKit";
 import { forgeSignInServers } from "../forge";
 import { ForgeSignInStore, ForgeSignIns } from "../forge/signIns";
@@ -351,6 +352,21 @@ export const PLACES: Record<string, (h: GiveHome) => Promise<Joined>> = {
     };
   },
 };
+
+/** Live voice's other key, OpenAI's, which a give to the same place names. */
+export async function openAiVoicePlace(h: GiveHome): Promise<Joined> {
+  const stand = await keyed("openAi");
+  const at = { secrets: h.f.settings, settings: h.settings };
+  const key = openAiVoiceKey({ ...at, standIn: stand.url.replace("http", "ws") });
+  liveVoiceKeys({ ...at, url: "http://127.0.0.1:9", beside: [key.slot] });
+  return {
+    ...stand,
+    to: { place: "live-voice", name: "openai" },
+    // i18n-exempt: the words the card must show, never shown from here
+    shown: { name: "Live voice", field: "OpenAI key for live voice" },
+    use: () => stand.took(() => key.check()),
+  };
+}
 
 /** Replace on a kept secret, as the Secrets page saves it. */
 async function renews(h: GiveHome, ref: string): Promise<void> {

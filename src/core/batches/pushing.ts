@@ -146,7 +146,7 @@ export async function sendPush(
  * Carry on a push the record keeps, cut at its limit or by the app closing: a branch at its
  * version opens its pull request, and any other is sent that version again, so nothing is
  * combined twice. One that no longer stands for the line and batch is forgotten. While new
- * batches are paused a new batch's push waits, as the line does.
+ * batches are paused a new batch's push waits, as the line does, unless an answer asked for it.
  */
 export async function resumePush(
   owner: PushOwner,
@@ -161,7 +161,8 @@ export async function resumePush(
   const result = standingPush(record, repo.origin);
   if (!pushing || !result || !(await stackReady(owner.options, repo, result.members)))
     return owner.save(repo.id, withoutPushing(record));
-  if (record.paused && !record.open) return record;
+  // Paused, only an answer's own combine goes up (`BatchRecord.goesUp`): its push carries on.
+  if (record.paused && !record.open && !record.goesUp) return record;
   const forge = owner.options.forgeFor(repo);
   if ((await owner.pushedHead(forge, pushing.branch)) !== pushing.head)
     await sendPush(owner, repo, forge, pushing, 1);

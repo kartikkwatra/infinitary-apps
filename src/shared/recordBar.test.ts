@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type RecordBarInput, recordBarOf } from "./recordBar";
+import { startAnywayAsk } from "./recordBar";
+import { type RecordBarInput, recordBarOf } from "./recordBarRule";
 
 function task(overrides: Partial<RecordBarInput> = {}): RecordBarInput {
   return {
@@ -180,6 +181,28 @@ describe("the record's action bar, from typed state only", () => {
     expect(recordBarOf(task({ startPolicy: "when-ready", flags: held }))).toMatchObject({
       next: null,
     });
+  });
+
+  // Intent: INF-18586's goal: Start now on "a task whose current wait is for room", which asks
+  // once "naming the computer and its memory level".
+  it("offers Start now on queued work that waits for room, on no parent or handed task, and names what the computer is short of", () => {
+    const queueWait = {
+      line: "Waiting for a computer with enough spare memory",
+      startNow: { computer: "Kun's Mac mini", short: "critical" as const },
+    };
+    const waits = task({ startPolicy: "when-ready", queueWait });
+    expect(recordBarOf(waits)).toEqual({ end: "drop-task", next: "start-anyway", blocked: false });
+    expect(recordBarOf({ ...waits, children: { total: 2, closed: 1 } })?.next).toBeNull();
+    expect(recordBarOf({ ...waits, firstmate: "handed" })?.next).toBeNull();
+    const asks = (["critical", "warning", "memory", "processor"] as const).map((short) =>
+      startAnywayAsk({ computer: "Kun's Mac mini", short }),
+    );
+    expect(asks).toEqual([
+      "Kun's Mac mini is critically low on memory. Starting this task can slow it down.",
+      "Kun's Mac mini is low on memory. Starting this task can slow it down.",
+      "Kun's Mac mini has little spare memory. Starting this task can slow it down.",
+      "Kun's Mac mini is busy with other work. Starting this task can slow it down.",
+    ]);
   });
 
   it("leaves a parent's next slot empty: its parts do the work", () => {

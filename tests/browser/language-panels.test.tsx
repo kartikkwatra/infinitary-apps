@@ -132,7 +132,7 @@ for (const id of ["automation", "knowledge"] as const) {
               .querySelector('[data-knowledge-direction="plain-words"]')
               ?.getAttribute("aria-label"),
           ).toBe(
-            "Write every card in plain words, with no technical terms. · First mate only · Open Knowledge",
+            "Write every card in plain words, with no technical terms., First mate only, Open Knowledge",
           );
         expect(tagOf("harbor-release")).toBe("harbor");
       }

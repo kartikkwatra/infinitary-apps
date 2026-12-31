@@ -541,6 +541,8 @@ export class KeptApproval {
       },
     });
     if (TaskService.isClosed(record)) return;
+    for (const item of dropped)
+      if (item.issuer !== "captain") this.host.appApprovalEnded?.(taskId, item, why);
     const names = dropped.map((item) => changeName(record, item.target.prNumber)).join(", ");
     this.host.tasks.note(taskId, said("recordNoteMergeQueuedEndedToo", { names, why }), {
       news: true,
@@ -756,12 +758,16 @@ export class KeptApproval {
    * stops before it sends anything. Only `options.holds` holds the task's
    * merge for the captain. `options.newerVersion` keeps that a version the
    * direction has not answered ended it (`MergeAuthorization.newerVersion`).
+   * An approval the app gave itself that is revoked, or invalidated with
+   * `options.givesBack` while its version is still the one on offer, leaves
+   * the merge to the captain on the card it was taken from
+   * (`appApprovalEnded`); any other end brings a new card or none.
    */
   endAuthorization(
     taskId: string,
     status: "revoked" | "invalidated" | "superseded",
     why: string | SaidPart,
-    options: { holds?: boolean; feed?: boolean; newerVersion?: boolean } = {},
+    options: { holds?: boolean; feed?: boolean; newerVersion?: boolean; givesBack?: boolean } = {},
   ): boolean {
     const record = this.host.tasks.get(taskId);
     const authorization = standingAuthorization(record?.delivery);
@@ -789,6 +795,11 @@ export class KeptApproval {
         news: true,
         feed: options.feed ?? false,
       });
+      if (
+        authorization.issuer !== "captain" &&
+        (status === "revoked" || (status === "invalidated" && options.givesBack))
+      )
+        this.host.appApprovalEnded?.(taskId, ended, why);
     }
     return true;
   }

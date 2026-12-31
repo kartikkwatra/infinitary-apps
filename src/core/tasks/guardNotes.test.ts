@@ -123,7 +123,8 @@ describe("a once-only line on a timeline past the compaction cap", () => {
             at: closedAt,
             until: null,
           }),
-          keptThere: () => {},
+          keptThere: async () => {},
+          homeTempWent: async () => {},
         },
       });
       await files.sweep();

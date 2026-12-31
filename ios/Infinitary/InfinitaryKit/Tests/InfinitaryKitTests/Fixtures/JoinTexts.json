@@ -1,5 +1,5 @@
 {
-  "about": "What a scanned code or pasted text is (docs/ios.md, \"Joining and trust\"; docs/android.md, \"Joining\"). Both kits' JoinText tests read this list, so both phones sort every text alike. Each text is one a person can meet: the desktop's own join link (home.json's), the codes Get the app and the downloads page show, and codes that join nothing.",
+  "about": "What a scanned code or pasted text is (docs/ios.md, \"Joining and trust\"; docs/android.md, \"Joining\"). Both kits' JoinText tests read this list, so both phones sort every text alike. Each text is one a person can meet: the desktop's own join link (home.json's), the code Get the app shows, the store listings it leads to, the downloads page, and codes that join nothing.",
   "texts": [
     {
       "text": "infinitary://join?as=mac&at=test-mac.local%3A47623&key=NVs213TzQW_dKdOOVW039h9Nu4bsdjR7LHCWjwZ3HrY&code=s_TBKlR3oVPw8KwRbm2AJVlPhSiVq1dnoY1C9hv1x7k&also=192.168.1.20%3A47623%2C%5Bfd00%3A%3A20%5D%3A47623",
@@ -27,9 +27,19 @@
       "is": "a link for a kind of computer this phone cannot join, which JoinLink calls unsupported"
     },
     {
-      "text": "https://apps.apple.com/app/infinitary/id6838484382",
+      "text": "https://getinfinitary.com/mobile/",
       "read": "download",
       "is": "the code Get the app shows"
+    },
+    {
+      "text": "https://apps.apple.com/app/infinitary/id6838484382",
+      "read": "download",
+      "is": "the App Store listing, whose code earlier versions of Get the app show"
+    },
+    {
+      "text": "https://play.google.com/store/apps/details?id=com.getinfinitary.app",
+      "read": "download",
+      "is": "the Google Play listing"
     },
     {
       "text": "https://getinfinitary.com/downloads/",

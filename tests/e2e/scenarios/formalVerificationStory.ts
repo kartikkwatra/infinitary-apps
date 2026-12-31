@@ -13,7 +13,8 @@ import { mergeShellCall, mergeShellTurn } from "./mergeShell";
  * it again with its no-rule section. A fourth shows the rule again, in the
  * data shape older builds send, for a window in another language. A fifth shows the rule while a person's copy
  * of the runbook with an edited card template is on. A sixth gives a
- * section of its own, written to its card body folder. A hermetic replay
+ * section of its own, written to its card body folder, beside the no-rule
+ * section that copy asks an implement task for. A hermetic replay
  * of the host's part, not a claim that a live model writes a good rule.
  */
 export const FORMAL_RULE_MARKER = "show the meter card with its checked rule";
@@ -113,6 +114,7 @@ export const formalVerificationStory: Scenario =
     const free: Story = {
       ...MOCK_GITHUB_STORY,
       sections: [
+        ...(NO_RULE.sections ?? []),
         {
           title: FREE_SECTION.title,
           place: "checked",

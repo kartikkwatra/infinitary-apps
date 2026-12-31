@@ -48,6 +48,10 @@ so after a restart a run counts from its first reading,
 and its release entry and ended record say so (`countedSinceRestart`,
 "The journal").
 A run that ended before any reading measured it says `peak memory not measured`, naming its declaration, and never prints a made-up figure.
+When the system refuses the process for the peak's request,
+the line goes unsaid and the run still exits with its program's own status:
+an exit trap set before the request keeps it,
+since bash ends the script there with a status of its own (INF-19775).
 The wrapper asks with `peak --caller` and its own process number, the run's recorded caller (on Windows the number it named in its claims), the app answers it without a command process, as it answers claims ([AXI commands](axi-commands.md), "The command process"), and the line answers only the asking task's run.
 A cancelled run's release keeps the cancel as its reason whichever request or pass sees its group end first.
 When the cancel found the run's program still running, the answer's first line is `cancelled: true`, which the wrapper reads and does not print, whichever request or pass sees the group end first ("Cancelling a run").
@@ -547,7 +551,17 @@ that the captain did not keep there ("A keep") and that the app does not move by
 or a run its low disk holds ("The line holds new runs on a low disk").
 A line whose waiting tasks no computer with room can take, or whose every such task is kept, wakes nobody; a run holding the line too long is told by the job bound's note on its task (`job-bound`, `docs/report-sort.md`), and a running run that stays quiet by its own steer ("A quiet run").
 The other computers that count take work, have a fresh empty line, have no reported pressure that blocks admission, and have fresh processor and memory room that fits the run's declaration.
-After checking where each such task can move, the notice rereads the line and room, and offers each task that a computer with room still takes and whose move checks pass (`movable`), each with its oldest wait, its priority when not normal, its destinations and what its move would wait for beyond its turn and commands, which end once its waiting runs leave the line: its merge, its browser, its open independent review (`ComputerMoveEligibility.moveWouldWaitFor`).
+After checking where each such task can move,
+and measuring the tasks that hold the most of a low disk,
+the notice rereads the line and room,
+and offers each task that a computer with room still takes and whose move checks pass (`movable`),
+each with its oldest wait,
+its priority when not normal,
+its destinations and what its move would wait for beyond its turn and commands,
+which end once its waiting runs leave the line:
+its merge,
+its browser,
+its open independent review (`ComputerMoveEligibility.moveWouldWaitFor`).
 Each destination carries `moveTo`, the value `move_task` takes for it: `this-mac` for this computer, otherwise its device id.
 When the line last compared its first waiting run for room, the wake names that run's ask beside the room the line compared it against (`lineRoom`): the sampled room less what running runs reserve, or installed memory less the margin when nothing runs, never the sampled room alone, which can show many gigabytes the line does not have.
 The wake names neither the runs going in the line nor the tasks the captain kept there; the first mate reads them with `crew_status` when it needs them.
@@ -641,10 +655,39 @@ If it confirms a new open task’s file writer later, the home sends one interna
 After 30 minutes of clear disk readings it wakes the first mate once to withdraw an unanswered offer, without asking for a card.
 A fresh CPU and memory reply without disk facts does not count as a disk reading or break the quiet stretch by itself; a failed, incomplete or interrupted disk stream still resets the stretch.
 The first mate steers an available crewmate when its task owns the writer and shows a card only when no task owns it, the data is needed, or no crewmate can act.
-For an unowned writer or a low disk with no identified writer, it offers the disk look while Computer cleanup is on.
+For an unowned writer or a low disk with no identified writer, it offers the disk look while Computer cleanup is on, after the crewmates whose tasks hold the most were asked (below).
 The captain’s yes authorizes a read-only look on the reporting computer and affected volume, not removal.
 The warning itself neither stops a program nor deletes a file.
 Starting and placing work do not depend on disk readings; the heavy-run line runs one heavy run at a time on a low disk, below.
+
+#### The tasks that hold the most
+
+While a low-disk warning is open for a computer,
+the first mate hears which open tasks there hold the most of the low disk,
+so their crewmates can clear their own files before the captain gets a cleanup card.
+The names come three ways:
+
+- on the `disk-filling` wake, for each volume it names (`largestTasks`); it comes once per warning, so a disk that fills again before the warning ended raises no second one;
+- on the `line-wait` wake when a heavy run has waited 30 minutes for disk space (`disk.largestTasks`), for the one volume under the floor;
+- on the first mate's own `computers.largest-tasks` read, which the Computer cleanup guide has it run before it offers a disk look because a report or reading said the disk is low.
+
+Nothing is measured without an open warning (`LowDiskTasks`, `src/core/placed/lowDiskTasks.ts`), and either wake goes out without names when nothing could be measured, where the read says why instead.
+The warning is open as soon as the pressure is confirmed, and its wake waits for the measurement; a home that quits meanwhile warns again when it starts.
+
+The computer that holds the tasks measures them (`src/core/placed/taskSpace.ts`), at the home's `inf:computer:disk-tasks` order when it is another computer.
+It reads each open task's temporary and evidence folders first, then its working copies in the app's own work area, four folders at a time, in a process of its own that ends after 60 seconds at most.
+A project's own folder that a task works in, and a folder two tasks share, are never measured.
+The answer names up to five tasks that hold at least 1 GiB, largest first, and counts the tasks the time limit or an unreadable folder left unmeasured (`unmeasuredTasks`).
+
+Only space no other file shares counts, so the size is what clearing the folder would give back (`src/core/placed/ownSpace.ts`).
+A file with several names counts once, and only when every name is inside the folder.
+On a Mac's APFS disk, a cloned file counts only the blocks it alone holds (`basis: "unshared"`), so two clones inside one task count for less than clearing both frees.
+Where the disk cannot tell a clone's blocks,
+as on Btrfs,
+XFS or a Mac disk that is not APFS,
+the size is what the file system allocated (`allocated`),
+and on Windows it is the file length (`logical`).
+The app deletes nothing: the wakes tell the first mate to ask each crewmate to delete files of its own that it can make again.
 
 #### The line runs one heavy run at a time on a low disk
 
@@ -659,7 +702,15 @@ The captain's recorded `load-line` override passes the disk hold as it passes th
 A held waiting run carries its disk's free bytes (`diskFreeBytes` on the run); the task record's Run row says it waits for disk space with that free space ("What the task shows"), and the waiting wrapper prints the free space in GiB (`diskFreeGiB`) and `disk`, words saying the line starts one heavy run at a time on that disk until it reads more, that runs going keep going, and that the first mate can offer a look for space to free (`loadDiskWords`).
 The free space moves with every reading, so neither the wrapper's reprint nor `loadRunsKey` counts it; the start and end of the hold count.
 The journal writes one `blocked` line with `diskFreeBytes` when a run's hold begins.
-A run still held after 30 minutes reaches the first mate through its line's `line-wait` wake (`disk`: the task, its wait and the disk's free bytes), once until a wake for that line names no disk hold; the wake tells it to say the run waits for disk space and, while Computer cleanup is enabled, lets that wait alone carry one card offering the disk look on that computer unless an offer or look for disk space there is already open.
+A run still held after 30 minutes reaches the first mate through its line's `line-wait` wake (`disk`:
+the task,
+its wait and the disk's free bytes),
+once until a wake for that line names no disk hold;
+the wake tells it to say the run waits for disk space and,
+while Computer cleanup is enabled,
+lets that wait alone carry one card offering the disk look on that computer,
+after the crewmates of the tasks it names were asked ("The tasks that hold the most"),
+unless an offer or look for disk space there is already open.
 The `disk-filling` wake says the same hold: work starts and places as usual, and only new heavy runs of a task on a disk under the floor wait.
 
 On a Mac, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.
@@ -871,7 +922,7 @@ since the driver counts a piece of work when it ends.
 The minute lives in memory, so a restart starts it again.
 
 Only a Mac with an Apple chip reads its graphics chip.
-`src/core/placed/macGraphics.ts` asks the system's driver entries through Koffi in one lasting process of its own,
+`scripts/graphics-use.c` asks the system's driver entries in one lasting program of its own,
 so a fault there costs a reading and never the app ([helper/graphics-use.md](helper/graphics-use.md)).
 No reading starts a program:
 the chip's own `Device Utilization %` on `AGXAccelerator`,
@@ -1444,10 +1495,13 @@ holds that a waiting run's answer does not change with a full chip,
 and holds a task's share and a panel's figure,
 absent where the chip does not answer.
 `src/core/placed/macGraphics.integration.test.ts` runs only on a Mac and reads the driver's entries,
-through the process that reads them,
+through the program that reads them,
 beside `ioreg`,
-which prints them.
-`src/core/placed/graphicsReader.integration.test.ts` ends that process in the middle of a read,
+which prints them;
+`src/core/placed/macGraphics.test.ts` hands that program every type of value a property list holds,
+raw data and dates among them,
+at every place it reads.
+`src/core/placed/graphicsReader.integration.test.ts` ends a stand-in for that program in the middle of a read,
 and hangs it there,
 and holds that the process list still comes back without graphics figures;
 `src/core/placed/graphicsReader.bounded.test.ts` checks the reader's rules over every order of six things the process can do.

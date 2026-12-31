@@ -1,5 +1,5 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { FolderWatchProgram, zeroEndedRecords } from "./folderWatch";
@@ -52,6 +52,37 @@ describe("a build without the folder watch program", () => {
           return heard;
         })
         .toContain("one");
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it("tells no change of its folder itself, as the program does, but a name inside it like the folder's own", async () => {
+    const dir = scratchDir("infinitary-folder-watch-");
+    const own = basename(dir);
+    const program = new FolderWatchProgram(join(dir, "not-there"));
+    const heard: (string | null)[] = [];
+    const watcher = program.watch(dir, {}, (_event, name) => heard.push(name));
+    try {
+      await expect.poll(() => program.givenUp).toBe(true);
+      await expect
+        .poll(() => {
+          if (!heard.includes("one")) {
+            // A change of the folder itself, which `fs.watch` names by the folder's own name.
+            chmodSync(dir, 0o755);
+            chmodSync(dir, 0o700);
+            writeFileSync(join(dir, "one"), `${performance.now()}`);
+          }
+          return heard;
+        })
+        .toContain("one");
+      expect(heard).not.toContain(own);
+      await expect
+        .poll(() => {
+          if (!heard.includes(own)) writeFileSync(join(dir, own), `${performance.now()}`);
+          return heard;
+        })
+        .toContain(own);
     } finally {
       watcher.close();
     }

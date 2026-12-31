@@ -5,8 +5,6 @@ import android.app.Application
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -68,13 +66,10 @@ class TappedCardLeavesTest : PhoneScreenFixture() {
     /** Long enough for the row's longest turn to come to rest. */
     private fun settle() { frames(60) { compose.waitForIdle(); false } }
 
-    private fun pages(view: View = window): List<CardBody> =
-        if (view is CardBody) listOf(view) else (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { pages(group.getChildAt(it)) } } ?: emptyList()
-
     /** A finger on the shown card's page, which then holds focus. */
     private fun tapTheShownCard(): CardBody {
         enterTouchMode(window)
-        val page = pages().single { it.front }
+        val page = cardPages(window).single { it.front }
         compose.runOnUiThread {
             // Chromium makes a page focusable as it opens one.
             page.isFocusable = true

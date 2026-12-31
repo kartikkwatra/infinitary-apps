@@ -19,6 +19,11 @@ data class PhoneHomeUpdate(
     val step: String,
     val percent: Double? = null,
     val waitingFor: List<String> = emptyList(),
+    /**
+     * The update waits until the words written or dictated on the computer are sent or cleared; false otherwise, and from
+     * a computer without `update-waits-for-words`.
+     */
+    val words: Boolean = false,
     val stops: Stops = Stops(emptyList(), 0),
     /** The computer's own words for why it cannot update from here, or what went wrong. */
     val problem: String? = null,
@@ -50,7 +55,7 @@ data class PhoneHomeUpdate(
     /** Update starts the offered version: a newer one is offered, or the last try failed and it still is. */
     val offersUpdate: Boolean get() = offered != null && (step == "offered" || step == "failed")
 
-    /** Update later lets the update go while it waits on running work, as the computer's own notice does. */
+    /** Update later lets the update go while it waits on running work or unsent words, as the computer's own notice does. */
     val offersLater: Boolean get() = step == "saving"
 
     /** When the computer's release source last answered, as the desktop's row says it: "Checked 3h ago." */
@@ -79,7 +84,8 @@ data class PhoneHomeUpdate(
         "downloading" -> offered?.let { PhoneMessages.`viewHomeUpdateDownloading`(`name` = name, `version` = it) }
         "saving" -> {
             val saving = PhoneMessages.`viewHomeUpdateSaving`(`name` = name)
-            if (waitingFor.isEmpty()) saving
+            if (words) PhoneMessages.`viewHomeUpdateWaitingWords`(`name` = name)
+            else if (waitingFor.isEmpty()) saving
             else saving + " " + PhoneMessages.`settingsHomeUpdateWaitingCount`(`count` = waitingFor.size)
         }
         "restarting" -> PhoneMessages.`viewHomeUpdateRestarting`(`name` = name)
@@ -157,6 +163,7 @@ data class PhoneHomeUpdate(
                 step = value["step"].text ?: throw PhoneError.InvalidReply,
                 percent = value["percent"].numeric,
                 waitingFor = value["waitingFor"].list.mapNotNull { it.text },
+                words = value["words"].flag,
                 stops = Stops(
                     stops["tasks"].list.mapNotNull { it.text },
                     stops["jobs"].whole ?: 0,

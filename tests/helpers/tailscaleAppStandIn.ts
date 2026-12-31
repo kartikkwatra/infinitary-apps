@@ -50,6 +50,16 @@ export function tailscalePrefs(setting: { NetfilterMode?: number }): string {
   });
 }
 
+/**
+ * What a stand-in script opens with to answer as the Mac app 1.98.10 answered
+ * a program macOS opened: not told it is the command line, it takes itself for
+ * the app's window, prints that window's failure and still exits 0. The app
+ * also reads the terminal's own variables, which a script cannot see missing:
+ * a shell sets SHLVL itself.
+ */
+export const MAC_APP_OPENED_BY_MACOS =
+  "[ \"$TAILSCALE_BE_CLI\" = 1 ] || { echo 'The Tailscale GUI failed to start'; exit 0; }";
+
 /** An executable shell script of that name in a folder of its own, by its path. */
 export function shellStandIn(name: string, script: string): string {
   const path = join(scratchDir("shell-stand-in-"), name);

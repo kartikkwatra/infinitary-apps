@@ -136,12 +136,15 @@ export function packagedEntry(appDir = builtAppDir(), devFlavor = false, version
   return entry;
 }
 
-/**
- * A test-only main entry that removes Playwright's
- * `BoundaryEventDispatchTracksNodeRemoval` override (microsoft/playwright#38568)
- * so Chromium dispatches pointer boundary events on node removal as the
- * installed app does.
- */
+/** What Playwright turns off in Chromium that a journey needs as the installed app has it. */
+const SHIPPED_FEATURES = [
+  // Pointer boundary events on node removal (microsoft/playwright#38568).
+  "BoundaryEventDispatchTracksNodeRemoval",
+  // What a site stores inside another site's page, kept apart from its own (microsoft/playwright#32230).
+  "ThirdPartyStoragePartitioning",
+];
+
+/** A test-only main entry that starts Chromium with `SHIPPED_FEATURES` on again. */
 export function shippedChromiumEntry(appDir = builtAppDir()): string {
   const entry = join(scratchDir("infinitary-shipped-chromium-entry-"), "entry.mjs");
   writeFileSync(
@@ -151,7 +154,7 @@ export function shippedChromiumEntry(appDir = builtAppDir()): string {
     const kept = app.commandLine
       .getSwitchValue("disable-features")
       .split(",")
-      .filter((feature) => feature && feature !== "BoundaryEventDispatchTracksNodeRemoval");
+      .filter((feature) => feature && !${JSON.stringify(SHIPPED_FEATURES)}.includes(feature));
     app.commandLine.appendSwitch("disable-features", kept.join(","));
     app.setAppPath(${JSON.stringify(appDir)});
     await import(${JSON.stringify(pathToFileURL(join(appDir, "out/main/index.js")).href)});
@@ -163,8 +166,10 @@ export function shippedChromiumEntry(appDir = builtAppDir()): string {
 /**
  * The app's one-minute tick shortened to two seconds, for a journey that
  * waits on one of its passes - a redelivery after a restart, a check's
- * reread, a placement sweep (docs/architecture.md, "One clock"). A spec
- * spreads it into `env`; a packaged launch ignores it.
+ * reread, a placement sweep (docs/architecture.md, "One clock") - or that
+ * reads the wake a crewmate's plain report sends
+ * (docs/testing/slow-scripted-commands.md). A spec spreads it into `env`; a
+ * packaged launch ignores it.
  */
 export const SHORT_TICK = { INFINITARY_TICK_PERIOD_MS: "2000" };
 
@@ -329,12 +334,11 @@ const CLOSE_GRACE_MS = 20_000;
 /**
  * How long Playwright's close gets to finish once the app's process has
  * ended, in load time (`budgetTimer`). That close also waits for every pipe
- * to the process to close and for the app's debugging connection to drop. On
- * Linux a program the app started inherits the app's own descriptors, those
- * pipes and that connection among them, so a program left running, such as
- * an approved Secrets run (docs/secrets.md, "Journal and reconciliation"),
- * would hold the close until it ended by itself. A Mac's pipes are let go
- * sooner (`MAC_PIPES_MS`).
+ * to the process to close and for the app's debugging connection to drop, so
+ * another process that still holds one would hold the close until it ended by
+ * itself. A program the app starts on Linux holds neither
+ * (src/core/programDescriptors.ts); a Mac's crash handler holds the pipes,
+ * which are let go sooner there (`MAC_PIPES_MS`).
  */
 const AFTER_EXIT_MS = 2_000;
 
@@ -598,12 +602,6 @@ export function hermeticEnv(input: {
     // Only an explicit Chrome trial may use an installed browser.
     INFINITARY_TASK_BROWSER_ENGINE:
       process.env.INFINITARY_TASK_BROWSER_ENGINE === "chrome" ? "chrome" : "built-in",
-    // Every runtime's crewmates and first mate are served the app's tools, not
-    // commands, unless the spec names another setting (docs/axi-commands.md,
-    // "The switch"): a journey runs at a release version, where Claude crewmates
-    // are served commands, and the stand-in models script tool calls. A spec
-    // that reads the shipped switch names an empty setting.
-    INFINITARY_APP_TOOL_COMMANDS: "none",
     // The computer's size is the common 16 GB, eight-processor one's, never
     // the runner's own (src/core/browser/browserLimit.ts): it runs four task
     // browsers, where a small runner would run one or two. A spec names
@@ -650,6 +648,7 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
     if (!mockProvider) {
       mockProvider = await startMockProvider({ scenarios: options.scenarios });
     }
+    mockProvider.tellsJobsInTurn(options.env?.INFINITARY_TICK_PERIOD_MS !== undefined);
     seedMockModelCatalog(userDataDir, (options.modelsJson ?? mockModelsJson)(mockProvider.port));
   }
 

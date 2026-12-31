@@ -1,5 +1,15 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appPathsFor } from "../paths";
@@ -23,6 +33,12 @@ import { WorkspaceService } from "./workspaceService";
  * left one at a task's path, all its files read untracked, and every later
  * start of that task refused it. Such a copy, its files possibly not all
  * cloned yet, is taken back when the same rule holds against its commit.
+ * And for a copy a quit cut inside `git worktree add -b` (INF-20142): git
+ * points the copy's HEAD at the new branch before its checkout writes the
+ * files and the index, so the copy is on the task's branch with no index,
+ * some of its files and git's marks of the cut checkout. It is finished
+ * when the rule holds against its commit, and a commit no other ref holds
+ * counts as its own.
  */
 
 // Integration budget (docs/test-cohorts.md): real git on every case, about
@@ -175,6 +191,86 @@ async function unindexedCopyFor(
   expect(await git(cwd, ["status", "--porcelain"])).toContain("?? README.md");
 }
 
+/** A copy a quit cut inside `git worktree add -b`. */
+type CutAddCase = {
+  /** How far the checkout got writing the commit's files. */
+  written: "none" | "some" | "all";
+  /** A commit made on the copy's branch, which no other ref holds. */
+  committed: boolean;
+  edited: boolean;
+  untracked: boolean;
+  ignored: boolean;
+  operation: "none" | "bisect";
+};
+
+function cutAddCases(): CutAddCase[] {
+  const all: CutAddCase[] = [];
+  for (const written of ["none", "some", "all"] as const)
+    for (const committed of [false, true])
+      for (const edited of [false, true])
+        for (const untracked of [false, true])
+          for (const ignored of [false, true])
+            for (const operation of ["none", "bisect"] as const)
+              all.push({ written, committed, edited, untracked, ignored, operation });
+  return all;
+}
+
+function cutAddNamed(c: CutAddCase): string {
+  return [
+    "cut worktree add",
+    `${c.written} files written`,
+    c.committed ? "own commit" : "no commit",
+    c.edited ? "edit" : "no edit",
+    c.untracked ? "untracked file" : "no untracked file",
+    c.ignored ? "ignored file" : "no ignored file",
+    `operation ${c.operation}`,
+  ].join(", ");
+}
+
+/**
+ * Makes the case's copy at `cwd` on the task's branch as the cut leaves it:
+ * no index, the files the checkout reached, and the `locked` mark and
+ * `index.lock` git keeps while it works.
+ */
+async function cutAddCopyFor(
+  repo: string,
+  cwd: string,
+  taskId: string,
+  c: CutAddCase,
+): Promise<void> {
+  const branch = `fm/task-${taskId}`;
+  await git(repo, ["worktree", "add", "--quiet", "--no-checkout", "-b", branch, cwd, "main"]);
+  if (c.committed) {
+    const tree = await git(repo, ["rev-parse", "main^{tree}"]);
+    const own = await git(repo, ["commit-tree", tree, "-p", "main", "-m", `own ${taskId}`]);
+    await git(repo, ["update-ref", `refs/heads/${branch}`, own]);
+  }
+  if (c.written !== "none") {
+    const scratch = scratchDir("infinitary-take-back-index-");
+    const env = { GIT_INDEX_FILE: join(scratch, "index") };
+    await git(cwd, ["read-tree", "HEAD"], { env });
+    await git(cwd, ["checkout-index", "--all"], { env });
+  }
+  if (c.written === "some") rmSync(join(cwd, "src", "main.ts"));
+  if (c.operation === "bisect") await git(cwd, ["bisect", "start"]);
+  // Before any file, `.gitignore` is not there to ignore a dependency tree,
+  // and no install has run in a copy whose checkout never began.
+  if (c.written !== "none") {
+    mkdirSync(join(cwd, "node_modules", "dep"), { recursive: true });
+    writeFileSync(join(cwd, "node_modules", "dep", "index.js"), "module.exports = 1;\n");
+  }
+  if (c.edited) writeFileSync(join(cwd, "README.md"), "# edited by the task\n");
+  if (c.untracked) writeFileSync(join(cwd, "notes.txt"), "untracked\n");
+  if (c.ignored) writeFileSync(join(cwd, ".env"), "SECRET=1\n");
+  writeFileSync(join(await ownGitDir(cwd), "locked"), "initializing\n");
+  writeFileSync(await gitPath(cwd, "index.lock"), "");
+  expect(existsSync(await gitPath(cwd, "index"))).toBe(false);
+}
+
+async function ownGitDir(cwd: string): Promise<string> {
+  return git(cwd, ["rev-parse", "--absolute-git-dir"]);
+}
+
 async function gitPath(cwd: string, name: string): Promise<string> {
   return git(cwd, ["rev-parse", "--path-format=absolute", "--git-path", name]);
 }
@@ -281,4 +377,114 @@ describe("a start takes back a copy at its task's path only when switching it lo
       }),
     );
   });
+  it("holds for a copy a cut worktree add left on its branch, for every combination of files written, own commit, edit, untracked and ignored file, and operation under way", async () => {
+    const all = cutAddCases();
+    expect(all).toHaveLength(96);
+    const template = await project();
+    await Promise.all(
+      Array.from({ length: LANES }, async (_, lane) => {
+        const repo = scratchDir("infinitary-take-back-lane-");
+        cpSync(template, repo, { recursive: true });
+        const main = await git(repo, ["rev-parse", "main"]);
+        const paths = appPathsFor(scratchDir("infinitary-take-back-home-"));
+        const workspace = new WorkspaceService(paths, { pool: false });
+        const lanes = all.filter((_, at) => at % LANES === lane);
+        for (const [n, c] of lanes.entries()) {
+          const taskId = `wa${lane}x${String(n).padStart(3, "0")}`;
+          const cwd = join(paths.worktreesDir, taskId);
+          await cutAddCopyFor(repo, cwd, taskId, c);
+          const finishes =
+            !c.committed && !c.edited && !c.untracked && !c.ignored && c.operation === "none";
+          const gitDir = await ownGitDir(cwd);
+          const before = await stateOf(cwd);
+          const start = workspace.createTaskWorktree(taskId, repo);
+          if (finishes) {
+            const ws = await start;
+            expect(ws.cwd, cutAddNamed(c)).toBe(cwd);
+            expect(await git(cwd, ["symbolic-ref", "--short", "HEAD"]), cutAddNamed(c)).toBe(
+              `fm/task-${taskId}`,
+            );
+            expect(await git(cwd, ["rev-parse", "HEAD"]), cutAddNamed(c)).toBe(main);
+            expect(await git(cwd, ["status", "--porcelain", "--ignored"]), cutAddNamed(c)).toBe(
+              c.written === "none" ? "" : "!! node_modules/",
+            );
+            expect(existsSync(join(gitDir, "locked")), cutAddNamed(c)).toBe(false);
+          } else {
+            await expect(start, cutAddNamed(c)).rejects.toThrow("nothing was replaced");
+            expect(await stateOf(cwd), cutAddNamed(c)).toEqual(before);
+            expect(existsSync(await gitPath(cwd, "index")), cutAddNamed(c)).toBe(false);
+            expect(existsSync(join(gitDir, "locked")), cutAddNamed(c)).toBe(true);
+            expect(existsSync(await gitPath(cwd, "index.lock")), cutAddNamed(c)).toBe(true);
+          }
+        }
+      }),
+    );
+  });
+
+  // A filter git runs while checking out stops git itself, which no stand-in can do; Windows has no `ps` to find it by.
+  it.skipIf(process.platform === "win32")(
+    "finishes the copy a real git worktree add -b left when stopped in its checkout",
+    async () => {
+      const repo = await project();
+      writeFileSync(join(repo, ".gitattributes"), "src/main.ts filter=cut\n");
+      await git(repo, ["add", ".gitattributes"]);
+      await git(repo, ["commit", "--quiet", "-m", "cut filter"]);
+      const main = await git(repo, ["rev-parse", "main"]);
+      // Stops `git worktree add` with SIGKILL, as a quit that leaves it no
+      // cleanup does, then the checkout it runs and this filter's own shell.
+      const cut = join(scratchDir("infinitary-take-back-cut-"), "cut.sh");
+      writeFileSync(
+        cut,
+        [
+          "#!/bin/sh",
+          "p=$PPID",
+          "below=",
+          'while [ "$p" -gt 1 ]; do',
+          '  case "$(ps -o command= -p "$p")" in',
+          '    *"worktree add"*) kill -9 "$p"; [ -n "$below" ] && kill -9 $below; exit 1 ;;',
+          "  esac",
+          '  below="$below $p"',
+          '  p=$(ps -o ppid= -p "$p" | tr -d " ")',
+          "done",
+          "exit 1",
+          "",
+        ].join("\n"),
+      );
+      chmodSync(cut, 0o755);
+      const paths = appPathsFor(scratchDir("infinitary-take-back-home-"));
+      const taskId = "cutadd";
+      const cwd = join(paths.worktreesDir, taskId);
+      mkdirSync(paths.worktreesDir, { recursive: true });
+      await expect(
+        promisify(execFile)(
+          "git",
+          // git runs the filter through a shell, and a scratch folder's path may hold a space.
+          [
+            "-c",
+            `filter.cut.smudge='${cut}'`,
+            "worktree",
+            "add",
+            "-b",
+            `fm/task-${taskId}`,
+            cwd,
+            "main",
+          ],
+          { cwd: repo },
+        ),
+      ).rejects.toThrow();
+      expect(await git(cwd, ["symbolic-ref", "--short", "HEAD"])).toBe(`fm/task-${taskId}`);
+      expect(existsSync(await gitPath(cwd, "index"))).toBe(false);
+      expect(existsSync(join(cwd, "src", "main.ts"))).toBe(false);
+      const gitDir = await ownGitDir(cwd);
+      expect(existsSync(join(gitDir, "locked"))).toBe(true);
+
+      const workspace = new WorkspaceService(paths, { pool: false });
+      const ws = await workspace.createTaskWorktree(taskId, repo);
+      expect(ws.cwd).toBe(cwd);
+      expect(await git(cwd, ["symbolic-ref", "--short", "HEAD"])).toBe(`fm/task-${taskId}`);
+      expect(await git(cwd, ["rev-parse", "HEAD"])).toBe(main);
+      expect(await git(cwd, ["status", "--porcelain", "--ignored"])).toBe("");
+      expect(existsSync(join(gitDir, "locked"))).toBe(false);
+    },
+  );
 });

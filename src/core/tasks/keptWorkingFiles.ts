@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { fileSizeWords } from "@shared/attachments";
 import { type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import {
@@ -7,7 +8,10 @@ import {
   type KeptFilesView,
   keepsLonger,
 } from "@shared/keptFiles";
+import { kindAt } from "../files/noFollow";
+import type { OutsideReads } from "../integrations/outsideReads";
 import type { AppPaths } from "../paths";
+import { HANDOVER_IN_DIR_NAME } from "./handoverFiles";
 import { KeptFilesStore, keptFilesRequest, keptGoes, noteKeptRemoved } from "./keptFilesStore";
 import type { TaskService } from "./taskService";
 import { TEMP_DIR_NAME } from "./taskTemp";
@@ -45,10 +49,14 @@ export type KeptWorkingFilesOptions = {
   /** The person's chosen length, read at each decision so a change applies at once. */
   length: () => KeptFilesLength;
   /** The files from outside the ledger names in a task's hand-over folder, and their removal from it. */
-  outside: {
-    filesOf: (taskId: string) => readonly { file: string }[];
-    removed: (taskId: string, files: readonly string[]) => void;
-  };
+  outside: Pick<
+    OutsideReads,
+    | "filesOf"
+    | "removed"
+    | "filesDueOnReturn"
+    | "rememberFilesDueOnReturn"
+    | "clearFilesDueOnReturn"
+  >;
   /**
    * When the person last pressed Remove or purged, on the home's clock, so
    * a computer that runs work deletes what it kept before (`keptBy`);
@@ -141,17 +149,32 @@ export class KeptWorkingFiles {
    */
   keepThere(taskId: string, closedAt: number): KeptFilesKeep | null {
     if (this.keptUntil(closedAt) === null) return null;
-    return this.keepOf(taskId, closedAt, this.outsideOf(taskId));
+    return this.keepOf(
+      taskId,
+      closedAt,
+      this.options.outside.filesOf(taskId).map(({ file }) => file),
+    );
   }
 
   /**
    * A computer that runs work answered that it kept these parts of a task's
    * folder under `keep`: when the temporary folder is among them, the files
-   * from outside it named went first, so the ledger forgets them.
+   * from outside it named went first. Their counterparts here still need to go before the home folder is kept.
    */
-  keptThere(taskId: string, keep: KeptFilesKeep, kept: readonly string[]): void {
-    if (keep.outside && keep.outside.length > 0 && kept.includes(TEMP_DIR_NAME))
-      this.options.outside.removed(taskId, keep.outside);
+  async keptThere(taskId: string, keep: KeptFilesKeep, kept: readonly string[]): Promise<void> {
+    if (!keep.outside?.length || !kept.includes(TEMP_DIR_NAME)) return;
+    const { outside } = this.options;
+    await outside.rememberFilesDueOnReturn(taskId, this.handoverHere(taskId), keep.outside);
+    outside.removed(taskId, keep.outside);
+  }
+
+  async homeTempWent(taskId: string): Promise<void> {
+    if ((await kindAt(this.handoverHere(taskId))) === undefined)
+      this.options.outside.clearFilesDueOnReturn(taskId);
+  }
+
+  private handoverHere(taskId: string): string {
+    return join(this.options.paths.crewmatesDir, taskId, TEMP_DIR_NAME, HANDOVER_IN_DIR_NAME);
   }
 
   /**
@@ -185,8 +208,11 @@ export class KeptWorkingFiles {
   async keepTemp(taskId: string, closedAt: number, temp: string): Promise<boolean> {
     const outside = this.outsideOf(taskId);
     const moved = await this.store.keepTemp(taskId, temp, this.keepOf(taskId, closedAt, outside));
-    // Gone from the hand-over folder whether or not the rest moved.
-    if (outside.length > 0) this.options.outside.removed(taskId, outside);
+    // Gone from the hand-over folder whether or not the rest moved. For a task on another
+    // computer the ledger names the files there, which may still stand.
+    if (outside.length > 0 && !this.options.tasks.get(taskId)?.deviceId)
+      this.options.outside.removed(taskId, outside);
+    if (moved) await this.homeTempWent(taskId);
     return moved;
   }
 
@@ -279,6 +305,12 @@ export class KeptWorkingFiles {
   }
 
   private outsideOf(taskId: string): string[] {
-    return this.options.outside.filesOf(taskId).map((entry) => entry.file);
+    const { outside } = this.options;
+    return [
+      ...new Set([
+        ...outside.filesOf(taskId).map(({ file }) => file),
+        ...outside.filesDueOnReturn(taskId),
+      ]),
+    ];
   }
 }

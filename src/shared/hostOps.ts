@@ -59,6 +59,9 @@ export const FSEVENTSD_AUTO_RESTART_OP = "restart-fseventsd-automatic" as const;
 /** Removes a Mac's automatic restart job once Computer cleanup is off. */
 export const FSEVENTSD_AUTO_OFF_OP = "turn-off-fseventsd-automatic" as const;
 
+/** Interrupts the first mate's turn from its quiet card (`arg` = the turn's id, so a late press ends no later one). */
+export const INTERRUPT_FIRSTMATE_OP = "interrupt-firstmate" as const;
+
 export const HOST_OPS = [
   FSEVENTSD_RESTART_OP,
   FSEVENTSD_AUTO_RESTART_OP,
@@ -68,6 +71,7 @@ export const HOST_OPS = [
   "decline-move-back",
   "decline-offer",
   "retry-firstmate",
+  INTERRUPT_FIRSTMATE_OP,
   "try-again",
   "keep-going-on-credits",
   "use-saved-reset",

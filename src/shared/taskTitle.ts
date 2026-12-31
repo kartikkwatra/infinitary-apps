@@ -10,7 +10,7 @@
 // program part's label - has no author to refuse, so it ends on its last
 // whole word that fits, marked with an ellipsis, never mid-word.
 
-import { cutText } from "./textCut";
+import { cutText } from "./textCut.ts";
 
 /** The room a task title has, counted as every title check counts it, in UTF-16 code units. */
 export const TASK_TITLE_MAX = 64;

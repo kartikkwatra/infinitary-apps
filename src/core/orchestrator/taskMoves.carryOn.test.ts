@@ -170,9 +170,9 @@ describe("a carry-on move", () => {
     const held = h.inbox.enqueue(h.taskId, "Run the release checklist.");
     for (let end = 0; end < 2; end += 1) {
       h.inbox.markDelivered([held]);
-      h.inbox.releaseCut([held], { unexpected: true });
+      h.inbox.holds.releaseCut([held], { unexpected: true });
     }
-    expect(h.inbox.stuck(h.taskId)).toMatchObject({ crashes: 2 });
+    expect(h.inbox.holds.stuck(h.taskId)).toMatchObject({ crashes: 2 });
 
     const answer = await h.supervisor.moves.requestMove(h.taskId, {
       by: "firstmate",
@@ -181,7 +181,7 @@ describe("a carry-on move", () => {
 
     expect(answer.ok).toBe(true);
     await vi.waitFor(() => expect(h.tasks.get(h.taskId)?.accountId).toBe("acct-grok-2"));
-    expect(h.inbox.stuck(h.taskId)).toBeUndefined();
+    expect(h.inbox.holds.stuck(h.taskId)).toBeUndefined();
   });
 
   // Plan: the account way comes first at the turn's end too, and the switch waits on the record, so a quit keeps it.

@@ -1,16 +1,18 @@
 import { answerDoneRest } from "@shared/cardLeave";
-import type { DropTaskReview, TaskLifecycleOp } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, wordedLine } from "@shared/i18n/said";
+import type { RoomStart } from "@shared/placement";
 import {
   computerMoveLine,
   MOVE_LABELS,
   moveDestinationName,
   RECORD_NEXT_LABELS,
-  type RecordBar,
+  startAnywayAsk,
 } from "@shared/recordBar";
+import type { RecordBar } from "@shared/recordBarRule";
 import { closeDoneConfirm, closeDoneLabel } from "@shared/recordCloseDone";
 import { dropQuestionOf, dropRefusalOf } from "@shared/recordDrop";
+import type { DropTaskReview, TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import type { TaskStatusReading } from "@shared/taskPresentation";
 import type {
   ComputerMoveView,
@@ -23,7 +25,7 @@ import type {
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useCommandKeys } from "../app/keyHints";
-import { Badge, Button, IconButton, PinGlyph, pinActionLabel } from "../design";
+import { Badge, Button, IconButton, NamedLines, PinGlyph, pinActionLabel } from "../design";
 import { useCardFindField } from "../design/cards/CardFind";
 import { CardCorner } from "../design/cards/CardSize";
 import { useCutWords } from "../design/core/overflowTitle";
@@ -299,6 +301,11 @@ export type RecordMove = {
  * takes the end slot and focus, the confirm sentence says what the close
  * does to the work, and a primary Close as done takes the next slot. The
  * record stays, and reads Done once the close is accepted.
+ *
+ * Start now on a task that waits for a computer with room asks once too,
+ * naming that computer and what it is short of, with Cancel in the next slot
+ * it was pressed in and its confirm in the end slot (docs/task-board.md,
+ * "Start now on a task that waits for room").
  */
 export function RecordPaneFooter({
   bar,
@@ -309,6 +316,7 @@ export function RecordPaneFooter({
   doneCloses,
   revision,
   notice,
+  startNow,
   onRun,
   onShowCard,
   move,
@@ -329,6 +337,8 @@ export function RecordPaneFooter({
   revision: unknown;
   /** Why its last start did not happen, said between the slots at rest, beside Try again. */
   notice?: string;
+  /** Where Start now would start a task that waits for room, and what that computer is short of. */
+  startNow?: RoomStart;
   onRun: (op: TaskLifecycleOp, review?: DropTaskReview) => Promise<unknown>;
   onShowCard: () => void;
   move?: RecordMove;
@@ -338,7 +348,7 @@ export function RecordPaneFooter({
   /** A change of effort that waits for the turn to end, or reopens the conversation now. */
   effortSwitch?: RecordEffortSwitch;
 }) {
-  const [confirming, setConfirming] = useState<"drop" | "close-done" | null>(null);
+  const [confirming, setConfirming] = useState<"drop" | "close-done" | "start-anyway" | null>(null);
   const [closingDone, setClosingDone] = useState(false);
   const [pending, setPending] = useState<TaskLifecycleOp | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -370,6 +380,11 @@ export function RecordPaneFooter({
   useEffect(() => {
     setConfirming((asked) => (asked === "close-done" ? null : asked));
   }, [closeDone?.offered, taskKey]);
+  // The ask names one computer and one shortage: another, or none, asks anew.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the served start and the task are the triggers.
+  useEffect(() => {
+    setConfirming((asked) => (asked === "start-anyway" ? null : asked));
+  }, [startNow?.computer, startNow?.short, taskKey]);
   // A move that started, or a task that may no longer move, closes the picker.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the move's state and the task are the triggers.
   useEffect(() => {
@@ -477,15 +492,19 @@ export function RecordPaneFooter({
 
   const askingDone = confirming === "close-done" && offersDone;
   const asking = confirming === "drop" && end !== null;
-  const choosing = !asking && !askingDone && picking !== null;
-  let confirmLine = "";
+  const askingRoom =
+    confirming === "start-anyway" && bar.next === "start-anyway" && startNow !== undefined;
+  const choosing = !asking && !askingDone && !askingRoom && picking !== null;
+  let confirmLine: React.ReactNode = "";
   if (askingDone) confirmLine = closeDoneConfirm(taskKey);
-  else if (asking) confirmLine = dropQuestionOf(taskKey, end, effects, questions);
+  else if (asking)
+    confirmLine = <NamedLines lines={dropQuestionOf(taskKey, end, effects, questions)} scroll />;
+  else if (askingRoom) confirmLine = startAnywayAsk(startNow);
 
   let endButton: React.ReactNode = null;
   let nextButton: React.ReactNode = null;
   let doneButton: React.ReactNode = null;
-  let between: React.ReactNode = confirmLine;
+  let between = confirmLine;
   if (askingDone) {
     // Its own key: the end slot's Drop task must not be reused, or autoFocus never runs.
     endButton = (
@@ -508,6 +527,33 @@ export function RecordPaneFooter({
         onClick={confirmDone}
       >
         {closeDoneLabel()}
+      </Button>
+    );
+  } else if (askingRoom) {
+    // Start now was pressed in the next slot, so Cancel takes that spot: a second
+    // click there cancels, and never starts the task before its ask is read.
+    endButton = (
+      <Button
+        key="start-anyway-confirm"
+        variant="primary"
+        data-record-start-anyway-confirm=""
+        pending={pending === "start-anyway"}
+        disabled={busy}
+        onClick={() => run("start-anyway")}
+      >
+        {RECORD_NEXT_LABELS["start-anyway"]}
+      </Button>
+    );
+    // Its own key, as Close as done's Cancel: focus moves here off the pressed Start now.
+    nextButton = (
+      <Button
+        key="start-anyway-cancel"
+        variant="secondary"
+        autoFocus
+        disabled={busy}
+        onClick={() => setConfirming(null)}
+      >
+        {m.recordDropCancel()}
       </Button>
     );
   } else if (choosing) {
@@ -693,6 +739,19 @@ export function RecordPaneFooter({
           {RECORD_NEXT_LABELS.starting}
         </Button>
       );
+    } else if (bar.next === "start-anyway") {
+      nextButton = (
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={() => {
+            setError(null);
+            setConfirming("start-anyway");
+          }}
+        >
+          {RECORD_NEXT_LABELS["start-anyway"]}
+        </Button>
+      );
     } else if (bar.next) {
       const op: TaskLifecycleOp =
         bar.next === "start" || bar.next === "try-again"
@@ -715,7 +774,9 @@ export function RecordPaneFooter({
 
   return (
     <div
-      data-record-footer={asking || askingDone ? "confirm" : choosing ? "move" : "bar"}
+      data-record-footer={
+        asking || askingDone || askingRoom ? "confirm" : choosing ? "move" : "bar"
+      }
       data-record-end={end ?? "none"}
       data-record-next={bar.next ?? "none"}
       style={{
@@ -741,7 +802,8 @@ export function RecordPaneFooter({
         <div
           {...(asking ? { "data-record-confirm": end } : {})}
           {...(askingDone ? { "data-record-confirm": "close-done" } : {})}
-          {...(!asking && !askingDone && !choosing && move?.computerMove
+          {...(askingRoom ? { "data-record-confirm": "start-anyway" } : {})}
+          {...(!asking && !askingDone && !askingRoom && !choosing && move?.computerMove
             ? { "data-record-move": move.computerMove.state }
             : {})}
           style={{
@@ -771,10 +833,10 @@ export function RecordPaneFooter({
       {/* A switch to another model, and a change of effort, each have their
           own line under the slots, beside whatever a move to another computer
           says between them. */}
-      {modelSwitch && !asking && !askingDone && !choosing && (
+      {modelSwitch && !asking && !askingDone && !askingRoom && !choosing && (
         <ModelSwitchLine change={modelSwitch} />
       )}
-      {effortSwitch && !asking && !askingDone && !choosing && (
+      {effortSwitch && !asking && !askingDone && !askingRoom && !choosing && (
         <EffortSwitchLine change={effortSwitch} />
       )}
     </div>

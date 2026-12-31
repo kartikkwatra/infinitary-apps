@@ -121,7 +121,7 @@ struct PhoneCrewSummary: View {
     private func reviewing(_ builderID: String) -> some View {
         let builder = tasks.first { $0.id == builderID }
         return keyRow(PhoneMessages.crewSummaryReviewing(), id: "crew-summary-reviewing") {
-            if let builder { keyButton(builder.key, task: builder) } else { Text(PhoneMessages.crewSummaryAnotherTask()).font(PhoneFont.micro) }
+            if let builder { keyButton(builder.key, task: builder) } else { Text(PhoneMessages.crewSummaryAnotherTask()).font(PhoneFont.caption) }
         }
     }
 
@@ -225,15 +225,10 @@ struct PhoneCrewSummary: View {
             if let plan {
                 let counts = PhoneTaskFacts.planCounts(plan.items)
                 factRow(PhoneMessages.uiTaskFactsProgress()) {
-                    HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
-                        Text(counts.countWords()).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize()
-                        if counts.skipped > 0 { Text(PhoneMessages.uiTaskFactsPlanSkipped(count: counts.skipped)).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize() }
-                        Text("·").foregroundStyle(PhoneTheme.muted)
-                        Text(counts.current ?? (counts.done == counts.total ? PhoneMessages.uiTaskFactsAllDone() : PhoneMessages.uiTaskFactsBetweenItems())).lineLimit(1)
-                            .accessibilityIdentifier("crew-summary-plan")
-                        Spacer(minLength: 0)
-                        if let at = plan.at { PhoneFactAge(words: PhoneTaskFacts.relativeAge(at, now: max(now, at))) }
-                    }
+                    PhonePlanProgress(count: counts.countWords(),
+                                      skipped: counts.skipped > 0 ? PhoneMessages.uiTaskFactsPlanSkipped(count: counts.skipped) : nil,
+                                      step: counts.current ?? (counts.done == counts.total ? PhoneMessages.uiTaskFactsAllDone() : PhoneMessages.uiTaskFactsBetweenItems()),
+                                      age: plan.at.map { PhoneTaskFacts.relativeAge($0, now: max(now, $0)) })
                 }
             }
         }
@@ -376,13 +371,140 @@ struct PhoneFooterRow: Layout {
 struct PhoneFactLabel: View {
     let text: String
     var body: some View {
-        Text(text).textCase(.uppercase).font(PhoneFont.label).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.muted)
+        Text(text).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
     }
 }
 
 struct PhoneFactAge: View {
     let words: String
     var body: some View { Text(words).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize() }
+}
+
+/// The Progress fact: the count, then the step's name and the plan's age. The name stands beside the count while it keeps
+/// its first `PhonePlanProgressRow.leastLetters` letters there, cut or whole. Where it cannot, as at the largest text
+/// sizes, it takes a line of its own under the count with the age, the way a panel's parts go under its title: in less
+/// room than its ellipsis a name is drawn through a letter, and one or two letters read as a stray mark (INF-17890).
+struct PhonePlanProgress: View {
+    let count: String
+    let skipped: String?
+    let step: String
+    let age: String?
+
+    var body: some View {
+        PhonePlanProgressRow {
+            Text(count).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize(horizontal: false, vertical: true).layoutValue(key: PhonePlanProgressRole.self, value: .count)
+            if let skipped {
+                Text(skipped).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize(horizontal: false, vertical: true).layoutValue(key: PhonePlanProgressRole.self, value: .count)
+            }
+            Text(step).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("crew-summary-plan")
+                .layoutValue(key: PhonePlanProgressRole.self, value: .step)
+            Text(PhonePlanProgressRow.least(step)).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+                .layoutValue(key: PhonePlanProgressRole.self, value: .least)
+            if let age { PhoneFactAge(words: age).layoutValue(key: PhonePlanProgressRole.self, value: .age) }
+        }
+    }
+}
+
+enum PhonePlanProgressRole: LayoutValueKey {
+    static let defaultValue: Part? = nil
+    enum Part { case count, step, least, age }
+}
+
+/// Places `PhonePlanProgress` on one first baseline, or with the name and age on a line under the count,
+/// the age under the name where the name would not keep its first letters beside it.
+struct PhonePlanProgressRow: Layout {
+    static let leastLetters = 4
+    /// A subpixel of rounding is not a count that does not fit. The name's choices take none, so it never stands in less
+    /// room than its least.
+    private static let slack: CGFloat = 0.5
+
+    /// The least of the name the row keeps beside the count: its first letters and an ellipsis, or the whole of a shorter name.
+    static func least(_ step: String) -> String { step.count > leastLetters ? String(step.prefix(leastLetters)) + "…" : step }
+
+    private struct Places {
+        var size = CGSize.zero
+        var baseline: CGFloat = 0
+        var frames: [(view: LayoutSubview, frame: CGRect)] = []
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        places(proposal.width, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // The room it was measured in, as `PhoneFooterRow` does, so the name is not cut again from a rounded width.
+        for (view, frame) in places(proposal.width ?? bounds.width, subviews).frames {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// The fact's label stands on the first line's baseline.
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard guide == .firstTextBaseline else { return nil }
+        return places(proposal.width ?? bounds.width, subviews).baseline
+    }
+
+    private func places(_ width: CGFloat?, _ subviews: Subviews) -> Places {
+        func parts(_ part: PhonePlanProgressRole.Part) -> [LayoutSubview] { subviews.filter { $0[PhonePlanProgressRole.self] == part } }
+        func ideal(_ view: LayoutSubview) -> CGSize { view.sizeThatFits(.unspecified) }
+        let gap = PhoneTheme.space2
+        let counts = parts(.count), age = parts(.age).first
+        guard let step = parts(.step).first else { return Places() }
+        let countsWidth = counts.map { ideal($0).width }.reduce(0, +) + gap * CGFloat(max(0, counts.count - 1))
+        let stepWhole = ideal(step).width, least = parts(.least).first.map { ideal($0).width } ?? stepWhole
+        let ageWidth = age.map { ideal($0).width + gap } ?? 0
+        let room = width ?? .infinity
+        let beside = room - countsWidth - gap - ageWidth
+        let below = beside < min(stepWhole, least)
+
+        var places = Places()
+        /// One line from `top`: each view at its own width, on the line's first baseline; the age, if any, at its end.
+        func line(_ items: [(LayoutSubview, CGFloat)], top: CGFloat, withAge: Bool) -> CGFloat {
+            let sized = items.map { view, width in (view, width, view.dimensions(in: ProposedViewSize(width: width, height: nil))) }
+            let ageSize = withAge ? age.map { $0.dimensions(in: .unspecified) } : nil
+            let all = sized.map(\.2) + [ageSize].compactMap(\.self)
+            let baseline = all.map { $0[.firstTextBaseline] }.max() ?? 0
+            let descent = all.map { $0.height - $0[.firstTextBaseline] }.max() ?? 0
+            var x: CGFloat = 0
+            for (view, width, size) in sized {
+                places.frames.append((view, CGRect(x: x, y: top + baseline - size[.firstTextBaseline], width: width, height: size.height)))
+                x += width + gap
+            }
+            if let age, let ageSize {
+                let end = room.isFinite ? max(x, room - ageSize.width) : x
+                places.frames.append((age, CGRect(x: end, y: top + baseline - ageSize[.firstTextBaseline], width: ageSize.width, height: ageSize.height)))
+                x = end + ageSize.width + gap
+            }
+            places.size.width = max(places.size.width, x - gap)
+            if top == 0 { places.baseline = baseline }
+            return top + baseline + descent
+        }
+        // A count wider than the row, as at the largest sizes on a narrow phone, wraps between its words.
+        let countItems = counts.map { ($0, min(ideal($0).width, room)) }
+        if below {
+            // The skipped words follow the count while both fit, and take a line of their own under it where they do not.
+            var counted: [[(LayoutSubview, CGFloat)]] = []
+            for item in countItems {
+                if let last = counted.last, last.reduce(0, { $0 + $1.1 + gap }) + item.1 <= room + Self.slack { counted[counted.count - 1].append(item) }
+                else { counted.append([item]) }
+            }
+            let first = counted.reduce(CGFloat(0)) { top, items in line(items, top: top, withAge: false) }
+            // The age follows the name while the name keeps its first letters beside it, and goes under the name where not.
+            let ageBeside = room - ageWidth >= min(stepWhole, least)
+            let kept = max(0, min(stepWhole, ageBeside ? room - ageWidth : room))
+            let named = line([(step, kept)], top: first, withAge: ageBeside)
+            places.size.height = ageBeside ? named : line([], top: named, withAge: true)
+        } else {
+            let kept = max(0, min(stepWhole, beside))
+            places.size.height = line(countItems + [(step, kept)], top: 0, withAge: true)
+        }
+        if room.isFinite { places.size.width = room }
+        // A layout cannot leave a view out, so the measuring words go far off screen.
+        for view in subviews where !places.frames.contains(where: { $0.view == view }) {
+            places.frames.append((view, CGRect(x: -10_000, y: 0, width: 0, height: 0)))
+        }
+        return places
+    }
 }
 
 /// One fact: its small label in a side column on the first line of its value. The column is as wide as the widest label
@@ -559,19 +681,34 @@ struct PhoneSlotBadge: View {
     let slot: String
 
     var body: some View {
-        let (label, color, bars): (String, Color, Int) = switch slot {
-        case "premium": (PhoneMessages.uiSlotPremium(), PhoneTheme.slotPremium, 4)
-        case "high": (PhoneMessages.uiSlotHigh(), PhoneTheme.slotHigh, 3)
-        case "low": (PhoneMessages.uiSlotLow(), PhoneTheme.slotLow, 1)
-        default: (PhoneMessages.uiSlotMedium(), PhoneTheme.slotMedium, 2)
+        let (label, color): (String, Color) = switch slot {
+        case "premium": (PhoneMessages.uiSlotPremium(), PhoneTheme.slotPremium)
+        case "high": (PhoneMessages.uiSlotHigh(), PhoneTheme.slotHigh)
+        case "low": (PhoneMessages.uiSlotLow(), PhoneTheme.slotLow)
+        default: (PhoneMessages.uiSlotMedium(), PhoneTheme.slotMedium)
         }
         HStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(0..<4, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1).fill(i < bars ? color : PhoneTheme.raised).frame(width: 3, height: CGFloat(4 + i * 2))
-                }
+            PhoneSlotBars(slot: slot)
+            Text(label).font(PhoneFont.caption).fontWeight(.medium).foregroundStyle(color)
+        }
+    }
+}
+
+/// The badge's bars alone, in the level's color: a menu row names the level beside them.
+struct PhoneSlotBars: View {
+    let slot: String
+
+    var body: some View {
+        let (color, bars): (Color, Int) = switch slot {
+        case "premium": (PhoneTheme.slotPremium, 4)
+        case "high": (PhoneTheme.slotHigh, 3)
+        case "low": (PhoneTheme.slotLow, 1)
+        default: (PhoneTheme.slotMedium, 2)
+        }
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(0..<4, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1).fill(i < bars ? color : PhoneTheme.raised).frame(width: 3, height: CGFloat(4 + i * 2))
             }
-            Text(label).textCase(.uppercase).font(PhoneFont.micro).fontWeight(.medium).tracking(PhoneFont.labelTracking).foregroundStyle(color)
         }
     }
 }

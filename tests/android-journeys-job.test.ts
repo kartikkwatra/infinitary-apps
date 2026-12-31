@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { jobStarts, loadYamlFile } from "./helpers/releaseWorkflows";
+import { firstTry, jobStarts, loadYamlFile } from "./helpers/releaseWorkflows";
 
 // The ask (INF-13091): an Android journeys job that fails in setup ends quickly. In run 49179783676, job 6's second
 // attempt failed setting Gradle up after three minutes, then sat in the step that keeps the journeys' reports, with no
@@ -13,9 +13,10 @@ type Step = {
   "continue-on-error"?: boolean;
   "timeout-minutes"?: number;
 };
-const { steps } = (
-  loadYamlFile(".github/workflows/android.yml") as { jobs: { journeys: { steps: Step[] } } }
-).jobs.journeys;
+const steps = firstTry(
+  (loadYamlFile(".github/workflows/android.yml") as { jobs: { journeys: { steps: Step[] } } }).jobs
+    .journeys.steps,
+);
 const emulator = steps.findIndex(({ id }) => id === "emulator");
 const reports = steps.findIndex(({ name }) => name === "Keep the failed journeys' reports");
 const linkRecords = steps.findIndex(({ name }) => name === "Keep the adb link records");

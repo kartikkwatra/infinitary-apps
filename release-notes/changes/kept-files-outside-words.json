@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "kept-files-outside-words",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Google and X content also goes from working files a first mate left on another computer",
+      "body": "When your first mate moves away from a computer, the closed tasks' working files you kept there can hold what your crew read from Google or X. That content is now removed when its 30 days end, and when you use Delete Google content or Delete X content. If that computer is out of reach or needs an update, it is removed once Infinitary there can answer, and the delete says so. The rest of each file stays.",
+      "noPicture": "Nothing on screen looks different; the content goes from files on the other computer.",
+      "noDocsSite": "The docs site already says this content goes after 30 days and on a delete; this fix makes that hold for these files too.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

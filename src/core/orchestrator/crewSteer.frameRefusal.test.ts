@@ -46,8 +46,8 @@ import { guidanceMarkOf, guidanceOf, laneTurnText, RESTART_REPLAY_NOTE, renderWa
 
 fakeCrewTimersEachTest();
 // Each case spies on its own supervisor's approvals, and a spy left in place keeps the object it
-// replaced a method on: here the whole case, with every frame-sized order it relayed, for every
-// later file its shared worker runs.
+// replaced a method on: here the whole case, with every frame-sized order it relayed, through
+// every later case.
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -358,7 +358,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
         undefined,
         fresh.settling.approvals.guidanceHoldOf(h.taskId, authorization()),
       ),
-    ).toContain("move_task it to this computer");
+    ).toContain("infinitary-task-axi move it to this computer");
 
     // Unchanged, the next message leaves it set aside, its attempts unspent.
     await fresh.steer.steerCrewmate(h.taskId, "Any news?", "firstmate");
@@ -847,7 +847,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
     const long = rowOf("Long message.");
     expect(frames).toHaveLength(1);
     h.inbox.markDelivered([cut, long]);
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     reachable = true;
     expect(h.inbox.get(cut)?.cuts).toBe(1);
     expect(h.inbox.get(long)?.cuts).toBe(1);
@@ -1386,7 +1386,7 @@ describe("a line its computer's link refused as longer than one frame", () => {
     expect(h.inbox.inFlight(h.taskId).map((each) => each.id)).toContain(row.id);
     expect(guidanceOf(h.inbox.get(row.id)?.facts)?.refused).toBeUndefined();
     // The next launch gives back the attempt of a delivery it never heard the end of.
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     expect(h.inbox.get(row.id)?.attempts).toBe(2);
     expect(h.inbox.get(row.id)?.escalatedAt).toBeNull();
   });

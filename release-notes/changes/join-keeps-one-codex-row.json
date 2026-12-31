@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "join-keeps-one-codex-row",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "One Codex account no longer shows twice after your first mate joins a computer",
+      "body": "When your first mate moved onto a computer that already ran work, and both had signed in to the same ChatGPT account for Codex, Settings listed that account twice and could count its allowance as two. Infinitary now saves a hash of the account each time it reads the allowance, and the join keeps one row when the hashes match. A sign-in whose allowance was never read keeps its own row. A pair already listed twice stays as it is: remove either one in Settings → Subscriptions.",
+      "noPicture": "Subscriptions looks the same; only which rows a join keeps changes, and a test covers it.",
+      "noDocsSite": "The page on moving your first mate says its subscriptions come along and promises nothing about rows for the same account, so it stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

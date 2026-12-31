@@ -117,9 +117,9 @@ describe("Usage's numbers", () => {
   });
 
   it("names the period's local dates", () => {
-    expect(periodLabel(summary())).toBe("Sep 6–Oct 5 · Local dates");
+    expect(periodLabel(summary())).toBe("Sep 6–Oct 5\u2003Local dates");
     expect(periodLabel(summary({ query: { period: "all", scope: "all" } }))).toBe(
-      "Since Sep 6 · Local dates",
+      "Since Sep 6\u2003Local dates",
     );
     expect(periodLabel(summary({ days: [] }))).toBe("Nothing recorded yet");
   });
@@ -134,7 +134,7 @@ describe("Usage's readouts", () => {
     ]);
     const partial = summary({ total: amount(17_260_000, 15.41, 45, 33) });
     expect(readouts(partial, "usd")[0]).toEqual({
-      label: "Known estimate · USD",
+      label: "Known estimate\u2003USD",
       value: "$15.41",
       note: "33 of 45 records priced",
     });
@@ -148,7 +148,7 @@ describe("Usage's readouts", () => {
       models: [model("opus", amount(10, 1), { attribution: "recorded" })],
     });
     expect(readouts(older, "tokens")[2]?.label).toBe("Recorded models");
-    expect(modelLine(older.models[0] as UsageModel)).toBe("Codex · Recorded model");
+    expect(modelLine(older.models[0] as UsageModel)).toBe("Codex\u2003Recorded model");
   });
 });
 
@@ -356,10 +356,10 @@ describe("Usage's recent tasks", () => {
 
 describe("Usage's milestones", () => {
   it("counts finished work toward 1, 10, 25 and 50, and keeps the last reached after 50", () => {
-    expect(milestoneWords(0).title).toBe("No tasks finished yet · First milestone at 1");
-    expect(milestoneWords(1).title).toBe("1 task finished · Next milestone at 10");
-    expect(milestoneWords(18).title).toBe("18 tasks finished · Next milestone at 25");
-    expect(milestoneWords(62).title).toBe("62 tasks finished · Reached 50");
+    expect(milestoneWords(0).title).toBe("No tasks finished yet\u2003First milestone at 1");
+    expect(milestoneWords(1).title).toBe("1 task finished\u2003Next milestone at 10");
+    expect(milestoneWords(18).title).toBe("18 tasks finished\u2003Next milestone at 25");
+    expect(milestoneWords(62).title).toBe("62 tasks finished\u2003Reached 50");
     expect(milestoneWords(18).note).toMatch(/not more tokens/);
   });
 });

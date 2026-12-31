@@ -37,8 +37,11 @@ export function knowledgeHandlers(
     "inf:knowledge:directions": (args = { scope: "all" }) =>
       knowledgeOf(services).directions.page(args),
     "inf:knowledge:direction": (args) => knowledgeOf(services).directions.read(args),
-    "inf:knowledge:direction:set": (change) =>
-      knowledgeOf(services).directions.change(resolveDirectionUntil(services.tasks, change)),
+    "inf:knowledge:direction:set": (change, heardAt?: number) =>
+      knowledgeOf(services).directions.change(
+        resolveDirectionUntil(services.tasks, change),
+        heardAt,
+      ),
     "inf:knowledge:refs": (args) => knowledgeOf(services).window.refs(args),
     "inf:knowledge:uses": (args) => knowledgeOf(services).window.uses(args),
   };

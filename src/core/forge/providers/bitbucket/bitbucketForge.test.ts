@@ -199,6 +199,29 @@ describe("a Bitbucket Cloud pull request", () => {
     expect(items.find((item) => item.name === "Pipeline #58 elsewhere")?.queued).toBeUndefined();
   });
 
+  // INF-21726's careful note: a hold must not stop a task "from reading the checks they are
+  // waiting for", so a failed check names the pipeline it ran in.
+  it("names the pipeline a failed status ran in, for this repository's pipelines alone", async () => {
+    const statuses = `GET ${REPO}/commit/${HEAD}/statuses?pagelen=100`;
+    const failed = (name: string, url: string) => ({ key: name, name, state: "FAILED", url });
+    const { forge } = standIn({
+      [statuses]: () =>
+        Response.json({
+          values: [
+            failed("Tests", "https://bitbucket.org/field-team/field-notes/pipelines/results/61"),
+            failed("Elsewhere", "https://bitbucket.org/other-team/other/pipelines/results/61"),
+            failed("Lint", "https://ci.example/2"),
+          ],
+        }),
+    });
+    const items = (await forge.checks(change)).items;
+    expect(items.map(({ name, run }) => [name, run])).toEqual([
+      ["Tests", 61],
+      ["Elsewhere", undefined],
+      ["Lint", undefined],
+    ]);
+  });
+
   // The review of the CI queue reading: a rerun keeps the pipeline's first created_on and names
   // no time of its own, so its wait carries no queued time from the first attempt.
   it("reads a rerun pipeline that waits as queued with no time from its first attempt", async () => {

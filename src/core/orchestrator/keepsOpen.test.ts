@@ -6,15 +6,20 @@ import {
   fakeCrewTimersEachTest,
   handedCard,
   intentOf,
+  readSteers,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { firstmateUpdateTask } from "../../../tests/helpers/firstmateUpdateTask";
 import { GUARD, plannerWithPlanCard } from "../../../tests/helpers/planCards";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { REPORT_TOOL } from "../pi/crewmateTaskTools";
+import { bindTool } from "../session/tools";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
+import { SUPERVISOR_STEER } from "./crewRuntime";
+import type { CrewmateSpec } from "./crewSession";
 import { renderWake } from "./wakes";
 
 /**
@@ -63,7 +68,8 @@ const settle = async () => {
 
 async function answerTask(...cards: { title: string; actions?: unknown[] }[]) {
   const crewmate = fakeCrewmate();
-  const h = setup(crewmate);
+  const jobs = { running: false };
+  const h = setup(crewmate, { hasRunningJobs: () => jobs.running });
   h.supervisor.setFirstmateHooks({
     notifyOp: (wake, origin, ref) => {
       h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref);
@@ -94,6 +100,7 @@ async function answerTask(...cards: { title: string; actions?: unknown[] }[]) {
     ...h,
     taskId,
     crewmate,
+    jobs,
     idOf,
     status: () => {
       const record = h.tasks.get(taskId);
@@ -195,6 +202,187 @@ describe("a choice on an answer task while another of its cards still asks", () 
   });
 });
 
+/** The approved fix for outside #3305: Done on an answer settles only the questions it answered. */
+describe("an answer with a newer question still waiting", () => {
+  const Q2 = "Does the split hold with the network off?";
+  const buttonOf = (h: Awaited<ReturnType<typeof answerTask>>, title: string) =>
+    h.supervisor.cards.shown(h.idOf(title))?.noteDone;
+
+  it("drops the closing hint while the question waits, draws the stack again, and gives it back once answered", async () => {
+    const h = await answerTask(ANSWER);
+    const drawn = vi.spyOn(h.supervisor.cards, "scheduleBroadcast");
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: true });
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.supervisor.steer.steerFromCrewmateTab(h.taskId, Q2);
+    await settle();
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ restWords: "", closesTask: false });
+    expect(drawn).toHaveBeenCalled();
+    drawn.mockClear();
+    await endTurn(h.crewmate, h.taskId, "It holds.");
+    await settle();
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: true });
+    expect(drawn).toHaveBeenCalled();
+  });
+
+  const MEASURED = {
+    id: "sizes",
+    title: "The split is measured",
+    body: "<p>Two parts.</p>",
+    actions: [],
+  };
+  const LEFT_RUNNING: readonly {
+    what: string;
+    start: (h: Awaited<ReturnType<typeof answerTask>>) => unknown;
+  }[] = [
+    {
+      what: "a background job",
+      start: (h) => {
+        h.jobs.running = true;
+      },
+    },
+    {
+      what: "a check-back",
+      start: (h) =>
+        bindTool(REPORT_TOOL, h.specs[0] as CrewmateSpec).run({
+          text: "The offline run is going; I look again in 20 minutes.",
+          check_back: { minutes: 20, waiting_for: "the offline run" },
+        }),
+    },
+  ];
+  /** From the approved fix's "while a newer question has no answer": the turn that read it only started the answer. */
+  for (const { what, start } of LEFT_RUNNING)
+    it(`keeps the question held past the turn that read it while ${what} goes on for it, and lets go once that ends`, async () => {
+      const h = await answerTask(ANSWER);
+      vi.setSystemTime(Date.now() + 1_000);
+      await h.supervisor.steer.steerFromCrewmateTab(h.taskId, Q2);
+      await settle();
+      await start(h);
+      await endTurn(h.crewmate, h.taskId, "It runs offline now.");
+      await settle();
+      expect(h.inbox.inFlight(h.taskId)).toEqual([]);
+      expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: false });
+
+      // Its end is the crewmate's next turn, as a job's result and a check-back's time both are.
+      h.jobs.running = false;
+      await h.supervisor.steer.steerInternal(
+        h.taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      );
+      await settle();
+      expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: false });
+      const drawn = vi.spyOn(h.supervisor.cards, "scheduleBroadcast");
+      await endTurn(h.crewmate, h.taskId, "It holds offline.");
+      await settle();
+      expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: true });
+      expect(drawn).toHaveBeenCalled();
+      h.supervisor.pressNote(h.idOf(ANSWER.title));
+      await settle();
+      expect(h.status()).toEqual({ status: "done", closedReason: "answered" });
+    });
+
+  /** A question sent while the answer is being written reaches the model at its next request, after that card. */
+  for (const readFirst of [true, false])
+    it(`${readFirst ? "lets Done close" : "holds Done"} when a question sent while the answer was being written was read ${readFirst ? "before" : "after"} it was up`, async () => {
+      const h = await answerTask();
+      await h.supervisor.steer.steerInternal(
+        h.taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      );
+      await settle();
+      await h.supervisor.steer.steerFromCrewmateTab(h.taskId, Q2);
+      await settle();
+      expect(h.crewmate.steer).toHaveBeenCalledOnce();
+      if (readFirst) readSteers(h.crewmate);
+      vi.setSystemTime(Date.now() + 1_000);
+      await h.specs[0]?.onCard?.(ANSWER as never);
+      await bindTool(REPORT_TOOL, h.specs[0] as CrewmateSpec).run({
+        text: "The answer is on its card.",
+      });
+      await settle();
+      expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: readFirst });
+      vi.setSystemTime(Date.now() + 1_000);
+      if (!readFirst) readSteers(h.crewmate);
+      await settle();
+      expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: readFirst });
+      h.supervisor.pressNote(h.idOf(ANSWER.title));
+      await settle();
+      expect(h.status()).toEqual(
+        readFirst
+          ? { status: "done", closedReason: "answered" }
+          : { status: "active", closedReason: null },
+      );
+    });
+
+  it("lets go of a reply its crewmate answered in its thread while a job goes on", async () => {
+    const h = await answerTask(MEASURED, ANSWER);
+    vi.setSystemTime(Date.now() + 1_000);
+    const measured = h.idOf(MEASURED.title);
+    h.supervisor.cardActions.replyToCard(measured, Q2);
+    await settle();
+    h.jobs.running = true;
+    await endTurn(h.crewmate, h.taskId);
+    await settle();
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: false });
+    await h.supervisor.steer.steerInternal(
+      h.taskId,
+      { facts: { kind: "turn-resumed", stopped: "quit" } },
+      SUPERVISOR_STEER,
+    );
+    await settle();
+    await h.specs[0]?.onReply?.({
+      cardId: measured,
+      text: "It holds offline too.",
+      answersMessage: askedOn(h.supervisor, measured),
+    });
+    await endTurn(h.crewmate, h.taskId);
+    await settle();
+    expect(buttonOf(h, ANSWER.title)).toMatchObject({ closesTask: true });
+  });
+
+  it("tells the crewmate of Done with the question it owes, and closes on the answer to that", async () => {
+    const h = await answerTask(ANSWER);
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.supervisor.steer.steerCrewmate(h.taskId, Q2, "firstmate", {
+      response: { mode: "expected" },
+    });
+    await settle();
+    const request = h.inbox.pendingResponses(h.taskId)[0]?.id as string;
+    h.supervisor.pressNote(h.idOf(ANSWER.title));
+    await settle();
+    expect(h.status().status).toBe("active");
+    const told = h.inbox.inFlight(h.taskId).map(renderWake).join("\n");
+    expect(told).toContain('The captain pressed Done on your answer "How the split went"');
+    expect(told).toContain(`the first mate's response request ${request} still waits`);
+
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.specs[0]?.onCard?.({ ...ANSWER, id: "answer-2", title: "It holds offline" } as never);
+    h.inbox.cancelResponse(request);
+    await endTurn(h.crewmate, h.taskId, "It holds offline.");
+    await settle();
+    h.supervisor.pressNote(h.idOf("It holds offline"));
+    await settle();
+    expect(h.status()).toEqual({ status: "done", closedReason: "answered" });
+  });
+
+  it("holds Done for another card, then the choice on that card for the question", async () => {
+    const h = await answerTask(PRIVATE, ANSWER);
+    h.supervisor.pressNote(h.idOf(ANSWER.title));
+    await settle();
+    await endTurn(h.crewmate, h.taskId, "The other card stays up.");
+    vi.setSystemTime(Date.now() + 1_000);
+    await h.supervisor.steer.steerCrewmate(h.taskId, Q2);
+    await settle();
+    h.supervisor.cardActions.act(h.idOf(PRIVATE.title), "leave");
+    await settle();
+    expect(h.status().status).toBe("active");
+    const heard = h.firstmateHeard();
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toContain('"still_asks":{"message":{"from":"firstmate"}}');
+  });
+});
+
 describe("the first mate's own drop while a card still asks", () => {
   it("names the card and the way through", async () => {
     const h = await answerTask(PRIVATE);
@@ -289,16 +477,22 @@ describe("a builder briefed from a task whose cards were answered one by one", (
     expect(brief).not.toContain("Make it private");
   });
 
-  it("hands over each card with its own choice when the plan offered no parts", async () => {
-    const { key, cards } = await briefOn(await planThenQuestion({}));
-    const [newest = "", other = ""] = cards;
-    expect(newest).toContain('by choosing "Make it private"');
-    expect(newest).not.toContain('by choosing "Approve and build"');
-    expect(handedCard(newest).body).toContain("You asked me to make it private.");
-    expect(other).toContain('by choosing "Approve and build"');
-    expect(handedCard(other).file).toContain(`${key}-2.html`);
-    expect(handedCard(other).body).toContain("Part 1 adds the guard.");
-  });
+  it.each([
+    { offered: "nothing", declared: {} },
+    { offered: "an empty list of steps", declared: { required_actions: [] } },
+  ])(
+    "hands over each card with its own choice when the plan offered $offered",
+    async ({ declared }) => {
+      const { key, cards } = await briefOn(await planThenQuestion(declared));
+      const [newest = "", other = ""] = cards;
+      expect(newest).toContain('by choosing "Make it private"');
+      expect(newest).not.toContain('by choosing "Approve and build"');
+      expect(handedCard(newest).body).toContain("You asked me to make it private.");
+      expect(other).toContain('by choosing "Approve and build"');
+      expect(handedCard(other).file).toContain(`${key}-2.html`);
+      expect(handedCard(other).body).toContain("Part 1 adds the guard.");
+    },
+  );
 
   it("hands over both cards they answered in words", async () => {
     const { cards } = await briefOn(await planThenQuestion({}, true));

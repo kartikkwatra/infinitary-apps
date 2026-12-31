@@ -803,7 +803,7 @@ describe("a standing direction changes through the app action catalog", () => {
         reason: "The captain checked Fix 3.",
       },
     );
-    expect(firstmate.text).toContain("app_change direction");
+    expect(firstmate.text).toContain("infinitary-app-axi change direction");
     expect(knowledge.directions.standing(scheduled)).toEqual([]);
   });
 });

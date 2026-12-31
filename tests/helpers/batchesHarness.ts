@@ -26,14 +26,13 @@ import {
 import type { MergeWait } from "../../src/core/storage/taskRecordTypes";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { seedProject } from "../../src/core/workspace/seedProject";
-import {
-  BATCH_BRANCH_PREFIX,
-  type BatchChange,
-  type BatchCredit,
-  type BatchMember,
-  type CreditPerson,
-  type MergeWay,
-  type MergeWays,
+import type {
+  BatchChange,
+  BatchCredit,
+  BatchMember,
+  CreditPerson,
+  MergeWay,
+  MergeWays,
 } from "../../src/shared/batches";
 import type { Said } from "../../src/shared/i18n/said";
 import { freshDatabase } from "./database";
@@ -639,16 +638,16 @@ export function setup(
     /** Each change tried against the open batch's version. */
     tried: [] as { head: string; batch: string }[],
   };
-  const names = ["infinitary-batch/3fa9c1d2", "infinitary-batch/8be04a67"];
+  const codes = ["3fa9c1d2", "8be04a67"];
   let named = 0;
   /**
-   * A new branch name for each batch the app forms, as its random ones are: the first two as
+   * A new code for each batch branch the app forms, as its random ones are: the first two as
    * the tests name them, then more of the same form. A supply that ran out would name a later
    * batch's branch undefined, and a second opening would pass unseen.
    */
-  const branchName = () => {
+  const branchCode = () => {
     named += 1;
-    return names[named - 1] ?? `${BATCH_BRANCH_PREFIX}${id(`batch ${named}`).slice(0, 8)}`;
+    return codes[named - 1] ?? id(`batch ${named}`).slice(0, 8);
   };
   let clock = 10_000;
   /** Something that happens while the app combines a batch at home. */
@@ -848,7 +847,7 @@ export function setup(
       leftovers: async (input) => {
         heard.leftoverLooks.push([...input.named]);
         if (looksHeld) await new Promise<void>((resolve) => looks.push(resolve));
-        return [];
+        return { removed: [], gone: [] };
       },
       startFailed: ({ reason }) => heard.startFailed.push(reason),
       push: async (input) => {
@@ -922,7 +921,7 @@ export function setup(
           }),
         );
       },
-      branchName,
+      branchCode,
     };
     return {
       batches: new Batches(untilClosed(options, isClosed)),
@@ -960,8 +959,8 @@ export function setup(
     stopPushes(stop: boolean) {
       pushesStop = stop;
     },
-    /** Every push is refused, git writing `stderr`. */
-    refusePushes(stderr: string) {
+    /** Every push is refused, git writing `stderr`; undefined takes them again. */
+    refusePushes(stderr: string | undefined) {
       pushRefusal = stderr;
     },
     /** The next pushes are cut at the time limit, each ending as named. */

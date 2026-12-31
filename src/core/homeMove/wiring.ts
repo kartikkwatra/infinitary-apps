@@ -54,6 +54,7 @@ import { pinnedReach, pinnedReachThrough } from "./reach";
 import { HOME_MOVING } from "./record";
 import { moveSecretsHost } from "./secrets";
 import { askSignInsAgain, forgeAccountId } from "./signInAgain";
+import { taskMoveRefusal } from "./taskRefusal";
 
 /**
  * Stops everything the first mate does but its connection to its devices,
@@ -64,6 +65,7 @@ import { askSignInsAgain, forgeAccountId } from "./signInAgain";
 async function quiesce(services: CoreServices, stopCopies: () => void): Promise<void> {
   // The copies on other computers stop following before the last copy.
   stopCopies();
+  services.stopContainerAsks();
   services.jobs.disposeAll();
   services.ticker.stop();
   services.corrections?.stop();
@@ -88,9 +90,12 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   // end: each close's sweep records the jobs it kept as this computer's,
   // which the stop then names under the entry it makes.
   await services.leftovers.allSettled();
+  // Each closed task's save and removal waits for its sweep, and the record
+  // that crosses must say how it ended: this computer's folders stay behind.
+  await services.supervisor.settling.closing.workspacesRetired();
   // After the crew too, whose last callbacks may still keep an answer.
   await services.placed.answersWritten();
-  services.stopGitRoute();
+  await services.stopGitRoute();
 }
 
 /**
@@ -280,6 +285,7 @@ export function outgoingHomeMove(
     addMovedHome: (name, destinationId) => services.devices.addMovedHome(name, destinationId),
     removeMovedHome: (deviceId) => services.devices.removeMovedHome(deviceId),
     keptJobs: services.leftovers.keptJobs,
+    moveLeftoverNotes: (from, to) => services.tasks.moveLeftoverNotes(from, to),
     leaveBehind: (deviceId, leave) =>
       leaveBehind(userData, services.devices, deviceId, leave, (line) =>
         console.warn(`[home-move] ${line}`),
@@ -298,25 +304,11 @@ export function outgoingHomeMove(
           : undefined;
         signal?.throwIfAborted();
         const options = await services.supervisor.moves.readMoveOptions(record.id, new Set([to]));
-        // Movable means movable to this computer: its own refusal shows before the click.
-        const destination = options.ok
-          ? options.destinations.find((each) => each.id === to)
-          : undefined;
-        const unavailable = options.ok
-          ? (destination?.unavailable ??
-            (destination ? undefined : "that computer cannot take it."))
-          : undefined;
         found.push({
           id: record.id,
           handle,
           ...(moving ? { moving } : {}),
-          ...(options.ok && !unavailable
-            ? { movable: true }
-            : {
-                movable: false,
-                refusal: options.ok ? `${handle} cannot move: ${unavailable}` : options.text,
-                ...(destination?.unanswered ? { unanswered: true as const } : {}),
-              }),
+          ...taskMoveRefusal(handle, options, to),
         });
       }
       return found;

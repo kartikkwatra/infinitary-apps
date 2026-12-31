@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import {
   RISK_LABELS,
   type RiskAssessment,
@@ -162,7 +163,7 @@ export function RiskChart({ risk }: { risk: RiskAssessment }) {
                 textAnchor={axis.label.anchor}
                 style={{
                   fill: "var(--fg-1)",
-                  fontFamily: "var(--font-mono)",
+                  fontFamily: "var(--font-ui)",
                   fontSize: "var(--text-xs)",
                   opacity: active === axis.dimension ? 1 : 0,
                 }}
@@ -257,7 +258,8 @@ export function RiskChart({ risk }: { risk: RiskAssessment }) {
           }}
         >
           <div style={{ color: "var(--fg-1)" }}>
-            <span style={{ fontWeight: 500 }}>{RISK_LABELS[lit.dimension].label}</span> ·{" "}
+            <span style={{ fontWeight: 500 }}>{RISK_LABELS[lit.dimension].label}</span>
+            {FACT_GAP}
             {RISK_LABELS[lit.dimension].levels[lit.level]}
           </div>
           <div data-risk-why="" style={{ marginTop: "var(--space-2)" }}>

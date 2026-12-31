@@ -493,6 +493,80 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
       }
     },
   );
+  // #2386: a review found something its builder should fix and also asked the
+  // first mate for an unrelated follow-up; the verdict stayed on the record and
+  // the builder sat idle. A clear review that asks for a decision stays held.
+  it("hands on a verdict whose report also asks the first mate, and says when it holds a pass", async () => {
+    const repo = gitRepo();
+    try {
+      const builder = fakeCrewmate();
+      const reviewer = fakeCrewmate();
+      const { supervisor, tasks, repos, ops, workspace, specs } = setup(builder, {
+        routedModel: { provider: "openai-codex", id: "gpt-5.5" },
+        crewmates: [reviewer],
+      });
+      const { repo: view } = await repos.setup({ kind: "adopt", path: repo.dir, name: repo.name });
+      repos.configure(view.id, { delivery: "direct-pr" });
+      const { taskId: builderId } = await supervisor.intake.commission({
+        title: "Fix the meter test",
+        intent: intentOf("fix it"),
+        repoId: view.id,
+        shape: { rigor_ask: "reviewed" },
+      });
+      await tick();
+      await reportTurn(builder, builderId, BUILDER_REPORT);
+      vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
+      const { taskId: reviewId } = await supervisor.intake.commission({
+        title: "Review",
+        intent: intentOf("fix it"),
+        shape: { review_of: builderId },
+      });
+      await tick();
+      const ask = "File a follow-up: the meter page still names the old unit";
+      /** The reviewer's report with a typed review and the ask; what the first mate heard of it. */
+      const reviewWithAsk = async (text: string, input: Parameters<typeof typedReview>[2]) => {
+        const before = ops.length;
+        await specs[1]?.onReport?.(text, undefined, {
+          validation: typedReview(tasks, reviewId, input),
+          needsFirstmate: ask,
+        });
+        await reportTurn(reviewer, reviewId, text);
+        await tick();
+        return ops.slice(before);
+      };
+
+      const findings = await reviewWithAsk("The test is racy, and its copy says Later.", {
+        code: "findings",
+        findings: [
+          RACY,
+          { ...RACY, id: "F2", severity: "warning", text: "it says Later", action: "ask-user" },
+        ],
+      });
+      expect(received(builder)).toContain("F1 error src/meter.test.ts:12 racy - auto-fix");
+      expect(received(reviewer)).toContain("F2 warning src/meter.test.ts:12 it says Later");
+      expect(findings).toEqual([expect.stringContaining(`It asks the first mate to act: ${ask}.`)]);
+      expect(findings[0]).toContain("Its review's verdict at 0123456 is findings.");
+
+      const blocked = await reviewWithAsk("No access to the branch.", { code: "blocked" });
+      expect(blocked).toEqual([
+        expect.stringContaining(`It asks the first mate to act: ${ask}.`),
+        expect.stringContaining("with verdict blocked: No access to the branch."),
+      ]);
+
+      await supervisor.steer.steerCrewmate(reviewId, "review again");
+      await tick();
+      const clear = await reviewWithAsk("The code is clean.", { code: "clear" });
+      expect(clear).toEqual([expect.stringContaining(`It asks the first mate to act: ${ask}.`)]);
+      expect(clear[0]).toContain(
+        "Its review passed at 0123456, and the host has not told the builder",
+      );
+      expect(received(builder)).not.toContain("The review passed. Follow your brief's delivery");
+      expect(tasks.get(reviewId)?.status).toBe("active");
+    } finally {
+      repo.dispose();
+    }
+  });
+
   // INF-5142: on Nov 19 a builder on the Mac mini reported its fix while the
   // connection to that computer was cut; the read of its version for the
   // reviewer failed and the first mate had to recover the handoff. The

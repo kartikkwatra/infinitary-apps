@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "home-move-ready-arrive-test-split",
+      "reason": "Gives the first mate move's Ready list tests and its tests of an arrive cut short files of their own without changing app behavior or any case."
+    }
+  ]
+}

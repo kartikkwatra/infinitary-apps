@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-held-items",
+      "reason": "Repo rule only: this repository's own intake of outside issues lists an outside comment made after the crew's last reply on an item the crew closed later, and on an item a task still marks once the crew replied after that marking; nothing in the app changes."
+    }
+  ]
+}

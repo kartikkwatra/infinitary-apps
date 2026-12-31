@@ -1,5 +1,6 @@
 import type { AutomationList, AutomationRun } from "@shared/automation";
-import type { UsagePeriod, UsageSummary, UsageUnit } from "@shared/usage";
+import type { UsageSummary, UsageUnit } from "@shared/usage";
+import type { UsagePeriod } from "@shared/usageReadArgs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useShellStore } from "../../app/store";
 import { changesOff, type ViewMac } from "../../devices/viewWords";

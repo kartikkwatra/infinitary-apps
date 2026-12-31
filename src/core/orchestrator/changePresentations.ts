@@ -58,6 +58,7 @@ import type { StagedChangePresentation } from "../pi/changePresentation";
 import { type StoryRequest, storyLedgers, storyNumberOf } from "../storage/changeProjection";
 import { clickedShownRevision } from "../tasks/taskDeliveries";
 import type { TaskService } from "../tasks/taskService";
+import { readAgain } from "../workspace/copyReadings";
 import { releaseClosedStoryPull } from "./closedStoryPull";
 import type { PublicationOpening } from "./publicationOpening";
 import { nativeAssets, receiptMatches, StoryAttachments } from "./storyAttachments";
@@ -232,6 +233,7 @@ export class ChangePresentations {
             throw new Error("Reconcile the uncertain story write before preparing a replacement.");
           const prior = current?.revisions.at(-1);
           const task = this.options.tasks.get(taskId);
+          const ownProject = task?.repoId ?? task?.repoDir;
           // A story kept for the task's own local merge never left this computer,
           // so once the task's delivery reaches where that project lives, the next
           // revision is prepared there; from then on that host's project holds.
@@ -239,11 +241,25 @@ export class ChangePresentations {
             prior !== undefined &&
             localPresentation(prior.destination) &&
             !localPresentation(destination) &&
-            prior.destination.project === (task?.repoId ?? task?.repoDir);
+            prior.destination.project === ownProject;
+          // The reverse move: once the task's delivery is local-only, the next
+          // revision is kept for its own local merge. The hosted revisions and
+          // their publication stay as they were; the local merge closes the
+          // pull request they were published on.
+          const entersLocal =
+            prior !== undefined &&
+            !localPresentation(prior.destination) &&
+            localPresentation(destination) &&
+            destination.project === ownProject;
           // The same project at a new visibility starts the next revision at the
           // audience read now; its identity and Before base still hold, and every
           // publication check compares the audience again.
-          if (prior && !leavesLocal && !sameProjectAnyAudience(prior.destination, destination))
+          if (
+            prior &&
+            !leavesLocal &&
+            !entersLocal &&
+            !sameProjectAnyAudience(prior.destination, destination)
+          )
             throw new Error(
               "Keep the story's original project; reconcile a changed project identity before publishing.",
             );
@@ -271,7 +287,7 @@ export class ChangePresentations {
           // The home names the computer holding each kept file: the one this
           // task runs on, never what the staged story claimed.
           const deviceId = this.options.tasks.get(taskId)?.deviceId;
-          const { sections: given, ...rest } = staged;
+          const { sections: given, baseMeasured: _measured, ...rest } = staged;
           const cardSections =
             staged.version === 2 && given
               ? filledSections(given, (id) => this.options.cardSection?.(taskId, id))
@@ -818,6 +834,8 @@ export class ChangePresentations {
   ) {
     return this.serial(taskId, async () => {
       const story = this.publishedStory(taskId, branch, head, revision, number);
+      // The crewmate may have committed since the call's first reading: the card speaks for the copy now.
+      readAgain(taskId);
       const committed = await this.options.head(taskId);
       if (committed !== head)
         throw new Error(

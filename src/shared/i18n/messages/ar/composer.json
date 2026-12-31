@@ -5,7 +5,7 @@
   "composerFolderNotProject": "تعذّرت إضافة هذا المجلد كمشروع.",
   "composerFolderProject": "هذا المجلد من مشاريعك بالفعل.",
   "composerHintFeedback": "{command}: أخبر صانع Infinitary بمشكلة أو فكرة",
-  "composerHintReplaces": "يستبدل ·",
+  "composerHintReplaces": "يستبدل",
   "composerHintSendsAsNew": "يرسل كرسالة جديدة",
   "composerLines": {
     "plural": "count",

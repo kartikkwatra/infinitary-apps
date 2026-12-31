@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { cardSchema } from "@shared/cards";
 import type { DeviceGrant } from "@shared/devices";
 import type { HomeMoved } from "@shared/homeMove";
+import { LOST_ANSWER } from "@shared/lostAnswer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
@@ -469,6 +470,23 @@ describe("the device's side of the connection", () => {
     // A home that started listening again is a new run: the device reads everything again.
     expect(air.catchUps).toEqual(["reload", "reload"]);
     expect(at.asked.filter((asked) => asked.channel === "inf:cards:close")).toEqual([]);
+  });
+
+  // The saved answer on a press during a drop, "Nothing lands late": a window tells a press the
+  // home may have taken from one never sent (primitives/predicted-changes.md).
+  it("names an answer the drop took as lost, and never asks again", async () => {
+    const at = await home();
+    const air = follow(await at.join());
+    air.link.start();
+    await air.until(() => air.link.state().contact === "in-reach");
+    // The stand-in home takes this one and never answers it.
+    const asked = air.link.invoke("inf:cards:list", []);
+    const lost = expect(asked).rejects.toMatchObject({ name: LOST_ANSWER });
+    await air.until(() => at.asked.some(({ channel }) => channel === "inf:cards:list"));
+    air.sockets.at(-1)?.terminate();
+    await lost;
+    await air.until(() => air.catchUps.length === 2);
+    expect(at.asked.filter(({ channel }) => channel === "inf:cards:list")).toHaveLength(1);
   });
 
   it("catches up exactly what it missed after a drop, in order", async () => {

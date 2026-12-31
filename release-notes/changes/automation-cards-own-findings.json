@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "automation-cards-own-findings",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Automation cards list only their own findings",
+      "body": "A question about something else could show up under an automation's heading, because the automation's name followed the work from task to task. Now a question that came out of a separate change, or that a task asks after you reply on its card, gets a card of its own. When an automation ran on an earlier day, its card's heading also says the date.",
+      "noPicture": "Which card a question sits on changes, and a heading may add a date; no card is drawn differently.",
+      "docsSite": [
+        "automation"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

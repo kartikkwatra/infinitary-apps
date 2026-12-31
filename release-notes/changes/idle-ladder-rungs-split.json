@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "idle-ladder-rungs-split",
+      "reason": "Internal: how an idle task is nudged and raised to the first mate, and what a task waits on, move out of one long file into two files of their own; nothing a person sees changes."
+    }
+  ]
+}

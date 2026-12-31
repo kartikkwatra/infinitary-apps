@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import {
   type HomeMoveProgress,
   type HomeMoveStep,
@@ -59,13 +60,13 @@ const n = (count: number | undefined) => formatNumber(count ?? 0);
 
 /** What a step counts, in mono: its measured size before it starts, its count while it runs, what it did once done. */
 function stepDetail(step: HomeMoveStep, rate: number | undefined): string {
-  const waiting = step.state === "waiting" ? ` · ${m.devicesMoveStepWaiting()}` : "";
+  const waiting = step.state === "waiting" ? `${FACT_GAP}${m.devicesMoveStepWaiting()}` : "";
   const running = step.state !== "next" && step.state !== "done";
   switch (step.id) {
     case "tasks":
       return step.total ? m.devicesMoveStepMoved({ done: n(step.done), total: n(step.total) }) : "";
     case "projects": {
-      const size = step.ofBytes ? ` · ${sizeWords(step.ofBytes)}` : "";
+      const size = step.ofBytes ? `${FACT_GAP}${sizeWords(step.ofBytes)}` : "";
       if (running)
         return `${m.devicesMoveStepSent({ done: n(step.done), total: n(step.total) })}${waiting}`;
       if (step.state === "done" && step.total)
@@ -86,7 +87,8 @@ function stepDetail(step: HomeMoveStep, rate: number | undefined): string {
         done: sizeWords(step.bytes ?? 0),
         total: sizeWords(step.ofBytes ?? 0),
       });
-      const pace = rate && !waiting ? ` · ${m.devicesMoveStepRate({ size: sizeWords(rate) })}` : "";
+      const pace =
+        rate && !waiting ? `${FACT_GAP}${m.devicesMoveStepRate({ size: sizeWords(rate) })}` : "";
       return `${copied}${pace}${waiting}`;
     }
     case "last":

@@ -1,17 +1,17 @@
 import React from "react";
 // The body of a task's record card (ResponseCard kind="record"): a view of
 // one task, opened by clicking a row of the now panel. Sections in this
-// order, each under a micro label, absent when empty: goal · the captain's
-// words verbatim · graph (parent, blocked by, blocks, filed) · timeline tail
-// with "earlier · N more", where a report's line opens to its whole text ·
-// delivery · crew. No inline
+// order, each under a micro label, absent when empty: goal, the captain's
+// words verbatim, graph (parent, blocked by, blocks, filed), timeline tail
+// with "earlier, N more", where a report's line opens to its whole text ·
+// delivery, crew. No inline
 // editing; the host's footer is the action bar (Drop task at its left edge,
 // Start, Continue or Show the card at its right - see TaskRecord.prompt.md), and
 // judgment calls stay on cards.
 // Every other write happens by talking to Firstmate while the card is open,
 // which is what points the turn at this task.
 function clock(at){const d=new Date(at);const p=(n)=>String(n).padStart(2,"0");return p(d.getHours())+":"+p(d.getMinutes());}
-const label={fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)",margin:"0 0 var(--space-1)"};
+const label={fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)",margin:"0 0 var(--space-1)"};
 const mono={fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"};
 function Section({title,children}){
   if(children==null||children===false)return null;
@@ -34,7 +34,7 @@ export function TaskRecord({record,timelineTail=8}){
       {graph.map(([k,v])=><React.Fragment key={k}><dt style={{color:"var(--fg-3)",fontSize:"var(--text-sm)"}}>{k}</dt><dd style={{margin:0,...mono,color:"var(--fg-2)"}}>{v.join("  ")}</dd></React.Fragment>)}
     </dl>}</Section>
     <Section title="timeline">{tail.length>0&&<div style={{display:"flex",flexDirection:"column",gap:4}}>
-      {earlier>0&&<span style={mono}>earlier · {earlier} more</span>}
+      {earlier>0&&<span style={mono}>earlier {earlier} more</span>}
       {tail.map((e)=>{
         const line=<><span style={mono}>{clock(e.at)}</span><span style={{fontSize:"var(--text-sm)"}}>{e.text}</span></>;
         const grid={display:"grid",gridTemplateColumns:"38px 1fr",columnGap:8};

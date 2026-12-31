@@ -63,7 +63,10 @@ test("a task's Files tab gathers what its cards hold, open and past, and opens, 
     const input = promptInput(page);
     await input.fill(`${SPAWN_PROMPT_MARKER} ${TASK_FILES_PROMPT_MARKER}`);
     await input.press("Enter");
-    await expect(cardBody(page, TASK_FILES_SECOND_TITLE).locator("body")).toBeVisible();
+    // The crewmate starts, writes its files and shows both cards inside this one wait.
+    await expect(cardBody(page, TASK_FILES_SECOND_TITLE).locator("body")).toBeVisible({
+      timeout: 30_000,
+    });
 
     await test.step("the older card is closed: it becomes a past card", async () => {
       await showCard(page, TASK_FILES_FIRST_TITLE);

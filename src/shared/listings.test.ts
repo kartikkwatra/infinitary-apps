@@ -3,7 +3,7 @@ import { listingSchema, readListingIndex } from "./listings";
 
 /**
  * What a listing in the public registry must hold (the approved registry plan: an id, its kind, name, one line, the
- * author, the repository with GitHub's own number for it, its licence, whole commits, and why one was withdrawn).
+ * author, the GitHub repository id, its licence, whole commits, and why one was withdrawn).
  */
 
 const LISTING = {
@@ -63,7 +63,7 @@ describe("a registry listing", () => {
       { repository: "https://github.com/octocat/clock/tree/main" },
       "repository",
     ],
-    ["no repository number", { repositoryId: undefined }, "repositoryId"],
+    ["no repository id", { repositoryId: undefined }, "repositoryId"],
     ["a folder outside the repository", { folder: "../clock" }, "folder"],
     ["a folder from the disk's top", { folder: "/clock" }, "folder"],
     ["a description of two lines", { description: "One.\nTwo." }, "description"],

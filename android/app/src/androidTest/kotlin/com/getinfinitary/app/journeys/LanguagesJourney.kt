@@ -158,7 +158,7 @@ class LanguagesJourney : TalkJourney() {
         }
         picture("language-$tag-panels")
         fact("The Batches panel's title in $tag") {
-            requireWords(By.res("panel-header-batches-panel"), words.getString("title").uppercase(), "The Batches panel's title")
+            requireWords(By.res("panel-header-batches-panel"), words.getString("title"), "The Batches panel's title")
         }
         fact("The Batches panel's Start now and Pause in $tag") {
             requireWordsOnPage(words.getString("startNow"), "The Batches panel's Start now", 10_000)

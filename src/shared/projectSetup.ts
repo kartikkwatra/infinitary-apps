@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HERE } from "./deviceNames";
+import { FACT_GAP } from "./factGap";
 import { englishOf, said } from "./i18n/said";
 import { AUTOMATIC_COMPUTER } from "./placement";
 import {
@@ -232,7 +233,7 @@ export const SETUP_CARD_WORDS = {
   key: "Task key",
   /** The fact naming the project a repository joins, and its key. */
   project: "Project",
-  projectFact: (name: string, key: string) => `${name} · ${key}`,
+  projectFact: (name: string, key: string) => `${name}${FACT_GAP}${key}`,
 } as const;
 
 /** How the captain answered a setup card, as Firstmate hears it once. */

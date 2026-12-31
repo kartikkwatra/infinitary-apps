@@ -154,6 +154,16 @@ describe("Usage's unpriced models", () => {
     expect(tokens).not.toContain("tokens recorded");
     expect(tokens).toContain("428.20M");
   });
+
+  // The ask: the code font is for figures, and words use the reading font.
+  it("sets a figure in the code font and Not available in the reading font", () => {
+    const value = (unit: "usd" | "tokens") =>
+      renderToStaticMarkup(
+        <ModelList summary={geminiOnly()} unit={unit} open={null} onModel={() => {}} />,
+      );
+    expect(value("usd")).toContain("<span>Not available</span>");
+    expect(value("tokens")).toContain('<span class="fm-usage-mono">428.20M</span>');
+  });
 });
 
 describe("Usage's cost per task", () => {

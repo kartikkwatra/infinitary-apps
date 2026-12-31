@@ -27,7 +27,12 @@ it("starts each project's crewmate under that project's merging, care and decisi
   const spawn = toolsOf(h.specs).get("spawn_crewmate");
   if (!spawn) throw Error("Missing tool spawn_crewmate");
   const briefOf = async (goal: string, repoId: string) => {
-    await spawn.execute("spawn_crewmate", { title: goal, goal, repo_id: repoId });
+    await spawn.execute("spawn_crewmate", {
+      title: goal,
+      goal,
+      repo_id: repoId,
+      shape: { kind: "fix" },
+    });
     await tick();
     let brief = "";
     await vi.waitFor(() => {

@@ -2,6 +2,7 @@ import { approvesSecretUses, type DeviceView, isControllingComputer } from "@sha
 import type { FmEvent } from "@shared/events";
 import { saidLine } from "@shared/i18n/said";
 import type { HomeDevices } from "../devices/homeDevices";
+import type { TaskEnvironments } from "../environments/taskEnvironments";
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import type { IntegrationsService } from "../integrations/service";
@@ -29,6 +30,7 @@ export function startHomeSecrets({
   beforeAct,
   supervisor,
   tasks,
+  environments,
   emit,
   homeName,
   deviceById,
@@ -46,6 +48,7 @@ export function startHomeSecrets({
   beforeAct: SecretsOptions["beforeUse"];
   supervisor: SecretsOptions["supervisor"];
   tasks: SecretsOptions["tasks"];
+  environments: Pick<TaskEnvironments, "insideOf">;
   emit: CoreEventSink;
   homeName: () => string;
   deviceById: (id: string) => DeviceView | undefined;
@@ -70,6 +73,7 @@ export function startHomeSecrets({
     worktreesDir: paths.worktreesDir,
     commandFolders: appCommandFolders(host.app),
     placedCopyFolder: (computer, task) => placed.copyFolder(computer, task),
+    environmentOf: (task) => environments.insideOf(task),
     beforeUse: beforeAct,
     alwaysOff,
     pageKeys,

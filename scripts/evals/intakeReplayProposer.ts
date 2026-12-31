@@ -837,8 +837,8 @@ export const proposerCases: IntakeCase[] = [
 /**
  * The step's three run sheets (`intakeReplayProposer1.ts` to `intakeReplayProposer3.ts`). Each
  * sheet's call and input-token limits start at the standing ceiling the captain approved for it,
- * and every case takes all 16 of its requests, the ceilings rising where its prompts need more, so
- * a case is never shorter in one arm than the other; the busiest live case so far made 14.
+ * and every case takes all 16 of its requests, the ceilings rising where its prompts need more;
+ * the busiest live case so far made 14.
  */
 const sheet = (part: number, ids: readonly string[], runCalls: number, runInputTokens: number) => ({
   name: `intake-replay-proposer-${part}`,

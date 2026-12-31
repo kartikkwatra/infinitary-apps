@@ -20,12 +20,13 @@ import { shownEntry } from "./stack";
 const TITLE = "Check the tide before sailing";
 const REQUEST_REASON = "The request could not be completed.";
 
-type Held = { calls: number; release: (fail: boolean) => void };
+type Held = { calls: number; waiting: ((fail: boolean) => void)[] };
 type HeldHost = typeof globalThis & { held?: Record<string, Held> };
 
 /**
- * Holds a real IPC channel: each call waits until the test releases it, then
- * fails with the transport's plain reason or runs the app's own handler.
+ * Holds a real IPC channel: each call waits until the test releases it, the
+ * oldest first, then fails with the transport's plain reason or runs the
+ * app's own handler.
  * Controlled latency, not a timer.
  */
 async function hold(app: ElectronApplication, channel: string) {
@@ -38,14 +39,14 @@ async function hold(app: ElectronApplication, channel: string) {
       )._invokeHandlers;
       const real = handlers.get(channel);
       if (!real) throw new Error(`${channel} handler missing`);
-      const held: Held = { calls: 0, release: () => {} };
+      const held: Held = { calls: 0, waiting: [] };
       const host = globalThis as HeldHost;
       host.held = { ...host.held, [channel]: held };
       ipcMain.removeHandler(channel);
       ipcMain.handle(channel, async (event, ...args) => {
         held.calls += 1;
         const fail = await new Promise<boolean>((resolve) => {
-          held.release = resolve;
+          held.waiting.push(resolve);
         });
         if (fail) throw new Error(reason);
         return real(event, ...args);
@@ -64,7 +65,8 @@ function heldCalls(app: ElectronApplication, channel: string) {
 
 async function release(app: ElectronApplication, channel: string, fail: boolean) {
   await app.evaluate(
-    (_electron, { channel, fail }) => (globalThis as HeldHost).held?.[channel]?.release(fail),
+    (_electron, { channel, fail }) =>
+      (globalThis as HeldHost).held?.[channel]?.waiting.shift()?.(fail),
     { channel, fail },
   );
 }
@@ -80,8 +82,9 @@ test("an answer to a replaced card page never settles the request of the page th
     meta: "firstmate",
     // Each settled request writes one line, so the list is every answer
     // this page's requests received, in order.
+    // A choice pressed here would take the card off the stage at once
+    // (primitives/predicted-changes.md), so both pages ask for the tide.
     body: `<p>Choose once the harbour office has answered.</p>
-      <button id="choose">Choose in the card</button>
       <button id="lookup">Look up the tide</button>
       <button id="freeze">Freeze this card</button>
       <ol data-settled></ol>
@@ -92,11 +95,6 @@ test("an answer to a replaced card page never settles the request of the page th
           item.textContent = line;
           settled.appendChild(item);
         }
-        document.getElementById('choose').onclick = function () {
-          inf.action('choose').then(
-            function () { note('choice answered'); },
-            function (error) { note('choice ' + error.code); });
-        };
         document.getElementById('lookup').onclick = function () {
           inf.fetch('tides', { path: '/today' }).then(
             function () { note('lookup answered'); },
@@ -121,14 +119,12 @@ test("an answer to a replaced card page never settles the request of the page th
       frame
         .getByRole("button", { name, exact: true })
         .evaluate((button) => setTimeout(() => (button as HTMLButtonElement).click()));
-    const choose = page.getByRole("button", { name: "Choose", exact: true });
 
-    await test.step("the first page's choice waits on the app", async () => {
-      await expect(frame.getByRole("button", { name: "Choose in the card" })).toBeVisible();
-      await hold(app, "inf:cards:act");
-      await press("Choose in the card");
-      await expect.poll(() => heldCalls(app, "inf:cards:act")).toBe(1);
-      await expect(page.getByRole("button", { name: "Working...", exact: true })).toBeDisabled();
+    await test.step("the first page's lookup waits on the app", async () => {
+      await expect(frame.getByRole("button", { name: "Look up the tide" })).toBeVisible();
+      await hold(app, "inf:plugins:fetch");
+      await press("Look up the tide");
+      await expect.poll(() => heldCalls(app, "inf:plugins:fetch")).toBe(1);
     });
 
     await test.step("the first page stops responding and Retry draws a new one", async () => {
@@ -143,9 +139,8 @@ test("an answer to a replaced card page never settles the request of the page th
     });
 
     await test.step("the new page's own lookup is its first request", async () => {
-      await hold(app, "inf:plugins:fetch");
       await press("Look up the tide");
-      await expect.poll(() => heldCalls(app, "inf:plugins:fetch")).toBe(1);
+      await expect.poll(() => heldCalls(app, "inf:plugins:fetch")).toBe(2);
       await expect(settled).toHaveCount(0);
     });
 
@@ -162,9 +157,7 @@ test("an answer to a replaced card page never settles the request of the page th
     });
 
     await test.step("the first page's late answer settles nothing on the new page", async () => {
-      await release(app, "inf:cards:act", true);
-      // The app has taken the refused choice back: its own button works again.
-      await expect(choose).toBeEnabled();
+      await release(app, "inf:plugins:fetch", true);
       transcript.push(
         `after the first page's answer: [${(await settled.allTextContents()).join(", ")}]`,
       );
@@ -173,7 +166,8 @@ test("an answer to a replaced card page never settles the request of the page th
 
     await test.step("the new page's lookup is settled by its own answer", async () => {
       await release(app, "inf:plugins:fetch", false);
-      // The app's own answer: a card frame holds no fetch grant.
+      // The app's own answer: a card frame holds no fetch grant. It comes after the first page's,
+      // so a line of that one would stand before it.
       await expect(settled).toHaveText(["lookup capability_not_granted"]);
     });
   } finally {

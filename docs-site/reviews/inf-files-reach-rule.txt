@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed de/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed es/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed fr/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed ja/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed ko/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed pt-br/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed ru/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed vi/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed zh-hans/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10
+reviewed zh-hant/your-other-computers.md #files-on-another-computer read=cf950664debba7bd lines=6db40e10

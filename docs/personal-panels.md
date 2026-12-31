@@ -20,7 +20,7 @@ Step 3 added the five looks that existed only inside the built-in frames, so a p
 |---|---|
 | `Row` | A status dot, a title, one trailing datum in mono; `word`, `depth`, `selected`, an optional click; `mark` puts a task's `TaskStatusMark` in the dot's place, centered on the dot's column |
 | `FeedLine` | An event line: a dot in its kind's color, the text cut to one line, and its age in mono at the right, whole on one line |
-| `MicroLabel` | The uppercase tracked label that names a region, with an optional mono count |
+| `MicroLabel` | The small heading that names a region, in sentence case, with an optional mono count |
 | `Empty` | One quiet line where a list would be |
 | `Disclosure` | A region that shows only its count until it is clicked |
 
@@ -38,7 +38,9 @@ FI3-1014 piece 6 added what a panel that draws tasks draws them with, so its row
 | `useInPlaceReveal` | The drift a group's rows open with |
 | `foldForSearch` | A task's key or title folded the way the app's own search folds it |
 | `feedRelativeAge` | A feed line's age in the Activity panel's words, in the app's language (`3m`, `3 Min.`): draw it, and compare times, never its words |
-| `DROP_WORDS.task` (current language), `DROP_TASK_LABEL` (English), `dropConfirmLead`, `dropPartsRefusal`, `dropReviewKeys`, `dropUnderwayLine`, `dropWaitingLine` | Drop task's question, in the task record's own sentences |
+| `DROP_WORDS.task` (current language), `DROP_TASK_LABEL` (English), `dropConfirmLead`, `dropQuestionOf`, `dropReviewKeys`, `dropUnderwayLine`, `dropWaitingLine` | Drop task's question, in the task record's own sentences: `dropQuestionOf` gives them as lines for `NamedLines`, the others one sentence as text |
+| `startAnywayAsk` | What Start now asks once on a task that waits for room, from its row's `queueWait.startNow`: the computer and what it is short of |
+| `NamedLines`, `NamesFold`, `NameRows`, `namedLine`, `namedLinesText`, `fewNames` | A long list: a sentence that names three and counts the rest, with a button opening every name as a row, and a list of files or models as a count that opens (docs/named-lists.md) |
 | `PanelExpandChevron` | The chevron a group or a strip opens with |
 
 ### Fields that send
@@ -90,10 +92,26 @@ The Lessons runbook supplies the lesson skill and its tested card parts through 
 ### The app's own data: the reads a panel declares
 
 The plan has a personal panel read the app's own data (the task board, the feed, quota) through the read catalog (captain decision Q3).
-Step 4 serves it: `manifest.json` `reads` names any of `quota.snapshot`, `tasks.board`, `feed.recent` and - since git integration PR 1.2 - `forge.changes`, the captain's open proposed changes read with the captain's in-app sign-in (`PANEL_READ_NAMES`, `src/shared/personal/manifest.ts`), the core carries the declaration on the snapshot, and `PersonalPanelBody` hands the panel a `reads` prop (`bindReads`) whose `subscribe` rides the same read executor the built-in frames use - coalesced, pushed on change - for exactly the declared names: an undeclared name, or a catalog entry the panel contract does not list, throws, so the declaration is the grant and nothing else in the catalog (Observe, repos, cards) reaches a panel.
+Step 4 serves it:
+`manifest.json` `reads` names any of `quota.snapshot`,
+`tasks.board`,
+`feed.recent` and - since git integration PR 1.2 - `forge.changes`,
+the captain's open proposed changes read with the captain's in-app sign-in (`PANEL_READ_NAMES`,
+`src/shared/personal/panelReadNames.ts`),
+the core carries the declaration on the snapshot,
+and `PersonalPanelBody` hands the panel a `reads` prop (`bindReads`) whose `subscribe` rides the same read executor the built-in frames use - coalesced,
+pushed on change - for exactly the declared names:
+an undeclared name,
+or a catalog entry the panel contract does not list,
+throws,
+so the declaration is the grant and nothing else in the catalog (Observe,
+repos,
+cards) reaches a panel.
 In every build `reads` may name `knowledge.collections`, `knowledge.graph`, `knowledge.concepts`, `knowledge.findings`, `knowledge.entry`, `knowledge.directions` and `knowledge.direction` (`docs/knowledge.md`, "The browser"), which take arguments as `tasks.detail` does.
 The value types a panel sees are the structural `PanelQuotaSnapshot`, `PanelTaskBoard` and `PanelFeedLine` in `src/shared/personal/contracts.ts` (so `infinitary-env.d.ts` stays self-contained), and `contracts.test.ts` pins that the wire schemas are assignable to them.
-Assignable is not the same as equal, so `quota.snapshot` reaches a panel or a card through `panelQuotaSnapshot` (`src/shared/quota.ts`), which the read executor applies in a desktop window and on the phone alike and which builds `PanelQuotaSnapshot` field by field.
+Assignable is not the same as equal,
+so `quota.snapshot` reaches a panel or a card through `panelQuotaSnapshot` (`src/shared/panelQuota.ts`),
+which the read executor applies in a desktop window and on the phone alike and which builds `PanelQuotaSnapshot` field by field.
 Each account's internal id, the identity the provider reports (an email or an organization), credits, saved resets and the sensor's machine reasons stay on the reading Settings draws, and a field later added to the reading reaches no panel until the panel contract names it.
 A panel's `accountLabel` is the reading's `panelAccountLabel`, which the home lays on every reading it keeps (`stampPanelAccountLabels`, `src/core/quota/panelAccountLabels.ts`): the label the captain gave the account, or for a Claude account, whose label is the sign-in email its client reports, its place among the Claude accounts in the order Settings lists them ("Account 2"), paused ones counted.
 A row the home named nothing gives a panel no account name, and `v_quota_windows_v1` and `v_usage_v1` name accounts by the same field (`docs/ui-plugins.md`, "The record, through SQL (plugin data surface, Phase B)").
@@ -160,6 +178,7 @@ It **rewrites nothing**: it returns findings the author reads and fixes, which i
 | `off-scale-shadow` | warn | Names the nearest of the three shadow steps |
 | `two-accents` | warn | One accent per panel; names both families it found |
 | `undeclared-integration` | refuse | A literal `integrations.call`, `.on` or `.show` names a connection, action or event the manifest does not name under `integrations`, in the words the app refuses the call with (`undeclaredIntegrationMessage`) |
+| `offer` | refuse | `offers` in the manifest does not parse, or names an action `server.ts` does not export, in the words the app gives for leaving it out ("What a panel offers"); a literal `actions` is read from the source, and one built another way is left to the build |
 | `list-without-empty` | note | A list that renders nothing when empty reads as broken (`.tsx` only: a `.ts` helper renders nothing) |
 | `raw-send-field` | note | A raw `<textarea>` has no send key, and a form's submit handler never runs in a panel's frame; both point at `Input` and `TextArea` with the panel's send as `onSend` ("Fields that send") |
 
@@ -214,7 +233,15 @@ A panel no task holds goes to the turn that is ending, else to the one live task
 A folder that is not a panel yet and that no live task's tool wrote goes with whichever turn commits first.
 The stamp writes a whole new manifest and renames it over the old one, and a live task's reconcile reads what changed and stamps in the write queue below, so neither a reader nor the turn's `git add` ever takes the manifest empty or partial.
 The other reads of what changed - the lint and place tools, and a reconcile with no live task - can run while the host commits a turn, so they never take git's index lock, which the turn's `git add` and `git commit` need (`docs/forge.md`, "The app's own git").
-Only a live crewmate holds `lint_panel`, `place_panel` and `capture_panel` (`src/core/pi/panelTools.ts`, entries of the crewmate tool spec both runtimes generate from; `CrewmateSpec.onLintPanel` / `onPlacePanel` / `onCapturePanel`, absent on every other workspace): the lint runs the real `pluginLint` over the extension's files and adds the compiler's verdict on the files as they are now; the place puts the working files on the captain's rail ("Placed on the rail", below); the capture asks the host (`HostCapabilities.capture`, Chromium's own screenshot command on a hidden copy of the panel with that copy's token theme set, which draws a fresh frame for the picture without ever showing the copy) for both themes - the draft while there is one, else the docked panel, and it says which - writes the PNGs under `crewmates/<taskId>/captures/`, and returns them as image content beside the paths.
+Only a live crewmate holds `lint_panel`, `place_panel` and `capture_panel` by a panel's `id`.
+They are entries of the crewmate tool spec both runtimes generate from (`src/core/pi/panelTools.ts`; `CrewmateSpec.onLintPanel` / `onPlacePanel` / `onCapturePanel`, absent on every other workspace).
+The lint runs the real `pluginLint` over the extension's files and adds the compiler's verdict on the files as they are now.
+The place puts the working files on the captain's rail ("Placed on the rail", below).
+The capture asks the host for both themes: the draft while there is one, else the docked panel, and it says which.
+It writes the PNGs under `crewmates/<taskId>/captures/` and returns them as image content beside the paths.
+The host's `HostCapabilities.capture` is Chromium's own screenshot command on a hidden copy of the panel with that copy's token theme set, which draws a fresh frame without ever showing the copy.
+The same crewmate, on the first mate's computer, also draws a copied panel from made-up answers with `capture_panel`'s `folder` and `samples`.
+A task with no project does too (`docs/listing-share.md`, "A panel's pictures").
 On Linux and Windows the hidden copy draws offscreen (`webPreferences.offscreen`, at the scale of the display under the window).
 A Wayland session and Windows give a hidden window no frames, so the screenshot command would never answer (outside issues #1111 and #1507).
 X11 takes the same path so the Linux journeys check it, and a Windows-only test photographs a docked panel in both themes (`src/main/host/panelCapture.windows.integration.test.ts`).
@@ -404,6 +431,34 @@ A runtime that was stopped or replaced is answered nothing, so a late write neve
 A `server.ts` runs only when its manifest says `"api": 2`.
 One written for the store that answered at once is refused before any of it runs, with the line saying what to change (`olderServerApiLine`), and its panel still draws.
 Nothing transforms saved data and nothing runs older code in the app's process: the captain's existing panels are updated by personal-workspace tasks.
+
+## What a panel offers
+
+A panel of the captain's own can let the first mate,
+a crewmate and an Automation rule run some of its background module's actions (`offers` in `manifest.json`,
+`PanelOffer` in `src/shared/personal/contracts.ts`).
+Each offer has the action's `id`, a one-line `description`, `effect` (`reads` or `changes`) and `input`, a JSON Schema whose type is `object`.
+The panel is then a connection like any other, and its actions follow the same rules, card and record (`docs/integrations.md`, "A panel's own actions").
+
+`src/shared/plugins/panelOffers.ts` is the one owner of what an offer may say, for the manifest's parser, the lint and the call.
+The input takes a closed set of JSON Schema keywords,
+and one outside it is refused,
+because the converter skips a keyword it does not know:
+the call would then be checked against less than the schema says.
+An offer naming an action `server.ts` does not export is left out and the panel's error says why, while its other offers stay; the lint refuses it before the build in the same words.
+A tree added from elsewhere, from a runbook or from a project is refused with `offers`, since it has no background code to run them.
+
+`OfferedPanels` (`src/core/personal/offeredPanels.ts`) lists what the panels offer now and runs one action through the panel's process with the call its page makes,
+checking again,
+with nothing awaited in between,
+that the panel can run and still offers it.
+While the panels are off, it reads the offers from the manifests on disk and runs no code, so the captain's rules stay in view and a caller hears why nothing ran.
+What an action answers is fenced as data.
+
+A built-in panel offers nothing.
+What it shows is the app's own, which the first mate and the crew read with the app's commands, so an offer would be a second way to the same answer.
+`AGENT_READS` in `scripts/panel-reads.ts` names, for each read a built-in panel's manifest names, the command agents read it by or the reason there is none;
+`pnpm check` refuses a read with no entry, so a new built-in panel's read gets its command or its reason in the change that adds it.
 
 ## Files a panel shows
 
@@ -664,18 +719,20 @@ each held to `listingSchema`'s length.
 5. The consent card is the one every add raises.
    What it says the item reaches is read from the files, never from the index; from the listing it takes only the id, the version and the author's GitHub login, in its From row.
    A runbook's card adds that the first mate and crew will follow its guidance.
+   When the add would be counted, it says that too ("How many adds").
 6. At Add it the index is asked for again.
    When it no longer lists that version at that commit, or withdrew the listing, nothing is added and a note says why.
+7. Once the item is in, a counted add tells the add counter its id (`docs/sharing.md`, "The add count").
 
 A listed version never changes, so an index that names other files for the version a person already added is refused too.
 The feed, the card and Settings name the author's GitHub login, never the name the files claim.
 An item added by its listing takes a newer version after its repository is renamed, since GitHub's number for the repository stays; the same id over another repository is refused.
-The record keeps the listing's id, version, author, repository number and folder (`plugins.listing_json`, `docs/saved-data/plugin-listing.md`).
+The record keeps the listing's id, version, author, GitHub repository id and folder (`plugins.listing_json`, `docs/saved-data/plugin-listing.md`).
 
 ### Finding one
 
 One search in the core answers every window and the first mate (`searchListed`, `src/core/plugins/listingSearch.ts`), so the same words find the same items in the same order everywhere.
-It takes words, a kind and a place to continue from over `inf:settings:listings:find`, and answers how many are shared and found of each kind and 20 rows, or the first six of each kind.
+It takes words, a kind, an order and a place to continue from over `inf:settings:listings:find`, and answers how many are shared and found of each kind and 20 rows, or the first six of each kind.
 A row is the item's newest version with how it stands here: added, blocked, the person's own, or the newer version Update takes.
 No window receives the whole list, so it may hold thousands of items.
 
@@ -684,15 +741,44 @@ No window receives the whole list, so it may hold thousands of items.
 - With words, an item is found when it holds every one of them, in its name, line, author or id.
   Those holding them in the name come first, then those that need the line, then those that need the author or id; the newest settles a tie.
 - When nothing holds every word, those holding the most of them follow instead.
+- Asked for the most added, the greatest total comes first; asked for the recently updated, the item whose newest version was listed last.
+  The same items are found, that figure takes the place of where the words are, and equal figures go newest first.
+- Until the totals were ever read, asking for the most added answers the newest, or the best match with words, and `orders` leaves it out.
 
 An answer's `next` is its last row's own place in that order, never a count of rows,
 so a reader who continues after the list was read again misses and repeats nothing that stayed as it was.
+It names the order too, and reading on keeps that order whatever the next question asks.
 
 A key typed is answered from the list as last read; opening the page, Try again and a closed share task ask for the newest first, and the first mate's read when the kept one is a day old.
 Nothing counts or keeps what is searched for.
 
-A window from before this search, and the phone apps' page, still get the whole list over `inf:settings:listings:get`.
-The phone finds in the rows it holds and lists them by name (`sharedItems`, `communityWords.ts`).
+The phone apps ask the same search, and the same computer for an item's page and pictures (`docs/ios.md`, "Community").
+Windows and phone apps from before it still get the whole list over `inf:settings:listings:get`.
+
+### How many adds
+
+The registry branch holds two more files beside `index.json`, both written by the project's own jobs (`docs/public-ci.md`, "The registry"):
+
+- `adds.json` is how many times each item was added, in all and in the last 30 days, rounded down to two figures.
+  An item added fewer than ten times has no line, and fewer than ten in the last 30 days reads 0.
+- `details.json` is how many skills, card parts and panels each runbook holds at the commit it lists, and what each panel's pictures are ("A panel's picture").
+
+`ListingFacts` (`src/core/plugins/listingFacts.ts`) reads both as the list is read,
+whenever Find asks for the newest and at most once a day otherwise,
+and keeps each last answer in `cache/listing-facts/`.
+A file that is missing, out of reach or of a version this app does not know leaves the last answer standing, and with none the lists show no adds or no contents.
+Contents counted at another commit than the one an add takes are left out.
+
+A row, a panel's tile and an item's page say "Fewer than 10 adds" or the rounded total, and the page adds the last 30 days when they are ten or more.
+Mine says the same of each shared item of the person's own.
+
+What is counted is a first add that finished, by its listing, of an item someone else made (`addsCounted`, `src/core/plugins/listedCount.ts`), and only while Diagnostics is on.
+An update, the person's own item, one added by its address, a build run from source and a test never count.
+The installer decides it once,
+as it stages the files,
+so the card says "Adding counts once toward this item's total" only when it will be;
+turning Diagnostics off before the click still sends nothing.
+What is sent is `docs/sharing.md`, "The add count".
 
 ### In Community
 
@@ -701,10 +787,13 @@ Settings, Community is four tabs (`src/renderer/src/settings/CommunityTab.tsx`):
 - **Find** (`CommunityLists.tsx`) is one search field over a list of runbooks and a list of panels,
   each opening on its six newest.
   Once either holds more than six, All, Runbooks and Panels under the field choose a kind, which stays while words are typed.
+  Order beside them puts both lists in Newest, Most added or Recently updated, and while words are typed Best match takes Newest's place.
+  Find always opens on Newest; the menu is there once either kind holds more than one item.
   A list's last button says Show all with its total and opens that kind alone, 20 rows at a time, each next page continuing from the last row (`useFound.ts`).
-  A row says the item's name, author, version and one line, with Add.
+  A runbook's row says its name, author, version and one line, then what it holds and how many adds it has, with Add.
+  Panels are a grid of their pictures, three across and fewer in a narrow window, each over its name, author, version, line and adds, with Add ("A panel's picture").
   In place of Add, the person's own listed item says Mine, an added one says Added, and an added one with a newer version listed offers Update.
-  The rest of the row opens the item's page ("An item's page").
+  The rest of the row or tile opens the item's page ("An item's page").
 - **Added** (`CommunityAdded.tsx`) is every runbook and panel added from elsewhere,
   with the lines and buttons its row has in Settings,
   Runbooks and Settings,
@@ -721,12 +810,13 @@ A landing on a row or list shows the tab that draws it first, since a hidden row
 Settings, Runbooks and Settings, Panels each hold one row that opens Community at its list in Find (`CommunityDoor.tsx`).
 Find and Mine draw one reading (`useCommunity.ts`), so an item never stands differently in the two.
 
-`communityLists` (`src/core/plugins/communityLists.ts`) answers the window over three channels, at the first mate's computer whichever window asks:
+`communityLists` (`src/core/plugins/communityLists.ts`) answers the window over four channels, at the first mate's computer whichever window asks:
 
 - `inf:settings:listings:find` gives a page of rows ("Finding one").
 - `inf:settings:listings:look` gives what an item's page shows: what its files at the listed commit hold ("What an item holds"),
   and beside it `about`, what the list says of the item: its row, its versions with their days, a withdrawal, and the same author's other items.
   The files are fetched into a folder of their own that goes once they are read, so looking adds, stages and asks nothing.
+- `inf:settings:listings:picture` gives one panel's picture by its fingerprint, or nothing ("A panel's picture").
 - `inf:settings:listings:add` is the install the first mate's `install_plugin` runs,
   so it raises the same consent card, which comes forward in the window that asked.
   When nothing can be added it answers why (`LISTED_REFUSALS`), and the row says it.
@@ -737,10 +827,35 @@ A window whose first mate's computer is known, from its welcome, to run a versio
 one that has not heard that computer yet says the list is out of reach.
 A computer with these answers and not yet Added's and Mine's keeps Find, and those two tabs say to update it there (`communityTabsNeedUpdateThere`).
 
+### A panel's picture
+
+A shared panel carries a dark and a light picture of itself, drawn from made-up data when it was shared (`docs/listing-share.md`, "A panel's pictures").
+Find's grid shows the top of the one for the window's theme, and the item's page shows it whole, under "Made-up data, as this panel draws it."
+Each picture is named for a screen reader as the panel's picture (`PanelPicture.tsx`).
+
+The registry's `details.json`, beside the public list, records each picture's SHA-256, size and bytes at the listed commit, and which were taken down.
+`ListingPictures` (`src/core/plugins/listingPictures.ts`) reads it when a window opens Find, and a row carries what it records for the listed version.
+As a tile comes near view, the window asks for its picture, and the first mate's computer reads it from the author's repository at the listed commit.
+It hands the bytes over only when their SHA-256 is the recorded one, whether they were kept or just read.
+A picture that is not the recorded one is not asked for again until the list is.
+A window asks again for each picture it could not draw once it has read the list again, as Try again does, and an item's page does on its own Try again too.
+Pictures are kept by their fingerprint in `cache/listing-pictures` in the data folder, 64 MB of them at most, the ones used longest ago going first.
+
+A plain tile with the panel's name stands where there is no picture:
+a panel shared before pictures,
+a file that is gone or is not the recorded one,
+a computer out of reach,
+or a place the organization blocks,
+which is never asked.
+A first mate's computer from before pictures sends none in its rows, so its windows show plain tiles and never ask.
+
+`src/core/plugins/listingPictures.bounded.integration.test.ts` checks the one rule on the real reader over 960 cases:
+a picture is handed over only when its bytes have the fingerprint recorded for the listed version.
+
 ### An item's page
 
 A shared item opens on a page of its own over the four tabs (`CommunityItem.tsx`).
-It says what the item holds, then the versions with the day each was shared, the license and the repository, then the author's other items, newest first.
+It says how many adds the item has beside its author, what it holds, then the versions with the day each was shared, the license and the repository, then the author's other items, newest first.
 Add, Update, Mine, Added or Blocked by your organization stands at its top as it does in Find's row (`useListedStands`, `ListedStands.tsx`).
 The repository link opens the listed commit's folder,
 and Report opens the issue form with the item and version filled in (`listingReportPage`,
@@ -757,9 +872,9 @@ A first mate's computer from before item pages answers a runbook's files and a p
 the page shows those, and the version, license and repository its row knew.
 
 The iPhone,
-iPad and Android apps have the same page without an item's details;
-their Runbooks page updates and removes an added runbook,
-and an added panel's Update and Remove stay in a window (`docs/ios.md`,
+iPad and Android apps have Find,
+Added and Mine on one page,
+without an item's details (`docs/ios.md`,
 "Community").
 
 ### What an item holds
@@ -790,11 +905,13 @@ and a look shows only that commit's files and changes nothing.
 `src/core/plugins/listedAdd.property.test.ts` tries generated listing words:
 no index text changes what a card says an item reaches.
 `src/core/plugins/listingSearch.property.test.ts` tries generated lists, words and changes between two pages:
-reading on page by page never loses or repeats an item that stayed as it was,
+in every order, reading on page by page never loses or repeats an item that stayed as it was and equal figures go newest first,
 a new version never moves an item among the newest,
 and every item found stands where its words put it.
 `src/core/runbooks/outline.property.test.ts` writes generated runbooks to disk and reads each twice, for its page and as an added runbook:
 the guide's line, the skills with their text, the panels, and the sections and skills each generated task's crewmate gets are the same in both.
+`src/core/plugins/listedCount.test.ts` sends 200 generated ids to a counter on this computer and reads every byte: the id and nothing else.
+It also runs every mix of what decides whether an add is counted.
 `tests/e2e/listed-adds.spec.ts` drives the whole path through the first mate and `tests/e2e/community-lists.spec.ts` through Community, each from another computer's window too.
 
 ## Updates and withdrawals

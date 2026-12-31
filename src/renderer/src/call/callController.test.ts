@@ -259,10 +259,12 @@ describe("the hum that keeps the sound device awake", () => {
 
 // The last is what a joined computer's window hears when its connection to
 // the first mate's computer drops (INF-13680).
+// INF-16949: the account's limit names itself rather than a dropped call.
 it.each<[CallEnd, CallProblem]>([
   ["provider-closed", "dropped"],
   ["failed", "dropped"],
   ["listener-gone", "dropped"],
+  ["limited", "limited"],
 ])("says a call that ends by itself with %s was %s", async (reason, problem) => {
   await onACall();
   stage.computer.end("call-1", reason);
@@ -283,6 +285,14 @@ it("says why a call never came on, and nothing after the captain's own hang-up",
   stage.computer.end("call-2", "failed");
   await settled();
   expect(useCallStore.getState()).toMatchObject({ state: "idle", problem: "not-started" });
+
+  // INF-16949: a limit met before the call came on says the same as one met during it.
+  void startCall();
+  await settled();
+  stage.computer.take();
+  stage.computer.end("call-3", "limited");
+  await settled();
+  expect(useCallStore.getState()).toMatchObject({ state: "idle", problem: "limited" });
 
   clearCallStage();
   await onACall();

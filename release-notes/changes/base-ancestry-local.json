@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "base-ancestry-local",
+      "reason": "This only removes unnecessary downloads from the repository's branch checks; nothing in the app changes."
+    }
+  ]
+}

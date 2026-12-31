@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PressedBuildSettings } from "./buildSettings";
 import { type PlanEvent, planEventSchema } from "./planEvent";
 import { isAnswerKind, KINDS_BY_DELIVERABLE } from "./routingPolicy";
 import { shortTitleRefusal, TASK_TITLE_MAX } from "./taskTitle";
@@ -140,7 +141,8 @@ export const planPartsSchema = z.array(planPartSchema);
 /**
  * The first mate's reading of words sent with the approval, applied to the
  * declaration in the same write: drop or include a part or step, replace a part's
- * needs or outside event, or change its title, goal, project or kind.
+ * needs or outside event, change its title, goal, project or kind, or set one
+ * build apart from the settings the approval's button put on every build.
  */
 export const planChangeSchema = z.object({
   id: planRefSchema,
@@ -155,6 +157,17 @@ export const planChangeSchema = z.object({
   needs: z.array(planNeedSchema).max(20).optional(),
   /** Sets the part's outside event, or with null files it without one. */
   waits_for: planEventSchema.nullable().optional(),
+  /**
+   * The words sent about this one build, over what the approval's button set
+   * on every build (docs/task-graph.md, "Settings picked at approval"): the
+   * setting named, or null for as usual. `autonomy` only narrows, since a
+   * merge on its own takes the captain's words on update_task.
+   */
+  runs_on: z.string().trim().min(1).max(256).nullable().optional(),
+  start_at: z.iso.datetime({ offset: true }).nullable().optional(),
+  override_model_id: z.string().trim().min(1).max(256).nullable().optional(),
+  priority: z.number().int().min(0).max(3).nullable().optional(),
+  autonomy: z.literal(false).nullable().optional(),
 });
 export type PlanChange = z.infer<typeof planChangeSchema>;
 export const planChangesSchema = z.array(planChangeSchema).max(40);
@@ -177,6 +190,8 @@ export type PlanChain = {
     tasks: Record<string, string>;
     changes: PlanChange[];
     parts: PlanPart[];
+    /** What the approval's button set on every build, absent while nothing was picked. */
+    settings?: PressedBuildSettings;
   };
   /** The first mate heard once that the approved plan is not filed. */
   remindedAt?: number;

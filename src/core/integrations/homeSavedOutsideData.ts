@@ -24,7 +24,6 @@ export function startHomeSavedOutsideData({
   firstmate,
   supervisor,
   placed,
-  setAside,
   scheduleStore,
   inbox,
   jobs,
@@ -40,7 +39,6 @@ export function startHomeSavedOutsideData({
       | "listClosedRetentionFields"
       | "retentionFields"
       | "heldByLiveWork"
-      | "withLeftCopies"
       | "liveOrClosedSinceIds"
     >;
   integrations: Pick<IntegrationsService, "kept" | "legacyCalls">;
@@ -50,11 +48,14 @@ export function startHomeSavedOutsideData({
     "getFirstmateClaudeSession" | "getFirstmateSessionFile" | "getKeptFilesThere"
   >;
   firstmate: Pick<FirstmateAgent, "conversationBusy" | "releaseConversation" | "conversationHeld">;
-  supervisor: Pick<CrewSupervisor, "sessions"> & {
+  supervisor: {
+    sessions: Pick<
+      CrewSupervisor["sessions"],
+      "conversationBusy" | "releaseConversation" | "conversationHeld"
+    >;
     cards: Pick<CrewSupervisor["cards"], "scheduleBroadcast">;
   };
-  placed: Pick<PlacedSessions, "deleteOutside" | "cleaningOutputs">;
-  setAside: SavedOutsideDataOptions["setAside"];
+  placed: Pick<PlacedSessions, "deleteOutside" | "deleteOutsideKept" | "cleaningOutputs">;
   ticker: Pick<Ticker, "now" | "register">;
 } & Pick<HomePlaces, "panelOutside" | "scheduleStore" | "inbox" | "jobs">): SavedOutsideData {
   const log = (line: string) => console.warn(`[infinitary] ${line}`);
@@ -64,7 +65,6 @@ export function startHomeSavedOutsideData({
     paths,
     reads: outsideReads,
     task: (id) => tasks.get(id),
-    tasksWithLeftCopies: () => tasks.withLeftCopies(),
     tasks: () => tasks.list(),
     openTasks: () => tasks.liveOrClosedSinceIds(Number.POSITIVE_INFINITY),
     kept: () => integrations.kept(),
@@ -91,6 +91,10 @@ export function startHomeSavedOutsideData({
     },
     // A crewmate on a computer that runs work: replaced there, by that computer.
     placed: (record, due, files, filesOnly) => placed.deleteOutside(record, due, files, filesOnly),
+    keptThere: {
+      listed: () => settings.getKeptFilesThere(),
+      clean: (deviceId, taskId, due) => placed.deleteOutsideKept(deviceId, taskId, due),
+    },
     places: homeOutsidePlaces({
       paths,
       outsideReads,
@@ -103,7 +107,6 @@ export function startHomeSavedOutsideData({
       now: ticker.now,
       log,
     }),
-    setAside,
     running: (reader) => jobs.runningOutputs(reader),
     outputs: {
       computers: () => ["", ...placed.cleaningOutputs()],

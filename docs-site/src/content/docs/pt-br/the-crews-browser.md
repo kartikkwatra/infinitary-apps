@@ -138,7 +138,7 @@ O cartão some, o tripulante continua, e as palavras que ficaram no campo do car
 
 Quando um tripulante pede que você faça login ou crie uma conta, aquilo em que você fez login fica no perfil de navegador desse computador.
 O login vale para o site inteiro, então um login feito na página de login separada de example.com também serve para as outras páginas dele, como developer.example.com.
-Quando você aperta **Devolver o controle**, uma pergunta acima da página pede o que as próximas tarefas podem fazer, como “Seu login em example.com fica neste computador. Próximas tarefas:”:
+Quando você aperta **Devolver o controle**, uma pergunta acima da página pede o que as próximas tarefas podem fazer, como “Seu login em example.com é mantido por este computador. Próximas tarefas:”:
 
 - **Usar sem perguntar** vem primeiro e já vem escolhido para um site novo.
   Uma próxima tarefa abre o site com login feito, sem cartão, e a Atividade dela avisa isso a cada vez.
@@ -154,7 +154,7 @@ Uma regra vale para as tarefas de todos os projetos nesse computador.
 Um navegador que usa um site com login feito abre com login só esse site e as páginas de login pelas quais ele passou; qualquer outro site abre sem login.
 Uma tarefa mantém os sites com login que pode usar quando o navegador dela para sozinho ou o app reinicia, até você apertar **Parar o navegador** ou a tarefa ser encerrada.
 Quando você faz login por qualquer outro motivo, como depois de apertar **Assumir o controle** por conta própria, o login normalmente dura só até esse navegador parar.
-A linha abaixo da página diz qual é o caso, como “temporário · guarda o que você fez login até parar”.
+A linha abaixo da página diz qual é o caso, como “temporário guarda o que você fez login até parar”.
 
 Cada computador guarda os próprios logins, e nenhum é copiado para outro computador ou para um arquivo.
 Eles ficam no perfil de navegador desse computador, não no armazenamento protegido, então são tão seguros quanto o login e o disco desse computador.
@@ -216,3 +216,23 @@ Você a acompanha e assume o controle de qualquer janela, como faria com um nave
 Aquele computador guarda os próprios sites com login feito, e a lista de [sites privados](#private-sites) também vale lá.
 Uma página de lá que pede um arquivo enquanto você tem o controle espera pelo tripulante, já que o seletor de arquivos do Infinitary não alcança aquele computador.
 Veja [Seus outros computadores](/pt-br/your-other-computers/).
+
+## Do seu celular ou tablet {#from-your-phone-or-tablet}
+
+Os apps do Infinitary para iPhone, iPad e Android também mostram o navegador de uma tarefa, então você pode fazer login em um site só com o celular à mão.
+Aperte o botão de um cartão de pedido, como “Abrir o navegador e fazer login”, ou **Abrir navegador** em um cartão, ou escolha **Navegador** no registro da tarefa.
+
+Cada vez que você assume o controle, o celular pede antes o Face ID, a sua digital ou o seu código.
+Se você assumiu o controle em outra tela, o celular mostra a página e pede isso uma vez antes de você poder usá-la ali.
+Depois a página se ajusta ao seu celular:
+
+- toque para apertar, arraste com um dedo para rolar e faça o movimento de pinça para ampliar a imagem;
+- toque em um campo para digitar, com o teclado e as senhas salvas do seu celular;
+- mantenha um dedo na página para copiar e colar.
+
+**Devolver o controle** pergunta o que as próximas tarefas podem fazer, como no seu computador, e o tripulante continua.
+
+Se você sair do app, o controle continua com você, e qualquer uma das suas janelas pode devolvê-lo.
+O seletor de apps não mostra a página, e o seu celular não salva as imagens da página nem o que você digita.
+Para usar uma chave de acesso ou dar um arquivo à página, assuma o controle em um computador.
+Se um site também aceita login com um código curto, o tripulante pode oferecer isso no cartão dele.

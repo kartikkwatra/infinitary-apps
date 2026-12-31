@@ -15,7 +15,9 @@ import { freshDatabase } from "../../../tests/helpers/database";
 //    version, and not at all once a newer version was confirmed or its approval ended after that.
 // 2. A story confirmed for a change with no approval asked or ended yet is answered while Try
 //    again is still running.
-// 3. A change waiting in line when Try again began reads as waiting for as long as it runs.
+// 3. A change waiting in line when Try again began reads as waiting for as long as it runs,
+//    unless an event asked meanwhile took that version out of the line: a write no longer waits
+//    for Try again's combine (INF-20166), so its own withdrawal or newer version counts at once.
 //
 // Bounded check: every sequence of `BOUND` events below from each start, run on the real
 // `Batches` over its stand-in host (`batchesHarness.ts`), whose slow answers keep Try again
@@ -159,7 +161,7 @@ async function play(start: Start, sequence: readonly Event[]): Promise<string[]>
   };
 
   const listed = (when: string) => {
-    if (start !== "waiting in line" || !trying()) return;
+    if (start !== "waiting in line" || !trying() || carried?.head !== LEGEND.head) return;
     if (home.batches.status(REPO, LEGEND.taskId, LEGEND.head)?.kind !== "waiting")
       broken.push(`rule 3: ${sequence.join(" / ")}: ${when}`);
   };

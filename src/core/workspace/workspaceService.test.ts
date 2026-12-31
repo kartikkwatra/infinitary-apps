@@ -413,6 +413,16 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
       `The branch name "${BATCH_BRANCH_PREFIX}mine" starts with ${BATCH_BRANCH_PREFIX}, which the app keeps for its batches.`,
     );
   });
+
+  // INF-23273: a batch branch name of the project's own is kept from its tasks as the app's is.
+  it("refuses a name that would clash with the project's own batch branches", () => {
+    const project = { batchBranch: "acme/batch-" };
+    for (const name of ["acme/batch-", "acme/batch-1a2b3c4d", "acme", "infinitary-batch/mine"])
+      expect(branchNameRefusal(name, project), name).toContain("the app keeps for its batches");
+    for (const name of ["acme/batches", "acme-2", "feat/acme"])
+      expect(branchNameRefusal(name, project), name).toBeUndefined();
+    expect(branchNameRefusal("acme/batch-1a2b3c4d")).toBeUndefined();
+  });
 });
 
 describe("the copied repository fixture", () => {

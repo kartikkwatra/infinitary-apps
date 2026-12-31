@@ -36,6 +36,7 @@ export const DESKTOP_BUILD: readonly string[] = [
   "scripts/build-load-supervisor.ts",
   "scripts/fseventsd-restart.c",
   "scripts/folder-watch.c",
+  "scripts/graphics-use.c",
   "scripts/task-keeper.c",
   "scripts/bundled-packages.ts",
   "scripts/ascii-source.ts",
@@ -73,10 +74,10 @@ export const BUILD_SCRIPTS_THAT_SHIP_NOTHING: Readonly<Record<string, string>> =
   "scripts/refuse-build-during-e2e.ts": "it only refuses a build while journeys run",
   "scripts/heavy-run-place.ts": "it only runs the build in its place in this computer's load line",
   "scripts/prepare-local-codesign.mjs": "it prepares this computer's local signing, never the release's",
+  "scripts/bundle-catalog-fence.ts": "it only refuses a preload, panel library or silence guard build that keeps the whole message catalog",
   "scripts/page-bundle-fence.ts": "it only refuses a page build that imports the message contract",
   "scripts/phone-android.ts":
     "the message compiler imports it only to write the Android app's files, which the desktop build never packages",
-  "scripts/phone-files.ts": "it only writes the phone builds' files, which the desktop build never packages",
   "scripts/release-notes.ts":
     "the build's catalog is a development one; a release packages the notes job's catalog",
 };

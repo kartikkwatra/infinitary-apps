@@ -15,11 +15,11 @@ import {
   count,
   parse,
   providerError,
-  REFUSED_SETUP,
   RETOLD_BYTES,
   recentTurns,
   type SessionFields,
   type Socket,
+  setupRefused,
   socketClosed,
   untilReady,
   upsampler,
@@ -27,7 +27,6 @@ import {
   type VoiceEvents,
   type VoiceSession,
   type VoiceSetup,
-  VoiceUnreachable,
 } from "./voiceSession";
 
 /** How long the transcript stays quiet before a hand-off's words count as complete. */
@@ -140,7 +139,7 @@ export async function openGptLiveVoice(input: {
       message.type === "session.started"
         ? true
         : message.type === "error"
-          ? new VoiceUnreachable(REFUSED_SETUP)
+          ? setupRefused(message.error)
           : false,
     () =>
       socket.send(

@@ -12,6 +12,7 @@ import { ambientMusicTrailValue } from "@shared/ambientActions";
 import type { PastCard } from "@shared/cards";
 import { projectCostChange } from "@shared/costLimit";
 import { CREATE_PANEL_SLOT_ID } from "@shared/createPanelSlot";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
 import { englishOf, said } from "@shared/i18n/said";
 import {
   type CoreInvokeChannel,
@@ -33,7 +34,12 @@ import {
 } from "@shared/panelArrangement";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import type { Layout } from "@shared/preferences";
-import type { RepoPolicyPatch, RepoSetupResult, RepoView } from "@shared/repos";
+import {
+  placeChange,
+  type RepoPolicyPatch,
+  type RepoSetupResult,
+  type RepoView,
+} from "@shared/repos";
 import type { RunbookView } from "@shared/runbooks";
 import { devicePlace } from "@shared/signIns";
 import {
@@ -81,18 +87,23 @@ export function heardFromActor<A extends readonly unknown[]>(
   const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange;
   const heard: KnowledgeDirectionHeard | undefined =
     actor.kind === "captain" ? { from: "window" } : actor.heard;
-  return [heard ? { ...change, heard } : change, ...args.slice(1)] as unknown as A;
+  // The words' time follows the request, off the published contract.
+  return [
+    heard ? { ...change, heard } : change,
+    actor.kind === "captain" ? undefined : actor.heardAt,
+  ] as unknown as A;
 }
 
 /**
  * Lines whose trail only the first mate writes: the captain's own card
- * moves and view switches leave no line. The direct card moves also avoid
+ * moves, view switches and hang-ups leave no line. The direct card moves also avoid
  * the Settings queue and the reads of the stack before and after.
  */
 const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set([
   "show-card",
   "card-aside",
   "card-view",
+  "call-end",
 ]);
 const CARD_VIEW_FOLLOWS = contractChange("card-view-follows");
 
@@ -143,9 +154,11 @@ export function createCatalogDispatch({
         throw new Error("The first mate cannot run an operation outside its action catalog.");
       if (
         actor.action === "project-settings" &&
-        (rawArgs as [string, RepoPolicyPatch])[1]?.origin !== undefined
+        placeChange((rawArgs as [string, RepoPolicyPatch])[1])
       )
-        throw new Error("Where a project lives changes only on the app’s exact-change card.");
+        throw new Error(
+          "Where a project lives or contributes changes only on the app’s exact-change card.",
+        );
       const refusal = actionRefusal(line, actor) ?? line.refuses?.(rawArgs as unknown[]) ?? null;
       if (refusal) throw new Error(refusal);
       if (actor.window && !isWindowChannel(channel))
@@ -636,7 +649,11 @@ export function createCatalogDispatch({
         trail(name, integrationSignInValue(channel, args), actor);
       } else if (name === "forge-sign-out") {
         // Names the host, and the computer when it was not this Mac's sign-in.
-        trail(name, { host: args[0], ...(whereThere ? { where: whereThere } : {}) }, actor);
+        trail(
+          name,
+          { host: hostOfSignInKey(String(args[0])), ...(whereThere ? { where: whereThere } : {}) },
+          actor,
+        );
       } else if (name === "private-site-allow") {
         trail(name, { site: addedPrivateSite(before.get(name), after) }, actor);
       } else if (name === "direction") {

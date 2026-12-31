@@ -191,6 +191,46 @@ describe("the core, driven with no Electron in the process", () => {
     }
   });
 
+  // INF-21776's settled choice: a first commit the person's git could not sign still adds the
+  // project, and Activity says why (the signing rule itself: firstCommitSigning.bounded.test.ts).
+  it("adds a project whose first commit could not be signed and says why in Activity", async () => {
+    const events: FmEvent[] = [];
+    const off = core.events.subscribe((channel, event) => {
+      if (channel === "inf:event") events.push(event as FmEvent);
+    });
+    const home = scratchDir("unsigned-first-commit-home-");
+    for (const name of Object.keys(process.env))
+      if (/^GIT_CONFIG_(COUNT|KEY_|VALUE_)|^GIT_(AUTHOR|COMMITTER)_/.test(name))
+        vi.stubEnv(name, undefined);
+    // A signing key that is not there: ssh-keygen refuses to sign, and no key of the person's own is read.
+    writeFileSync(
+      join(home, "gitconfig"),
+      `[user]\n\tname = Ada Lovelace\n\temail = ada@example.com\n\tsigningkey = ${join(home, "gone")}\n[gpg]\n\tformat = ssh\n[commit]\n\tgpgsign = true\n`,
+    );
+    vi.stubEnv("GIT_CONFIG_GLOBAL", join(home, "gitconfig"));
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+    vi.stubEnv("SSH_AUTH_SOCK", undefined);
+    try {
+      const added = await core.dispatch("inf:repos:setup", [
+        { kind: "init", name: "unsigned-first-commit" },
+      ]);
+      expect(added).toMatchObject({
+        created: true,
+        createdInitialCommit: true,
+        firstCommitNotSigned: { unanswered: false },
+      });
+      expect(events.filter((e) => e.type === "firstmate_note").map((e) => e.said)).toContainEqual({
+        m: "projectsFirstCommitNotSigned",
+        a: { name: "unsigned-first-commit" },
+      });
+      core.services.repos.unregister(added.repo.id);
+      rmSync(added.repo.path, { recursive: true, force: true });
+    } finally {
+      vi.unstubAllEnvs();
+      off();
+    }
+  });
+
   it("carries a clone sign-in way to Firstmate while Settings keeps its own sentence", async () => {
     const told = vi.spyOn(core.services.firstmate, "notifyOp").mockImplementation(() => null);
     const change = createAppTools({

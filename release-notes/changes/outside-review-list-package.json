@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-review-list-package",
+      "reason": "Internal: GitHub's list of outside pull requests to review installs the one package its scripts need. Nothing in the app changes."
+    }
+  ]
+}

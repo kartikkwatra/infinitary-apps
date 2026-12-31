@@ -6,6 +6,9 @@ A test's own copy of that rule passed while alphas 249 to 252 published nothing:
 
 `scripts/generate-job-order.ts` writes the stand-ins: `release-job-order.generated.yml`, `batch-job-order.generated.yml` and `job-order-called.generated.yml`.
 `pnpm check` refuses a stale one, so run the script after such an edit.
+`.gitattributes` leaves them unmarked,
+so two changes that clash in one are combined only once one of them is rebuilt:
+a batch could not write a kept stale copy again ([Stale generated files](stale-generated-files.md)).
 Each job keeps its id, needs, condition and outputs.
 Its steps only write the outputs the caller gives, a called workflow is one empty job, the `stop` jobs are left out, and `github.ref` is the caller's to give.
 

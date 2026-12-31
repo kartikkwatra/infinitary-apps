@@ -21,6 +21,8 @@ const HEADER_MAX_BYTES = 4096;
 const HEADER_TIMEOUT_MS = 5_000;
 const READY_TIMEOUT_MS = 10_000;
 const CERT_TIMEOUT_MS = 30_000;
+/** Past the helper's own 10 seconds for it. */
+const PERMISSION_TIMEOUT_MS = 12_000;
 
 /**
  * The waits before a helper that ended, or did not start, is started again,
@@ -149,6 +151,7 @@ type HelperEvent = {
   domain?: string;
   certPem?: string;
   keyPem?: string;
+  url?: string;
   ok?: boolean;
   message?: string;
   error?: string;
@@ -601,6 +604,20 @@ export class TailscaleService {
       certPem: ev.certPem,
       keyPem: ev.keyPem,
     };
+  }
+
+  /**
+   * The page of Tailscale's own that turns on HTTPS certificates for this
+   * device's network, or null when Tailscale names none, such as with them on.
+   */
+  async permissionPage(): Promise<string | null> {
+    if (!this.child?.stdin?.writable || this.current.state !== "running") {
+      throw new Error("Built-in Tailscale is not running.");
+    }
+    const ev = await this.sendRequest({ cmd: "permission" }, PERMISSION_TIMEOUT_MS);
+    if (ev.event !== "permission" || ev.error)
+      throw new Error(ev.error ?? "Tailscale named no page.");
+    return ev.url || null;
   }
 
   /**

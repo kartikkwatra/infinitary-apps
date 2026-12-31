@@ -81,7 +81,7 @@ describe("createEventSeam", () => {
     broadcastEvent(step("panels moved left", { id: "run-1" }));
     expect(activityRun()).toBe("run-1");
     broadcastEvent(step("panels moved right", { id: "run-1" }));
-    expect(lines()).toEqual(["Captain · panels moved right"]);
+    expect(lines()).toEqual(["Captain\u2003panels moved right"]);
     expect(activityRun()).toBe("run-1");
   });
 
@@ -92,9 +92,9 @@ describe("createEventSeam", () => {
     expect(activityRun()).toBeNull();
     broadcastEvent(step("panels moved right", { id: "run-1" }));
     expect(lines()).toEqual([
-      "Captain · panels moved left",
+      "Captain\u2003panels moved left",
       "Something else happened.",
-      "Captain · panels moved right",
+      "Captain\u2003panels moved right",
     ]);
     expect(activityRun()).toBe("run-1");
   });

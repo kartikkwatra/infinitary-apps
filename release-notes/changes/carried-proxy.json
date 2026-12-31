@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "carried-proxy",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates' commands use the proxy Infinitary was started with",
+      "body": "When Infinitary was installed and started with a proxy such as HTTPS_PROXY in its environment, the first mate and crewmates' commands ran without it and could not reach the network. They now use HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY as Infinitary was started with them, and still reach servers on the same computer directly. Infinitary's own requests use the proxy too when NODE_USE_ENV_PROXY=1 is also set. To change or remove the proxy, press Stop in Settings → General, quit Infinitary and start it again. Commands in containers and the crew's browser do not use it.",
+      "noPicture": "No screen changes: the proxy reaches commands that run in the background.",
+      "docsSite": ["troubleshooting"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

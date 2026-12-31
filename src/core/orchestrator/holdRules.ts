@@ -2,10 +2,11 @@ import { compareSemver } from "@shared/semver";
 import { cutText } from "@shared/textCut";
 import type { ScheduleRecord, ScheduleSpec } from "../storage/scheduleStore";
 import type { AppUpdateWait, TaskRecord } from "../storage/taskRecords";
-import { eventStartWait, gateAfterEventWait, waitingStep } from "../tasks/queueWait";
+import { eventStartWait, gateAfterStartEvent, waitingStep } from "../tasks/queueWait";
 import { isSideEffectWait } from "../tasks/sideEffectMoment";
 import { liveGate, liveGates } from "../tasks/taskHolds";
 import type { TaskService } from "../tasks/taskService";
+import type { PlanStartHost } from "./planStarts";
 
 /** The event a hold ends sooner on, as a put-off's event names it (`PutOffUntil`). */
 export type HoldEvent = { integration: string; event: string; filter?: Record<string, string> };
@@ -47,6 +48,7 @@ export type HoldRuleScheduler = {
 };
 
 type HoldRulesHost = {
+  now: () => number;
   tasks: TaskService;
   /** A gate sweep, so a part whose outside event came starts at once once nothing else holds it. */
   sweep?: () => void;
@@ -84,6 +86,12 @@ export class HoldRules {
   private lookedAtStart = false;
   /** The app version each computer last said it runs, the home computer's under `HOME_COMPUTER` (`appRan`). */
   private readonly running = new Map<string, string>();
+
+  /** Automation as start_plan asks it about a part's or a step's outside event (`PlanStartHost.events`). */
+  readonly planEvents: NonNullable<PlanStartHost["events"]> = {
+    refusal: (event) => this.eventRefusal(event),
+    watch: (taskId, event) => this.watchPlanned(taskId, event),
+  };
 
   constructor(private readonly host: HoldRulesHost) {
     host.tasks.onChange((change) => {
@@ -424,7 +432,7 @@ export class HoldRules {
     const lift = (why: string) => {
       this.host.tasks.placement.setGate(
         taskId,
-        gateAfterEventWait(task),
+        gateAfterStartEvent(task, this.host.now()),
         // i18n-exempt: an English timeline note, as a hold's own lines are
         `Its ${step ? "card" : "start"} no longer waits for ${reason}: ${why}`,
       );
@@ -523,7 +531,7 @@ export class HoldRules {
       if (liveGates(task).continuation?.ref !== ruleId) return;
       this.host.tasks.placement.setGate(
         taskId,
-        gateAfterEventWait(task),
+        gateAfterStartEvent(task, this.host.now()),
         // i18n-exempt: an English timeline note, as a hold's own lines are
         `What its ${task.delivery?.captainAction ? "card" : "start"} waited for came: ${task.gate?.reason ?? "its outside event"}`,
       );

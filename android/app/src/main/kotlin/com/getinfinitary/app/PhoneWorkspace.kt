@@ -55,6 +55,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -218,6 +219,8 @@ fun PhoneWorkspace(
     // A record a crewmate's summary opened on a compact window's Home: it covers the window, as the iPhone's sheet over
     // the scene does, and closing it goes back to the scene. A wide window opens it in the sidebar instead.
     var sceneRecord by rememberSaveable { mutableStateOf<String?>(null) }
+    // The task's browser a card opened over the app.
+    var browser by rememberSaveable(stateSaver = PhoneBrowserOpening.Saved) { mutableStateOf<PhoneBrowserOpening?>(null) }
     // The task whose record is on screen, which a related key may have moved from `record`; null while no record shows.
     // Only a send and a call read it, outside composition, so a record opening or closing recomposes nothing here.
     var recordTask by remember { mutableStateOf<String?>(null) }
@@ -248,7 +251,8 @@ fun PhoneWorkspace(
         if (runCatching { keys.requestFocus() }.isFailure) focusManager.clearFocus()
     }
     // A phone left on the table during a call stays awake, as it does on a phone call with the loudspeaker on.
-    DisposableEffect(call.on) { view.keepScreenOn = call.on; onDispose { view.keepScreenOn = false } }
+    val capturing = PhoneCaptures.running
+    DisposableEffect(call.on, capturing != null) { view.keepScreenOn = call.on || capturing != null; onDispose { view.keepScreenOn = false } }
     // Filter opened from the keys starts on its checked row, for the arrows to move from; opened by a tap it does not.
     var filterFromKeys by remember { mutableStateOf(false) }
     fun openFilter(fromKeys: Boolean) { filterFromKeys = fromKeys; sheet = PhoneSheet.Filter }
@@ -345,6 +349,7 @@ fun PhoneWorkspace(
     val pastStage = remember(past) { past?.let(::listOf) }
     val homeStage = pastStage ?: stage
     // A call's voice runs its window moves on this window's stack (docs/live-voice.md, "From a phone").
+    var homeCleared by remember { mutableIntStateOf(0) }
     val voiceMover = remember(session) { PhoneVoiceMover(session, scope) }
     SideEffect {
         voiceMover.stage = homeStage
@@ -353,7 +358,14 @@ fun PhoneWorkspace(
         voiceMover.focus = focus
         voiceMover.maximized = maximizedChoice
         voiceMover.maximize = foldPrefs::maximize
-        voiceMover.home = { sheet = PhoneSheet.None; sceneRecord = null; tab = PhoneTab.Home }
+        voiceMover.home = { forCard ->
+            sheet = PhoneSheet.None
+            sceneRecord = null
+            homeCleared++
+            // With another card brought forward the tile's card is let go, or the Conversation would come back over the new one.
+            if (forCard) { record = null; conversation.letGo() }
+            tab = PhoneTab.Home
+        }
         voiceMover.openRecord = { id -> tab = PhoneTab.Tasks; rail = PhoneTab.Tasks; record = id; sceneRecord = null }
     }
     DisposableEffect(voiceMover) {
@@ -448,10 +460,11 @@ fun PhoneWorkspace(
                 // Show all projects has no key on the Mac or the iPhone, where a menu lists it; Android has no menu bar,
                 // so its shortcut list gives it the Focus chord with Alt, as the next new card's chord adds Alt to Next.
                 PhoneKeyCommand.ShowAllProjects -> (focus.focus != null).also { if (it) focus.choose(null) }
-                // Calls the first mate while the message box shows, and ends the call from anywhere, as ⌥⌘C does on the
-                // desktop and the iPad.
+                // Calls the first mate while the message box shows, and ends the call from anywhere, one on another device
+                // too, as ⌥⌘C does on the desktop and the iPad.
                 PhoneKeyCommand.Call -> event.nativeKeyEvent.repeatCount == 0 && when {
                     call.on -> { session.call.hangUp(); true }
+                    call.elsewhere != null -> session.canChange.also { if (it) session.call.endElsewhere() }
                     homeUp && offersCall -> { dial(); true }
                     else -> false
                 }
@@ -542,8 +555,8 @@ fun PhoneWorkspace(
         val compact = maxWidth < PhoneLayout.REGULAR_WIDTH.dp || onItsSide
         // The answer alone is read here: the pill's width changes as "N new" comes with a new card, and read in the
         // composition it laid all of Home out again for it (docs/android/ui-thread.md).
-        val rowFits by remember(chrome, contentWidth, call.on) {
-            derivedStateOf { chrome.pillWidth + PhoneTheme.space2.value + (if (call.on) CALL_BOX_LEAST else BOX_LEAST) <= contentWidth - 2 * PhoneTheme.space4.value }
+        val rowFits by remember(chrome, contentWidth, call.onAnywhere) {
+            derivedStateOf { chrome.pillWidth + PhoneTheme.space2.value + (if (call.onAnywhere) CALL_BOX_LEAST else BOX_LEAST) <= contentWidth - 2 * PhoneTheme.space4.value }
         }
         val beside = onHome && !wide && compact && rowFits && pages is PhonePages.Pages.Column && homeStage.isNotEmpty() && !maximized
             && !PhonePages.composerOnTop(pages, room, choices)
@@ -551,7 +564,7 @@ fun PhoneWorkspace(
         val keyboardMoving = imeUp || ime.getBottom(density) > 0
         SideEffect {
             chrome.beside = beside
-            chrome.boxLeast = if (call.on) CALL_BOX_LEAST else BOX_LEAST
+            chrome.boxLeast = if (call.onAnywhere) CALL_BOX_LEAST else BOX_LEAST
             chrome.keyboardUp = keyboardMoving
             chrome.panelsReadable = shown == PhoneTab.Panels && !wide && compact
             chrome.haze = haze
@@ -564,10 +577,11 @@ fun PhoneWorkspace(
         LaunchedEffect(chrome.composerFocused) { if (chrome.composerFocused) chrome.showAll() }
         // A new card starts at its top, with the chrome shown.
         LaunchedEffect(inView?.id) { chrome.change { cardChanged() } }
-        // A live call's row in the box and its chip under the bar say the call is on, so a call holds them (docs/live-voice.md).
-        LaunchedEffect(call.on) {
-            chrome.change { pin(PhoneChrome.Pin.Call, call.on) }
-            chrome.panels { pin(PhoneChrome.Pin.Call, call.on) }
+        // A call's row in the box and its chip under the bar say the call is on, so a call holds them, one on another
+        // device too (docs/live-voice.md).
+        LaunchedEffect(call.onAnywhere) {
+            chrome.change { pin(PhoneChrome.Pin.Call, call.onAnywhere) }
+            chrome.panels { pin(PhoneChrome.Pin.Call, call.onAnywhere) }
         }
         LaunchedEffect(assistive) {
             chrome.change { pin(PhoneChrome.Pin.Assistive, assistive) }
@@ -624,11 +638,12 @@ fun PhoneWorkspace(
         // Open task in a crewmate's summary: the sidebar's record on a wide window, else the record over Home.
         // A card's task key opens its record where Home opens one from the scene; an asked line's card comes forward on Home.
         // A record in the panel's place restores a maximized card, so the record shows beside it.
+        PhoneCapturesInWorkspace(covered = overScene != null)
         fun openFromScene(id: String) { if (wide) { rail = PhoneTab.Tasks; record = id; if (maximizedChoice) foldPrefs.maximize(false) } else sceneRecord = id }
         // The same object for as long as the workspace shows, since every card's page reads it.
         val openScene by rememberUpdatedState<(String) -> Unit> { id -> openFromScene(id) }
         val cardOpeners = remember(session, focus, draft) {
-            CardOpeners(task = { id -> openScene(id) }, card = { id -> openCardOnHome(id, session, focus, scope) }, quote = draft::quote)
+            CardOpeners(task = { id -> openScene(id) }, card = { id -> openCardOnHome(id, session, focus, scope) }, quote = draft::quote, browser = { browser = it })
         }
         fun openConversation() { conversation.afresh(); sheet = PhoneSheet.Conversation }
 
@@ -644,7 +659,7 @@ fun PhoneWorkspace(
                 PhoneTab.Tasks -> panes.SaveableStateProvider(PhoneTab.Tasks.name) {
                     TasksPane(session, focus, findAsked, { findAsked = false }, ::openTask, modifier)
                 }
-                PhoneTab.Activity -> ActivityPane(session, focus, frosted, ::openTask, modifier)
+                PhoneTab.Activity -> ActivityPane(session, focus, frosted, ::openTask, modifier, homeCleared)
                 PhoneTab.Panels -> PanelsColumn(panels, modifier, readingRoom = TOP_BAR * barFolded + if (barStepsAside) underBar else 0.dp)
                 PhoneTab.Home -> {}
             }
@@ -661,12 +676,19 @@ fun PhoneWorkspace(
             Column(Modifier.fillMaxWidth().stepAside(barAside || barStepsAside).onSizeChanged { underBar = with(density) { it.height.toDp() } }) {
                 SideEffect { if (!barStepsAside) chrome.topLift = (TOP_BAR + underBar).value }
                 // The call's own row is in the message box; wherever that is out of sight, the chip stands for it.
-                if (call.on && (!homeShown || maximized || homeWaits || cardTyping)) {
-                    PhoneCallChip(session.call, Modifier.align(Alignment.CenterHorizontally).padding(bottom = PhoneTheme.space2))
+                if (!homeShown || maximized || homeWaits || cardTyping) {
+                    val place = Modifier.align(Alignment.CenterHorizontally).padding(bottom = PhoneTheme.space2)
+                    if (call.on) PhoneCallChip(session.call, place)
+                    else call.elsewhere?.let { PhoneOtherCallChip(it, session, place.padding(horizontal = PhoneTheme.space4)) }
                 }
                 // The sample says so on the same line, with Leave the sample beside it.
                 if (session.isSample) SampleLine(home::leaveSample) else ReachLine(session, reach) { sheet = PhoneSheet.Computer }
                 FocusRow(session, focus) { openFilter(fromKeys = false) }
+            }
+            // A card's camera or microphone always shows somewhere: here while its own row does not, under the top bar or without one.
+            capturing?.let { capture ->
+                val on = capture.on
+                if (on != null && !capture.rowSeen) CardCaptureChip(capture, on, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp))
             }
             val panelShown = if (wide) !folded && !maximized else shown != PhoneTab.Home
             val sizeControl = if (wide && homeStage.isNotEmpty()) CardSizeControl(maximized) { foldPrefs.maximize(!maximized) } else null
@@ -837,6 +859,8 @@ fun PhoneWorkspace(
         }
     }
 
+    browser?.let { opening -> PhoneBrowserScreen(opening, session) { browser = null } }
+
     when (sheet) {
         PhoneSheet.None -> {}
         PhoneSheet.Settings -> SettingsSheet(
@@ -893,7 +917,7 @@ internal fun NewCardNotice(notice: PhoneNotice, haze: HazeState, frosted: Boolea
         horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text((if (notice.reply) PhoneMessages.`phoneNoticeReply`() else PhoneMessages.`phoneNoticeNewCard`()).uppercase(), style = PhoneFonts.micro, color = palette.accent, maxLines = 1, softWrap = false)
+        Text(if (notice.reply) PhoneMessages.`phoneNoticeReply`() else PhoneMessages.`phoneNoticeNewCard`(), style = PhoneFonts.caption, color = palette.accent, maxLines = 1, softWrap = false)
         Text(notice.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

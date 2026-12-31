@@ -589,7 +589,7 @@ import Testing
             "task": "Deploy the site",
             "secrets": [["ref": "website-staging", "label": "Website deployment", "version": 1, "environment": "Staging",
                          "name": "Website deployment"]],
-            "facts": [["name": "Program", "value": "/bin/sh · nothing you run can change it · fingerprint f338dc2ba973"]],
+            "facts": [["name": "Program", "value": "/bin/sh\u{2003}nothing you run can change it\u{2003}fingerprint f338dc2ba973"]],
         ]]
         home.approvers = ["Kun’s iPad", "Studio Mac"]
         let phone = Self.secrets(home, ApprovalStorageTests.Keychain())
@@ -622,7 +622,7 @@ import Testing
             "task": "Deploy the site",
             "secrets": [["ref": "website-staging", "label": "Website deployment", "version": 1, "environment": "Staging",
                          "name": "Website deployment"]],
-            "facts": [["name": "Program", "value": "/bin/sh · nothing you run can change it · fingerprint f338dc2ba973"]],
+            "facts": [["name": "Program", "value": "/bin/sh\u{2003}nothing you run can change it\u{2003}fingerprint f338dc2ba973"]],
         ] }
         let passes = ["allow-once:5d1f0c9e-2b7a-4c55-9a43-0e6f2d8b1a77", "deny:9b3e7f12-61d4-4f0a-8c2e-3a5b7d9e0f14"]
         let always = "allow-always:c2a8e4f6-0b1d-4e3f-9a7c-5d6e8f0a1b23"

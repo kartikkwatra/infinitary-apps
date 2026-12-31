@@ -8,8 +8,8 @@ Title "Finish setting up Mac mini", or "Finish setting up Running as Builder" fo
 It opens with what the join found: "Mac mini joined with git and Claude Code.
 It runs work once it has:" ("Running as Builder is set up with git and Claude Code." for a user; "with git, and no Claude Code yet." when the join did not find Claude Code).
 Then one row per need, each a bold need over its state:
-- "A subscription of its own" · "Sign in under Mac mini in Settings → Intelligence." open, or `signed in to Codex and Grok` done, as a `mark`;
-- "Its own GitHub sign-in, to clone and push" · "Needed for a project that lives on GitHub.
+- "A subscription of its own" "Sign in under Mac mini in Settings → Intelligence." open, or `signed in to Codex and Grok` done, as a `mark`;
+- "Its own GitHub sign-in, to clone and push" "Needed for a project that lives on GitHub.
   Sign in under Mac mini in Settings → Integrations." open, or `signed in as octo` done;
 - "A project that runs there", last and worded as optional: "Optional: Mac mini runs nothing until a project's Runs on names it, and that is fine." open, or `runs website and api` done.
 

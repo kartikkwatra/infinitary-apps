@@ -14,11 +14,11 @@ import { ROUND_REST_MS } from "./watchGate";
 const MINUTE = 60_000;
 
 /**
- * INF-2149: a spent hourly allowance ended every run watch as unreadable and
+ * INF-2149: reaching the hourly rate limit ended every run watch as unreadable and
  * woke its crewmate, though the run was still going. The watch now keeps
  * standing and reads again at the reset GitHub named.
  */
-describe("RunWatcher on a spent allowance (INF-2149)", () => {
+describe("RunWatcher at the rate limit (INF-2149)", () => {
   it("keeps the watch standing, wakes no one, and reads again at GitHub's reset", async () => {
     const start = Date.parse("2026-11-01T00:36:45Z");
     const resetAt = Date.parse("2026-11-01T00:42:42Z");

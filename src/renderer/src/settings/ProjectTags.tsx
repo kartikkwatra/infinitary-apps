@@ -1,14 +1,15 @@
 import * as m from "@shared/i18n/messages.generated";
 import type { TagSuggestionRefusal } from "@shared/tagSuggestion";
-import { type ProjectTagChange, type ProjectTagView, sameTagName } from "@shared/tags";
+import { byTagName, type ProjectTagChange, type ProjectTagView, sameTagName } from "@shared/tags";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { mainMessageRefusal } from "../app/composer";
 import { useShellStore } from "../app/store";
-import { useProjectTags } from "../app/useProjectTags";
+import { useProjectTagsSave } from "../app/useProjectTags";
 import { Button, Input } from "../design";
 import { ProjectTagCheck } from "./ProjectTagCheck";
 import { RowTitle } from "./RowTitle";
 import { SettingError } from "./settingRows";
+import { allSaid, rowAt, rowOf, type SettingDraw } from "./settingSave";
 
 /**
  * The rows inside a project page's Tags box (design skill
@@ -16,7 +17,9 @@ import { SettingError } from "./settingRows";
  * alphabetical, with Edit and Remove, then Add a tag. Edit and Add open a
  * form in the row's place; Remove turns its row into one question that
  * names how many tasks lose the tag, with Cancel focused so Enter never
- * removes. Escape inside a form or a question puts the row back, and goes
+ * removes. An edit and a removal show at the press, and one that was not
+ * made puts the row back with why; Edit then opens on the words typed. A new
+ * tag's id is the first mate's computer's, so its form waits for it. Escape inside a form or a question puts the row back, and goes
  * no further, so the page stays open. Under the rows, Check existing tasks
  * (`ProjectTagCheck`) offers to check a tag just added or newly described;
  * with no tags, Suggest tags leads Add a tag instead (`useSuggestTags`).
@@ -26,6 +29,11 @@ type Phase =
   | { kind: "rest" }
   | { kind: "editing"; tagId: string | null }
   | { kind: "asking"; tagId: string };
+
+type TagWords = { name: string; description: string };
+
+/** Where a new tag says why it was not added; an edit or a removal says so at its tag's id. */
+const ADDING = "adding";
 
 const ROW_STYLE = {
   display: "flex",
@@ -44,20 +52,28 @@ export function ProjectTags({
   projectId: string;
   projectName: string;
 }) {
-  const tags = useProjectTags(projectId);
+  const { value, saved, errors, working, save, orSay } = useProjectTagsSave(projectId);
+  const tags = value ?? [];
   const [phase, setPhase] = useState<Phase>({ kind: "rest" });
   const suggest = useSuggestTags(projectId, projectName);
   const suggesting = tags.length === 0 && phase.kind === "rest";
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const adding = working?.includes(ADDING) ?? false;
+  // The words of each edit that was not made, for its form to open on again.
+  const [unmade, setUnmade] = useState<Readonly<Record<string, TagWords>>>({});
+  // A refused tag someone else removed meanwhile has no row to say why on.
+  const rowless = allSaid(
+    ...Object.entries(errors ?? {}).flatMap(([at, said]) =>
+      at !== ADDING && at === rowOf(at) && !tags.some((tag) => tag.id === at) ? [said] : [],
+    ),
+  );
   // The tag just added or newly described, which Check existing tasks offers to ask alone.
   const [offer, setOffer] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   // Where the keyboard lands once a form or a question closes: its row's
-  // Edit, or Add a tag after a removal. A new tag's row is drawn only once
-  // the project list reads it back, after the request answers, so the
-  // target waits here until a render draws it.
+  // Edit, or Add a tag after a removal. The target waits here until a
+  // render draws it.
   const focusNext = useRef<{ tagId: string | null } | null>(null);
   useEffect(() => {
     const wanted = focusNext.current;
@@ -72,29 +88,67 @@ export function ProjectTags({
   const settle = (tagId: string | null) => {
     focusNext.current = { tagId };
     setPhase({ kind: "rest" });
-    setError(null);
+    setAddError(null);
+    if (tagId) setUnmade(({ [tagId]: _, ...others }) => others);
   };
 
-  const send = async (change: ProjectTagChange, then: string | null) => {
-    setBusy(true);
-    setError(null);
+  const change = (asked: ProjectTagChange, draw: SettingDraw<ProjectTagView[]>, at: string) =>
+    save(async () => (await window.infinitary.projects.tags(asked)).tags, draw, at);
+
+  const edit = async (tag: ProjectTagView, words: TagWords) => {
+    settle(tag.id);
+    const described = words.description !== tag.description;
+    const made = await change(
+      {
+        op: "edit",
+        tagId: tag.id,
+        ...(words.name !== tag.name ? { name: words.name } : {}),
+        ...(described ? { description: words.description } : {}),
+      },
+      (now) => now.map((one) => (one.id === tag.id ? { ...one, ...words } : one)).sort(byTagName),
+      rowAt(tag.id, "edit"),
+    );
+    if (!made) setUnmade((others) => ({ ...others, [tag.id]: words }));
+    else if (described) setOffer(tag.id);
+  };
+
+  const remove = async (tag: ProjectTagView) => {
+    settle(null);
+    const made = await change(
+      { op: "remove", tagId: tag.id },
+      (now) => now.filter((one) => one.id !== tag.id),
+      rowAt(tag.id, "remove"),
+    );
+    if (made) setOffer((offered) => (offered === tag.id ? null : offered));
+  };
+
+  const add = async (words: TagWords) => {
+    setAddError(null);
+    const asked: ProjectTagChange = { op: "add", projectId, ...words };
+    const answer: { tags: ProjectTagView[] } = { tags: [] };
     try {
-      const result = await window.infinitary.projects.tags(change);
-      const added =
-        change.op === "add" ? result.tags.find((tag) => sameTagName(tag.name, change.name)) : null;
-      settle(change.op === "remove" ? null : (added?.id ?? then));
-      if (added) setOffer(added.id);
-      else if (change.op === "edit" && change.description !== undefined) setOffer(change.tagId);
-      else if (change.op === "remove" && change.tagId === offer) setOffer(null);
+      await orSay(
+        save(
+          async () => {
+            answer.tags = (await window.infinitary.projects.tags(asked)).tags;
+            return answer.tags;
+          },
+          undefined,
+          ADDING,
+        ),
+        ADDING,
+      );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setBusy(false);
+      setAddError(caught instanceof Error ? caught.message : String(caught));
+      return;
     }
+    const added = answer.tags.find((tag) => sameTagName(tag.name, words.name));
+    settle(added?.id ?? null);
+    if (added) setOffer(added.id);
   };
 
   const closeOnEscape = (tagId: string | null) => (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.nativeEvent.isComposing || busy) return;
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || adding) return;
     event.preventDefault();
     event.stopPropagation();
     settle(tagId);
@@ -112,22 +166,13 @@ export function ProjectTags({
           <TagForm
             key={tag.id}
             tag={tag}
+            words={unmade[tag.id]}
             tags={tags}
-            busy={busy}
-            error={error}
+            busy={false}
+            error={errors?.[tag.id]}
             onKeyDown={closeOnEscape(tag.id)}
             onCancel={() => settle(tag.id)}
-            onSave={(name, description) =>
-              void send(
-                {
-                  op: "edit",
-                  tagId: tag.id,
-                  ...(name !== tag.name ? { name } : {}),
-                  ...(description !== tag.description ? { description } : {}),
-                },
-                tag.id,
-              )
-            }
+            onSave={(name, description) => void edit(tag, { name, description })}
           />
         ) : phase.kind === "asking" && phase.tagId === tag.id ? (
           // Its own key, so React mounts the question afresh: reusing the
@@ -145,24 +190,16 @@ export function ProjectTags({
               {tag.tasks === 0
                 ? m.settingsProjectsTagsRemoveQuestionNone({ name: tag.name })
                 : m.settingsProjectsTagsRemoveQuestion({ name: tag.name, count: tag.tasks })}
-              <SettingError error={error} surface="project-tags" />
             </div>
             <span style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                autoFocus
-                disabled={busy}
-                onClick={() => settle(tag.id)}
-              >
+              <Button variant="secondary" size="sm" autoFocus onClick={() => settle(tag.id)}>
                 {m.settingsProjectsTagsCancel()}
               </Button>
               <Button
                 variant="danger"
                 size="sm"
-                pending={busy}
                 data-tag-remove-confirm
-                onClick={() => void send({ op: "remove", tagId: tag.id }, null)}
+                onClick={() => void remove(tag)}
               >
                 {m.settingsProjectsTagsRemove()}
               </Button>
@@ -175,8 +212,8 @@ export function ProjectTags({
                 {tag.name}
                 <span
                   style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "var(--text-xs)",
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "var(--text-sm)",
                     fontWeight: 400,
                     color: "var(--fg-3)",
                     marginInlineStart: "var(--space-2)",
@@ -194,6 +231,7 @@ export function ProjectTags({
               >
                 {tag.description}
               </div>
+              <SettingError error={errors?.[tag.id]} surface="project-tags" />
             </div>
             <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
               <Button
@@ -202,10 +240,7 @@ export function ProjectTags({
                 data-tag-edit
                 aria-label={m.settingsProjectsTagsEditNamed({ name: tag.name })}
                 disabled={phase.kind !== "rest"}
-                onClick={() => {
-                  setError(null);
-                  setPhase({ kind: "editing", tagId: tag.id });
-                }}
+                onClick={() => setPhase({ kind: "editing", tagId: tag.id })}
               >
                 {m.settingsProjectsTagsEdit()}
               </Button>
@@ -215,10 +250,7 @@ export function ProjectTags({
                 data-tag-remove
                 aria-label={m.settingsProjectsTagsRemoveNamed({ name: tag.name })}
                 disabled={phase.kind !== "rest"}
-                onClick={() => {
-                  setError(null);
-                  setPhase({ kind: "asking", tagId: tag.id });
-                }}
+                onClick={() => setPhase({ kind: "asking", tagId: tag.id })}
               >
                 {m.settingsProjectsTagsRemove()}
               </Button>
@@ -226,16 +258,15 @@ export function ProjectTags({
           </div>
         ),
       )}
+      <SettingError error={rowless} surface="project-tags" />
       {phase.kind === "editing" && phase.tagId === null ? (
         <TagForm
           tags={tags}
-          busy={busy}
-          error={error}
+          busy={adding}
+          error={addError}
           onKeyDown={closeOnEscape(null)}
           onCancel={() => settle(null)}
-          onSave={(name, description) =>
-            void send({ op: "add", projectId, name, description }, null)
-          }
+          onSave={(name, description) => void add({ name, description })}
         />
       ) : (
         <div style={ROW_STYLE}>
@@ -265,10 +296,7 @@ export function ProjectTags({
               size="sm"
               data-tag-add
               disabled={phase.kind !== "rest"}
-              onClick={() => {
-                setError(null);
-                setPhase({ kind: "editing", tagId: null });
-              }}
+              onClick={() => setPhase({ kind: "editing", tagId: null })}
             >
               {m.settingsProjectsTagsAdd()}
             </Button>
@@ -291,7 +319,7 @@ export function ProjectTags({
       {tags.length > 0 && (
         <ProjectTagCheck
           projectId={projectId}
-          tags={tags}
+          tags={saved ?? []}
           only={tags.find((tag) => tag.id === offer) ?? null}
           onDone={() => setOffer(null)}
         />
@@ -346,6 +374,7 @@ function suggestRefusalWords(refused: TagSuggestionRefusal, project: string): st
  */
 function TagForm({
   tag,
+  words,
   tags,
   busy,
   error,
@@ -354,15 +383,17 @@ function TagForm({
   onSave,
 }: {
   tag?: ProjectTagView;
+  /** What it opens on in place of the tag's own words. */
+  words?: TagWords | undefined;
   tags: readonly ProjectTagView[];
   busy: boolean;
-  error: string | null;
+  error: string | null | undefined;
   onKeyDown: (event: KeyboardEvent) => void;
   onCancel: () => void;
   onSave: (name: string, description: string) => void;
 }) {
-  const [name, setName] = useState(tag?.name ?? "");
-  const [description, setDescription] = useState(tag?.description ?? "");
+  const [name, setName] = useState(words?.name ?? tag?.name ?? "");
+  const [description, setDescription] = useState(words?.description ?? tag?.description ?? "");
   const [refusal, setRefusal] = useState<string | null>(null);
   const submit = () => {
     const wantedName = name.trim();

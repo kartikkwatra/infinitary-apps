@@ -12,6 +12,7 @@ import { fencedAnswer } from "@shared/outsideData";
 import type { WriteAskOutcome } from "@shared/writeAsk";
 import { isRegistryComment } from "../../../scripts/registry/rules.mjs";
 import { copyPlainTree } from "../plugins/pluginSource";
+import { type PanelPreviewer, savePanelPreviews } from "./panelPreview";
 import { checkShare, refusalLines } from "./shareCheck";
 import { type DraftHost, type DraftInput, draftShare, draftWithdrawal } from "./shareDraft";
 import type { ShareGitHub } from "./shareGitHub";
@@ -53,6 +54,8 @@ export type ShareHost = Omit<DraftHost, "github"> & {
   login: () => string | undefined;
   /** The panels and runbooks in the person's own workspace, with their folders. */
   items: () => Promise<(ShareItem & { name: string; folder: string })[]>;
+  /** Draws a panel from made-up answers; undefined where this computer opens no window. */
+  drawPreview?: PanelPreviewer | undefined;
   /** The app's own folder for one task's drafts. */
   root: (taskId: string) => string;
   /** The app's copy of a picture, as a card names it; undefined for one it cannot draw. */
@@ -102,6 +105,24 @@ function withPictures(share: ShareAskFacts, keep: (file: string) => string | und
     return { ...file, picture };
   });
   return { ...share, files };
+}
+
+/** `capture_panel`'s made-up side for one task (docs/listing-share.md, "A panel's pictures"). */
+export function taskPanelPreview(host: ShareHost, taskId: string) {
+  const { drawPreview } = host;
+  if (!drawPreview) return undefined;
+  return (input: { folder: string; samples: string }, signal?: AbortSignal) =>
+    savePanelPreviews(
+      input,
+      {
+        draw: drawPreview,
+        held: async () => host.held(),
+        login: host.login,
+        live: async () => (await host.items()).map(({ folder }) => folder),
+        scratch: join(host.root(taskId), `preview-${randomUUID()}`),
+      },
+      signal,
+    );
 }
 
 export function taskShare(host: ShareHost, taskId: string): TaskShare {

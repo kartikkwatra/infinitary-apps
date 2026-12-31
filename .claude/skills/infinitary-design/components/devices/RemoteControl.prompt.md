@@ -22,10 +22,10 @@ The update notice at the top bar's right is this computer's own, the same notice
 **Settings** shows the first mate's own sections, read and changed on MacBook Pro, but Secrets and Observe, beside this computer's Appearance, Keyboard and Devices.
 Appearance holds this computer's own size, theme, window wash and crew model names (captain's pick), starting from the other computer's when it joins, under the line "Set on this computer only.
 MacBook Pro keeps its own."
-Devices holds the micro label `CONTROLLING`, the line "What you do here happens on MacBook Pro.
-Its Secrets and voice stay there.", and one row in the Devices list's shape: a `StatusDot`, the name, the mono line "joined today 14:06 · 192.168.1.20", and a small secondary "Leave".
+Devices holds the micro label `Controlling`, the line "What you do here happens on MacBook Pro.
+Its Secrets and voice stay there.", and one row in the Devices list's shape: a `StatusDot`, the name, the mono line "joined today 14:06 192.168.1.20", and a small secondary "Leave".
 Under it, a section gap below, is MacBook Pro's own Devices tab, as MacBook Pro shows it: its computers and phones, its ways to add one, and each row's Update and Remove, read and changed there.
-This computer's own built-in Tailscale belongs to this computer, not to the link, so it never stands under `CONTROLLING`: it is on this computer's own row in that list, titled "Tailscale on this computer", which stands alone while MacBook Pro is out of reach (design skill `components/devices/DevicesTab`, "Built-in Tailscale on a row").
+This computer's own built-in Tailscale belongs to this computer, not to the link, so it never stands under `Controlling`: it is on this computer's own row in that list, titled "Tailscale on this computer", which stands alone while MacBook Pro is out of reach (design skill `components/devices/DevicesTab`, "Built-in Tailscale on a row").
 Its intro says "Your first mate lives on MacBook Pro.
 Its tasks and conversation stay there.
 From any computer you add you can control it, and any computer you add can run a project's work.
@@ -39,7 +39,7 @@ While changes are off, these buttons are marked off like the rest.
 
 **A first mate on an older version.**
 Where MacBook Pro is too old to answer what a view asks, a Settings section shows the one line "Update Infinitary on MacBook Pro to do this from here." in place of its rows, and a card's button that opens Settings stays in its place, sends nothing and says the same.
-Appearance, Keyboard and Automation are unchanged; Devices keeps its `CONTROLLING` row and Leave, and shows the same line under it in place of MacBook Pro's list, so this computer's Tailscale, which lives on its row in that list, waits for the update too.
+Appearance, Keyboard and Automation are unchanged; Devices keeps its `Controlling` row and Leave, and shows the same line under it in place of MacBook Pro's list, so this computer's Tailscale, which lives on its row in that list, waits for the update too.
 
 **A crewmate's request to take over its browser.**
 A task's browser shows its page here as on MacBook Pro, so a request card's button that hands it to the captain - `Open browser and sign in`, `Sign in myself`, `Open browser and pay` - works from here: the card is answered on both computers and the browser view opens here, its pictures sent from MacBook Pro, with Take control and the captain's typing going back to the page there.
@@ -56,7 +56,7 @@ While MacBook Pro is out of reach the second line reads "MacBook Pro is out of r
 Leaving returns this app to its own first launch (`JoinAnotherMac.prompt.md`), and MacBook Pro's feed says "MacBook Air left." when it can.
 
 **Reach at another address.**
-While MacBook Pro is out of reach, a small secondary "Reach MacBook Pro at another address" sits 12 px under the `CONTROLLING` row; a window that reaches it only through its SSH has no such button.
+While MacBook Pro is out of reach, a small secondary "Reach MacBook Pro at another address" sits 12 px under the `Controlling` row; a window that reaches it only through its SSH has no such button.
 A window whose **Can control your first mate** is off has no such button either, because MacBook Pro refuses its hello at every address.
 It opens a box in the row's shape below the row: the label "Address of MacBook Pro" at `--text-sm`, the line "A host alone is dialed at port 47623.
 This computer keeps the address only if MacBook Pro answers there with its own key." at `--text-sm --fg-2`, then one row of a mono `Input` (placeholder "host or host:port", focused), a primary small "Try it" (pending "Trying...") and a ghost small "Cancel".
@@ -99,17 +99,17 @@ Infinitary opened there while the switch is off opens as its own app, with the s
 **Live, catching up or out of reach.**
 The top line says how fresh what this window shows is.
 Live: an `ok` dot and "MacBook Pro" alone, once every change there is shown here.
-Catching up: a `ring` dot and "MacBook Pro · catching up" while the changes it missed arrive or it reads everything again; it turns live only once they are shown.
+Catching up: a `ring` dot and "MacBook Pro catching up" while the changes it missed arrive or it reads everything again; it turns live only once they are shown.
 Catching up changes nothing that is refused: changes are on, and words typed while MacBook Pro was out of reach stay in the input.
 
 **Out of reach.**
-When contact is lost the dot turns `warn` and the top line reads "MacBook Pro is out of reach · since 14:32", the time in mono being the last moment this computer heard from it, with its day, "since Nov 11 14:32", when that was not today.
+When contact is lost the dot turns `warn` and the top line reads "MacBook Pro is out of reach since 14:32", the time in mono being the last moment this computer heard from it, with its day, "since Nov 11 14:32", when that was not today.
 One line stands centered under the top bar, a pill (`--bg-1`, `--line-2`, `--radius-pill`, `--text-sm --fg-1`, a `warn` dot) that says why:
 - lost contact: "Changes are off until MacBook Pro is back.
   It may be asleep, or on another network."
 - Infinitary quit there: "Infinitary is closed on MacBook Pro.
   Changes are off until it opens again."
-- a newer Infinitary there: the top line ends "· read only", with no "since", because news keeps arriving; the pill reads "MacBook Pro has a newer Infinitary.
+- a newer Infinitary there: the top line ends " read only", with no "since", because news keeps arriving; the pill reads "MacBook Pro has a newer Infinitary.
   Update Infinitary on this computer to make changes."
   This computer's update notice, when its channel offers a newer version, is the way to act on it.
   For an older MacBook Pro that answers its own update from afar (`home-update`, `docs/view.md` "Updating the first mate's computer"), Settings → General carries one more row under Update channel, "Infinitary on MacBook Pro": its description says where that update stands ("MacBook Pro has 0.7.2-alpha.590 ready."), and its control is a small secondary Update MacBook Pro.

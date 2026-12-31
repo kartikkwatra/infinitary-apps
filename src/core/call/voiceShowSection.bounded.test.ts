@@ -11,19 +11,21 @@ import type { VoiceEvents, VoiceSession } from "./voiceSession";
  * INF-16689's approved plan). The rule, from the plan: a show-section move
  * brings into view only the section the voice named, on the version of the
  * card it was told, or moves nothing and tells the voice why. This checks the
- * call's half on the real `Calls`: what it pushes to the window for each
- * handle. `tests/browser/card-sections.test.ts` checks the window's half, that
- * the pushed section and no other comes into view on a real card page.
+ * call's half on the real `Calls`: what it pushes to the window or phone
+ * holding the call for each handle. That the pushed section and no other
+ * comes into view on a real card page is checked by
+ * `tests/browser/card-sections.test.ts` for a window and by
+ * `tests/browser/phone-card-sections.test.ts` for a phone.
  *
  * Every pair of card bodies of up to two sections, each a heading, a fold of
  * the same name or a heading of another name, stands as the body the voice was
  * told and the body in front at the press, on the same version or a newer one,
- * with that card or another in front, and with the voice told of the change
- * before it presses or not yet. Each is pressed with every handle the call
- * may have given, one it never gave, none, a handle in other case and
- * spacing, and loose words. What each press should do is worked out by
- * `expectedOf` from the rule and the order the voice was told in, never from
- * the code under test.
+ * with that card or another in front, with the voice told of the change
+ * before it presses or not yet, and with a window or a phone holding the call.
+ * Each is pressed with every handle the call may have given, one it never
+ * gave, none, a handle in other case and spacing, and loose words. What each
+ * press should do is worked out by `expectedOf` from the rule and the order
+ * the voice was told in, never from the code under test.
  */
 
 type Kind = "a" | "b" | "c";
@@ -49,14 +51,22 @@ const BODIES: readonly Body[] = [
   ...KINDS.flatMap((one) => KINDS.map((two) => [one, two])),
 ];
 
-type Case = { told: Body; front: Body; revised: boolean; other: boolean; retold: boolean };
+type Case = {
+  told: Body;
+  front: Body;
+  revised: boolean;
+  other: boolean;
+  retold: boolean;
+  phone: boolean;
+};
 
 function* cases(): Generator<Case> {
   for (const told of BODIES)
     for (const front of BODIES)
       for (const revised of [false, true])
         for (const other of [false, true])
-          for (const retold of [false, true]) yield { told, front, revised, other, retold };
+          for (const retold of [false, true])
+            for (const phone of [false, true]) yield { told, front, revised, other, retold, phone };
 }
 
 const CARD = "card-markers";
@@ -167,6 +177,7 @@ async function run(made: Case): Promise<Outcome[]> {
       moves: true,
       ids: true,
       sections: true,
+      ...(made.phone ? { phone: true } : {}),
     },
   );
   if (!started.started || !events) throw new Error("the call did not start");
@@ -212,7 +223,7 @@ describe("formal verification: a show-section move names only the section the vo
         reached.set(kind, (reached.get(kind) ?? 0) + 1);
       }
     }
-    expect(ran).toBe(13 * 13 * 8 * SAID.length);
+    expect(ran).toBe(13 * 13 * 16 * SAID.length);
     // Pushed, no such handle, no handle named, another card's, and a changed card.
     expect(reached.get("pushed")).toBeGreaterThan(0);
     for (const why of [

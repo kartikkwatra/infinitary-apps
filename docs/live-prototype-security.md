@@ -434,7 +434,16 @@ Electron's default autoplay policy lets every frame start all three as it loads.
   It sends the panel's first such press to the core (`inf:plugins:pressed`), which keeps it in the home's record by the panel's key (`PanelPresses`, the `pressed-panels` settings row) and serves it as `pressed` on the panel's snapshot entry, so every window draws that panel's later pages with sound handed down.
   Removing the panel (`removePanel`), removing the project or the added runbook that brings it (`PluginInstaller`), or the panels' purge forgets the press, so a new panel under the same name waits for a press of its own.
   The app's own panels, a panel's cards and a draft a crewmate is building keep the press rule on every load.
-- Phones: the iPhone and iPad card and panel views hold every media type for the person's action (`mediaTypesRequiringUserActionForPlayback = .all`), and Android's views hold media playback for a gesture (`mediaPlaybackRequiresUserGesture`), so neither phone's card or panel page starts sound before a tap.
+- Phones:
+  the iPhone and iPad views of a panel, a past card, a strip and a cover hold every media type for the person's action (`mediaTypesRequiringUserActionForPlayback = .all`).
+  An open card's body there is held by the app's own script instead (`CardSoundHold`, `CardCapture.swift`),
+  so its muted video plays as in a browser,
+  because WebKit sets that rule once, as a view is made, and would then hold a capturing card's sound too:
+  before any of the card's code runs, in its frame and every frame it makes,
+  the script keeps an `AudioContext`, speech and a media element's own source waiting for a press in that frame,
+  and Android's views hold media playback for a gesture (`mediaPlaybackRequiresUserGesture`),
+  so neither phone's card or panel page starts sound before a tap.
+  Only a card whose own camera or microphone is on starts sound with no tap, as a browser lets a page that holds a device ("On a phone", below).
   A phone counts a tap in a panel's page from native code, which the page's script cannot reach: a finger lifted on the page without moving farther than a press may (`PressMoveWatch` on the iPhone), or lifted rather than cancelled by a scroll (`PressWebView` on Android).
   Native code sends the panel's first such tap as `inf:plugins:pressed`, once a page and only to a computer whose welcome lists `panel-pressed-once`, and the panel's page may not ask that channel itself (`PanelWebHost.pageAsks`, `PhonePanelGate`).
   A panel served as `pressed` gets a view that holds no media for a tap (`PhonePanel.playsUntapped`), from its next page on, since each phone sets the rule only as it makes the view; the app's own panels and a panel's cards keep the rule on every load, as on the desktop.
@@ -459,12 +468,18 @@ A card's code uses the web's own calls,
 and gets a real `MediaStream` with the standard's errors and track events (INF-17658,
 the captain's ask and approved plan).
 The app adds no call of its own, so one file of standard code behaves the same as a website and in a card.
+A card may ask as it loads: a desktop card's code runs once the host has said what the document may use, and on a phone each call waits for that (`FrameDocumentParts.asksEarly`).
+A phone also runs the code of the cards loaded beside the shown one,
+so there an ask made before the body was ever in front waits until it is,
+and is refused if the body is revised or closed first (`ios/Infinitary/CardRuntime/cardCapture.ts`).
+A document no host answers is refused at once.
 
 **The frame holds no device.**
 `FRAME_SANDBOX`, `FRAME_ALLOW` and the WebRTC guard stand as they were, and the main process still refuses every frame's own ask for a device.
 The bridge (`src/shared/plugins/frameCaptureScript.ts`) answers those calls on the web's prototypes before the card's first script runs,
 and passes the ask to the window (`capture`,
 `src/shared/plugins/capture.ts`).
+Android's System WebView 124 has no `Permissions`: the bridge leaves the query out there, as a website finds it, and starts as on any other.
 The window draws the ask in the card's own chrome, above the body and outside the frame, where the card can neither press nor cover it (`src/renderer/src/cards/CardCapture.tsx`).
 Allow, by a press or its key, opens the devices in the window's page, whose one owner is `CaptureDesk` (`src/renderer/src/capture/captureDesk.ts`).
 It passes the card each picture as a transferred `ImageBitmap` and the sound as samples, over a port only the asking document is handed, and the bridge builds the tracks from them.
@@ -492,7 +507,7 @@ The window reads nothing from the pictures or the sound but how loud the microph
 
 **Who may ask.**
 An open card in front in the main window, from the first mate or a crewmate.
-A past or ended card, a card shared as a link, the card panel over other apps, a part of a card opened full screen, a panel, a card in a paired browser, and a card on a phone are offered none.
+A past or ended card, a card shared as a link, the card panel over other apps, a part of a card opened full screen, a panel and a card in a paired browser are offered none.
 Allow counts only from the captain's own press or key in the window, spent as it is used, and not in the row's first half second, so a press already under way as the row arrives allows nothing.
 Not now refuses the card until it is opened again.
 
@@ -529,6 +544,46 @@ One way stays open, and only between two frames written to meet there:
 a frame can write to a frame another card made inside itself, which runs no bridge,
 or signal by how many such frames it holds.
 
+**On a phone.**
+The iPhone, iPad and Android apps keep every rule above with the same desk and the same bridge:
+`ios/Infinitary/CardRuntime/cardCapture.ts` runs `CaptureDesk` in the page that draws the card,
+and each app's `CardCapture` (`CardCapture.swift`, `CardCapture.kt`) draws the row, asks the system and alone knows a press.
+- Both offer the camera and the microphone.
+  The system's own question comes once, after the captain's Allow; a refusal there draws a line with Open Settings.
+- The page opens the devices and the card's frame never does.
+  The web engine's permission ask is granted only to the app's own card page, only while a capture the captain allowed runs, and refused to every frame (`CardCapture.grants`).
+  The iPhone's card page has an address of its own, `CardCapture.address`, which is never fetched, because WebKit offers no camera to a page without one.
+- Allow is a control of the app's, not of a page, so no page can press it.
+- A press in the body, which what may leave waits for, is counted in native code, where the page's script cannot reach:
+  a finger lifted on the page, a key, words from the on-screen keyboard or its dictation, the text menu's Paste, or a screen reader's click.
+  An iPhone also counts an option picked from the system's list, which Android's WebView does not tell the app of.
+  An answer changed with no press the app heard is held back, and the newest one goes with the next press.
+  On the iPhone all but the finger are heard in a world of their own beside the body (`CardPresses`), which tells a person's click and words from those a script makes WebKit send (`CardPressesTests`);
+  on Android from the view itself (`PressWebView`), whose input connection brings the on-screen keyboard's words with no key, and from the text menu it opens (`CardBody`).
+- It also ends as the app leaves the screen, the device locks, a phone call arrives, or a sheet, a full screen or another tab covers the card.
+  The system's own permission question, and a menu over the card such as the row's camera and microphone lists, end nothing.
+  Once the sheet or full screen goes, the card can ask again.
+  A page that loads its own frame again loses its capture with the document that held it.
+  Android ends it by the phone's sound mode, which with no permission tells an app of a ring out loud and of an answered call;
+  a ring on silent or vibrate ends nothing until it is answered (`docs/android/card-capture.md`).
+  An iPhone stops the devices from native code first (`setCameraCaptureState`, `setMicrophoneCaptureState`), since a page on its way to the background may not run again;
+  on Android a page that does not answer the end within two seconds is closed whole.
+- A call with the first mate takes the microphone before its own opens, and the row offers it again after (`PhoneCaptures`).
+  The call waits only for a card that has the microphone, two seconds at most, and then closes that card's page whole.
+  A card may start to capture or play its sound during a call, which goes on (`docs/live-voice/a-card-during-a-call.md`).
+- Turning the card to its thread or scrolling the row away keeps the capture and draws a chip at the top of the screen with Stop (`CardCaptureChip`).
+  The screen stays awake while a card captures.
+- WebKit has no `MediaStreamTrackProcessor` for a page's own pictures, so there `startDrawnFeed` (`src/renderer/src/capture/drawnFeed.ts`) reads them from a video,
+  and the bridge builds the card's tracks on a canvas and an audio context.
+- A capturing card may start sound with no press, and each phone lets it another way.
+  On the iPhone the app's page tells the card's own frame as a capture starts and ends, and `CardSoundHold` lets sound go only between the two, and only on that page's word.
+  Android's engine holds the sound itself, so the bridge asks the app when a capturing card starts some (the `sound` ask):
+  Android lifts `mediaPlaybackRequiresUserGesture` until the bridge says the sound started,
+  and no longer,
+  since with it gone Chromium holds a muted video the card made before,
+  such as the camera's own preview.
+  That starts Web Audio on Android; an `<audio>` element or a video with sound still waits there for a press in the card.
+
 A development or test run on Chromium's stand-in devices (`--use-fake-device-for-media-stream`) names the system's answer about the camera with `INFINITARY_CAMERA_ACCESS`,
 and `not-determined` waits, as macOS's question does, until the variable changes;
 a packaged app ignores it.
@@ -537,6 +592,7 @@ every ending closing it,
 and one user of the microphone - in every order of up to 12 events, going on once from each distinct state they reach,
 `src/main/capture.bounded.test.ts` checks when macOS is asked and what may open after its answer in every order of up to 5 events,
 and `tests/e2e/card-capture.spec.ts` compares one file as a website and as a card and tries what may leave.
+`src/renderer/src/capture/phoneCapture.bounded.test.ts` checks the same rules, and that Not now stands until the card is opened again, on the phones' own card page in every order of up to 15 events.
 
 ## Cards shared as links
 

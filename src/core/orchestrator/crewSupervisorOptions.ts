@@ -178,6 +178,8 @@ export type FirstmateHooks = {
   askAgain?: (askId: string) => void;
   /** Watchdog pass over the Firstmate's own turn, on the shared tick (P4). */
   checkQuiet?: (now: number) => void;
+  /** The captain pressed Interrupt on the quiet card, which names its turn. */
+  interruptTurn?: (turnId: string) => void;
   /** A durable-inbox delivery poke for the firstmate lane, on the shared tick. */
   pokeInbox?: () => void;
   /** Whether a command run for this captain's message still runs, or its answer waits unread. */
@@ -410,12 +412,6 @@ export type CrewSupervisorOptions = {
   /** The app build every card observation is stamped with (docs/card-evidence.md). */
   build?: string;
   /**
-   * Whether a runtime's switch serves its crewmates the bridged app tools as
-   * task commands on this build (`appToolCommandsOn`, docs/axi-commands.md,
-   * "The switch"); absent, every crewmate is served tools.
-   */
-  appToolCommands?: (backend: string) => boolean;
-  /**
    * Each backend's session factory (the session contract): a crewmate is
    * the crewmate preset, opened by the factory of the backend its account
    * binds to.
@@ -537,6 +533,7 @@ export type CrewSupervisorOptions = {
     import("../forge/gitEndpoint/gitEndpoint").GitEndpoint,
     "createdBy" | "carryCreated"
   >;
+  prepareReturnedFiles?: <T>(taskId: string, restore: () => Promise<T>) => Promise<T>;
   repos: RepoRegistry;
   /**
    * The account a project records on its host, as a wait for its sign-in
@@ -545,6 +542,13 @@ export type CrewSupervisorOptions = {
    * code host, a wait names the host alone.
    */
   forgeAccountOf?: (host: string, user: string) => { key?: string; login?: string };
+  /**
+   * Whether the sign-in on a computer (null: the first mate's) opens a
+   * project now, for a task held on the organization that stopped it
+   * (`AutomaticPlacement.projectReading`). Absent, as in tests with no code
+   * host, such a task waits.
+   */
+  projectReading?: import("../placed/automaticPlacement").AutomaticPlacement["projectReading"];
   /**
    * Every sign-in the app holds on a code host, as the project rule reads
    * them (`@shared/forgeAccounts`), which tells someone else's pull request
@@ -948,6 +952,8 @@ export type CrewSupervisorOptions = {
   stackDisposition?: import("../batches/batches").Batches["stackDisposition"];
   /** A change's place in its project's batch line (`Batches.standing`); absent, none is read. */
   batchStanding?: import("../batches/batches").Batches["standing"];
+  /** What the Batches panel shows, for the crew's and first mate's `tasks` query (`readBatches`). */
+  readBatches?: import("../tasks/taskQuery").TaskQueryReach["batches"];
   /**
    * Extra work on the shared 60s tick. Credential-health is the fourth
    * rider (quiet watchdog, R1 gates, inbox ladder, then this): proactive
@@ -979,6 +985,8 @@ export type CrewSupervisorOptions = {
     /** The wake itself, run inside the store's own transaction. */
     effect?: () => void;
   }) => void;
+  /** Whether that record holds a report since then that left a program's part open (`heldPart`). */
+  heldPartSince?: (taskId: string, since: number) => boolean;
   /**
    * The personal workspace's live build loop (talk-to-personalize Step 4):
    * absent means a `personal-ui` spawn is refused as unavailable.
@@ -1036,7 +1044,13 @@ export type CrewSupervisorOptions = {
    */
   feedback?: { forTask: (taskId: string) => import("../feedback/feedbackCommand").TaskFeedback };
   /** Sharing a panel or runbook (docs/listing-share.md): every crewmate on this Mac with a task channel gets `infinitary-share-axi`. */
-  share?: { forTask: (taskId: string) => import("../listings/shareCommand").TaskShare };
+  share?: {
+    forTask: (taskId: string) => import("../listings/shareCommand").TaskShare;
+    /** Draws a copied panel from made-up answers; undefined where this computer opens no window. */
+    previewPanel?: (
+      taskId: string,
+    ) => NonNullable<import("../session/tools").CrewmateToolDelegate["onPreviewPanel"]> | undefined;
+  };
   /**
    * Each task's registered stops (docs/leftover-programs.md): every crewmate
    * on this Mac with a task channel gets `infinitary-stops-axi`. Absent, none does.
@@ -1066,6 +1080,8 @@ export type CrewSupervisorOptions = {
       connection: string | undefined,
       action: string,
     ) => IntegrationRule | undefined;
+    /** Every connection reference still kept (`IntegrationsService.standing`). */
+    standing?: { refs: () => ReadonlySet<string> };
   };
   /**
    * Metadata and exact requests, never values or authority; and a task's uses
@@ -1157,6 +1173,8 @@ export type CrewSupervisorOptions = {
    * it off, through the drafts' one writer (`CardDrafts.kept`).
    */
   keptCardDraft?: (cardId: string) => import("@shared/putOff").KeptCardDraft | undefined;
+  /** The drafts' one writer, for a card that ends while it holds what the captain has not sent (`EndedCards`). */
+  endedCardDrafts?: import("./cardDrafts").EndedDrafts;
   /**
    * A put-off card came back: what the captain left on it becomes the new
    * opening's draft, through the drafts' one writer (`CardDrafts.giveBack`).

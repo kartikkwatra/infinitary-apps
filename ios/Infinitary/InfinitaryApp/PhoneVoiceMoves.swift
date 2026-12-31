@@ -5,11 +5,9 @@ import SwiftUI
 /// captain's own chevron, "N new", minus, card turn, scroll or record tab does here, and says what it came to, with the
 /// card in front once the move landed. A move this phone has no view for is refused in English words the voice hears.
 extension PhoneCards {
-    /// How long a move's answer waits for its card to come forward, as the Mac's window waits for a go-to's.
-    static var voiceLandWait: Duration { .seconds(2) }
-
-    /// The card in front, by the id the computer knows; a panel's own card is this phone's alone.
-    var voiceFront: String? { card.flatMap { $0.panelEntryID == nil ? $0.id : nil } }
+    /// The card in front, by the id the computer knows; a panel's own card is this phone's alone. With another tab open none
+    /// is, as the phone tells the computer (`PhoneMessageContext.cardInFront`), so no move acts on a card out of sight.
+    var voiceFront: String? { messageContext.cardsVisible ? card.flatMap { $0.panelEntryID == nil ? $0.id : nil } : nil }
 
     func voiceMove(_ move: PhoneVoiceMove) async -> PhoneVoiceMoved {
         typealias No = PhoneVoiceMoveRefusal
@@ -18,33 +16,41 @@ extension PhoneCards {
             guard visibleStack.count > 1 else { return .refused(No.noOtherCard) }
             let delta = move.move == "cards.next" ? 1 : -1
             let next = visibleStack[PhoneCardRing.index(visibleIndex + delta, count: visibleStack.count)].id
+            messageContext.clearHome(forCard: true)
             if past == nil && messageContext.cardsVisible { page(delta) } else { past = nil; messageContext.showOnHome = next }
             return await landed { voiceFront == next }
         case "cards.next-new":
             guard let next = unshown.first?.id else { return .refused(No.noNewCard) }
+            messageContext.clearHome(forCard: true)
             showNew(); messageContext.showOnHome = next
             return await landed { voiceFront == next }
         case "cards.go-to":
             return await goTo(move)
         case "message.scroll-card-down", "message.scroll-card-up":
             guard let front = voiceFront, voiceHooks.card == front, let scroll = voiceHooks.scroll else { return .refused(No.noCard) }
-            messageContext.showOnHome = front
+            messageContext.clearHome()
             return scroll(move.move == "message.scroll-card-down" ? 1 : -1) ? .ran(card: front) : .refused(No.scrollsNoFurther)
+        case "cards.show-section":
+            let refusal: @MainActor () -> String? = { PhoneVoiceMoves.sectionRefusal(move, front: voiceFront == nil ? nil : card) }
+            if let why = refusal() { return .refused(why) }
+            guard let front = voiceFront, voiceHooks.card == front, let show = voiceHooks.showSection else { return .refused(No.noCard) }
+            messageContext.clearHome()
+            return await show(move, refusal)
         case "cards.maximize":
             guard let front = voiceFront else { return .refused(No.noCard) }
             guard messageContext.cardSizeOffered, let appearance else { return .refused(No.fullSize) }
-            messageContext.showOnHome = front
+            messageContext.clearHome()
             appearance.cardMaximized.toggle()
             return .ran(card: front)
         case "cards.thread":
             guard let front = card, voiceFront != nil else { return .refused(No.noCard) }
             guard PhoneCardPane.hasBack(front, PhoneCardPane.messages(front, session)) else { return .refused(No.noThread) }
-            messageContext.showOnHome = front.id
+            messageContext.clearHome()
             desks.desk(front.id, session).side.turned.toggle()
             return .ran(card: front.id)
         case "cards.minimize":
             guard let front = voiceFront, voiceHooks.card == front, let putAside = voiceHooks.putAside else { return .refused(No.noCard) }
-            messageContext.showOnHome = front
+            messageContext.clearHome()
             putAside()
             return await landed { voiceFront != front }
         case "cards.minimize-all":
@@ -53,8 +59,6 @@ extension PhoneCards {
             guard !aside.isEmpty else { return .refused(No.nothingPutAside) }
             for id in aside { Task { try? await session.change(.bringBack(card: id), .minimize, [.string(id), .bool(false)]) } }
             return await landed { !session.cards.contains { aside.contains($0.id) && $0.minimized } }
-        case "cards.show-browser":
-            return voiceFront == nil ? .refused(No.noCard) : .refused(No.noBrowserTab)
         case "cards.next-tab", "cards.previous-tab":
             return recordTab { record in
                 let at = record.tabs.firstIndex(of: record.tab) ?? 0
@@ -99,16 +103,17 @@ extension PhoneCards {
         }
         if target.awaiting != nil && target.sentBackAt == nil { return .refused(No.waitsOnItsAuthor(target.title)) }
         let from = target.minimized ? "aside" : stack.contains(where: { $0.id == id }) ? nil : "held-back"
+        messageContext.clearHome(forCard: true)
         messageContext.openCard(id, in: session)
         let ran = await landed { voiceFront == id }
-        guard case .ran(let card, _) = ran else { return ran }
+        guard case .ran(let card, _, _) = ran else { return ran }
         return .ran(card: card, from: from)
     }
 
-    /// Waits for a move to land, up to `voiceLandWait`, then answers with the card in front.
+    /// Waits for a move to land, up to `PhoneVoiceHooks.landWait`, then answers with the card in front.
     private func landed(_ done: () -> Bool) async -> PhoneVoiceMoved {
         let clock = ContinuousClock()
-        let until = clock.now + Self.voiceLandWait
+        let until = clock.now + PhoneVoiceHooks.landWait
         while !done() && clock.now < until { try? await Task.sleep(for: .milliseconds(50)) }
         return .ran(card: voiceFront)
     }

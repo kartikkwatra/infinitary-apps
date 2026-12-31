@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "read-many-runs",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Reviewing past checks uses far fewer GitHub calls",
+      "body": "GitHub limits how many calls your account can make each hour, and a crewmate looking back over a week of checks could use up most of it. A crewmate can now read up to 50 finished runs in one request, and a finished job's log takes one call instead of three. GitLab and Bitbucket projects read runs as before.",
+      "noPicture": "Nothing on screen changes; crewmates simply make fewer calls.",
+      "noDocsSite": "The docs site does not describe how crewmates read a project's checks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

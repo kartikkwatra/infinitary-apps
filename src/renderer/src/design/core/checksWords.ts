@@ -42,8 +42,8 @@ export function checksTimeAround(span: ChecksSpan, now: number): { before: strin
 
 /**
  * What the checks' words show on rest, in the window's language: when the
- * first check started and when the app last read them, `Started 9:01 PM ·
- * read 9:13 PM`, as a merge card's strip says them (`checksRestSaid`);
+ * first check started and when the app last read them, `Started 9:01 PM`,
+ * a gap, `read 9:13 PM`, as a merge card's strip says them (`checksRestSaid`);
  * either part left out where it is unknown.
  */
 export function checksRest(span: ChecksSpan | null, readAt: number | null, now: number): string {

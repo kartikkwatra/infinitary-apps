@@ -103,6 +103,8 @@ export type JournalEntry =
       reconciled?: true;
       filesRemoved?: number;
       failure?: UseFailure;
+      /** A signal end where the system's loader reported a library it could not load. */
+      libraryNotLoaded?: true;
     }
   /** An app sign-in's uses on one day, counted on one line by a fold (docs/secrets.md, "History"). */
   | CountedEntry;
@@ -506,7 +508,9 @@ export class UseJournal {
     const digests = new Map<string, string>();
     // Read from the lines, not a history item: recovery archives and Settings take an item's closed shape.
     const removed = new Map<string, number>();
+    const unloaded = new Set<string>();
     for (const { entry } of this.lines) {
+      if (entry.kind === "ended" && entry.libraryNotLoaded === true) unloaded.add(entry.request);
       if (entry.kind === "requested") digests.set(entry.request, entry.inputDigest);
       if ((entry.kind === "completed" || entry.kind === "ended") && entry.filesRemoved)
         removed.set(entry.request, entry.filesRemoved);
@@ -520,6 +524,7 @@ export class UseJournal {
         ...(item.exitCode !== undefined ? { exitCode: item.exitCode } : {}),
         ...(removed.has(item.request) ? { filesRemoved: removed.get(item.request) } : {}),
         ...(item.failure ? { failure: { ...item.failure } } : {}),
+        ...(unloaded.has(item.request) ? { libraryNotLoaded: true as const } : {}),
       },
     }));
   }

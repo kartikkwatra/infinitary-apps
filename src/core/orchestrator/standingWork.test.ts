@@ -170,6 +170,53 @@ describe("the clock", () => {
     expect(f.read().rows[0]?.clocks).toMatchObject([{ step: { what, at: T0 + 1 * HOUR } }]);
   });
 
+  // A start whose placement is never confirmed is claimed again each minute, and each claim writes
+  // a starting line; in a lab such a task stood 8 days with no row.
+  const tryEachMinute = (f: Fixture, id: string, from: number, to: number) => {
+    for (let minute = from; minute < to; minute += 1) {
+      f.at(minute * MINUTE);
+      expect(f.tasks.starts.claimForDispatch(id)).toBe(true);
+      f.tasks.starts.returnStart(id, { kind: "retry", text: "Its start was not confirmed." });
+    }
+  };
+
+  it("is not set back by a start tried again each minute that began nothing", () => {
+    const f = fixture();
+    seedTask(f.tasks, { id: "a", title: "Task a", status: "queued", startPolicy: "when-ready" });
+    f.at(10 * MINUTE);
+    f.tasks.starts.recordGo("a", "captain", { text: "Started by the captain." }, false);
+    tryEachMinute(f, "a", 11, 2 * 60 + 10);
+    expect(f.tasks.get("a")?.status).toBe("open");
+    expect(due(f, "line:starts")).toBe(false);
+    f.at(2 * HOUR + 10 * MINUTE);
+    expect(due(f, "line:starts")).toBe(true);
+    const row = f.read().rows.find((one) => one.id === "line:starts");
+    expect(row?.behind.map(({ task }) => task.id)).toEqual(["a"]);
+    expect(row?.clocks).toMatchObject([{ step: { what: "started", at: T0 + 10 * MINUTE } }]);
+  });
+
+  it("starts again at a start that began work", () => {
+    const f = fixture();
+    seedTask(f.tasks, { id: "a", title: "Task a", status: "queued", startPolicy: "when-ready" });
+    f.tasks.starts.recordGo("a", "captain", { text: "Started by the captain." }, false);
+    f.at(1 * HOUR);
+    expect(f.tasks.starts.claimForDispatch("a")).toBe(true);
+    f.tasks.starts.dispatch("a", {
+      workspace: { repoDir: "", worktreeDir: "", branch: "" },
+      accountId: null,
+      assignee: "crewmate",
+    });
+    f.tasks.turns.setActivity("a", "idle");
+    f.tasks.turns.markIdle("a");
+    f.at(3 * HOUR - 1);
+    expect(due(f, "a")).toBe(false);
+    f.at(3 * HOUR);
+    expect(due(f, "a")).toBe(true);
+    expect(f.read().rows.find((row) => row.id === "a")?.clocks).toMatchObject([
+      { step: { what: "started", at: T0 + 1 * HOUR } },
+    ]);
+  });
+
   // From the careful review of the clock: an Antigravity crewmate reports its usage once, as its
   // turn ends, so hours of its work read as a turn of no length.
   it("counts a long turn whose one usage reading came as it ended", () => {
@@ -928,9 +975,9 @@ describe("work assigned to the first mate", () => {
     const waiter = idle(f, "w");
     f.tasks.graph.link("ruleoff", "w", "blocks", "firstmate");
     f.at(1 * HOUR);
-    expect(f.waits.unstartedWaits(waiter).map((task) => task.id)).toEqual(["ruleoff"]);
+    expect(f.waits.taskWaits.unstartedWaits(waiter).map((task) => task.id)).toEqual(["ruleoff"]);
     expect(f.tasks.starts.handToFirstmate("ruleoff", "firstmate")).toBe(true);
-    expect(f.waits.unstartedWaits(waiter)).toEqual([]);
+    expect(f.waits.taskWaits.unstartedWaits(waiter)).toEqual([]);
     f.at(4 * HOUR);
     expect(ends(f)).toEqual([["ruleoff", ["w"]]]);
   });

@@ -232,7 +232,7 @@ test("a cardless wait opens its record with the reported reason, while a real ch
       "aria-label",
       taskStatusLabel(taskStatusOf(checksRow)),
     );
-    await expect(nowRow(page, key("checks")).locator("[data-now-word]")).toHaveText(" · checks");
+    await expect(nowRow(page, key("checks")).locator("[data-now-word]")).toHaveText("\u2003checks");
     await expect(nowRow(page, key("choice")).locator("[data-task-mark]")).not.toHaveAttribute(
       "data-task-wait",
       /.*/,
@@ -429,7 +429,7 @@ test("grouped waits reconcile into kanban and task card, the hover stays short, 
     await expect(list).toHaveText(`${owner.key} ${owner.title}`);
     await expect(list).toHaveAttribute(
       "aria-label",
-      `${owner.key} · ${owner.title} · ${SCRATCH_PROJECT_NAME} · ${taskStatusLabel(taskStatusOf(owner))}`,
+      `${owner.key}, ${owner.title}, ${SCRATCH_PROJECT_NAME}, ${taskStatusLabel(taskStatusOf(owner))}`,
     );
     await expect(list.locator("[data-board-wait]")).toHaveCount(0);
     await expect(nowRow(page, waiter.key)).toHaveText(`${waiter.key} ${waiter.title}`);

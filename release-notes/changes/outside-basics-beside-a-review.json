@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-basics-beside-a-review",
+      "reason": "Internal: how this repository's script for missing basics and its maintainers' reviews answer the same outside pull request; nothing in the app changes."
+    }
+  ]
+}

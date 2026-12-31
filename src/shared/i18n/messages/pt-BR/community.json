@@ -1,16 +1,27 @@
 {
   "communityAbout": "Sobre",
   "communityAdd": "Adicionar",
+  "communityAddCount": {
+    "plural": "count",
+    "one": "Adicionado {count} vez",
+    "many": "Adicionado {count} de vezes",
+    "other": "Adicionado {count} vezes"
+  },
   "communityAddNamed": "Adicionar {name}",
   "communityAdded": "Adicionado",
   "communityAddedNoPanels": "Você ainda não adicionou painéis.",
   "communityAddedNoRunbooks": "Você ainda não adicionou manuais.",
+  "communityAdds": "Adicionado",
+  "communityAddsFew": "Adicionado menos de 10 vezes",
+  "communityAddsMonth": "{total} vezes, {month} delas nos últimos 30 dias",
   "communityAllFiles": "Todos os arquivos",
   "communityAllKinds": "Tudo",
   "communityAwayAdd": "{computer} está fora de alcance, então nada pode ser adicionado agora.",
+  "communityAwayChange": "{computer} está fora de alcance, então nada pode ser alterado agora.",
+  "communityAwayOwn": "{computer} está fora de alcance. O que você adicionou e criou aparecerá quando ele voltar.",
   "communityAwayRead": "{computer} está fora de alcance. O que as pessoas compartilham aparecerá quando ele voltar.",
   "communityBackTo": "Voltar para {tab}",
-  "communityBy": "por {author} · v{version}",
+  "communityBy": "por {author}\u2003v{version}",
   "communityByAuthor": "por {author}",
   "communityCrewCare": "Cuidado",
   "communityCrewChanges": "Revisões de uma mudança em {files}",
@@ -39,6 +50,7 @@
   "communityFind": "Buscar um manual ou painel",
   "communityGuideWhen": "O imediato o usa quando",
   "communityInside": "O que há nele",
+  "communityItemUpdateThere": "Atualize o Infinitary em {computer} para ver o que há nele.",
   "communityLicense": "Licença",
   "communityMine": "Meu",
   "communityMineFailed": "Não foi possível ler o que você criou.",
@@ -48,11 +60,20 @@
   "communityMineNoRunbooks": "Você ainda não criou manuais. Peça um ao imediato.",
   "communityMineNotShared": "Não compartilhado.",
   "communityMineShared": "Compartilhado como versão {version}.",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "one": "Compartilhado como versão {version}, adicionado {count} vez.",
+    "many": "Compartilhado como versão {version}, adicionado {count} de vezes.",
+    "other": "Compartilhado como versão {version}, adicionado {count} vezes."
+  },
+  "communityMineSharedFew": "Compartilhado como versão {version}, adicionado menos de 10 vezes.",
   "communityMineSharing": "Sendo compartilhado. Um cartão pergunta antes de qualquer coisa ficar pública.",
   "communityMineSignedOut": "Entre no GitHub nos Ajustes para ver se está compartilhado.",
   "communityMineTakenBack": "Você retirou. Quem adicionou continua com a própria cópia.",
   "communityMineTakingBack": "Sendo retirado. Um cartão pergunta antes de qualquer mudança.",
   "communityMoreBy": "Mais de {author}",
+  "communityMostAddedPanels": "Painéis mais adicionados",
+  "communityMostAddedRunbooks": "Manuais mais adicionados",
   "communityNewestPanels": "Painéis mais recentes",
   "communityNewestRunbooks": "Manuais mais recentes",
   "communityNoMatch": "Nada compartilhado corresponde a \"{words}\".",
@@ -62,6 +83,11 @@
   "communityNoRunbooks": "Ainda não há manuais compartilhados.",
   "communityNotRead": "Ainda não lido.",
   "communityNothing": "Nada",
+  "communityOrder": "Ordem",
+  "communityOrderAdded": "Mais adicionados",
+  "communityOrderBest": "Mais relevantes",
+  "communityOrderNewest": "Mais recentes",
+  "communityOrderUpdated": "Atualizados recentemente",
   "communityOtherFiles": "Não mostrados como texto: {files}.",
   "communityOutOfReach": "Não foi possível acessar a lista. Última leitura: {ago}.",
   "communityOutOfReachNever": "Não foi possível acessar a lista. Verifique a conexão com a internet e tente de novo.",
@@ -72,6 +98,12 @@
     "other": "{count} painéis"
   },
   "communityPanels": "Painéis",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "one": "{count} painel, mais adicionados primeiro",
+    "many": "{count} painéis, mais adicionados primeiro",
+    "other": "{count} painéis, mais adicionados primeiro"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "one": "{count} painel, mais relevantes primeiro",
@@ -85,12 +117,20 @@
     "other": "{count} painéis, mais recentes primeiro"
   },
   "communityPanelsPlace": "Painéis compartilhados",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "one": "{count} painel, atualizados recentemente primeiro",
+    "many": "{count} painéis, atualizados recentemente primeiro",
+    "other": "{count} painéis, atualizados recentemente primeiro"
+  },
   "communityPartCount": {
     "plural": "count",
     "one": "{count} parte de cartão",
     "many": "{count} partes de cartão",
     "other": "{count} partes de cartão"
   },
+  "communityPictureMadeUp": "Dados inventados, como este painel os desenha.",
+  "communityPictureOf": "Imagem de {name}",
   "communityPlaceWords": "buscar, adicionar, explorar, outras pessoas",
   "communityReading": "Lendo a lista…",
   "communityReadingFiles": "Lendo os arquivos…",
@@ -98,6 +138,12 @@
   "communityReportNamed": "Denunciar {name}",
   "communityRepository": "Repositório",
   "communityRunbooks": "Manuais",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "one": "{count} manual, mais adicionados primeiro",
+    "many": "{count} manuais, mais adicionados primeiro",
+    "other": "{count} manuais, mais adicionados primeiro"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "one": "{count} manual, mais relevantes primeiro",
@@ -111,6 +157,12 @@
     "other": "{count} manuais, mais recentes primeiro"
   },
   "communityRunbooksPlace": "Manuais compartilhados",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "one": "{count} manual, atualizados recentemente primeiro",
+    "many": "{count} manuais, atualizados recentemente primeiro",
+    "other": "{count} manuais, atualizados recentemente primeiro"
+  },
   "communityShareNewVersion": "Compartilhar nova versão",
   "communityShareNewVersionNamed": "Compartilhar uma nova versão de {name}",
   "communityShared": "Manuais e painéis que as pessoas compartilham",
@@ -138,7 +190,6 @@
     "many": "Mostrar as {count} versões",
     "other": "Mostrar as {count} versões"
   },
-  "communityShowMore": "Mostrar mais",
   "communityShowMoreCount": {
     "plural": "count",
     "one": "Mostrar mais {count}",
@@ -160,6 +211,8 @@
   "communityTryAgain": "Tentar de novo",
   "communityUnreadable": "Esta versão do Infinitary não consegue ler a lista mais recente. Atualize o Infinitary para vê-la.",
   "communityUpdateThere": "Atualize o Infinitary em {computer} para ver o que as pessoas compartilham.",
+  "communityUpdatedPanels": "Painéis atualizados recentemente",
+  "communityUpdatedRunbooks": "Manuais atualizados recentemente",
   "communityVersionShared": "{version}, compartilhada em {day}",
   "communityVersions": {
     "plural": "count",

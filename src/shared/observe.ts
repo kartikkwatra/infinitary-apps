@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { cardMessageSchema } from "./cards";
 import { USAGE_REQUEST_KINDS, usageSchema } from "./events";
-import { backendIdSchema } from "./providers";
 
 /**
  * Dev-observe IPC shapes. The gate lives in main; these schemas only
@@ -9,7 +8,6 @@ import { backendIdSchema } from "./providers";
  * (docs/dev-observe.md).
  */
 
-export const FIRSTMATE_SESSION_ID = "firstmate";
 export const NO_SESSION_YET = "No session yet. It opens on the first turn.";
 /** The main Firstmate and one task's worker on whichever backend served it.
  * Retired supervision transcripts are historical evidence, not sessions here. */

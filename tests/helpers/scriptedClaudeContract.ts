@@ -16,6 +16,7 @@ import {
 import { SessionRecordStore } from "../../src/core/storage/sessionRecordStore";
 import { manualClock } from "./manualClock";
 import { scratchDir } from "./scratchDirs";
+import { throughCommandTool } from "./scriptedCalls";
 import {
   type ScriptedAttachment,
   type SDKUserMessage,
@@ -338,10 +339,15 @@ export async function scriptedClaudeWorld(
     client: PlayedClient,
     turn: NonNullable<PlayedClient["turn"]>,
     mcp: Client,
-    tool: string,
-    args: Record<string, unknown> = {},
+    scripted: string,
+    scriptedArgs: Record<string, unknown> = {},
   ): Promise<void> => {
     const { emit } = client.attachment;
+    // A crewmate's app tool runs through its command tool; a test's own tool is served as it is.
+    const offered = (await mcp.listTools()).tools.some(({ name }) => name === scripted);
+    const { name: tool, args } = offered
+      ? { name: scripted, args: scriptedArgs }
+      : throughCommandTool({ name: scripted, args: scriptedArgs });
     if (controls.beforeTool) {
       await controls.beforeTool();
       if (client.turn !== turn || client.attachment.closed()) return;

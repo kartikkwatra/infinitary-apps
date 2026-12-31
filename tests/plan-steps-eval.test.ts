@@ -100,6 +100,7 @@ describe("the plan-chain evaluation's first mate fixtures", { timeout: 10_000 },
           goal: "The app never offers the runtime library's built-in provider sign-in.",
           repo_id: host.ids.PROJECT,
           basis: host.ids.PLAN,
+          kind: "fix",
         }),
       ];
       expect(scoreApprovedRun(signInDropCase, runOf(host, calls))).toEqual([

@@ -518,7 +518,7 @@ it("names a crew stop on the backlog wait the board's tile shows", () => {
         .tasks.find((row) => row.id === id)
         ?.waits?.find((wait) => wait.kind === "backlog")?.label;
     expect(backlog("work")).toBe(
-      "Stopped by its crewmate · CONTRIBUTING.md says a release workflow change waits for a maintainer",
+      "Stopped by its crewmate: CONTRIBUTING.md says a release workflow change waits for a maintainer",
     );
     expect(backlog("plain")).toBe("Waiting for Start");
     // INF-18136: the label reads in the language the core speaks.

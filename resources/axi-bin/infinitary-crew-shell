@@ -99,7 +99,8 @@ if [ -n "$windows" ]; then
 fi
 # A task in a container: the command runs there and never in a shell here. The
 # client's own line around it still works, since the folder the client keeps
-# its working folder's file in is shared with the container.
+# its working folder's file in is there too: shared with the container, or made
+# inside one that shares no folder.
 if [ -n "${INFINITARY_CREW_ENTER:-}" ]; then
   exec "$INFINITARY_CREW_ENTER" -c "$command"
 fi

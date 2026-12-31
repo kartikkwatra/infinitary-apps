@@ -2,7 +2,7 @@
 
 The migration `src/core/storage/migration-steps/project-runs-in.ts` adds one nullable column to two tables (`docs/worker-environments.md`, "In the app"):
 
-- `repos.runs_in`: the project's Runs in, `docker`, `podman` or `container`, and null for a working copy.
+- `repos.runs_in`: the project's Runs in, `docker`, `podman`, `container`, `tart-linux` or `tart-macos`, and null for a working copy.
 - `task_execution.runs_in`: the same for one task, written once as it starts, so a later change of the project's setting moves no started task.
 
 Only `RepoRegistry.configure` writes the first and a task's start the second (`TaskStarts.claimForDispatch`, `TaskPlacement.settleRunsIn`), and no published view reads them.

@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "完成的任务",
   "wrappedLabelTokens": "Token",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "由我做出",
   "wrappedNoteCost": "按标价估算",
   "wrappedNoteCourse": "占我的决定",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "每天一条线",
   "wrappedOrbitLineOne": "位船员",
   "wrappedOrbitLineTwo": "同时工作",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "其他",
   "wrappedRunUnit": {
     "plural": "count",

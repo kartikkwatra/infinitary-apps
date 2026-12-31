@@ -93,11 +93,14 @@ Demandez-lui-en une, et il vous apporte une carte, comme « Ouvrir Déploiement
 
 ## Autoriser une utilisation {#allow-a-use}
 
-Quand un équipier veut utiliser un secret, Infinitary affiche une carte, comme « Donner la clé App Store Connect à python3 ? », avec la tâche qui l’a demandé au-dessus du titre.
+Quand un équipier veut utiliser un secret, Infinitary affiche une carte dont le titre nomme la tâche qui le demande, comme « Autoriser “Publier la version” à utiliser clé App Store Connect ? ».
 La carte indique exactement ce qui le recevrait :
 
+- **Pourquoi cette demande** : pourquoi la question vous est posée maintenant, comme la première utilisation du secret par cette tâche.
 - **Secret** : chaque secret, et le nom sous lequel le programme le reçoit.
 - **Exécute** : la commande exacte.
+- **S’exécute dans** : le conteneur ou la machine virtuelle propre à la tâche, quand ses commandes [s’y exécutent](/fr/projects/#working-copies).
+  Le programme y démarre, et le secret n’est pas protégé des autres programmes qui s’y trouvent pendant l’exécution.
 - **Raison de l’équipier** : la raison de l’équipier, dans ses propres mots.
 
 **Tout ce qui a été vérifié** liste ce qu’Infinitary a vérifié sur le programme, et ce qu’il n’a pas pu vérifier.
@@ -113,7 +116,8 @@ Choisissez ensuite :
   Ce choix n’est proposé que dans Infinitary sur l’ordinateur où vit votre second.
 - **Pas maintenant** refuse, et la prochaine exécution demande de nouveau.
 
-Une ligne au-dessus des boutons indique jusqu’où va chacun.
+Les choix qui autorisent partagent un seul bouton **Autoriser**, qui commence sur **Autoriser pour cette tâche** quand la carte le propose ; sa flèche ouvre les autres ([Choisir quelle autorisation donner](/fr/cards-and-decisions/#choose-which-yes)).
+La ligne au-dessus du bouton indique jusqu’où va celui qu’il nomme.
 
 Chaque autorisation vous demande d’abord de confirmer : sur un Mac avec Touch ID ou votre mot de passe, sous Linux avec votre mot de passe, et sous Windows avec Windows Hello ou votre mot de passe Windows.
 Là où Windows Hello est configuré, Windows vous demande votre visage, votre empreinte ou votre code PIN à la place de votre mot de passe.
@@ -153,7 +157,7 @@ La connexion garde sa propre copie : **Remplacer** la met aussi à jour là-bas,
 
 Votre second peut aussi donner un secret gardé à tout ce qui demande une clé dans Réglages, pour que vous n’ayez jamais à l’y coller :
 
-- un service de **Recherche web**, Gemini sous **Voix en direct**, un modèle de décision et les **Rapports d’utilisation**
+- un service de **Recherche web**, Gemini ou OpenAI sous **Voix en direct**, un modèle de décision et les **Rapports d’utilisation**
 - le bot Discord, votre propre client Google et votre propre application pour un serveur MCP
 - un hébergeur de code, comme GitLab, et une API personnalisée
 
@@ -274,6 +278,7 @@ Sur un ordinateur Linux avec le paquet .deb, .rpm ou Arch qui n’a pas de burea
 Sur un tel PC Windows, l’avis indique de définir un mot de passe dans Paramètres Windows, sous Comptes → Options de connexion, où vous pouvez aussi configurer Windows Hello.
 Après chaque démarrage d’Infinitary, il apparaît dès que vous cliquez sur OK dans Sécurité Windows sans saisir de mot de passe.
 **Ajouter un secret** et **Importer d’un autre outil** sont désactivés, tout comme **Approuve l’utilisation des secrets** dans Réglages → **Appareils** sur cet ordinateur, **Retirer** dans **Décisions enregistrées** et **Arrêter les approbations**.
+**Enregistrer une sauvegarde chiffrée** et **Restaurer depuis une sauvegarde** sont aussi désactivés, car tous deux ont besoin que cet ordinateur confirme que c’est vous.
 Une utilisation couverte par une décision enregistrée, ou dont tous les secrets sont sur Toujours autorisée, s’exécute toujours.
 Si un téléphone, un Mac ou un PC Windows approuve déjà l’utilisation des secrets, la section le nomme, tout comme chaque utilisation en attente : autorisez chaque utilisation depuis celui-ci, une fois ou pour sa tâche, et **Ajouter un secret** et **Importer d’un autre outil** restent activés.
 Sur un Mac ou un PC Windows configuré pour approuver, vous pouvez aussi choisir **Toujours autoriser** ou **Autoriser pendant 10 minutes** si la carte le propose, ou activer ou désactiver **Toujours autorisée** pour une clé.

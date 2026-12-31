@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "long-lists-name-three",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "A long list names three and counts the rest",
+      "body": "A task waiting on many others used to print every one in a single run of text. It now names three and how many more, and Show all opens each on its own row. The question before you drop a task, a device waiting to update, steps after a merge, removing an account and your organization's rules read the same way. The files in the Share panel and the models in a connection show their count and open to one per row.",
+      "noDocsSite": "The guide says what each of these lines and lists is for, and none of it describes how a long one reads.",
+      "picture": {
+        "dark": "long-lists-name-three-dark.webp",
+        "light": "long-lists-name-three-light.webp",
+        "alt": "A task named Open the new shop waits on SCR-2, SCR-3, SCR-12 and 32 more, with Show all under the line."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

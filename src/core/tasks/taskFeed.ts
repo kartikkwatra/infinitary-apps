@@ -3,10 +3,12 @@ import { formatNumber } from "@shared/i18n/format";
 import {
   englishOf,
   type Said,
+  type SaidPart,
   said,
   saidLine,
   saidNoted,
   saidPart,
+  saidPartSchema,
   saidSchema,
   wordSaid,
 } from "@shared/i18n/said";
@@ -92,6 +94,30 @@ function notedLine(note: Said | undefined, words: string): Said {
   return note && wordSaid(note) !== undefined
     ? saidNoted(note)
     : said("feedNoted", { text: words });
+}
+
+/**
+ * A status line no rule words, "Updated:" and then the fact its writer saved
+ * when that fact fills its blanks with words, counts and times only, so it can
+ * fill the line's own blank; otherwise the words as written.
+ */
+function updatedLine(saved: Said | undefined, words: string): Said {
+  const part = saidPartSchema.safeParse(saved);
+  return part.success && wordSaid(part.data) !== undefined
+    ? said("feedUpdated", { text: part.data })
+    : said("feedUpdated", { text: words });
+}
+
+/**
+ * Why guidance was never delivered: the reason its note's fact saved
+ * (`recordUndeliveredGuidance`), when this catalog words it, else the English
+ * saved beside it.
+ */
+function undeliveredWhy(saved: Said | undefined, why: string): string | SaidPart {
+  const fill = saved?.a?.why;
+  if (typeof fill === "string") return fill;
+  const part = saidPartSchema.safeParse(fill);
+  return part.success && wordSaid(part.data) !== undefined ? part.data : why;
 }
 
 /** The fold a timeline event's feed line belongs to, if any (`recentFeed`). */
@@ -217,7 +243,7 @@ export function taskFeedLine(record: FeedSubject, event: TaskEvent): FeedLine | 
       } else if (reason === "cancelled" && record.assignee) {
         fact = said("feedStopped");
       } else {
-        fact = said("feedUpdated", { text: event.text });
+        fact = updatedLine(savedSaid(data.said), event.text);
       }
       break;
     }
@@ -243,7 +269,8 @@ export function taskFeedLine(record: FeedSubject, event: TaskEvent): FeedLine | 
       // with the fact its writer saved beside it, if any.
       const why = text(data.why);
       if (text(data.ledger) === "verdict") fact = said("feedFirstMateSaid", { text: event.text });
-      else if (typeof data.undelivered === "number" && why) fact = said("feedUndelivered", { why });
+      else if (typeof data.undelivered === "number" && why)
+        fact = said("feedUndelivered", { why: undeliveredWhy(savedSaid(data.said), why) });
       else if (text(data.servedModel) || data.feedLine === true) {
         fact = savedSaid(data.said);
         written = fact ? undefined : event.text;

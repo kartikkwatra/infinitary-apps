@@ -74,7 +74,7 @@ export async function declareRebuild(
   if ("said" in located) return { refused: located.said };
   const { record: read, repo } = located;
   const own = read.branch;
-  const named = branchNameRefusal(branch);
+  const named = branchNameRefusal(branch, repo);
   // i18n-exempt: served to the crewmate in check_change's answer, never shown to a person
   if (named) return { refused: `Rebuild declaration refused: ${named} Nothing moved.` };
   if (branch === own) return { refused: REBUILD_WORDS.same(branch) };

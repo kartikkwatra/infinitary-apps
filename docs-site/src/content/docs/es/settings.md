@@ -185,6 +185,9 @@ Comunidad tiene cuatro pestañas y se abre en la última que usaste, hasta que c
 - **Buscar** muestra los manuales y paneles que comparte la gente.
   Se abre con los más recientes de cada tipo, y **Mostrar los…** abre la lista completa de manuales o de paneles.
   Escribe en **Buscar un manual o panel** para buscar en las dos listas, con las mejores coincidencias primero.
+  **Orden** pone primero los más recientes, los más agregados o los actualizados recientemente.
+  Cada uno dice, aquí, en su página y en **Míos**, cuántas veces se agregó, o que fueron menos de 10.
+  Cada panel aparece con una imagen suya, que Infinitary dibuja con datos inventados al compartirlo.
   Pulsa uno para abrir su página, que dice qué contiene según sus propios archivos: cuándo se usa un manual y quién lo usa, sus habilidades y todos sus archivos, o lo que un panel lee, usa y cambia.
   La página también tiene sus versiones, su licencia, su repositorio, **Denunciar** y más de la misma persona; el botón para volver o Esc te devuelve a donde estabas en la lista.
   **Agregar** abre la misma tarjeta que pedírselo a tu primer oficial, y no se agrega nada hasta que pulsas **Agregar** en ella.

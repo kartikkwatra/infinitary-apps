@@ -1,6 +1,6 @@
 import type { SecretKind } from "@shared/hiddenSecrets";
 import * as m from "@shared/i18n/messages.generated";
-import type { OnScreenKind } from "@shared/privateDetails";
+import type { OnScreenKind } from "@shared/screenPatterns";
 import { thisDesktop } from "../design/core/desktop";
 
 /** Enter as its cap reads: Return on a Mac, Enter elsewhere. */

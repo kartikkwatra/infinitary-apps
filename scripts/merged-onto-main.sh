@@ -14,7 +14,7 @@
 # does not merge onto <main> without conflicts it leaves MERGED empty and
 # prints a notice titled <label>: such a branch cannot join a batch as it is,
 # so the caller reads it alone. Any other git failure, such as an older file
-# it could not download, prints an error titled <label> and fails the step:
+# the remote does not have, prints an error titled <label> and fails the step:
 # reading the branch alone then would pass it without the comparison. Call it
 # as a plain command, never in a condition, so `set -e` still stops on a
 # failed step inside it.
@@ -34,6 +34,36 @@ git_failed() {
   return "$3"
 }
 
+# Prints the tree of <theirs> merged onto <ours>, written as objects only, and
+# answers with git merge-tree's own status.
+#
+# Two versions with several merge bases have those merged with each other
+# first, and git writes the file versions that makes to its own store. Git 2.54
+# to 2.56 may then miss them there in a clone without file contents, as the
+# branch check's is: the process lists that store once and never adds what it
+# writes, so it asks the remote for them beside the versions it does need. No
+# remote has them, so it refuses the whole download and git dies with 128. The
+# next run finds them on disk, but can die the same way one merge base later,
+# so the merge runs again for as long as a failed run left new objects behind.
+# One that left none failed for another reason, such as a file version the
+# remote really does not have, and its status stands. Git 2.98 keeps that list
+# current, so one plain merge-tree will do once every runner has it.
+merge_tree() {
+  local tree status written before
+  written=$(git count-objects)
+  while :; do
+    before=$written status=0
+    tree=$(git merge-tree --write-tree --no-messages "$1" "$2") || status=$?
+    if ((status <= 1)); then
+      echo "$tree"
+      return "$status"
+    fi
+    written=$(git count-objects)
+    [[ $written != "$before" ]] || return "$status"
+    echo "git merge-tree failed with status $status after it wrote file versions of its own; merging again now that they are on disk." >&2
+  done
+}
+
 merged_onto_main() {
   local main=$1 label=$2 base=${3:-$1} tree merged status
   MERGED=
@@ -46,7 +76,7 @@ merged_onto_main() {
   fi
   if ((status == 1)); then
     status=0
-    tree=$(git merge-tree --write-tree --no-messages "$main" "$base") || status=$?
+    tree=$(merge_tree "$main" "$base") || status=$?
     if ((status > 1)); then
       git_failed "$label" merge-tree "$status"
       return
@@ -58,7 +88,7 @@ merged_onto_main() {
     MERGED_BASE=$(merge_commit "$tree" "$main" "$base")
   fi
   status=0
-  tree=$(git merge-tree --write-tree --no-messages "$MERGED_BASE" HEAD) || status=$?
+  tree=$(merge_tree "$MERGED_BASE" HEAD) || status=$?
   if ((status > 1)); then
     git_failed "$label" merge-tree "$status"
     return

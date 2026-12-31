@@ -24,6 +24,7 @@ export type Desktop = Omit<DesktopConventions, "windowControls"> & {
   inBrowser: boolean;
   mac: boolean;
   windows: boolean;
+  linux: boolean;
   /** Whether this computer may run its home's work: a phone never does. */
   runsWork: boolean;
   /** A Mac's macOS major version (26 for macOS 26.1); null on another desktop or with no mark. */
@@ -38,6 +39,7 @@ export function thisDesktop(): Desktop {
   return {
     mac,
     windows: platform === "win32",
+    linux: platform === "linux",
     runsWork: systemRunsWork(platformProfile(platform).system ?? undefined),
     macVersion: mac ? majorVersion(root?.getAttribute(MAC_VERSION_ATTRIBUTE) ?? undefined) : null,
     ...desktopConventions(platform),

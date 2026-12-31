@@ -13,7 +13,9 @@ import {
 import { httpSecretBroker } from "@core/secrets/httpBroker";
 import { ProtectedSecrets } from "@core/secrets/protected";
 import { SecretsSettings } from "@core/secrets/settings";
-import type { Card } from "@shared/cards";
+import { allowButtonWords, allowMenu } from "@shared/allowMenu";
+import type { Card, CardAction } from "@shared/cards";
+import { wordSaid } from "@shared/i18n/said";
 import {
   type SecretBringAnswer,
   type SecretBringInput,
@@ -346,7 +348,12 @@ describe("a Mac that approves Secrets uses for another computer", () => {
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
     ]);
-    expect(useShown.body).toContain(SECRET_MAC_WORDS.saveOnHome("MacBook Pro"));
+    // The menu keeps each wider yes in its place, dim (INF-18859), so no line repeats it.
+    const menu = allowMenu(useShown.actions as CardAction[]);
+    expect(menu?.without.map(({ why }) => wordSaid(why))).toContain(
+      "Only MacBook Pro can give this yes",
+    );
+    expect(useShown.body).not.toContain(SECRET_MAC_WORDS.saveOnHome("MacBook Pro"));
     expect(useShown.body).not.toContain(SECRET_MAC_WORDS.notSetUp("MacBook Pro"));
     const homeConfirms = w.homeConfirms();
     const allow = w.pass(SECRETS_WORDS.once);
@@ -584,11 +591,17 @@ describe("a Mac that approves Secrets uses for another computer", () => {
     const card = w.cards.at(-1);
     const [shown] = mac.shown([card]) as [Raised];
     expect(shown.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.task,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
-      SECRETS_WORDS.task,
     ]);
-    expect(shown.body).toContain(SECRET_MAC_WORDS.saveOnHomeTask("MacBook Pro"));
+    // The menu keeps Always in its place, dim, naming the computer that can give it (INF-18859), so no line repeats it.
+    const menu = allowMenu(shown.actions as CardAction[]);
+    expect(menu && allowButtonWords(menu.drawn)).toBe("Allow for this task");
+    expect(menu?.without.map(({ kind, why }) => [kind, wordSaid(why)])).toEqual([
+      ["always", "Only MacBook Pro can give this yes"],
+    ]);
+    expect(shown.body).not.toContain(SECRET_MAC_WORDS.saveOnHomeTask("MacBook Pro"));
     const always = w.pass(SECRETS_WORDS.always, card);
     expect(await mac.act(always.card, always.action)).toEqual({
       reason: "older",
@@ -664,7 +677,9 @@ describe("a Mac that approves Secrets uses for another computer", () => {
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
     ]);
-    expect(shown.body).toContain(SECRET_MAC_WORDS.saveOnHome("MacBook Pro"));
+    const menu = allowMenu(shown.actions as CardAction[]);
+    expect(menu && allowButtonWords(menu.drawn)).toBe("Allow only this time");
+    expect(menu?.without.map(({ kind }) => kind)).toEqual(["task", "always"]);
     const allow = w.pass(SECRETS_WORDS.task, card);
     expect(await mac.act(allow.card, allow.action)).toEqual({
       reason: "older",
@@ -1035,7 +1050,12 @@ describe("a Windows PC that approves Secrets uses for another computer", () => {
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
     ]);
-    expect(useShown.body).toContain(SECRET_PC_WORDS.saveOnHome("MacBook Pro"));
+    // The menu keeps each wider yes in its place, dim (INF-18859), so no line repeats it.
+    const menu = allowMenu(useShown.actions as CardAction[]);
+    expect(menu?.without.map(({ why }) => wordSaid(why))).toContain(
+      "Only MacBook Pro can give this yes",
+    );
+    expect(useShown.body).not.toContain(SECRET_PC_WORDS.saveOnHome("MacBook Pro"));
     const homeConfirms = w.homeConfirms();
     const allow = w.pass(SECRETS_WORDS.once);
     expect(await pc.act(allow.card, allow.action)).toEqual({});
@@ -1114,11 +1134,15 @@ describe("a Windows PC that approves Secrets uses for another computer", () => {
     const card = w.cards.at(-1);
     const [shown] = pc.shown([card]) as [Raised];
     expect(shown.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.task,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
-      SECRETS_WORDS.task,
     ]);
-    expect(shown.body).toContain(SECRET_PC_WORDS.saveOnHomeTask("MacBook Pro"));
+    const menu = allowMenu(shown.actions as CardAction[]);
+    expect(menu?.without.map(({ kind, why }) => [kind, wordSaid(why)])).toEqual([
+      ["always", "Only MacBook Pro can give this yes"],
+    ]);
+    expect(shown.body).not.toContain(SECRET_PC_WORDS.saveOnHomeTask("MacBook Pro"));
     const always = w.pass(SECRETS_WORDS.always, card);
     expect(await pc.act(always.card, always.action)).toEqual({
       reason: "older",

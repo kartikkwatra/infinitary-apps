@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "resumed-task-second-prompt",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Tasks no longer close as failed after a restart when two messages arrive at once",
+      "body": "When Infinitary restarted while a task was waiting, two messages could reach its reopened conversation together. The second was refused, which closed the task as failed. The task now stays open and its crewmate reads both. A Claude crewmate whose task closes while its client is starting no longer leaves that client running.",
+      "noPicture": "The fix keeps a task open and stops a leftover process; no screen changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

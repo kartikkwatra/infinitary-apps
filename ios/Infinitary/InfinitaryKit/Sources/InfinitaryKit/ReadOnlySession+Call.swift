@@ -3,6 +3,8 @@ import Foundation
 /// The phone's call over the paired connection. A start, a card and an end are changes; speech is too, but one piece
 /// the home is slow to answer, or a voice slow to open, is never a home that stopped answering.
 extension ReadOnlySession: PhoneCallLink {
+    /// Whether the message box offers a call now.
+    public var offersCall: Bool { homeOffersCalls && canChange && !isSample }
     public func liveVoiceState() async throws -> String { try await request(.liveVoice, as: PhoneLiveVoice.self).state }
     public func startCall(card: String?) async throws -> PhoneCallStarted {
         try await request(.callStart, args: [card.map { ["cardId": $0] } ?? [:]], as: PhoneCallStarted.self, waits: false)

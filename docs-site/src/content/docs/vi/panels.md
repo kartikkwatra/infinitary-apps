@@ -116,6 +116,19 @@ Trong ô một dòng, hãy nhấn Enter.
 Trong ô nhiều dòng, Enter thêm một dòng, còn ⌘Enter (Ctrl+Enter trên Linux và Windows) sẽ gửi.
 Nếu một bảng làm từ trước chưa gửi được theo cách này, hãy nhờ thuyền phó cập nhật nó.
 
+## Cho thủy thủ đoàn dùng một bảng {#let-your-crew-use-a-panel}
+
+Một bảng bạn đã yêu cầu có thể cung cấp một số thao tác của nó cho thuyền phó, thủy thủ đoàn và các tự động hóa của bạn, chẳng hạn thêm một món vào thực đơn trong tuần.
+Hãy yêu cầu bằng lời của bạn, chẳng hạn “Hãy cho thủy thủ đoàn thêm món vào bảng Thực đơn của tôi”.
+Họ chỉ dùng được những thao tác mà bảng cung cấp.
+Bảng tự thực hiện từng thay đổi, nên nó hiển thị trạng thái mới ngay.
+
+Mỗi thao tác hỏi bạn trên một thẻ trước khi chạy, cho đến khi bạn chọn **Luôn cho phép** cho thao tác đó.
+Để xem hoặc thay đổi những gì mỗi thao tác được làm, hãy mở **Cài đặt**, rồi **Tích hợp**, và mở hàng của bảng.
+
+Khi bảng đang tắt, tạm dừng, đã dừng hoặc đang được thay đổi, không có gì chạy, và thuyền phó được cho biết lý do.
+Một bảng bạn thêm từ nơi khác không thể cung cấp thao tác.
+
 ## Thêm một bảng từ thư mục của chính bạn {#add-a-panel-from-your-own-folder}
 
 Bạn có thể thêm một bảng có tệp nằm trong một thư mục trên máy tính nơi thuyền phó làm việc, chẳng hạn một bảng do chính bạn viết.

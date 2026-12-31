@@ -11,7 +11,7 @@ It never takes the pointer.
   They count as the pill counts, each task once by its own state (`projectSummaryOf`).
   With none of the three, one line says `Nothing waiting on you or working`.
 - **Repositories.**
-  Only for a project of more than one repository: the micro label `REPOSITORIES` beside the names, one per line, in mono `--fg-2`, first first.
+  Only for a project of more than one repository: the micro label `Repositories` beside the names, one per line, in mono `--fg-2`, first first.
   A project of one repository names none: the project is that repository.
 - **Lighting.**
   While the project part is rested on, the stage lights that project's crew as a project pill's rest does, and every key's project part of that project takes its rest look; both clear the instant the rest ends.

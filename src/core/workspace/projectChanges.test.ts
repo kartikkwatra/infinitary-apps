@@ -2,7 +2,7 @@ import type { Card } from "@shared/cards";
 import type { DeviceView } from "@shared/devices";
 import { said, saidMark } from "@shared/i18n/said";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
-import type { RepoView } from "@shared/repos";
+import type { RepoPolicyPatch, RepoView } from "@shared/repos";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { CoreDispatch } from "../dispatcher";
@@ -23,6 +23,30 @@ const WEBSITE: RepoView = {
   rigor: null,
   runsOn: null,
 };
+
+/** What the card for one setting's change shows under `title`: the project's record, then the change. */
+async function changeRow(project: RepoView, changed: RepoPolicyPatch, title: string) {
+  const raised: Omit<Card, "author" | "priority" | "status" | "createdAt">[] = [];
+  const changes = new ProjectChanges({
+    repos: { get: () => project, checkDetails: async () => {} } as unknown as RepoRegistry,
+    devices: () => [],
+    raiseCard: (card) => raised.push(card),
+    tell: () => {},
+  });
+  changes.bindDispatch((async (channel: string) => {
+    if (channel === "inf:repos:list") return [project];
+    throw new Error(`No ${channel} here.`);
+  }) as CoreDispatch);
+  await changes.request(
+    "project-settings",
+    { repoId: project.id, changes: changed },
+    { kind: "firstmate", wake: "other" },
+  );
+  const cells = raised[0]?.body.match(
+    new RegExp(`<tr><th>${title}</th><td[^>]*>([^<]*)</td><td[^>]*>([^<]*)</td></tr>`),
+  );
+  return cells?.slice(1);
+}
 
 // The design skill's ChangeCard: "The primary Apply change and ghost Not now
 // are the only buttons" (INF-407).
@@ -75,28 +99,8 @@ describe("the app's exact-change card", () => {
   // pull request checks through this card wherever the captain's exact words
   // do not apply, and the project keeps the setting as its no-checks record.
   it("words Require pull request checks from the project's record and the change", async () => {
-    const row = async (project: RepoView, requireChecks: boolean) => {
-      const raised: Omit<Card, "author" | "priority" | "status" | "createdAt">[] = [];
-      const changes = new ProjectChanges({
-        repos: { get: () => project, checkDetails: async () => {} } as unknown as RepoRegistry,
-        devices: () => [],
-        raiseCard: (card) => raised.push(card),
-        tell: () => {},
-      });
-      changes.bindDispatch((async (channel: string) => {
-        if (channel === "inf:repos:list") return [project];
-        throw new Error(`No ${channel} here.`);
-      }) as CoreDispatch);
-      await changes.request(
-        "project-settings",
-        { repoId: project.id, changes: { requireChecks } },
-        { kind: "firstmate", wake: "other" },
-      );
-      const cells = raised[0]?.body.match(
-        /<tr><th>Require pull request checks<\/th><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/,
-      );
-      return cells?.slice(1);
-    };
+    const row = (project: RepoView, requireChecks: boolean) =>
+      changeRow(project, { requireChecks }, "Require pull request checks");
     expect(await row(WEBSITE, false)).toEqual(["On", "Off"]);
     expect(await row({ ...WEBSITE, noChecks: { at: 1, task: "INF-7" } }, true)).toEqual([
       "Off",
@@ -104,35 +108,90 @@ describe("the app's exact-change card", () => {
     ]);
   });
 
+  // INF-23273, "that branch name should be customizable": the first mate's change reaches the
+  // person as this card, which names the app's own name where the project has none.
+  it("words Batch branch name from the project's record and the change", async () => {
+    const row = (project: RepoView, batchBranch: string | null) =>
+      changeRow(project, { batchBranch }, "Batch branch name");
+    expect(await row(WEBSITE, "acme/batch-")).toEqual(["infinitary-batch/", "acme/batch-"]);
+    expect(await row({ ...WEBSITE, batchBranch: "acme/batch-" }, null)).toEqual([
+      "acme/batch-",
+      "infinitary-batch/",
+    ]);
+  });
+
   // INF-8759 piece 2: the first mate can turn a project's "merges need a
   // review" fact on or off, and its card words it from the project's record.
   it("words Merges need a review from the project's record and the change", async () => {
-    const row = async (project: RepoView, reviewGate: boolean) => {
-      const raised: Omit<Card, "author" | "priority" | "status" | "createdAt">[] = [];
-      const changes = new ProjectChanges({
-        repos: { get: () => project, checkDetails: async () => {} } as unknown as RepoRegistry,
-        devices: () => [],
-        raiseCard: (card) => raised.push(card),
-        tell: () => {},
-      });
-      changes.bindDispatch((async (channel: string) => {
-        if (channel === "inf:repos:list") return [project];
-        throw new Error(`No ${channel} here.`);
-      }) as CoreDispatch);
-      await changes.request(
-        "project-settings",
-        { repoId: project.id, changes: { reviewGate } },
-        { kind: "firstmate", wake: "other" },
-      );
-      const cells = raised[0]?.body.match(
-        /<tr><th>Merges need a review<\/th><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/,
-      );
-      return cells?.slice(1);
-    };
+    const row = (project: RepoView, reviewGate: boolean) =>
+      changeRow(project, { reviewGate }, "Merges need a review");
     expect(await row(WEBSITE, true)).toEqual(["Off", "On"]);
     expect(
       await row({ ...WEBSITE, reviewGate: { state: "on", at: 1, from: "rules" } }, false),
     ).toEqual(["On", "Off"]);
+  });
+
+  // INF-5349: the captain chose "Always show the card: you see both
+  // targets, one more click" for a switch between the original project and
+  // the fork, even on exact words.
+  it("asks a switch between the original project and the fork on the card, naming both targets", async () => {
+    const upstream = {
+      id: 1,
+      fullName: "maker/website",
+      origin: "https://github.com/maker/website.git",
+    };
+    const fork = {
+      id: 2,
+      fullName: "someone/website",
+      origin: "https://github.com/someone/website.git",
+    };
+    let current: RepoView = {
+      ...WEBSITE,
+      contribution: { upstream, fork, destination: "upstream" },
+    };
+    const raised: Omit<Card, "author" | "priority" | "status" | "createdAt">[] = [];
+    const configured: unknown[] = [];
+    const changes = new ProjectChanges({
+      repos: { get: () => current, checkDetails: async () => {} } as unknown as RepoRegistry,
+      devices: () => [],
+      raiseCard: (card) => raised.push(card),
+      tell: () => {},
+    });
+    changes.bindDispatch((async (channel: string, args: unknown[]) => {
+      if (channel === "inf:repos:list") return [current];
+      if (channel === "inf:repos:configure") {
+        configured.push(args[1]);
+        const destination = (args[1] as { contributionDestination: "fork" })
+          .contributionDestination;
+        current = { ...current, contribution: { upstream, fork, destination } };
+        return current;
+      }
+      throw new Error(`No ${channel} here.`);
+    }) as CoreDispatch);
+    const answer = await changes.request(
+      "project-settings",
+      { repoId: WEBSITE.id, changes: { contributionDestination: "fork" } },
+      {
+        kind: "firstmate",
+        wake: "captain",
+        projectWords: true,
+        evidence: "Switch website to my fork",
+      },
+    );
+    expect(configured).toEqual([]);
+    expect(answer.cardId).toBe(raised[0]?.id);
+    const cells = raised[0]?.body.match(
+      /<tr><th>Target project<\/th><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/,
+    );
+    expect(cells?.slice(1)).toEqual([
+      "Original project (maker/website)",
+      "My fork (someone/website)",
+    ]);
+    await changes.apply(
+      raised[0]?.actions[0]?.effect?.kind === "host" ? raised[0].actions[0].effect.arg : undefined,
+    );
+    expect(configured).toEqual([{ contributionDestination: "fork" }]);
+    expect(current.contribution?.destination).toBe("fork");
   });
 
   it("offers a primary Apply change as the default and a ghost Not now", async () => {

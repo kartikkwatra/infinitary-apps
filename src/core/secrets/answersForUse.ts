@@ -11,6 +11,7 @@ import {
   offersLasting,
   type SecretAsk,
   secretStillWaiting,
+  secretStoreClosed,
 } from "./approvalCard";
 import type { Authority } from "./authority";
 import { allowingKeys } from "./keptDecisions";
@@ -38,6 +39,8 @@ export function answersForUse(context: {
   request: string;
   pending: { digest: string; expires: number };
   refs: readonly string[];
+  /** The computer whose store keeps the secrets. */
+  home: string;
   ask: SecretAsk & { operation: string; operations?: readonly string[] };
   now: () => number;
   /** Says a line in the status line; null clears it. */
@@ -87,7 +90,7 @@ export function answersForUse(context: {
       return false;
     }
     if ((await owner.protected.status()) !== "available") {
-      const message = words.locked;
+      const message = secretStoreClosed(owner.protected, context.home);
       say(message);
       await reoffer(message);
       return false;

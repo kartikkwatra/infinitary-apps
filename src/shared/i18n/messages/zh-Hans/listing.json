@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "会随之公开的与你有关的词语",
   "listingStripNote": "点击之前不会发送任何内容。",
   "listingStripNumber": "GitHub 会在创建仓库时为它编号，条目随后也会写上这个编号。",
+  "listingStripPictures": "它在社区中的图片，用虚构数据绘制",
   "listingStripPull": "{project}，通过拉取请求",
   "listingStripRemoved": "此版本去掉的文件",
   "listingStripRepository": "仓库",

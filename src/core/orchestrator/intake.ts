@@ -14,17 +14,18 @@ import {
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { shortTaskTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
-import { keepAppToolMentions, seatTool, seatWords } from "../axi/appToolWords";
+import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import type { MessageFile } from "../overflow";
 import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
 import { START_DIRECTION_UNSET } from "../prompts/startDirection";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskGate, TaskRecord, TaskStartPolicy } from "../storage/taskRecords";
-import { eventStartWait } from "../tasks/queueWait";
+import { eventStartWait, startTimeOf } from "../tasks/queueWait";
 import {
   addedWaitRefusal,
   isSideEffectWait,
@@ -124,6 +125,7 @@ export type TaskIntakeHost = {
     options: {
       requested: { by: "firstmate"; spawned: true };
       message: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
+      after?: Promise<unknown>;
     },
   ): Promise<void>;
   /**
@@ -304,6 +306,8 @@ export class TaskIntake {
      * or critique is filed apart and never calls it.
      */
     alongside?: (taskId: string) => void;
+    /** The change whose story left open what this work is filed for, as `plan`'s. */
+    foundOn?: string;
   }): Promise<{
     taskId: string;
     /** `starting` for a start behind the answer (INF-3060), or `queued` for a wait. */
@@ -318,6 +322,8 @@ export class TaskIntake {
     // the host briefs it from the record and holds nothing on the builder
     // (INF-1876).
     if (input.shape?.review_of?.trim()) {
+      if (input.foundOn)
+        throw new Error(`${NOTHING_SPAWNED} A review is filed for no finding; omit found_on.`);
       if (input.shape.in_folder)
         throw new Error(`${NOTHING_SPAWNED} A review reads its builder's branch; omit in_folder.`);
       // Review placement belongs to the builder, never a second choice.
@@ -439,17 +445,13 @@ export class TaskIntake {
         placement.personal || folder || shaped.deliverable !== "change"
           ? undefined
           : placement.delivery;
-      // An escalation's brief is kept whole for its reader, whose words are
-      // known only once its conversation opens.
       return escalation
-        ? keepAppToolMentions(() =>
-            renderEscalationBrief(
-              intent,
-              delivery,
-              escalation.facts,
-              personal ? { ...personal, ongoing: shaped.ongoing } : undefined,
-              folder,
-            ),
+        ? renderEscalationBrief(
+            intent,
+            delivery,
+            escalation.facts,
+            personal ? { ...personal, ongoing: shaped.ongoing } : undefined,
+            folder,
           )
         : renderIntentBrief(
             intent,
@@ -504,6 +506,7 @@ export class TaskIntake {
       ...(input.shortTitle ? { shortTitle: input.shortTitle } : {}),
     };
 
+    const alongside = this.withFound(input.foundOn, input.alongside);
     if (input.startAfter || placement.blockedBy.length > 0) {
       const wait = this.waitFromStartAfter(input.startAfter ?? {}, placement.blockedBy);
       // The kind is established at gate-open, so this row's deliverable is
@@ -518,7 +521,7 @@ export class TaskIntake {
         boundRepoId,
         shape,
         { ...wait, ...graph },
-        input.alongside,
+        alongside,
       );
       if (input.origin)
         this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
@@ -566,16 +569,23 @@ export class TaskIntake {
       boundRepoId,
       shape,
       graph,
-      input.alongside,
+      alongside,
     );
     if (input.origin)
       this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
-    if (escalation) await this.applyEscalation(escalation, taskId);
     this.announcePlanSkip(shape);
+    // The spawn is the row's go (docs/task-graph.md, "A queued task's go"),
+    // so its start is claimed before the attempt an escalation replaces first
+    // waits while it closes: the ready sweep that close runs passes over
+    // the claimed row instead of asking the first mate for the go again, and
+    // the start reads the record once the attempt is closed.
+    const superseded = escalation ? this.applyEscalation(escalation, taskId) : undefined;
     const started = this.host.startBehind(taskId, {
       requested: { by: "firstmate", spawned: true },
       message: { attachments: input.attachments ?? [], files: input.messageFiles ?? [] },
+      ...(superseded ? { after: superseded } : {}),
     });
+    if (superseded) await superseded;
     this.host.broadcastCrewCounts();
     return { taskId, crewmate: "starting", started };
   }
@@ -637,11 +647,15 @@ export class TaskIntake {
       blockedBy?: string[];
       /** A start wait of its own, as start_plan files a part that waits for an outside event. */
       gate?: TaskGate;
+      /** The start time of a part whose gate holds its outside event (`WorkShape.start_after`). */
+      startAfter?: number;
       startPolicy?: TaskStartPolicy;
       priority?: number;
       shape?: WorkShapeAsk;
       /** The automation run or report the first mate files this answering, as `commission`'s. */
       origin?: SavedOrigin;
+      /** The change whose story left open what this is filed for; its card lists it (`TaskGraph.linkFound`). */
+      foundOn?: string;
     },
     alongside?: (record: TaskRecord) => void,
     /**
@@ -728,6 +742,7 @@ export class TaskIntake {
       ...(moment ? { side_effect_moment: moment } : {}),
       ...(momentTag ? { side_effect_tag: momentTag } : {}),
       ...(program ? { program } : {}),
+      ...(input.startAfter === undefined ? {} : { start_after: input.startAfter }),
     };
     let shape: WorkShape;
     try {
@@ -738,6 +753,7 @@ export class TaskIntake {
         throw new TaskGraphRefusal(`Nothing was filed. ${UNSAFE_DATA_READER_ANSWERS_RULE}`);
       throw caught;
     }
+    const found = this.withFound(input.foundOn, undefined);
     const file = (): TaskRecord => {
       const filed = this.options.tasks.create({
         id: taskId,
@@ -762,10 +778,11 @@ export class TaskIntake {
       if (input.origin && crewStarted.internal_step)
         this.options.tasks.capture.saveOrigin(taskId, input.origin, true);
       alongside?.(filed);
+      found?.(filed.id);
       return filed;
     };
     // The feed line and the sweep below follow the one commit.
-    const filed = alongside ? this.options.tasks.atomic(file, () => {}) : file();
+    const filed = alongside || found ? this.options.tasks.atomic(file, () => {}) : file();
     if (quiet) return filed;
     // A task assigned to the first mate, filed by it to start with nothing in
     // its way, is its own at once: the ready sweep's hand-off wake would only
@@ -798,7 +815,8 @@ export class TaskIntake {
 
   /**
    * How a row plan() filed waits, phrased for the feed and the first mate's
-   * reply: it carries no gate, only its blockers. Work on request waits in
+   * reply: its blockers, its outside event and its start time, whichever it
+   * has, since it starts at the last of them. Work on request waits in
    * the backlog for a Start whatever it is blocked by, and only queued work
    * starts with its moment (INF-2715: file means the backlog).
    */
@@ -809,9 +827,14 @@ export class TaskIntake {
     if (record.startPolicy === "on-request") return "waits in the backlog";
     const waiting = this.options.tasks.graph.waitingOn(record.id);
     const event = eventStartWait(record);
+    const time = startTimeOf(record);
+    const held = [
+      ...(event ? [event] : []),
+      ...(time === undefined ? [] : [formatServedLocalTime(time)]),
+    ];
     // i18n-exempt: a tool answer served to the first mate, as the other waiting words are
-    if (event)
-      return `${waiting.length > 0 ? `${blockedText(waiting)} and ` : ""}waits for ${event}`;
+    if (held.length > 0)
+      return `${waiting.length > 0 ? `${blockedText(waiting)} and ` : ""}waits for ${held.join(" and ")}`;
     return waiting.length > 0 ? blockedText(waiting) : "starts now";
   }
 
@@ -981,8 +1004,8 @@ export class TaskIntake {
     const fresh = this.options.tasks.get(freshId);
     if (!fresh) return;
     // The captain's chosen link: provenance only. A discovered-from edge
-    // gates no readiness and holds no close, so the fresh attempt starts
-    // although its origin is still being closed below.
+    // gates no readiness and holds no close; the fresh attempt's start waits
+    // for the close below through the spawn's `after` instead.
     this.options.tasks.graph.link(fresh.id, plan.previous.id, "discovered-from", "captain");
     this.options.tasks.turns.recordEscalation({
       from: { id: plan.previous.id, key: plan.previous.key || plan.previous.id },
@@ -999,7 +1022,8 @@ export class TaskIntake {
    * interrupts one; the record closes dropped with `escalated_to`, its
    * lane and cards go with it; and the worktree retires like every closed
    * task's (2026-09-22), its work always saved on the kept ref the fresh
-   * attempt's brief names.
+   * attempt's brief names. Nothing here waits for that: the fresh attempt's
+   * start does (`sourcesPutAway`).
    *
    * The close's own feed line is suppressed: the `escalated` line already
    * says this row was replaced and names its successor.
@@ -1033,15 +1057,16 @@ export class TaskIntake {
           data: { escalated_to: continuesAs },
         }),
       );
+      void this.host.settling.closing.retireWorkspace(taskId, { keepAlways: true });
       await this.host.settling.closing.closeOpenPullRequest(taskId);
     } else {
+      void this.host.settling.closing.retireWorkspace(taskId, { keepAlways: true });
       this.options.inbox.purgeTask(taskId);
     }
     this.host.cards.retireTaskCards(taskId, "superseded");
     this.host.cards.scheduleBroadcast();
     this.host.broadcastCrewCounts();
     await this.host.settling.closing.retireDeliveryChildren(taskId, record.title);
-    await this.host.settling.closing.retireWorkspace(taskId, { keepAlways: true });
     void this.host.sweepGates(this.host.now());
   }
 
@@ -1050,7 +1075,7 @@ export class TaskIntake {
     if (!record) {
       throw new Error(
         // i18n-exempt: served to the first mate in English
-        `Unknown task "${ref}" in ${param}. Use a task id or key from the context's crew, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`,
+        `Unknown task "${ref}" in ${param}. Use a task id or key from the context's crew, ${seatTool("crew_status")}, or ${inSeatCommands("the tasks tool")}.`,
       );
     }
     return record;
@@ -1104,6 +1129,23 @@ export class TaskIntake {
     }
     if (blockers.length > 0) return { blockedBy: blockers };
     throw new Error("start_after needs after_task, when_quota_resets, or at_time.");
+  }
+
+  /**
+   * A new task's own writes with its link to the change it was found on, so
+   * the task and its place on that change's card commit together. The change
+   * is resolved now: an unknown one refuses before anything is filed.
+   */
+  private withFound(
+    foundOn: string | undefined,
+    alongside: ((taskId: string) => void) | undefined,
+  ): ((taskId: string) => void) | undefined {
+    if (!foundOn) return alongside;
+    const change = this.resolveTaskRef(foundOn, "found_on");
+    return (taskId) => {
+      alongside?.(taskId);
+      this.options.tasks.graph.linkFound(taskId, change.id, true);
+    };
   }
 
   private insertQueuedWork(

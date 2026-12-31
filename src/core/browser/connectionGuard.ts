@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { lookup as dnsLookup } from "node:dns/promises";
 import {
   createServer,
@@ -9,9 +9,11 @@ import {
 import { type AddressInfo, isIP, connect as netConnect, type Socket } from "node:net";
 import { type Duplex, pipeline } from "node:stream";
 import { settingFrom } from "@shared/envSettings";
-import type { HostChildSpawner } from "../host";
+import type { HostChildSpawner, HostSignInCheck } from "../host";
 import { type AddressKind, addressKind, neverReachable } from "./addresses";
+import { type CertificateAsker, CertificateAsks, HelloWatch } from "./certificateAsk";
 import { isLoopbackHost } from "./destinations";
+import { GuardSignIn, type SignInAnswer } from "./guardSignIn";
 import { LocalDials } from "./localDials";
 
 /**
@@ -26,7 +28,8 @@ import { LocalDials } from "./localDials";
  * among them, and refusing a name with none - and never resolves it again,
  * so a public name that leads to a private address, or changes to one
  * between a check and a connection, never reaches this Mac's network. A tunnel then carries the
- * page's own TLS, end to end, which the guard neither reads nor ends.
+ * page's own TLS, end to end, which the guard never ends and of which it
+ * reads only the record headers (`certificateAsk.ts`).
  *
  * A name on the captain's private sites list (`listed`, docs/task-browser.md,
  * "Private sites") may also reach its answers on a private network, never
@@ -54,7 +57,9 @@ import { LocalDials } from "./localDials";
  * allowed one. The session signs in once before its page
  * loads, by asking for `GUARD_SIGN_IN_HOST`, because a browser never
  * answers a sign-in challenge for a page's cross-origin picture, which may
- * be its first connection off this Mac.
+ * be its first connection off this Mac. An installed browser asks for a
+ * name of its own under it (`checkSignIn`), so the guard's word says whether
+ * that one browser can sign in at all.
  */
 
 /** Why the guard did not carry a connection, as the crewmate is told. */
@@ -86,6 +91,11 @@ export type GuardLookup = (host: string) => Promise<string[]>;
 
 export type ConnectionGuardOptions = {
   onRefused: (refusal: GuardRefusal) => void;
+  /**
+   * Its browser waits for someone to choose a client certificate for a site,
+   * as Google Chrome and Microsoft Edge do (`certificateAsk.ts`).
+   */
+  onCertificateAsked?: (asker: CertificateAsker) => void;
   /** The system's resolver when absent. */
   lookup?: GuardLookup;
   /** Whether a name is on the captain's private sites list, read at each connection; none is when absent. */
@@ -145,6 +155,12 @@ export type ConnectionGuardHandle = GuardEndpoint & {
    * may omit it.
    */
   admitUnsigned?: (ms: number) => () => void;
+  /**
+   * Watch for one browser's sign-in, so a browser whose policy lets it answer
+   * nothing the guard offers is found as it opens (docs/task-browser.md,
+   * "Installed browser engines"). A stand-in may omit it.
+   */
+  checkSignIn?: () => HostSignInCheck;
 };
 
 /**
@@ -153,6 +169,10 @@ export type ConnectionGuardHandle = GuardEndpoint & {
  * reserved name, so no site can have it.
  */
 export const GUARD_SIGN_IN_HOST = "sign-in.task-browser.invalid";
+
+/** The sign-in host, or a sign-in check's own name under it. */
+const asksSignIn = (host: string | undefined): boolean =>
+  host === GUARD_SIGN_IN_HOST || host?.endsWith(`.${GUARD_SIGN_IN_HOST}`) === true;
 
 const CONNECT_MS = 10_000;
 /**
@@ -173,7 +193,6 @@ const HOP_HEADERS = new Set([
   "transfer-encoding",
   "upgrade",
 ]);
-const REALM = "task browser";
 
 const systemLookup: GuardLookup = async (host) =>
   (await dnsLookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
@@ -237,9 +256,9 @@ export async function startConnectionGuard(
   const connectMs = options.connectMs ?? CONNECT_MS;
   const username = "task";
   const password = randomBytes(32).toString("base64url");
-  const expected = Buffer.from(
-    `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`,
-  );
+  const signIn = new GuardSignIn(username, password);
+  /** Whether each sign-in check still open was asked for its name, by that name. */
+  const checks = new Map<string, ReturnType<HostSignInCheck["answer"]>>();
   const localDials =
     options.localDialProcess && new LocalDials(options.localDialProcess, connectMs);
   const sockets = new Set<Duplex>();
@@ -247,6 +266,7 @@ export async function startConnectionGuard(
   const byListing = new Map<Duplex, string>();
   /** Each plain http connection only an Open over http allowance let through, so its end ends it. */
   const byAllowance = new Map<Duplex, { host: string; port: number }>();
+  const asks = new CertificateAsks((asker) => options.onCertificateAsked?.(asker));
   let closed = false;
   const track = (socket: Duplex): void => {
     sockets.add(socket);
@@ -254,17 +274,25 @@ export async function startConnectionGuard(
   };
   /** Each open `admitUnsigned` window, by the time it ends on its own. */
   const unsigned = new Set<{ until: number }>();
-  const signedIn = (request: IncomingMessage): boolean => {
-    const given = Buffer.from(request.headers["proxy-authorization"] ?? "");
-    return given.length === expected.length && timingSafeEqual(given, expected);
-  };
   /**
-   * Signed in, or inside the unsigned window. The sign-in host always asks
+   * Nothing for a request the guard carries, signed in or inside the unsigned
+   * window; else what it asks the caller for. The sign-in host always asks
    * for the sign-in, so a browser that signs in once still gets it.
    */
-  const admitted = (request: IncomingMessage, host?: string): boolean =>
-    signedIn(request) ||
-    (host !== GUARD_SIGN_IN_HOST && [...unsigned].some(({ until }) => Date.now() < until));
+  const challenged = (request: IncomingMessage, host?: string): string[] | undefined => {
+    const said: SignInAnswer = signIn.judge({
+      method: request.method,
+      target: request.url,
+      header: request.headers["proxy-authorization"],
+    });
+    if (host !== undefined && checks.has(host) && checks.get(host) !== "signed-in") {
+      checks.set(host, said === "signed-in" ? "signed-in" : "unanswered");
+    }
+    if (said === "signed-in") return undefined;
+    if (!asksSignIn(host) && [...unsigned].some(({ until }) => Date.now() < until))
+      return undefined;
+    return signIn.challenges(said === "stale");
+  };
 
   /** Whether nobody waits for a connection any more: its browser let go of it (`gone`), or the guard closed. */
   const unwanted = (gone: AbortSignal): boolean => closed || gone.aborted;
@@ -459,9 +487,10 @@ export async function startConnectionGuard(
    * https alone.
    */
   const forward = (request: IncomingMessage, response: ServerResponse): void => {
-    if (!admitted(request)) {
+    const challenges = challenged(request);
+    if (challenges) {
       response.writeHead(407, {
-        "proxy-authenticate": `Basic realm="${REALM}"`,
+        "proxy-authenticate": challenges,
         connection: "close",
       });
       response.end();
@@ -564,10 +593,13 @@ export async function startConnectionGuard(
     socket.once("end", () => left.abort());
     socket.once("close", () => left.abort());
     void (async () => {
-      if (!admitted(request, targetOf(request)?.host)) {
-        answer(socket, "407 Proxy Authentication Required", [
-          `Proxy-Authenticate: Basic realm="${REALM}"`,
-        ]);
+      const challenges = challenged(request, targetOf(request)?.host);
+      if (challenges) {
+        answer(
+          socket,
+          "407 Proxy Authentication Required",
+          challenges.map((challenge) => `Proxy-Authenticate: ${challenge}`),
+        );
         return;
       }
       const target = targetOf(request);
@@ -575,10 +607,11 @@ export async function startConnectionGuard(
         answer(socket, "400 Bad Request");
         return;
       }
-      if (target.host === GUARD_SIGN_IN_HOST) {
+      if (asksSignIn(target.host)) {
         answer(socket, "204 No Content");
         return;
       }
+      asks.connecting(target);
       const reached = await admit(target.host, target.port, left.signal);
       if (!reached.ok) {
         if (reached.refusal) {
@@ -588,11 +621,37 @@ export async function startConnectionGuard(
         return;
       }
       const upstream = reached.upstream;
-      upstream.on("error", () => socket.destroy());
-      upstream.on("close", () => socket.destroy());
-      socket.on("close", () => upstream.destroy());
+      const hello = new HelloWatch();
+      let over = false;
+      const serverEnded = (): void => {
+        over = true;
+      };
+      const browserEnded = (): void => {
+        if (over || closed) return;
+        over = true;
+        if (hello.asked) asks.dropped(target);
+      };
+      upstream.on("end", serverEnded);
+      upstream.on("error", () => {
+        serverEnded();
+        socket.destroy();
+      });
+      upstream.on("close", () => {
+        serverEnded();
+        socket.destroy();
+      });
+      socket.on("end", browserEnded);
+      socket.on("close", () => {
+        browserEnded();
+        upstream.destroy();
+      });
+      socket.on("data", (chunk: Buffer) => hello.sent(chunk));
+      upstream.on("data", (chunk: Buffer) => hello.answered(chunk));
       socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head.length > 0) upstream.write(head);
+      if (head.length > 0) {
+        hello.sent(head);
+        upstream.write(head);
+      }
       upstream.pipe(socket);
       socket.pipe(upstream);
     })();
@@ -615,6 +674,7 @@ export async function startConnectionGuard(
       if (closed) return;
       closed = true;
       server.close();
+      asks.close();
       localDials?.close();
       for (const socket of sockets) socket.destroy();
       sockets.clear();
@@ -624,6 +684,17 @@ export async function startConnectionGuard(
         if (options.listed?.(host) !== true) upstream.destroy();
       for (const [upstream, { host, port }] of byAllowance)
         if (options.insecure?.(host, port) !== true) upstream.destroy();
+    },
+    checkSignIn: () => {
+      const host = `${randomUUID()}.${GUARD_SIGN_IN_HOST}`;
+      checks.set(host, "never-asked");
+      return {
+        url: `https://${host}/`,
+        answer: () => checks.get(host) ?? "never-asked",
+        end: () => {
+          checks.delete(host);
+        },
+      };
     },
     admitUnsigned: (ms) => {
       const opened = { until: Date.now() + ms };

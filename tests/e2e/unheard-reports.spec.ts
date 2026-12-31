@@ -6,7 +6,7 @@ import { DecisionStore } from "../../src/core/storage/decisionStore";
 import type { TaskView } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { SPAWN_PROMPT_MARKER, STEER_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { latestServedTurn, sinceLastUser } from "./providerRequest";
@@ -22,6 +22,7 @@ import {
   unheardReportsScenario,
   WAIT_STEP,
 } from "./scenarios/unheardReports";
+import { asScripted } from "./scriptedView";
 
 /**
  * Issue #2004, end to end through the real app: what a held task reports
@@ -36,10 +37,12 @@ let provider: Awaited<ReturnType<typeof startMockProvider>>;
 let launched: LaunchedApp;
 let userDataDir: string;
 
+const launch = () => launchApp({ reuseMockProvider: provider, userDataDir, env: SHORT_TICK });
+
 test.beforeAll(async () => {
   userDataDir = scratchDir("infinitary-unheard-reports-");
   provider = await startMockProvider({ scenarios: [unheardReportsScenario] });
-  launched = await launchApp({ reuseMockProvider: provider, userDataDir });
+  launched = await launch();
 });
 
 test.afterAll(async () => {
@@ -88,7 +91,7 @@ const receiptOf = (step: string) =>
   provider
     .requestBodies()
     .filter((body) => !body.includes(FIRSTMATE_PERSONA))
-    .map((body) => sinceLastUser(body))
+    .map((body) => sinceLastUser(asScripted(body)))
     .filter((turn) => turn.user.includes(step))
     .flatMap((turn) => turn.results)
     .find((result) => result.includes("waits on the captain"));
@@ -122,7 +125,7 @@ test("a held task's quiet reports and its ended hold are named in its next wake 
 
     // The quit stops the job, which the crewmate hears at the next start and reports on.
     await launched.close();
-    launched = await launchApp({ reuseMockProvider: provider, userDataDir });
+    launched = await launch();
     await expect.poll(() => wakeSaying(AFTER_RESTART_REPORT), { timeout: 60_000 }).toBeDefined();
     const caughtUp = wakeSaying(AFTER_RESTART_REPORT) ?? "";
     expect(caughtUp).toContain("ended your hold until ");

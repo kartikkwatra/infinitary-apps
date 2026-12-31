@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-review-trial",
+      "reason": "Internal: GitHub's review of outside pull requests can read past versions as they stood, to score its answers before any is posted. Nothing in the app changes."
+    }
+  ]
+}

@@ -9,6 +9,11 @@ import type {
   GuardMediaCase,
   GuardMediaReading,
 } from "./browserProvided";
+import { budgetTimer, type DeadlineTimer } from "./budgets";
+import { untilHolds } from "./traceWait";
+
+/** How long a site may take to ask, and a stand-in device to reach the page, in the command process's load time. */
+const SITE_LIMIT_MS = 5_000;
 
 /**
  * The task browser's page guard (`pickerGuard`, src/main/host/pageGuard.ts)
@@ -37,19 +42,16 @@ export async function pageGuardMedia(
       await page.goto(`${SITE_ORIGIN}/`);
       site.answers(each.who === "captain");
       await page.evaluate((chosen) => {
-        (globalThis as unknown as { mediaCase: GuardMediaCase }).mediaCase = chosen;
+        (globalThis as unknown as MediaPage).mediaCase = chosen;
       }, each);
       await page.click("#ask");
-      const got = await page.evaluate(
-        () =>
-          new Promise<{ tracks: string[]; error: string }>((resolve) => {
-            const site = globalThis as unknown as {
-              answered: Promise<{ tracks: string[]; error: string }>;
-            };
-            void site.answered.then(resolve);
-            setTimeout(() => resolve({ tracks: [], error: "no answer" }), 2_000);
-          }),
-      );
+      let limit: DeadlineTimer | undefined;
+      const got = await Promise.race([
+        page.evaluate(() => (globalThis as unknown as MediaPage).answered),
+        new Promise<MediaAnswer>((resolve) => {
+          limit = budgetTimer(() => resolve({ tracks: [], error: "no answer" }), SITE_LIMIT_MS);
+        }),
+      ]).finally(() => limit?.cancel());
       readings.push({ case: each, ...got, asked: site.asked() });
     }
     return readings;
@@ -57,6 +59,9 @@ export async function pageGuardMedia(
     await site.close();
   }
 }
+
+type MediaAnswer = Pick<GuardMediaReading, "tracks" | "error">;
+type MediaPage = { mediaCase: GuardMediaCase; answered: Promise<MediaAnswer> };
 
 const SITE_ORIGIN = "https://media.example";
 
@@ -139,6 +144,13 @@ async function guardedMediaSite(context: BrowserCommandContext, body: string) {
         waiting = "";
         await session.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
       },
+      /**
+       * Run a script in the page and read nothing back: `page.evaluate` waits on
+       * a promise of the page, which a case's tampered built-ins break.
+       */
+      run: async (expression: string): Promise<void> => {
+        await session.send("Runtime.evaluate", { expression }).catch(() => undefined);
+      },
       close: () => browser.close(),
     };
   } catch (error) {
@@ -171,10 +183,12 @@ export async function pageGuardCaptures(
         each,
       );
       if (each.release === "while opening") {
-        await expectAsked(site.asked);
+        // An answer that waits for the release is ready only once its ask was heard.
+        await untilHolds(() => site.asked().length > 0, "the site's ask", SITE_LIMIT_MS, 5);
         await site.release();
       }
-      const error = await opening;
+      const limit = budgetTimer(() => void site.run("giveUp()"), SITE_LIMIT_MS);
+      const error = await opening.finally(() => limit.cancel());
       const before = await page.evaluate(() => (globalThis as unknown as CapturePage).states());
       await site.release();
       const after = await page.evaluate(() => (globalThis as unknown as CapturePage).states());
@@ -190,15 +204,6 @@ type CapturePage = {
   openCase: (chosen: GuardCaptureCase) => Promise<string>;
   states: () => GuardCaptureStates;
 };
-
-/** An answer that waits for the release is ready only once its ask was heard. */
-async function expectAsked(asked: () => string[]): Promise<void> {
-  const until = Date.now() + 5_000;
-  while (asked().length === 0) {
-    if (Date.now() > until) throw new Error("The site never asked for a device");
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-}
 
 /**
  * A site whose button asks for what the page's `mediaCase` says. `answered`
@@ -379,7 +384,11 @@ const CAPTURE_PAGE = `<!doctype html>
     },
   };
   // A tampered built-in breaks this page's own promises too, and may leave the
-  // call unanswered: made-up devices open well within the wait.
+  // call unanswered, so a case ends once the site was handed a stream. A timer
+  // runs only after every script that arrival set off, so by then the site was
+  // handed all it will be. Without a stream the case ends as the host gives up.
+  let gaveUp = false;
+  globalThis.giveUp = () => { gaveUp = true; };
   const stolen = (chosen) => new Promise((resolve) => {
     // Once whoever waits on this answer heard its promise with the browser's own built-ins.
     setTimeout(() => {
@@ -388,7 +397,12 @@ const CAPTURE_PAGE = `<!doctype html>
       tamper[chosen.tamper]();
       const call = request(chosen.path, WANTED[chosen.wants]);
       try { ownThen.call(call, take, () => {}); } catch {}
-      setTimeout(() => { restore(); resolve(""); }, 700);
+      const handed = () => {
+        if (kept.taken.length + kept.called.length === 0 && !gaveUp) return void setTimeout(handed, 10);
+        restore();
+        resolve("");
+      };
+      handed();
     }, 20);
   });
   globalThis.openCase = async (chosen) => {

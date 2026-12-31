@@ -183,6 +183,9 @@ Community has four tabs, and opens on the one you used last until you close the 
 - **Find** lists the runbooks and panels people share.
   It opens on the newest of each, and **Show all** opens the whole list of runbooks or of panels.
   Type in **Find a runbook or panel** to search both lists, best match first.
+  **Order** puts the newest, the most added or the most recently updated first.
+  Each one, here, on its page and in **Mine**, says how many times it was added, or that it was fewer than 10.
+  Each panel is shown as a picture of itself, which Infinitary draws from made-up data when it is shared.
   Press one to open its page, which says what is in it, read from its own files: when a runbook is used and by whom, its skills and every file, or what a panel reads, uses and changes.
   The page also has its versions, license and repository, **Report**, and more by the same person; its back button or Esc returns you to where you were in the list.
   **Add** opens the same card as asking your first mate, and nothing is added until you press **Add it** there.

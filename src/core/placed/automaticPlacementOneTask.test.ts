@@ -4,13 +4,14 @@ import {
   PLACEMENT_FACTS_SINCE,
   type PlacementWait,
   placementPickedWait,
+  type RoomShort,
 } from "@shared/placement";
-import type { ResourceMemory } from "@shared/resources";
 import type { WorkHours } from "@shared/workHours";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  EPOCH,
+  CRITICAL,
   facts,
+  fresh,
   ledger,
   MAC,
   macMini,
@@ -19,6 +20,7 @@ import {
   type PlacementWorld,
   pickWorld,
   reading,
+  SHORT,
 } from "../../../tests/helpers/automaticPlacementWorld";
 import {
   orderPolicyOnlyRoute,
@@ -27,7 +29,6 @@ import {
 import type { RoutePreview, Router } from "../routing/router";
 import { seedTask } from "../tasks/seedTask";
 import type { ComputerResourceFeed } from "./computerResourceFeed";
-import { memoryUsedBytes } from "./memoryUsed";
 import type { WorkDevices } from "./workDevices";
 
 /**
@@ -38,40 +39,8 @@ import type { WorkDevices } from "./workDevices";
  * runtime default, and another user of the same physical Mac.
  */
 
-/** A 48 GiB MacBook Pro's real reading at warning: no memory room, two thirds of its processors idle. */
-const WARNING = {
-  totalBytes: 51_539_607_552,
-  swapUsedBytes: 10_867_507_200,
-  freeBytes: 1_129_660_416,
-  purgeableBytes: 32_768,
-  fileBackedBytes: 10_819_354_624,
-  inactiveBytes: 8_612_773_888,
-  speculativeBytes: 27_295_744,
-  memoryPressure: "warning",
-} satisfies ResourceMemory;
 const MINI = "b".repeat(64);
 
-function fresh(memory: ResourceMemory, idle: { logicalCpus: number; idleFraction: number }) {
-  return {
-    status: "fresh" as const,
-    ageMs: 0,
-    memoryUsedBytes: memoryUsedBytes(memory),
-    observation: {
-      epoch: EPOCH,
-      sequence: 1,
-      status: "sampled" as const,
-      sampleMs: 1951.6,
-      cpu: idle,
-      memory,
-    },
-  };
-}
-const SHORT = fresh(WARNING, { logicalCpus: 15, idleFraction: 0.661_932_802_216_834 });
-/** The same pages with the level stood in: the record holds no critical reading. */
-const CRITICAL = fresh(
-  { ...WARNING, memoryPressure: "critical" },
-  { logicalCpus: 15, idleFraction: 0.661_932_802_216_834 },
-);
 const ordinary = reading(1);
 if (ordinary.status !== "sampled") throw new Error("The captured reading is missing.");
 const ROOMY = fresh(ordinary.memory, ordinary.cpu);
@@ -145,7 +114,9 @@ function endTurn(w: PlacementWorld, id: string): void {
   w.running.delete(id);
 }
 
-const WAITS = { wait: ONE_TASK_ROOM_WAIT };
+/** The wait names the Mac Start now would take, which this file's rule does not decide (INF-18586). */
+const startNow = (short: RoomShort) => ({ computer: "Kun's MacBook Pro", short });
+const WAITS = { wait: { ...ONE_TASK_ROOM_WAIT, start_now: startNow("warning") } };
 
 describe("AutomaticPlacement on a Mac short on memory", () => {
   beforeEach(() => {
@@ -224,28 +195,38 @@ describe("AutomaticPlacement on a Mac short on memory", () => {
   });
 
   it.each([
-    ["that takes new work", {}],
-    ["whose Can take work is off", { abilities: { control: { on: true }, work: { on: false } } }],
-  ])("starts beside a task at work on another physical Mac %s", async (_name, switches) => {
-    const w = shortWorld({
-      miniInReach: true,
-      miniView: { ...macMini, system: "macos", ...switches },
-    });
-    try {
-      seedTask(w.tasks, {
-        id: "named",
-        title: "Sent to the Mac mini",
-        deviceId: macMini.id,
-        status: "running",
+    // Both Macs read the same, and this one keeps room for the footer, so Start now names the mini.
+    ["that takes new work", {}, "Mac mini"],
+    [
+      "whose Can take work is off",
+      { abilities: { control: { on: true }, work: { on: false } } },
+      "Kun's MacBook Pro",
+    ],
+  ])(
+    "starts beside a task at work on another physical Mac %s",
+    async (_name, switches, roomiest) => {
+      const w = shortWorld({
+        miniInReach: true,
+        miniView: { ...macMini, system: "macos", ...switches },
       });
-      expect(await w.start(w.task("footer", "Fix the ledger footer"))).toMatchObject({
-        computerId: null,
-      });
-      expect(await w.start(w.task("totals", "Fix the ledger totals"))).toEqual(WAITS);
-    } finally {
-      w.dispose();
-    }
-  });
+      try {
+        seedTask(w.tasks, {
+          id: "named",
+          title: "Sent to the Mac mini",
+          deviceId: macMini.id,
+          status: "running",
+        });
+        expect(await w.start(w.task("footer", "Fix the ledger footer"))).toMatchObject({
+          computerId: null,
+        });
+        expect(await w.start(w.task("totals", "Fix the ledger totals"))).toEqual({
+          wait: { ...WAITS.wait, start_now: { computer: roomiest, short: "warning" } },
+        });
+      } finally {
+        w.dispose();
+      }
+    },
+  );
 
   it("counts a start on the runtime default until that start has run", async () => {
     const { choice: _none, ...unrouted } = opus.result;
@@ -324,11 +305,91 @@ describe("AutomaticPlacement on a Mac short on memory", () => {
       });
       expect(await w.start(w.task("totals", "Fix the ledger totals"))).toEqual(WAITS);
       expect(await critical.start(critical.task("footer", "Fix the ledger footer"))).toEqual({
-        wait: placementPickedWait(null, false, undefined),
+        wait: { ...placementPickedWait(null, false, undefined), start_now: startNow("critical") },
       });
     } finally {
       w.dispose();
       critical.dispose();
+    }
+  });
+
+  // Intent: INF-18586's goal, work hours among the refusals that hold. The captain's first
+  // Start, which may open a computer outside its hours, stays asked while the task waits.
+  it("keeps work hours for a start past the room wait, after the captain's first Start too", async () => {
+    const closed: WorkHours = {
+      zone: "America/Los_Angeles",
+      windows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: 180, to: 480 }],
+    };
+    // The Mac mini at warning ranks before this Mac at critical, but for its hours.
+    const beside = (homeOpen: boolean) =>
+      shortWorld({
+        miniInReach: true,
+        home: CRITICAL,
+        // The mini is where a task already works, so only the word could start another there.
+        miniView: { ...macMini, system: "macos" },
+        hours: (computerId) => (computerId === null && homeOpen ? undefined : closed),
+      });
+    const ask = (on: PlacementWorld, options: { captainStart: true; anyway?: true }) => {
+      seedTask(on.tasks, {
+        id: `named-${options.anyway ?? "first"}`,
+        title: "Sent to the Mac mini",
+        deviceId: macMini.id,
+        status: "running",
+      });
+      const task = on.task(`footer-${options.anyway ?? "first"}`, "Fix the ledger footer");
+      return on.placement.choose(task, ledger, task.title, { kind: "fix" }, options);
+    };
+    const open = beside(true);
+    const shut = beside(false);
+    try {
+      expect(await ask(open, { captainStart: true })).toMatchObject({
+        wait: { kind: "room", start_now: startNow("critical") },
+      });
+      expect(await ask(open, { captainStart: true, anyway: true })).toMatchObject({
+        computerId: null,
+      });
+      for (const options of [
+        { captainStart: true },
+        { captainStart: true, anyway: true },
+      ] as const) {
+        const waits = await ask(shut, options);
+        expect(waits).toMatchObject({ wait: {} });
+        expect(waits && "wait" in waits && waits.wait.start_now).toBeUndefined();
+      }
+    } finally {
+      open.dispose();
+      shut.dispose();
+    }
+  });
+
+  // Intent: INF-18586's goal, "It starts on the computer with the most room among those
+  // refused only for room, critical included", and "every other refusal holds".
+  it("starts a waiting task anyway on the computer its wait names, and keeps it waiting when that computer goes", async () => {
+    const w = shortWorld({ home: CRITICAL });
+    const gone = shortWorld({
+      home: CRITICAL,
+      hours: () => ({
+        zone: "America/Los_Angeles",
+        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: 180, to: 480 }],
+      }),
+    });
+    const anyway = (on: PlacementWorld, id: string) => {
+      const task = on.task(id, "Fix the ledger footer");
+      return on.placement.choose(task, ledger, task.title, { kind: "fix" }, { anyway: true });
+    };
+    try {
+      const waiting = await w.start(w.task("waits", "Fix the ledger totals"));
+      expect(waiting).toMatchObject({ wait: { kind: "room", start_now: startNow("critical") } });
+      expect(await anyway(w, "footer")).toMatchObject({ computerId: null });
+      expect(w.tasks.get("footer")?.placement?.snapshot).toMatchObject({ anyway: true });
+      expect(w.tasks.get("footer")?.placement?.snapshot.oneTask).toBeUndefined();
+
+      const closed = await anyway(gone, "footer");
+      expect(closed).toMatchObject({ wait: {} });
+      expect(closed && "wait" in closed && closed.wait.start_now).toBeUndefined();
+    } finally {
+      w.dispose();
+      gone.dispose();
     }
   });
 });

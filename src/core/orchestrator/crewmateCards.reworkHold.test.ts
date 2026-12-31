@@ -10,7 +10,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { type Card, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import type { Card } from "@shared/cards";
 import type { ChangePresentation } from "@shared/changePresentation";
 import { threadWait, threadWaitWords } from "@shared/threadWait";
 import { describe, expect, it, vi } from "vitest";

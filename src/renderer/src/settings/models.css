@@ -34,7 +34,7 @@
 }
 
 .fm-models-mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
 }
 
 .fm-models-board {
@@ -74,10 +74,8 @@
 }
 
 .fm-models-label {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
 }
 
@@ -167,7 +165,7 @@
 }
 
 .fm-models-chip-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   color: var(--fg-1);
   min-width: 0;
   overflow-wrap: anywhere;
@@ -189,8 +187,6 @@
 
 .fm-models-new {
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--accent);
 }
 
@@ -272,7 +268,7 @@
 }
 
 .fm-models-panel-name > span:last-child {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-md);
   font-weight: 500;
   color: var(--fg-1);
@@ -373,8 +369,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-models-reasoning select {
@@ -410,7 +406,7 @@
   color: var(--fg-2);
 }
 .fm-models-speed select {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
   background: var(--bg-2);
   color: var(--fg-1);

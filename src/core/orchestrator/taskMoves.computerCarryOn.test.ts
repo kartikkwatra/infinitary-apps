@@ -91,8 +91,8 @@ describe("a moved task's crewmate goes on at once (INF-14952, real git)", {
     expect((await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "captain")).ok).toBe(true);
     h.crewmate.finishPrompt();
     await vi.waitFor(() => expect(h.install).toHaveBeenCalled(), REAL_GIT_WAIT);
-    h.inbox.holdStuck(h.taskId, 2);
-    expect(h.inbox.stuck(h.taskId)?.crashes).toBe(2);
+    h.inbox.holds.holdStuck(h.taskId, 2);
+    expect(h.inbox.holds.stuck(h.taskId)?.crashes).toBe(2);
     installed.resolve({ outcome: "offline", ms: 1200 });
     await vi.waitFor(
       () => expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined(),
@@ -100,7 +100,7 @@ describe("a moved task's crewmate goes on at once (INF-14952, real git)", {
     );
     await h.supervisor.watch.sweepGates(Date.now());
     expect(h.boot.promptCalls).toEqual([]);
-    expect(h.inbox.stuck(h.taskId)?.crashes).toBe(2);
+    expect(h.inbox.holds.stuck(h.taskId)?.crashes).toBe(2);
     await h.supervisor.disposeAll();
   });
 });

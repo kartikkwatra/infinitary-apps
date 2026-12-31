@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
 import { type DeviceSignIns, signInPlace, wordedPlace } from "@shared/signIns";
@@ -58,10 +59,11 @@ function noWorkOf(devices: readonly DeviceView[]): ReadonlySet<string> {
 
 /** Why a computer cannot take work now, after a middle dot, or nothing. */
 function notNow(computer: DeviceSignIns): string {
-  if (computer.updating) return ` · ${awayWord(false, true, computer.restarting)}`;
-  if (!(computer.reach === "in-reach")) return ` · ${awayWord(computer.reach === "connecting")}`;
+  if (computer.updating) return `${FACT_GAP}${awayWord(false, true, computer.restarting)}`;
+  if (!(computer.reach === "in-reach"))
+    return `${FACT_GAP}${awayWord(computer.reach === "connecting")}`;
   if (computer.signIns && computer.signIns.accounts.length === 0)
-    return ` · ${m.settingsRunsOnNoSignIns()}`;
+    return `${FACT_GAP}${m.settingsRunsOnNoSignIns()}`;
   return "";
 }
 

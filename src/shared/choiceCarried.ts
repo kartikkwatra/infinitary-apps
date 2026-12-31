@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buildSettingsSchema } from "./buildSettings.ts";
 import { cardNotesSchema } from "./cardNotes.ts";
 import { cardAnswersSchema } from "./cards.ts";
 import { pastedFilesSchema } from "./composer.ts";
@@ -27,6 +28,11 @@ export const cardChromeValueSchema = z.strictObject({
    * button's menu (`./reviewModels.ts`); only a review button's press reads it.
    */
   reviewModel: reviewModelPickSchema.optional(),
+  /**
+   * With the `build-menu` change, the settings picked on the pressed
+   * approval's menu; only a button the host marked `builds` reads it.
+   */
+  buildSettings: buildSettingsSchema.optional(),
 });
 export type CardChromeValue = z.infer<typeof cardChromeValueSchema>;
 

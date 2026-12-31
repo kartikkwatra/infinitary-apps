@@ -210,9 +210,9 @@ function frameVoteScript(author: boolean): string {
       var line = document.createElement('span');
       line.textContent = seen.line;
       // The author's select keeps its own look, so its options' counts are named on the line under it.
-      if (AUTHOR && group.select && seen.shown) line.textContent += ' · ' + group.options.map(function (option) {
+      if (AUTHOR && group.select && seen.shown) line.textContent += '\\u2003' + group.options.map(function (option) {
         return option.label + ' ' + (seen.countWords[option.value] || String(seen.counts[option.value] || 0));
-      }).join(' · ');
+      }).join('\\u2003');
       under.appendChild(line);
       (seen.acts || []).forEach(function (act) {
         var button = document.createElement('button');
@@ -283,7 +283,7 @@ export const FRAME_VOTE_AUTHOR_SCRIPT = frameVoteScript(true);
  * The author form's CSP hash, pinned as the bridge's is (`FRAME_BRIDGE_SHA256`): a frame built in the window names it
  * in its policy without hashing at run time. `frameVoteScript.test.ts` fails when an edit moves it; re-pin it then.
  */
-export const FRAME_VOTE_AUTHOR_SHA256 = "sha256-xvVOIAcjxmObk2TiGuz8yL/JNn8aE5oWkYOqPEwNY84=";
+export const FRAME_VOTE_AUTHOR_SHA256 = "sha256-qeNCFrMh88crgYIAVRyhz4bAfjz2Vnz5TN6HjG7HsMc=";
 
 /** The words a vote message may carry: an option's label is the words of its row, cut where the script cuts them. */
 const voteWordSchema = z.string().max(VOTE_WORD_MAX);

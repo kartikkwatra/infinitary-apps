@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ci-checkout-time-limit",
+      "reason": "CI only: every workflow checkout now ends at a time limit of its own when GitHub leaves its fetch hanging, waits until GitHub answers, then checks out once more; nothing in the app changes."
+    }
+  ]
+}

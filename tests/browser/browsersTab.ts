@@ -1,4 +1,6 @@
 import type { BrowserInvite, BrowsersView } from "@shared/browsers";
+import * as m from "@shared/i18n/messages.generated";
+import type { TailscaleStatus } from "@shared/tailscale";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { openDevices, shown } from "./devicesTab";
 import { freshHome } from "./freshHome";
@@ -18,6 +20,14 @@ export const CHROME = {
   name: "Chrome on a Mac",
   pairedAt: Date.parse("2026-12-20T15:04:00Z"),
   connected: true,
+};
+
+/** Built-in Tailscale as an install that never turned it on answers. */
+export const BUILT_IN_OFF: TailscaleStatus = {
+  enabled: false,
+  state: "off",
+  available: true,
+  ips: [],
 };
 
 export function view(overrides: Partial<BrowsersView> = {}): BrowsersView {
@@ -45,6 +55,7 @@ export async function openedBrowsers(
 ) {
   const bridge = fakeBridge(freshHome());
   bridge.answer("inf:browsers:list", first);
+  bridge.answer("inf:devices:tailscale:get", BUILT_IN_OFF);
   answers(bridge);
   await openSize();
   await openWindow(bridge);
@@ -52,3 +63,33 @@ export async function openedBrowsers(
   await shown("[data-browsers]");
   return { bridge, devices };
 }
+
+/**
+ * What the open panel shows of a one-use link: the address with its code, and
+ * the clock and Stop it that go with one. The link on this computer is offered
+ * and never written out, so it counts here only where the panel shows it.
+ */
+export function linkShown() {
+  const panel = document.querySelector("[data-browser-panel]");
+  return {
+    step: panel?.getAttribute("data-browser-panel") ?? null,
+    links: [...(panel?.querySelectorAll("[data-browser-link]") ?? [])].map(
+      (each) => each.textContent,
+    ),
+    code: panel?.querySelector("[data-phone-code]") != null,
+    clock: panel?.querySelector(".fm-devices-count")?.textContent ?? null,
+    stops: [...(panel?.querySelectorAll("button") ?? [])].some(
+      (each) => each.innerText.trim() === m.settingsDevicesStopIt(),
+    ),
+    localhost: panel?.textContent?.includes("localhost") ?? false,
+  };
+}
+
+/** A panel still on its way to an address: no link, no code, no clock and nothing to stop. */
+export const NOT_STARTED = {
+  links: [],
+  code: false,
+  clock: null,
+  stops: false,
+  localhost: false,
+};

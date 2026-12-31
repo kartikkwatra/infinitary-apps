@@ -165,6 +165,23 @@ describe("Claude access set up for Claude Code", () => {
     expect((await readClaudeAccess(planted())).gateway).toBeUndefined();
   });
 
+  // The captain's answer to the careful review of the privacy choices: the
+  // one that is a settings key alone is followed too, as Claude Code reads it.
+  it.each([
+    { skipWebFetchPreflight: true, handed: { skipWebFetchPreflight: true } },
+    { skipWebFetchPreflight: false, handed: {} },
+    { skipWebFetchPreflight: "true", handed: {} },
+  ])(
+    "hands a session $handed for a check of each site set to $skipWebFetchPreflight, and calls it no access",
+    async ({ skipWebFetchPreflight, handed }) => {
+      personalSettings({ skipWebFetchPreflight });
+      const read = await readClaudeAccess(planted());
+      expect(accessFlagSettings(read)).toEqual(handed);
+      expect(read).not.toHaveProperty("access");
+      expect(read).not.toHaveProperty("gateway");
+    },
+  );
+
   it("calls a changed token command a different access", async () => {
     personalSettings(OWN_GATEWAY);
     const before = await readClaudeAccess(planted());
@@ -284,16 +301,17 @@ describe("Claude Code's Amazon Bedrock settings", () => {
 /**
  * INF-19683 and INF-19705: the token command, address and gateway headers a
  * person set reach every client the app starts in its environment, and the
- * flag settings hold only the line that runs the command from there; on
- * Windows they hold the command. Where the client's own configuration file
- * would replace the address or a header, the flag settings hold both too and
- * go in a file named by its path; the check of that file below says when.
+ * flag settings hold only the choice about the check of each site and the
+ * line that runs the command from there, on Windows the command itself.
+ * Where the client's own configuration file would replace the address or a
+ * header, the flag settings hold both too and go in a file named by its
+ * path; the check of that file below says when.
  *
  * Bounded check on the client library's own start of a client: every kind of
  * session, every permission mode one can ask for, every mix of the three
- * keys, a Mac, Linux and Windows, and an app environment with and without
- * headers of its own. The header texts are the forms Claude Code reads, one
- * header to a line.
+ * keys with and without that choice, a Mac, Linux and Windows, and an app
+ * environment with and without headers of its own. The header texts are the
+ * forms Claude Code reads, one header to a line.
  */
 describe("the person's Claude Code access as a client starts", () => {
   const COMMANDS = [
@@ -317,15 +335,16 @@ describe("the person's Claude Code access as a client starts", () => {
 
   const ACCESSES: ClaudeAccessSettings[] = COMMANDS.flatMap((apiKeyHelper) =>
     ADDRESSES.flatMap((ANTHROPIC_BASE_URL) =>
-      HEADERS.map((ANTHROPIC_CUSTOM_HEADERS) => {
+      HEADERS.flatMap((ANTHROPIC_CUSTOM_HEADERS) => {
         const env = {
           ...(ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL } : {}),
           ...(ANTHROPIC_CUSTOM_HEADERS ? { ANTHROPIC_CUSTOM_HEADERS } : {}),
         };
-        return {
+        const access = {
           ...(apiKeyHelper ? { apiKeyHelper } : {}),
           ...(Object.keys(env).length > 0 ? { env } : {}),
         };
+        return [access, { ...access, skipWebFetchPreflight: true as const }];
       }),
     ),
   );
@@ -367,6 +386,7 @@ describe("the person's Claude Code access as a client starts", () => {
     const { apiKeyHelper, ...settings } = at < 0 ? {} : JSON.parse(start.args[at + 1] ?? "");
     expect(apiKeyHelper, where).toBe(fromEnv ? 'eval "$INFINITARY_CLAUDE_TOKEN_COMMAND"' : command);
     expect(settings.env, where).toBeUndefined();
+    expect(settings.skipWebFetchPreflight, where).toBe(access.skipWebFetchPreflight);
     // Every value above holds this.
     const others = start.args.filter((_, index) => at < 0 || index !== at + 1);
     expect([...others, JSON.stringify(settings)].join("\n"), where).not.toContain("gwmk");

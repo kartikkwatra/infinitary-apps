@@ -110,6 +110,11 @@ export class PanelOutsideData {
     settled(cleared);
   }
 
+  /** The labels of the kept kinds a panel has read (`noted`). */
+  labelsOf(panel: string): string[] {
+    return Object.keys(this.reads[panel] ?? {});
+  }
+
   /** The panels that read a kept kind, for a test or a reader that digs. */
   panels(): string[] {
     return Object.keys(this.reads);

@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup is on again, so Infinitary left automatic restart as it was.",
   "fseventsdOffThere": "The administrator prompt only appears on {computer}. Press Turn automatic restart off in Infinitary on that Mac.",
   "fseventsdOffer": "Restarting should give most of this memory back. macOS asks for administrator approval, and Infinitary saves a 10-second diagnostic sample first. Apps watching files may need to reopen.",
-  "fseventsdPressureLine": "{heading} · fseventsd: {size} GB footprint",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd: {size} GB footprint",
   "fseventsdReadingChanged": "The reading changed. Infinitary did not request a restart.",
   "fseventsdRecovered": "{size} reclaimed on {computer}",
   "fseventsdReplaced": "The file change service restarted on {computer}",

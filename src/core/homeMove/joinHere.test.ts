@@ -21,6 +21,7 @@ import {
   world,
   writeJson,
 } from "../../../tests/helpers/workTakeoverWorld";
+import { CARRIED_PROXY_FILE } from "../helper/carriedProxy";
 import { AccountVault } from "../pi/accountVault";
 import { removeUnlocking } from "../removePastRefusals";
 import { dropLeftCopy } from "../standby/leftCopy";
@@ -126,6 +127,10 @@ describe("a first mate joining the work service beside it at its start", () => {
     async () => {
       const at = await world();
       const plist = withBackground(at.workDir);
+      writeJson(join(at.workDir, CARRIED_PROXY_FILE), {
+        version: 1,
+        proxy: { HTTPS_PROXY: "http://dev:s3cret@proxy.example.com:8080" },
+      });
       const service = serviceManager();
       const before = await reading(at.copy);
 
@@ -145,6 +150,8 @@ describe("a first mate joining the work service beside it at its start", () => {
       // Its grant and the file that starts it went aside, so nothing starts it again.
       expect(existsSync(join(at.workDir, "home.json"))).toBe(false);
       expect(existsSync(plist)).toBe(false);
+      // Its proxy, which can hold a password, is left nowhere (infinitary-labs/infinitary-apps#2149).
+      expect(listing(at.root).filter((line) => line.includes(CARRIED_PROXY_FILE))).toEqual([]);
       expect(JSON.parse(readFileSync(join(at.workDir, "installed.json"), "utf8"))).toEqual({
         version: 1,
         service: null,

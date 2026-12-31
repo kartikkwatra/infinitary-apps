@@ -25,6 +25,7 @@ import {
   homeUpdateView,
 } from "./homeUpdateWords";
 import { PasswordFreeLine } from "./PasswordFreeLine";
+import { pendingWhile } from "./PressedButton";
 import { SETTINGS_QUIET_TEXT, SettingRow } from "./settingRows";
 
 /** How often the row reads the home's update again while it moves on by itself. */
@@ -334,6 +335,11 @@ export function HomeFollowers({
   inReach: boolean;
 }) {
   const followers = update.followers ?? [];
+  const [installing, setInstalling] = useState(false);
+  const install = () => {
+    setInstalling(true);
+    void installHomeVersion().finally(() => setInstalling(false));
+  };
   const setDevices = () => useShellStore.setState({ view: "settings", settingsSection: "devices" });
   if (followers.length === 0) return null;
   return (
@@ -349,10 +355,7 @@ export function HomeFollowers({
     >
       <div
         style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-xs)",
-          letterSpacing: "var(--tracking-label)",
-          textTransform: "uppercase",
+          fontSize: "var(--text-sm)",
           color: "var(--fg-3)",
         }}
       >
@@ -433,9 +436,8 @@ export function HomeFollowers({
               <Button
                 variant={said.button.action === "devices" ? "ghost" : "secondary"}
                 size="sm"
-                onClick={() =>
-                  said.button?.action === "devices" ? setDevices() : void installHomeVersion()
-                }
+                {...pendingWhile(installing && said.button.action !== "devices")}
+                onClick={() => (said.button?.action === "devices" ? setDevices() : install())}
               >
                 {said.button.label}
               </Button>
@@ -516,8 +518,8 @@ function StopsList({
                 <span
                   style={{
                     flexShrink: 0,
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "var(--text-xs)",
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "var(--text-sm)",
                     color: "var(--warn)",
                   }}
                 >

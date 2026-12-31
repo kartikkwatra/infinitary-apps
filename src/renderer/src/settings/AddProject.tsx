@@ -1,4 +1,5 @@
 import { type DeviceView, deviceRunsWork, wordedDeviceLabel } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import { forgeOf } from "@shared/forge";
 import type { ForgeProject, ForgesView } from "@shared/forges";
 import { formatList } from "@shared/i18n/format";
@@ -12,6 +13,7 @@ import { Button, Input } from "../design";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
 import { isView } from "../devices/viewWords";
 import { AccountChoice, choosableAccounts } from "./AccountChoice";
+import { AddressLink } from "./AddressLink";
 import {
   ADD_PROJECT_WORDS,
   FOLDER_THERE_WORDS,
@@ -382,9 +384,7 @@ export function AddProject({
             <span
               style={{
                 color: "var(--fg-3)",
-                fontSize: "var(--text-xs)",
-                letterSpacing: "var(--tracking-label)",
-                textTransform: "uppercase",
+                fontSize: "var(--text-sm)",
               }}
             >
               {m.settingsAddRepositoryTitle()}
@@ -469,6 +469,7 @@ export function AddProject({
               data-add-project-firstmate=""
               style={{ borderRadius: "var(--radius-pill)" }}
               disabled={!!busy}
+              pending={busy === "firstmate"}
               off={messageHeld !== null}
               note={messageHeld ?? undefined}
               {...moveFromFirstmateKeys}
@@ -683,7 +684,7 @@ export function AddProject({
                                 <span
                                   style={{ color: "var(--fg-3)", fontFamily: "var(--font-ui)" }}
                                 >
-                                  {" "}
+                                  {FACT_GAP}
                                   {m.settingsAddProjectPrivate()}
                                 </span>
                               )}
@@ -771,10 +772,28 @@ export function AddProject({
           marginTop: error || status || busy === "folder" ? "var(--space-2)" : 0,
         }}
       >
-        {error ?? status ?? (busy === "folder" ? m.settingsAddProjectAdding() : null)}
+        {error ? (
+          <WithPage words={error} />
+        ) : (
+          (status ?? (busy === "folder" ? m.settingsAddProjectAdding() : null))
+        )}
       </div>
       {choosing && foot}
     </section>
+  );
+}
+
+/** A refusal with the page it names as a link, such as the one where an organization's owner approves the app. */
+function WithPage({ words }: { words: string }) {
+  const page = /https:\/\/[!-~]*[\w/=-]/.exec(words);
+  if (!page) return words;
+  const { host, pathname } = new URL(page[0]);
+  return (
+    <>
+      {words.slice(0, page.index)}
+      <AddressLink address={`https://${host}${pathname}`} url={page[0]} />
+      {words.slice(page.index + page[0].length)}
+    </>
   );
 }
 

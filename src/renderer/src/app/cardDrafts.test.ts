@@ -1,4 +1,6 @@
+import type { StoredBuildSettings } from "@shared/buildSettings";
 import { CARD_DRAFTS, type CardDraft, type CardDraftChange } from "@shared/cardDrafts";
+import { OPENED_TEXT_ANSWER } from "@shared/cards";
 import type { FrameAnswer, FrameAnswers } from "@shared/plugins/bridge";
 import type { StoredReviewModelPick } from "@shared/reviewModelPick";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -69,6 +71,16 @@ function windowWith(
     replyDrafts: {},
     replyNotes: {},
     reviewModelPicks: {},
+    unsentPicks: {},
+    broughtOver: {},
+    buildSettings: {},
+    allowPicks: {},
+    annotationPick: null,
+    sendingReplies: {},
+    sendingMessages: 0,
+    pendingCardActions: {},
+    presses: [],
+    openTaskIds: new Set(["task-1"]),
     thisMac,
     ...start,
   } as unknown as ShellState;
@@ -112,7 +124,23 @@ function windowWith(
             Object.entries(state.reviewModelPicks).filter(([id]) => id !== "card-1"),
           ),
     });
-  return { drafts, draft, healthcheck, type, stack, live, read, pickModel, state: () => state };
+  /** The captain picks on the approval's settings menu, or takes every pick back. */
+  const pickSettings = (picks: StoredBuildSettings | null) =>
+    change({ buildSettings: picks ? { "card-1": picks } : {} });
+  return {
+    drafts,
+    draft,
+    healthcheck,
+    type,
+    stack,
+    live,
+    /** Another window's change as its live frame arrives, where the test answers the reading itself. */
+    hear: (next: CardDraft) => hear(next),
+    read,
+    pickModel,
+    pickSettings,
+    state: () => state,
+  };
 }
 
 /** This window's own storage, as a node test has none. */
@@ -189,6 +217,27 @@ describe("startCardDrafts", () => {
     expect(at.draft.mock.calls[0]?.[1]).toMatchObject({ words: "Start after the tide" });
   });
 
+  // Intent (INF-18817's approved plan: "Your ticks and your place stay"): an
+  // opened text the draft keeps is no pick, so the footer and the question
+  // before a close count only the captain's one untick.
+  it("counts no opened text as a pick before the body reads", async () => {
+    vi.useFakeTimers();
+    stubStorage();
+    const home = draftStandIn([]);
+    const at = windowWith([CARD_DRAFTS]);
+    at.stack([{ id: "card-1" }]);
+    await vi.runAllTimersAsync();
+    at.live(
+      home.elsewhere("card-1", {
+        answers: [
+          { name: "allow_ia-mail-3", values: [], changed: true },
+          { name: `${OPENED_TEXT_ANSWER}ia-mail-3/1`, values: [], changed: true },
+        ],
+      }),
+    );
+    expect(at.state().cardAnswers["card-1"]).toMatchObject({ picked: 1, changed: 1 });
+  });
+
   // Intent (the captain's choice on this change's review: "Share the pick with
   // every window in this change"): the review button's model pick goes up
   // with the card's draft, and another window's pick, or its return to Auto,
@@ -248,6 +297,43 @@ describe("startCardDrafts", () => {
     expect(at.draft).not.toHaveBeenCalled();
   });
 
+  // Intent (INF-21588's approved plan: "the picks are part of the card's unsent
+  // draft and show in every window"; an older home draws no arrow, so it is
+  // sent no pick and shows none).
+  it("shares the picks on an approval's settings menu with every window, and only through a home that reads them", async () => {
+    vi.useFakeTimers();
+    stubStorage();
+    const picks: StoredBuildSettings = {
+      actionId: "build",
+      settings: { computer: "device-mini", priority: "urgent" },
+      names: { computer: "Mac mini" },
+    };
+    const home = draftStandIn([]);
+    const at = windowWith([CARD_DRAFTS]);
+    at.draft.mockImplementation(async (cardId, change) => home.change(cardId, change));
+    at.stack([{ id: "card-1" }]);
+    await vi.runAllTimersAsync();
+    at.pickSettings(picks);
+    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+    expect(at.draft.mock.calls.map((call) => call[1])).toEqual([
+      { since: 0, buildSettings: picks },
+    ]);
+    const theirs: StoredBuildSettings = { actionId: "build", settings: { merging: "asks" } };
+    at.live(home.elsewhere("card-1", { buildSettings: theirs }));
+    expect(at.state().buildSettings).toEqual({ "card-1": theirs });
+    at.live(home.elsewhere("card-1", { buildSettings: null }));
+    expect(at.state().buildSettings).toEqual({});
+
+    const older = windowWith([CARD_DRAFTS], VIEW);
+    older.stack([{ id: "card-1" }]);
+    await vi.runAllTimersAsync();
+    older.live(home.elsewhere("card-1", { buildSettings: picks }));
+    expect(older.state().buildSettings).toEqual({});
+    older.pickSettings(theirs);
+    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+    expect(older.draft).not.toHaveBeenCalled();
+  });
+
   // Intent (the captain's typed-there choice on INF-5374's review): a card's
   // words or notes taken from another window hold no app's restart here, as
   // the home keeps them; words typed in this window do, even over them.
@@ -286,7 +372,7 @@ describe("startCardDrafts", () => {
   // Intent (the captain's wait-for-draft and typed-there choices on INF-5374's
   // review): a card answered or withdrawn at another computer leaves the
   // stack, and the words it held here show in no field, so they hold nothing;
-  // a page's own queue of notes, with no card, still does.
+  // a page's own queue of notes, with no card, still does while its task is open.
   it("holds a restart for nothing a card answered elsewhere left behind", async () => {
     vi.useFakeTimers();
     stubStorage();
@@ -310,6 +396,37 @@ describe("startCardDrafts", () => {
     const note = { id: "note-1", target: { kind: "point" }, comment: "Too dark" };
     const page = { ...at.state(), replyNotes: { [pageQueue("task-1")]: [note] } };
     expect(holdsUnsentWords(page as unknown as ShellState)).toBe(true);
+  });
+
+  // Intent (#3530): a dictation into a note's comment lands in the note being
+  // written, which no reply holds until the note is queued.
+  it("holds a restart for the words of a note being written, while its card is open", async () => {
+    vi.useFakeTimers();
+    stubStorage();
+    const at = windowWith([CARD_DRAFTS], VIEW, {
+      inputText: "",
+      attachments: [],
+      pastes: [],
+      attachedFiles: [],
+      replyPastes: {},
+      replyFiles: {},
+      replyImages: {},
+    });
+    at.stack([{ id: "card-1" }]);
+    await vi.runAllTimersAsync();
+    const writing = (comment: string) =>
+      ({
+        ...at.state(),
+        annotationPick: {
+          cardId: "card-1",
+          note: { id: "note-1", target: { kind: "point" }, comment },
+          box: { x: 0, y: 0, width: 10, height: 10 },
+        },
+      }) as unknown as ShellState;
+    expect(holdsUnsentWords(writing(""))).toBe(false);
+    expect(holdsUnsentWords(writing("Too dark"))).toBe(true);
+    at.stack([]);
+    expect(holdsUnsentWords(writing("Too dark"))).toBe(false);
   });
 
   it("drops the picks, words and notes of a card's earlier opening when it opens anew under its id", async () => {
@@ -649,5 +766,204 @@ describe("startCardDrafts", () => {
     // Eight orders without H (42 cases) and 26 with it (296), each with a
     // pause or none before every step.
     expect(cases).toBe(338);
+  });
+
+  // Formal verification, bounded check (INF-21585's goal: a card page "that
+  // opens with an older draft, or before its draft is read, never sends its
+  // opening staged value over newer answers from another window or phone, and
+  // a page prepared off screen shows the newest draft once it comes
+  // forward"): this window sends a preview's setting only when the captain
+  // moved it here, and the page shows the newest setting it can apply. Every
+  // order of the draft being read (R), a page prepared at the start coming
+  // forward (O), another window's change (C), the captain's own move (M) and
+  // a page born anew over it (A) runs on the real `startCardDrafts`, with or
+  // without a pause past the quiet window before each step after the move,
+  // for a preview that applies a setting, one that rounds it and one that
+  // cannot apply it. The page follows the bridge's documented rules.
+  it("sends a preview's setting only when the captain moved it, and shows the newest, in every order of pages opening, reading, another window's change and a move", async () => {
+    const [OPENING, OLDER, NEWER, MOVED] = [16, 72, 37, 50];
+    type Kind = "applies" | "rounds" | "keeps";
+    type Step = "read" | "open" | "change" | "move" | "again";
+    const look = (value: number): FrameAnswer => ({
+      name: "look",
+      values: [String(value)],
+      labels: [`${value}°`],
+      changed: true,
+      json: true,
+    });
+    const lookOf = (answers: readonly FrameAnswer[] | undefined) => {
+      const held = answers?.find((answer) => answer.name === "look")?.values[0];
+      return held === undefined ? undefined : Number(held);
+    };
+    const orders: Step[][] = [];
+    const extend = (order: Step[], left: Step[]) => {
+      if (order.includes("read") && order.includes("open")) orders.push(order);
+      for (const step of left) {
+        // The captain moves, and a page takes another's place, only once one has opened.
+        if ((step === "move" || step === "again") && !order.includes("open")) continue;
+        extend(
+          [...order, step],
+          left.filter((other) => other !== step),
+        );
+      }
+    };
+    extend([], ["read", "open", "change", "move", "again"]);
+    /** What the rule says, worked out from the order alone. */
+    const expected = (kind: Kind, order: Step[], pausedBefore: boolean[]) => {
+      const drawn = (value: number) => (kind === "rounds" ? Math.round(value / 10) * 10 : value);
+      const sent: number[] = [];
+      let home = OLDER;
+      let shown = OPENING;
+      let read = false;
+      let open = false;
+      let unsent = false;
+      const goes = () => {
+        if (!unsent || !read) return;
+        sent.push(MOVED);
+        home = MOVED;
+        unsent = false;
+      };
+      // A page holding the captain's own unsent move, or one that cannot apply a setting, keeps what it shows.
+      const newest = () => {
+        if (open && read && !unsent && kind !== "keeps") shown = drawn(home);
+      };
+      for (const [at, step] of order.entries()) {
+        if (pausedBefore[at]) goes();
+        if (step === "read") {
+          read = true;
+          goes();
+        } else if (step === "open") open = true;
+        else if (step === "change") home = NEWER;
+        else if (step === "move") {
+          shown = MOVED;
+          unsent = true;
+        } else if (kind === "keeps") {
+          // The new page put its own opening value where the move was, so no move is left to send.
+          shown = OPENING;
+          unsent = false;
+        } else shown = drawn(shown);
+        if (step !== "move") newest();
+      }
+      goes();
+      return { sent, shown, home };
+    };
+    const failures: string[] = [];
+    let cases = 0;
+    vi.useFakeTimers();
+    try {
+      for (const kind of ["applies", "rounds", "keeps"] as const)
+        for (const order of orders) {
+          const moved = order.indexOf("move");
+          const after = moved < 0 ? 0 : order.length - moved - 1;
+          for (let mask = 0; mask < 2 ** after; mask++) {
+            cases += 1;
+            const pausedBefore = order.map(
+              (_, at) => moved >= 0 && at > moved && (mask & (2 ** (at - moved - 1))) !== 0,
+            );
+            stubStorage();
+            const seed: CardDraft = {
+              cardId: "card-1",
+              lifecycle: "opening-1",
+              revision: 1,
+              answers: [look(OLDER)],
+              words: "",
+              notes: [],
+            };
+            const home = draftStandIn([seed]);
+            let held = seed;
+            const at = windowWith([CARD_DRAFTS]);
+            let letRead = () => {};
+            at.drafts.mockImplementation(
+              () =>
+                new Promise((resolve) => {
+                  letRead = () => resolve([held]);
+                }),
+            );
+            at.draft.mockImplementation(async (cardId, change) => {
+              const answer = home.change(cardId, change);
+              held = answer.draft;
+              return answer;
+            });
+            // The page as the bridge keeps it (src/shared/plugins/frameScript.ts and frameFormScript.ts).
+            const born = () => ({
+              waiting: [lookOf(at.state().cardAnswers["card-1"]?.answers)],
+              value: OPENING,
+              byPage: true,
+              posted: "",
+            });
+            let body = born();
+            let open = false;
+            const post = () => {
+              const now = {
+                ...reading([look(body.value)]),
+                ...(body.byPage ? { pageSet: ["look"] } : {}),
+              };
+              if (JSON.stringify(now) === body.posted) return;
+              body.posted = JSON.stringify(now);
+              at.read(now);
+            };
+            const take = (value: number | undefined) => {
+              if (value === undefined || kind === "keeps") return;
+              const shown = kind === "rounds" ? Math.round(value / 10) * 10 : value;
+              if (shown === body.value) return;
+              body.value = shown;
+              body.byPage = true;
+            };
+            const start = () => {
+              open = true;
+              for (const value of body.waiting) take(value);
+              post();
+            };
+            vi.mocked(fillShownBodies).mockImplementation((_cardId, answers) => {
+              if (!open) {
+                body.waiting.push(lookOf(answers as FrameAnswer[]));
+                return false;
+              }
+              take(lookOf(answers as FrameAnswer[]));
+              // The page reads its answers on its own turn, after the window's write.
+              queueMicrotask(post);
+              return true;
+            });
+            at.stack([{ id: "card-1", lifecycleId: "opening-1" }]);
+            await vi.advanceTimersByTimeAsync(0);
+            for (const [at_, step] of order.entries()) {
+              if (pausedBefore[at_]) await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+              if (step === "read") letRead();
+              else if (step === "open") start();
+              else if (step === "change") {
+                held = home.elsewhere("card-1", { answers: [look(NEWER)] });
+                at.hear(held);
+              } else if (step === "move") {
+                body.value = MOVED;
+                body.byPage = false;
+                post();
+              } else {
+                body = born();
+                start();
+              }
+              await vi.advanceTimersByTimeAsync(0);
+            }
+            await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+            const got = {
+              sent: at.draft.mock.calls.map(([, change]) => lookOf(change.answers)),
+              shown: body.value,
+              home: lookOf(held.answers),
+            };
+            const want = expected(kind, order, pausedBefore);
+            const steps = order.map((step, at_) => (pausedBefore[at_] ? `pause ${step}` : step));
+            if (JSON.stringify(got) !== JSON.stringify(want))
+              failures.push(
+                `${kind}: ${steps.join(", ")}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`,
+              );
+            vi.clearAllTimers();
+          }
+        }
+    } finally {
+      vi.mocked(fillShownBodies).mockImplementation(() => false);
+    }
+    expect(failures).toEqual([]);
+    // 86 orders, each with a pause or none before every step after the move
+    // (190 cases), for the three previews.
+    expect(cases).toBe(570);
   });
 });

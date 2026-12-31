@@ -30,7 +30,7 @@ export class LaneRefusals {
   /**
    * Sets the count on the lane's failing rows, or clears it for a failure in
    * no refusal's words. A row that never failed takes no count, since
-   * `InboxStore.endOutage` clears only failing rows.
+   * `LaneHolds.endOutage` clears only failing rows.
    */
   set(recipient: string, counted?: { words: string; inARow: number }): void {
     this.changed();

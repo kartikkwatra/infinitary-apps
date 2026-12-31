@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { useState } from "react";
 import { StatusDot } from "../../design";
 import type { PhoneAccountRow, PhoneIntelligence, PhoneMeter } from "../../settings/phonePages";
@@ -87,7 +88,7 @@ function Account({ row }: { row: PhoneAccountRow }) {
         </div>
         {seat?.caption && <Note>{seat.caption}</Note>}
         <div className="phone-account-meters" data-dimmed={seat?.dimmed ? "" : undefined}>
-          <p>{[row.name, row.sub].filter(Boolean).join(" · ")}</p>
+          <p>{[row.name, row.sub].filter(Boolean).join(FACT_GAP)}</p>
           {row.meters.map((meter) => (
             <Meter key={meter.id} meter={meter} />
           ))}
@@ -107,7 +108,9 @@ function Meter({ meter }: { meter: PhoneMeter }) {
         <i style={{ width: `${meter.fill}%`, background: `var(--${meter.bar})` }} />
         {meter.clock !== undefined && <b style={{ insetInlineStart: `${meter.clock}%` }} />}
       </span>
-      <span style={{ color: `var(--${meter.figure})` }}>{meter.text}</span>
+      <span className="phone-meter-figure" style={{ color: `var(--${meter.figure})` }}>
+        {meter.text}
+      </span>
       {meter.reset && <small>{meter.reset}</small>}
     </div>
   );

@@ -263,7 +263,7 @@ describe("the first mate on a model its account refuses", () => {
       t.agent.dispose();
       now = install(t.db);
     }
-    expect(now.inbox.stuck(FIRSTMATE_RECIPIENT)).toBeDefined();
+    expect(now.inbox.holds.stuck(FIRSTMATE_RECIPIENT)).toBeDefined();
     const before = now.sessions.length;
     return {
       ...now,

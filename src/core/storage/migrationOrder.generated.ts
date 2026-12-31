@@ -14,6 +14,10 @@ import { migration as heartbeatAnswersStep } from "./migration-steps/heartbeat-a
 import { migration as taskSearchIndexStep } from "./migration-steps/task-search-index";
 import { migration as placeQuestionsStep } from "./migration-steps/place-questions";
 import { migration as projectRunsInStep } from "./migration-steps/project-runs-in";
+import { migration as cardLinkPreviewStep } from "./migration-steps/card-link-preview";
+import { migration as endedCardDraftsStep } from "./migration-steps/ended-card-drafts";
+import { migration as ownLevelsStep } from "./migration-steps/own-levels";
+import { migration as projectBatchBranchStep } from "./migration-steps/project-batch-branch";
 
 export const MIGRATION_STEPS: readonly Migration[] = [
   cardRowEndingsStep,
@@ -30,4 +34,8 @@ export const MIGRATION_STEPS: readonly Migration[] = [
   taskSearchIndexStep,
   placeQuestionsStep,
   projectRunsInStep,
+  cardLinkPreviewStep,
+  endedCardDraftsStep,
+  ownLevelsStep,
+  projectBatchBranchStep,
 ];

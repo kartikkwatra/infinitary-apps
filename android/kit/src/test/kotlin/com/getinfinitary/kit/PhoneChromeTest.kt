@@ -38,10 +38,11 @@ class PhoneChromeTest {
     /**
      * Formal verification, bounded check: every trace of 1 to 5 steps of 3 to 64 dp up or down, from the top, the middle
      * and near the end of bodies overflowing by 60, 119, 120, 300 and 2,600 dp, run through the rule the app calls, with
-     * Home's move of the words as the bar leaves and returns. After each step: never hidden within 8 dp of the top, within
-     * 1 of the end, or for an overflow under 120; hidden only once the unbroken downward travel reached 40; shown once the
-     * unbroken upward travel reaches 24; the words keep their place on screen across every hide and show, and the reading
-     * after that move changes nothing; and while hidden inside the end zone the row's top edge meets the last line.
+     * Home's move of the words as the bar leaves and returns. After each step: never hidden within 8 dp of the top or
+     * for an overflow under 120; hidden only once the unbroken downward travel reached 40; shown once the unbroken upward
+     * travel reaches 24; the words keep their place on screen across every hide and show, and the reading after that move
+     * changes nothing; and while hidden inside the end zone the row's top edge meets the last line. Where the trace rests,
+     * the chrome is whole inside the end zone and stays away before it.
      */
     @Test fun hidesOnlyWhileReadingAndComesBack() {
         var cases = 0
@@ -78,7 +79,6 @@ class PhoneChromeTest {
                     }
                     val distance = travel(overflow, chrome.hidden) - offset
                     if (offset <= 8) assertFalse("$name: hidden at the top", chrome.hidden)
-                    if (distance <= 1) assertFalse("$name: hidden at the end", chrome.hidden)
                     if (chrome.hidden) {
                         // The scroller keeps the zone under its words while hidden, so the last line stands `distance`
                         // below the zone's top, and the row rides up `ride` of the zone.
@@ -87,6 +87,10 @@ class PhoneChromeTest {
                         assertTrue("$name: row at $rowTop, last line at $lastLine", abs(lastLine - rowTop) < 0.001)
                     }
                 }
+                val distance = travel(overflow, chrome.hidden) - offset
+                val read = chrome.hidden && distance >= zone
+                chrome.rested()
+                assertEquals("overflow $overflow from $start trace $trace: at rest $distance from the end", read, chrome.hidden)
             }
         }
         assertEquals(5 * 3 * (10 + 100 + 1_000 + 10_000 + 100_000), cases)

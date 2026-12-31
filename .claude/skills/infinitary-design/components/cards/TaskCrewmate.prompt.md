@@ -21,15 +21,15 @@ A mark is `--fg-3`; it takes `--hot` on a call that is running and on the words 
 - The crewmate's words, a dot: in the UI face, `--text-base`, `--fg-1`, wrapping as written, with the few marks a crewmate writes drawn (`SaidText`): a heading and `**bold**` in `--weight-semibold`, `` `code` `` in mono `--text-sm`, a fenced block in a `--bg-1` panel at `--radius-s`, `--space-2` by `--space-3`, mono `--text-sm`, and bulleted and numbered lists indented `--space-4` with `--fg-2` markers.
   Its blocks sit `--space-2` apart and a list's items `--space-1`; every other mark reads as typed.
 - A call, a dot: the tool's name in `--fg-1`, its target in parentheses in `--fg-2` (a path in the working copy relative to it, a command, a page), then the line the crewmate wrote with it in `--fg-3`, one `ch` apart.
-  Under it, an elbow and what it answered: its first line in `--fg-3`, then `·` and a fold, `+11 lines`, in `--accent`, which opens the whole text in a `--bg-1` panel, `--radius-s`, `--text-xs`, kept to 320 px and scrolling inside.
+  Under it, an elbow and what it answered: its first line in `--fg-3`, then the gap and a fold, `+11 lines`, in `--accent`, which opens the whole text in a `--bg-1` panel, `--radius-s`, `--text-xs`, kept to 320 px and scrolling inside.
   An error's first line is `--danger`; a call that has not answered reads `running…` in the running turn, else `no result`; one that answered nothing reads `no output`.
 - An edit or a write: the elbow reads what it changed, `Added 3 lines, removed 1 line`, and its fold opens the diff: a `--line-1` box at `--radius-s`, `--text-xs`, each line marked `+ ` in `--ok` on `--ok-dim`, `- ` in `--danger` on `--danger-dim`, or two spaces in `--fg-3` for a line it kept; separate edits sit a hairline apart, and past 80 lines the rest are counted.
 - A picture a call answered with, under its elbow: up to 240 px tall on `--bg-1` with a `--line-1` border at `--radius-s`, whole; a press shows it at its own size and another press brings it back.
-- A line it was sent, `>`: the captain's in `--fg-1` after a `--captain` mark, the captain's words alone; the first mate's and the app's after the micro label `FIRST MATE` or `FROM THE APP`, their first line with a fold to the rest.
+- A line it was sent, `>`: the captain's in `--fg-1` after a `--captain` mark, the captain's words alone; the first mate's and the app's after the micro label `First mate` or `From the app`, their first line with a fold to the rest.
   A captain's line the crewmate has not taken yet ends in `queued`, `--text-xs` `--warn`.
 - The app's own tools as blocks, a dot then a `--line-1` box at `--radius-m`, `--space-2` by `--space-3`, in the UI face at `--text-sm`, its label the mono micro label in `--fg-3`:
-  - `PLAN · 2 OF 4` with the note's words in `--fg-1` and each item with the record's own plan mark (a check, a lit ring, a hollow ring, a dash), or `PROGRESS` alone for a note with no plan;
-  - `REPORT · open` with its headline in `--fg-1`, opening to the whole text;
+  - `PLAN 2 OF 4` with the note's words in `--fg-1` and each item with the record's own plan mark (a check, a lit ring, a hollow ring, a dash), or `PROGRESS` alone for a note with no plan;
+  - `REPORT open` with its headline in `--fg-1`, opening to the whole text;
   - `CARD`, with how it ended once it closed, its title in `--fg-1`, and Show the card, a small secondary Button, while the stage holds it or once it closed (the past card);
   - the pull request's noun, its label as a link in `--accent` before the title it opened with, and its checks with the fact strip's dot and words while the work is live.
 - `You stopped its turn.`, `Your first mate stopped its turn.`, `Its conversation was shortened to fit.` and a failed turn's words, each a note in the UI face, `--fg-3`.
@@ -42,9 +42,9 @@ It follows its end while the captain reads there, and stays where the captain sc
 
 **Under the transcript**, a `--line-1` hairline, then:
 
-- The status line, mono `--text-xs` `--fg-3`: a `StatusDot` and the state - `Working…` in `--hot` with the turn's age (`12s`, `4m 05s`), the `⌃C` KeyCap and `to interrupt`, then `Stop` as an `--accent` text button (`Stopping…` while it goes); `Paused · you hold its browser` (`captain`); `Waiting on you` (`warn`); `Idle` (`idle`).
-- The prompt: a box at `--radius-m` on `--surface-input` with a `--line-1` border, the hairline and focus ring taking `--line-2` and `--focus-ring` while it is focused; a mono `>` in `--accent`, the shared message field at `--text-sm` growing to six lines or to the room the card has left, then scrolling inside, and `to the crewmate · ↩` in `--text-xs` `--fg-3` at its right.
-  Notes made with Point at on the task's running page wait above the box as queued notes (`TaskBrowser.prompt.md`, "Point at"); while any wait the caption reads `Send 1 note · ↩`, and Enter sends them with whatever is typed, or alone.
+- The status line, mono `--text-xs` `--fg-3`: a `StatusDot` and the state - `Working…` in `--hot` with the turn's age (`12s`, `4m 05s`), the `⌃C` KeyCap and `to interrupt`, then `Stop` as an `--accent` text button (`Stopping…` while it goes); `Paused you hold its browser` (`captain`); `Waiting on you` (`warn`); `Idle` (`idle`).
+- The prompt: a box at `--radius-m` on `--surface-input` with a `--line-1` border, the hairline and focus ring taking `--line-2` and `--focus-ring` while it is focused; a mono `>` in `--accent`, the shared message field at `--text-sm` growing to six lines or to the room the card has left, then scrolling inside, and `to the crewmate ↩` in `--text-xs` `--fg-3` at its right.
+  Notes made with Point at on the task's running page wait above the box as queued notes (`TaskBrowser.prompt.md`, "Point at"); while any wait the caption reads `Send 1 note ↩`, and Enter sends them with whatever is typed, or alone.
   Its placeholder reads `Tell the crewmate something; it hears it at its next step` while a turn runs, else `Tell the crewmate what to do next`.
   A refusal is one `--danger` `--text-sm` line under it; the draft stays.
 

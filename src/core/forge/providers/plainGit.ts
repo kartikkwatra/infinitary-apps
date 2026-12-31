@@ -161,7 +161,7 @@ export class PlainGitForge implements Forge {
 
 /** Known git shapes, keyed on git's own words, never loose ones. */
 const SIGN_IN =
-  /could not read Username|Authentication failed for|Permission denied \(publickey\)/i;
+  /could not read (?:Username|Password) for|Authentication failed for|Permission denied \(publickey\)/i;
 const TRANSIENT =
   /Could not resolve host|Failed to connect|Connection timed out|Connection refused|Operation timed out|The remote end hung up unexpectedly/i;
 

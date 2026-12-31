@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "no-page-from-background-crew",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Linux, crew working in the background no longer opens your browser out of sight",
+      "body": "When Infinitary runs in the background on Linux, a crewmate's command that tries to open a web page now opens nothing and is told to use its own task browser or ask you on a card. Before, it could start your browser on a hidden display, where you saw nothing and your browser then would not open a window on your desktop.",
+      "noPicture": "No screen changes: a crewmate's command opens no page while the app runs in the background on Linux.",
+      "noDocsSite": "No docs site page covers what a crewmate's commands may open; the Linux setup page is unchanged.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

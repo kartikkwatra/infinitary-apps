@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unit-reach-owners-split",
+      "reason": "Gives the test chooser's owner cases a file of their own without changing app behavior, which tests a change runs or any case."
+    }
+  ]
+}

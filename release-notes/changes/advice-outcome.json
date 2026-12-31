@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "advice-outcome",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "See what the adviser concluded on a finding card",
+      "body": "After you press Advise on a review's findings, the card now opens with what the other model concluded: whether it agrees, which option it would pick and why, whether each finding is true, and what the reviewer then changed. Its pick, and the option recommended before, are marked on the options themselves. What it checked is one click away.",
+      "picture": {
+        "dark": "advice-outcome-dark.webp",
+        "light": "advice-outcome-light.webp",
+        "alt": "A Review finding card titled Keep the Later copy, back from its advice. A block at its top says the adviser offers a new option, now on this card, then names its pick, the option that was recommended before and its reason."
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

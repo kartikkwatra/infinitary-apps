@@ -6,6 +6,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
+/** What stands between separate facts in one line of text: an em space, as the desktop's `FACT_GAP`. */
+const val FACT_GAP: String = "\u2003"
+
 /**
  * A line the Mac saved as a fact (docs/i18n.md, "Saved facts"): a catalog message by name and what fills its blanks, so
  * the phone words it in its own language when it shows it. The Mac's `said.ts` owns the shape.
@@ -151,7 +154,7 @@ object PhoneWords {
      * is set apart, so a text that takes its direction from its first letter lays the parts in the language's order
      * and a Latin name keeps its own. A row all in Latin letters stays as it is, reading left to right as on the desktop.
      */
-    fun row(parts: List<String>, between: String = " · "): List<String> {
+    fun row(parts: List<String>, between: String = FACT_GAP): List<String> {
         val turns = words().rightToLeft && parts.any { part -> part.any { readsRightToLeft(it.code) == true } }
         return parts.mapIndexed { at, part ->
             (if (at == 0) (if (turns) "\u200F" else "") else between) + (if (turns) apart(part) else part)
@@ -190,6 +193,9 @@ object PhoneWords {
     fun word(said: PhoneSaid): String? {
         // A note is the app's own wording, so it stays bare, as a part does below.
         if (said.m == PhoneContract.saidNoted) return numbered(said, 0)?.let { worded("feedNoted", listOf(it), null) }
+        // A list or a tally can stand as the whole fact, such as the Automatic wait naming each computer's reasons.
+        if (said.m == PhoneContract.saidList) return list(said)
+        if (said.m == PhoneContract.saidTally) return tally(said)
         val blanks = fills(said.m) ?: return null
         val count = count(said.m)
         val filled = mutableListOf<Any>()
@@ -220,15 +226,14 @@ object PhoneWords {
     }
 
     /**
-     * A list fill in the app's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed messages
-     * under "0", "1" and on, each with no blanks of its own, or null when any is not one this catalog words.
+     * A list in the app's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed messages under
+     * "0", "1" and on, each one's own fills under its number and a dot, or null when the list is empty or any message is
+     * not one this catalog words.
      */
     private fun list(part: PhoneSaid): String? {
         val given = part.a.orEmpty()
-        val items = (0 until given.size).map { at ->
-            val name = (given[at.toString()] as? PhoneSaid.Fill.words)?.words ?: return null
-            word(PhoneSaid(name)) ?: return null
-        }
+        val items = mutableListOf<String>()
+        while (given[items.size.toString()] != null) items += numbered(part, items.size) ?: return null
         return if (items.isEmpty()) null else PhoneFormats.list(items)
     }
 
@@ -241,7 +246,7 @@ object PhoneWords {
         val given = part.a.orEmpty()
         val items = mutableListOf<String>()
         while (given[items.size.toString()] != null) items += numbered(part, items.size) ?: return null
-        return if (items.isEmpty()) null else items.joinToString(" · ")
+        return if (items.isEmpty()) null else items.joinToString(FACT_GAP)
     }
 
     /**

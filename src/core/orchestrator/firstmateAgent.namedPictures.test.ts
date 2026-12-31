@@ -55,6 +55,7 @@ describe("work that names several messages carries all their pictures", () => {
       title: "Fix the settings dialog",
       goal: "The settings dialog opens and closes cleanly.",
       user_words: "fix the settings dialog",
+      shape: { kind: "fix" },
     });
     const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
     await started(f, taskId);
@@ -154,6 +155,7 @@ describe("work that names several messages carries all their pictures", () => {
       goal: "The settings dialog opens and closes cleanly.",
       user_words: "the dialog before and after, and the error it shows",
       ask_id: asks.map((ask) => ask.id),
+      shape: { kind: "fix" },
     });
     const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
     await started(f, taskId);
@@ -268,6 +270,7 @@ describe("work that names several messages carries all their pictures", () => {
       title: "Fix the settings dialog",
       goal: "The settings dialog opens and closes cleanly.",
       user_words: "fix the settings dialog",
+      shape: { kind: "fix" },
     });
     const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
     const shown = Array.from({ length: 6 }, (_, n) => solidPng(30 * n, 40, 200 - 30 * n));
@@ -326,6 +329,7 @@ describe("work that names several messages carries all their pictures", () => {
       title: "Fix the settings dialog",
       goal: "The settings dialog opens and closes cleanly.",
       user_words: "fix the settings dialog",
+      shape: { kind: "fix" },
     });
     const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
     const picture = solidPng(250, 250, 10);
@@ -362,6 +366,7 @@ describe("work that names several messages carries all their pictures", () => {
       title: "Fix the settings dialog",
       goal: "The settings dialog opens and closes cleanly.",
       user_words: "fix the settings dialog",
+      shape: { kind: "fix" },
     });
     const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
     await f.agent.converse({ text: "and this one too", images: [solidPng(250, 250, 10)] });

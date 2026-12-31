@@ -33,6 +33,8 @@ export type HomeVideosOptions = Pick<
   choice(): VideoGenerationChoice;
   /** A computer's sign-ins as it last said them, null while it has said nothing (`SignInsNow`). */
   signIns(machineId: string): { accounts: readonly GrokSignIn[] } | null;
+  /** Whether an account on a computer may serve the task's project (Use on, `AccountSelector.allows`). */
+  allows(machineId: string, accountId: string, taskId: string): boolean;
   /** The device ids of the computers that run work. */
   workComputers(): readonly string[];
   bindAccount(accountId: string, providerId: string): Promise<SessionBinding>;
@@ -62,10 +64,19 @@ export class HomeVideos {
     return this.refusals.apply(videoAccountsOf(this.options.signIns(machineId)?.accounts ?? []));
   }
 
-  /** Whether a crewmate session opening now on a computer is served `generate_video`. */
-  served(machineId: string): boolean {
+  /** The same accounts as the task's videos may use them, each its Use on leaves out marked. */
+  private accountsFor(machineId: string, taskId: string): VideoAccount[] {
+    return this.accountsOn(machineId).map((account) =>
+      this.options.allows(machineId, account.id, taskId) ? account : { ...account, leftOut: true },
+    );
+  }
+
+  /** Whether the task's crewmate session opening now on a computer is served `generate_video`. */
+  served(machineId: string, taskId: string): boolean {
     const choice = this.options.choice();
-    return this.accountsOn(machineId).some((account) => videoAccountServes(choice, account));
+    return this.accountsFor(machineId, taskId).some((account) =>
+      videoAccountServes(choice, account),
+    );
   }
 
   view(): VideoGenerationView {
@@ -88,7 +99,7 @@ export class HomeVideos {
     return generateVideo(
       {
         ...this.options,
-        accounts: () => this.accountsOn(LOCAL_MACHINE_ID),
+        accounts: () => this.accountsFor(LOCAL_MACHINE_ID, caller.taskId),
         bind: (accountId) => this.options.bindAccount(accountId, GROK_PROVIDER_ID),
         onPlanRefused: (account) => this.refusals.mark(account),
       },

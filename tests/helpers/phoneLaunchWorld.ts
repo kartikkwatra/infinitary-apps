@@ -267,7 +267,8 @@ const RETURNS_RISK = {
   },
 };
 
-const MAP_PART = readFileSync(
+/** The map part as the Advanced architecture runbook ships it, which a card copies whole. */
+export const MAP_PART = readFileSync(
   new URL(
     "../../resources/runbooks/architecture/skills/advanced-architecture/parts/map.html",
     import.meta.url,

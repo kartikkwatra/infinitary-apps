@@ -69,7 +69,7 @@ test("a paired browser holds a call: it plays the voice, and its microphone clos
     );
     const tab = await browser.newPage();
     await watchSound(tab);
-    await pairTab(launched.page, tab);
+    await pairTab(launched.app, launched.page, tab);
     const row = tab.locator("[data-call-row]");
     const notice = tab.locator('[data-call-notice="dropped"]');
     const call = async () => {

@@ -252,7 +252,7 @@ describe("ModelsSection - where a control sits says how far it reaches", () => {
   });
 
   it("counts models in no level as not in use in the header", () => {
-    expect(render(slots)).toContain("hard 1 · normal 1 · 1 not in use");
+    expect(render(slots)).toContain("hard 1\u2003normal 1\u20031 not in use");
   });
 
   it("says all crew work goes to a model set to always use, in the order routing tries them", () => {
@@ -338,7 +338,7 @@ describe("ModelsSection - Decisions and Live voice beside Models", () => {
   it("says a pick that cannot answer is unavailable and that the cheapest model answers", () => {
     const html = render(slots, pinned("fallback"));
     expect(row(html)).not.toContain("GPT-6 Luna");
-    expect(row(html)).toContain("chosen model unavailable · using your cheapest slotted model");
+    expect(row(html)).toContain("chosen model unavailable, using your cheapest slotted model");
     expect(html).not.toContain("decisions auto");
   });
 
@@ -356,13 +356,13 @@ describe("ModelsSection - Decisions and Live voice beside Models", () => {
   it("says nothing answers when a held pick cannot", () => {
     const html = render(slots, pinned("held"));
     expect(row(html)).not.toContain("GPT-6 Luna");
-    expect(row(html)).toContain("chosen model unavailable · decisions go unanswered");
+    expect(row(html)).toContain("chosen model unavailable, decisions go unanswered");
     expect(row(html)).toContain('data-tone="warn"');
   });
 });
 
 // Intent: #683 - after Jev's reader check answered, the row read "last answer
-// fails · 2222 tokens", an untranslated option id that also read like a failed
+// fails 2222 tokens", an untranslated option id that also read like a failed
 // call. It names the use and each reading in the window's language instead.
 describe("ModelsSection - the decision row's last answer", () => {
   const slots: ModelSlotsView = {
@@ -408,19 +408,19 @@ describe("ModelsSection - the decision row's last answer", () => {
 
   it("names the use and each reading in words", () => {
     expect(lastLine(render(slots, jevAnswered(readerCheck)))).toBe(
-      "last answer · Reader check on cards: sentences too long and opening says what it means · 2,222 tokens",
+      "last answer\u2003Reader check on cards: sentences too long and opening says what it means\u20032,222 tokens",
     );
   });
 
   it("says it in the window's language", () => {
     expect(lastLine(inLanguage("zh-Hans", () => render(slots, jevAnswered(readerCheck))))).toBe(
-      "上次回答 · 卡片读者检查：句子太长和开头说明了对你的意义 · 2,222 个 token",
+      "上次回答\u2003卡片读者检查：句子太长和开头说明了对你的意义\u20032,222 个 token",
     );
   });
 
   it("says the tokens alone for a home that does not name the use", () => {
     const { use: _use, answers: _answers, ...older } = readerCheck;
-    expect(lastLine(render(slots, jevAnswered(older)))).toBe("last answer · 2,222 tokens");
+    expect(lastLine(render(slots, jevAnswered(older)))).toBe("last answer\u20032,222 tokens");
   });
 });
 
@@ -467,7 +467,7 @@ describe("inline reasoning capability states", () => {
     );
     expect(html).not.toContain("<select");
     expect(html).toContain(REASONING_WORDS.useLevelDefault);
-    expect(html).not.toContain("Saved High · choices unavailable");
+    expect(html).not.toContain("Saved High\u2003choices unavailable");
   });
 });
 

@@ -25,7 +25,9 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { closedCopiesParked, gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { deferred } from "../../../tests/helpers/deferred";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { removeOnceGitEnds } from "../../../tests/helpers/trackedGit";
 import {
@@ -80,7 +82,7 @@ describe("CrewSupervisor", () => {
       repoId: repo.id,
     });
     await tick();
-    const read = sessionSpecs[0]?.tools.find((tool) => tool.name === "github_read");
+    const read = heldTools(sessionSpecs[0]).find((tool) => tool.name === "github_read");
     if (!read) throw new Error("the crewmate holds no github_read");
     const start = Date.now();
     crewmate.emit({ type: "tool_start", taskId, callId: "call-1", toolName: "github_read" });
@@ -254,8 +256,9 @@ describe("closed task worktrees always go, work saved first (real git)", {
     expect(tasks.timeline(taskId).find((entry) => entry.data?.releaseEvidence)?.data).toMatchObject(
       { releaseEvidence: "PR #65 merged with this work" },
     );
-    await vi.waitFor(() => expect(existsSync(cwd)).toBe(false), REAL_GIT_WAIT);
-    await harness.realWorkspace?.deletionsSettled();
+    // The copy goes behind the close's answer (docs/task-record.md, "After the close answers").
+    await closedCopiesParked(harness);
+    expect(existsSync(cwd)).toBe(false);
     expect(await git(repoDir, ["branch", "--list", branch])).toBe("");
     // The history rides along: the kept commit holds the original commit and its file.
     expect(await git(repoDir, ["merge-base", "--is-ancestor", original, kept(taskId)])).toBe("");
@@ -457,6 +460,150 @@ describe("closed task worktrees always go, work saved first (real git)", {
     expect(await workspace.listWorktreeDirs()).toEqual(["live1"]);
     expect(events.filter((event) => event.type === "firstmate_note")).toEqual([]);
   });
+
+  // Intent (docs/task-record.md, "After the close answers"): a close answers
+  // before its working copy is saved, so work that builds on that copy waits
+  // for the save, or it starts without the edits nobody had committed.
+  it.each([
+    {
+      builds: "takes its branch",
+      closes: "just before the start",
+      shape: (key: string) => ({ branch_from: key }),
+      startsAt: ({ cwd }: { cwd: string; brief: string }) => git(cwd, ["rev-parse", "HEAD"]),
+    },
+    {
+      builds: "takes its branch",
+      closes: "while the start is under way",
+      shape: (key: string) => ({ branch_from: key }),
+      startsAt: ({ cwd }: { cwd: string; brief: string }) => git(cwd, ["rev-parse", "HEAD"]),
+    },
+    {
+      builds: "brings its work together with another task's",
+      closes: "just before the start",
+      shape: (key: string) => ({ merge_from: [key, "gauge"] }),
+      startsAt: async ({ brief }: { cwd: string; brief: string }) => brief,
+    },
+  ])(
+    "a task that $builds starts only once the task closed $closes has its edits saved",
+    async ({ closes, shape, startsAt }) => {
+      const harness = await commissionReal();
+      const { supervisor, tasks, crewmate, taskId, cwd, repoDir, realWorkspace } = harness;
+      if (!realWorkspace) throw new Error("The harness has no real workspace.");
+      writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
+      seedTask(tasks, { id: "gauge", title: "Correct the gauge", status: "idle" });
+      tasks.close("gauge", { status: "done", reason: "finished", actor: "host" });
+      const next = supervisor.intake.plan({
+        title: "Relabel the dial",
+        intent: intentOf("relabel the dial"),
+        shape: shape(tasks.get(taskId)?.key ?? taskId),
+      });
+      // The save goes on once the start either waits for it or begins without it.
+      const reached = deferred<void>();
+      const retire = realWorkspace.retireTaskWorktree.bind(realWorkspace);
+      vi.spyOn(realWorkspace, "retireTaskWorktree").mockImplementationOnce(async (...asked) => {
+        await reached.promise;
+        return retire(...asked);
+      });
+      const created = vi.spyOn(realWorkspace, "createTaskWorktree");
+      const waited = vi.spyOn(supervisor.settling.closing, "workspaceRetired");
+      const close = () =>
+        supervisor.settling.closing.closeTask(taskId, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+      if (closes === "just before the start") await close();
+      else {
+        // The start asks for the repository once it has looked for copies to wait for.
+        const repository = realWorkspace.ensureDefaultRepo.bind(realWorkspace);
+        vi.spyOn(realWorkspace, "ensureDefaultRepo").mockImplementationOnce(async () => {
+          await close();
+          return repository();
+        });
+      }
+
+      const started = supervisor.starts.startQueuedNow(next.key);
+      await vi.waitFor(
+        () =>
+          expect(
+            waited.mock.calls.length + created.mock.calls.length,
+            "the start got going",
+          ).not.toBe(0),
+        REAL_GIT_WAIT,
+      );
+      expect(created).not.toHaveBeenCalled();
+      reached.resolve();
+      await started;
+
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+      const saved = await git(repoDir, ["rev-parse", kept(taskId)]);
+      expect(await git(repoDir, ["show", `${saved}:meter.txt`])).toBe("edited, never committed");
+      expect(
+        await startsAt({
+          cwd: tasks.get(next.id)?.worktreeDir ?? "",
+          brief: crewmate.promptCalls[1] ?? "",
+        }),
+      ).toContain(saved);
+      await closedCopiesParked(harness);
+      await supervisor.disposeAll();
+    },
+  );
+
+  // Same intent: a task can also close once a start has taken its commit, or
+  // before a failed start is tried again on the copy it left. Its edits are
+  // then saved too late for the new copy, so only the brief can tell.
+  it.each([
+    { closes: "while the copy that builds on it is made", failsFirst: false },
+    { closes: "between a failed start and its retry", failsFirst: true },
+  ])(
+    "a task whose source closes $closes is told to bring in the edits saved since",
+    async ({ failsFirst }) => {
+      const harness = await commissionReal();
+      const { supervisor, tasks, sessions, crewmate, taskId, cwd, realWorkspace } = harness;
+      if (!realWorkspace) throw new Error("The harness has no real workspace.");
+      writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
+      const next = supervisor.intake.plan({
+        title: "Relabel the dial",
+        intent: intentOf("relabel the dial"),
+        shape: { branch_from: tasks.get(taskId)?.key ?? taskId },
+      });
+      const close = () =>
+        supervisor.settling.closing.closeTask(taskId, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+      const make = realWorkspace.createTaskWorktree.bind(realWorkspace);
+      const making = vi.spyOn(realWorkspace, "createTaskWorktree");
+      if (failsFirst) {
+        vi.mocked(sessions.open).mockRejectedValueOnce(new Error("Claude is not signed in here."));
+        await supervisor.starts.startQueuedNow(next.key);
+        await vi.waitFor(
+          () => expect(tasks.get(next.id)?.startNotice).toContain("not signed in"),
+          REAL_GIT_WAIT,
+        );
+        await close();
+      } else
+        making.mockImplementationOnce(async (...asked) => {
+          await close();
+          return make(...asked);
+        });
+
+      await supervisor.starts.startQueuedNow(next.key);
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+
+      expect(making).toHaveBeenCalledTimes(failsFirst ? 2 : 1);
+      const copy = tasks.get(next.id)?.worktreeDir ?? "";
+      const brief = crewmate.promptCalls[1] ?? "";
+      expect(existsSync(join(copy, "meter.txt"))).toBe(false);
+      expect(brief).not.toContain("its commits are already on your branch");
+      const told = /run git (merge \S+), then/.exec(brief)?.[1] ?? "the brief names no merge";
+      await git(copy, told.split(" "));
+      expect(readFileSync(join(copy, "meter.txt"), "utf8")).toBe("edited, never committed\n");
+      await closedCopiesParked(harness);
+      await supervisor.disposeAll();
+    },
+  );
 
   it("a save that fails keeps the tree and branch, and says so in the feed", async () => {
     const harness = await commissionReal();
@@ -870,7 +1017,9 @@ describe('the host\'s check watch (docs/forge.md, "The check watch")', () => {
     };
     await at(minutes(120));
     expect(crewmate.promptCalls).toHaveLength(prompts + 1);
-    expect(crewmate.promptCalls.at(-1)).toContain("say so with report needs_firstmate");
+    expect(crewmate.promptCalls.at(-1)).toContain(
+      "say so with infinitary-task-axi report needs_firstmate",
+    );
     expect(await specs[0]?.onCheckChange?.()).toContain("past the app's two-hour watch");
     await endTurn();
     expect(sorts.at(-1)).toEqual({ taskId, verdict: "routine", rule: "still-moving" });
@@ -1142,10 +1291,10 @@ describe("a local-only branch merged by hand (#1074)", () => {
       actor: "host",
       text: `Merged in commit ${head.slice(0, 12)}`,
     });
+    // The close's working copy goes behind its answer, and the warm pool it is
+    // handed to resets it in the project's git folder after that.
+    await closedCopiesParked({ tasks, realWorkspace });
     await supervisor.disposeAll();
-    // The close hands the task's working copy to the warm pool, whose reset
-    // goes on in the project's git folder after the close and the quit end.
-    await realWorkspace?.poolSettled();
     await removeOnceGitEnds(project.dir);
   });
 });

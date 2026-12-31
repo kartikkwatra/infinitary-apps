@@ -280,6 +280,29 @@ export const LINES_PASS = {
     ],
     started: ["task-digests"],
   },
+  "lines-wake-list-sweep": {
+    records: [
+      {
+        alias: "W741",
+        key: "INF-2",
+        title: "Tell issue #741 how the work ended",
+        status: "done",
+        closedReason: "superseded",
+        replacedBy: "LIST",
+      },
+      { alias: "R743", key: "INF-4", title: "Reproduce issue #743", status: "open", priority: 1 },
+      {
+        alias: "task-waiting-round",
+        key: "INF-5",
+        title: "Outside intake round",
+        goal: 'Answer the issue of waiting task INF-3 by docs/outside-intake.md, "A round for waiting tasks".',
+        status: "active",
+        internalStep: true,
+      },
+    ],
+    keys: { W742: "INF-3" },
+    started: ["task-waiting-round"],
+  },
   "lines-wake-send-priority": {
     records: [
       { alias: "R734", key: "INF-2", title: "Reproduce issue #734", status: "active", priority: 1 },

@@ -4,7 +4,7 @@ import {
   PROVIDER_SIGN_IN_TITLE,
 } from "../../src/core/orchestrator/hostCards";
 import { feedLineFrom } from "../../src/shared/feed";
-import { FIRSTMATE_SESSION_ID } from "../../src/shared/observe";
+import { FIRSTMATE_SESSION_ID } from "../../src/shared/firstmateSession";
 import { PLAIN_PROBLEM_FALLBACK } from "../../src/shared/plainProblem";
 import { type LaunchedApp, launchApp } from "./launch";
 import {

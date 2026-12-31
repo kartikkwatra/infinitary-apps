@@ -4,7 +4,8 @@
  * (INF-16041): it starts only on new issues, new comments, a timer and a manual start, never on a
  * pull request event or a pull request's code; every job runs on GitHub's hosted Ubuntu with no
  * cache; one job may write to issues and two may start the hand-off, all on main and none with
- * an agent or the plan's token, which only the agent steps of jobs in the intake environment name;
+ * an agent or the plan's token, which only the agent steps of jobs in the intake environment name,
+ * the closing look's among them;
  * and the agents hold no shell, web or write tool.
  */
 
@@ -54,9 +55,14 @@ const workflow = loadYamlFile(FILE) as {
 const jobs = Object.entries(workflow.jobs);
 const handoff = loadYamlFile(".github/workflows/intake-handoff.yml") as typeof workflow;
 const lab = loadYamlFile(".github/workflows/intake-lab.yml") as typeof workflow;
-const allJobs = [...jobs, ...Object.entries(handoff.jobs), ...Object.entries(lab.jobs)];
+const closing = loadYamlFile(".github/workflows/intake-closing.yml") as typeof workflow;
+const allJobs = [
+  ...jobs,
+  ...[handoff, lab, closing].flatMap((other) => Object.entries(other.jobs)),
+];
 const TOKEN = "secrets.CLAUDE_CODE_OAUTH_TOKEN";
-const AGENT_JOBS = ["read", "draft", "check", "judge"];
+const AGENT_JOBS = ["read", "draft", "check", "judge", "close"];
+const CLOSING_AGENT_JOBS = ["read", "close"];
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -114,6 +120,7 @@ describe("the intake shadow's workflow", () => {
     for (const id of ["post", "hand-off"])
       expect(workflow.jobs[id]!.if, id).toContain("github.ref == 'refs/heads/main'");
     expect(lab.permissions).toEqual({ contents: "read" });
+    expect(closing.permissions).toEqual({ contents: "read" });
     expect(lab.jobs["read-lab"]!.if).toBe("${{ github.ref == 'refs/heads/main' }}");
   });
 
@@ -137,13 +144,19 @@ describe("the intake shadow's workflow", () => {
   });
 
   it("names the plan's token only in the agent steps of jobs in the intake environment", () => {
-    for (const [id, job] of jobs) {
+    const agentJobs = [workflow, closing].flatMap((each) =>
+      Object.entries(each.jobs).map(
+        ([id, job]) =>
+          [id, job, (each === closing ? CLOSING_AGENT_JOBS : AGENT_JOBS).includes(id)] as const,
+      ),
+    );
+    for (const [id, job, runsAgent] of agentJobs) {
       const naming = job.steps.filter((step) => JSON.stringify(step).includes(TOKEN));
-      if (AGENT_JOBS.includes(id)) {
+      if (runsAgent) {
         expect(job.environment, id).toBe("intake-agents");
         expect(naming, id).toHaveLength(1);
         expect(naming[0]!.run, id).toMatch(
-          /node scripts\/intake\/shadow\/(agent\.mjs --role (reader|drafter|checker)|judge\.mjs --groups)\b/,
+          /node scripts\/intake\/shadow\/(agent\.mjs --role (reader|drafter|checker)|judge\.mjs --groups|close-read\.mjs --facts)\b/,
         );
         expect(Object.keys(naming[0]!.env ?? {}), id).toEqual(["CLAUDE_CODE_OAUTH_TOKEN"]);
       } else {
@@ -152,34 +165,39 @@ describe("the intake shadow's workflow", () => {
       }
     }
     expect(JSON.stringify(workflow).split(TOKEN)).toHaveLength(AGENT_JOBS.length + 1);
+    expect(JSON.stringify(closing).split(TOKEN)).toHaveLength(CLOSING_AGENT_JOBS.length + 1);
     expect(JSON.stringify([handoff, lab])).not.toContain("secrets.");
   });
 
-  // INF-17917: the judge names the answers that fit an issue before any draft can lead it.
-  it("gives the judge's job no draft: it downloads the picked digests alone", () => {
-    const downloads = workflow.jobs.judge!.steps.filter((s) =>
-      s.uses?.startsWith("actions/download-artifact@"),
-    );
-    expect(downloads.map((s) => s.with?.pattern)).toEqual([
-      "intake-to-judge-${{ matrix.batch.index }}",
-    ]);
-    const picks = workflow.jobs.check!.steps.find(
-      (s) => s.with?.name === "intake-to-judge-${{ matrix.batch.index }}",
-    );
-    expect(picks?.with?.path).toBe("${{ runner.temp }}/judge");
-    const commands = workflow.jobs
-      .check!.steps.filter((s) => s.run?.includes("$RUNNER_TEMP/judge"))
-      .flatMap((s) =>
-        s
-          .run!.replace(/\\\n\s*/g, "")
-          .trim()
-          .split(/\n|;|&&/),
+  // INF-17917: the judge names the answers that fit an issue before any draft can lead it; so do
+  // the closers (INF-20605), whose find holds the drafted reply back.
+  it.each(["judge", "close"])(
+    "gives the %s job no draft: it downloads the picked digests alone",
+    (id) => {
+      const downloads = workflow.jobs[id]!.steps.filter((s) =>
+        s.uses?.startsWith("actions/download-artifact@"),
       );
-    expect(commands.map((c) => c.trim().split(" ").slice(0, 2).join(" "))).toEqual([
-      "mkdir -p",
-      "node scripts/intake/shadow/judge-items.mjs",
-    ]);
-  });
+      expect(downloads.map((s) => s.with?.pattern)).toEqual([
+        "intake-to-judge-${{ matrix.batch.index }}",
+      ]);
+      const picks = workflow.jobs.check!.steps.find(
+        (s) => s.with?.name === "intake-to-judge-${{ matrix.batch.index }}",
+      );
+      expect(picks?.with?.path).toBe("${{ runner.temp }}/judge");
+      const commands = workflow.jobs
+        .check!.steps.filter((s) => s.run?.includes("$RUNNER_TEMP/judge"))
+        .flatMap((s) =>
+          s
+            .run!.replace(/\\\n\s*/g, "")
+            .trim()
+            .split(/\n|;|&&/),
+        );
+      expect(commands.map((c) => c.trim().split(" ").slice(0, 2).join(" "))).toEqual([
+        "mkdir -p",
+        "node scripts/intake/shadow/judge-items.mjs",
+      ]);
+    },
+  );
 
   // The review of the shadow part: the gate's sparse checkout once left out a file its scripts
   // import, which only a run on GitHub would have shown.
@@ -269,15 +287,17 @@ describe("the intake shadow's workflow", () => {
     expect(check).toBeGreaterThan(install);
     expect(at("list/ledger.json")).toBeGreaterThan(check);
     expect(steps[check]!.env).toBeUndefined();
-    for (const id of ["draft", "check", "judge", "gate"])
+    for (const id of ["draft", "check", "judge", "close", "gate"])
       expect((workflow.jobs[id] as Job & { if: string }).if, id).toContain(
         "needs.list.result == 'success'",
       );
   });
 
   it("installs Claude Code with what it needs to start in every job that runs it", () => {
-    for (const id of ["list", ...AGENT_JOBS]) {
-      const steps = workflow.jobs[id]!.steps;
+    for (const [id, { steps }] of [
+      ...["list", ...AGENT_JOBS].map((id) => [id, workflow.jobs[id]!] as const),
+      ...CLOSING_AGENT_JOBS.map((id) => [id, closing.jobs[id]!] as const),
+    ]) {
       const install = steps.findIndex((s) => s.run?.includes("shadow/install-claude.sh"));
       const run = steps.findIndex((s) => s.run?.includes("claude-code/node_modules/.bin/claude"));
       expect(install, id).toBeGreaterThanOrEqual(0);
@@ -286,24 +306,55 @@ describe("the intake shadow's workflow", () => {
   });
 
   it("reads at most 25 batches at once, and runs one list at a time", () => {
-    for (const id of ["read", "draft", "check", "judge", "gate"])
+    for (const id of ["read", "draft", "check", "judge", "close", "gate"])
       expect(workflow.jobs[id]!.strategy?.["max-parallel"], id).toBe(BATCHES_PER_RUN);
     expect(workflow.concurrency).toEqual({ group: "intake-shadow", "cancel-in-progress": false });
   });
 });
 
+// INF-20605: the look for fixed and repeated issues runs after first replies and never answers.
+describe("the workflow that looks at welcomed issues", () => {
+  it("starts on a timer and by hand, one run at a time, on main alone", () => {
+    expect(Object.keys(closing.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
+    expect(closing.concurrency).toEqual({ group: "intake-closing", "cancel-in-progress": false });
+    expect(closing.jobs.list!.if).toContain("github.ref == 'refs/heads/main'");
+    // Every other job needs the list, so none runs where it did not.
+    for (const [id, job] of Object.entries(closing.jobs))
+      if (id !== "list") expect([job.needs].flat(), id).toContain("list");
+  });
+
+  // Any run may upload an artifact by a store's name; only the workflow that writes it is believed.
+  it("keeps the open issues' digests 14 days, each store from the workflow that writes it", () => {
+    const kept = (job: Job) =>
+      job.steps
+        .filter((step) => step.with?.["retention-days"])
+        .map((step) => [step.with!.name, step.with!["retention-days"]]);
+    // Each look-up reads every kept copy's entry, and all workflows share one hourly limit of calls.
+    expect(kept(workflow.jobs["keep-digests"]!)).toEqual([["intake-digests", 14]]);
+    expect(kept(closing.jobs.keep!)).toEqual([["intake-closing-state", 14]]);
+    const read = (job: Job) =>
+      job.steps.flatMap((step) => step.run?.match(/intake-[a-z-]+:intake-[a-z]+\.yml/g) ?? []);
+    for (const job of [workflow.jobs.close!, closing.jobs.list!, closing.jobs.close!])
+      expect(read(job)).toEqual([
+        "intake-digests:intake-shadow.yml",
+        "intake-closing-state:intake-closing.yml",
+      ]);
+  });
+});
+
 describe("the shadow's agents", () => {
-  it("give the reader no tool and the drafter, judge and checker file reads alone", () => {
+  it("give the reader no tool and the drafter, judge, checker and closer file reads alone", () => {
     expect(ROLES.reader.tools).toEqual([]);
     expect(ROLES.drafter.tools).toEqual(["Read", "Glob", "Grep"]);
     expect(ROLES.judge.tools).toEqual(["Read", "Glob", "Grep"]);
     expect(ROLES.checker.tools).toEqual(["Read", "Glob", "Grep"]);
+    expect(ROLES.closer.tools).toEqual(["Read", "Glob", "Grep"]);
     for (const tool of ["Bash", "WebFetch", "WebSearch", "Write", "Edit", "Task"])
       expect(FORBIDDEN_TOOLS).toContain(tool);
   });
 
   it("start Claude Code with only the role's tools, refusing every other and loading no project settings", () => {
-    for (const role of ["reader", "drafter", "judge", "checker"] as const) {
+    for (const role of ["reader", "drafter", "judge", "checker", "closer"] as const) {
       const args = claudeArgs(role, { settingsFile: "/s.json", promptFile: "/p.md" });
       const flag = (name: string) => args[args.indexOf(name) + 1];
       expect(flag("--tools"), role).toBe(ROLES[role].tools.join(","));

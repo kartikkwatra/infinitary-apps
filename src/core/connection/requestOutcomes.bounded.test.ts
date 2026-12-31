@@ -59,10 +59,18 @@ class Wire extends EventEmitter {
   readonly readyState = WebSocket.OPEN;
   readonly up: ClientFrame[] = [];
   readonly down: string[] = [];
-  send(data: Buffer) {
-    this.up.push(JSON.parse(data.toString("utf8")));
+  private pieces: Buffer[] = [];
+  /** A frame past one piece, as a hello naming every contract change is, comes as the fragments of one message. */
+  send(data: Buffer, sending: { fin: boolean }) {
+    this.pieces.push(data);
+    if (!sending.fin) return;
+    this.up.push(JSON.parse(Buffer.concat(this.pieces).toString("utf8")));
+    this.pieces = [];
   }
-  ping() {}
+  /** A socket answers a ping by itself, and the outbox holds a frame's next piece until it does. */
+  ping(named: string) {
+    queueMicrotask(() => this.emit("pong", Buffer.from(named)));
+  }
   close() {}
   terminate() {
     this.emit("close", 1006, Buffer.alloc(0));

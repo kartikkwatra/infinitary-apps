@@ -2,7 +2,7 @@ import { z } from "zod";
 import { HERE } from "./deviceNames.ts";
 import { formatList, formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
-import { canReplaceSeal, sealStateSchema } from "./secretSeal.ts";
+import { sealStateSchema } from "./secretSeal.ts";
 import { secretUseFailureSchema } from "./secretUseFailure.ts";
 
 export const secretRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
@@ -375,6 +375,8 @@ export const secretsViewSchema = z.strictObject({
    * otherwise, or from an older home.
    */
   restart: z.literal(true).optional(),
+  /** Unavailable only because the keyring gives no answer (docs/secrets.md, "When the keyring does not answer"). */
+  unanswered: z.literal(true).optional(),
   /**
    * Whether Unlock and Set up keyring here take the keyring password typed
    * in a window on another computer (docs/secrets.md, "From a window on
@@ -830,22 +832,6 @@ export function secretsCrewOff(view: Pick<SecretsView, "availability" | "allows"
   return (
     (view.availability === "available" || view.availability === "uninitialized") &&
     view.allows === "nowhere"
-  );
-}
-
-/**
- * A paired recovery signs on the approving computer, never through the
- * first mate's own confirmation. An older home omits `allows`.
- */
-export function secretsRecoveryCannotConfirm(
-  view: Pick<SecretsView, "availability" | "allows" | "signedRecoveryHere" | "seal">,
-): boolean {
-  return (
-    !view.signedRecoveryHere &&
-    (view.availability === "lost" ||
-      view.availability === "tampered" ||
-      canReplaceSeal(view.seal)) &&
-    (view.allows ?? "here") !== "here"
   );
 }
 

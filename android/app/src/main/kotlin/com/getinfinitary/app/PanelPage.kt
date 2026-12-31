@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.inputmethod.InputMethodManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -33,7 +34,9 @@ import com.getinfinitary.kit.PhonePanelHold
 import com.getinfinitary.kit.PhonePanelLibrary
 import com.getinfinitary.kit.PhonePanelPush
 import com.getinfinitary.kit.PhonePanelRequest
+import com.getinfinitary.kit.PhonePanelSaid
 import com.getinfinitary.kit.PhonePanelStops
+import com.getinfinitary.kit.PhonePanelSummary
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.numeric
@@ -42,6 +45,7 @@ import com.getinfinitary.kit.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -131,6 +135,12 @@ class PanelPage(
     private val hold = PhonePanelHold()
     // One call however many there are, so the page's reads run once for them all.
     private val handover = PhonePanelHandover(scope) { list -> if (stand == Stand.Drawn) call("window.phonePanel.pushes($list)") }
+    /** What its page last said it holds, and whether that may still show. */
+    private val words = PhonePanelSaid()
+    /** What its folded header shows now: nothing once the words are too old to count as current. */
+    var summary by mutableStateOf<PhonePanelSummary?>(null)
+        private set
+    private var summaryEnds: Job? = null
     /** Its page ended out of sight: the column keeps its room without a view, since a closed WebView may not stay in it. */
     var waiting by mutableStateOf(false)
         private set
@@ -155,6 +165,7 @@ class PanelPage(
         web.settings.mediaPlaybackRequiresUserGesture = !panel.playsUntapped(card != null)
         web.onLift = ::tapped
         web.webViewClient = Client(served)
+        offerFocus(web)
         WebViewCompat.addWebMessageListener(web, BRIDGE, setOf(ORIGIN)) { source, message, _, isMainFrame, reply ->
             // The sandboxed frame never reaches native code, even if a WebView gave it the listener.
             if (isMainFrame && source === view) receive(message, reply)
@@ -247,11 +258,12 @@ class PanelPage(
         val sight = when {
             !active -> PhonePanelStops.Sight.Hidden
             card == null && panel.ownPresence && said != true -> PhonePanelStops.Sight.Deciding
-            shown && !collapsed -> PhonePanelStops.Sight.InView
-            else -> PhonePanelStops.Sight.Hidden
+            !shown -> PhonePanelStops.Sight.Hidden
+            collapsed -> PhonePanelStops.Sight.Header
+            else -> PhonePanelStops.Sight.InView
         }
         // Before any later push, so the page hears them in order.
-        if (stops.see(sight)) remount() else catchUp()
+        if (stops.see(sight)) remount() else { catchUp(); confirm() }
     }
 
     /** The panel changed on the computer (a new version, a stop): a new version draws from its own files. */
@@ -283,6 +295,7 @@ class PanelPage(
         stand = Stand.Loading
         hold.clear()
         handover.clear()
+        words.clear(); showSummary()
     }
 
     /** The page and its file go: the panel left the column, or its card left Home. */
@@ -333,6 +346,7 @@ class PanelPage(
     fun setState(collapsed: Boolean, shown: Boolean, active: Boolean) {
         if (collapsed == this.collapsed && shown == this.shown && active == this.active) return
         this.collapsed = collapsed; this.shown = shown; this.active = active
+        view?.let(::offerFocus)
         look()
         // Told on the app's return too: the page's answer says its render process is still running.
         tellState()
@@ -375,17 +389,38 @@ class PanelPage(
 
     /** One of the panels' turns ([PhonePanelHold.TURN_MS]): a page in view takes any reread that waited for reach. */
     fun take(turn: Int) {
-        if (hearsNow || PhonePanelHold.handsOver(turn, keepsItselfOff = panel.ownPresence && said == false)) catchUp()
+        if (hearsNow || PhonePanelHold.handsOver(turn, keepsItselfOff = panel.ownPresence && said == false, stops.sight)) catchUp()
+        confirm()
     }
+
+    private val takesTurns: Boolean get() = card == null && PhonePanelHold.takesTurns(stops.sight, panel.actsOutOfSight)
 
     /** Hands the page what it missed. */
     private fun catchUp() {
         if (stand != Stand.Drawn) return
-        when (val due = hold.take(hearsNow, acts = card == null && panel.actsOutOfSight, inReach = session.inReach)) {
+        when (val due = hold.take(hearsNow, takesTurns, inReach = session.inReach)) {
             PhonePanelHold.Due.Nothing -> Unit
-            is PhonePanelHold.Due.Pushes -> handover.pushes(due.list)
-            PhonePanelHold.Due.Reread -> handover.then { call("window.phonePanel?.resync()") }
+            is PhonePanelHold.Due.Pushes -> { words.handed(); handover.pushes(due.list) }
+            PhonePanelHold.Due.Reread -> { words.handed(); handover.then { call("window.phonePanel?.resync()") } }
         }
+    }
+
+    /** Holds what the page said as current, or asks it to say when all it was handed is drawn ([PhonePanelSaid]). */
+    private fun confirm() {
+        if (card != null || stand != Stand.Drawn) return
+        words.confirm(stops.sight, session.readsCurrent, session.heardAwake)?.let { mark ->
+            // Behind the pushes still being written, or the page would answer before it hears them.
+            handover.then { call("window.phonePanel?.settle($mark)") }
+        }
+        showSummary()
+    }
+
+    private fun showSummary() {
+        val now = session.awake()
+        summary = words.shown(now)
+        summaryEnds?.cancel()
+        val until = words.until
+        summaryEnds = if (summary == null || until == null) null else scope.launch { delay(until - now); showSummary() }
     }
 
     /**
@@ -396,7 +431,7 @@ class PanelPage(
         if (stand != Stand.Drawn) return
         val own = pushes.filter(panel::hears)
         if (own.isEmpty()) return
-        if (hearsNow) handover.pushes(own) else hold.miss(own, keep = card == null && panel.actsOutOfSight)
+        if (hearsNow) { words.handed(); handover.pushes(own) } else hold.miss(own, keep = takesTurns)
     }
 
     /** The phone reloaded what it held: every read the page made runs again, once it shows. */
@@ -404,6 +439,26 @@ class PanelPage(
         if (stand != Stand.Drawn) return
         hold.missReload()
         if (hearsNow) catchUp()
+    }
+
+    /**
+     * What the phone holds became the computer's now again, as after it was out of reach: a folded header takes what its
+     * page missed at once, since its words may have run out meanwhile.
+     */
+    fun current() {
+        if (stops.sight != PhonePanelStops.Sight.Header) return
+        catchUp(); confirm()
+    }
+
+    /**
+     * A folded panel's view stays in the column out of view: it lets go of focus and the keyboard, and Tab passes it by.
+     */
+    private fun offerFocus(web: WebView) {
+        if (collapsed && web.hasFocus()) {
+            web.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(web.windowToken, 0)
+        }
+        web.isFocusable = !collapsed
+        web.isFocusableInTouchMode = !collapsed
     }
 
     private fun call(script: String) { view?.evaluateJavascript(script, null) }
@@ -441,6 +496,7 @@ class PanelPage(
             "mounted" -> {
                 stand = Stand.Drawn
                 tellState()
+                confirm()
                 answer(null)
             }
             "mount-failed" -> { stand = Stand.CouldNotOpen(PhonePanelFailure.Unreadable.sentence); answer(null) }
@@ -468,6 +524,8 @@ class PanelPage(
                 if (said != shows) { said = shows; look() }
                 answer(null)
             }
+            "summary" -> { words.say(PhonePanelSummary.read(payload["parts"].list)); showSummary(); answer(null) }
+            "settled" -> { payload["mark"].numeric?.let { words.answered(it.toInt()); showSummary() }; answer(null) }
             // The page goes after its answer, never inside WebView's own call.
             "unresponsive" -> { answer(null); main.post { if (view === web) follow(stops.stopped()) } }
             "steady" -> { stops.steady(); answer(null) }

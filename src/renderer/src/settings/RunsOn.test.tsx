@@ -24,7 +24,7 @@ const options = (computer: DeviceSignIns) =>
 
 describe("Runs on's option for a computer not in reach", () => {
   it("says connecting while its connection is being made, out of reach otherwise", () => {
-    expect(options({ ...mini, reach: "connecting" })).toContain("Mac mini · connecting");
-    expect(options(mini)).toContain("Mac mini · out of reach");
+    expect(options({ ...mini, reach: "connecting" })).toContain("Mac mini\u2003connecting");
+    expect(options(mini)).toContain("Mac mini\u2003out of reach");
   });
 });

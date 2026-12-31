@@ -1,6 +1,13 @@
 package com.getinfinitary.app
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +32,40 @@ class HomeChromeTest {
         assertTrue("The bar's own step keeps the chrome aside", chrome.hidden)
         chrome.scrolled(14.0, 1426.0, 92.0)
         assertTrue("Reading on keeps it aside", chrome.hidden)
+    }
+
+    /** A 412x915 emulator's fast swipe through a long note: its bar and line take 104 dp, its row and gesture bar 80. */
+    private fun swiping() = HomeChrome().apply { beside = true; topLift = 104f }.also { chrome ->
+        for (offset in listOf(0.0, 50.0, 127.0)) chrome.scrolled(offset, 1712.0, 80.0)
+        assertTrue("Reading 127 dp down steps the chrome aside", chrome.hidden)
+    }
+
+    /**
+     * The captain: "if i just swipe really quickly which causes a big scroll momentum, and the scroll auto reaches the end,
+     * the whole UI will "bounce" a bit". The fastest swipes cross the 80 dp end zone between two readings; the room under
+     * the words going at once, they jumped back by all of it and rested short of the end.
+     */
+    @Test fun aSwipeThatCrossesTheEndZoneBetweenTwoReadingsKeepsItsRoom() {
+        val chrome = swiping()
+        chrome.scrolled(1500.0, 1608.0, 80.0)
+        chrome.scrolled(1608.0, 1608.0, 80.0)
+        assertTrue("The room under the words went as they reached their end", chrome.hidden)
+        assertEquals("The row is all the way in", 1f, chrome.ride, 0.01f)
+    }
+
+    /** The same words: the app's own scroll as the line under the bar leaves, 48 dp in one step under a swipe down, is no flick up. */
+    @Test fun theBarsOwnScrollUnderASwipeIsNoFlick() = runBlocking {
+        val chrome = swiping()
+        val scroll = ScrollState(300)
+        chrome.scrolled(300.0, 1608.0, 80.0)
+        val hold = launch(start = CoroutineStart.UNDISPATCHED) { chrome.holdWords(scroll, 1f) }
+        chrome.readingBar(PhoneTab.Home, aside = true, fraction = 0f, barHeight = 56f)
+        Snapshot.sendApplyNotifications()
+        withTimeout(5_000) { while (scroll.value == 300) yield() }
+        assertEquals("The words moved by the line under the bar", 252, scroll.value)
+        chrome.scrolled(252.0, 1608.0, 80.0)
+        hold.cancel()
+        assertTrue("The bars came back under a swipe down", chrome.hidden)
     }
 
     private fun readingPanels() = HomeChrome().apply { panelsReadable = true; topLift = 56f }

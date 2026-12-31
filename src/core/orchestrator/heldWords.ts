@@ -33,7 +33,7 @@ export class HeldWords {
     taskId: string,
     conversation: string | undefined,
     inFlight: readonly number[],
-    heard: ReadonlySet<number>,
+    heard: Pick<ReadonlySet<number>, "has">,
   ): void {
     const before = this.of(taskId, conversation);
     // A row held from an earlier failure stays held even when this turn did not carry it: its own

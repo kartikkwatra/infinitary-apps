@@ -250,7 +250,7 @@ fun CardSoundStrip(caption: String, state: CardSound.State, time: Double, length
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3), verticalAlignment = Alignment.CenterVertically) {
-            Text(PhoneMessages.`cardSoundWord`().uppercase(), style = PhoneFonts.micro, color = palette.secondary, maxLines = 1)
+            Text(PhoneMessages.`cardSoundWord`(), style = PhoneFonts.caption, color = palette.secondary, maxLines = 1)
             Text(caption, style = PhoneFonts.caption.ownDirection(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("card-sound-caption"))
         }

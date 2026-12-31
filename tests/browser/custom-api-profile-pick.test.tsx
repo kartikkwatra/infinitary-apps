@@ -16,19 +16,19 @@ import { button, shown } from "./devicesTab";
 const PROFILES: CustomCapabilityProfile[] = [
   {
     id: "anthropic/claude-fable-5-1",
-    label: "Claude Fable 5.1 · anthropic",
+    label: "Claude Fable 5.1\u2003anthropic",
     protocol: "anthropic-messages",
     cacheRetentions: ["none", "short", "long"],
   },
   {
     id: "anthropic/claude-fable-5-2",
-    label: "Claude Fable 5.2 · anthropic",
+    label: "Claude Fable 5.2\u2003anthropic",
     protocol: "anthropic-messages",
     cacheRetentions: ["none", "short", "long"],
   },
   {
     id: "openrouter/anthropic/claude-fable-5-2",
-    label: "Claude Fable 5.2 · openrouter",
+    label: "Claude Fable 5.2\u2003openrouter",
     protocol: "openai-completions",
     cacheRetentions: ["none", "short"],
   },
@@ -87,9 +87,9 @@ test("a new line takes its exact profile, and keeps the one a person or a saved 
     await expect
       .poll(() => [...saved.options].map((option) => option.text))
       .toEqual([
-        "Model's own · nothing sent",
-        "Claude Fable 5.1 · anthropic",
-        "Claude Fable 5.2 · anthropic",
+        "Model's own, nothing sent",
+        "Claude Fable 5.1\u2003anthropic",
+        "Claude Fable 5.2\u2003anthropic",
       ]);
     expect(saved.value).toBe("");
 

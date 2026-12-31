@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "no-project-review-on-another-computer",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Work with no project can be reviewed on your other computers",
+      "body": "When a task with no project ran on another of your computers, an independent review of it could stop with a \"no merge base\" error before anyone read the change. The review now starts and reads only what that task changed.",
+      "noPicture": "Nothing on screen changes: a review that stopped with an error now runs like any other.",
+      "noDocsSite": "The pages already describe reviews on another computer as working this way.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,19 +1,19 @@
 ---
 title: Der Browser der Crew
-description: Ein Crewmitglied kann für seine Aufgabe Websites in einem eigenen Browser öffnen. Sieh ihm zu, übernimm die Steuerung, wenn eine Seite dich braucht, und entscheide, welche deiner Anmeldungen spätere Aufgaben nutzen dürfen.
+description: Ein Crewmitglied kann für seine Aufgabe Websites in einem eigenen Browser öffnen. Sieh ihm zu, übernimm die Kontrolle, wenn eine Seite dich braucht, und entscheide, welche deiner Anmeldungen spätere Aufgaben nutzen dürfen.
 ---
 
 Ein Crewmitglied kann für seine Aufgabe einen eigenen Browser haben.
 Er öffnet Websites und Seiten, die dein Projekt bereitstellt, liest sie, klickt und tippt darin und macht Bilder davon für das Protokoll der Aufgabe.
-Du kannst ihm bei der Arbeit zusehen, die Steuerung übernehmen, wenn eine Seite einen Menschen braucht, und sie wieder zurückgeben.
+Du kannst ihm bei der Arbeit zusehen, die Kontrolle übernehmen, wenn eine Seite einen Menschen braucht, und sie wieder zurückgeben.
 Ein Kauf, eine Buchung oder alles andere, das dich bindet, bleibt immer deine Sache.
 
 Wenn Ihre Organisation Aufgabenbrowser auf dem Hauptcomputer oder auf dem Computer deaktiviert, auf dem die Aufgabe läuft, hat die Aufgabe keinen Browser-Tab. Ein geöffneter Aufgabenbrowser wird geschlossen. Links und Anmeldungen, die Sie öffnen, nutzen weiterhin Ihren Standardbrowser. Gespeicherte Website-Anmeldungen und private Websites können Sie weiterhin in den Einstellungen entfernen.
 
 Ist der Arbeitscomputer nicht verbunden, wenn der Heimcomputer die Aufgabenbrowser ausschaltet, gilt dort bis zur nächsten Verbindung die zuletzt empfangene Richtlinie.
 
-<img class="picture-dark" src="/pictures/browser-dark.webp" alt="Die Karte einer Aufgabe auf ihrem Tab „Browser“, während du die Steuerung hast: „Steuerung zurückgeben“ steht am Anfang der Adressleiste über einer ausgedachten Vereinsseite, die Zeile darunter sagt, dass das Crewmitglied die Seite nicht sieht. Daneben bittet die Entscheidungskarte des Crewmitglieds dich, dich auf der Seite des Vereins anzumelden." width="1272" height="636" />
-<img class="picture-light" src="/pictures/browser-light.webp" alt="Die Karte einer Aufgabe auf ihrem Tab „Browser“, während du die Steuerung hast: „Steuerung zurückgeben“ steht am Anfang der Adressleiste über einer ausgedachten Vereinsseite, die Zeile darunter sagt, dass das Crewmitglied die Seite nicht sieht. Daneben bittet die Entscheidungskarte des Crewmitglieds dich, dich auf der Seite des Vereins anzumelden." width="1272" height="636" />
+<img class="picture-dark" src="/pictures/browser-dark.webp" alt="Die Karte einer Aufgabe auf ihrem Tab „Browser“, während du die Kontrolle hast: „Kontrolle zurückgeben“ steht am Anfang der Adressleiste über einer ausgedachten Vereinsseite, die Zeile darunter sagt, dass das Crewmitglied die Seite nicht sieht. Daneben bittet die Entscheidungskarte des Crewmitglieds dich, dich auf der Seite des Vereins anzumelden." width="1272" height="636" />
+<img class="picture-light" src="/pictures/browser-light.webp" alt="Die Karte einer Aufgabe auf ihrem Tab „Browser“, während du die Kontrolle hast: „Kontrolle zurückgeben“ steht am Anfang der Adressleiste über einer ausgedachten Vereinsseite, die Zeile darunter sagt, dass das Crewmitglied die Seite nicht sieht. Daneben bittet die Entscheidungskarte des Crewmitglieds dich, dich auf der Seite des Vereins anzumelden." width="1272" height="636" />
 
 ## Der eigene Browser einer Aufgabe {#a-tasks-own-browser}
 
@@ -26,7 +26,7 @@ Sein Fenster bleibt minimiert, und die Bilder, die das Crewmitglied von der Seit
 Es kann kurz erscheinen, wenn eine Website eine zweite Seite öffnet; unter Linux laufen Chrome und Edge ohne Fenster, sodass nichts erscheint.
 Nichts, was eine Seite verlangt, öffnet sich von selbst in deinem eigenen Browser oder in einer anderen App.
 Eine Anmeldung, die eine App auf deinem Computer erreichen will, etwa einen Authenticator, wird abgelehnt, solange das Crewmitglied steuert.
-Wenn du die Steuerung hast, fragt dich zuerst die Zeile über der Seite, oder sie sagt, dass die Seite eine andere App öffnen wollte.
+Wenn du die Kontrolle hast, fragt dich zuerst die Zeile über der Seite, oder sie sagt, dass die Seite eine andere App öffnen wollte.
 
 Der Browser eines Crewmitglieds darf Folgendes öffnen:
 
@@ -61,7 +61,7 @@ Auch **Browser anzeigen** in der Befehlssuche öffnet ihn, wenn du auf einer Kar
 Die Karte eines Crewmitglieds kann außerdem eine Schaltfläche tragen, etwa „Try it“ oder „View booking“, die den Browser neben dieser Karte öffnet.
 
 Die Zeile über der Seite zeigt **Zurück**, **Vorwärts** und **Neu laden**, das Adressfeld, **Zeigen auf** und **Mehr**.
-Das Adressfeld beginnt mit **Steuerung übernehmen**, dessen Punkt zeigt, wer gerade steuert, und zeigt dann die Adresse der Seite und was das Crewmitglied zuletzt getan hat.
+Das Adressfeld beginnt mit **Kontrolle übernehmen**, dessen Punkt zeigt, wer gerade steuert, und zeigt dann die Adresse der Seite und was das Crewmitglied zuletzt getan hat.
 Solange du zusiehst, ist die Seite ein Bild dessen, was das Crewmitglied sieht, und deine Klicks erreichen sie nicht.
 Unter **Mehr** findest du **Einpassen** oder **Originalgröße**, **Browser stoppen**, **Seitenadresse kopieren** und **Problem melden**, was eine Nachricht an deinen ersten Offizier beginnt, die du zu Ende schreibst.
 
@@ -72,35 +72,35 @@ Mit „Ausblenden“ oder Esc legst du die Ansicht weg, und der Browser läuft w
 Ein gestoppter Browser nennt den Grund.
 **Erneut öffnen** startet einen frischen Browser auf der Seite, auf der er war, nur bei den Websites angemeldet, die diese Aufgabe noch nutzen darf; die Schaltfläche gibt es nicht mehr, sobald die Aufgabe geschlossen ist.
 
-## Die Steuerung übernehmen {#take-control}
+## Die Kontrolle übernehmen {#take-control}
 
-1. Drück in der Zeile über der Seite **Steuerung übernehmen**.
+1. Drück in der Zeile über der Seite **Kontrolle übernehmen**.
    Das Crewmitglied beendet zuerst seine aktuelle Aktion, und die Zeile zeigt „das Crewmitglied beendet seine aktuelle Aktion …“.
-2. Die Zeile färbt sich violett, ihre Schaltfläche heißt **Steuerung zurückgeben**, und die Zeile darunter sagt, dass das Crewmitglied diese Seite nicht sieht.
+2. Die Zeile färbt sich violett, ihre Schaltfläche heißt **Kontrolle zurückgeben**, und die Zeile darunter sagt, dass das Crewmitglied diese Seite nicht sieht.
    Deine Klicks, dein Scrollen, Tippen und Einfügen erreichen jetzt die Seite.
-3. Drück **Steuerung zurückgeben**, um sie zurückzugeben.
-   Bevor du das tust, erinnert dich die Ansicht: „Wenn du die Steuerung zurückgibst, kann das Crewmitglied diesen Browser lesen und nutzen, auch angemeldete Seiten.“
+3. Drück **Kontrolle zurückgeben**, um sie zurückzugeben.
+   Bevor du das tust, erinnert dich die Ansicht: „Wenn du die Kontrolle zurückgibst, kann das Crewmitglied diesen Browser lesen und nutzen, auch angemeldete Seiten.“
 
-Nichts anderes verschiebt die Steuerung: kein Klick auf die Seite, keine Anmeldung, keine Weiterleitung, kein Ausblenden, keine geschlossene Karte und kein Zeitablauf.
+Nichts anderes verschiebt die Kontrolle: kein Klick auf die Seite, keine Anmeldung, keine Weiterleitung, kein Ausblenden, keine geschlossene Karte und kein Zeitablauf.
 **Browser übernehmen oder zurückgeben** in der Befehlssuche tut dasselbe für den Browser, der gerade auf dem Bildschirm ist.
 
-Solange du die Steuerung hast:
+Solange du die Kontrolle hast:
 
 - wird nichts, was du auf der Seite tust, aufgezeichnet, und das Crewmitglied erfährt nie, was die Seite in deiner Zeit gezeigt hat, außer dem Namen einer Website, die eine andere App öffnen wollte;
 - du kannst eine Webadresse ins Adressfeld tippen oder einfügen, in das dich ein Klick oder ⌥⌘L (Strg+Alt+L unter Linux und Windows) bringt, und sie mit Enter öffnen; nichts hält fest, was du dort tippst, also muss ein Anmeldelink aus deinen E-Mails nie durch eine Karte;
-- eine Website, die über https nicht antwortet, oder ein Link, der zu einfachem http führt, bietet in der Zeile unter dem Adressfeld **Über http öffnen** an; dein Klick öffnet diese Website über http, bis du die Steuerung zurückgibst, das Feld zeigt dort **Nicht sicher**, und das Crewmitglied öffnet Websites weiterhin nur über https;
-- fragt dich eine Seite, die deine Kamera, dein Mikrofon, die Zwischenablage oder Mitteilungen verlangt, in einer Zeile über der Seite, mit **Einmal erlauben** und **Nicht jetzt**, und „Steuerung zurückgeben“ nimmt zurück, was du erlaubt hast;
-- fragt dich eine Anmeldung, die eine App auf diesem Computer erreichen will, etwa einen Authenticator, in derselben Zeile, mit **Einmal erlauben** und **Nicht jetzt**: Bei einer App, die auf einem Port lauscht, startest du die Anmeldung nach dem Erlauben neu, und beim eigenen Link eines Authenticators, etwa dem von Okta Verify oder Microsoft Authenticator, öffnet „Einmal erlauben“ die App auf diesem Computer, wo sie dich vielleicht um eine Bestätigung bittet; ein Link, der einen Befehl ausführt, den Computer durchsucht oder eine Netzwerkfreigabe öffnet, und jeder App-Link auf einem Computer, der Arbeit für einen anderen ausführt, bekommt nur eine Zeile, dass die Seite eine andere App öffnen wollte; „Steuerung zurückgeben“ nimmt einen erlaubten Port zurück;
+- eine Website, die über https nicht antwortet, oder ein Link, der zu einfachem http führt, bietet in der Zeile unter dem Adressfeld **Über http öffnen** an; dein Klick öffnet diese Website über http, bis du die Kontrolle zurückgibst, das Feld zeigt dort **Nicht sicher**, und das Crewmitglied öffnet Websites weiterhin nur über https;
+- fragt dich eine Seite, die deine Kamera, dein Mikrofon, die Zwischenablage oder Mitteilungen verlangt, in einer Zeile über der Seite, mit **Einmal erlauben** und **Nicht jetzt**, und „Kontrolle zurückgeben“ nimmt zurück, was du erlaubt hast;
+- fragt dich eine Anmeldung, die eine App auf diesem Computer erreichen will, etwa einen Authenticator, in derselben Zeile, mit **Einmal erlauben** und **Nicht jetzt**: Bei einer App, die auf einem Port lauscht, startest du die Anmeldung nach dem Erlauben neu, und beim eigenen Link eines Authenticators, etwa dem von Okta Verify oder Microsoft Authenticator, öffnet „Einmal erlauben“ die App auf diesem Computer, wo sie dich vielleicht um eine Bestätigung bittet; ein Link, der einen Befehl ausführt, den Computer durchsucht oder eine Netzwerkfreigabe öffnet, und jeder App-Link auf einem Computer, der Arbeit für einen anderen ausführt, bekommt nur eine Zeile, dass die Seite eine andere App öffnen wollte; „Kontrolle zurückgeben“ nimmt einen erlaubten Port zurück;
 - öffnet eine Seite, die eine Datei verlangt, die eigene Dateiauswahl von Infinitary für dich.
   Bei einer Seite auf dem Computer deines ersten Offiziers wählst du die Datei auf dem Computer aus, den du gerade benutzt.
 
-Nachdem du die Steuerung zurückgegeben hast, sieht sich das Crewmitglied die Seite neu an.
+Nachdem du die Kontrolle zurückgegeben hast, sieht sich das Crewmitglied die Seite neu an.
 Was du in die Felder der Seite getippt hast, liest es nicht: Sie erscheinen als ausgefüllt, ihre Worte bleiben verborgen.
 Ein Bild der Seite macht es nur mit einem Grund, den es angibt und der in der Aktivität der Aufgabe steht, und nie von einer Seite, die enthält, was du getippt hast, oder einen Schlüssel zeigt, etwa einen neuen API-Schlüssel oder Wiederherstellungscodes.
 
-Zeigt die Seite einen neuen Schlüssel oder Code, setz in der Zeile unter der Adresse das Häkchen bei **Diese Seite vor dem Crewmitglied verbergen**, bevor du **Steuerung zurückgeben** drückst.
+Zeigt die Seite einen neuen Schlüssel oder Code, setz in der Zeile unter der Adresse das Häkchen bei **Diese Seite vor dem Crewmitglied verbergen**, bevor du **Kontrolle zurückgeben** drückst.
 Das Crewmitglied liest dann nichts von dieser Seite, bis es sie neu lädt, auch wenn es eine andere Seite öffnet und zurückkommt.
-Jedes Mal, wenn du die Steuerung übernimmst, ist das Häkchen zuerst nicht gesetzt.
+Jedes Mal, wenn du die Kontrolle übernimmst, ist das Häkchen zuerst nicht gesetzt.
 
 ## Auf eine Stelle der Seite zeigen {#point-at-a-place-on-the-page}
 
@@ -120,8 +120,8 @@ Liegt dort keine Karte, wartet sie über dem Nachrichtenfeld „Crewmitglied“ 
 Nichts erreicht das Crewmitglied, bevor du sendest.
 Dann bekommt das Crewmitglied das Bild mit deinen Markierungen, die Adresse und den Titel der Seite und den Namen dessen, was du markiert hast.
 
-**Zeigen auf** funktioniert, während du zusiehst und während du die Steuerung hast.
-Während du die Steuerung hast, sagt die Notiz: „Beim Senden sieht das Crewmitglied dieses Bild der Seite.“
+**Zeigen auf** funktioniert, während du zusiehst und während du die Kontrolle hast.
+Während du die Kontrolle hast, sagt die Notiz: „Beim Senden sieht das Crewmitglied dieses Bild der Seite.“
 
 ## Wenn eine Seite dich braucht {#when-a-page-needs-you}
 
@@ -131,14 +131,14 @@ Währenddessen wartet der Browser auf dich, und die Browser-Zeile der Aufgabe ze
 
 Drück die Schaltfläche der Karte, und die Seite öffnet sich unter deiner Kontrolle, mit der Karte daneben.
 Die Karte hält ihre Anweisungen und alle Werte zum Kopieren im Blick, und mit ihrem Feld kannst du dem Crewmitglied schreiben, während du arbeitest.
-Wenn du fertig bist, drück **Steuerung zurückgeben**.
+Wenn du fertig bist, drück **Kontrolle zurückgeben**.
 Die Karte verschwindet, das Crewmitglied macht weiter, und alle Worte, die noch im Feld der Karte stehen, gehen mit deiner Rückgabe mit.
 
 ## Angemeldete Websites {#signed-in-sites}
 
 Wenn ein Crewmitglied dich bittet, dich anzumelden oder ein Konto anzulegen, bleibt das, wobei du dich anmeldest, im eigenen Browserprofil dieses Computers.
 Die Anmeldung gilt für die ganze Website, sodass eine Anmeldung auf der eigenen Anmeldeseite von example.com auch für ihre anderen Seiten gilt, etwa developer.example.com.
-Wenn du **Steuerung zurückgeben** drückst, fragt dich eine Zeile über der Seite, was spätere Aufgaben tun dürfen, etwa „Deine Anmeldung bei example.com bleibt auf diesem Computer. Spätere Aufgaben:“:
+Wenn du **Kontrolle zurückgeben** drückst, fragt dich eine Zeile über der Seite, was spätere Aufgaben tun dürfen, etwa „Deine Anmeldung bei example.com bleibt auf diesem Computer. Spätere Aufgaben:“:
 
 - **Ohne Nachfrage nutzen** steht vorn und ist für eine neue Website ausgewählt.
   Eine spätere Aufgabe öffnet die Website angemeldet, ohne Karte, und ihre Aktivität nennt es jedes Mal.
@@ -153,8 +153,8 @@ Ein Konto, das dich ohne einen Klick oder Tastendruck von dir anmeldet, bekommt 
 Eine Regel gilt für Aufgaben aus allen Projekten auf diesem Computer.
 Ein Browser, der eine angemeldete Website nutzt, öffnet nur diese Website und die Anmeldeseiten, über die er gekommen ist; jede andere Website öffnet sich abgemeldet.
 Eine Aufgabe behält die angemeldeten Websites, die sie nutzen darf, wenn ihr Browser von selbst stoppt oder die App neu startet, bis du **Browser stoppen** drückst oder die Aufgabe geschlossen wird.
-Meldest du dich aus einem anderen Grund an, etwa nachdem du selbst **Steuerung übernehmen** gedrückt hast, hält die Anmeldung meist nur, bis dieser Browser stoppt.
-Die Zeile unter der Seite sagt, welcher Fall es ist, etwa „vorübergehend · behält, wobei du angemeldet bist, bis er stoppt“.
+Meldest du dich aus einem anderen Grund an, etwa nachdem du selbst **Kontrolle übernehmen** gedrückt hast, hält die Anmeldung meist nur, bis dieser Browser stoppt.
+Die Zeile unter der Seite sagt, welcher Fall es ist, etwa „vorübergehend behält, wobei du angemeldet bist, bis er stoppt“.
 
 Jeder Computer behält seine eigenen Anmeldungen, und keine wird auf einen anderen Computer oder in eine Datei kopiert.
 Sie bleiben im Browserprofil dieses Computers, nicht im geschützten Speicher, und sind daher so sicher wie die Anmeldung und die Festplatte dieses Computers selbst.
@@ -195,7 +195,7 @@ Die Karte nennt auch alles, was noch unsicher ist, und was sich seit deiner letz
 Ihre Schaltfläche nennt deinen Teil, etwa „Open browser and pay“, neben einer wie „Stop here“.
 
 - Ändern sich Preis oder Bedingungen nach der Prüfung, hält das Crewmitglied an und fragt erneut.
-- Nachdem du bezahlt und die Steuerung zurückgegeben hast, liest das Crewmitglied, was die Seite als Ergebnis zeigt, und behält nur das Resultat, etwa eine Buchungsnummer.
+- Nachdem du bezahlt und die Kontrolle zurückgegeben hast, liest das Crewmitglied, was die Seite als Ergebnis zeigt, und behält nur das Resultat, etwa eine Buchungsnummer.
   Die Kartendaten, die du getippt hast, bleiben vor ihm verborgen.
 - Bestätigt die Seite es nicht, sagt das Crewmitglied klar, dass es nicht weiß, ob es durchgegangen ist.
   Es sendet es nie erneut und sieht dort nach, wo die Website es auflistet, etwa bei deinen Buchungen, bevor es dich fragt.
@@ -203,8 +203,8 @@ Ihre Schaltfläche nennt deinen Teil, etwa „Open browser and pay“, neben ein
 
 ## Dateien und Downloads {#files-and-downloads}
 
-Eine Datei, die eine Seite herunterlädt, auch eine, die du herunterlädst, während du die Steuerung hast, wird bei den Nachweisen der Aufgabe gespeichert, und die Aktivität der Aufgabe vermerkt jede einzelne.
-Enthält eine solche Datei einen Schlüssel, etwa einen, den du gerade erstellt hast, während du die Steuerung hattest, bekommt das Crewmitglied eine Kopie mit verborgenem Schlüssel und legt dir die ganze Datei zum Sichern auf eine Karte.
+Eine Datei, die eine Seite herunterlädt, auch eine, die du herunterlädst, während du die Kontrolle hast, wird bei den Nachweisen der Aufgabe gespeichert, und die Aktivität der Aufgabe vermerkt jede einzelne.
+Enthält eine solche Datei einen Schlüssel, etwa einen, den du gerade erstellt hast, während du die Kontrolle hattest, bekommt das Crewmitglied eine Kopie mit verborgenem Schlüssel und legt dir die ganze Datei zum Sichern auf eine Karte.
 Das gilt für Textdateien, etwa eine Tabelle mit Schlüsseln oder eine Einstellungsdatei, und für Dateien, die nur Schlüssel enthalten; in ein PDF, ein Archiv oder ein Bild schaut Infinitary nicht hinein.
 Verlangt eine Seite eine Datei, kann das Crewmitglied ihr nur eine Datei aus der Arbeitskopie der Aufgabe geben.
 Eine Datei, die es nicht hat, musst du geben: Es fragt dich auf einer Karte, die dir den Browser übergibt.
@@ -212,7 +212,27 @@ Eine Datei, die es nicht hat, musst du geben: Es fragt dich auf einer Karte, die
 ## Auf deinen anderen Computern {#on-your-other-computers}
 
 Eine Aufgabe, die auf einem deiner anderen Computer läuft, hat ihren Browser dort.
-Du siehst ihm zu und übernimmst die Steuerung aus jedem Fenster, wie bei einem Browser auf dem Computer, den du gerade nutzt.
+Du siehst ihm zu und übernimmst die Kontrolle aus jedem Fenster, wie bei einem Browser auf dem Computer, den du gerade nutzt.
 Dieser Computer behält seine eigenen angemeldeten Websites, und die Liste der [privaten Websites](#private-sites) gilt auch dort.
-Eine Seite dort, die eine Datei verlangt, während du die Steuerung hast, wartet auf das Crewmitglied, weil die Dateiauswahl von Infinitary diesen Computer nicht erreicht.
+Eine Seite dort, die eine Datei verlangt, während du die Kontrolle hast, wartet auf das Crewmitglied, weil die Dateiauswahl von Infinitary diesen Computer nicht erreicht.
 Siehe [Deine anderen Computer](/de/your-other-computers/).
+
+## Auf deinem Telefon oder Tablet {#from-your-phone-or-tablet}
+
+Auch die Infinitary-Apps für iPhone, iPad und Android zeigen den Browser einer Aufgabe, du kannst dich also bei einer Website anmelden, wenn du nur dein Telefon zur Hand hast.
+Drück die Schaltfläche einer Anfragekarte, etwa „Browser öffnen und anmelden“, oder **Browser öffnen** auf einer Karte, oder wähl **Browser** im Protokoll der Aufgabe.
+
+Jedes Mal, wenn du die Kontrolle übernimmst, fragt dein Telefon zuerst nach Face ID, deinem Fingerabdruck oder deinem Code.
+Wenn du die Kontrolle auf einem anderen Bildschirm übernommen hast, zeigt dein Telefon die Seite und fragt einmal, bevor du sie dort benutzen kannst.
+Danach passt sich die Seite an dein Telefon an:
+
+- Tipp, um etwas zu drücken, zieh mit einem Finger, um zu scrollen, und zieh zwei Finger auseinander, um das Bild zu vergrößern;
+- tipp in ein Feld, um zu schreiben, mit der eigenen Tastatur und den gespeicherten Passwörtern deines Telefons;
+- halt einen Finger auf die Seite, um zu kopieren und einzufügen.
+
+**Kontrolle zurückgeben** fragt wie auf deinem Computer, was spätere Aufgaben tun dürfen, und das Crewmitglied macht weiter.
+
+Wenn du die App verlässt, behältst du die Kontrolle, und jedes deiner Fenster kann sie zurückgeben.
+Die App-Übersicht zeigt die Seite nicht, und dein Telefon speichert weder die Bilder der Seite noch das, was du tippst.
+Um einen Passkey zu verwenden oder der Seite eine Datei zu geben, übernimm die Kontrolle an einem Computer.
+Wenn eine Website auch die Anmeldung mit einem kurzen Code anbietet, kann das Crewmitglied sie dir stattdessen auf seiner Karte anbieten.

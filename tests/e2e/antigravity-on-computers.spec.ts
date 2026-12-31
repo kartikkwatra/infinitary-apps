@@ -26,12 +26,12 @@ import { startPlacedHome } from "../helpers/placedHome";
 import { scratchDir } from "../helpers/scratchDirs";
 import { ANTIGRAVITY_ON, agyHome, standInAgy } from "./agyStandIn";
 import { showComputerAccounts } from "./deviceFixtures";
+import { turnDownDeviceSetup } from "./deviceSetupCard";
 import { startHelper } from "./helperRun";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { heroShot, regionShot } from "./pictures";
 import { endRunWork, homes, ME, pairings, RUN_START_TIMEOUT_MS, user, work } from "./runWork";
-import { shownCard } from "./stack";
 import { focusOn, pressKey } from "./windowKeys";
 
 const COMPUTER = "Mac mini";
@@ -111,8 +111,7 @@ test("a paired computer receives Google's code from home for its Antigravity fol
       const setup = deviceSetupTitle(
         signInPlace({ name: COMPUTER, user: "builder", onThisMac: true }),
       );
-      await expect(shownCard(page, setup)).toBeVisible({ timeout: 25_000 });
-      await page.getByRole("button", { name: "Not now", exact: true }).click();
+      await turnDownDeviceSetup(page, setup, { timeout: 25_000 });
       await resizeWindow(app, page, { width: 1280, height: 1000 });
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("tab", { name: "Intelligence", exact: true }).click();

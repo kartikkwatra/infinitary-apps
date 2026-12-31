@@ -10,7 +10,7 @@ import { type Said, said, saidLine, saidPartSchema } from "@shared/i18n/said";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { closeDoneUnderwayRefusal } from "@shared/recordCloseDone";
 import { assignedToFirstmate } from "@shared/routingPolicy";
-import { seatTool, seatWords } from "../axi/appToolWords";
+import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
 import { repairUnanswered } from "../batches/line";
 import type { ForgePull } from "../forge/forge";
 import { mergeResult } from "../storage/mergeReceipt";
@@ -24,7 +24,7 @@ import { cardEmitter } from "./cardEmit";
 import type { DeclaredCloses } from "./declaredCloses";
 import { gateOwnerWords } from "./gateOwner";
 import { asksOnlyPages, waitingPages } from "./integrationAsks";
-import { cardAskingCaptain } from "./keepsOpen";
+import { cardAskingCaptain, worksPastTurn } from "./keepsOpen";
 import { ownPullNumbers, ownWork } from "./reviewCopy";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
@@ -151,7 +151,11 @@ function ownOpenWords(record: TaskRecord, number: number, upstream: boolean): st
     : `its own pull request ${name} is still open. Its merge card merges it: steer its crewmate with ${seatTool("steer_crewmate")} to show it. ${carried}`;
 }
 
-/** What the task's working copy holds, which the close saves. */
+/**
+ * What the task's working copy holds, worded as kept: the close answers
+ * before that is saved, and a copy whose save fails stays, so kept is true
+ * from the answer on.
+ */
 function copySaid(work: { dirty: boolean; unlandedCommits: number }): Said {
   const count = work.unlandedCommits;
   if (count > 0)
@@ -284,7 +288,7 @@ export class DoneClose {
         const proof = overridePasses(current.delivery, "proof", current.delivery?.headSha)
           ? undefined
           : this.proofHeld(current, why, carrier, read);
-        if (proof) return refuse(`${proof} ${seatWords(softHoldWords("proof", "firstmate"))}`);
+        if (proof) return refuse(`${proof} ${inSeatCommands(softHoldWords("proof", "firstmate"))}`);
       }
       const stillBusy = busy(this.host.tasks.get(record.id) ?? record);
       if (stillBusy) return stillBusy;
@@ -335,7 +339,7 @@ export class DoneClose {
     if (decision)
       return {
         ok: false,
-        text: `${decision} ${seatWords(softHoldWords("decisions", "firstmate"))}`,
+        text: `${decision} ${inSeatCommands(softHoldWords("decisions", "firstmate"))}`,
       };
     // A part of its own that carries the work on, at any depth, holds
     // nothing; its open siblings still hold the first mate's own close.
@@ -345,7 +349,7 @@ export class DoneClose {
           carrierId: why === "carried_on" ? carrier?.id : undefined,
         });
     if (parts) {
-      const text = `${parts.text} ${seatWords(softHoldWords("parts", "firstmate"))}`;
+      const text = `${parts.text} ${inSeatCommands(softHoldWords("parts", "firstmate"))}`;
       return { ok: false, text, refusal: { ...parts, text } };
     }
     const waits = reading.waitsPassed
@@ -354,18 +358,24 @@ export class DoneClose {
           carrierId: why === "carried_on" ? carrier?.id : undefined,
         });
     if (waits) {
-      const text = `${waits.text} ${seatWords(softHoldWords("waits", "firstmate"))}`;
+      const text = `${waits.text} ${inSeatCommands(softHoldWords("waits", "firstmate"))}`;
       return { ok: false, text, refusal: { ...waits, text } };
     }
     // A gate the captain does not own is a wait with an owner of its own
     // (`gateOwnerWords`), never a decision of theirs.
     if (gate?.owner === "other")
-      return { ok: false, text: `${gate.text} ${seatWords(softHoldWords("waits", "firstmate"))}` };
+      return {
+        ok: false,
+        text: `${gate.text} ${inSeatCommands(softHoldWords("waits", "firstmate"))}`,
+      };
     const unreported = overridePasses(record.delivery, "proof", record.delivery?.headSha)
       ? undefined
       : this.unreported(record, why, dropping);
     if (unreported)
-      return { ok: false, text: `${unreported} ${seatWords(softHoldWords("proof", "firstmate"))}` };
+      return {
+        ok: false,
+        text: `${unreported} ${inSeatCommands(softHoldWords("proof", "firstmate"))}`,
+      };
     return undefined;
   }
 
@@ -461,8 +471,7 @@ export class DoneClose {
     if (record.status === "open") return undefined;
     if (
       this.crewmateWorking(record) ||
-      this.host.hasRunningJobs?.(record.id) ||
-      record.delivery?.checkBack
+      worksPastTurn(record, (id) => this.host.hasRunningJobs?.(id) === true)
     )
       return "its crewmate is still working; wait for its report.";
     // Guidance still queued for the crewmate is work it has not done; work
@@ -572,7 +581,7 @@ export class DoneClose {
         );
       }
     }
-    // The working copy: what it holds is saved by the close.
+    // The working copy: what it holds is saved behind the close, before the copy goes.
     if (record.worktreeDir || record.branch || record.deviceId) {
       const copies = this.host.copiesOf?.(record.deviceId ?? null);
       const work = await (async () =>
@@ -691,7 +700,7 @@ export class DoneClose {
       if (input.why !== "finished")
         // i18n-exempt: served to the first mate's settle_task, never shown to a person
         return refuse(
-          `it is assigned to you, so it closes as finished. ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`,
+          `it is assigned to you, so it closes as finished. ${inSeatCommands(FIRSTMATE_TASK_CLOSE_WORDS)}`,
         );
       if (!evidence)
         // i18n-exempt: served to the first mate's settle_task, never shown to a person
@@ -740,7 +749,7 @@ export class DoneClose {
     const batch = why === "carried_on" ? undefined : this.unansweredBatch(record);
     if (batch)
       // i18n-exempt: served to the first mate as the close's refusal, never shown to a person
-      return `it is the recorded repair of ${batch}, and the batch record holds no answer of its to that hold. Steer its crewmate to answer it with check_change's batch (a fix, a send-back, or a rerun that passed), or try the batch again with ${seatTool("app_change")}'s project-batch-answer; the hold also ends once its failed checks pass when run again. Closed now, it leaves the batch held with no repair.`;
+      return `it is the recorded repair of ${batch}, and the batch record holds no answer of its to that hold. Steer its crewmate to answer it with ${appTool("check_change")}'s batch (a fix, a send-back, or a rerun that passed), or try the batch again with ${seatTool("app_change")}'s project-batch-answer; the hold also ends once its failed checks pass when run again. Closed now, it leaves the batch held with no repair.`;
     const unmerged = read.held && holdsUnmergedWork(read.held);
     const elsewhere = read.merged !== undefined || why === "released" || carrier !== undefined;
     if (record.status === "open" && !elsewhere)

@@ -154,6 +154,8 @@ test("independent model reasoning persists, restores inherited defaults and reco
     await expect(high).toHaveValue("high");
     await medium.selectOption("low");
     await expect(medium).toHaveValue("low");
+    // The value shows at the press; what is saved is read once the save is over.
+    await expect(medium).toHaveAttribute("aria-busy", "false");
     const snapshot = await app.page.evaluate(() => window.infinitary.models.slots());
     expect(
       snapshot.models.find((model) => `${model.provider}/${model.id}` === key)?.reasoning,
@@ -188,6 +190,7 @@ test("independent model reasoning persists, restores inherited defaults and reco
       .toBe("low");
     await high.selectOption("high");
     await expect(high).toHaveValue("high");
+    await expect(high).toHaveAttribute("aria-busy", "false");
     await app.close();
     app = await launch();
     const relaunched = await catalogedOpus(app);

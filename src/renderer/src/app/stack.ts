@@ -694,6 +694,7 @@ export function listLines(
 /** Keep local selection and project holds while applying the owner's current-update seen marks.
  * Legacy snapshots without that projection retain their window-local unread behavior.
  * `typing` says a person is typing in the shown entry, which then keeps the stage.
+ * `returning` names cards a refused press brings back, which focus mode never takes for arrivals.
  */
 export function reconcileStack(
   prev: StackState,
@@ -701,6 +702,7 @@ export function reconcileStack(
   holdsBack: (card: Card) => boolean = HOLDS_NOTHING,
   typing = false,
   focusModeOn = false,
+  returning?: ReadonlySet<string>,
 ): {
   state: Pick<
     StackState,
@@ -716,7 +718,11 @@ export function reconcileStack(
   const byId = new Map(cards.map((card) => [card.id, card]));
   const active = stackEntry(prev);
   const prevShownIds = stackOf(prev).map((card) => card.id);
-  const focusHeld = sameIds(prev.focusHeldCardIds ?? [], heldByFocusMode(prev, cards, focusModeOn));
+  const before = returning ? { ...prev, returning } : prev;
+  const focusHeld = sameIds(
+    prev.focusHeldCardIds ?? [],
+    heldByFocusMode(before, cards, focusModeOn),
+  );
   const heldBack = sameIds(
     prev.heldBackCardIds,
     visibleCards(cards)
@@ -841,7 +847,7 @@ export function reconcileStack(
   // Nor is a card waiting on its author's first close-out: still open, only off the stage.
   const waiting = cards.filter((card) => !onStage(card) || card.minimized).map((card) => card.id);
   const kept = new Set([...shown.map((card) => card.id), ...heldBack, ...waiting]);
-  const { asking, ...focusState } = focusModeAfter(prev, {
+  const { asking, ...focusState } = focusModeAfter(before, {
     cards,
     onStack: shown.filter((entry) => !isHeldEntry(entry)),
     held: focusHeld,

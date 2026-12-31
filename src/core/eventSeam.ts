@@ -1,5 +1,6 @@
 import type { FmEvent } from "@shared/events";
-import { feedLineFrom, feedRunOf } from "@shared/feed";
+import { feedLineFrom } from "@shared/feed";
+import { feedRunOf } from "@shared/feedRule";
 import type { CoreEventSink } from "./events";
 import { crewMilestoneFor, type SharingService } from "./sharing/sharingService";
 import type { ActivityStore } from "./storage/activityStore";

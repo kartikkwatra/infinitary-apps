@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-check-one-off-failures",
+      "reason": "Changes only the project's own tests and their helpers, which failed now and then with nothing wrong in the app: the Gmail stand-in's idle connections, the letters typed ahead of a panel, how long a card's body may take to draw, the size of the card too large to run its drawings, the mouse an earlier test left on the page and the removal of a run's own folders."
+    }
+  ]
+}

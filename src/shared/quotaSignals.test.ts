@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { formatDurationShort } from "./durationWords";
 import type { QuotaProviderView, QuotaWindowView } from "./quota";
 import {
   bandOf,
   CREW_NEAR_FLOOR_PERCENT,
   classifyProviderWindows,
   compareBandRank,
-  formatDurationShort,
   providerScopes,
   scopeSignals,
   spendBand,

@@ -1,5 +1,6 @@
 import { readdirSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { mountRefusal } from "../folderMounts";
 import { removeAll } from "../removeWhole";
 import { acquireMoveLock, releaseMoveLock } from "../storage/moveLock";
 import {
@@ -77,13 +78,20 @@ export async function finishReset(
       mark = advance(dataDir, mark, { stage: "moved" });
     }
     if (mark.stage === "moved") {
-      const kept = renamedAside(dataDir).filter((path) => !seams.remove(path));
-      for (const path of seams.olderCopies()) seams.remove(path);
+      // The rename aside took along whatever is mounted in a task's folder.
+      const remove = async (path: string): Promise<boolean> => {
+        const refusal = await mountRefusal(path);
+        if (refusal) console.warn(`[reset] ${refusal.message}`);
+        return !refusal && seams.remove(path);
+      };
+      let kept = false;
+      for (const path of renamedAside(dataDir)) if (!(await remove(path))) kept = true;
+      for (const path of seams.olderCopies()) await remove(path);
       const asideTries = (mark.asideTries ?? 0) + 1;
       mark = advance(
         dataDir,
         mark,
-        kept.length > 0 && asideTries < ASIDE_TRIES ? { asideTries } : { stage: "outside" },
+        kept && asideTries < ASIDE_TRIES ? { asideTries } : { stage: "outside" },
       );
     }
     // The outside kinds are cleared once, at the start that wipes the folder:

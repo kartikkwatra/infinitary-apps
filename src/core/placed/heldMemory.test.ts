@@ -32,7 +32,7 @@ describe("the memory a task's programs hold", () => {
     expect(read.other).not.toHaveProperty("heldBytes");
     expect(memoryHeld(read.other)).toBe(4 * MIB);
     expect(taskResourceWords({ ...read.tasks[0], processCount: 2, residentBytes: 0 })).toBe(
-      "0.00 processors · 1.01 GB memory · 2 processes",
+      "0.00 processors\u20031.01 GB memory\u20032 processes",
     );
   });
 
@@ -41,7 +41,7 @@ describe("the memory a task's programs hold", () => {
     const read = processResources(table, table, owners, 2_000);
     if (read.status !== "sampled" || !read.tasks[0]) throw new Error("The table reads.");
     expect(taskResourceWords(read.tasks[0])).toBe(
-      "0.00 processors · 15.0 MB resident · 2 processes",
+      "0.00 processors\u200315.0 MB resident\u20032 processes",
     );
   });
 

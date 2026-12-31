@@ -8,6 +8,7 @@ import {
   type ShareAskFacts,
   type SharedFile,
 } from "@shared/listingShare";
+import { PANEL_PREVIEW_THEMES, panelPreviewFile } from "@shared/panelPreviewFiles";
 import { escapeCardText } from "../orchestrator/cardText";
 import { blobOf } from "./shareTree";
 
@@ -48,11 +49,30 @@ export async function shareStrip(share: ShareAskFacts): Promise<string> {
     `<pre data-inf-call-body>${escapeCardText(JSON.stringify(listing, null, 2))}</pre>`,
     repository?.creates ? `<p class="inf-muted">${escapeCardText(m.listingStripNumber())}</p>` : "",
     `<p>${escapeCardText(m.listingStripFork({ project: registry }))}</p>`,
+    pictureStrip(share),
     share.files ? `<p>${escapeCardText(m.listingStripFiles())}</p>${files.join("")}` : "",
     list(m.listingStripRemoved(), share.removed),
     list(m.listingStripMeantPublic(), share.meantPublic),
     share.agreement ? agreementStrip(share.agreement) : "",
     `<p class="inf-muted">${escapeCardText(back ? m.listingStripBackNote() : m.listingStripNote())}</p>`,
+    "</div>",
+  ].join("");
+}
+
+/** A panel's own two pictures in the open, since they are how everyone meets it; each is still among the files. */
+function pictureStrip({ files, listing }: ShareAskFacts): string {
+  const words = { dark: m.settingsAppearanceThemeDark, light: m.settingsAppearanceThemeLight };
+  const shots = PANEL_PREVIEW_THEMES.flatMap((theme) => {
+    const picture = files?.find((file) => file.path === panelPreviewFile(theme))?.picture;
+    return picture ? [{ picture, theme }] : [];
+  });
+  if (listing.kind !== "panel" || shots.length === 0) return "";
+  return [
+    `<p>${escapeCardText(m.listingStripPictures())}</p><div class="inf-grid" data-inf-share-pictures style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">`,
+    ...shots.map(
+      ({ picture, theme }) =>
+        `<figure><img src="${escapeCardText(picture)}" alt="${escapeCardText(m.communityPictureOf({ name: listing.name }))}"><figcaption>${escapeCardText(words[theme]())}</figcaption></figure>`,
+    ),
     "</div>",
   ].join("");
 }

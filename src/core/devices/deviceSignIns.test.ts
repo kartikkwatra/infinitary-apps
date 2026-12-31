@@ -480,7 +480,7 @@ describe("a computer's sign-ins view", () => {
         expect.objectContaining({ signInId: order.signInId, accountId: "acct-codex" }),
       ]);
       await expect(signIns.redeemSavedReset(MINI.id, "acct-codex", true)).rejects.toThrow(
-        m.accountsSavedResetBusy({ account: "Codex · Work" }),
+        m.accountsSavedResetBusy({ account: "Codex\u2003Work" }),
       );
       await signIns.start(MINI.id, "anthropic-claude", "oauth");
       expect(ask.mock.calls.map(([, channel]) => channel)).not.toContain("inf:sign-ins:cancel");
@@ -545,7 +545,9 @@ describe("a computer's sign-ins view", () => {
       const lost = signIns.redeemSavedReset(MINI.id, "acct-codex", false);
       await vi.waitFor(() => expect(orders()).toHaveLength(4));
       contactOf?.({ deviceId: MINI.id, contact: "in-reach" });
-      await expect(lost).rejects.toThrow(m.accountsSavedResetUnclear({ account: "Codex · Work" }));
+      await expect(lost).rejects.toThrow(
+        m.accountsSavedResetUnclear({ account: "Codex\u2003Work" }),
+      );
     } finally {
       signIns.dispose();
     }
@@ -618,7 +620,7 @@ describe("a computer's sign-ins view", () => {
       expect(failure).toBe(
         "Mac mini reconnected, so the earlier sign-in stopped. Try signing in again.",
       );
-      expect(failure).not.toBe(m.accountsSavedResetUnclear({ account: "Codex · Work" }));
+      expect(failure).not.toBe(m.accountsSavedResetUnclear({ account: "Codex\u2003Work" }));
 
       // A turn-off that computer refuses stays under the account's row, so the switch is not left on unseen.
       refuseOff = true;
@@ -718,6 +720,11 @@ describe("a computer's sign-ins view", () => {
       // INF-4280's audit, fix 2: a host it holds no sign-in to is refused before anything is sent.
       await expect(signIns.signOutForge(MINI.id, "gitlab.com")).rejects.toThrow(
         "Mac mini has no sign-in to gitlab.com. Signed in: github.com.",
+      );
+      // An account already gone there is named by its host, never by its key (#2834).
+      const gone = signIns.signOutForge(MINI.id, "github.com+96e8e841738464d4");
+      await expect(gone).rejects.toThrow(
+        "Mac mini has no sign-in to that account on github.com. Signed in: github.com.",
       );
       expect(sent("inf:sign-ins:forge-out")).toEqual([]);
     } finally {

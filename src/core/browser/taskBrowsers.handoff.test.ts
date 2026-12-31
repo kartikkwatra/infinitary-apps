@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { type FakePage, harness } from "../../../tests/helpers/taskBrowserStandIn";
+import { type FakePage, folderServers, harness } from "../../../tests/helpers/taskBrowserStandIn";
 import { HERE } from "../../shared/deviceNames";
 import { FORM_RESEND, type HostLoadOutcome } from "../host";
 import { NOTHING_CHANGED_LINE } from "./changes";
 import { type BrowserNode, REF_FROM_BEFORE_HANDBACK } from "./outline";
-import type { ProjectServer } from "./projectServer";
 import { FORM_RESEND_CAPTAIN_WORDS, TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
 import { WebSignIns } from "./webSignIns";
 
@@ -363,7 +362,7 @@ describe('taking control and handing it back (docs/task-browser.md, "Taking cont
     page.pendingSettle = load.promise;
     const giving = browsers.returnControl("t1", handle);
     await new Promise((resolve) => setImmediate(resolve));
-    expect(browsers.fact("t1")).toMatchObject({ control: "captain" });
+    expect(browsers.fact("t1")).toMatchObject({ control: "captain", hold: 1 });
     expect(returned).toEqual([]);
     load.resolve();
     expect(await giving).toEqual({ ok: true });
@@ -392,8 +391,10 @@ describe('taking control and handing it back (docs/task-browser.md, "Taking cont
     expect(browsers.fact("t1")).toMatchObject({ did: "fresh look at the page" });
     await browser.inspect({});
     expect(browsers.fact("t1")).toMatchObject({ did: "read the page" });
-    // Each return is a wake of its own.
+    // Each return is a wake of its own, and each hold is numbered, so a phone that confirmed one asks again for the next
+    // (outside request #1382; the captain's "Ask once, when this phone opens a page it did not take").
     await browsers.takeControl("t1", handle);
+    expect(browsers.fact("t1")).toMatchObject({ control: "captain", hold: 2 });
     await browsers.returnControl("t1", handle);
     expect(returned.map((entry) => entry.returned.once)).toEqual([
       `browser-returned:${browsers.session}:1:1`,
@@ -436,27 +437,6 @@ describe('taking control and handing it back (docs/task-browser.md, "Taking cont
 
 describe('a page from the project (docs/task-browser.md, "A page from the project")', () => {
   const FOLDER = "/Users/someone/projects/meteor-run";
-
-  function folderServers(refuse: () => boolean = () => false) {
-    const served: { folder: string; origin: string; closed: boolean }[] = [];
-    const serve = async (folder: string): Promise<ProjectServer> => {
-      if (refuse()) throw new Error("no port to listen on");
-      const record = {
-        folder,
-        origin: `http://127.0.0.1:${41_000 + served.length}`,
-        closed: false,
-      };
-      served.push(record);
-      return {
-        folder,
-        origin: record.origin,
-        close: () => {
-          record.closed = true;
-        },
-      };
-    };
-    return { served, serve };
-  }
 
   it("opens it in a fresh browser that is the captain's own from the start, which only the task's removal stops", async () => {
     const { served, serve } = folderServers();
@@ -684,7 +664,7 @@ describe('the crewmate takes back its request (docs/task-browser.md, "Asking for
     await browsers.requestHelp("t1", request);
     expect((await browser.inspect({})).text).toContain("withdraw");
     expect((await browser.close({ withdraw: true })).text).toBe(
-      `Withdrew your request: the browser is yours again at localhost:5173, with its pages, history and sign-ins as they were. Close your request card with close_card if it is still up, and run \`infinitary-browser-axi snapshot\` to read the page.`,
+      `Withdrew your request: the browser is yours again at localhost:5173, with its pages, history and sign-ins as they were. Close your request card with infinitary-card-axi close if it is still up, and run \`infinitary-browser-axi snapshot\` to read the page.`,
     );
     expect(notes).toContain(
       "t1: withdrew its request for you to take over its browser at localhost:5173",

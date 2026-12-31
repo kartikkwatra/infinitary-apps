@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "silence-guard-journey-late-waits",
+      "reason": "Tests only: the silence guard journey counts an end from the paused server's last use of processor time, as the guard does, instead of from the pause; nothing the app ships changes."
+    }
+  ]
+}

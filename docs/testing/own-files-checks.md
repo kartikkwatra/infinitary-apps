@@ -10,6 +10,10 @@ its `journeys-list` job compares the branch's own changes,
 from the change's base (`.github/actions/change-base`),
 with each list (`scripts/own-files-checks.ts`) and calls the matching workflow.
 GitHub's filter on a push compares it with the branch's last push, so after a rebase it would count every file main brought in.
+`package.json` is on the worker environments list because it pins the Claude Agent SDK, and with it the Claude client:
+a Claude crewmate's work inside a container rests on how that client sends its calls on (`docs/claude-client.md`,
+"A working copy inside its environment"),
+so each update of the client proves it again.
 A check whose files were not matched shows as skipped, under its caller's name such as `Branch push · Docs site`.
 A change, list or diff that cannot be read starts the check.
 The script reads each list without a YAML library, so keep a list a plain block of paths under `pull_request:`, with no `!` exclusion or anchor.

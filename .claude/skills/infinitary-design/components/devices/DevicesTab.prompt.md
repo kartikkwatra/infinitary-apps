@@ -18,9 +18,9 @@ The iPhone and iPad app joins the same list as a phone, never runs work, and ini
 A computer added before every computer could do both keeps what it could do - only controlling, or only running work - until it is added again; its row reads as a computer that controls or as a computer that runs work.
 
 **Your first mates** (the captain's ask: "let's plan a similar functionality on desktop app", after the phone's).
-On every desktop the tab opens with a micro label `YOUR FIRST MATES`, the line "The window shows one at a time.
+On every desktop the tab opens with a micro label `Your first mates`, the line "The window shows one at a time.
 Switch at the top of the window, or here.", and one box in the Projects list's shape with a row per first mate this computer keeps: this computer's own first, where it hosts one, then each kept one in the order it was added.
-A row: a `StatusDot` (`ok`, `warn` for one not answering from here or out of reach, or `idle` for one that cannot be controlled from here), the computer's name, and a `--text-sm --fg-2` line, "Shown now", "On this computer", "Answers now", "Not answering from here", "Cannot control it" (with no Switch button, as its Can control your first mate is off for this computer; while its computer is out of reach, the one whose work runs here adds a `warn` dot, the line "MacBook Pro is out of reach." under it, a `fm-devices-detail` line saying when this computer's copy is from, as the section below says it and its question keeps, and a secondary "Take over", labeled "Take over from MacBook Pro", whose press turns the row into Take over's question in place, as the section below asks; until MacBook Pro said what taking over needs, the detail adds the section's never-told line and the button is disabled) or "Checking…", joined by " · " with "This computer takes work for it" for the one whose work runs here, or "MacBook Pro lists this computer as one that runs work; none runs here" for one an older first mate listed so.
+A row: a `StatusDot` (`ok`, `warn` for one not answering from here or out of reach, or `idle` for one that cannot be controlled from here), the computer's name, and a `--text-sm --fg-2` line, "Shown now", "On this computer", "Answers now", "Not answering from here", "Cannot control it" (with no Switch button, as its Can control your first mate is off for this computer; while its computer is out of reach, the one whose work runs here adds a `warn` dot, the line "MacBook Pro is out of reach." under it, a `fm-devices-detail` line saying when this computer's copy is from, as the section below says it and its question keeps, and a secondary "Take over", labeled "Take over from MacBook Pro", whose press turns the row into Take over's question in place, as the section below asks; until MacBook Pro said what taking over needs, the detail adds the section's never-told line and the button is disabled) or "Checking…", joined by " " with "This computer takes work for it" for the one whose work runs here, or "MacBook Pro lists this computer as one that runs work; none runs here" for one an older first mate listed so.
 The window shows one at a time, so the shown row keeps the full look and every other row is gray (the captain's ask: "the active one should remain normal, while inactive ones use gray").
 The shown row's dot is the only one that glows, and its name stays `--fg-1`.
 Every other row's name is `--fg-3` and its dot `idle`, except a first mate not answering from here, whose dot stays `warn`; its line under the name still says how it answers.
@@ -30,11 +30,11 @@ Under the box, "Add another first mate" as a micro label beside "+ Paste its lin
 The label and chips sit in one row aligned to the box's left edge, with no hairline above them: the box's edge already separates them, and the first launch's centered group under a hairline belongs to the stage.
 Its question ends "Your other first mates stay.
 Switch between them at the top of the window." and never says it runs work.
-On a computer that keeps only one other computer's first mate, the `CONTROLLING` section stays as it is (`RemoteControl.prompt.md`) and this section holds only Add another first mate, under it.
-With several kept, the shown first mate's own Devices tab follows the first mates section, as `CONTROLLING`'s does, without its row.
+On a computer that keeps only one other computer's first mate, the `Controlling` section stays as it is (`RemoteControl.prompt.md`) and this section holds only Add another first mate, under it.
+With several kept, the shown first mate's own Devices tab follows the first mates section, as `Controlling`'s does, without its row.
 
 **Your devices.**
-A micro label `YOUR DEVICES` (captain's pick), then one `--text-sm --fg-2` line: "Your first mate lives on this computer.
+A micro label `Your devices` (captain's pick), then one `--text-sm --fg-2` line: "Your first mate lives on this computer.
 Its tasks and conversation stay here.
 From any computer you add you can control it, and any computer you add can run a project's work.
 Running as another user on this computer runs work, and your first mate can move there.
@@ -46,13 +46,13 @@ Each line carries its words in a small box between the two tiles (INF-9862's app
 A line that cannot use Tailscale, because either end is off, is drawn `--warn` at 1.75px whatever its shape; a capped gap breaks around its words, which stand on two lines when it is out of reach as well; words longer than the run between two tiles stand beside the line, off it by the focus ring's room.
 While this computer is off Tailscale every line turns `--warn` and its tile adds "No Tailscale" under its name; tiles keep their picture and name, and longer statuses stay under the name.
 The words' room counts as the tiles' does: a map too narrow for them, or whose words would cover a tile or each other, falls back to List, where each tile's status line carries "No Tailscale" and "Signing in".
-The bar adds " · 3 of 4 on Tailscale" after the connected count, in `--warn` while any device is off; the legend adds "No Tailscale" as a `--warn` solid line.
+The bar adds " 3 of 4 on Tailscale" after the connected count, in `--warn` while any device is off; the legend adds "No Tailscale" as a `--warn` solid line.
 Start with home selected; show Preferred address before Local address when available, and keep other users of this computer there.
 Only home displays a selected standby's saved takeover endpoints, with their provenance, never as a live status.
 The inspector uses the Projects list's box and the existing device row shape:
-- This computer, first and always: the name "This computer", the mono line "MacBook Pro · your first mate lives here", the summary "Runs notes · Signed in to Codex, Claude and GitHub", its task count, and a ⋯ holding Rename alone, never Remove.
-- Running as another user, right after This computer: the name "Running as Builder", the mono line "another user on this computer · runs work only, while Builder is logged in".
-- A selected peer by the name the person chose for it (below, "Rename"), else by its own name, drawn as text because the computer chose it: the mono line "a computer · joined today 14:06", or "a computer · sam@mini.local" when it was added by its address; a phone's reads "a phone · joined today 14:06".
+- This computer, first and always: the name "This computer", the mono line "MacBook Pro your first mate lives here", the summary "Runs notes Signed in to Codex, Claude and GitHub", its task count, and a ⋯ holding Rename alone, never Remove.
+- Running as another user, right after This computer: the name "Running as Builder", the mono line "another user on this computer runs work only, while Builder is logged in".
+- A selected peer by the name the person chose for it (below, "Rename"), else by its own name, drawn as text because the computer chose it: the mono line "a computer joined today 14:06", or "a computer sam@mini.local" when it was added by its address; a phone's reads "a phone joined today 14:06".
 
 The summary line is "Runs website and api" or "Runs no project yet", then "Signed in to Codex, Claude and GitHub" or "No sign-ins yet".
 It leads with "Controlling your first mate now" while Infinitary is open on that computer.
@@ -66,7 +66,7 @@ A mono line too long for the row wraps between its parts; only a part wider than
 Out of reach, the status reads "out of reach since 14:02"; a user who has not logged in since a restart reads "not logged in since this computer restarted" (`RunsOn.prompt.md` has their feed lines).
 A phone or a Mac that only controls reads "seen just now" while it answers.
 The box's foot is the `ConnectChips` row shape: the micro label `ADD` and three chips, "+ A computer", "+ A phone" and "+ Running as another user".
-A phone opens the two-step scan-code panel described in `PhoneView.prompt.md`: a code for the App Store listing, beside one for Google Play once Infinitary is listed there, then the pairing code.
+A phone opens the two-step scan-code panel described in `PhoneView.prompt.md`: one code that gets the app on any phone, then the pairing code.
 Every build shows all three chips, installed and development alike.
 
 **The row** (INF-5506's approved plan: "the calmest row, and each of these actions takes one more click to reach").
@@ -95,7 +95,7 @@ This computer's row keeps "This computer" in its own window, and once renamed it
 **Built-in Tailscale on a row** (INF-9862's approved plan, captain's pick: on this computer's own row in Your devices).
 On the first mate's computer, its own built-in Tailscale is a row of Ways to reach, titled "Tailscale".
 Every other connected desktop computer's row adds, under its facts and above a `--line-1` rule, the same row titled "Tailscale on MacBook Air", with its switch, sign-in link, status and Sign out, set on that computer through the first mate's computer.
-On a computer that controls the first mate, that computer's own row draws "Tailscale on this computer" in its place, read and set on this computer itself; it never stands under `CONTROLLING`, which holds only what happens on the other computer.
+On a computer that controls the first mate, that computer's own row draws "Tailscale on this computer" in its place, read and set on this computer itself; it never stands under `Controlling`, which holds only what happens on the other computer.
 It shows wherever this computer's row shows, and so waits with the rest of the list while the first mate's computer is too old to answer it.
 While it waits for sign-in, with a `warn` dot, its `--text-sm` line follows Tailscale: with the sign-in link, "Sign in on Tailscale's page to add this computer to your network." and a secondary Sign in to Tailscale button; with no link yet, "Waiting for Tailscale's sign-in page…" and nothing to press; with no link and Tailscale's sign-in error, "This computer could not reach Tailscale's sign-in service.", then a `details` "What Tailscale said" in `--fg-2` holding Tailscale's own words in mono `--text-xs` `--fg-3`, and a secondary Try again button that turns it on again (outside issue #2113).
 Another computer's row names it: "Mac mini could not reach Tailscale's sign-in service."
@@ -279,8 +279,8 @@ Under the computers on this network, after a `--line-1` hairline, the question l
   The port stays empty for SSH's usual one; another port joins the address as SSH writes it, `ssh://you@mini.local:2222`, and that is the address the row names and later updates reach.
   On a Linux home, where the other computer is as likely Linux, the line under the label reads "The one you use with SSH.
   Its SSH server, or Remote Login on a Mac, must be on.", and the same in place of "Remote Login must be on there." on a row's own address question.
-  Under the fields, the computers on this network with Remote Login on, under the micro label `ON THIS NETWORK`, each filling in the field when picked (`AddAMac.prompt.md`, "Nearby").
-  While it works, its row stands at the end of the list: the address as its name until the computer says its own, the mono line "a computer · sam@mini.local", an `idle` dot, and the summary "Checking sam@mini.local…" while its key is read, "Reaching sam@mini.local with your SSH key…", then "Preparing Infinitary for Mac mini…", "Sending Infinitary to Mac mini… 42.3 MB sent" with the count moving, and "Starting Infinitary on Mac mini…" (`AddAMac.prompt.md`, "By its address").
+  Under the fields, the computers on this network with Remote Login on, under the micro label `On this network`, each filling in the field when picked (`AddAMac.prompt.md`, "Nearby").
+  While it works, its row stands at the end of the list: the address as its name until the computer says its own, the mono line "a computer sam@mini.local", an `idle` dot, and the summary "Checking sam@mini.local…" while its key is read, "Reaching sam@mini.local with your SSH key…", then "Preparing Infinitary for Mac mini…", "Sending Infinitary to Mac mini… 42.3 MB sent" with the count moving, and "Starting Infinitary on Mac mini…" (`AddAMac.prompt.md`, "By its address").
   After the password typed once (`AddAMac.prompt.md`, "The password, once"), the summary reads "Letting Infinitary's own key in on sam@mini.local…" until "Preparing Infinitary for Mac mini…".
   A refusal keeps the address in the field and shows its two lines in the form, in `--warn`, with a small primary "Try again" and the ghost "Cancel".
   Try again runs the same add.
@@ -302,13 +302,13 @@ In it a micro label, one `--text-sm --fg-2` line, the link or command on one lin
 - a link: `NEW LINK`, "Your first mate stays on this computer.
   Your other computer will show it and can run work for it.
   Paste this link into Infinitary on your other computer, at its first launch.", and "Copy link".
-- a command for another computer: `NEW COMMAND · ANOTHER COMPUTER`, "Run this once in Terminal on the other computer, as the user who should run its work.
+- a command for another computer: `NEW COMMAND ANOTHER COMPUTER`, "Run this once in Terminal on the other computer, as the user who should run its work.
   It gets Infinitary from this computer, so both need the same network.", and "Copy command".
 - a link or a command made with one of + A computer's switches off (`AddAMac.prompt.md`, "What it can do") opens with "It adds a computer that takes work only and cannot control your first mate." or "It adds a computer that can control your first mate and takes no work.", in place of the link's line that the other computer will show it and can run work for it.
-- a command for another user: `NEW COMMAND · RUNNING AS ANOTHER USER`, "Log in as the user who should run the work, and run this once in Terminal.
+- a command for another user: `NEW COMMAND RUNNING AS ANOTHER USER`, "Log in as the user who should run the work, and run this once in Terminal.
   Switch back when it says it joined.", and "Copy command".
 
-Under them the mono `--text-xs --fg-3` count "works once · 9:41 left" beside a small ghost "Stop it".
+Under them the mono `--text-xs --fg-3` count "works once 9:41 left" beside a small ghost "Stop it".
 "Copy link" and "Copy command" read "Copied" for 1.5 s after success.
 When a device uses it the hairline turns `--line-2` and the panel reads, with an `ok` dot, one of "iMac joined.
 It can control your first mate and run its work.
@@ -402,10 +402,10 @@ Its head reads "Moving your first mate to Mac mini" in `--fg-1` with the whole m
 Under it one bar 6px tall of six segments 2px apart, one per step, each as wide as its share: "Move started tasks", "Pack and send projects", "List the record's files", "Copy the record", "Last copy" and "Start on Mac mini".
 A segment fills in `--accent`, in `--warn` while its step waits or after it failed, and every segment turns `--ok` once moved; the start's segment fills by the steps that computer says it took, and with a moving stripe, held still under reduced motion, while that computer says nothing of them.
 The bar is a `role="progressbar"` whose value text names the percentage, the step running now and the time-left words under it.
-Under the bar a `--text-sm` line: "Started 2:14 PM" in `--fg-3` at its left, and at its right in `--fg-2` "About 3 h 10 min until your first mate pauses", from the copy's last two minutes, or "Time left shows after a minute of copying" before that; while it waits, "Waiting for Mac mini" in `--warn`; from the last copy on, "Started 2:14 PM · paused at 5:31 PM" beside "Paused 4 min so far".
+Under the bar a `--text-sm` line: "Started 2:14 PM" in `--fg-3` at its left, and at its right in `--fg-2` "About 3 h 10 min until your first mate pauses", from the copy's last two minutes, or "Time left shows after a minute of copying" before that; while it waits, "Waiting for Mac mini" in `--warn`; from the last copy on, "Started 2:14 PM paused at 5:31 PM" beside "Paused 4 min so far".
 Then one row per step, in order: its plan mark (done, current, next, and current in `--warn` while waiting), its name, its count in mono `--fg-2` and its time in mono at the right, the finish time once done or the time so far while it runs.
-A step not started shows what the Ready list measured: "3 projects · 2.3 GB", "about 1,204,311 files", "154.6 GB", and the last copy "your first mate pauses from here".
-A running step shows its count: "2 of 3 moved", "2 of 3 sent", "980,442 of about 1,204,311 files", "61.2 GB of 154.6 GB · 1.1 GB a minute", and the start what that computer says it does: "1,204,311 of 1,204,311 files checked", "980,442 of 1,204,311 files in place", "cloning project 2 of 3", then "starting your first mate there"; before it says, or when it cannot, "putting your first mate in place there".
+A step not started shows what the Ready list measured: "3 projects 2.3 GB", "about 1,204,311 files", "154.6 GB", and the last copy "your first mate pauses from here".
+A running step shows its count: "2 of 3 moved", "2 of 3 sent", "980,442 of about 1,204,311 files", "61.2 GB of 154.6 GB 1.1 GB a minute", and the start what that computer says it does: "1,204,311 of 1,204,311 files checked", "980,442 of 1,204,311 files in place", "cloning project 2 of 3", then "starting your first mate there"; before it says, or when it cannot, "putting your first mate in place there".
 No row stands for a step already done, and the percentage never goes down.
 The foot says what happens next in `--fg-3`, "Your first mate keeps working until the last copy.
 The move pauses while either computer sleeps.", beside a ghost "Cancel the move" until the first mate stops for the last copy; after it, "Your first mate stopped for the last copy, so the move can no longer be cancelled." with the same second sentence.
@@ -428,7 +428,7 @@ Once it runs there, Mac mini has every switch on, and this computer keeps taking
 A computer that runs work, not being removed, keeps a copy while its "Can run your first mate" is on.
 Like Runs, the switch is in every supported controlling window; an older pairing shows only where each copy stands.
 Turning it on names it at once: it takes one full copy of the first mate's record, then each change right after the first mate saves it, and never opens the copy itself.
-A computer that keeps a copy shows where its copy stands on a line of its own under Can run, `--text-sm --fg-2`: "Taking a full copy of your first mate" with a mono percentage, "Copy in sync", "Copy catching up · 12 changes", or, out of reach, "Copy from 9:05" with the copy's time ("No copy yet" before its first).
+A computer that keeps a copy shows where its copy stands on a line of its own under Can run, `--text-sm --fg-2`: "Taking a full copy of your first mate" with a mono percentage, "Copy in sync", "Copy catching up 12 changes", or, out of reach, "Copy from 9:05" with the copy's time ("No copy yet" before its first).
 One whose Infinitary is too old to keep a copy reads "Update Infinitary there to keep a copy" in `--warn`.
 Beside that line a small ghost "Ready to take over" opens an aside under the row like the Ready list for a move: the question "Could Mac mini take over your first mate?" over one `--fg-2` sentence ("Mac mini can run your first mate: it keeps a live copy of its record and never opens it itself.
 This list says what it would still need to take over.").
@@ -446,7 +446,7 @@ A line short of disk space carries the same "Look for space to free" as the Read
 A sign-ins gap carries one small secondary "Sign in to Claude there" per missing provider or project host, which opens Subscriptions or Integrations with that computer's sign-in already started.
 
 **Taking over** (INF-4207 piece 8).
-On a Mac or Windows PC whose Can run your first mate is on, while the computer that runs it is out of reach, Controlling (`RemoteControl.prompt.md`) adds a section under its own row, labeled "Take over" like any section.
+On a computer whose Can run your first mate is on, while the computer that runs it is out of reach, Controlling (`RemoteControl.prompt.md`) adds a section under its own row, labeled "Take over" like any section.
 One whose Can control is off shows the same section alone, centred at the foot of its window and under the work notice when both show, once its own work says that computer is out of its reach.
 One `--fg-2` sentence says "This computer can run your first mate and keeps a copy of its record, from 9:05.
 It can take over while MacBook Pro is out of reach."
@@ -455,8 +455,8 @@ Under it, one `--text-sm --fg-2` line per other copy as that computer last said 
 A secondary "Take over" ends the row; while that computer never said what taking over needs, it is disabled under a line saying to update Infinitary there first.
 The click asks in place, like Leave: "Run your first mate on this computer instead?
 It starts here from this copy, after Touch ID or your password." and "If MacBook Pro comes back, it stops running your first mate and keeps a copy instead.", with a ghost "Stay", focused so Enter never takes over, and a danger "Take over".
-On a Windows PC the question ends "after Windows Hello or your Windows password." instead.
-The danger button then asks Touch ID or the password, or on a Windows PC Windows Hello, or the Windows password where Hello is off; while the work starts the first mate it reads "Taking over…", and a refusal reads in place as a status line.
+On a Windows PC the question ends "after Windows Hello or your Windows password." instead, and on Linux "after your password."
+The danger button then asks Touch ID or the password, or on a Windows PC Windows Hello, or the Windows password where Hello is off, or on Linux the password through polkit, whose dialog reads "Confirm the request shown in Infinitary"; while the work starts the first mate it reads "Taking over…", and a refusal reads in place as a status line.
 Once it started, the window starts over as this computer's own first mate.
 
 **Two homes.**
@@ -609,11 +609,34 @@ A Linux home says the same of the browser door's port while the door serves the 
   To let them in, run this once in a terminal:" over one command that opens both, such as `sudo ufw allow 47623,47624/tcp` or `sudo firewall-cmd --permanent --add-port=47623/tcp --add-port=47624/tcp && sudo firewall-cmd --reload`; NixOS's line lists both ports, `[ 47623 47624 ]`.
 
 It stands in the open link or command panel while one for another computer is open, under the panel's line, since that is when the person adds one; otherwise under the Address row.
-While the link Control from a web browser makes at the Tailscale app's name is open, what it says of browsers stands in that panel, between the code and the link, and the line under the Address row keeps to the connection's port, so each port is named once.
+While Control from a web browser shows an address at the Tailscale app's name, what it says of browsers stands in that panel, between the code and the address, and the line under the Address row keeps to the connection's port, so each port is named once.
 A link at the built-in Tailscale device names no port here, so its panel carries no such line.
 A command for another user on this computer never takes it: that user dials this computer itself, which no firewall stops.
 Once the firewall lets devices in, or is turned off, the line goes the next time the tab reads where devices find this computer.
 A Mac never shows it: macOS asks its person before a firewall keeps Infinitary out.
+
+**Control from a web browser** (the captain's ask, 2026-12-29: "JUST GIVE ME THAT ADDRESS!", with a QR code for a phone).
+The panel under its button leads to one web address, one step at a time: one `--text-sm` line, one filled small button where there is something to press, and a ghost "Cancel".
+Its micro label is "Your web address" at every step.
+- No Tailscale yet: "Tailscale gives this computer a web address that only your own devices can open.
+  Sign in, or create an account there, to get it.", then "The address starts with infinitary-studio and ends with your Tailscale network's name.
+  Anyone can find it in public lists, but it opens nothing without a link from you.", with "Sign in to Tailscale".
+- Before Tailscale answers: "Starting Tailscale…", then "Opening Tailscale's sign-in page…" once it asks for a sign-in, with no button but Cancel.
+- While its page is open: "Finish signing in on the page that opened.
+  Your address then appears here by itself.", with "Open the page again".
+- One permission left: "One thing left: allow secure web addresses in Tailscale.
+  Your address then appears here by itself.", with "Open Tailscale".
+- An address ready to make: "Your address will be studio-mac.tail4f2a9c.ts.net.", then "Anyone can find this name in public lists, but it opens nothing without a link from you.", with "Get my address".
+- Being made: "Making your address.
+  This can take a minute or two.", with no button but Cancel.
+- The address: "Scan the code with your phone, or open this address in a browser on any of your devices." over the code (`PhoneCode`), the address in mono with "Copy link", the line for a device that cannot open it, and "works once · 9:41 left" with a ghost "Stop it".
+
+Time left and "Stop it" stand only beside an address: before one, nothing has started.
+The panel's words name what the person gets or does, and never a certificate, HTTPS, DNS or a port.
+A step that needs no press goes on by itself, and a step that failed says what happened in `--warn` with "Try again".
+On the first mate's own computer a last row under a hairline reads "Or use a browser on this computer, which needs no setup." with a secondary "Open" and a ghost "Copy link"; its localhost link is never written out.
+While another program is in its way the row says so instead, with one secondary "Try again" that turns into "Open".
+In a window on another computer that row is gone, and every line names the first mate's computer.
 
 **Asking the first mate.**
 Each card's button is the captain's own click on the card's chrome; it opens this tab and acts on arrival, the way a sign-in action opens Integrations and starts that sign-in.

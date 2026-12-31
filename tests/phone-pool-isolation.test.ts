@@ -118,7 +118,13 @@ function inspect(all: Record<string, Workflow>) {
             request: { outputs: { small } },
             find: { outputs: { alphas: "[204]" } },
             // The intake shadow's agent jobs fan out over the batches its list job wrote.
-            list: { outputs: { batches: '[{"index":1,"items":"330,350"}]' } },
+            // GitHub's review of outside pull requests fans out over its picks the same way.
+            list: {
+              outputs: {
+                batches: '[{"index":1,"items":"330,350"}]',
+                picks: '[{"index":1,"number":330}]',
+              },
+            },
             build: {
               outputs: {
                 rounds: "[1]",

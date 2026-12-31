@@ -4,7 +4,7 @@ import { FRAME_VOTE_AUTHOR_SHA256 } from "./plugins/frameVoteScript";
 /**
  * The renderer Content-Security-Policy, per docs/architecture.md section 4.
  * One source of truth used by the main process (response headers) and the
- * build-time meta fallback injected into index.html.
+ * build-time meta fallback injected into each built page.
  *
  * The wasm / worker / app-model allowances exist solely for the voice
  * stack. `app-frame:` is the host's own frame scheme (src/main/frames/):

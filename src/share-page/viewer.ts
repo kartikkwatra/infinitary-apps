@@ -1,5 +1,5 @@
+import { SHARED_NAME_MAX } from "@shared/share/noteLimits";
 import { base64url } from "@shared/share/sealing";
-import { SHARED_NAME_MAX } from "@shared/share/sharedCard";
 
 /**
  * What this browser keeps for shared links (docs/card-links.md, "One vote per browser"): a random key per link, which

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-press-waits-for-card-body",
+      "reason": "Changes only the project's own iPhone check, whose steps pressed a button or field under a card before the card's body had drawn and so missed it now and then with nothing wrong in the app."
+    }
+  ]
+}

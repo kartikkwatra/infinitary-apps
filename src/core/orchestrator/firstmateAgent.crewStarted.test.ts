@@ -48,19 +48,21 @@ describe("work an automation leads to is the crew's own", () => {
       title: "Send the round's replies",
       goal: "Every picked reply is posted.",
       user_words: "run outside intake",
+      kind: "fix",
     });
     await tools.get("spawn_crewmate")?.execute("start", {
       title: "Read today's reports",
       goal: "Every new report is sorted.",
       user_words: "run outside intake",
       at_time: LATER(),
+      shape: { kind: "fix" },
     });
     await tools.get("spawn_crewmate")?.execute("answer", {
       title: "Write the morning briefing",
       goal: "The captain reads one briefing.",
       user_words: "run outside intake",
       at_time: LATER(),
-      shape: { internal_step: false },
+      shape: { internal_step: false, kind: "fix" },
     });
     const byTitle = (title: string) => tasks.list().find((task) => task.title === title);
     for (const title of ["Send the round's replies", "Read today's reports"]) {
@@ -80,6 +82,7 @@ describe("work an automation leads to is the crew's own", () => {
       title: "Send the round's replies",
       goal: "Every picked reply is posted.",
       user_words: "file a task to send the round's replies",
+      kind: "fix",
     });
     const filed = tasks.list().find((task) => task.title === "Send the round's replies");
     expect(filed?.shape?.internal_step).toBeUndefined();
@@ -115,6 +118,7 @@ describe("work an automation leads to is the crew's own", () => {
         title,
         goal: "It is done.",
         user_words: title,
+        kind: "fix",
       });
       session.emitTurnEnd("Filed.");
       session.resolveNextPrompt();
@@ -189,9 +193,12 @@ describe("work an automation leads to is the crew's own", () => {
       inbox.enqueueWake(FIRSTMATE_RECIPIENT, stall(run * 60_000), "agent", "round");
       agent.pokeInbox();
       await tick();
-      const filed = toolsOf(specs)
-        .get("create_task")
-        ?.execute(title, { title, goal: "It is done.", user_words: "run outside intake" });
+      const filed = toolsOf(specs).get("create_task")?.execute(title, {
+        title,
+        goal: "It is done.",
+        user_words: "run outside intake",
+        kind: "fix",
+      });
       let outcome = await filed?.then(
         () => "filed",
         (refused: Error) => refused.message,
@@ -205,6 +212,7 @@ describe("work an automation leads to is the crew's own", () => {
             goal: "It is done.",
             user_words: "run outside intake",
             origin: retry,
+            kind: "fix",
           })
           .then(
             () => "filed",
@@ -294,6 +302,7 @@ describe("work an automation leads to is the crew's own", () => {
             goal: "It is done.",
             user_words: "run outside intake",
             ...(named ? { origin: named } : {}),
+            kind: "fix",
           })
           .then(
             () => "filed",
@@ -367,6 +376,7 @@ describe("work an automation leads to is the crew's own", () => {
           user_words: "run the audit",
           at_time: LATER(),
           ...(origin ? { origin } : {}),
+          shape: { kind: "fix" },
         })
         .then(
           () => "filed",
@@ -428,6 +438,7 @@ describe("work an automation leads to is the crew's own", () => {
             goal: "Every picked reply is posted.",
             user_words: "Send the drafted replies",
             ...(origin ? { origin } : {}),
+            kind: "fix",
           })
           .then(
             () => "filed",
@@ -475,7 +486,7 @@ describe("work an automation leads to is the crew's own", () => {
       await tick();
       await toolsOf(specs)
         .get("create_task")
-        ?.execute(title, { title, goal: "It is done.", user_words: title });
+        ?.execute(title, { title, goal: "It is done.", user_words: title, kind: "fix" });
       session.emitTurnEnd("Filed.");
       session.resolveNextPrompt();
       await tick();
@@ -568,6 +579,7 @@ describe("work an automation leads to is the crew's own", () => {
           goal: "It is done.",
           user_words: "run outside intake",
           ...(origin ? { origin } : {}),
+          kind: "fix",
         })
         .then(
           () => "filed",
@@ -655,6 +667,7 @@ describe("work an automation leads to is the crew's own", () => {
       title: "Send the drafted replies",
       goal: "Every picked reply is posted.",
       user_words: "Send the drafted replies",
+      kind: "fix",
     });
     const filed = tasks.list().find((task) => task.title === "Send the drafted replies");
     expect(filed?.shape?.internal_step).toBeUndefined();
@@ -734,6 +747,7 @@ describe("work an automation leads to is the crew's own", () => {
       title: "Send the drafted replies",
       goal: "Every picked reply is posted.",
       user_words: "Send the drafted replies",
+      kind: "fix",
     });
     const filed = tasks.list().find((task) => task.title === "Send the drafted replies");
     expect(filed?.shape?.internal_step).toBeUndefined();

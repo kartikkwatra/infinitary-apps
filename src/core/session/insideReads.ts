@@ -1,9 +1,10 @@
-import { lstat, readdir, realpath, stat } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+import { join, sep } from "node:path";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
-import { openFound } from "../files/noFollow";
+import { folderRead } from "../workspace/folderReads";
+import type { InsideEntry, InsideFile, InsideFolder } from "../workspace/folderReadsHere";
 import { FOLDER_READ_LIMIT_MS, HELD, ReadLimit, sharedRead } from "../workspace/heldReads";
-import { inside } from "../workspace/projectReads";
+
+export type { InsideEntry, InsideFile, InsideFolder };
 
 /**
  * Reads of a working copy that stay inside it: every link of a path is
@@ -12,69 +13,14 @@ import { inside } from "../workspace/projectReads";
  * a link put in its place after the check is refused too.
  */
 
-export type InsideFile = { text: string } | "outside" | undefined;
-
 /** The text of the file at `path` (absolute, or relative to `root`), undefined when none reads there. */
-export async function insideFile(root: string, path: string): Promise<InsideFile> {
-  try {
-    const top = await realpath(root);
-    const real = await realpath(resolve(root, path));
-    if (!inside(top, real)) return "outside";
-    // Opening a named pipe waits for a writer that may never come.
-    if (!(await lstat(real)).isFile()) return undefined;
-    const handle = await openFound(top, relative(top, real).split(sep).join("/"));
-    if (!handle) return "outside";
-    try {
-      return { text: (await handle.readFile("utf8")).replace(/^\uFEFF/, "") };
-    } finally {
-      await handle.close();
-    }
-  } catch {
-    return undefined;
-  }
+export function insideFile(root: string, path: string): Promise<InsideFile> {
+  return folderRead("inside-file", root, path);
 }
-
-/** One entry of a folder, at its real location; one that is `outside` is never read. */
-export type InsideEntry = { name: string; kind: "folder" | "file" | "outside"; real: string };
-export type InsideFolder = { real: string; entries: InsideEntry[] } | "outside" | undefined;
 
 /** The folder at `path` by name order, each link in it followed; undefined when none lists there. */
-export async function insideFolder(root: string, path: string): Promise<InsideFolder> {
-  try {
-    const top = await realpath(root);
-    const real = await realpath(resolve(root, path));
-    if (!inside(top, real)) return "outside";
-    const entries: InsideEntry[] = [];
-    for (const entry of await readdir(real, { withFileTypes: true })) {
-      const { name } = entry;
-      const at = join(real, name);
-      if (entry.isDirectory()) entries.push({ name, kind: "folder", real: at });
-      else if (entry.isFile()) entries.push({ name, kind: "file", real: at });
-      else if (entry.isSymbolicLink()) {
-        const target = await linkTarget(top, at);
-        if (target) entries.push({ name, ...target });
-      }
-    }
-    return { real, entries: entries.sort((a, b) => (a.name < b.name ? -1 : 1)) };
-  } catch {
-    return undefined;
-  }
-}
-
-/** What a link leads to; undefined for one that leads to nothing. */
-async function linkTarget(
-  top: string,
-  link: string,
-): Promise<Omit<InsideEntry, "name"> | undefined> {
-  try {
-    const real = await realpath(link);
-    if (!inside(top, real)) return { kind: "outside", real };
-    const at = await stat(real);
-    if (at.isDirectory()) return { kind: "folder", real };
-    return at.isFile() ? { kind: "file", real } : undefined;
-  } catch {
-    return undefined;
-  }
+export function insideFolder(root: string, path: string): Promise<InsideFolder> {
+  return folderRead("inside-folder", root, path);
 }
 
 /**

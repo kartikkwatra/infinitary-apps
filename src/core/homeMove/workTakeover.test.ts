@@ -39,6 +39,7 @@ import {
   writeJson,
 } from "../../../tests/helpers/workTakeoverWorld";
 import { FileReach, protectedPlaces } from "../files/fileReach";
+import { CARRIED_PROXY_FILE } from "../helper/carriedProxy";
 import { HandOverEnd } from "../helper/handOverEnd";
 import { AccountVault } from "../pi/accountVault";
 import { STANDBY_DIR } from "../standby/keeper";
@@ -306,6 +307,11 @@ describe("a first mate arriving over a computer's work service", () => {
         text: "",
       });
       writeJson(join(at.workDir, STANDBY_DIR, "home.json"), {});
+      // The proxy a restart of the running service takes up (infinitary-labs/infinitary-apps#2149).
+      writeJson(join(at.workDir, CARRIED_PROXY_FILE), {
+        version: 1,
+        proxy: { HTTPS_PROXY: "http://proxy.example.com:8080" },
+      });
       await handOver(at);
       const aside = join(at.homeData, "moved-away", MOVE, "work");
       for (const name of ["accounts", "forges", "route.json", "tasks", "repos"])
@@ -315,6 +321,7 @@ describe("a first mate arriving over a computer's work service", () => {
         "installed.json",
         "worktrees",
         "home.json",
+        CARRIED_PROXY_FILE,
         TAKE_OVER_ASK,
         TAKE_OVER_ANSWER,
         STANDBY_DIR,

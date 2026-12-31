@@ -501,14 +501,22 @@ async function forgetAllInKeptProfile(): Promise<void> {
   const jar = cookieJar(ses);
   await jar.remove(await jar.all());
   await ses.clearStorageData({
-    storages: ["cookies", "localstorage", "indexdb", "cachestorage", "serviceworkers"],
+    storages: [
+      "cookies",
+      "localstorage",
+      "indexdb",
+      "cachestorage",
+      "serviceworkers",
+      "filesystem",
+    ],
   });
   await ses.clearCache();
 }
 
 /**
  * The built-in engine's kept profile, signed out of sites: the cookies the
- * core picks, and each origin's own site data.
+ * core picks, and each origin's own site data, on its own pages and inside
+ * any other site's.
  */
 async function forgetInKeptProfile(
   pick: (cookies: readonly HostCookie[]) => HostCookie[],
@@ -517,12 +525,14 @@ async function forgetInKeptProfile(
   const ses = keptSession?.ses ?? electronSession.fromPartition(KEPT_PARTITION);
   const jar = cookieJar(ses);
   await jar.remove(pick(await jar.all()));
-  for (const origin of origins) {
-    await ses.clearStorageData({
-      origin,
-      storages: ["localstorage", "indexdb", "cachestorage", "serviceworkers"],
-    });
-  }
+  if (origins.length === 0) return;
+  // `clearStorageData` reaches only what an origin kept on its own pages. No cookies
+  // here: `clearData` takes those of every name under the origin's whole domain.
+  await ses.clearData({
+    origins: [...origins],
+    originMatchingMode: "origin-in-all-contexts",
+    dataTypes: ["localStorage", "indexedDB", "serviceWorkers", "fileSystems", "cache"],
+  });
 }
 
 async function openKeptPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
@@ -756,8 +766,8 @@ async function drivePage(
   });
   contents.on("select-client-certificate", (event, url, _list, callback) => {
     event.preventDefault();
-    // No certificate: Electron's typing asks for one, its behavior takes none.
-    (callback as (certificate?: Electron.Certificate) => void)();
+    // Electron goes on with no certificate only when given null, which its typing leaves out.
+    (callback as (certificate: Electron.Certificate | null) => void)(null);
     open.onRefused({ kind: "client-certificate", url: url.toString() });
   });
   // A page another page opens joins the browser when the core lets it: a
@@ -823,6 +833,8 @@ async function drivePage(
     url: () => (contents.isDestroyed() ? "" : contents.getURL()),
     clipboard: systemClipboard,
     windowsReady: () => opening.allReady(),
+    // The session's own hooks ask the core about a worker's requests.
+    framesOnly: true,
   };
   const send = pageSend(shared);
   // The size it lays out at now: its own, until the core resizes it.
@@ -1177,9 +1189,9 @@ export function createTaskBrowserHost(
     ...(openApp ? { openApp } : {}),
     kept: {
       // Each engine keeps separate sign-ins, even after the preferred engine changes.
-      forget: async (pick, origins) => {
+      forget: async (pick, origins, shownIn) => {
         await forgetInKeptProfile(pick, origins);
-        for (const { kept } of installed) await kept.forget?.(pick, origins);
+        for (const { kept } of installed) await kept.forget?.(pick, origins, shownIn);
       },
       forgetAll: async () => {
         await forgetAllInKeptProfile();

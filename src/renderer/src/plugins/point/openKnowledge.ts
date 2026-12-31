@@ -1,4 +1,4 @@
-import { KNOWLEDGE_ID_EXACT } from "@shared/knowledge";
+import { KNOWLEDGE_ID_EXACT } from "@shared/knowledgeReadArgs";
 import { z } from "zod";
 import { panelCardEntryId } from "../../app/stack";
 import { useShellStore } from "../../app/store";

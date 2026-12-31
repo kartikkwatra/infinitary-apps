@@ -1,6 +1,4 @@
 import { mkdir } from "node:fs/promises";
-import { RUNTIME_NAMES } from "@shared/runsIn";
-import { saidPart } from "../../shared/i18n/said";
 import { SaidError } from "../../shared/i18n/saidError";
 import { containedCrewSpec } from "../axi/crewCommandTool";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
@@ -8,12 +6,13 @@ import type { SessionSpec } from "../session/session";
 import type { BoundTool, ToolOutput } from "../session/tools";
 import { type BranchApart, syncTaskClone } from "../workspace/taskClone";
 import { PROJECT_BRANCH_REF } from "../workspace/workspaceRefs";
-import { runtimeRefusal } from "./runtimeFacts";
+import { backendRefusal, runtimeRefusal } from "./runtimeFacts";
 import type { TaskEnvironments } from "./taskEnvironments";
+import type { TaskFiles } from "./taskFiles";
 
 // i18n-exempt: said to the first mate and an agent as an open's failure
 const NOT_HERE =
-  "This computer's Infinitary cannot open a container, so this task's commands have nowhere to run";
+  "This computer's Infinitary cannot open a container or virtual machine, so this task's commands have nowhere to run";
 
 /**
  * A crewmate's spec as this computer opens it: with the task's container open
@@ -29,20 +28,33 @@ export async function containedOpen(
   const { runsIn: runtime } = spec;
   if (!runtime) return spec;
   if (!environments) throw new Error(NOT_HERE);
-  // Its own program runs its commands, so no container could hold them.
-  if (spec.binding.backend === "antigravity")
-    throw new SaidError(saidPart("crewmateContainerNoAntigravity"));
+  const kept = backendRefusal(runtime, spec.binding.backend);
+  if (kept) throw new SaidError(kept);
   // A runtime makes a missing shared folder itself, as root on some computers.
   for (const folder of folders) await mkdir(folder, { recursive: true, mode: 0o700 });
-  const { enter } = await environments
-    .open({ taskId: spec.owner, runtime, cwd: spec.cwd, folders })
+  const { enter, inside } = await environments
+    .open({
+      taskId: spec.owner,
+      runtime,
+      cwd: spec.cwd,
+      folders,
+      ...(spec.scratch ? { lent: [spec.scratch] } : {}),
+    })
     .catch(async (caught: unknown) => {
       // A runtime that stopped since the task began, as with its computer, is named with what helps.
       const refused = runtimeRefusal(await environments.fact(runtime), null);
       throw refused ? new SaidError(refused) : caught;
     });
-  const contained = containedCrewSpec(spec, { enter, runtime: RUNTIME_NAMES[runtime] });
-  return { ...contained, tools: contained.tools.map((tool) => afterSync(tool, spec.cwd)) };
+  const contained = containedCrewSpec(spec, {
+    enter,
+    runtime,
+    ...(inside ? { inside: { start: inside.start, give: () => inside.files.give() } } : {}),
+  });
+  const withFiles = (tool: BoundTool) => (inside ? aroundFiles(tool, inside.files) : tool);
+  return {
+    ...contained,
+    tools: contained.tools.map((tool) => afterSync(withFiles(tool), spec.cwd)),
+  };
 }
 
 /**
@@ -64,6 +76,29 @@ function afterSync(tool: BoundTool, cwd: string): BoundTool {
       });
       const output = await tool.run(params, signal);
       return apart ? withApartWords(output, apart) : output;
+    },
+  };
+}
+
+/** Any of the app's tools can name a file, and the task's are inside (`TaskFiles`). */
+function aroundFiles(tool: BoundTool, files: TaskFiles): BoundTool {
+  return {
+    ...tool,
+    run: async (params, signal) => {
+      let missed: string | undefined;
+      const output = await files.around(
+        JSON.stringify(params) ?? "",
+        () => tool.run(params, signal),
+        ({ text }) => text,
+        (caught) => {
+          missed = caught instanceof Error ? caught.message : String(caught);
+          console.warn("[environments] a task's files did not cross:", caught);
+        },
+      );
+      if (missed === undefined) return output;
+      // i18n-exempt: said to the crewmate with its command's answer, never shown to a person
+      const words = `Not every file crossed between this task's container or virtual machine and the computer (${missed}), so this command may have read or written an older one.`;
+      return { ...output, text: `${output.text}\n\n${words}` };
     },
   };
 }

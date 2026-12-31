@@ -17,6 +17,11 @@ export const work = (say: string, reply: string, overlap = false): SpokenRequest
   reply,
   ...(overlap ? { overlap } : {}),
 });
+/** Work whose reply calls the person by the name they asked for. */
+export const named = (say: string, reply: string, name: string): SpokenRequest => ({
+  ...work(say, reply),
+  name,
+});
 export const press = (say: string, expected: ExpectedPress): SpokenRequest => ({
   say,
   route: "press",

@@ -453,6 +453,8 @@ const resultFrameSchemas = [
     error: z.string(),
     /** The order waits for, or was refused by, the person at the computer that answered (`local-yes`). */
     refusal: localYesRefusalSchema.optional(),
+    /** The task the order names has no conversation open on the computer that answered (`conversation-not-open`). */
+    notOpen: z.literal(true).optional(),
     /**
      * Only to an `outcome` question: the request it names never arrived and will not be carried
      * out, or it was, and its answer is no longer kept (`request-outcomes`).
@@ -676,7 +678,7 @@ export const homeFrameSchema = z.union([
     payload: z.unknown(),
     /**
      * On an `inf:event` push whose event changes what Activity holds
-     * (`changesFeed`, `src/shared/feed.ts`), from a home with
+     * (`changesFeed`, `src/shared/feedRule.ts`), from a home with
      * `feed-push-stamp`; absent on every other push.
      */
     changesFeed: z.literal(true).optional(),

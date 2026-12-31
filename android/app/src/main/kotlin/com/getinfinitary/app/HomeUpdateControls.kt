@@ -228,7 +228,7 @@ private fun HomeUpdateNames(label: String, tasks: List<String>, jobsBy: List<Pho
                         jobsBy.forEach { owner ->
                             Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
                                 Text(owner.task, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.weight(1f))
-                                Text(PhoneMessages.`settingsHomeUpdateStopsJobCount`(`count` = owner.jobs), style = PhoneFonts.micro, color = palette.warning)
+                                Text(PhoneMessages.`settingsHomeUpdateStopsJobCount`(`count` = owner.jobs), style = PhoneFonts.caption, color = palette.warning)
                             }
                         }
                     }
@@ -242,7 +242,7 @@ private fun HomeUpdateNames(label: String, tasks: List<String>, jobsBy: List<Pho
 private fun StopsSection(title: String, rows: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2 / 2)) {
-        Text(title.uppercase(PhoneFormats.locale), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.semantics { heading() })
+        Text(title, style = PhoneFonts.caption, color = palette.small, modifier = Modifier.semantics { heading() })
         rows()
     }
 }

@@ -9,8 +9,9 @@ import {
   type RunJob,
   refusalLines,
   repeatRefusal,
+  WHOLE_REQUEST_TITLES,
 } from "../scripts/phone-repeat-request";
-import { jobStarts, loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
+import { jobStarts, loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWorkflows";
 
 // Fix 4 of the Dec 22 daily velocity review, the captain's pick "Repo rule: phone requests refuse a repeat whole
 // request after a failure": a tmp/ branch's phone or Android request of no named parts is refused while the branch's
@@ -487,6 +488,173 @@ describe("a same-head repeat of a whole phone request on any branch", () => {
   });
 });
 
+describe("a repeat of a whole phone or Android request while the earlier one still runs", () => {
+  // The gap left by fix 3 of the Dec 23 daily velocity review: a same-inputs whole request sent while the earlier one
+  // at that version still ran was not refused, and the replace step cancelled the running one. The branch's affected
+  // requests 51424557857 (phone) and 51424562542 (Android) checked 3ee77de6b3; its repeats 51427902621 and
+  // 51429100896 asked again with the same inputs at that version, here while the first ones still run.
+  const BRANCH = "inf/refuse-a-same-head-whole-phone-request-on-any-f7c8";
+  const REF = `refs/heads/${BRANCH}`;
+  const HEAD = "3ee77de6b34c2e451217a1658c7f6a80099728ac";
+  const phoneInputs = {
+    affected: true,
+    base: "origin/main",
+    starve: false,
+    waits: false,
+    tools: false,
+    perf: false,
+    recording: false,
+    guest_observer: false,
+    site_visit: false,
+    task: "INF-16997",
+    reason: "This change edits phone.yml's request job",
+    priority: "normal",
+  };
+  const androidInputs = { affected: true, parts: "", journeys: true, base: "origin/main" };
+  // GitHub's artifacts by name, as the replace step uploads them: each run's mark and, for a phone request, its repeat
+  // mark, which keeps the priority.
+  const uploaded = (check: Check, byRun: Record<number, Record<string, unknown>>) => {
+    const names: Record<string, number[]> = {};
+    for (const [id, inputs] of Object.entries(byRun)) {
+      const marks = new Set([
+        requestMark(check, REF, inputs, check === "phone" ? "task reason priority" : ""),
+        requestMark(check, REF, inputs, check === "phone" ? "task reason" : ""),
+      ]);
+      for (const name of marks) names[name] = [...(names[name] ?? []), Number(id)];
+    }
+    return names;
+  };
+  const readOf =
+    (listed: RequestRun[], byName: Record<string, number[]>) =>
+    async <T>(path: string) => {
+      const url = new URL(path, "https://api.github.com");
+      if (url.pathname.endsWith("/runs")) return { workflow_runs: listed } as T;
+      if (url.pathname === "/actions/artifacts")
+        return {
+          artifacts: (byName[url.searchParams.get("name") ?? ""] ?? []).map((id) => ({
+            workflow_run: { id },
+          })),
+        } as T;
+      throw new Error(`no recorded answer for ${path}`);
+    };
+  const envOf = (check: Check, runId: number, inputs: Record<string, unknown>): GuardEnv => ({
+    BRANCH,
+    GITHUB_REF: REF,
+    GITHUB_SHA: HEAD,
+    GITHUB_RUN_ID: String(runId),
+    SELECTION: JSON.stringify(inputs),
+    ...(check === "phone"
+      ? { LEAVE_OUT: "task reason priority", REPEAT_LEAVE_OUT: "task reason" }
+      : {}),
+  });
+
+  it("refuses phone repeat 51427902621 while 51424557857 still runs, keeping that run as the proof", async () => {
+    const repeat = { ...phoneInputs, reason: "Check the guard refuses a repeat" };
+    const read = readOf(
+      [
+        run(51427902621, HEAD, AFFECTED_REQUEST_TITLE, null),
+        run(51424557857, HEAD, AFFECTED_REQUEST_TITLE, null),
+      ],
+      uploaded("phone", { 51424557857: phoneInputs, 51427902621: repeat }),
+    );
+    const refusal = await guardRequest("phone", envOf("phone", 51427902621, repeat), read);
+    expect(refusal).toMatchObject({
+      rule: "same-head-running",
+      run: { id: 51424557857 },
+      failed: [],
+    });
+    expect(refusalLines("phone", refusal!, "infinitary-labs/infinitary-apps")[0]).toBe(
+      "This branch's whole phone request run 51424557857 is still checking 3ee77de6b3 with the same inputs, so this repeat runs nothing and that run is kept.",
+    );
+  });
+
+  it("names the first running request when a refused repeat is still ending", async () => {
+    const read = readOf(
+      [
+        run(51427950000, HEAD, AFFECTED_REQUEST_TITLE, null),
+        run(51427902621, HEAD, AFFECTED_REQUEST_TITLE, null),
+        run(51424557857, HEAD, AFFECTED_REQUEST_TITLE, null),
+      ],
+      uploaded("phone", {
+        51424557857: phoneInputs,
+        51427902621: phoneInputs,
+        51427950000: phoneInputs,
+      }),
+    );
+    const refusal = await guardRequest("phone", envOf("phone", 51427950000, phoneInputs), read);
+    expect(refusal?.run.id).toBe(51424557857);
+  });
+
+  it("names the earlier pass, not a refused repeat still ending, once the first request passed", async () => {
+    const read = readOf(
+      [
+        run(51427950000, HEAD, AFFECTED_REQUEST_TITLE, null),
+        run(51427902621, HEAD, AFFECTED_REQUEST_TITLE, null),
+        run(51424557857, HEAD, AFFECTED_REQUEST_TITLE, "success"),
+      ],
+      uploaded("phone", {
+        51424557857: phoneInputs,
+        51427902621: phoneInputs,
+        51427950000: phoneInputs,
+      }),
+    );
+    expect(
+      await guardRequest("phone", envOf("phone", 51427950000, phoneInputs), read),
+    ).toMatchObject({
+      rule: "same-head",
+      run: { id: 51424557857 },
+      failed: [],
+    });
+  });
+
+  it("lets a request with a new priority through while the earlier one waits, which it replaces", async () => {
+    // docs/testing.md, "A check's place in line": a task whose priority changed sends its waiting request again.
+    const urgent = { ...phoneInputs, priority: "urgent" };
+    const read = readOf(
+      [
+        run(51427902621, HEAD, AFFECTED_REQUEST_TITLE, null),
+        run(51424557857, HEAD, AFFECTED_REQUEST_TITLE, null),
+      ],
+      uploaded("phone", { 51424557857: phoneInputs, 51427902621: urgent }),
+    );
+    expect(await guardRequest("phone", envOf("phone", 51427902621, urgent), read)).toBeUndefined();
+  });
+
+  it("refuses Android repeat 51429100896 while 51424562542 still runs", async () => {
+    const read = readOf(
+      [
+        run(51429100896, HEAD, ANDROID_AFFECTED, null),
+        run(51424562542, HEAD, ANDROID_AFFECTED, null),
+      ],
+      uploaded("android", { 51424562542: androidInputs, 51429100896: androidInputs }),
+    );
+    expect(
+      await guardRequest("android", envOf("android", 51429100896, androidInputs), read),
+    ).toMatchObject({ rule: "same-head-running", run: { id: 51424562542 } });
+  });
+
+  it("lets a request at a new version through while the older version's request runs", async () => {
+    // d4d190a8ba is the branch's next version, after it was rebuilt on a batch.
+    const read = readOf(
+      [
+        run(51427902621, "d4d190a8baf62818046ff6e57943cde3531339e5", AFFECTED_REQUEST_TITLE, null),
+        run(51424557857, HEAD, AFFECTED_REQUEST_TITLE, null),
+      ],
+      uploaded("phone", { 51424557857: phoneInputs, 51427902621: phoneInputs }),
+    );
+    expect(
+      await guardRequest(
+        "phone",
+        {
+          ...envOf("phone", 51427902621, phoneInputs),
+          GITHUB_SHA: "d4d190a8baf62818046ff6e57943cde3531339e5",
+        },
+        read,
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("the titles and the guard step in phone.yml and android.yml", () => {
   const title = (check: Check, inputs: Record<string, unknown>) => {
     const defaults =
@@ -573,6 +741,38 @@ describe("the titles and the guard step in phone.yml and android.yml", () => {
       )!;
       expect(guard(check).env?.SELECTION, check).toBe(replace.with?.selection);
       expect(guard(check).env?.LEAVE_OUT ?? "", check).toBe(replace.with?.["leave-out"] ?? "");
+      expect(guard(check).env?.REPEAT_LEAVE_OUT ?? "", check).toBe(
+        replace.with?.["repeat-leave-out"] ?? "",
+      );
+    }
+  });
+
+  it("keeps an older run at this version in the replace step exactly when the guard refuses a repeat of it", () => {
+    for (const check of ["phone", "android"] as const) {
+      const keep = workflows[check].jobs["replace-older-request"].steps.find(
+        (step) => step.uses === "./.github/actions/replace-older-request",
+      )!.with!["keep-same-version"]!;
+      const ref = "refs/heads/inf/refuse-a-same-head-whole-phone-request-on-any-f7c8";
+      for (const inputs of [
+        { affected: true, parts: "" },
+        { parts: "" },
+        { affected: true, parts: "cards" },
+        { parts: "", journeys: false },
+        { parts: "", waits: true },
+        { parts: "", tools: true },
+        { parts: "", evidence_run: "51005194953" },
+      ]) {
+        const read = {
+          github: { event_name: "workflow_dispatch", ref },
+          inputs: { journeys: true, ...inputs },
+        };
+        const whole = WHOLE_REQUEST_TITLES[check] as readonly string[];
+        const refusable =
+          runsGuard(check, ref, read.inputs) && whole.includes(String(title(check, read.inputs)));
+        expect(workflowString(keep, read), `${check} ${JSON.stringify(inputs)}`).toBe(
+          String(refusable),
+        );
+      }
     }
   });
 

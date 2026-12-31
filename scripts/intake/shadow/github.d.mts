@@ -6,3 +6,4 @@ export type GitHubReader = {
   readAll(path: string, options?: { key?: string; maxPages?: number }): Promise<any[]>;
 };
 export function gitHubReader(options: { repository?: string; token?: string; fetchImpl?: typeof fetch }): GitHubReader;
+export function apiHeaders(token?: string): Record<string, string>;

@@ -156,7 +156,7 @@ class CrewSummaryFooterTest(language: String) : PhoneScreenFixture() {
     // Against the label's whole line, not its drawn width: a model cell squeezed to nothing squeezes its label with it.
     private fun besideLabel(): String {
         val name = node("crew-summary-model").size.width
-        val label = ceil(laid(compose.onNodeWithText(PhoneMessages.`uiTaskFactsModel`().uppercase()).fetchSemanticsNode()).multiParagraph.intrinsics.maxIntrinsicWidth).toInt()
+        val label = ceil(laid(compose.onNodeWithText(PhoneMessages.`uiTaskFactsModel`()).fetchSemanticsNode()).multiParagraph.intrinsics.maxIntrinsicWidth).toInt()
         return if (name >= label) AT_LEAST_ITS_LABEL else "$name px, under its label's $label px"
     }
 

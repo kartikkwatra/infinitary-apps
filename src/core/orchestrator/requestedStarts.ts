@@ -154,6 +154,11 @@ export class RequestedStarts {
         ...(panel ? { panel } : {}),
       },
     });
+    // A start the quit cut did not fail: queued, it runs at the next launch.
+    if (this.core.disposed()) {
+      this.core.options.tasks.starts.queueForStart(record.id);
+      return "";
+    }
     // A program stays open while the runner holds it; its first run is recorded on its timeline.
     const program = this.core.options.tasks.get(record.id);
     if (program?.shape?.program) {
@@ -165,6 +170,27 @@ export class RequestedStarts {
     }
     await this.settle.settleStartAttempt(record, asCaptain ? "captain" : "tool");
     return (await this.settle.startOutcome(record.id, handle, audience)).text;
+  }
+
+  /**
+   * The captain's Start now on a task that waits for room (`HostOps.startAnyway`
+   * checks that it does). Only the room wait passes: it takes no reasoning
+   * wait's word and opens no computer's hours, as a Start does, and the
+   * standing directions were applied when the task was first started.
+   */
+  async startAnyway(
+    record: TaskRecord,
+    from: { from?: typeof TASK_CARD_VIA; panel?: string },
+  ): Promise<string> {
+    if (!this.core.options.tasks.starts.startAttemptOf(record.id))
+      this.core.options.tasks.starts.beginStartAttempt(record.id);
+    await this.starts.dispatchQueuedTask(record.id, {
+      anyway: true,
+      requested: { by: "captain", ...from },
+    });
+    await this.settle.settleStartAttempt(record, "captain");
+    const handle = `${record.key || record.id} "${record.title}"`;
+    return (await this.settle.startOutcome(record.id, handle, "captain")).text;
   }
 
   /** Captain-requested dropped work starts as a fresh record, never an escalation. */

@@ -136,7 +136,7 @@ class PhoneMessagesTest {
             val rules = PluralRules.forLocale(locale)
             val digits = NumberFormat.getIntegerInstance(locale)
             val messages = catalogMessages(tag)
-            val expected = tally.joinToString(" · ") { (_, name, count) ->
+            val expected = tally.joinToString("\u2003") { (_, name, count) ->
                 val forms = messages.getValue(name) as JSONObject
                 filled(forms.optString(rules.select(count.toDouble()), forms.getString("other"))) { digits.format(count) }
             }
@@ -278,13 +278,13 @@ class PhoneMessagesTest {
         val name = "harbour-survey.pdf"
         speak("ar")
         val size = PhoneMessages.`phoneCardFileProgress`("1.0 MB", "2.4 MB")
-        assertTrue("\"$name · $size\" already stood the name first", !nameStandsFirst("$name · $size", name))
+        assertTrue("\"$name\u2003$size\" already stood the name first", !nameStandsFirst("$name\u2003$size", name))
         val line = PhoneWords.row(listOf(name, size)).joinToString("")
         assertTrue("\"$line\" stands the name after the size", nameStandsFirst(line, name))
-        assertEquals("$name · 1.2 MB", PhoneWords.row(listOf(name, "1.2 MB")).joinToString(""))
+        assertEquals("$name\u20031.2 MB", PhoneWords.row(listOf(name, "1.2 MB")).joinToString(""))
         speak("en")
         val english = PhoneMessages.`phoneCardFileProgress`("1.0 MB", "2.4 MB")
-        assertEquals(listOf(name, " · $english"), PhoneWords.row(listOf(name, english)))
+        assertEquals(listOf(name, "\u2003$english"), PhoneWords.row(listOf(name, english)))
     }
 
     /** Whether [line], its direction taken from its first letter, reads right to left with every letter of [name] right of every other letter. */

@@ -169,7 +169,8 @@ export function createHomeBrowserStores(options: HomeBrowserOptions): HomeBrowse
         }
       : {}),
   });
-  // A change takes effect at once in every open browser, here and on each computer that runs work.
+  // A removed site stops at once in every browser, here and on each computer that runs work; an
+  // added one is reached once each has read the list again.
   privateSites.onChange((sites) => {
     localBrowsers.privateSitesChanged(sites);
     placedBrowsers.privateSitesChanged(sites);

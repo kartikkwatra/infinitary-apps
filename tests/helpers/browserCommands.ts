@@ -1,20 +1,22 @@
 import { availableParallelism, loadavg } from "node:os";
 import { basename, join } from "node:path";
-import type { CDPSession, Frame, Page } from "@playwright/test";
+import type { CDPSession, Disposable, Frame, Page } from "@playwright/test";
 import type { WriteAsk } from "@shared/writeAsk";
 import type { BrowserCommand, TestProject } from "vitest/node";
 import type { readerApprovalCard as ReaderApprovalCard } from "../../src/core/orchestrator/forgeApprovalCard";
 import type * as SecretApprovalCard from "../../src/core/secrets/approvalCard";
+import type * as SecretBringCard from "../../src/core/secrets/bringCard";
 import type { HomePolicy, HomeRead, HomeSeed, holdLine, readHome } from "./browserFreshHome";
 import type {
   LoadReading,
   ReducedMotion,
   ReducedTransparency,
+  SecretCommandCards,
   SecretUseCard,
   WordGesture,
 } from "./browserProvided";
 import { GRADES_BUDGETS } from "./budgets";
-import { firstmateIdleReadings, layoutReadings } from "./journeyHelperPages";
+import { firstmateIdleReadings, layoutReadings, pressOnNewPicture } from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
 import { pageGuardCopies } from "./pageGuardCopies";
 import { pageGuardHolds } from "./pageGuardHolds";
@@ -27,7 +29,8 @@ import { pageGuardReads } from "./pageGuardReads";
  * own user events (docs/testing.md, "The browser layer"): the media a
  * person's Mac sets (Reduced motion, Reduce transparency), applied to the whole page as the
  * window's Chromium applies the system setting, a reading inside a
- * sandboxed frame the page cannot script, the page's cookies cleared, its
+ * sandboxed frame the page cannot script, frames that start without a web
+ * interface an older engine lacks, the page's cookies cleared, its
  * garbage collected, the answers of a home seeded for the test's story, and
  * the journeys' own Playwright helpers read on a plain page
  * (`journeyHelperPages.ts`), and the beat of the page's load clock.
@@ -107,6 +110,27 @@ const evaluateInFrame: BrowserCommand<
   // The function arrives as its source, so the frame evaluates a call of it.
   return found.evaluate(`(${source})(${JSON.stringify(argument ?? null)})`);
 };
+
+/**
+ * Starts every document the page loads from now on, its frames' included,
+ * without the web interfaces named, as an older engine such as Android's
+ * System WebView has them, or with every interface again with `null`. A frame
+ * the page already drew keeps what it started with.
+ */
+const startFramesWithout: BrowserCommand<[interfaces: string[] | null]> = async (
+  { page },
+  interfaces,
+) => {
+  await lackingInterfaces.get(page)?.dispose();
+  lackingInterfaces.delete(page);
+  if (interfaces === null) return;
+  const lacking = await page.addInitScript((names) => {
+    for (const name of names) Reflect.deleteProperty(globalThis, name);
+  }, interfaces);
+  lackingInterfaces.set(page, lacking);
+};
+
+const lackingInterfaces = new WeakMap<Page, Disposable>();
 
 /** The DevTools session each page's finger went down through, until that finger lifts. */
 const fingers = new WeakMap<Page, CDPSession>();
@@ -619,10 +643,69 @@ const secretUseCardBody: BrowserCommand<
   return offers ? `${body}<style>${secretAllowLinesHidden(offers)}</style>` : body;
 };
 
+/**
+ * The bodies of the Secrets cards that show a command, for a run of `argv`:
+ * its card alone, the card it shares with a short run, and the card for
+ * bringing secrets in; built by the core's own builders in this process for
+ * the same reason, with every fact the core checks.
+ */
+const secretCommandCards: BrowserCommand<[argv: string[]], Promise<SecretCommandCards>> = async (
+  { project },
+  argv,
+) => {
+  const core = join(project.config.root, "src/core/secrets");
+  const { checkedFacts, secretApprovalBody, secretRowsBody } = await project.import<
+    typeof SecretApprovalCard
+  >(join(core, "approvalCard.ts"));
+  const { bringCardBody } = await project.import<typeof SecretBringCard>(
+    join(core, "bringCard.ts"),
+  );
+  const program = { path: "/bin/sh", sha256: "f".repeat(64), copied: false };
+  const cwd = "/workspace/reports";
+  const secret = { ref: "usage-export", label: "Usage export key", version: 1, environment: "" };
+  const row = (request: string, task: string, reason: string, argv: string[]) => {
+    const env = { KEY: secret.ref };
+    const facts = { executable: program, argv, inputs: [], cwd, env };
+    return {
+      use: {
+        request,
+        state: "waiting" as const,
+        reason,
+        recipient: program.path,
+        secrets: [secret],
+        facts: checkedFacts({ ...facts, delivery: "environment" }, [secret]),
+        shortReadEligible: false,
+        expires: null,
+      },
+      ask: { task, run: { kind: "program" as const, program: program.path, argv, cwd, env } },
+      joined: false,
+    };
+  };
+  const asked = row("report", "Build the weekly report", "Collect this week's usage", argv);
+  const short = row("upload", "Upload the build", "Upload tonight's build", ["sh", "upload.sh"]);
+  const buttons = { task: true, always: true };
+  return {
+    one: secretApprovalBody(asked.use, asked.ask, [secret], undefined, true),
+    rows: secretRowsBody([asked, short], [secret], undefined, "here", [], buttons, false),
+    bring: bringCardBody({
+      key: "report-keys",
+      task: "report",
+      id: "keys",
+      reason: "Bring the report's keys",
+      tool: "a script",
+      at: 0,
+      reads: "lines",
+      source: { kind: "run", program, argv, folder: cwd },
+      rows: null,
+    }),
+  };
+};
+
 export const browserCommands = {
   emulateReducedMotion,
   emulateReducedTransparency,
   evaluateInFrame,
+  startFramesWithout,
   holdTouchInFrame,
   pressTouchInFrame,
   releaseTouch,
@@ -640,6 +723,7 @@ export const browserCommands = {
   seededHome,
   layoutReadings,
   firstmateIdleReadings,
+  pressOnNewPicture,
   pageGuardCopies,
   pageGuardHolds,
   pageGuardCaptures,
@@ -651,4 +735,5 @@ export const browserCommands = {
   holdBootLine,
   readerApprovalCardBody,
   secretUseCardBody,
+  secretCommandCards,
 };

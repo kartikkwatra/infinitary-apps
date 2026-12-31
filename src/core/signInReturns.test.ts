@@ -114,6 +114,11 @@ describe("a sign-in's return from another computer", () => {
   it("reads a path from a browser's request or a pasted loopback address", () => {
     expect(returnPath("/?state=s&code=c")).toBe("/?state=s&code=c");
     expect(returnPath("http://127.0.0.1:53817/?state=s&code=c")).toBe("/?state=s&code=c");
+    // Outside issue #2030: a browser that turned the address to https shows it so when copied.
+    expect(returnPath("https://localhost:53817/callback?code=c")).toBe("/callback?code=c");
+    expect(() => returnPath("https://evil.example/?code=c")).toThrow(
+      SIGN_IN_RETURN_WORDS.notAnAddress,
+    );
     expect(() => returnPath("//evil.example/?code=c")).toThrow(SIGN_IN_RETURN_WORDS.notAnAddress);
   });
 });

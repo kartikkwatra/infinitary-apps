@@ -1,4 +1,4 @@
-Uppercase micro-label for statuses; muted background tints, never loud.
+Sentence-case tag for statuses in the reading font; muted background tints, never loud.
 ```jsx
 <Badge tone="ok" dot>live</Badge>
 <Badge tone="accent" mono>on pace</Badge>

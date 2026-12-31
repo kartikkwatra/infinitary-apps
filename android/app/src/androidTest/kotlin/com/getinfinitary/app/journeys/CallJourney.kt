@@ -21,6 +21,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -46,6 +47,9 @@ class CallJourney : TalkJourney() {
         phoneCallSound = { _, ask -> Tone(ask) }
         launchJoined()
         val other = home("call-card").getString("title")
+        // The pager shows once the second card has reached the phone. A new look makes the window anew, and its row opens at
+        // the place the last one stood at, so a card that comes in right then, ahead of the join card, takes the front.
+        requireVisible(By.res("card-pager"), "the pager under two cards", REACH_MS)
         showCard(JOIN_CARD)
 
         // With no voice picked on the computer, the line says where to pick one, and the microphone is not asked for.
@@ -70,6 +74,8 @@ class CallJourney : TalkJourney() {
         callReads("The voice knows the card now in front") { cardInFront(other) in it.instructions && cardInFront(JOIN_CARD) !in it.instructions }
 
         voiceGoesTo(JOIN_CARD)
+        voiceGoesTo(other)
+        voiceShowsASection()
         voiceGoesTo(other)
 
         muteAndOpen()
@@ -399,6 +405,52 @@ class CallJourney : TalkJourney() {
         }
     }
 
+    /**
+     * INF-16689's approved plan, part section-moves-phones, from the ask to "scroll more precisely to a specific section of a
+     * card": the storage format, inside a closed fold in another closed fold far down the card, comes to the top of the card
+     * with no touch, both folds open, and the voice hears that the words it named are lit there. The same words also open the
+     * card, outside every section, so a card that went to the first match would still show its start.
+     */
+    private fun voiceShowsASection() {
+        val plan = home("call-plan-card").getString("title")
+        callReads("The cards list names the plan") { "\"$plan\"" in it.instructions }
+        voiceGoesTo(plan)
+        val rows = By.text("One row per marker, kept beside the chapter it stands in.")
+        requireAbsent(rows, "The storage format starts folded away")
+        callReads("The voice reads the plan by section") { "folded section \"Storage format\"" in it.instructions }
+        storageFormatComesUp(rows)
+        picture("call-section-light")
+        // Android makes the window, and the card's page in it, again for each new look, its folds closed.
+        night(true)
+        requireVisible(PLAN_LINE, "the plan, drawn again in dark")
+        storageFormatComesUp(rows)
+        picture("call-section-dark")
+        night(false)
+        requireVisible(By.res("call-row"), "the call's row, back in light")
+        // With another tab open no card is in front: a minus puts nothing aside, and the voice goes to the card, which brings
+        // Home forward, before it shows the section. A wide window always shows Home.
+        if (isWide()) return
+        requireVisible(PLAN_LINE, "the plan, drawn again in light")
+        tab("tasks")
+        callReads("The voice hears that no card is in front") { cardInFront(plan) !in it.instructions }
+        home("call-minimize")
+        callReads("A minus from Tasks is refused") { "No card is in front" in it.pressed }
+        requireVisible(By.res("tab-tasks").checked(true), "Tasks, still open after a refused move")
+        voiceGoesTo(plan)
+        storageFormatComesUp(rows)
+        requireVisible(By.res("tab-home").checked(true), "Home, forward again")
+    }
+
+    private fun storageFormatComesUp(rows: BySelector) {
+        home("call-show-section", body = "Storage format")
+        callReads("The voice hears the section is in view with its words lit") {
+            "the section \"Storage format\" of the card in front is in view. The words you named are lit there." in it.pressed
+        }
+        requireVisible(rows, "the storage format's words")
+        val top = requireVisible(By.text("Storage format"), "the section's name").visibleBounds.top
+        requireThat(top < device.displayHeight / 2, "The section stands at $top of ${device.displayHeight}, not at the top of the card")
+    }
+
     /** Reads the computer's side of the call once a second until it holds. */
     private fun callReads(what: String, holds: (CallState) -> Boolean) {
         val state = CardNodes.observe(20_000, ::callState, 1_000, holds)
@@ -437,6 +489,8 @@ class CallJourney : TalkJourney() {
         val START: BySelector = By.res("call-start")
         val MUTE: BySelector = By.res("call-mute")
         val CHIP: BySelector = By.res("call-chip")
+        /** Any line of the plan (`tests/helpers/planCard.ts`), wherever its card stands. */
+        val PLAN_LINE: BySelector = By.text(Pattern.compile("(The|Each|Sharing a) marker .*|One row per marker, .*"))
     }
 }
 

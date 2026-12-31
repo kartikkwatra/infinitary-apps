@@ -92,7 +92,7 @@
   "panelCommandRecording": "يجري تسجيل الآن",
   "panelCouldNotOpen": "تعذّر فتح هذه اللوحة. {failure}",
   "panelExpand": "توسيع {title}",
-  "panelExpandFolded": "توسيع {title} · مطوية لتوفير المساحة",
+  "panelExpandFolded": "توسيع {title}، مطوية لتوفير المساحة",
   "panelFailingAsk": "اسأل نائب القبطان",
   "panelFailingAsked": "تم السؤال",
   "panelFailingClears": "تعيد المحاولة من تلقاء نفسها، ويختفي هذا عند أول قراءة تنجح.",

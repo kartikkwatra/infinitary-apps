@@ -54,6 +54,16 @@ Trong [toàn bộ cuộc trò chuyện](#the-whole-conversation), tin nhắn đ�
 Trên iPhone hoặc iPad, biểu tượng tương tự nằm bên cạnh tin nhắn.
 Chạm và giữ tin nhắn để chọn **Hoàn tác tin nhắn gần nhất của bạn** hoặc **Sửa tin nhắn gần nhất**, thao tác này đưa lời của tin nhắn trở lại ô để gửi thay cho tin nhắn đó.
 
+### Ngắt thuyền phó của bạn {#interrupt-your-first-mate}
+
+Nếu thuyền phó của bạn có vẻ bị kẹt, hãy tự mình dừng thuyền phó.
+Trong khi thuyền phó xử lý tin nhắn của bạn, một nút hình vuông nằm ở cuối ô tin nhắn, ngay trước nút gọi hoặc nút gửi.
+Nhấn vào nút đó, nhấn ⌃C (Ctrl+C trên Linux và Windows) trong ô tin nhắn, hoặc dùng **Ngắt thuyền phó của bạn** trong tìm kiếm lệnh.
+Thuyền phó dừng trong vài giây và không hoàn tác những gì đã làm, còn nội dung bạn đang gõ vẫn giữ nguyên.
+Tin nhắn của bạn khi đó ghi **Đã ngắt**, bên cạnh là **Thử lại**, nút này đưa tin nhắn cho thuyền phó một lần nữa.
+Khi thuyền phó không nói gì trong 3 phút, một dòng dưới ô tin nhắn sẽ cho biết, kèm nút **Ngắt**.
+Ứng dụng iPhone, iPad và Android có cùng nút, cùng dòng báo đó và **Thử lại**.
+
 ### Thêm ảnh và tệp {#add-pictures-and-files}
 
 Kéo tệp vào ô tin nhắn, hoặc nhấn **Thêm tệp**.
@@ -90,12 +100,12 @@ Nút chờ bạn bấm, như hợp nhất, cần bạn đồng ý: thuyền phó
 Bất cứ điều gì khác xen vào, như một thẻ khác lên phía trước hoặc thẻ thay đổi, sẽ tắt đèn và không nhấn gì cả.
 Một vài nút vẫn phải do chính bạn bấm: luôn cho phép hoặc biến một lần đồng ý thành lâu dài, hợp nhất vượt qua quy tắc của nhánh, một bước bạn chạy trong Terminal, lưu hoặc đưa bí mật vào, và các nút mở Cài đặt.
 Với các mô hình trực tiếp của Gemini và Nova Sonic, vốn không đánh dấu lượt nói của bạn bắt đầu ở đâu, nút chờ bạn bấm vẫn do bạn bấm.
-Trong cuộc gọi từ điện thoại, các nút mở Cài đặt, trao cho bạn trình duyệt của một tác vụ hoặc quyết định một yêu cầu về bí mật sẽ chờ bạn bấm trên máy tính.
+Trong cuộc gọi từ điện thoại, các nút mở Cài đặt hoặc quyết định một yêu cầu về bí mật sẽ chờ bạn bấm trên máy tính, còn nút trao cho bạn trình duyệt của một tác vụ sẽ chờ bạn chạm trên điện thoại.
 Thẻ bạn gọi theo tiêu đề sẽ ra phía trước dù nó đang ở đâu, kể cả khi bạn đã đặt nó sang một bên hoặc nó hiện bên trong thẻ của một tự động hóa.
 Bạn không cần nói đúng tiêu đề: hãy gọi thẻ bằng lời của bạn, theo tác vụ, mã khóa của tác vụ hoặc nơi thẻ đang ở.
 Khi lời bạn khớp với nhiều thẻ, thuyền phó hỏi bạn muốn thẻ nào, còn khi không thẻ nào khớp, thuyền phó nói vậy và nêu thẻ gần nhất.
 Khi gọi từ máy tính, bạn có thể yêu cầu xem thẻ dưới dạng danh sách hoặc chồng thẻ, hay mở cuộc trò chuyện. Khi các chế độ xem nằm cạnh nhau, tiêu điểm bàn phím sẽ chuyển sang cột bạn yêu cầu.
-Khi gọi từ máy tính, bạn cũng có thể yêu cầu xem một phần của thẻ trước mặt, như một tiêu đề, một phần thu gọn, một câu hỏi hoặc một hình: phần đó được đưa lên đầu thẻ và mở ra nếu đang thu gọn.
+Khi đang gọi, bạn cũng có thể yêu cầu xem một phần của thẻ trước mặt, như một tiêu đề, một phần thu gọn, một câu hỏi hoặc một hình: phần đó được đưa lên đầu thẻ và mở ra nếu đang thu gọn.
 Nói thêm vài từ trong phần đó, và thuyền phó đánh dấu chúng. Thuyền phó chỉ di chuyển thẻ khi bạn yêu cầu xem gì đó, và hỏi bạn muốn phần nào khi có hai phần khớp.
 Điều này hoạt động với mọi mô hình giọng nói trực tiếp trừ GPT-Live, vốn chỉ nói chuyện.
 
@@ -104,12 +114,12 @@ Danh sách gồm mọi nhà cung cấp mà Infinitary có thể giữ cuộc g�
 
 - **Grok**: Grok Voice, với gói đăng ký Grok. Khóa API Grok không bao gồm nó.
 - **Google**: các mô hình trực tiếp của Gemini, với khóa Gemini bạn thêm tại đó. Khóa này được giữ riêng với khóa Gemini cho Quyết định.
-- **OpenAI**: GPT-Live và GPT-Realtime, với một [API tùy chỉnh](/vi/subscriptions-and-quota/#custom-api) dùng khóa OpenAI của bạn tại `https://api.openai.com/v1`. Gói đăng ký Codex không bao gồm chúng.
+- **OpenAI**: GPT-Live và GPT-Realtime, với khóa API OpenAI bạn thêm tại đó, hoặc một [API tùy chỉnh](/vi/subscriptions-and-quota/#custom-api) dùng khóa OpenAI của bạn tại `https://api.openai.com/v1`. Gói đăng ký Codex không bao gồm chúng.
 - **Amazon Bedrock**: Nova 2.5 Sonic và Nova 2 Sonic, với đăng nhập Amazon Bedrock dùng một hồ sơ AWS ở vùng có Nova Sonic.
 - **OpenRouter**: Grok Voice qua OpenRouter, với đăng nhập OpenRouter.
 
 Mỗi giọng bạn có thể chọn đều cho biết nó làm được gì trong cuộc gọi và ai trả tiền cho nó.
-Một nhà cung cấp bạn chưa dùng được sẽ cho biết nó cần gì, vì sao một đăng nhập bạn đã có không được tính, và có một nút để bắt đầu bước đó: một đăng nhập trong Trí tuệ, khóa Gemini, hoặc biểu mẫu API tùy chỉnh đã điền sẵn cho OpenAI.
+Một nhà cung cấp bạn chưa dùng được sẽ cho biết nó cần gì, vì sao một đăng nhập bạn đã có không được tính, và có một nút để bắt đầu bước đó: một đăng nhập trong Trí tuệ, hoặc khóa mà Google hay OpenAI cần.
 Các giọng của nó xuất hiện ngay khi bước đó xong.
 Lần đầu bạn chọn một mô hình của mỗi nhà cung cấp, màn hình cho biết những gì được gửi đến nhà cung cấp đó và ai tính phí cuộc gọi.
 Sau đó, mỗi lần chọn sẽ thực hiện một cuộc gọi thử ngắn, và mô hình chỉ được giữ nếu cuộc gọi đó hoạt động; nếu không được giữ, dòng bên dưới sẽ cho biết lý do.
@@ -142,6 +152,8 @@ Nhấn **Kết thúc cuộc gọi**, hoặc nhấn ⌥⌘C lần nữa, để g�
 Nếu cuộc gọi bị ngắt hoặc không thể bắt đầu, một dòng dưới ô tin nhắn sẽ cho biết lý do, kèm một nút cho bước tiếp theo.
 Nhấn **Bỏ qua** để ẩn dòng đó.
 Khi bật **Hiện thẻ phía trên ứng dụng khác** trong Cài đặt → Bàn phím, bạn cũng có thể gọi từ ô tin nhắn dưới các thẻ, kể cả trên một trò chơi toàn màn hình. Cuộc gọi đó kết thúc khi các thẻ biến mất. Cuộc gọi từ cửa sổ Infinitary vẫn tiếp tục, và một nhãn nhỏ ở đầu màn hình hiện nó khi một ứng dụng khác ở phía trước. Trong cuộc gọi, ⌃⇧M (Ctrl+Shift+M trên Windows) tắt và bật tiếng từ mọi ứng dụng.
+Khi đang có cuộc gọi, mọi máy tính, điện thoại và trình duyệt khác dùng thuyền phó này đều cho biết cuộc gọi đang ở thiết bị nào, chẳng hạn “Đang có cuộc gọi trên Studio”, và nút **Kết thúc cuộc gọi** ở đó sẽ kết thúc cuộc gọi và đóng micro của thiết bị kia.
+Bạn cũng có thể nhờ thuyền phó kết thúc cuộc gọi.
 Ứng dụng iPhone, iPad và Android gọi thuyền phó của bạn theo cùng cách đó, qua máy tính của bạn ([iPhone và iPad](/vi/iphone-and-ipad/#talk-to-your-first-mate)).
 Những gì một cuộc gọi gửi đi, và gửi cho ai, có trong [Những gì rời khỏi máy tính của bạn](/vi/what-leaves-your-computer/#calls-with-your-first-mate).
 

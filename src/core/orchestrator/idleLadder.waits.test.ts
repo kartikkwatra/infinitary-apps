@@ -8,7 +8,7 @@
 
 import type { BatchRecord } from "@shared/batches";
 import { type Card, withAnythingElse } from "@shared/cards";
-import { formatDurationShort } from "@shared/quotaSignals";
+import { formatDurationShort } from "@shared/durationWords";
 import { describe, expect, it, vi } from "vitest";
 import {
   askedOn,
@@ -1103,6 +1103,9 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
         {
           tasks: tasks,
           repos: { get: () => undefined, list: () => [] },
+          computer: () => {
+            throw new Error("no part");
+          },
           file: () => {
             throw new Error("no part");
           },
@@ -1178,6 +1181,37 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       await endTurn(crewmate, taskId, "Checks are green.");
       expect(tasks.get(taskId)?.idleSince).toBeGreaterThanOrEqual(steeredAt);
       expect(idleWakes(ops)).toEqual([]);
+    });
+
+    // INF-21588's approved plan: "A build that also needs other work starts at
+    // the later of the two."
+    it("a start time that has come leaves queued work waiting on the work it still needs, and it starts when that closes", async () => {
+      const { supervisor, tasks, idleSince } = await stopped();
+      const needed = seedTask(tasks, {
+        id: "fixture-fix",
+        title: "Fix the shared fixture",
+        status: "running",
+      });
+      const build = seedTask(tasks, {
+        id: "meter-page",
+        title: "Show the reset date on the meter page",
+        status: "queued",
+        startPolicy: "when-ready",
+      });
+      tasks.graph.link(needed.id, build.id, "blocks", "firstmate");
+      const until = idleSince + minutes(30);
+      tasks.placement.setGate(build.id, { kind: "at-time", until });
+
+      clock.now = until + minutes(1);
+      await supervisor.watch.sweepGates(clock.now);
+      await settle();
+      expect(tasks.get(build.id)?.status).toBe("open");
+      expect(tasks.timeline(build.id).map((event) => event.kind)).not.toContain("dispatched");
+
+      tasks.close(needed.id, { status: "done", reason: "merged", actor: "host" });
+      await supervisor.watch.sweepGates(clock.now);
+      await settle();
+      expect(tasks.timeline(build.id).map((event) => event.kind)).toContain("dispatched");
     });
 
     // INF-5145 part 1: the first mate holds a started task that only waits on

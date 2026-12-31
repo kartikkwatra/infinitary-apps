@@ -26,10 +26,10 @@ describe("the browser view's foot line", () => {
     expect(signInCaption(OPEN, false)).toBe(SIGN_IN_CAPTION);
     expect(signInCaption({ ...OPEN, returned: true }, false)).toBe(RETURNED_CAPTION);
     expect(signInCaption({ ...OPEN, returned: true, saved: ["aurora.example"] }, false)).toBe(
-      "signed in on aurora.example · kept on this computer",
+      "signed in on aurora.example, kept on this computer",
     );
     expect(signInCaption({ ...OPEN, saved: ["aurora.example", "bank.example"] }, false)).toBe(
-      "signed in on aurora.example and bank.example · kept on this computer",
+      "signed in on aurora.example and bank.example, kept on this computer",
     );
     expect(signInCaption({ ...OPEN, saved: ["aurora.example"] }, true)).toBe(CAPTAIN_CAPTION);
   });
@@ -43,7 +43,7 @@ describe("the browser view's foot line", () => {
       "what you signed in to here stays on this computer",
     );
     expect(signInCaption({ ...OPEN, kept: true, saved: ["aurora.example"] }, false)).toBe(
-      "signed in on aurora.example · kept on this computer",
+      "signed in on aurora.example, kept on this computer",
     );
     expect(signInCaption({ ...OPEN, kept: true, own: true }, true)).toBe(OWN_CAPTION);
   });
@@ -63,7 +63,7 @@ describe("the browser view's foot line", () => {
       "Your aurora.example sign-in stays on Mac mini. Later tasks:",
     );
     expect(signInCaption({ ...OPEN, saved: ["aurora.example"] }, false, place)).toBe(
-      "signed in on aurora.example · kept on Mac mini",
+      "signed in on aurora.example, kept on Mac mini",
     );
   });
 

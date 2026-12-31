@@ -1,5 +1,6 @@
 import { type CardPlace, keepsCaptainTurn, shownToCaptain } from "@shared/cardPlace";
-import { type Card, cardWord, mergeHeldOn } from "@shared/cards";
+import { mergeHeldOn } from "@shared/cardStanding";
+import { type Card, cardWord } from "@shared/cards";
 import { cardEmitter } from "./cardIds";
 import { asksAbout } from "./reviewCard";
 
@@ -41,4 +42,11 @@ export function idleCardFacts(
     }
   }
   return { decision, asks, any, own, aside: aside && !shown };
+}
+
+export function newestCard(cards: Card[]): Card | undefined {
+  return cards.reduce<Card | undefined>(
+    (newest, card) => (!newest || card.createdAt >= newest.createdAt ? card : newest),
+    undefined,
+  );
 }

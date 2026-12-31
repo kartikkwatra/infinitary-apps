@@ -185,6 +185,9 @@ Community hat vier Tabs und öffnet sich auf dem zuletzt genutzten, bis du das F
 - **Suchen** listet die Leitfäden und Panels auf, die andere teilen.
   Es öffnet sich mit den neuesten von beiden, und **Alle … anzeigen** öffnet die ganze Liste der Leitfäden oder der Panels.
   Gib etwas in **Leitfaden oder Panel suchen** ein, um beide Listen zu durchsuchen, beste Treffer zuerst.
+  **Reihenfolge** stellt die neuesten, die am häufigsten hinzugefügten oder die kürzlich aktualisierten nach vorn.
+  Bei jedem Eintrag steht hier, auf seiner Seite und unter **Von mir**, wie oft er hinzugefügt wurde oder dass es weniger als 10-mal war.
+  Jedes Panel erscheint als Bild, das Infinitary beim Teilen aus erfundenen Daten zeichnet.
   Drück auf einen Eintrag, um seine Seite zu öffnen. Sie zeigt, was darin ist, gelesen aus den eigenen Dateien: wann und von wem ein Leitfaden genutzt wird, seine Skills und alle Dateien, oder was ein Panel liest, nutzt und ändert.
   Dort stehen auch Versionen, Lizenz und Repository, **Melden** und mehr von derselben Person; die Zurück-Schaltfläche oder Esc bringt dich an deine Stelle in der Liste zurück.
   **Hinzufügen** öffnet dieselbe Karte wie eine Bitte an deinen ersten Offizier, und nichts wird hinzugefügt, bevor du dort **Hinzufügen** drückst.

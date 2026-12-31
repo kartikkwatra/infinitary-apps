@@ -222,6 +222,35 @@ describe("the head above the goal", () => {
     );
   });
 
+  // The ask: a long Waiting on line shows a few and a press for the rest, on a failure's reason
+  // too, and the rows of facts under it say no more (docs/named-lists.md).
+  it("offers the rest of a long wait where the wait is said, and shortens the facts' keys", () => {
+    const blockedBy = [31, 32, 33, 34, 35].map((at) => `DEMO-${at}`);
+    const draw = (patch: Partial<TaskDetail>) =>
+      renderToStaticMarkup(
+        <RecordAttention detail={task({ blockedBy, ...patch })} onOpenChange={() => {}} />,
+      );
+    const title = find(draw({}), "data-record-attention-title");
+    expect(textOf(title)).toBe("Waiting on DEMO-31, DEMO-32, DEMO-33 and 2 moreShow all 5");
+    const waits = blockedBy.map((key) => ({
+      id: `dependency:${key}`,
+      kind: "dependency" as const,
+      label: key,
+      taskKeys: [key],
+      since: now - 60_000,
+    }));
+    const failed = draw({ activity: "interrupted", problem: "The connection dropped.", waits });
+    expect(textOf(find(failed, "data-record-attention-title"))).toBe("Work was interrupted");
+    expect(textOf(find(failed, "data-record-attention-guidance"))).toBe(
+      "The connection dropped. Waiting on DEMO-31, DEMO-32, DEMO-33 and 2 moreShow all 5",
+    );
+    const facts = renderToStaticMarkup(
+      <RecordRelations detail={task({ blockedBy })} parentKey={undefined} />,
+    );
+    expect(facts).toContain("DEMO-33");
+    expect(facts).not.toContain("DEMO-34");
+  });
+
   // INF-3169's plan, piece 3: "the facts on the record" - each delivery fact
   // the close as done recorded with how it is known, in the record's own
   // labelled rows (the captain: the first drawing was "too inconsistent with
@@ -419,7 +448,7 @@ describe("the head above the goal", () => {
     const amount = find(html, "data-record-cost");
     expect(textOf(amount)).toBe("$12 of $50");
     expect(amount?.attribs?.["aria-label"]).toBe(
-      "$12 of $50 · Estimated · Includes all parts · Project limit · 1 unpriced response",
+      "$12 of $50, Estimated\u2003Includes all parts\u2003Project limit\u20031 unpriced response",
     );
     expect(amount?.attribs?.tabindex).toBe("0");
     expect(amount?.attribs?.role).toBe("img");
@@ -437,10 +466,10 @@ describe("the head above the goal", () => {
           ],
       );
     expect(spoken({ usd: 12.5, unpriced: 3, limit: { usd: 50 }, source: "app" })).toBe(
-      "12,50\u00a0$ von 50\u00a0$ · Geschätzt · Alle Teile eingerechnet · Grenze der App · 3 Antworten ohne Preis",
+      "12,50\u00a0$ von 50\u00a0$, Geschätzt\u2003Alle Teile eingerechnet\u2003Grenze der App\u20033 Antworten ohne Preis",
     );
     expect(spoken({ usd: 0, unpriced: 0, limit: { none: true }, source: "task" })).toBe(
-      "0\u00a0$ · Keine Grenze · Geschätzt · Alle Teile eingerechnet · Grenze der Aufgabe",
+      "0\u00a0$\u2003Keine Grenze, Geschätzt\u2003Alle Teile eingerechnet\u2003Grenze der Aufgabe",
     );
   });
 

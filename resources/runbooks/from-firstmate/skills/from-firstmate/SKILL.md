@@ -72,6 +72,18 @@ A project the captain declined is out of the move: offer none of its work.
 A project that failed to add stays on your card as not added, with the reason, and its work is offered again only once it is on the list.
 A clone refused for a sign-in is the captain's step: your card names the host and Settings → Integrations.
 
+GitHub hides an organization's private projects from an app the organization has not approved, so one organization can hold back many projects at once.
+Group those projects by organization on your card, and declare one step in `required_actions` for each organization, never one for each project.
+Take the organization and its page from the outcome the first mate gave you, and name both ways on in that one step:
+
+- one of the organization's owners approves Infinitary on GitHub's page for it, where a member can ask them to;
+- or the captain chooses Use GitHub CLI in Settings → Integrations, on the computer the projects run on. Infinitary asks GitHub CLI for its sign-in only once they choose it.
+
+An organization that wants its single sign-on has one way: the captain signs in on the page the outcome names. That page works for an hour, so say in the step that the first mate gets a new one after that.
+Where GitHub named no organization, say only that GitHub does not open the project to this sign-in; never guess a block from the address.
+Until GitHub opens a project, its queued work and its work in flight stay in kunchenguid/firstmate: say so beside the organization, with the count, and offer none of it on this card.
+Name each organization and its projects in your report, so the first mate offers them again once that step is done; a second move then brings their work.
+
 ## Step 3: your card
 
 One card shows the whole move and asks what else comes over.

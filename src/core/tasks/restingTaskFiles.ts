@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { findFolderHolders, type HoldersReading } from "../placed/folderHolders";
-import { lstat, mkdir, rename } from "../plainFs";
+import { lstat, mkdir } from "../plainFs";
 import { hostPlatform } from "../platform";
+import { renameUnlocking } from "../removePastRefusals";
 import { markedCaches } from "../workspace/markedCaches";
 import { type CleanFiles, cleanFiles, settle, shareFiles } from "../workspace/sharedFiles";
 
@@ -13,7 +15,8 @@ import { type CleanFiles, cleanFiles, settle, shareFiles } from "../workspace/sh
  * each names its tasks and says which work now, and the rule is here once.
  *
  * What it does to a task's working copy and temporary folder:
- * - the caches their own tools mark as rebuildable go (../workspace/markedCaches.ts);
+ * - the caches their own tools mark as rebuildable go, but for one something
+ *   is mounted in (../workspace/markedCaches.ts);
  * - files equal to the repository's clean checkout share its blocks again
  *   (../workspace/sharedFiles.ts).
  * Everything else stays, whatever its size.
@@ -42,6 +45,8 @@ export type RestingTaskFilesOptions = {
   trashDir: string;
   deleteInBackground: (dir: string) => void;
   now: () => number;
+  /** Told at each pass that leaves a marked cache where it is because of a mount. */
+  staysMounted: (taskId: string, mounts: UnremovedMounts) => void;
   holders?: (folders: readonly string[]) => Promise<HoldersReading>;
 };
 
@@ -122,7 +127,13 @@ export class RestingTaskFiles {
 
     const { trashDir } = this.options;
     const caches: string[] = [];
-    for (const dir of folders) caches.push(...(await markedCaches(dir, hostPlatform())));
+    let mounts: UnremovedMounts | undefined;
+    for (const dir of folders) {
+      const marked = await markedCaches(dir, hostPlatform());
+      caches.push(...marked.caches);
+      if (mounts !== "mounted") mounts = marked.mounts ?? mounts;
+    }
+    if (mounts) this.options.staysMounted(task.id, mounts);
     // Finding them takes a while, and a program may have begun a build in one meanwhile.
     if (caches.length > 0 && !(await unheld())) return false;
     let cleared = 0;
@@ -132,7 +143,7 @@ export class RestingTaskFiles {
       await mkdir(trashDir, { recursive: true });
       const aside = join(trashDir, `${task.id}-cache-${randomUUID().slice(0, 8)}`);
       // One rename: a task that wakes meanwhile finds the cache whole or gone.
-      const moved = await rename(cache, aside).then(
+      const moved = await renameUnlocking(cache, aside).then(
         () => true,
         () => false,
       );

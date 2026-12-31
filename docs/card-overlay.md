@@ -93,7 +93,11 @@ So the tallest card gives up a lane above it for the hide button and lanes under
 A choice that opens Infinitary's window - Settings, a browser, a sign-in - is refused on the card with the words that it opens the window, so it is made there and never runs out of sight.
 The system's file and folder pickers are refused the same way (`pickFiles`, `pickProjectFolder`): a picker would take the keys and send the panel away under it.
 Files dropped on the thread still attach.
-Where the panel has no room for the thread beside the card - a narrow display or a large Size - the card holds its thread in place, behind the `card` · `thread · N` control in the card's head (`docs/card-threads.md`); a line that arrives after the thread's first read, the person's own reply or its author's answer, turns the card to its thread.
+Where the panel has no room for the thread beside the card - a narrow display or a large Size - the card holds its thread in place,
+behind the `card` · `thread N` control in the card's head (`docs/card-threads.md`);
+a line that arrives after the thread's first read,
+the person's own reply or its author's answer,
+turns the card to its thread.
 
 The page tells the main process it is ready once the shown card is drawn and live, or with no card once the message box is drawn, or at the stack's own hold limit (`HOLD_LIMIT_MS`), past which the stack shows the card as it is; only then does the panel show, with the keys (`show()`), and without them only to say its first reads failed (`showInactive()`).
 As a nonactivating panel it takes the keys while the game stays the front app.
@@ -121,11 +125,14 @@ Each way out sends the panel away without answering, keeping what was typed:
 - the hide button just above the card, or above the message box alone;
 - a stack left with no cards,
   such as after the choice on the last card,
+  once its press is settled,
+  since a refusal brings the card back and only this panel would show why,
   while the message box holds nothing unsent and no call is on;
   with words in it,
   or during a call,
   held here or in Infinitary's window,
-  the panel stays as the box alone;
+  the panel stays as the box alone.
+  While that press waits, the box shows alone but takes neither the keys nor a click beside it;
 - a click on the game, another app, another Space (the panel loses the keys);
 - the screen locking, the computer sleeping, or a display going away.
 

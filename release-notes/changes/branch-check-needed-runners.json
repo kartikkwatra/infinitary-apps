@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-check-needed-runners",
+      "reason": "Repo rule: start later test parts and browser jobs only when a branch needs them; no app behavior changes."
+    }
+  ]
+}

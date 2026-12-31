@@ -1,15 +1,17 @@
+import { ALLOW_LINE } from "@shared/allowMenu";
 import { type Card, cardWord } from "@shared/cards";
 import {
   type CostLimit,
   type CostLimitSource,
-  costHoldTitle,
   effectiveCostLimit,
   formatUsd,
   limitUsd,
   raisedLimit,
 } from "@shared/costLimit";
 import { overridePasses } from "@shared/holds";
+import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
+import { taskShortTitle } from "@shared/taskTitle";
 import type { CostHold, CostLimitStore } from "../storage/costLimitStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -179,11 +181,11 @@ export class CostLimits {
       taskId: record.id,
       author: "host",
       priority: HOST_CARD_PRIORITY,
-      title: costHoldTitle(record.title, limit),
+      title: m.allowTitleCost({ task: taskShortTitle(record), limit: formatUsd(limit) }),
       meta: "",
       body: [
         `<p>${counted} spent about ${formatUsd(spent)}, past ${setAt}, ${formatUsd(limit)}. ${stopped}</p>`,
-        `<p>Allow ${formatUsd(step)} more lets it go on until ${formatUsd(next)}. No limit for this task lets it finish without asking again. Stop here moves it to the backlog with its work kept. To set another amount, reply here.</p>`,
+        `<p><span ${ALLOW_LINE}>Allow ${formatUsd(step)} more lets it go on until ${formatUsd(next)}. No limit for this task lets it finish without asking again. </span>Stop here moves it to the backlog with its work kept. To set another amount, reply here.</p>`,
         `<p class="inf-muted">The amount is the estimate Settings → Usage shows, at the models' listed prices, not your bill. Some models report their cost only when a turn ends, so a task can pass its limit by up to one turn.${unpriced > 0 ? ` ${unpriced === 1 ? "One response" : `${unpriced} responses`} could not be priced and ${unpriced === 1 ? "adds" : "add"} nothing here.` : ""}</p>`,
       ].join(""),
       // A reply goes to the first mate, which can set another amount or
@@ -195,12 +197,26 @@ export class CostLimits {
           label: `Allow ${formatUsd(step)} more`,
           variant: "primary",
           default: true,
+          yes: {
+            kind: "more",
+            row: said("allowRowMore", { amount: formatUsd(step) }),
+            detail: said("allowDetailMore", { amount: formatUsd(next) }),
+            button: said("allowButtonMore", { amount: formatUsd(step) }),
+            reach: [said("allowReachMore", { amount: formatUsd(next) })],
+          },
           effect: { kind: "host", op: "allow-cost", arg: record.id },
         },
         {
           id: "no-limit",
           label: "No limit for this task",
           variant: "secondary",
+          yes: {
+            kind: "no-limit",
+            row: said("allowRowNoLimit"),
+            detail: said("allowDetailNoLimit"),
+            button: said("allowButtonNoLimit"),
+            reach: [said("allowReachNoLimit")],
+          },
           effect: { kind: "host", op: "lift-cost-limit", arg: record.id },
         },
         {

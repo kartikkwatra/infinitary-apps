@@ -35,6 +35,10 @@ on:
         description: Run the emulator journeys and the release bundle's launch; off runs only the build, JVM tests and pictures
         type: boolean
         default: true
+      older_android:
+        description: Join a computer on an emulator of each older Android version the app supports; with journeys off, only this and the build run
+        type: boolean
+        default: false
       base:
         description: Comparison ref for an affected request
         type: string
@@ -53,6 +57,10 @@ on:
         description: Run every emulator journey part and the release bundle's launch beside the JVM tests and pictures
         type: boolean
         default: false
+      older_android:
+        description: Join a computer on an emulator of each older Android version the app supports, as before a Play upload
+        type: boolean
+        default: false
       fill:
         description: Save Gradle's cache, Robolectric's framework and the Tailscale library from the checks job on main; android-cache.yml alone sets it
         type: boolean
@@ -61,17 +69,19 @@ on:
 permissions:
   contents: read
 
-# A git fetch that stops receiving data never fails on its own, so the
-# checkout's tries never start and the job ends at its time limit. git gives
-# up when its downloads average under 1000 bytes a second for 60 seconds; a
-# healthy fetch from GitHub starts its pack within a second and moves
-# megabytes a second.
+# A git fetch that stops receiving data never fails on its own. git gives up
+# when its downloads average under 1000 bytes a second for 60 seconds, so the
+# checkout's own next try starts; a healthy fetch from GitHub starts its pack
+# within a second and moves megabytes a second. A connection still being set
+# up and a trickle over that rate pass this limit, so each checkout has a time
+# limit of its own too.
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
 
 # A first-attempt request on a task branch replaces the branch's older request of the same selection, every input
-# the same, as phone.yml's does; main, a rerun and a call are never replaced. The run carries no concurrency group: a
+# the same, as phone.yml's does, except that a whole request at the version of an older one still running replaces
+# nothing, since the repeat guard refuses it; main, a rerun and a call are never replaced. The run carries no concurrency group: a
 # group named for the selection grew with its parts and failed a request at creation, with no job, once the name
 # reached 400 characters (docs/testing.md, "What a task branch requests").
 
@@ -80,22 +90,74 @@ jobs:
     name: Manual request · Replace an older request of the same Android check
     if: github.workflow == 'android' && github.ref != 'refs/heads/main' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     # Replacing is housekeeping: it never decides whether the requested parts passed.
     continue-on-error: true
     permissions:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &replace-older-request-checkout
           persist-credentials: false
           sparse-checkout: .github/actions/replace-older-request
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *replace-older-request-checkout
       - uses: ./.github/actions/replace-older-request
         with:
           check: android
           selection: ${{ toJSON(inputs) }}
+          # A whole request, which the repeat guard refuses at the version of an older one still running, so the
+          # running one is kept rather than replaced.
+          keep-same-version: ${{ github.event_name == 'workflow_dispatch' && inputs.parts == '' && inputs.journeys }}
 
   play-pictures:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.parts == 'play-listing' }}
@@ -111,10 +173,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &checks-checkout
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *checks-checkout
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -163,7 +238,9 @@ jobs:
       - uses: ./.github/actions/phone-files
       # The hosted image carries the Android SDK and its licenses; the build adds the platform it compiles against.
       # :kit:build includes :kit:releaseBuildCheck, which reads saved facts through the kit as R8 renames it for release
-      # (docs/android-build.md, "The release build check").
+      # (docs/android-build.md, "The release build check"), and :kit:animalsnifferMain, which refuses a call Android 10
+      # lacks; :app:lintVitalRelease refuses one in the app module ("The Android 10 call check"). --rerun reruns only
+      # the task named before it, so the JVM tests stay last.
       - id: build
         name: Build, JVM tests and pictures
         working-directory: android
@@ -171,7 +248,7 @@ jobs:
           RERUN_TESTS: ${{ inputs.fill && github.ref == 'refs/heads/main' && steps.robolectric.outputs.cache-hit != 'true' }}
         run: |
           if [ "$RERUN_TESTS" = true ]; then set -- --rerun; fi
-          ./gradlew --stacktrace :kit:build :app:assembleDebug :app:testDebugUnitTest "$@"
+          ./gradlew --stacktrace :kit:build :app:assembleDebug :app:lintVitalRelease :app:testDebugUnitTest "$@"
       # Play requires 16 KB pages of an app targeting Android 15 or later; this reads every native library in the APK.
       - name: Check every native library loads on 16 KB pages
         run: node scripts/android-alignment.ts android/app/build/outputs/apk/debug/app-debug.apk
@@ -234,7 +311,7 @@ jobs:
     if: ${{ inputs.journeys && inputs.parts != 'play-listing' }}
     name: ${{ format('{0} · Choose the Android journeys (Linux)', inputs.trigger || 'Manual request') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     # The repeat guard reads the branch's earlier runs and their jobs.
     permissions:
       actions: read
@@ -243,14 +320,17 @@ jobs:
       jobs: ${{ steps.choose.outputs.jobs }}
       count: ${{ steps.choose.outputs.count }}
     steps:
-      - name: Check out the source with main, the batches and the comparison base
+      - id: checkout
+        name: Check out the source with main, the batches and the comparison base
+        continue-on-error: true
+        timeout-minutes: 5
         working-directory: ${{ runner.temp }}
-        env:
+        env: &request-checkout-env
           TOKEN: ${{ github.token }}
           SOURCE_REF: ${{ inputs.ref || github.sha }}
           BASE_REF: ${{ inputs.base || 'origin/main' }}
           CHECKOUT_PATH: "."
-        run: |
+        run: &request-checkout |
           # A self-hosted runner or an earlier attempt may leave a checkout here.
           cd "$GITHUB_WORKSPACE"
           mkdir -p -- "$CHECKOUT_PATH"
@@ -315,6 +395,17 @@ jobs:
           unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
           git checkout -q --force --detach refs/infinitary/checkout
           git update-ref -d refs/infinitary/checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
+        working-directory: ${{ runner.temp }}
+        env: *request-checkout-env
+        run: *request-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -358,10 +449,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &sdk-checkout
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *sdk-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -384,9 +488,22 @@ jobs:
     steps:
       - id: source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &journeys-checkout
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.source.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - id: source-again
+        name: Check out again
+        if: ${{ !cancelled() && steps.source.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *journeys-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -398,8 +515,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/android-journey-passes/passes.json
-          key: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-{4}', github.run_id, steps.source.outputs.commit, matrix.device, matrix.number, github.run_attempt) }}
-          restore-keys: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-', github.run_id, steps.source.outputs.commit, matrix.device, matrix.number) }}
+          key: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-{4}', github.run_id, steps.source.outputs.commit || steps.source-again.outputs.commit, matrix.device, matrix.number, github.run_attempt) }}
+          restore-keys: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-', github.run_id, steps.source.outputs.commit || steps.source-again.outputs.commit, matrix.device, matrix.number) }}
       - id: remaining
         name: Select the journeys without a pass
         env:
@@ -440,8 +557,7 @@ jobs:
         run: |
           home="$RUNNER_TEMP/android-install-home"
           mkdir -p "$home"
-          HOME="$home" INFINITARY_PHONE_FILES=skip pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
-          # Run here, where a generator that fails stops the job; an install only warns.
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
           HOME="$home" node scripts/phone-files.ts
       # The address part signs in to the test home's own OpenSSH server (tests/helpers/sshServer.ts).
       - name: Install the SSH server the address part signs in to
@@ -481,6 +597,10 @@ jobs:
           avd-name: ${{ matrix.device == 'compact' && 'test' || format('infinitary-{0}', matrix.device) }}
           force-avd-creation: ${{ matrix.device == 'compact' }}
           disable-animations: true
+          # The action's own defaults. Its emulator has only a back camera, and the capture journey changes from one to another.
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+            ${{ contains(steps.remaining.outputs.classes, 'CardsCaptureJourney') && '-camera-front emulated' || '' }}
           # The action's own stop waits for the emulator with no limit, so the emulator is stopped first with one
           # (scripts/android-emulator-stop.ts), whatever the journeys ended with, and the step keeps their result.
           script: node scripts/android-journeys.ts "$CLASSES"; journeys=$?; node scripts/android-emulator-stop.ts; exit $journeys
@@ -491,7 +611,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/android-journey-passes/passes.json
-          key: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-{4}', github.run_id, steps.source.outputs.commit, matrix.device, matrix.number, github.run_attempt) }}
+          key: ${{ format('android-journey-passes-{0}-{1}-{2}-{3}-{4}', github.run_id, steps.source.outputs.commit || steps.source-again.outputs.commit, matrix.device, matrix.number, github.run_attempt) }}
       # The emulator step writes the reports, so a job that failed before it has none to keep. An upload takes seconds,
       # and one that stalls would otherwise run until the job's own limit.
       - name: Keep the failed journeys' reports
@@ -511,5 +631,92 @@ jobs:
         with:
           name: ${{ format('android-adb-link-job-{0}', matrix.number) }}
           path: android/app/build/adb-link-records/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # The oldest Android versions the app supports, up to the one before its target, which every other emulator job runs
+  # (docs/android/older-versions.md). Two faults that closed the app there reached a
+  # build because nothing here ran those versions (INF-21216). A Play upload runs it, and a request that asks.
+  older-android:
+    if: ${{ inputs.older_android && inputs.parts != 'play-listing' }}
+    name: ${{ format('{0} · Join a computer on an older Android (emulator; API {1})', inputs.trigger || 'Manual request', matrix.api) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 30, 31, 32, 33, 34, 35]
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &older-android-checkout
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *older-android-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+      - *retries
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/electron-download
+      - uses: ./.github/actions/android-tailscale
+      - name: Install the test home's packages
+        run: |
+          home="$RUNNER_TEMP/android-install-home"
+          mkdir -p "$home"
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
+          HOME="$home" node scripts/phone-files.ts
+      # Downloaded in each job: seven more system images would crowd main's own entries out of the Actions cache.
+      - name: Install this Android version's emulator packages
+        env:
+          API: ${{ matrix.api }}
+        run: node scripts/android-sdk-install.ts "$API"
+      - id: emulator
+        name: Join a computer and hold Home open
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          OLDER_ANDROID: ${{ matrix.api }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          avd-name: test
+          force-avd-creation: true
+          disable-animations: true
+          # The action's heap-size input writes hw.heapSize, a name the emulator does not read, so the heap is set here.
+          pre-emulator-launch-script: sed -i '/^vm.heapSize *=/d' "$ANDROID_AVD_HOME/test.avd/config.ini" && echo 'vm.heapSize=256' >> "$ANDROID_AVD_HOME/test.avd/config.ini"
+          script: node scripts/android-journeys.ts com.getinfinitary.app.journeys.JoinActivityJourney; journeys=$?; node scripts/android-emulator-stop.ts; exit $journeys
+      - name: Keep the failed journey's reports
+        if: ${{ failure() && steps.emulator.outcome == 'failure' }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ format('android-older-api-{0}', matrix.api) }}
+          path: |
+            android/app/build/journey-results/
+            android/app/build/adb-link-records/
           retention-days: 3
           if-no-files-found: ignore

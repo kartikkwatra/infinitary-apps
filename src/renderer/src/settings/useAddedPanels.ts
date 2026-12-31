@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { followPolicyChanges } from "../app/followPolicy";
+import { addedPresses } from "./addedPresses";
 import { useSettingSave } from "./useSettingSave";
 
 /** The panels added from elsewhere, read again whenever a row of theirs would read differently. */
@@ -21,11 +22,6 @@ export function useAddedPanels(offered = true) {
   }, [offered, refresh]);
   return {
     ...saved,
-    /** Runs one change and reads the rows it left. */
-    change: (change: () => Promise<unknown>) =>
-      saved.save(async () => {
-        await change();
-        return window.infinitary.settings.getAddedPanels();
-      }),
+    presses: addedPresses(saved, (id) => window.infinitary.settings.removeAddedPanel(id)),
   };
 }

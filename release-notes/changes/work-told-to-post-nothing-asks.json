@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "work-told-to-post-nothing-asks",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Every task now says whether it changes your project or only reads",
+      "body": "Your first mate can no longer start work without saying whether it ships a change or only reads, so a look you asked to post nothing does not start as a change by accident. A crewmate that only reads asks you on a card before it adds or changes anything where your project lives, unless a yes you saved covers it. An older task that was sorted as research, a plan, a lookup or a reproduction asks too.",
+      "noPicture": "The card is the approval card other tasks already show; nothing about it looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

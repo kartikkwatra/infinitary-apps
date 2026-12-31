@@ -2,6 +2,7 @@ import { checkTimes, ForgeError } from "../../forge";
 import {
   type ArchiveRanges,
   type ForgeWorkflows,
+  mayBeReplaced,
   REPLACEMENT_PAGE,
   replacementOf,
   WORKFLOW_ARTIFACT_MAX_BYTES,
@@ -14,13 +15,17 @@ import {
   type WorkflowJobList,
   type WorkflowRun,
 } from "../../workflows";
+import type { FinishedRuns, ListedJob } from "./finishedRuns";
+import type { GitHubWatchReads } from "./watchReads";
 
-type RunJson = {
+export type RunJson = {
   id: number;
   name: string;
   workflow_id?: number;
   head_sha: string;
   head_branch: string | null;
+  /** What started it, such as `push` or `workflow_dispatch`. */
+  event?: string;
   /** A fork's branch may carry the same name as the project's own. */
   head_repository?: { id?: number } | null;
   run_attempt: number;
@@ -33,7 +38,22 @@ type RunJson = {
   /** A run has no completed_at: once it is completed, its last update is its end. */
   updated_at?: string | null;
 };
-type JobJson = {
+/** What a batched read of runs needs, and what is known of the runs last read. */
+export interface RunsTogether {
+  reads(): GitHubWatchReads;
+  /** The project's runs as last read, for every client of the home. */
+  readonly finished: FinishedRuns;
+  /** The sign-in and project a finished run is known for; none is without a sign-in. */
+  reader(): string | undefined;
+  /** A run just read, by itself or in a list. */
+  heard(run: WorkflowRun): void;
+}
+/** A step as REST gives it; its times pass through to the reader. */
+export type StepJson = WorkflowJob["steps"][number] & {
+  started_at?: string | null;
+  completed_at?: string | null;
+};
+export type JobJson = {
   id: number;
   run_id: number;
   head_sha: string;
@@ -41,7 +61,7 @@ type JobJson = {
   name: string;
   status: string;
   conclusion: string | null;
-  steps?: WorkflowJob["steps"];
+  steps?: StepJson[];
 };
 type ArtifactJson = {
   id: number;
@@ -59,16 +79,63 @@ export class GitHubWorkflows implements ForgeWorkflows {
     private readonly json: (path: string) => Promise<unknown>,
     private readonly bytes: (path: string, maxBytes: number) => Promise<Uint8Array>,
     private readonly ranges: (path: string, size: number) => Promise<ArchiveRanges>,
+    private readonly defaultBranch: () => Promise<string>,
+    private readonly together: RunsTogether,
   ) {}
 
   async run(id: number) {
-    return runOf((await this.json(`${this.repoPath()}/actions/runs/${id}`)) as RunJson);
+    const run = runOf((await this.json(`${this.repoPath()}/actions/runs/${id}`)) as RunJson);
+    this.together.heard(run);
+    return run;
+  }
+
+  async runs(ids: readonly number[]) {
+    const read = await this.together.reads().finished(ids);
+    return new Map(
+      [...read].map(([id, { run, jobs }]) => {
+        this.together.heard(run);
+        this.listed(id, jobs);
+        const lines = jobs.map(lineOf);
+        return [id, { run, list: { jobs: lines, total: lines.length, complete: true } }] as const;
+      }),
+    );
+  }
+
+  async knownJob(runId: number, jobId: number) {
+    const reader = this.together.reader();
+    if (!reader) return undefined;
+    const { finished } = this.together;
+    const known = finished.job(reader, runId, jobId);
+    if (!known) return undefined;
+    if (!known.job.steps) {
+      // A log answers its job's steps, which a batched read names for failed
+      // jobs alone. Refused here, the ordinary reads answer them.
+      const steps = await this.together
+        .reads()
+        .steps(runId, known.run.attempt)
+        .catch(() => undefined);
+      if (!steps?.has(jobId)) return undefined;
+      finished.listed(
+        reader,
+        runId,
+        finished.jobs(reader, runId).map((job) => ({ ...job, ...stepsIn(steps, job.id) })),
+      );
+    }
+    const { run, job } = finished.job(reader, runId, jobId) ?? known;
+    return job.steps && { run, job: { ...job, steps: job.steps } };
+  }
+
+  private listed(runId: number, jobs: readonly JobJson[]): void {
+    const reader = this.together.reader();
+    if (reader) this.together.finished.listed(reader, runId, jobs.map(listedOf));
   }
 
   async newerRun(id: number): Promise<WorkflowRun | undefined> {
     const cancelled = (await this.json(`${this.repoPath()}/actions/runs/${id}`)) as RunJson;
     const { workflow_id: workflow, head_branch: branch } = cancelled;
     if (workflow === undefined || !branch) return undefined;
+    const byHand = cancelled.event === "workflow_dispatch";
+    if (!(await mayBeReplaced({ branch, byHand }, this.defaultBranch))) return undefined;
     const read = (await this.json(
       `${this.repoPath()}/actions/workflows/${workflow}/runs?branch=${encodeURIComponent(branch)}&exclude_pull_requests=true&per_page=${REPLACEMENT_PAGE}`,
     )) as { workflow_runs?: RunJson[] } | null;
@@ -88,6 +155,7 @@ export class GitHubWorkflows implements ForgeWorkflows {
   /** Latest attempt only (`filter=latest`), 100 a page, up to ten pages. */
   async jobs(runId: number): Promise<WorkflowJobList> {
     const jobs: WorkflowJobLine[] = [];
+    const whole: JobJson[] = [];
     let total: number | null = null;
     for (let page = 1; page <= WORKFLOW_JOB_PAGES; page++) {
       const answer = (await this.json(
@@ -98,15 +166,19 @@ export class GitHubWorkflows implements ForgeWorkflows {
       }
       if (typeof answer.total_count === "number") total = answer.total_count;
       jobs.push(...answer.jobs.map(lineOf));
+      whole.push(...answer.jobs);
       if (answer.jobs.length < WORKFLOW_JOBS_PER_PAGE || (total !== null && jobs.length >= total)) {
-        return { jobs, total, complete: total === null || jobs.length >= total };
+        const complete = total === null || jobs.length >= total;
+        if (complete) this.listed(runId, whole);
+        return { jobs, total, complete };
       }
     }
     return { jobs, total, complete: total !== null && jobs.length >= total };
   }
 
-  async jobLog(runId: number, jobId: number) {
-    const job = jobOf((await this.json(`${this.repoPath()}/actions/jobs/${jobId}`)) as JobJson);
+  async jobLog(runId: number, jobId: number, known?: WorkflowJob) {
+    const job =
+      known ?? jobOf((await this.json(`${this.repoPath()}/actions/jobs/${jobId}`)) as JobJson);
     if (job.runId !== runId)
       throw new ForgeError("refused", "The job belongs to a different workflow run.");
     const bytes = await this.bytes(
@@ -155,7 +227,7 @@ export class GitHubWorkflows implements ForgeWorkflows {
   }
 }
 
-function runOf(run: RunJson): WorkflowRun {
+export function runOf(run: RunJson): WorkflowRun {
   return {
     id: run.id,
     name: run.name,
@@ -171,7 +243,7 @@ function runOf(run: RunJson): WorkflowRun {
     ),
   };
 }
-const FAILED_JOB = new Set(["failure", "timed_out", "startup_failure", "action_required"]);
+export const FAILED_JOB = new Set(["failure", "timed_out", "startup_failure", "action_required"]);
 const FAILED_STEP = new Set(["failure", "timed_out"]);
 
 function lineOf(job: JobJson): WorkflowJobLine {
@@ -193,6 +265,15 @@ function lineOf(job: JobJson): WorkflowJobLine {
 }
 
 function jobOf(job: JobJson): WorkflowJob {
+  return { ...listedOf(job), steps: job.steps ?? [] };
+}
+
+function stepsIn(steps: Map<number, StepJson[]>, jobId: number): { steps?: StepJson[] } {
+  const its = steps.get(jobId);
+  return its ? { steps: its } : {};
+}
+
+function listedOf(job: JobJson): ListedJob {
   return {
     id: job.id,
     runId: job.run_id,
@@ -201,7 +282,7 @@ function jobOf(job: JobJson): WorkflowJob {
     name: job.name,
     status: job.status,
     conclusion: job.conclusion,
-    steps: job.steps ?? [],
+    ...(job.steps ? { steps: job.steps } : {}),
   };
 }
 function artifactOf(artifact: ArtifactJson): WorkflowArtifact {

@@ -114,6 +114,7 @@ async function setup(signedIn: Map<string, { user: string; token: string }>, por
       // One sign-in on each host, kept under the host's own name.
       keyServing: ({ host: on }) => on,
       keyOn: (on) => on,
+      loginsOn: () => [],
     },
     resetHosts: () => [`127.0.0.1:${port}`],
     upstream: (host) => ({ origin: `https://${host}`, ca: tls.cert }),
@@ -180,7 +181,7 @@ describe.each(gits)("$name under the app", ({ bundled }) => {
     expect(host.auths.join("\n")).not.toContain("not-the-app");
     // git named the endpoint's address, never a sign-in, and no child holds one.
     expect(JSON.stringify(result.env)).not.toContain(TOKEN);
-    expect(result.env.GIT_ASKPASS).toBeUndefined();
+    expect(result.env.GIT_ASKPASS).toBe("");
     expect(result.stderr).not.toContain(TOKEN);
   });
 

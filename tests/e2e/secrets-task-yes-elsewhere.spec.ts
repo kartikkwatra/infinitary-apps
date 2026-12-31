@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
+import { SECRET_APPROVAL_CARD_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { allowButton, askTitle } from "./allowMenu";
 import { cardBody } from "./frames";
 import { resizeWindow } from "./layout";
 import { heroShot, regionShot } from "./pictures";
@@ -115,15 +116,14 @@ test("Allow for this task on a computer that runs work covers the task's later r
   ]);
 
   // The first run's card offers Allow for this task, its line naming that computer.
-  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([ENTRY.label], SH);
+  const title = askTitle.secret(TASK_TITLE, ENTRY.label);
   const card = shownCard(page, title);
   // The computer's own setup card may be shown first; the approval waits beside it.
   await expect.poll(() => secretsView(app).then((v) => v.uses.length), { timeout: 90_000 }).toBe(1);
   await showCard(page, title);
   const body = cardBody(card, title).locator("body");
   await expect(body).toContainText(SECRET_APPROVAL_CARD_WORDS.taskOn(false, MINI));
-  const allow = card.getByRole("button", { name: SECRETS_WORDS.task, exact: true });
-  await expect(allow).toBeVisible();
+  const allow = await allowButton(card, "task");
   if (evidence) {
     await regionShot(card, join(evidence, "card-after.png"));
     await heroShot(app, page, { region: card, name: "secret-task-yes-elsewhere" });

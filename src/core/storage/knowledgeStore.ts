@@ -213,6 +213,13 @@ const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (id, revision)
   );
   `,
+  // When the captain gave the words a heard mark cites, which can be long
+  // before the revision was saved: null on an unheard mark and on one saved
+  // before this time was kept.
+  // i18n-exempt: SQL, never shown to a person
+  `
+  ALTER TABLE direction_heard ADD COLUMN heard_at INTEGER;
+  `,
 ];
 
 export const KNOWLEDGE_DB_FILE = "knowledge.db";
@@ -518,29 +525,36 @@ export class KnowledgeStore {
   }
 
   /**
-   * The current directions, each with its current revision's heard mark and
-   * the task whose finish retires it, when it names one.
+   * The current directions, each with its current revision's heard mark, when
+   * the marked words were given and the task whose finish retires it, when it
+   * names one.
    */
-  directions(): (DirectionRow & { heard: DirectionMark; until?: KnowledgeDirectionUntil })[] {
+  directions(): (DirectionRow & {
+    heard: DirectionMark;
+    heardAt?: number;
+    until?: KnowledgeDirectionUntil;
+  })[] {
     return this.db
       .prepare(`SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired,
       d.created_at AS createdAt, d.updated_at AS updatedAt,
-      h.revision AS marked, h.heard AS heard, u.task_id AS untilTask, u.task_key AS untilKey
+      h.revision AS marked, h.heard AS heard, h.heard_at AS heardAt,
+      u.task_id AS untilTask, u.task_key AS untilKey
       FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision
       LEFT JOIN direction_until u ON u.id = d.id AND u.revision = d.revision
       ORDER BY d.created_at, d.id`)
       .all()
       .map((row) => {
-        const { marked, heard, retired, untilTask, untilKey, ...entry } = row as Omit<
+        const { marked, heard, heardAt, retired, untilTask, untilKey, ...entry } = row as Omit<
           DirectionRow,
           "retired"
         > &
           MarkColumns &
-          UntilColumns & { retired: number };
+          UntilColumns & { retired: number; heardAt: number | null };
         return {
           ...entry,
           retired: Boolean(retired),
           heard: markOf({ marked, heard }),
+          ...(heardAt === null ? {} : { heardAt }),
           ...untilOf({ untilTask, untilKey }),
         };
       });
@@ -579,7 +593,11 @@ export class KnowledgeStore {
     op: DirectionRevision["op"],
     evidence: string,
     heard: KnowledgeDirectionHeard | null = null,
-    { unmarked = false, until }: { unmarked?: boolean; until?: KnowledgeDirectionUntil } = {},
+    {
+      unmarked = false,
+      until,
+      heardAt,
+    }: { unmarked?: boolean; until?: KnowledgeDirectionUntil; heardAt?: number } = {},
   ): void {
     this.db
       .prepare(`INSERT INTO directions VALUES (@id, @scope, @text, @origin, @revision,
@@ -594,8 +612,8 @@ export class KnowledgeStore {
     if (!unmarked)
       this.db
         // i18n-exempt: SQL, never shown to a person
-        .prepare("INSERT INTO direction_heard VALUES (?, ?, ?)")
-        .run(row.id, row.revision, heard ? JSON.stringify(heard) : null);
+        .prepare("INSERT INTO direction_heard VALUES (?, ?, ?, ?)")
+        .run(row.id, row.revision, heard ? JSON.stringify(heard) : null, heardAt ?? null);
     if (until)
       this.db
         // i18n-exempt: SQL, never shown to a person

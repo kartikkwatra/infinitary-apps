@@ -68,11 +68,26 @@ export function wordedCardEndings(detail: TaskDetail): TaskDetail {
 }
 
 /**
- * A record's Runs on with the first mate's own computer said in the
- * process's language. A window that controls that computer reads its name
- * there already (docs/view.md, "The first mate's own words").
+ * A record's Runs on worded in the process's language from the facts the
+ * home saved beside its English: Automatic or the first mate's own
+ * computer, and why it runs there. A window that controls that computer
+ * reads its name there already (docs/view.md, "The first mate's own words");
+ * an older home sends no facts, and its this computer is still worded.
  */
 export function wordedRunsOn(detail: TaskDetail): TaskDetail {
-  if (detail.runsOn?.label !== HERE.This) return detail;
-  return { ...detail, runsOn: { ...detail.runsOn, label: m.recordRunsOnThisComputer() } };
+  if (!detail.runsOn) return detail;
+  const { labelSaid, reasonSaid, ...runsOn } = detail.runsOn;
+  const label = labelSaid
+    ? wordedLine({ text: runsOn.label, said: labelSaid })
+    : runsOn.label === HERE.This
+      ? m.recordRunsOnThisComputer()
+      : runsOn.label;
+  const reason =
+    runsOn.reason !== undefined && reasonSaid
+      ? wordedLine({ text: runsOn.reason, said: reasonSaid })
+      : runsOn.reason;
+  return {
+    ...detail,
+    runsOn: { ...runsOn, label, ...(reason === undefined ? {} : { reason }) },
+  };
 }

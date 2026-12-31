@@ -1,7 +1,7 @@
 /**
- * Runs one of the intake shadow's four agents with Claude Code (docs/outside-intake.md, "On
- * GitHub"): the reader with no tools, and the drafter, the judge and the checker with file reads
- * inside the checkout alone. No role has a shell, a web tool or a write tool. The answer is refused
+ * Runs one of GitHub's intake agents with Claude Code (docs/outside-intake.md, "On GitHub",
+ * "Closed on GitHub" and "Reviewed on GitHub"): the reader with no tools, and every other role with file reads
+ * inside the one folder `--cwd` names, the checkout or a trial's older main. No role has a shell, a web tool or a write tool. The answer is refused
  * before it is stored when it holds anything token-shaped, so a steered agent cannot carry the
  * plan's sign-in out through its answer.
  */
@@ -45,12 +45,35 @@ export const ROLES = {
     tools: ["Read", "Glob", "Grep"],
     sections: ["Which bugs the crew takes", "The send task", "What is odd"],
   },
+  reviewer: {
+    model: "claude-opus-5-5",
+    tools: ["Read", "Glob", "Grep"],
+    answer: "review",
+    // A change of 2,100 lines is read whole beside the files of main it touches.
+    timeoutMs: 40 * 60_000,
+    sections: ["Which pull requests reach the review", "The review", "What is odd"],
+  },
+  confirmer: {
+    model: "claude-opus-5-5",
+    tools: ["Read", "Glob", "Grep"],
+    answer: "second",
+    timeoutMs: 40 * 60_000,
+    sections: ["Which pull requests reach the review", "What is odd"],
+  },
+  // Its run is streamed, the one form in which Claude Code says how much of the plan is left.
+  closer: {
+    model: "claude-opus-5-5",
+    tools: ["Read", "Glob", "Grep"],
+    answer: "issues",
+    stream: true,
+    sections: ["Fixed or repeated"],
+  },
 };
 
 /** Tools that run commands, reach the network, write or start other agents; no role holds one. */
 export const FORBIDDEN_TOOLS = ["Bash", "BashOutput", "KillShell", "WebFetch", "WebSearch", "Write", "Edit", "MultiEdit", "NotebookEdit", "Task", "Agent", "Skill", "SlashCommand"];
 
-/** A run longer than this has gone wrong; the job's own time cap is the outer bound. */
+/** A run longer than this has gone wrong, unless its role names its own `timeoutMs`; the job's own time cap is the outer bound. */
 export const AGENT_TIMEOUT_MS = 20 * 60_000;
 
 /** The sections of the method page named by `titles`, each with its subsections, in page order. */
@@ -235,6 +258,34 @@ export function readResult(stdout, stderr = "", key = null) {
 /** The error of a run whose answer no reading below makes one JSON object; the run is asked once more. */
 export const UNREADABLE = "the answer is not one JSON object";
 
+/**
+ * What a streamed run printed: the line that holds its result, or all of it when it printed none, and
+ * `plan`, what it said of the plan's allowance: whether any window runs short, and when the last does no more.
+ */
+export function readStream(stdout) {
+  let result = stdout;
+  let plan = null;
+  for (const line of stdout.split("\n")) {
+    let message;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (message?.type === "result") result = line;
+    const info = message?.type === "rate_limit_event" ? message.rate_limit_info : null;
+    // Claude Code gives the reset in seconds.
+    if (!info?.status) continue;
+    // Each window of the plan reports apart, so one that is fine never hides one that runs short.
+    if (info.status === "allowed") plan ??= { short: false, resetsAt: null };
+    else {
+      const resetsAt = Number.isFinite(info.resetsAt) ? new Date(info.resetsAt * 1000).toISOString() : null;
+      plan = { short: true, resetsAt: [plan?.resetsAt, resetsAt].filter(Boolean).sort().at(-1) ?? null };
+    }
+  }
+  return { result, plan };
+}
+
 function parseAnswer(text, key) {
   const end = text.lastIndexOf("}") + 1;
   // The words before an answer can hold brackets and fenced code of their own. The key tells the
@@ -336,7 +387,7 @@ export function prepareRun(role, { cwd, home }) {
   const promptFile = join(home, `prompt-${role}.md`);
   writeFileSync(settingsFile, JSON.stringify(settingsFor(role, cwd)));
   writeFileSync(promptFile, systemPrompt(role));
-  return claudeArgs(role, { settingsFile, promptFile });
+  return claudeArgs(role, { settingsFile, promptFile, stream: Boolean(ROLES[role].stream) });
 }
 
 /** Runs Claude Code once; resolves with its stdout and stderr, neither of which a caller may print or store. */
@@ -360,9 +411,21 @@ export function runClaude({ claude, args, env, cwd, input, timeoutMs = AGENT_TIM
   });
 }
 
-async function attemptOnce({ claude, args, env, cwd, input, role, timeoutMs }) {
-  const { stdout, code, stderr } = await runClaude({ claude, args, env, cwd, input, timeoutMs });
-  return { code, stderr, read: readResult(stdout, stderr, ROLES[role].answer ?? null) };
+/**
+ * Runs `role` once with `prepareRun`'s arguments, in the form they ask for: a streamed role refuses
+ * plain input and prints many lines. `stdout` is the result alone, `plan` what the run said of the
+ * plan's allowance.
+ */
+export async function askRole(role, { input, ...run }) {
+  if (!ROLES[role].stream) return { ...(await runClaude({ ...run, input })), plan: null };
+  const { stdout, ...ended } = await runClaude({ ...run, input: `${JSON.stringify({ type: "user", message: { role: "user", content: input } })}\n` });
+  const { result, plan } = readStream(stdout);
+  return { ...ended, stdout: result, plan };
+}
+
+async function attemptOnce({ role, ...run }) {
+  const { stdout, code, stderr, plan } = await askRole(role, run);
+  return { code, stderr, read: { ...readResult(stdout, stderr, ROLES[role].answer ?? null), plan } };
 }
 
 /** Adds one attempt's usage into `spent`; a total stays null until an attempt reports it. */
@@ -392,6 +455,7 @@ function writeUsage(file, { role, batch, startedAt, attempts, code, stderr, read
     stderrBytes: Buffer.byteLength(stderr),
     ...spent,
     limited: Boolean(read.limited),
+    ...(read.plan ? { plan: read.plan } : {}),
     refused: read.refused ?? null,
     error: read.error ?? null,
   };
@@ -413,7 +477,7 @@ async function main() {
   });
   const role = values.role;
   if (!ROLES[role] || !values.input || !values.cwd || !values.out || !values.usage || !values.home) {
-    console.error("Usage: agent.mjs --role reader|drafter|judge|checker --input FILE --cwd DIR --home DIR --out FILE --usage FILE [--batch 1,2] [--claude PATH]");
+    console.error(`Usage: agent.mjs --role ${Object.keys(ROLES).join("|")} --input FILE --cwd DIR --home DIR --out FILE --usage FILE [--batch 1,2] [--claude PATH]`);
     process.exit(2);
   }
   const uncounted = uncountedAttempt({ listAttempt: process.env.LIST_ATTEMPT, runAttempt: process.env.GITHUB_RUN_ATTEMPT });
@@ -429,17 +493,18 @@ async function main() {
   const env = claudeEnv({ token: process.env.CLAUDE_CODE_OAUTH_TOKEN, home });
   const input = readFileSync(values.input, "utf8");
   const started = Date.now();
+  const most = ROLES[role].timeoutMs ?? AGENT_TIMEOUT_MS;
   const spent = { tokens: null, turns: null, costUsd: null, denials: null };
   let read;
   let code;
   let stderr;
   for (let attempt = 1; ; attempt++) {
-    // Both attempts share one AGENT_TIMEOUT_MS, so the job's own time cap still holds a second one.
-    ({ code, stderr, read } = await attemptOnce({ claude: values.claude, args, env, cwd, input, role, timeoutMs: AGENT_TIMEOUT_MS - (Date.now() - started) }));
+    // Both attempts share one time cap, so the job's own time cap still holds a second one.
+    ({ code, stderr, read } = await attemptOnce({ claude: values.claude, args, env, cwd, input, role, timeoutMs: most - (Date.now() - started) }));
     addUsage(spent, read);
     // Written after each attempt, so a job its time cap ends during a second one still counts the first.
     writeUsage(values.usage, { role, batch, startedAt, attempts: attempt, code, stderr, read, spent });
-    if (read.error !== UNREADABLE || attempt === 2 || Date.now() - started >= AGENT_TIMEOUT_MS) break;
+    if (read.error !== UNREADABLE || attempt === 2 || Date.now() - started >= most) break;
     console.log(`The ${role}'s answer was not one JSON object; asking once more.`);
   }
   if (read.refused) {

@@ -68,6 +68,12 @@ export type GitHubAnswer = {
  * order: `lost` makes nothing, as release run 42122748351 met it, and `made`
  * makes the release before answering; an empty word or none creates it.
  *
+ * `tag` makes a tag with no release, as a person's sign-in does. `moveWorkflows`
+ * makes a commit's workflow files differ from main's: from then on a release
+ * naming that commit is refused as alpha run 52354145963 met it, in gh's words,
+ * and one that names no commit goes on the tag already there. GitHub answered
+ * both that way to a run's own token on 2026-12-28.
+ *
  * `refuse` stands in for GitHub refusing requests for the named repositories,
  * whose keys share one limit, as both taps' do. Each request while no refusal
  * holds takes the next of the answers given, and a refusal then holds until it
@@ -135,6 +141,15 @@ const refusal = (repo) => {
   fs.appendFileSync(path.join(state, "refused.jsonl"), JSON.stringify({ at: now(), kind: held.kind }) + "\\n");
   return said(held);
 };
+const saved = (name) => {
+  const file = path.join(state, name);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+};
+/** The commit a repository's tag names, whether or not it is released. */
+const tagged = (repo, tag) => {
+  const file = path.join(releaseDir(repo, tag), ".release.json");
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).commit : saved("tags.json")[repo + " " + tag];
+};
 const markLatest = (repo, tag) => fs.writeFileSync(path.join(repoDir(repo), ".latest"), tag);
 const latest = (repo) => {
   const full = releases(repo).filter((release) => !release.prerelease).sort((a, b) => b.order - a.order);
@@ -165,7 +180,7 @@ if (args.join(" ") === "api -i rate_limit --jq .resources.core | select(.remaini
   process.exit(0);
 }
 if (args[0] === "api") {
-  const [, owner, repo, kind, rest, named] = args.find((arg) => arg.startsWith("repos/")).split("/");
+  const [, owner, repo, kind, rest, named, tag] = args.find((arg) => arg.startsWith("repos/")).split("/");
   const name = owner + "/" + repo;
   const refused = refusal(name);
   if (refused) {
@@ -179,10 +194,15 @@ if (args[0] === "api") {
     }
     const held = fs.readdirSync(releaseDir(name, named)).filter((file) => file !== ".release.json");
     process.stdout.write(held.map((file) => file + "\\n").join(""));
+  } else if (kind === "git" && rest === "ref" && named === "tags" && flag("--jq") === ".ref") {
+    if (!tagged(name, tag)) {
+      process.stdout.write('{"message":"Not Found","status":"404"}');
+      fail("gh: Not Found (HTTP 404)");
+    }
+    process.stdout.write("refs/tags/" + tag + "\\n");
   } else if (kind === "commits") {
-    const file = path.join(releaseDir(name, rest), ".release.json");
-    if (!fs.existsSync(file)) fail("Not Found");
-    process.stdout.write(JSON.parse(fs.readFileSync(file, "utf8")).commit + "\\n");
+    if (!tagged(name, rest)) fail("gh: No commit found for SHA: " + rest + " (HTTP 422)");
+    process.stdout.write(tagged(name, rest) + "\\n");
   } else if (rest === "latest" && flag("--jq") === '"\\\\(.id) \\\\(.tag_name)"') {
     const shown = latest(name);
     if (!shown) {
@@ -213,9 +233,14 @@ if (verb === "create") {
   fs.writeFileSync(tries, String(tried + 1));
   const serverError = (process.env.STANDIN_GH_CREATE_ERRORS ?? "").split(",")[tried];
   if (exists) fail("a release with the same tag name already exists");
+  const named = flag("--target");
+  const held = tagged(flag("--repo"), tag);
+  if (args.includes("--verify-tag") && !held)
+    fail("tag " + tag + " doesn't exist in the repo " + flag("--repo") + ", aborting due to --verify-tag flag");
+  if (saved("moved.json")[flag("--repo") + " " + named])
+    fail("HTTP 403: Resource not accessible by integration (https://api.github.com/repos/" + flag("--repo") + "/releases)");
   if (serverError !== "lost") {
-    const named = flag("--target");
-    const commit = /^[0-9a-f]{40}$/.test(named) ? named : "f".repeat(40);
+    const commit = held ?? (/^[0-9a-f]{40}$/.test(named) ? named : "f".repeat(40));
     const prerelease = args.includes("--prerelease");
     record(flag("--repo"), tag, { commit, args, prerelease });
     const marks = !args.includes("--latest=false") || process.env.STANDIN_GH_CROWNS_NEW === "1";
@@ -305,6 +330,16 @@ if (verb === "create") {
     for (const [name, content] of Object.entries(files))
       writeFileSync(join(release, name), content);
   };
+
+  const save = (name: string, key: string, value: unknown) => {
+    const file = join(state, name);
+    const held = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as object) : {};
+    writeFileSync(file, JSON.stringify({ ...held, [key]: value }));
+  };
+  const tag = (repo: string, name: string, commit: string) =>
+    save("tags.json", `${repo} ${name}`, commit);
+  const moveWorkflows = (repo: string, commit: string) =>
+    save("moved.json", `${repo} ${commit}`, true);
 
   type Publication = [
     mode: "adopt" | "match",
@@ -409,6 +444,8 @@ if (verb === "create") {
     bin,
     zip,
     seed,
+    tag,
+    moveWorkflows,
     run,
     runBeside,
     refuse,

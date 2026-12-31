@@ -26,6 +26,8 @@ export type FirstmateOwnTurnsHost = {
   /** The turn stopped for `error`, which no `turn_failed` told. */
   turnThrew(error: string): void;
   endTurn(session: ModelSession, threw: boolean): void;
+  /** What a window can interrupt may read differently now. */
+  turnMoved(): void;
   drain(): void;
   /** One event back through the agent, in the order the session said it. */
   replay(event: SessionEvent): void;
@@ -141,6 +143,7 @@ export class FirstmateOwnTurns {
     this.host.takeBacks.ended(asks);
     if (this.host.steers().held.length === 0)
       this.host.options.broadcastEvent({ type: "firstmate_state", busy: false });
+    this.host.turnMoved();
     this.host.drain();
   }
 }

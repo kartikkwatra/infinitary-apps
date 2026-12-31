@@ -1,4 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
+import { mergeEffectOf } from "@shared/cards";
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { forgePlace } from "@shared/forge";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
@@ -232,8 +233,13 @@ export class KeptMerge {
       this.approvals.endAuthorization(
         taskId,
         "invalidated",
-        recheck?.ends ?? englishOf(said("mergeDirectionInvalidated")),
-        { newerVersion: recheck?.newerVersion },
+        recheck?.ends ?? saidPart("mergeDirectionInvalidated"),
+        {
+          newerVersion: recheck?.newerVersion,
+          // A newer version gets its own card; this one is still the version on offer.
+          givesBack:
+            authorization.approvedHead === candidateHead(authorization) && !recheck?.newerVersion,
+        },
       );
       this.reportEnded(taskId, title);
       return true;
@@ -245,17 +251,30 @@ export class KeptMerge {
         decision: authorization.direction?.row,
       });
       if (held) {
+        // An update that changed the question holds a setting's merge on what its answer never
+        // weighed, so it is asked again at this version before anything ends.
+        const review = authorization.review?.id;
+        const asked = await this.host.askMergeAgain?.(record, review, authorization.approvedHead);
+        if (asked) {
+          const kept = standingAuthorization(this.host.tasks.get(taskId)?.delivery);
+          if (kept?.id !== authorization.id || kept.generation !== authorization.generation)
+            return true;
+          this.locks.retryWhenFree(taskId);
+          return false;
+        }
         const now = this.host.mergeDecision?.(
           record,
           authorization.review?.id,
           authorization.approvedHead,
         );
-        const asks = now && now !== "checking" && answerAsks(now) ? now.direction : undefined;
+        const asks = now && now !== "checking" && answerAsks(now) ? now : undefined;
+        const { start } = asks ?? {};
+        const id = asks?.direction?.id ?? (start?.hold === "unpermitted" ? start.id : undefined);
         this.approvals.endAuthorization(
           taskId,
           "revoked",
-          asks
-            ? saidPart("mergeDirectionHolds", { id: `d:${asks.id}` })
+          id
+            ? saidPart("mergeDirectionHolds", { id: `d:${id}` })
             : saidPart("recordNoteMergeWhyNotOwnMerge"),
         );
         this.reportEnded(taskId, title);
@@ -418,7 +437,10 @@ export class KeptMerge {
     if (ended?.status === "superseded") return;
     const reason = ended?.reason;
     const whose = approvalOwner(ended?.issuer, true);
-    const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. A new merge card is the way to merge it.`;
+    const back =
+      ended && this.host.cards.get(ended.card.id)?.actions.some((action) => mergeEffectOf(action));
+    // i18n-exempt: served to the first mate, never shown to a person
+    const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. ${back ? "Its merge card has its buttons back and says why, so the captain can merge or discard it from there; no new card is needed for this version." : "A new merge card is the way to merge it."}`;
     this.settle.wakeOnSettle(
       taskId,
       title,

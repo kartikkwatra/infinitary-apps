@@ -43,6 +43,11 @@ A recorded click on one would close its card where the old button kept the card 
 A lookalike id (`merge-pr55`) translates to nothing and stays the fake button it was - which is what `fake_merge_buttons` counts.
 A recorded `spawn_crewmate` is from before contract v2.8, so it carries a judged `difficulty` and a `model_id`: the engine translates those the same way (`legacyShapeFromDifficulty`, which a queued row written before `tasks.shape_json` also reads), so `difficulty: premium` becomes `premium_ask` and `model_id` becomes `override_model_id`, while a judged low/medium/high drops - the work-shape policy reads no judgment, and an unclassified spawn routes high (R8).
 The same translation carries `rigor_ask: quick` (delivery rigor phase 2): a recorded session predates the rigor, no reviewer ran and the crewmate was told no procedure, so its spawns replay as the quick work they were - the live host would otherwise derive `reviewed` for a high-tier direct-pr spawn and route its reports past the whose-turn sort.
+A recorded filing that named no kind and no read-only or operation constraint,
+which today's tools refuse,
+replays as `implement`,
+routed high as it was (`declareRecordedWork`,
+`scripts/replay/translation.ts`).
 Since contract v4.12 (primitives P7) the translated facts and any recorded wait are grouped as today's tool takes them, under `shape` and `start_after`, by the same `groupSpawnArgs` the live tool reads a flat call with; a grouped recording passes through as it is (`recordedShape`).
 A recorded `reply`, or a recorded revision's reply, is from before a line named the captain message it answers, when its author's line answered the newest one on the card it waited on: the engine names that message (`recordedAnswer`), since today's host ends a question only on a line naming it; an explicitly recorded `answers_message` passes through, and a recorded interim line names none.
 A recorded `steer_crewmate` without `response_mode` replays as `guidance-only`: the archived model was never asked to submit a correlated response, so a new default expectation would manufacture missing-answer wakes the recording cannot answer.
@@ -271,15 +276,22 @@ pnpm replay:gate
 ```
 
 replays every session under `tests/fixtures/replay/`, writes `replay-report.json`, and compares against `tests/fixtures/replay/baseline.json`.
-It then plays every session again with `--commands`, the first mate served commands in place of its tools ("The first mate's commands" in `docs/axi-commands.md`): each recorded call is written as its command's line and run through the command tool, and the same baseline judges it.
+The first mate is served its commands,
+as the app serves them ("The first mate's commands" in `docs/axi-commands.md`):
+each recorded call,
+whichever way the session made it,
+is written as its command's line and run through the command tool.
 A metric that moved in its bad direction, or became unmeasurable, exits 1 and names itself.
 It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside every alpha, and on demand (crewmates use `github_write` for the ref their task needs; `docs/forge.md`, "Verification workflow requests"), never per PR since captain decision B (2026-09-15) - so a PR that touches any of these runs it locally before pushing:
 
 - `piResources.ts`,
   `cardLint.ts`,
   `crewSupervisor.ts` (with the `cardService.ts` it composes,
-  the card stack's owners `cardEmit.ts`,
+  the card stack's owners `cardBroadcast.ts`,
+  `cardEmit.ts`,
   `cardEvidence.ts`,
+  `cardStageView.ts`,
+  `cardThreadLines.ts`,
   `cardThreads.ts`,
   `hostCards.ts` and `settleCardFacts.ts`,
   the owners that brief,
@@ -305,12 +317,14 @@ It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside e
   `crewServing.ts`,
   `reportSorting.ts` and `personalCommit.ts`,
   `crewSteer.ts` and `crewCore.ts`),
+  the live policy and priority notice owner (`liveTaskNotices.ts`),
   the owners that start its tasks,
   keep its watch,
   take the captain's card actions,
   run the host's own operations,
   read its crew facts and answer its crewmates' tool hooks (`starts.ts` with `startSettle.ts`,
   `reasoningHolds.ts`,
+  `queuedStarts.ts`,
   `startsBehind.ts` and `requestedStarts.ts`,
   `crewWatch.ts`,
   `cardActions.ts` with `cardDecisionActions.ts`,
@@ -445,8 +459,6 @@ An effect-free closing choice on a first mate card is the captain's own words, n
   The independently authored `handoff-approval` and `handoff-start` preserve the plan reply, closure receipt, and explicit queued start (`tests/fixtures/replay/README.md`).
 - **F8 is only measured at the replay level.**
   The workspace is a stand-in, so the check is "every spawn starts"; `WorkspaceService`'s own tests cover the git worktree path.
-- **A first mate recorded on commands plays only as commands.**
-  Its calls are `app_command` lines, which the extractors and a tools replay do not turn back into the typed tools they ran.
 - **Consult answers are recorded.**
   A consult change is exercised only through what the first mate does with the recorded answer.
 

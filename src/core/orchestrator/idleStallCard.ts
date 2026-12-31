@@ -1,8 +1,8 @@
 import { type Card, cardWord } from "@shared/cards";
+import { formatDurationShort } from "@shared/durationWords";
 import { reportSummary } from "@shared/feed";
 import * as m from "@shared/i18n/messages.generated";
 import { failureProblem } from "@shared/plainProblem";
-import { formatDurationShort } from "@shared/quotaSignals";
 import { withoutDigest, workWaitSchema } from "@shared/recovery";
 import { currentChange } from "../storage/changeProjection";
 import type { InboxStore } from "../storage/inboxStore";
@@ -33,7 +33,7 @@ export type StallCardHost = {
     effect: () => void,
   ): void;
   raiseCard(card: Card): void;
-  inbox: Pick<InboxStore, "stuck">;
+  inbox: Pick<InboxStore, "holds">;
 };
 
 /**
@@ -70,7 +70,7 @@ export function raiseStallCard(
   nudged: boolean,
   now: number,
 ): void {
-  const crashHeld = host.inbox.stuck(record.id)?.crashes !== undefined;
+  const crashHeld = host.inbox.holds.stuck(record.id)?.crashes !== undefined;
   const observed = host.tasks
     .timeline(record.id)
     .filter((event) => event.kind === "report")
@@ -121,9 +121,13 @@ export function raiseStallCard(
     : "";
   // A turn the app stopped under twice offers no Nudge: it would run that turn
   // again (docs/inbox.md, "A turn the app stops under twice"), as Continue would.
+  // A full conversation is never prompted again: Nudge's wake opens a new
+  // one (`CrewTurns.deliverPendingToTask`), after a relaunch too.
   const nudges = crashHeld
     ? m.cardStallCrashHeld()
-    : "Nudge tells it to finish or say what is in its way.";
+    : host.tasks.turns.conversationFull(record.id)
+      ? m.cardStallNudgeNewConversation()
+      : "Nudge tells it to finish or say what is in its way.";
   const nudge: Card["actions"][number] = {
     id: "nudge",
     label: "Nudge",
@@ -146,7 +150,7 @@ export function raiseStallCard(
       pullRequestLine(record),
       recovery,
       lastLine,
-      `<p>${nudges} Back to backlog parks it with its work kept until you start it, and your first mate hears once if news reaches it. Discard ends it and throws its work away. For anything else, reply here.</p>`,
+      `<p>${nudges} Back to backlog parks it with its work kept until you start it, and your first mate hears once if news reaches it. Discard ends it without merging, but keeps its work saved. For anything else, reply here.</p>`,
     ].join(""),
     // The captain's choice on INF-1670: a reply here goes to the first
     // mate, which can always answer, and nuanced operations ride it.

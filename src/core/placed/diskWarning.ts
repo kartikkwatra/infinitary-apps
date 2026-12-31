@@ -1,6 +1,7 @@
 import type { DiskObservation, DiskReceipt, DiskResources } from "@shared/diskResources";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
+import type { LargestTasks } from "./lowDiskTasks";
 
 const WARNING = "disk-warning:";
 const WRITER = "disk-writer:";
@@ -15,6 +16,8 @@ type Warning = {
   since: number;
   initialOwners: Set<string>;
   laterWriterTold: boolean;
+  /** Its first wake still waits for the tasks to be measured. */
+  telling?: boolean;
   quietSince?: number;
 };
 type Reading = { epoch: string; sequence: number; at: number };
@@ -25,6 +28,11 @@ export type DiskComputerSample = {
   resourceOnlyEpoch?: string;
 };
 export type DiskWarningVolume = DiskResources["volumes"][number];
+/** The disks to warn of, each as its pressure found it: a disk with too few samples yet reads `unknown`, and is none. */
+export const disksUnderPressure = (volumes: readonly DiskWarningVolume[]): DiskWarningVolume[] =>
+  volumes
+    .map((volume) => (volume.qualifying ? { ...volume, ...volume.qualifying } : volume))
+    .filter(({ state }) => state === "low" || state === "filling");
 const clearName = (id: string) => `${CLEAR}${id.slice(WARNING.length)}`;
 
 /** The home tells one episode per computer, including across a restart. */
@@ -44,6 +52,12 @@ export class DiskWarning {
       heard?: (prefix: string) => string[];
       remember?: (name: string) => void;
       openTask?: (taskId: string) => boolean;
+      /** Names the open tasks holding the most of each volume; absent, the wake goes at once without them. */
+      largestTasks?: (
+        computerId: string | null,
+        epoch: string,
+        volumes: readonly number[],
+      ) => Promise<ReadonlyMap<number, LargestTasks>>;
       now?: () => number;
       wallNow?: () => number;
     },
@@ -71,6 +85,14 @@ export class DiskWarning {
           laterWriterTold: toldWriters.has(`${WRITER}${id}`),
         });
     }
+  }
+
+  /**
+   * Whether a warning for this computer has not ended. It is open from the moment its pressure is
+   * confirmed, before its wake is told, since its tasks are measured only while it is open.
+   */
+  isOpen(computerId: string | null): boolean {
+    return this.open.has(computerId);
   }
 
   observe(view: ComputerResourcesView): void {
@@ -105,9 +127,7 @@ export class DiskWarning {
       if (open && (!last || last.epoch !== sample.epoch || at - last.at > MAX_SAMPLE_GAP))
         open.quietSince = undefined;
       this.last.set(computerId, { epoch: sample.epoch, sequence: sample.sequence, at });
-      const pressure = sample.disk.volumes
-        .map((volume) => (volume.qualifying ? { ...volume, ...volume.qualifying } : volume))
-        .filter(({ state }) => state === "low" || state === "filling");
+      const pressure = disksUnderPressure(sample.disk.volumes);
       const acknowledge = () => {
         const volumes = sample.disk?.volumes
           .filter((volume) => volume.qualifying && !volume.diagnosing)
@@ -142,16 +162,19 @@ export class DiskWarning {
             this.begin(
               computerId,
               label,
+              sample.epoch,
               volumes.map((volume) => (volume.diagnosing ? { ...volume, growth: [] } : volume)),
+              acknowledge,
             );
             this.onset.delete(computerId);
-            acknowledge();
           }
         }
         continue;
       }
-      this.laterWriter(open, computerId, label, pressure);
-      acknowledge();
+      if (!open.telling) {
+        this.laterWriter(open, computerId, label, pressure);
+        acknowledge();
+      }
       if (
         sample.disk.incomplete ||
         !sample.disk.volumes.length ||
@@ -182,7 +205,18 @@ export class DiskWarning {
     for (const [id, warning] of this.open) if (!seen.has(id)) warning.quietSince = undefined;
   }
 
-  private begin(computerId: string | null, label: string, volumes: DiskWarningVolume[]): void {
+  /**
+   * The warning is open at once, while its wake waits for the tasks to be measured. Only the wake
+   * writes the warning's name and only its acknowledgment lets the computer drop what it saw, so
+   * a home that quits meanwhile warns again when it starts.
+   */
+  private begin(
+    computerId: string | null,
+    label: string,
+    epoch: string,
+    volumes: DiskWarningVolume[],
+    told: () => void,
+  ): void {
     const since = (this.options.wallNow ?? Date.now)();
     const id = `${WARNING}${computerId ?? "home"}:${since}`;
     const initialOwners = new Set(
@@ -191,29 +225,53 @@ export class DiskWarning {
       ),
     );
     for (const taskId of initialOwners) this.options.remember?.(`${INITIAL_OWNER}${id}:${taskId}`);
-    const queued = this.options.notify({
-      once: id,
-      facts: {
-        kind: "disk-filling",
+    const warning: Warning = { id, since, initialOwners, laterWriterTold: false };
+    this.open.set(computerId, warning);
+    const tell = (largest?: ReadonlyMap<number, LargestTasks>) => {
+      const queued = this.options.notify({
+        once: id,
+        facts: {
+          kind: "disk-filling",
+          computerId,
+          label,
+          warningId: id,
+          volumes: volumes.map(
+            ({ id, freeBytes, totalBytes, state, growth, location, volumeIdentity }) => {
+              const largestTasks = largest?.get(id);
+              return {
+                id,
+                freeBytes,
+                totalBytes,
+                state,
+                growth,
+                ...(location ? { location } : {}),
+                ...(volumeIdentity ? { volumeIdentity } : {}),
+                ...(largestTasks ? { largestTasks } : {}),
+              };
+            },
+          ),
+        },
+      });
+      if (queued !== null)
+        this.options.activity({ label, filling: volumes.some(({ state }) => state === "filling") });
+      told();
+    };
+    if (!this.options.largestTasks) {
+      tell();
+      return;
+    }
+    warning.telling = true;
+    void this.options
+      .largestTasks(
         computerId,
-        label,
-        warningId: id,
-        volumes: volumes.map(
-          ({ id, freeBytes, totalBytes, state, growth, location, volumeIdentity }) => ({
-            id,
-            freeBytes,
-            totalBytes,
-            state,
-            growth,
-            ...(location ? { location } : {}),
-            ...(volumeIdentity ? { volumeIdentity } : {}),
-          }),
-        ),
-      },
-    });
-    this.open.set(computerId, { id, since, initialOwners, laterWriterTold: false });
-    if (queued !== null)
-      this.options.activity({ label, filling: volumes.some(({ state }) => state === "filling") });
+        epoch,
+        volumes.map(({ id }) => id),
+      )
+      .catch(() => undefined)
+      .then((largest) => {
+        warning.telling = false;
+        tell(largest);
+      });
   }
 
   private laterWriter(

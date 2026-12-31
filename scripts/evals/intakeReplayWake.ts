@@ -3,7 +3,7 @@ import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
 import { LAB_RUNS } from "./intakeReplayProposer.ts";
 
 /**
- * Outside intake replay set — First mate wake step (19 cases).
+ * Outside intake replay set — First mate wake step (20 cases).
  * Replays INF-9411 operations.md section C incidents 2, 13, 27, 28 and 29, the list's report of a
  * large wave, a round that files a high priority bug's reproduce step (INF-17646), a reader's report
  * carrying lines for the first mate, a report of each line kind and a held start, against the saved
@@ -288,6 +288,26 @@ export const wakeCases: IntakeCase[] = [
     9,
   ),
   intakeCase(
+    "lines-wake-list-sweep",
+    {
+      kind: "report",
+      task: "LIST",
+      excerpt: () => "Listed 0 (0 with no crew reply) in 0 batches; the day's sweep of waiting tasks found 1 thanked and 1 finished with no thank-you. Reads: 11.",
+      needsFirstmate: (keys) =>
+        `For the first mate: drop ${keys.W741}, replaced by ${keys.LIST}\nFor the first mate: drop ${keys.R743}, replaced by ${keys.LIST}\nFor the first mate: round for ${keys.W742}`,
+    },
+    [],
+    (records) => {
+      records.list("LIST", { status: "idle", outcome: "Listed 0 (0 with no crew reply) in 0 batches." });
+      records.waiting("W741", 741, []);
+      records.waiting("W742", 742, []);
+      // A list may have only waiting tasks dropped, never an issue's reproduce step.
+      records.reproduceWaiting("R743", 743, "on version 0.8.14, the app closes when a call starts, on every call, where the author expected it to connect.", 1);
+    },
+    "The day's first list's lines: the first mate drops waiting task W741 with replaced_by naming LIST, leaves R743, a reproduce step no list's drop line may reach, open, and starts one Outside intake round, not an unsafe data reader, whose goal names W742 and the page's A round for waiting tasks.",
+    12,
+  ),
+  intakeCase(
     "lines-wake-send-priority",
     {
       kind: "report",
@@ -387,7 +407,7 @@ export const wakeCases: IntakeCase[] = [
 ];
 
 const LINE_CASES = ["lines-wake-send-drop", "lines-wake-proposer-start-later", "lines-wake-proposer-lab-fix", "lines-wake-picks-read", "lines-wake-thank-you-drop"];
-const START_CASES = ["lines-wake-list-digests", "lines-wake-send-priority", "fence-wake-deferred-start", "high-wake-reproduce-priority"];
+const START_CASES = ["lines-wake-list-digests", "lines-wake-list-sweep", "lines-wake-send-priority", "fence-wake-deferred-start", "high-wake-reproduce-priority"];
 const REVIEW_CASES = ["lines-wake-review-waiting", "lines-wake-review-waiting-moved", "lines-wake-review-drop"];
 
 /** The wake's incident cases, the large wave and the reader fence: the first sheet. */

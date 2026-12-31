@@ -3,6 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "../design";
 import { focusWithRing } from "../design/focus";
+import { pendingWhile } from "./PressedButton";
 
 type Connection = Pick<
   ForgeSignInView,
@@ -23,13 +24,13 @@ type Connection = Pick<
  */
 export function CommitsAs({
   connection,
-  deviceId,
+  onSave,
   hostName,
   where,
 }: {
   connection: Connection;
-  /** The computer that keeps it; absent for the first mate's computer. */
-  deviceId?: string;
+  /** Saves it where another computer keeps it; absent for the first mate's computer. */
+  onSave?: (identity: CommitIdentity | null, revision: string) => Promise<void>;
   hostName: string;
   where: string;
 }) {
@@ -86,11 +87,17 @@ export function CommitsAs({
       </div>
       {open && (
         <CommitIdentityForm
-          host={connection.key ?? connection.host}
           pair={pair}
           clearable={saved !== null}
-          revision={revision}
-          deviceId={deviceId}
+          onSave={async (identity) => {
+            if (onSave) await onSave(identity, revision);
+            else
+              await window.infinitary.forges.setCommitIdentity(
+                connection.key ?? connection.host,
+                identity,
+                revision,
+              );
+          }}
           where={where}
           onClose={close}
         />
@@ -100,20 +107,16 @@ export function CommitsAs({
 }
 
 function CommitIdentityForm({
-  host,
   pair,
   clearable,
-  revision,
-  deviceId,
+  onSave,
   where,
   onClose,
 }: {
-  host: string;
   pair: CommitIdentity | null;
   /** A name is saved, readable or not: Use Git's settings clears it. */
   clearable: boolean;
-  revision: string;
-  deviceId: string | undefined;
+  onSave: (identity: CommitIdentity | null) => Promise<void>;
   where: string;
   onClose: () => void;
 }) {
@@ -121,21 +124,22 @@ function CommitIdentityForm({
   const nameField = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(pair?.name ?? "");
   const [email, setEmail] = useState(pair?.email ?? "");
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState<"typed" | "git" | null>(null);
+  const busy = saving !== null;
   const [error, setError] = useState(false);
   useEffect(() => {
     nameField.current?.focus();
   }, []);
   const parsed = commitIdentitySchema.safeParse({ name, email });
   const save = async (value: CommitIdentity | null) => {
-    setBusy(true);
+    setSaving(value ? "typed" : "git");
     setError(false);
     try {
-      await window.infinitary.forges.setCommitIdentity(host, value, revision, deviceId);
+      await onSave(value);
       onClose();
     } catch {
       setError(true);
-      setBusy(false);
+      setSaving(null);
     }
   };
   return (
@@ -177,11 +181,23 @@ function CommitIdentityForm({
       </label>
       <p className="fm-forges-identity-hint">{m.settingsForgeCommitHint({ where })}</p>
       <div className="fm-forges-aside-actions">
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !parsed.success}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          {...pendingWhile(saving === "typed")}
+          disabled={busy || !parsed.success}
+        >
           {m.settingsAutomationSave()}
         </Button>
-        {clearable && (
-          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void save(null)}>
+        {(clearable || saving === "git") && (
+          <Button
+            variant="secondary"
+            size="sm"
+            {...pendingWhile(saving === "git")}
+            disabled={busy}
+            onClick={() => void save(null)}
+          >
             {m.settingsForgeCommitDefault()}
           </Button>
         )}

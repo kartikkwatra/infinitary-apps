@@ -45,7 +45,7 @@ describe("routeWorkingBranches", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("protects a registered GitLab working branch when the route names the project by number", async () => {
+  it("protects a registered GitLab working branch when the route uses the project ID", async () => {
     const protect = routeWorkingBranches(
       {
         list: () => [

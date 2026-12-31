@@ -343,7 +343,9 @@ export function mcpIntegration(
         server.network ?? "public",
         restrict(),
       );
-      const reached = notingCallStatus(guardedMcpFetch(destination, options.resolve));
+      const reached = notingCallStatus(
+        guardedMcpFetch(destination, options.resolve, undefined, true),
+      );
       if (isSlackAddress(runs.url)) link.slack = true;
       if (isXAddress(runs.url)) link.x = true;
       const watched = link.slack

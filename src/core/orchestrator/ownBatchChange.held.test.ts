@@ -1119,6 +1119,7 @@ describe("a repair's answer to its project's held batch", () => {
     vi.spyOn(at.service.publication, "presentationBranch").mockResolvedValue(BRANCH);
 
     expect(await at.service.mergeCard.walk(TASK)).toEqual({
+      branch: BRANCH,
       did: [MERGE_CARD_WORDS.batchConfirmed(BRANCH)],
       ready: { revision: 1, title: STORY.title, head: HEAD },
     });

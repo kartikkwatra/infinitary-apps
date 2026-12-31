@@ -1,16 +1,26 @@
 {
   "communityAbout": "Über",
   "communityAdd": "Hinzufügen",
+  "communityAddCount": {
+    "plural": "count",
+    "one": "{count}-mal hinzugefügt",
+    "other": "{count}-mal hinzugefügt"
+  },
   "communityAddNamed": "{name} hinzufügen",
   "communityAdded": "Hinzugefügt",
   "communityAddedNoPanels": "Du hast noch keine Panels hinzugefügt.",
   "communityAddedNoRunbooks": "Du hast noch keine Leitfäden hinzugefügt.",
+  "communityAdds": "Hinzugefügt",
+  "communityAddsFew": "Weniger als 10-mal hinzugefügt",
+  "communityAddsMonth": "{total}-mal, davon {month}-mal in den letzten 30 Tagen",
   "communityAllFiles": "Alle Dateien",
   "communityAllKinds": "Alle",
   "communityAwayAdd": "{computer} ist außer Reichweite, daher kann gerade nichts hinzugefügt werden.",
+  "communityAwayChange": "{computer} ist außer Reichweite, daher kann gerade nichts geändert werden.",
+  "communityAwayOwn": "{computer} ist außer Reichweite. Was du hinzugefügt und erstellt hast, erscheint, sobald er wieder erreichbar ist.",
   "communityAwayRead": "{computer} ist außer Reichweite. Was andere teilen, erscheint, sobald er wieder erreichbar ist.",
   "communityBackTo": "Zurück zu {tab}",
-  "communityBy": "von {author} · v{version}",
+  "communityBy": "von {author}\u2003v{version}",
   "communityByAuthor": "von {author}",
   "communityCrewCare": "Sorgfalt",
   "communityCrewChanges": "Reviews einer Änderung an {files}",
@@ -38,6 +48,7 @@
   "communityFind": "Leitfaden oder Panel suchen",
   "communityGuideWhen": "Der erste Offizier nutzt ihn, wenn",
   "communityInside": "Was darin ist",
+  "communityItemUpdateThere": "Aktualisiere Infinitary auf {computer}, um zu sehen, was darin ist.",
   "communityLicense": "Lizenz",
   "communityMine": "Von mir",
   "communityMineFailed": "Was du erstellt hast, konnte nicht gelesen werden.",
@@ -47,11 +58,19 @@
   "communityMineNoRunbooks": "Du hast noch keine Leitfäden erstellt. Bitte deinen ersten Offizier, einen zu erstellen.",
   "communityMineNotShared": "Nicht geteilt.",
   "communityMineShared": "Als Version {version} geteilt.",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "one": "Als Version {version} geteilt, {count}-mal hinzugefügt.",
+    "other": "Als Version {version} geteilt, {count}-mal hinzugefügt."
+  },
+  "communityMineSharedFew": "Als Version {version} geteilt, weniger als 10-mal hinzugefügt.",
   "communityMineSharing": "Wird geteilt. Eine Karte fragt dich, bevor etwas öffentlich wird.",
   "communityMineSignedOut": "Melde dich in den Einstellungen bei GitHub an, um zu sehen, ob es geteilt ist.",
   "communityMineTakenBack": "Du hast es zurückgenommen. Wer es hinzugefügt hat, behält seine Kopie.",
   "communityMineTakingBack": "Wird zurückgenommen. Eine Karte fragt dich, bevor sich etwas ändert.",
   "communityMoreBy": "Mehr von {author}",
+  "communityMostAddedPanels": "Am häufigsten hinzugefügte Panels",
+  "communityMostAddedRunbooks": "Am häufigsten hinzugefügte Leitfäden",
   "communityNewestPanels": "Neueste Panels",
   "communityNewestRunbooks": "Neueste Leitfäden",
   "communityNoMatch": "Nichts Geteiltes passt zu „{words}“.",
@@ -61,6 +80,11 @@
   "communityNoRunbooks": "Noch wurden keine Leitfäden geteilt.",
   "communityNotRead": "Noch nicht gelesen.",
   "communityNothing": "Nichts",
+  "communityOrder": "Reihenfolge",
+  "communityOrderAdded": "Am häufigsten hinzugefügt",
+  "communityOrderBest": "Beste Treffer",
+  "communityOrderNewest": "Neueste",
+  "communityOrderUpdated": "Kürzlich aktualisiert",
   "communityOtherFiles": "Nicht als Text angezeigt: {files}.",
   "communityOutOfReach": "Die Liste ist nicht erreichbar. Zuletzt gelesen: {ago}.",
   "communityOutOfReachNever": "Die Liste ist nicht erreichbar. Prüfe die Internetverbindung und versuche es noch einmal.",
@@ -70,6 +94,11 @@
     "other": "{count} Panels"
   },
   "communityPanels": "Panels",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "one": "{count} Panel, am häufigsten hinzugefügte zuerst",
+    "other": "{count} Panels, am häufigsten hinzugefügte zuerst"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "one": "{count} Panel, beste Treffer zuerst",
@@ -81,11 +110,18 @@
     "other": "{count} Panels, neueste zuerst"
   },
   "communityPanelsPlace": "Geteilte Panels",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "one": "{count} Panel, zuletzt aktualisierte zuerst",
+    "other": "{count} Panels, zuletzt aktualisierte zuerst"
+  },
   "communityPartCount": {
     "plural": "count",
     "one": "{count} Kartenteil",
     "other": "{count} Kartenteile"
   },
+  "communityPictureMadeUp": "Erfundene Daten, wie dieses Panel sie zeichnet.",
+  "communityPictureOf": "Bild von {name}",
   "communityPlaceWords": "suchen, hinzufügen, stöbern, andere",
   "communityReading": "Die Liste wird gelesen …",
   "communityReadingFiles": "Die Dateien werden gelesen …",
@@ -93,6 +129,11 @@
   "communityReportNamed": "{name} melden",
   "communityRepository": "Repository",
   "communityRunbooks": "Leitfäden",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "one": "{count} Leitfaden, am häufigsten hinzugefügte zuerst",
+    "other": "{count} Leitfäden, am häufigsten hinzugefügte zuerst"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "one": "{count} Leitfaden, beste Treffer zuerst",
@@ -104,6 +145,11 @@
     "other": "{count} Leitfäden, neueste zuerst"
   },
   "communityRunbooksPlace": "Geteilte Leitfäden",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "one": "{count} Leitfaden, zuletzt aktualisierte zuerst",
+    "other": "{count} Leitfäden, zuletzt aktualisierte zuerst"
+  },
   "communityShareNewVersion": "Neue Version teilen",
   "communityShareNewVersionNamed": "Neue Version von {name} teilen",
   "communityShared": "Leitfäden und Panels, die andere teilen",
@@ -127,7 +173,6 @@
     "one": "{count} Version anzeigen",
     "other": "Alle {count} Versionen anzeigen"
   },
-  "communityShowMore": "Mehr anzeigen",
   "communityShowMoreCount": {
     "plural": "count",
     "one": "{count} weitere anzeigen",
@@ -147,6 +192,8 @@
   "communityTryAgain": "Erneut versuchen",
   "communityUnreadable": "Diese Version von Infinitary kann die neueste Liste nicht lesen. Aktualisiere Infinitary, um sie zu sehen.",
   "communityUpdateThere": "Aktualisiere Infinitary auf {computer}, um zu sehen, was andere teilen.",
+  "communityUpdatedPanels": "Kürzlich aktualisierte Panels",
+  "communityUpdatedRunbooks": "Kürzlich aktualisierte Leitfäden",
   "communityVersionShared": "{version}, geteilt am {day}",
   "communityVersions": {
     "plural": "count",

@@ -34,7 +34,7 @@ infinitary-stops-axi add --label "the requested phone check, if it still waits" 
 ```
 
 The app runs the stop when the task closes for any reason (`docs/leftover-programs.md`), through the computer's own `gh`, and it cancels the run only while its jobs all still wait.
-A stop GitHub refuses, as while the sign-in's hourly allowance is spent, fails and stays with the task's leftovers, and the run then waits until GitHub ends it.
+If GitHub refuses a stop, for example when the sign-in has reached its hourly rate limit, the stop stays with the task's leftovers and the run waits for GitHub to end it.
 Drop the stop once the run ends.
 
 `tests/ended-requests.test.ts` reads every kind of branch after a batch the app's own combine made, and runs the workflow's own step over every kind of run.

@@ -11,7 +11,7 @@ import { type BatchesViewSources, batchesView } from "./view";
 /** What `batches.list` answers now (docs/forge.md, "The Batches panel"). */
 export function batchesViewOf(services: {
   repos: RepoRegistry;
-  batches: Batches;
+  batches: Pick<Batches, "checksReading" | "practiceSnapshot">;
   tasks: TaskService;
 }): BatchesView {
   return batchesView({

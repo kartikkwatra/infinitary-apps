@@ -126,7 +126,7 @@ const COMPUTERS: DeviceSignIns[] = NAMES.map((name, index) => ({
 export const authored = new Set([
   ...NAMES,
   SAVED.label,
-  `${ADDRESSES.current} · studio.local`,
+  `${ADDRESSES.current}\u2003studio.local`,
   ...RULES.flatMap((r) => [r.name ?? "", r.prompt]),
 ]);
 export function withSettings(home: Answers): Answers {

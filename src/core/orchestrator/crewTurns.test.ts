@@ -28,6 +28,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { OrderTooLongError } from "../connection/orderFrame";
 import { renderDirections } from "../knowledge/directions";
 import { KnowledgeService } from "../knowledge/knowledgeService";
 import { crewmateHandoverDir } from "../paths";
@@ -70,7 +71,7 @@ describe("a crewmate's turn, as CrewTurns runs it", () => {
     crewmate.finishPrompt();
     await tick();
     const key = h.tasks.get(taskId)?.key;
-    const handed = `Files handed on, kept for steer_crewmate files_from ${key}: ${kept.file} (${fileSizeWords(kept.size)}).`;
+    const handed = `Files handed on, kept for infinitary-crew-axi steer files_from ${key}: ${kept.file} (${fileSizeWords(kept.size)}).`;
     expect(h.ledger.filter((wake) => wake.includes("The screenshot is ready."))).toEqual([
       expect.stringContaining(`The screenshot is ready.\n\n${handed}`),
     ]);
@@ -274,6 +275,28 @@ describe("a crewmate's standing directions, as its turns carry them", () => {
     Object.assign(crewmate, { sessionId: "s2" });
     expect(await steer("Report when the meter passes.")).toContain(current());
   });
+
+  // INF-21446: a prompt its link refuses never leaves this computer, and its conversation's client
+  // can go on by itself over there, whose requests once read as reads of the refused prompt.
+  it("serves a change again after a prompt too long for its computer's link, though the client then ran a turn by itself", async () => {
+    const { crewmate, knowledge, read, steer } = await directedTask();
+    await read();
+    const changed = "Re-review a task whenever main moved.";
+    knowledge.directions.change({
+      op: "revise",
+      id: "review-once",
+      text: changed,
+      reason: "captain changed it",
+    });
+    expect(await steer("Count the long presses too.")).toContain(changed);
+    crewmate.failPrompt(new OrderTooLongError(70_000_000));
+    await tick();
+    crewmate.emit({ type: "continuation_started" });
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "continuation_ended" });
+    await tick();
+    expect(await steer("Carry on with the meter.")).toContain(changed);
+  });
 });
 
 describe("a crewmate's turn after its conversation folded into a summary", () => {
@@ -341,7 +364,7 @@ describe("a crewmate's turn after its conversation folded into a summary", () =>
     crewmate.emit({ type: "context_compacted" });
     const told = await steer("Report when the meter passes.");
     expect(told).toContain(
-      ' Your saved plan, sent just now, reads 0 of 2 · Fix the meter: [{"label":"Fix the meter","short":"Fix","state":"current"},{"label":"Open the pull request","short":"PR","state":"next"}]. The summary may not hold it: if an item has moved, send the whole list with note_progress before you go on.',
+      ' Your saved plan, sent just now, reads 0 of 2 · Fix the meter: [{"label":"Fix the meter","short":"Fix","state":"current"},{"label":"Open the pull request","short":"PR","state":"next"}]. The summary may not hold it: if an item has moved, send the whole list with infinitary-task-axi progress before you go on.',
     );
   });
 

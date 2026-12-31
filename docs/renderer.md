@@ -25,6 +25,13 @@ A sandboxed frame runs isolated in a process of its own, and Chromium leaves a s
 A standalone Electron probe broke 12 of 35 such swaps made 0-50 ms after insertion, none on a frame without `sandbox` and none on a frame already loaded; waiting for the first `load` broke none.
 It is reached when a card's body changes just after its frame mounts, as when opening the thread beside a lone card remounts the body and an instant revision follows (`tests/e2e/card-threads.spec.ts`, the first-mate-card reply).
 
+A page can draw a frame before it has been read whole, as a long card's does on a busy computer, and it reports the height of the part it has.
+Once a card's body has had a page read whole, a later page shortens its frame only when it has been read whole too (`nextBodyFrameHeight`).
+The browser cuts the card's scroll to a shorter frame, and the captain's reading place would go with it (INF-21472).
+A revision that moves the body between the static and the scripted vehicle draws a new frame, which starts as tall as the frame it replaces (`useBodyFrameHeight`).
+The first page of a body, a prepared card's included, sizes its frame with every height it reports.
+`tests/browser/card-revised-place.test.tsx` checks the place, the new frame and a revision that is shorter.
+
 ## The one scroll bar
 
 Every scroller in the window,
@@ -68,6 +75,15 @@ a list short enough not to scroll leaves the body's bar in sight.
 The pictures `capture_panel` takes carry the root's mark, its direction and the panel's rail, so they show the same bars (`src/main/host/panelCaptureDocument.ts`).
 `tests/e2e/scroll-bars.spec.ts` reads every bar in the window and its pages, drags each from 9 px inside its edge, and on a Mac switches the bars while the app runs.
 
+## Styles that follow a state
+
+A part of the window that looks different while something else is on the page wears its own mark, an attribute its component sets from the store, and the style reads that mark:
+the message box's dock wears `data-gate-up` while the first launch's gate shows (`useGateUp`, `src/renderer/src/app/FirstRunGate.tsx`).
+A selector that hangs `:has()` on `html` or `:root` instead makes the browser search the whole page and work out styles again at every change to it, even while what it looks for is not there.
+Every typed letter and every word a crewmate streams is such a change.
+`scripts/root-has.ts` refuses one in the stylesheets of the window, the app's own panels and the built-in runbooks' panels;
+its list keeps the three rules that reserve room for open side panels and the one that tints the translucent window behind Settings, and only shrinks.
+
 ## Task record and content-panel sizing
 
 `tests/e2e/frame-scrollbar-threshold.spec.ts` independently probes the other auto-height `FrameMount` surfaces with width-consuming 15px scrollbars in isolated Electron windows.
@@ -105,7 +121,11 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   The composer's growth reaches the stage as the CSS variable `--prompt-rise`, never through the store, and the stage subscribes only to whether there is a draft, so typing never re-renders it (`docs/composer.md`).
   Each key's count is read from the store by the character's own drawing frame (`Firstmate`'s `kick` as a reader), not passed down as a prop (INF-1073); the listening rings stand still, so it draws nothing today.
   `tests/browser/typing-stage.test.tsx` holds this by count, never by time: the browser's call counters say how often `HomeMate` and `Firstmate` ran while a sentence was typed, so a busy machine cannot fail it.
-  Stack visibility is `reconcileStack` in `src/renderer/src/app/stack.ts`: arrivals keep local selection, project focus holds other projects back, and every snapshot applies the card owner's exact released-update seen marks, with this window's own reported sightings drawn over them as read until the owner's mark comes back (the intent table's `seen`, `src/shared/intents.ts`).
+  Stack visibility is `reconcileStack` in `src/renderer/src/app/stack.ts`:
+  arrivals keep local selection,
+  project focus holds other projects back,
+  and every snapshot applies the card owner's exact released-update seen marks,
+  with this window's own presses and sightings drawn over them until the owner shows them (`primitives/predicted-changes.md`).
   Reading, elapsed time and paging never hide notes; only ordinary lifecycle actions remove them.
   The card layer (`CardLayer`) reports a sighting after its shown document draws in a foreground window, and reconnect waits for fresh state before reporting again.
   A sighting the owner does not take goes again, after 2, 5 and 15 seconds and then every 30, for as long as the same update stays drawn in front with someone there (`sendUntilTaken`, `useSeenReport.ts`).
@@ -160,7 +180,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   The crystal is the SECOND parameter (captain's Crystal pick, `fm-homes/mini-default/data/fm3000-consult-anim-proto-s1/report.md`, 2026-09-14): `MachineInputs.crystalActive` rides beside `busy`, the machine never transitions on it, and the first mate's painter (`firstmatePainter.ts`) eases it in only while working to fold the tesseract into the hexagonal bipyramid of `src/renderer/src/character/crystal.ts` - cool-white light, ember banked at half in the eyes and cores, `CR` is the captain's tuning.
   Its one driver, the first mate session's open `consult` calls, went with the consult feature in `15a1ac9` (2026-09-15), so nothing raises it today; the geometry is kept for the next parameter that earns it.
   Folding is the THIRD parameter (captain's Cinch pick, INF-3011): `firstmate_state` carries an optional `folding` while the first mate shortens its conversation, the store keeps it beside `firstmateBusy` with a count of the shortenings begun (`firstmateFoldStarts`), and `Firstmate.tsx` takes both as props, gated by the working state like the crystal, so the machine carries `folding` and never transitions on it.
-  Pi relays the shortening as its `compact_context` progress (`piEvents.ts`); Claude's client says it in `system/status` messages (`compacting`, then a status with a `compact_result`), which `claudeRollingSession.ts` turns into the same progress, and a `compact_boundary` with neither becomes a start and an end at once; the first mate agent broadcasts each edge as a `firstmate_state`.
+  Pi relays the shortening as its `compact_context` progress (`piEvents.ts`);
+  Claude's client says it in `system/status` messages (`compacting`,
+  then a status with a `compact_result`),
+  which `claudeFoldProgress.ts` turns into the same progress,
+  and a `compact_boundary` with neither becomes a start and an end at once;
+  the first mate agent broadcasts each edge as a `firstmate_state`.
   `src/renderer/src/character/cinch.ts` owns the look - the envelope (`cinchFrame`: throw and draw tight over `inMs`, a pump on `rhythmS` while it holds, a spring back past its size over `outMs`), the motes, the ring and `CINCH`, the captain's settings - and its `CinchClock` begins a cinch on each new start, so one heard only ending plays the start and the end back to back.
   The phone draws the same look from the same numbers (`CharacterCinch.swift`, `cinch` in the generated scene data, its frames checked against the desktop's own readings in `PhoneCinchTraces.generated.json`); `tests/e2e/character-cinch.spec.ts` watches the character draw in during a held shortening on the Claude seat.
 - The last-card fidget (the captain's ask, INF-6157's plan): when the captain's own press in this window takes the last card off the stage, the first mate plays one fidget drawn from the pool as it fades back in.
@@ -193,7 +218,9 @@ Task-pane motion is deliberately not added: FI3-309/310 supersedes that layout w
 ### Replacement presentation and the prepared successor
 
 FI3-596's approved rendering, with FI3-711's next-card rule and FI3-871's held preparation.
-The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`, a pure reducer with its own tests), plus a populated Info document only during the same task’s tab visit.
+The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`,
+a pure reducer with its own tests),
+plus a populated Info document only during the same task’s tab visit and the two cards pressed away last, each until its press is settled (`primitives/predicted-changes.md`).
 `CardLayer` owns the selection and motion; `drawStageSlots` returns the keyed slot children directly, without adding a wrapper to the tree:
 
 - **Shown**: the selected entry, in flow; the shell measures only it.
@@ -209,6 +236,11 @@ The stage keeps its ordinary pair of documents mounted (`stageSlots.ts`, a pure 
 When the shown entry changes, a prepared successor is promoted in place: the same frame and document, never moved in the DOM or rebuilt (slots keep their birth order, because moving an iframe reloads it).
 A task’s populated Info document can also stay parked while its Crewmate or Browser tab is selected (`docs/task-card-tabs.md`).
 That document remains invisible, inert and in birth order, with live subscriptions; leaving the task releases it.
+A card pressed away parks the same way as its drawing leaves,
+only the two pressed last at once (`WAITING_LIMIT`),
+so a refusal reaches the body that asked and brings that same document back;
+once the press is done it goes,
+and a refused card behind another keeps it until it is shown.
 Any other destination mounts afresh.
 Paging and replacements retain the leaving drawing while the selected card gets ready, with a shield taking clicks meant for the held drawing.
 The pager updates its position at the press and dims that numeral to 40% opacity while it holds the previous drawing, restoring it to full opacity at reveal.
@@ -250,8 +282,14 @@ A departure starts immediately.
 A prepared card that drew held comes forward the same way, starting when it is ready rather than with the drop (`playIncoming`); a next card that was not prepared, or had not drawn, fades in when it is ready.
 At an outgoing animation’s finish, React removes or parks its drawing synchronously before the filled effect is cancelled, so no connected outgoing drawing regains its original opacity or transform.
 The cancellation still releases the effect before a retained Info document returns.
-When the stack empties, the layer stays mounted until the last drawing has dropped away (`CardLayer`'s `onEmptied`); a card arriving meanwhile retires that drawing at once.
-The drawing of a card that left the stack is never shown again: put up again before the entry that took its place is ready, the card retires that drawing and is born afresh, so Hide lets its place go (a panel card's `kept`, a record's open question).
+When the stack empties,
+the layer stays mounted until the last drawing has dropped away (`CardLayer`'s `onEmptied`),
+and unseen while a card pressed away waits on its press;
+a card arriving meanwhile retires that drawing at once.
+The drawing of a card that left the stack is never shown again,
+except that of the two cards pressed away last,
+which comes back as the same page when its press is refused ([predicted changes](../primitives/predicted-changes.md)).
+Put up again before the entry that took its place is ready, the card retires that drawing and is born afresh, so Hide lets its place go (a panel card's `kept`, a record's open question).
 Rapid paging never queues: an entry that never appeared is dropped, the drawing on screen stays, and going back to a drawing nothing has replaced yet shows it again as it is; once a replacement has appeared, every selection mounts afresh.
 A prepared or leaving body raises no action, link, picture or interaction, and the answers its form posts become the card's saved draft only once it is shown.
 The shell shares one focus fallback: when no usable focused control remains (removed, disabled, hidden or inert), focus goes straight to the available main prompt, never by way of incoming card controls or another pager arrow.
@@ -384,28 +422,88 @@ After the fade the figures' animation loops stop until the character is shown ag
 
 ## When the figures can be seen
 
-The first mate and the crew draw 60 frames a second while they can be seen, and run no frames while they cannot (the captain's answer on INF-10069's plan: "keep 60fps but when window is not visible then we should pause the work").
-Both loops run through `useAnimationLoop` (`character/motion.ts`), which stops a loop while any of three facts holds:
+The first mate and the crew draw at most 60 frames a second while they can be seen,
+and run no frames while they cannot (the captain's answer on INF-10069's plan:
+"keep 60fps but when window is not visible then we should pause the work").
+The window is see-through,
+so macOS blends every changed pixel of it with the desktop again in each display refresh that changes any:
+a figure that drew on every refresh of a 120 Hz display would cost that blend twice as often,
+however little it drew.
+Both loops run through `useAnimationLoop` (`character/motion.ts`),
+and every loop there asks one shared beat (`character/drawBeat.ts`) whether to draw in a refresh,
+so the first mate and the crew draw in the same ones:
+every refresh at 60 Hz,
+every second one at 120 Hz,
+and an average of 60 a second at 75,
+90 or 144 Hz.
+A loop's first frame and its first frame seen again draw in the next refresh,
+off the beat,
+and so does each move of a drag or a zoom (`chooseCamera`,
+`crew/CrewOrbit.tsx`),
+so the scene follows the hand at the display's own rate.
+`character/drawBeat.test.ts` holds the beat and `tests/browser/animation-loop-beat.test.tsx` the figures on it.
+The crew's two canvases are as large as what they draw, for the same blend (`docs/crew-orbits.md`, "The crew layer is as large as its drawing").
+
+`useAnimationLoop` stops a loop while any of four facts holds:
 
 - **The page is hidden.**
   Chromium marks it so while the window is minimized, hidden, fully covered by another window or on another Space.
+- **The window is parked.** macOS lets no program move a window wholly off the displays.
+  A window manager with workspaces of its own, such as AeroSpace, leaves an edge of each put away window on one.
+  Chromium still marks that window's page visible.
+  The captain's pick on INF-21934's plan is "Yes, stop at once when parked".
+  The main process (`src/main/parkedWindow.ts`) reads the window as parked while no display shows 8 points of it both across and down.
+  Across counts only the display's work area, since AeroSpace leaves its strip beside a Dock on that side and the rest runs on behind it.
+  Down counts the whole display, since a window dragged into the band of a Dock at the bottom still shows beside the Dock.
+  One limit follows: a window that shows only in the band of a Dock on the left or right reads as parked.
+  It reads again at each move, resize and change of the displays, and tells the page over `inf:window:parked`.
+  AeroSpace and PaperWM leave 1 point by default and Paneru 5, while a crewmate's mark is 13 points across at rest.
+  So the figures keep moving in a window dragged mostly off an edge while a person can see one.
+  A Wayland desktop tells no window where it stands, so none reads as parked there, nor does a browser's page.
+  The top bar's sound mark rests with the figures there while the music plays on (`docs/ambient-music.md`).
+  The phone apps have no such window.
 - **Nobody is present.**
   On a locked screen, a sleeping display or a screen saver Chromium marks no window hidden, so the loops follow the main process's presence reading (`src/main/presence.ts`, `ambient/presence.ts`), which reads a lock already in place when the app starts and ends a sleeping display or screen saver at the first touch or unlock even when its own end never arrives (`docs/ambient-music.md`, "When nobody is at the computer").
   An isolated run reads no presence unless `INFINITARY_PRESENCE=system` is set, so a journey's loops never stop for this.
 - **The character is behind the card stack.**
   `HomeMate` sets it once the fade over `--dur-slow` has ended (`character/behindCards.ts`); only the home character's loops follow it.
 
-A stopped loop draws nothing; while the page is hidden or the figures are behind the stack, each figure also gives back its canvas's pixels (`figuresGiveBack` and `releaseCanvas`, `character/motion.ts`): the crew's near and far layers and the first mate's canvas keep their CSS size but hold a 0 x 0 backing, since the crew's two layers are each about the size of the window and the first mate's is 300 x 300, with four times as many pixels on a Retina screen, all held in the page and the GPU process while nobody sees them.
+A stopped loop draws nothing;
+while the page is hidden or the figures are behind the stack,
+each figure also gives back its canvas's pixels (`figuresGiveBack` and `releaseCanvas`,
+`character/motion.ts`):
+the crew's near and far layers and the first mate's canvas keep their CSS size but hold a 0 x 0 backing,
+since the crew's two layers are each as large as what they draw,
+up to the whole window and past it,
+and the first mate's is 300 x 300,
+with four times as many pixels on a Retina screen,
+all held in the page and the GPU process while nobody sees them.
 The first frame seen sizes each canvas again and draws it whole; it is an animation frame, which runs before the page paints, and `HomeMate` clears the behind-the-stack fact in a layout effect, before the frame the fade back in starts on, so a figure is never blank when shown.
-While nobody is present alone the page is still drawn on screen, and the presence reading can reach it up to 2 s after someone is back (`src/main/presenceWatch.ts`), so the pictures stay; a canvas that holds none then, one that mounted, was resized or was given back meanwhile, draws once, so it is never blank when shown.
+While the window is parked its page is still drawn, and the window can be back on the display before the page hears of it, so the pictures stay and the return never shows an empty stage.
+While nobody is present alone the page is still drawn on screen,
+and the presence reading can reach it up to 2 s after someone is back (`src/main/presenceWatch.ts`),
+so the pictures stay;
+in either case a canvas that holds none,
+one that mounted,
+was resized or was given back meanwhile,
+draws once,
+so it is never blank when shown.
 A journey's first mate idle wait (`waitForFirstmateIdle`, `tests/e2e/crew.ts`) reads a 0-wide canvas as one that has stepped, so it still reads the label behind a card.
 The state name on the first mate's canvas and the crew's working and idle count stay current, because they are the signal, not the paint.
 Each changes only on an event, so the loop's `step` runs one frame that draws nothing when one comes: a prop of the first mate, a request on its channel (`character/emoteSignal.ts`, `character/flicker.ts`), or a change to the crew model.
 A state that ends on its own time, an emote or a submit's grace, steps again when it ends (`FirstmateMachine.nextChangeAt`).
 Shown again, a loop draws at once; the stage clock has run on meanwhile, and on that first frame the crew model first runs the last 2.5 s it missed in 50 ms steps (`crew/catchUp.ts`), so its springs stand where a loop that never stopped would have them and the first frame shown does not jump.
 A reduced-motion still draws once more when shown, so it shows the state reached meanwhile.
-`figuresSeen` and `onFiguresSeenChange` read and follow the same three facts for anything else that runs only while the crew can be seen: the crew's state-word clock (`docs/first-launch.md`, "The crewmate's state words") stops with the loop, after one read that cuts a word being shown.
-`tests/browser/figures-pause.test.tsx` holds the three facts, the label behind the stack and the given-back pixels drawn again in the first frame seen, and `tests/browser/crew-state-word-unseen.test.ts` the state-word clock.
+The hidden page and nobody being present are `windowSeen` (`ambient/windowSeen.ts`),
+which the computers' readings a window asks for rest by too (`docs/helper/readings-rest-unseen.md`);
+a parked window still asks for its readings.
+`figuresSeen` and `onFiguresSeenChange` read and follow the same four facts for anything else that runs only while the crew can be seen:
+the crew's state-word clock (`docs/first-launch.md`,
+"The crewmate's state words") stops with the loop,
+after one read that cuts a word being shown.
+`tests/browser/figures-pause.test.tsx` holds the four facts,
+the label behind the stack and the given-back pixels drawn again in the first frame seen,
+and `tests/browser/crew-state-word-unseen.test.ts` the state-word clock.
 
 ## The text cursor
 

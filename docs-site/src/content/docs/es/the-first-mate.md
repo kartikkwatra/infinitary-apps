@@ -54,6 +54,16 @@ En [toda la conversación](#the-whole-conversation), un mensaje revertido aparec
 En un iPhone o iPad, el mismo icono aparece junto al mensaje.
 Mantén pulsado el mensaje para **Revertir tu último mensaje** o **Editar tu último mensaje**, que devuelve sus palabras al cuadro para enviarlas en su lugar.
 
+### Interrumpir a tu primer oficial {#interrupt-your-first-mate}
+
+Si tu primer oficial parece atascado, detenlo tú.
+Mientras trabaja en tu mensaje, hay un botón cuadrado al final del cuadro de mensaje, justo antes del teléfono o del botón de enviar.
+Presiónalo, presiona ⌃C (Ctrl+C en Linux y Windows) en el cuadro de mensaje, o usa **Interrumpir a tu primer oficial** en la búsqueda de comandos.
+Se detiene en unos segundos y no deshace nada de lo que ya hizo, y lo que estabas escribiendo se queda.
+Tu mensaje muestra entonces **Interrumpido**, con **Reintentar** al lado, que se lo da otra vez a tu primer oficial.
+Cuando tu primer oficial lleva 3 minutos sin decir nada, una línea debajo del cuadro de mensaje lo indica, con un botón **Interrumpir**.
+Las apps de iPhone, iPad y Android tienen el mismo botón, la misma línea y **Reintentar**.
+
 ### Agregar imágenes y archivos {#add-pictures-and-files}
 
 Arrastra archivos al cuadro de mensaje, o presiona **Agregar archivos**.
@@ -90,12 +100,12 @@ Un botón que espera tu clic, como una fusión, necesita tu sí: tu primer ofici
 Cualquier otra cosa entre medias, como que otra tarjeta pase al frente o que la tarjeta cambie, apaga la luz y no pulsa nada.
 Algunos botones siguen siendo tu propio clic incluso así: permitir siempre o hacer permanente un sí, una fusión saltándose las reglas de la rama, un paso que ejecutas en Terminal, guardar o traer secretos y los botones que abren Ajustes.
 Con los modelos en vivo de Gemini y Nova Sonic, que no marcan dónde empiezan tus turnos de habla, un botón que espera tu clic sigue siendo tu clic.
-En una llamada desde un teléfono, los botones que abren Ajustes, te pasan el navegador de una tarea o deciden una solicitud de secretos esperan tu clic en el ordenador.
+En una llamada desde un teléfono, los botones que abren Ajustes o deciden una solicitud de secretos esperan tu clic en el ordenador, y el que te pasa el navegador de una tarea espera tu toque en el teléfono.
 Una tarjeta que pides por su título pasa al frente esté donde esté, aunque la hayas apartado o se muestre dentro de la tarjeta de una automatización.
 No hace falta que digas el título exacto: nombra la tarjeta con tus propias palabras, por su tarea, la clave de su tarea o dónde está.
 Si tus palabras encajan con más de una tarjeta, te pregunta cuál quieres, y si no encaja ninguna, te lo dice y nombra la más parecida.
 En una llamada desde el ordenador, pide ver las tarjetas en una lista o en una pila, o ver la conversación. Si las vistas están una al lado de la otra, el foco del teclado pasa a la columna que pidas.
-En una llamada desde el ordenador, pide también ver una parte de la tarjeta que tienes delante, como un encabezado, una sección plegada, una pregunta o una figura: esa parte sube al principio de la tarjeta y se abre si estaba plegada.
+En una llamada, pide también ver una parte de la tarjeta que tienes delante, como un encabezado, una sección plegada, una pregunta o una figura: esa parte sube al principio de la tarjeta y se abre si estaba plegada.
 Di también palabras de esa parte y tu primer oficial las marca. Solo mueve la tarjeta cuando pides ver algo, y pregunta qué parte quieres cuando encajan dos.
 Funciona con todos los modelos de voz en directo salvo GPT-Live, que solo habla.
 
@@ -104,12 +114,12 @@ Ahí aparecen todos los proveedores con los que Infinitary puede mantener una ll
 
 - **Grok**: Grok Voice, con una suscripción de Grok. Una clave de API de Grok no lo incluye.
 - **Google**: los modelos en vivo de Gemini, con una clave de Gemini que agregas ahí. Se guarda aparte de la clave de Gemini para Decisiones.
-- **OpenAI**: GPT-Live y GPT-Realtime, con una [API personalizada](/es/subscriptions-and-quota/#custom-api) que usa tu clave de OpenAI en `https://api.openai.com/v1`. Una suscripción de Codex no los incluye.
+- **OpenAI**: GPT-Live y GPT-Realtime, con una clave de API de OpenAI que agregas ahí, o una [API personalizada](/es/subscriptions-and-quota/#custom-api) que usa tu clave de OpenAI en `https://api.openai.com/v1`. Una suscripción de Codex no los incluye.
 - **Amazon Bedrock**: Nova 2.5 Sonic y Nova 2 Sonic, con un inicio de sesión de Amazon Bedrock que usa un perfil de AWS en una región donde Nova Sonic está disponible.
 - **OpenRouter**: Grok Voice a través de OpenRouter, con un inicio de sesión de OpenRouter.
 
 Cada voz que puedes elegir dice qué puede hacer en una llamada y quién la paga.
-Un proveedor que aún no puedes usar dice qué necesita, por qué no cuenta un inicio de sesión que ya tienes, y tiene un botón que inicia el paso: un inicio de sesión en Inteligencia, la clave de Gemini o el formulario de API personalizada ya rellenado para OpenAI.
+Un proveedor que aún no puedes usar dice qué necesita, por qué no cuenta un inicio de sesión que ya tienes, y tiene un botón que inicia el paso: un inicio de sesión en Inteligencia, o la clave que necesita Google u OpenAI.
 Sus voces aparecen en cuanto terminas ese paso.
 Tu primera elección de cada proveedor muestra qué se le envía y quién cobra la llamada.
 Después, cada elección hace una breve llamada de prueba, y el modelo solo se conserva si esa llamada funciona; si no se conserva, la línea de debajo dice por qué.
@@ -142,6 +152,8 @@ Para colgar, presiona **Colgar** o ⌥⌘C otra vez; Esc nunca termina una llama
 Si una llamada se corta o no puede empezar, una línea bajo el cuadro de mensaje dice por qué, con un botón para lo que puedes hacer a continuación.
 Pulsa **Descartar** para quitar la línea.
 Con **Mostrar tarjetas sobre otras apps** activado en Ajustes → Teclado, también puedes llamar desde el cuadro de mensajes bajo las tarjetas, incluso sobre un juego a pantalla completa. Esa llamada termina cuando las tarjetas se van. Una llamada desde la ventana de Infinitary sigue, y una pequeña etiqueta en la parte superior de la pantalla la muestra mientras otra app está delante. Durante una llamada, ⌃⇧M (Ctrl+Mayús+M en Windows) silencia y reactiva el micrófono desde cualquier app.
+Mientras hay una llamada en curso, cualquier otra computadora, teléfono o navegador que use este primer oficial dice en qué dispositivo está, por ejemplo "Hay una llamada en curso en Studio", y **Colgar** la termina desde ahí y cierra el micrófono de ese dispositivo.
+También puedes pedirle a tu primer oficial que termine la llamada.
 Las apps de iPhone, iPad y Android llaman a tu primer oficial de la misma forma, a través de tu computadora ([iPhone y iPad](/es/iphone-and-ipad/#talk-to-your-first-mate)).
 Qué envía una llamada, y a quién, está en [Lo que sale de tu computadora](/es/what-leaves-your-computer/#calls-with-your-first-mate).
 

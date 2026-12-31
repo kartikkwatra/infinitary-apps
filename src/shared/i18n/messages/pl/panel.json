@@ -92,7 +92,7 @@
   "panelCommandRecording": "Trwa nagrywanie",
   "panelCouldNotOpen": "Nie udało się otworzyć tego panelu. {failure}",
   "panelExpand": "Rozwiń panel {title}",
-  "panelExpandFolded": "Rozwiń panel {title} · zwinięty, żeby zrobić miejsce",
+  "panelExpandFolded": "Rozwiń panel {title}, zwinięty, żeby zrobić miejsce",
   "panelFailingAsk": "Zapytaj pierwszego oficera",
   "panelFailingAsked": "Zapytano",
   "panelFailingClears": "Panel sam próbuje ponownie, a ten komunikat zniknie przy pierwszym udanym odczycie.",

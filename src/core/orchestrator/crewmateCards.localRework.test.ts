@@ -15,7 +15,9 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Card, isReadyDecision, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import { isReadyDecision } from "@shared/cardStanding";
+import type { Card } from "@shared/cards";
 import type { ChangePresentation } from "@shared/changePresentation";
 import * as m from "@shared/i18n/messages.generated";
 import { describe, expect, it, vi } from "vitest";

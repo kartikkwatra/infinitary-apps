@@ -1,4 +1,4 @@
-import type { UsageQuery } from "@shared/usage";
+import type { UsageQuery } from "@shared/usageReadArgs";
 import { describe, expect, it } from "vitest";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";

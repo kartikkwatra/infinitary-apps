@@ -97,7 +97,7 @@ describe("the shared task mark", () => {
     );
     expect(checks).toContain('data-task-mark="working"');
     expect(checks).toContain('data-task-wait="checks"');
-    expect(checks).toContain('aria-label="Working · Waiting for checks"');
+    expect(checks).toContain('aria-label="Working\u2003Waiting for checks"');
     expect(checks).toContain("color:var(--accent)");
     expect(job).toContain('data-task-mark="working"');
     expect(job).toContain('data-task-wait="job"');
@@ -141,7 +141,7 @@ it("shows a pending batch as accent paired arcs instead of checks dashes", () =>
   });
   const rendered = renderToStaticMarkup(<TaskStatusMark reading={reading} />);
   expect(rendered).toContain('data-task-wait="batch"');
-  expect(rendered).toContain('aria-label="Working · Waiting for the batch check"');
+  expect(rendered).toContain('aria-label="Working\u2003Waiting for the batch check"');
   expect(rendered).toContain("color:var(--accent)");
   expect(rendered.match(/<path/g)).toHaveLength(2);
   expect(rendered).not.toContain("stroke-dasharray");

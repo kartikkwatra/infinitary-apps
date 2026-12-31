@@ -8,28 +8,23 @@ export const PRIVACY_POLICY_PAGE = "https://getinfinitary.com/privacy/";
 /** Where a person gets Infinitary for their computer, which the phone's first screen names. */
 export const DOWNLOADS_PAGE = "https://getinfinitary.com/downloads/";
 /**
- * Infinitary for iPhone and iPad on the App Store: About in the iPhone's Settings opens it, the desktop's phone panel
- * draws it as a code for the phone's camera, and `infinitary link --phone` prints it. The address names no country, so
- * Apple sends each visitor to their own country's store.
+ * Where a phone gets Infinitary, which the desktop's phone panel draws as its one code and `infinitary link --phone`
+ * prints. The website sends an iPhone or iPad on to `APP_STORE_PAGE` and an Android phone to `GOOGLE_PLAY_PAGE`, and
+ * shows both links to any other device. It is one code because two side by side are easy to scan the wrong one of. Every
+ * version that draws this address keeps needing it to answer, so the page may change but never move.
+ */
+export const GET_APP_PAGE = "https://getinfinitary.com/mobile/";
+/**
+ * Infinitary for iPhone and iPad on the App Store, which About in the iPhone's Settings opens. The address names no
+ * country, so Apple sends each visitor to their own country's store.
  */
 export const APP_STORE_PAGE = "https://apps.apple.com/app/infinitary/id6838484382";
 /**
- * Infinitary for Android phones on Google Play, which the desktop's phone panel draws beside the App Store's code and
- * `infinitary link --phone` prints. It stays null until the listing is live, since a code for an app Google Play does
- * not list opens its "not found" page; the listing's address is `https://play.google.com/store/apps/details?id=` and
- * the Android app's package name.
+ * Infinitary for Android phones on Google Play. The address names no country or language, so Google Play shows each
+ * visitor their own.
  */
-export const GOOGLE_PLAY_PAGE: string | null = null;
-
-/** Where each phone gets Infinitary, in the order the phone panel and the link command show them. */
-export function phoneAppStores(
-  googlePlay: string | null = GOOGLE_PLAY_PAGE,
-): readonly { store: "app-store" | "google-play"; page: string }[] {
-  return [
-    { store: "app-store", page: APP_STORE_PAGE },
-    ...(googlePlay ? [{ store: "google-play" as const, page: googlePlay }] : []),
-  ];
-}
+export const GOOGLE_PLAY_PAGE =
+  "https://play.google.com/store/apps/details?id=com.getinfinitary.app";
 /** Where the docs site is published; its own pages and the app's links to them name it. */
 export const DOCS_SITE = "https://docs.getinfinitary.com";
 /**

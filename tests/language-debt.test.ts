@@ -28,6 +28,16 @@ it("accounts for each occurrence of two catalog blanks independently", () => {
         }
 });
 
+// The ask: space sets facts apart in place of dots. A listed finding whose line trades its dot for
+// the space is the same finding, and a second one is still growth.
+it("knows a finding by its words, whatever sets them apart", () => {
+  const dotted = { stage: ["en-XA info: title text: Waiting for Start · wait recorded"] };
+  const spaced = "en-XA info: title text: Waiting for Start\u2003wait recorded";
+  expect(additions(dotted, { stage: [spaced] })).toEqual([]);
+  expect(additions(dotted, { stage: [spaced, spaced] })).toHaveLength(1);
+  expect(additions(dotted, { stage: ["en-XA info: title text: Waiting"] })).toHaveLength(1);
+});
+
 // The sweep measured different line widths on Linux and Mac. A finding belongs only to the platform that showed it.
 it("keeps each screen allowance on its measured platforms", () => {
   const on = ["en-XA home/first-launch"];

@@ -67,7 +67,7 @@ const PROVIDERS: ProviderView[] = [
 function recorded() {
   const signIns: string[] = [];
   const adds: string[] = [];
-  const done = () => Promise.resolve();
+  const done = () => Promise.resolve(true);
   const actions: AccountActions = {
     signIn: (account) => {
       signIns.push(account.id);

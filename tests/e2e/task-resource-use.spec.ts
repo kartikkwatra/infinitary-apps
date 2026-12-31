@@ -5,6 +5,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { taskResourceWords } from "../../src/shared/resources";
 import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
+import { failHomeReading } from "./placementMemory";
 import { promptInput } from "./prompt";
 import { expandDock, pressRow, recordCard, taskKey } from "./rails";
 import { readSavedData } from "./savedData";
@@ -77,7 +78,9 @@ test("a task record shows its real background process share and clears it after 
             (share) => share.taskId === task.id,
           );
           if (share && share.residentBytes > 0)
-            return (await row.textContent()) === `${computer.label} · ${taskResourceWords(share)}`;
+            return (
+              (await row.textContent()) === `${computer.label}\u2003${taskResourceWords(share)}`
+            );
         }
         return false;
       })
@@ -86,11 +89,7 @@ test("a task record shows its real background process share and clears it after 
     work = undefined;
     await expect(row).toHaveText(m.uiTaskResourceUseEmpty());
     // A failed native memory read travels through the real sampler/receiver, never a fake UI value.
-    await app.app.evaluate(() => {
-      process.getSystemMemoryInfo = () => {
-        throw new Error("Isolated unavailable resource read");
-      };
-    });
+    await failHomeReading(app);
     await expect(row).toHaveText(m.uiTaskResourceUseUnavailable());
   } finally {
     if (work) writeFileSync(join(work, RESOURCE_USE_RELEASE), "done");

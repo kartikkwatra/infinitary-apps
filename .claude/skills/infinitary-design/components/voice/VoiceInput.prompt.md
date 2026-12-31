@@ -32,7 +32,10 @@ The shell stays clear at every height - its hairline alone, never acrylic, never
 In the card overlay (`docs/card-overlay.md`) the same input hangs 12px under the pager, typed only, no wider than the card or 560px, on the overlay's pill surface (`--bg-1`, `--line-1`, `--shadow-2`) so it reads over any scene; the newest round above it stands on the same surface at `--radius-m`.
 
 Rows, top to bottom: the chip row (only when something is attached), the text, and the foot row (only when the draft is multi-line - it holds a line break, wraps, or carries a chip - or while recording).
-The foot row carries the key hint on the left (`--text-sm`, `--fg-3`, keys as `KeyCap` at the kbd style (`--text-sm`): "⏎ send · ⇧⏎ new line"; inside an open code block "in a code block ⏎ adds a line · ⌘⏎ sends"), then the count, then the send control on the right.
+While the first mate works, Interrupt stands just before Call or Submit: a neutral 32 px icon button, a filled 10 px rounded square, never red, since nothing is lost.
+Over the empty field it stands on the field's end and the centered hint keeps its place; a hint that would touch it takes a shorter form.
+Once pressed it rests at 0.4 opacity until the turn ends.
+The foot row carries the key hint on the left (`--text-sm`, `--fg-3`, keys as `KeyCap` at the kbd style (`--text-sm`): "⏎ send ⇧⏎ new line"; inside an open code block "in a code block ⏎ adds a line ⌘⏎ sends"), then the count, then the send control on the right.
 The text keeps the send control's column clear at every height, so no line re-wraps when the control moves down to the foot row.
 
 The stage lifts: the input is pinned by its bottom, `--space-9` above the floor.
@@ -83,7 +86,7 @@ On desktop a press anywhere on a round opens the conversation at that round (INF
 Each reply line, the older one included, is a button with no chrome of its own: it takes a Tab stop and the focus ring, and Enter or Space opens the conversation at its round; the shared minus or Esc puts it away, and the lines are not drawn while the conversation is shown (`docs/composer.md` "The conversation").
 On desktop, for one minute after the newest message was sent, a revert icon stands just left of its bubble (INF-6763's plan; the captain's words: "don't make the button literally "take back". use a "revert" icon or something like that"): Lucide's `undo-2` at 16 px in a 20 px icon button with no words, zero opacity until the round is rested on or a button in it has focus, then `--fg-2`, and `--fg-1` while it is itself rested on or focused; its label on rest is Revert your last message, and it takes its own Tab stop before the reply line.
 A taken-back message draws Reverted in `--text-xs --fg-3` 8 px before its bubble, which drops to 4% `--fg-1` with its words struck in `--fg-3`; its reply line says what the first mate undid, or Reverted before your first mate read it.
-Up inside that minute marks the recalled draft: Replaces your last message in `--text-xs --fg-3` over the field, and the hint ⏎ replaces · Esc sends as new; Esc drops the mark and keeps the words (`docs/composer.md` "Recall and a failed send").
+Up inside that minute marks the recalled draft: Replaces your last message in `--text-xs --fg-3` over the field, and the hint ⏎ replaces Esc sends as new; Esc drops the mark and keeps the words (`docs/composer.md` "Recall and a failed send").
 
 Keys: Enter sends.
 Shift+Enter or Option+Enter adds a line (right Option is the default voice key; Enter while recording is ignored).
@@ -99,7 +102,7 @@ Tab is never captured.
 There is no setting for the Enter key.
 
 Chips live in the chip row inside the shell, never above it.
-Every paste over 20 lines or 2,000 characters becomes a file chip: mono thumbnail, first non-blank line, “file · N lines · N KB”, and Remove (“Remove file, N lines”).
+Every paste over 20 lines or 2,000 characters becomes a file chip: mono thumbnail, first non-blank line, “file N lines N KB”, and Remove (“Remove file, N lines”).
 The chip's icon and words are one button named "Open" and the paste's first line, or a text file's name: a press, Enter or Space opens the whole text read-only over the window ([PictureViewer](../cards/PictureViewer.prompt.md), "Text not sent yet"), with Remove from message in its header; Esc returns the focus to the button.
 The focus ring goes around the button, inside the chip, with `--space-1` between the words and the ring.
 The chip shows no path, and nothing puts its text back inline.
@@ -110,8 +113,8 @@ Four files per message, 5 MB UTF-8 each; the same chips and caps apply in card r
 
 Files: the shell is a drop target, covering its chips; only the input under the pointer lights its border `--accent`, and a file dropped anywhere else is ignored.
 An **Add files** icon button (paperclip, `--fg-2`) sits left of the field and opens the system picker, so everything a drop does has a keyboard path.
-A dropped or chosen picture, UTF-8 text file, or other file (PDF, office document, archive, >5 MB text, non-UTF-8 text, up to 25 MB together) becomes a chip with its name: pictures with a thumbnail and the file's size, text files as the file chip with "size · Ready", and other files as a file chip with a document icon, name, "size · Ready" and Remove; a file still being read shows the name, "Preparing" and a Cancel (×) control, and send waits for it.
-A non-picture file over 25 MB up to 1 GB, or one that does not fit what is left of the 25 MB kept-file budget, becomes a file chip with "size · Stays on this computer" and Remove on the first mate's computer and on any paired computer that runs work (once its home lists `message-file-references`); nothing is copied at send, and a file over 1 GB gets one notice instead.
+A dropped or chosen picture, UTF-8 text file, or other file (PDF, office document, archive, >5 MB text, non-UTF-8 text, up to 25 MB together) becomes a chip with its name: pictures with a thumbnail and the file's size, text files as the file chip with "size Ready", and other files as a file chip with a document icon, name, "size Ready" and Remove; a file still being read shows the name, "Preparing" and a Cancel (×) control, and send waits for it.
+A non-picture file over 25 MB up to 1 GB, or one that does not fit what is left of the 25 MB kept-file budget, becomes a file chip with "size Stays on this computer" and Remove on the first mate's computer and on any paired computer that runs work (once its home lists `message-file-references`); nothing is copied at send, and a file over 1 GB gets one notice instead.
 On a computer that controls the first mate on another computer (`../devices/RemoteControl.prompt.md`), any file up to 25 MB together becomes a chip once the first mate's computer supports it, and on a view-only computer or an older home a file over 25 MB or past the 25 MB budget gets one notice instead of typing a path; against an older first mate, pictures and text files still become chips and any other file is not added and gets one notice instead.
 Screen readers hear each file's name and state and "Added N file paths as text" when paths are typed, through a polite live region.
 Everything uses the existing tokens, focus ring and reduced-motion rule.
@@ -186,13 +189,13 @@ The accent is the call, ember only the first mate at work, red only End, and a p
 
 **Call button**: Lucide's `phone` in an `IconButton` at the end of the one-line pill, where Submit comes once there is something to send.
 Its label is "Call your first mate" with its key.
-It is not drawn while there is a draft, while any field records, behind the first-launch gate or during a call.
+It is not drawn while there is a draft, while any field records, behind the first-launch gate or while a call is on, here or on another device.
 
 **The row**: during a call the pill keeps its text line, wears the recording shell (`--line-2`, `--glow-accent`) and grows by one 32 px row under it: End call (Lucide's `phone-off`, danger), the voice level, the time, and Mute (`mic`, or `mic-off` while muted), its two buttons 26 px.
 The field stays open, its hint "talk, or type".
 The time is `--text-xs` in mono, as a phone writes it (0:07, 1:02:09).
 The voice level is 24 px tall and shows one speaker: the captain's bars, which taper at both ends as dictation's do; the first mate's one smooth line; or, while the first mate works and nobody speaks, a flat `--hot` line with one dot crossing it.
-"Connecting…" or "Muted · right ⌥ opens the microphone" stands in its place in `--text-xs --fg-3`; the second names the dictation key and leaves it out where there is none.
+"Connecting…" or "Muted right ⌥ opens the microphone" stands in its place in `--text-xs --fg-3`; the second names the dictation key and leaves it out where there is none.
 Mute keeps its name, and `aria-pressed` with `--bg-3` and a `--line-2` ring says it is on.
 
 **The words**: each exchange of a call is one round of the last turn, one bubble and one line, from the first sound to the answer and after the call; nothing swaps when it is recorded.
@@ -208,6 +211,11 @@ The voice mark, Lucide's `audio-lines` at 11 px in `--fg-3`, stands before words
 It is never drawn beside the row.
 
 **The chip over other apps**: during a call held in the window, with cards over other apps on, the same chip shows alone at the top centre of the screen while another app is in front, display only: the dot, the time and "Connecting…", "Working…" or "Muted", on `--bg-1` with even padding, and no bars, Mute or End, since it takes no keys or clicks.
+
+**A call on another device**: the pill wears the same shell and grows by the same row with End call and "Studio is on a call" in `--text-xs --fg-2`, the device named as Settings lists it, or "Another device is on a call"; no time, voice level or Mute, which are that device's.
+In the top bar the chip holds the same words, at most 240 px wide, and End.
+The row stays until the call is over, and End is off with its reason while the first mate's computer is out of reach.
+A Call refused because of it says "Studio is already on a call." in the notice below.
 
 **In the card overlay**: the overlay's message box draws the same Call button, row and words; its notice for a missing live voice model keeps Open settings off with a note that it opens the window, and the one for a Mac whose microphone macOS has not asked about has Dismiss alone.
 

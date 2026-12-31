@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { expect, it, vi } from "vitest";
 import {
@@ -17,6 +17,7 @@ import {
 } from "../../../tests/helpers/placedWorld";
 import { crossingTold, outcomeKind, waitsFor } from "../orchestrator/moveCrossing";
 import { crewmateEvidenceDir, crewmateTempDir } from "../paths";
+import { removeOwnedTempFolder } from "../tasks/taskTemp";
 
 // Intent: the crossing map's part of the plan for robust task moves: one list says what a
 // task's move to another computer does with each thing it holds on the computer it leaves,
@@ -106,6 +107,30 @@ it("carries a task's evidence across a move off a computer that runs work", asyn
   expect(
     readFileSync(join(crewmateEvidenceDir(home.paths, "t-crosses"), "footer.txt"), "utf8"),
   ).toBe("the footer is blue\n");
+});
+
+/** INF-23318: "mark a moved-back task's folder as the app's own before its handed files arrive". */
+it("takes a temporary folder its handed files arrive in as the app's own, so the close removes it", async () => {
+  const { at, home, repo } = await startedThere("t-handed");
+  await at.start("t-handed", "Make the footer blue.", repo.id);
+  await expect.poll(() => home.tasks.get("t-handed")?.activity).toBe("idle");
+  const brief = "002dacfb054d9a10-brief.pdf";
+  mkdirSync(join(at.folders("t-handed").temp, "handover"), { recursive: true });
+  writeFileSync(join(at.folders("t-handed").temp, "handover", brief), "the brief\n");
+
+  await home.supervisor.moves.requestComputerMove("t-handed", RUNS_ON_THIS_MAC, "captain");
+  await moved(home, "t-handed", RUNS_ON_THIS_MAC);
+  const temp = crewmateTempDir(home.paths, "t-handed");
+  expect(readFileSync(join(temp, "handover", brief), "utf8")).toBe("the brief\n");
+
+  const removed = await removeOwnedTempFolder(
+    dirname(temp),
+    home.paths.worktreeTrashDir,
+    "t-handed",
+    () => {},
+  );
+  expect(removed.status).toBe("removed");
+  expect(existsSync(temp)).toBe(false);
 });
 
 it("opens the conversation again on the computer the task moves to", async () => {

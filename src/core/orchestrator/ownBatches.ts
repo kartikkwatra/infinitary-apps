@@ -1,6 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
-  BATCH_BRANCH_PREFIX,
   type BatchChange,
   type BatchesView,
   type BatchHoldRow,
@@ -13,6 +12,7 @@ import { type Said, saidPart } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import { Batches, type BatchesOptions } from "../batches/batches";
 import { headHere } from "../batches/combine";
+import { isBatchBranch } from "../batches/leftovers";
 import { unread } from "../batches/stackReplay";
 import { StalledBatches } from "../batches/stalled";
 import type { WorkflowRun } from "../forge";
@@ -85,6 +85,7 @@ export function createOwnBatches(owners: {
     };
   };
   mergeDecision?: import("./mergeDirections").MergeDirections["current"];
+  mergeOutdated?: import("./mergeDirections").MergeDirections["outdated"];
   approvalsRead?: import("./mergeDirections").MergeDirections["approvalsRead"];
   firstmate: () => Pick<FirstmateAgent, "notifyOp"> | undefined;
   /** A line for the Activity feed, as a fact so it follows the language. */
@@ -94,7 +95,7 @@ export function createOwnBatches(owners: {
   /** The combine, the push and the read of merged commits; git's own where left out. */
   git?: Pick<
     BatchesOptions,
-    "combine" | "push" | "landed" | "branchName" | "leftovers" | "unnamedBase"
+    "combine" | "push" | "landed" | "branchCode" | "leftovers" | "unnamedBase"
   >;
   /**
    * What the stuck rule reads (`batchHoldState`): `batches.list`'s answer
@@ -131,21 +132,11 @@ export function createOwnBatches(owners: {
       ...(entry.notRun ? { notRun: entry.notRun } : {}),
     };
   };
-  // The approvals whose run was started to ask their question again, by approval and answer row.
+  // The approvals whose run was started to ask their question again, by approval and the answer row or version asked about.
   const rechecking = new Set<string>();
-  const covers = (record: TaskRecord | undefined, kept: MergeAuthorization, head: string) => {
-    if (!askedHead(kept)) return true;
-    const pinned = offerHead(kept);
-    if (!record || (pinned && pinned !== head)) return false;
-    const reading = owners.mergeDecision?.(record, kept.review?.id, head);
-    if (reading === "checking") return reading;
-    if (kept.issuer !== "direction") return !(reading && answerAsks(reading));
-    if (!kept.direction || kept.direction.head !== head) return false;
-    if (kept.direction.row === reading?.row) return true;
-    // The answer no longer matches, as when the directions changed: the kept
-    // merge's run asks again at this version and keeps or ends the approval,
-    // and the batch waits for that rather than leaving the change out.
-    const asked = `${kept.id}:${kept.direction.row}`;
+  // The kept merge's run asks again at this version and keeps or ends the approval. The change keeps
+  // its place meanwhile: in line, or in an open batch, which waits for it.
+  const recheck = (record: TaskRecord, asked: string) => {
     if (!rechecking.has(asked)) {
       rechecking.add(asked);
       void owners
@@ -156,6 +147,24 @@ export function createOwnBatches(owners: {
         });
     }
     return "checking" as const;
+  };
+  const covers = (record: TaskRecord | undefined, kept: MergeAuthorization, head: string) => {
+    if (!askedHead(kept)) return true;
+    const pinned = offerHead(kept);
+    if (!record || (pinned && pinned !== head)) return false;
+    const reading = owners.mergeDecision?.(record, kept.review?.id, head);
+    if (reading === "checking") return reading;
+    if (kept.issuer !== "direction") {
+      if (!reading || !answerAsks(reading)) return true;
+      // An update that changed the question holds it on what its answer never weighed.
+      return owners.mergeOutdated?.(record, kept.review?.id, head)
+        ? recheck(record, `${kept.id}:${head}`)
+        : false;
+    }
+    if (!kept.direction || kept.direction.head !== head) return false;
+    if (kept.direction.row === reading?.row) return true;
+    // The answer no longer matches, as when the directions changed.
+    return recheck(record, `${kept.id}:${kept.direction.row}`);
   };
   /**
    * Every version the task under a change pushed: the change may have been built on any of them.
@@ -654,6 +663,7 @@ export function createOwnBatches(owners: {
             ...(batch.url ? { url: batch.url } : {}),
             head: batch.head,
             checks: batch.hold?.checks ?? [],
+            ...(batch.hold?.notStarted ? { notStarted: batch.hold.notStarted } : {}),
             members: batch.members.map((member) => {
               const earlier = sentBack.filter((entry) => entry.taskId === member.taskId);
               return {
@@ -748,11 +758,13 @@ export function runBatchFacts(
   taskId: string,
   run: Pick<WorkflowRun, "branch" | "headSha">,
 ): RunBatchFacts | undefined {
-  if (!run.branch?.startsWith(BATCH_BRANCH_PREFIX)) return undefined;
+  if (!run.branch) return undefined;
   const repoId = owners.tasks.get(taskId)?.repoId;
   const repo = repoId ? owners.repos.get(repoId) : undefined;
-  const open = repo ? owners.batches.record(repo.id).open : undefined;
-  if (!repo || !open || open.members.length === 0) return undefined;
+  const record = repo ? owners.batches.record(repo.id) : undefined;
+  const open = record?.open;
+  if (!repo || !open || open.members.length === 0 || !isBatchBranch(run.branch, record))
+    return undefined;
   if (open.members.some((member) => member.taskId === taskId)) return undefined;
   return {
     change:

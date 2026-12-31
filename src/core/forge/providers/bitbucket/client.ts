@@ -12,6 +12,7 @@ import {
   type ReleaseUpload,
 } from "../../api";
 import { ForgeAllowanceSpent, ForgeError, type ForgeFailure, ForgeWriteError } from "../../forge";
+import { CallsHeld } from "../../hostCalls";
 import { RELEASE_UPLOAD_TIMEOUT_MS } from "../../releaseFile";
 import { retryAfterSecondsOf } from "../github/failures";
 import { bitbucketDownloadName } from "./api";
@@ -118,6 +119,7 @@ export class BitbucketClient {
         },
       );
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }
@@ -199,6 +201,7 @@ export class BitbucketClient {
         },
       );
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }

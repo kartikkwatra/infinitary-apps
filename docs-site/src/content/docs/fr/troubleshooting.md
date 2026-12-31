@@ -70,6 +70,10 @@ D’autres mots sur une tâche disent ce qui la retient :
 - « En attente pendant qu’une autre tâche travaille » : ce Mac manque de mémoire et démarre une seule tâche à la fois, donc celle-ci démarre d’elle-même une fois que la tâche qui y travaille fait une pause ou se termine.
 - « Attend » suivi de quelque chose hors de l’app, comme la version d’un autre projet : une partie d’un plan approuvé démarre quand cela arrive.
 
+Une tâche en attente seulement parce qu’aucun ordinateur n’a assez de mémoire ou de processeurs libres propose **Démarrer maintenant** dans son menu et dans sa fiche.
+L’app demande une fois confirmation, en nommant l’ordinateur et ce qui lui manque, puis y démarre quand même la tâche.
+Vous pouvez aussi dire à votre second de la démarrer quand même.
+
 ## Les vérifications ont échoué sur une demande de tirage {#the-checks-failed-on-a-pull-request}
 
 Quand les vérifications échouent, l’équipier qui a fait la demande de tirage les corrige et apporte une nouvelle version.
@@ -161,6 +165,16 @@ Pour utiliser un abonnement Claude, installez d’abord Claude Code sur cet ordi
 Sans lui, Infinitary indique « Claude Code n’est pas installé sur cet ordinateur. Installez-le pour utiliser Claude ici. »
 Si le vôtre est trop ancien, il nomme la version nécessaire et vous dit d’exécuter `claude update`.
 Sur un autre ordinateur, Claude Code s’y connecte lui-même : connectez-vous-y une fois sur place, et Infinitary utilise cette connexion.
+
+## Les commandes n’atteignent pas le réseau par votre proxy {#commands-cannot-reach-the-network-through-your-proxy}
+
+Infinitary utilise le proxy avec lequel il est démarré, par exemple quand vous l’ouvrez depuis un terminal où `HTTPS_PROXY` est défini.
+Votre second et les commandes que lancent les équipiers reçoivent alors `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` et `NO_PROXY`, et les adresses du même ordinateur sont atteintes sans le proxy.
+Les requêtes d’Infinitary lui-même n’y passent que si vous définissez aussi `NODE_USE_ENV_PROXY=1`.
+Pour ajouter, changer ou retirer le proxy, appuyez sur **Arrêter** dans Réglages → **Général**, quittez Infinitary, puis redémarrez-le avec le proxy voulu, ou sans proxy.
+**Ouvrir à la connexion** utilise le proxy de la dernière fois où vous l’avez démarré vous-même, s’il y en avait un.
+Un autre ordinateur qui exécute du travail utilise le proxy qui y était défini quand il a rejoint.
+Les commandes lancées dans un conteneur et le navigateur de l’équipage n’utilisent pas ce proxy.
 
 ## Toujours bloqué {#still-stuck}
 

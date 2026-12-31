@@ -54,17 +54,31 @@ export class ViewWorkHere {
     this.since = this.now();
   }
 
+  /**
+   * The home's name as its welcome told the work beside this window, kept
+   * in the work folder; null until that work was first welcomed, or where
+   * the folder holds another device's grant, whose home may be another.
+   */
+  homeName(): string | null {
+    const kept = new JoinedHome(this.options.workDir, () => {}).read();
+    return kept?.grant.deviceId === this.options.deviceId ? kept.name : null;
+  }
+
   /** Looks again until `rest`, while the home refuses this window. */
   watch(): void {
     if (this.timer) return;
-    this.said = JSON.stringify(this.reading());
+    this.said = this.look();
     this.timer = setInterval(() => {
-      const said = JSON.stringify(this.reading());
+      const said = this.look();
       if (said === this.said) return;
       this.said = said;
       this.options.changed();
     }, this.options.lookMs ?? WORK_HERE_LOOK_MS);
     this.timer.unref?.();
+  }
+
+  private look(): string {
+    return JSON.stringify([this.reading(), this.homeName()]);
   }
 
   rest(): void {

@@ -168,6 +168,8 @@ type Heard = { deviceId: string; fact: TaskBrowserFact; unstarted?: true };
 
 export class PlacedBrowsers implements PlacedBrowserSink {
   private readonly facts = new Map<string, Heard>();
+  /** The computers that asked for the private sites list in this run. */
+  private readonly sitesAsked = new Set<string>();
   private readonly watchers = new Map<string, Map<BrowserFrameSink, BrowserWatchWants>>();
   private readonly policyOrders = new Map<string, Promise<void>>();
   /** Tasks whose crewmate's turn that computer was last told runs. */
@@ -634,8 +636,10 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     return undefined;
   }
 
+  /** The list as that task's computer asks for it, which takes every later change too (`holdsSites`). */
   privateSiteList(taskId: string): string[] {
     const device = this.options.deviceOf(taskId);
+    if (device) this.sitesAsked.add(device);
     return this.disabledFor(taskId) || (device && this.workerPolicyUnknown(device))
       ? []
       : (this.options.privateSites?.list() ?? []);
@@ -1103,33 +1107,35 @@ export class PlacedBrowsers implements PlacedBrowserSink {
   }
 
   /**
-   * The captain changed the private sites list: each computer with an open
-   * browser takes it at once (`inf:task-browser:private-sites`), and one
+   * The captain changed the private sites list: each computer that holds it
+   * hears the new one at once (`inf:task-browser:private-sites`), and one
    * out of reach takes it when it is heard from again (`reached`); one that
-   * opens later reads it then.
+   * opens its first browser later reads it then.
    */
   privateSitesChanged(sites: readonly string[]): void {
-    if (this.options.homeDisabled?.()) return;
-    const devices = new Set<string>();
-    for (const [task, { deviceId, fact }] of this.facts)
-      if (fact.state === "open" && !this.disabledFor(task) && !this.workerPolicyUnknown(deviceId))
-        devices.add(deviceId);
-    for (const deviceId of devices) this.lendSites(deviceId, sites);
+    const devices = new Set(this.sitesAsked);
+    for (const { deviceId } of this.facts.values()) devices.add(deviceId);
+    for (const deviceId of devices) if (this.holdsSites(deviceId)) this.lendSites(deviceId, sites);
   }
 
   private lendCurrentSites(deviceId: string): void {
-    if (
-      !this.options.privateSites ||
-      this.disabledOn(deviceId) ||
-      this.workerPolicyUnknown(deviceId)
-    )
-      return;
-    if (
+    if (this.options.privateSites && this.holdsSites(deviceId))
+      this.lendSites(deviceId, this.options.privateSites.list());
+  }
+
+  /**
+   * Whether a computer holds the private sites list: one of its task browsers
+   * is open, or it asked for the list, since a browser starting on that answer
+   * is not heard open yet.
+   */
+  private holdsSites(deviceId: string): boolean {
+    if (this.disabledOn(deviceId) || this.workerPolicyUnknown(deviceId)) return false;
+    return (
+      this.sitesAsked.has(deviceId) ||
       [...this.facts.values()].some(
         ({ deviceId: on, fact }) => on === deviceId && fact.state === "open",
       )
-    )
-      this.lendSites(deviceId, this.options.privateSites.list());
+    );
   }
 
   private lendSites(deviceId: string, sites: readonly string[]): void {

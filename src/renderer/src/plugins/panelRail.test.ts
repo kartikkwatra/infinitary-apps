@@ -1,9 +1,10 @@
+import { PANEL_SUMMARY_TEXT_MAX } from "@shared/plugins/panelSummary";
 import { afterEach, describe, expect, it } from "vitest";
 import { PANEL_UNRESPONSIVE_LINE } from "./frames/FrameMount";
 import {
   frameRailAction,
-  PANEL_SUMMARY_TEXT_MAX,
   panelRail,
+  type RailPage,
   railProp,
   shortParts,
   summaryLine,
@@ -124,4 +125,116 @@ describe("what a panel keeps for its next page", () => {
       "any may be an age",
     );
   });
+});
+
+/**
+ * INF-21957: a rail panel must never show empty for a moment while it refreshes.
+ * A page born again says it holds nothing before
+ * its first read, so its words wait until it has settled, and are then taken as they are.
+ */
+describe("what a panel's next page says before it has read anything", () => {
+  type Page = RailPage & { settle: (done: boolean) => void };
+  let births = 0;
+  const page = (): Page => {
+    let settle!: (done: boolean) => void;
+    const settling = new Promise<boolean>((done) => {
+      settle = done;
+    });
+    births += 1;
+    return { born: births, settled: () => settling, settle };
+  };
+  it("keeps the last page's words, its place on the rail and its refusals until then", async () => {
+    const [first, second] = [page(), page()];
+    const say = frameRailAction("desk", true);
+    await say("rail.summarize", [{ text: "3 waiting" }], first);
+    await say("rail.show", true, first);
+    await say("rail.refuse", { command: "tag", why: "Choose a project" }, first);
+    await say("rail.summarize", null, second);
+    await say("rail.show", { shown: false, why: "Nothing yet" }, second);
+    await say("rail.refuse", { command: "tag", why: null }, second);
+    expect(panelRail.get("desk")).toEqual({
+      summary: [{ text: "3 waiting" }],
+      shown: true,
+      why: null,
+      refused: { tag: "Choose a project" },
+    });
+    second.settle(true);
+    await second.settled();
+    expect(panelRail.get("desk")).toEqual({
+      summary: null,
+      shown: false,
+      why: "Nothing yet",
+      refused: {},
+    });
+  });
+
+  /** What the rail draws of a page that holds `words`, or nothing, and says only its header's or its place and refusals too. */
+  const drawnOf = (words: string | null, all: boolean) => ({
+    summary: words === null ? null : [{ text: words }],
+    shown: all ? words !== null : undefined,
+    why: all && words === null ? "Nothing yet" : null,
+    refused: all && words !== null ? { tag: words } : {},
+  });
+
+  // Every order of five events of three pages, each of which may still be running as the next one is born.
+  it.each([
+    ["header's words", false],
+    ["header's words, place and refusals", true],
+  ])(
+    "draws an unsettled page's %s in no order of events, and a settled page's last in all",
+    async (_, all) => {
+      const events = [0, 1, 2].flatMap((of) =>
+        (["words", "nothing", "settles"] as const).map((what) => ({ of, what })),
+      );
+      const wrong: string[] = [];
+      for (let order = 0; order < events.length ** 5 && wrong.length === 0; order += 1) {
+        const pages = [page(), page(), page()];
+        const said: (string | null | undefined)[] = [undefined, undefined, undefined];
+        const say = frameRailAction("desk", true);
+        const settled = [false, false, false];
+        let speaks = -1;
+        let drawn = drawnOf(null, false);
+        let drew = false;
+        let newest = 0;
+        const log: string[] = [];
+        for (let step = 0, rest = order; step < 5; step += 1) {
+          const { of, what } = events[rest % events.length] as (typeof events)[number];
+          rest = Math.floor(rest / events.length);
+          // Pages are born one after another: none is heard of before the one ahead of it.
+          if (of > newest) break;
+          newest = Math.max(newest, of + 1);
+          log.push(`${of} ${what}`);
+          const made = pages[of] as Page;
+          if (what === "settles") {
+            settled[of] = true;
+            made.settle(true);
+            await made.settled();
+          } else {
+            said[of] = what === "words" ? `page ${of}, step ${step}` : null;
+            const why = said[of] ?? null;
+            await say("rail.summarize", why === null ? null : [{ text: why }], made);
+            if (all) {
+              const shown = why === null ? { shown: false, why: "Nothing yet" } : true;
+              await say("rail.show", shown, made);
+              await say("rail.refuse", { command: "tag", why }, made);
+            }
+            await Promise.resolve();
+            await Promise.resolve();
+          }
+          // A page is believed at once while no page has said anything to keep, and otherwise once it has settled.
+          const takes = said[of] !== undefined && (of === speaks || settled[of] || !drew);
+          if (takes && of >= speaks) {
+            speaks = of;
+            drawn = drawnOf(said[of] ?? null, all);
+            drew ||= all || drawn.summary !== null;
+          }
+          const draws = JSON.stringify(panelRail.get("desk"));
+          if (draws !== JSON.stringify(drawn))
+            wrong.push(`${log.join(", ")}: drew ${draws}, not ${JSON.stringify(drawn)}`);
+        }
+        panelRail.forget("desk");
+      }
+      expect(wrong).toEqual([]);
+    },
+  );
 });

@@ -6,7 +6,7 @@ import { SET_ASIDE_ORDER } from "@shared/setAside";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { giveToAnother, takeBack } from "../../../tests/helpers/anothersFolders";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { deleteTree } from "../workspace/workspaceService";
+import { deleteTree } from "../workspace/deleteTree";
 import { JOINING_FILE } from "./joinHere";
 import { MOVED_AWAY_DIR } from "./record";
 import { setAsideOnWork } from "./setAside";

@@ -8,9 +8,9 @@ import {
 
 describe("custom API model limits", () => {
   it("words known limits and names an unknown one, never as zero", () => {
-    expect(customLimitsText(200000, 4096)).toBe("200,000 context · 4,096 output tokens");
-    expect(customLimitsText(32768)).toBe("32,768 context tokens · output limit unknown");
-    expect(customLimitsText(0, 4096)).toBe("4,096 output tokens · context limit unknown");
+    expect(customLimitsText(200000, 4096)).toBe("200,000 context\u20034,096 output tokens");
+    expect(customLimitsText(32768)).toBe("32,768 context tokens\u2003output limit unknown");
+    expect(customLimitsText(0, 4096)).toBe("4,096 output tokens\u2003context limit unknown");
     expect(customLimitsText(0, 0)).toBe("Limits unknown");
     expect(customLimitsText()).toBe("Limits unknown");
   });

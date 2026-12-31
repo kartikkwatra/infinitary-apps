@@ -1,9 +1,11 @@
-import { type Card, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import type { Card } from "@shared/cards";
 import type { AskRecord } from "../storage/askStore";
 import type { TaskCoverageFields } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import { actionTookEffect, noticeAskId } from "./answerDelivery";
 import { answerTaskChoice } from "./answerTaskResponse";
+import { asksPermission } from "./automaticChoice";
 import { closedWithoutClick, hasMergeLine } from "./settleWords";
 import { TAKEN_BACK_NAMED } from "./takeBack";
 
@@ -24,10 +26,17 @@ import { TAKEN_BACK_NAMED } from "./takeBack";
 export type AskEndingHost = {
   tasks: TaskService;
   openCards: () => Iterable<Card>;
+  /** The ended cards standing in for a closing note that answers a message (`EndedCards.answers`). Absent, none does. */
+  endedAnswers?: () => Iterable<Card>;
   /** A card's row, open or resolved. */
   storedCard: (id: string) => Card | undefined;
   /** When the captain was last offered the card as it stands. */
   shownAt: (card: Card) => number;
+  /**
+   * When the card became the answer it is, which the app's own redraw never
+   * moves (`CardService.answerSince`). Absent, `shownAt`.
+   */
+  answerSince?: (card: Card) => number;
   /**
    * A task's cards the captain saw, with when they last saw each, passing
    * over every lifecycle its own author withdrew (`CardStore.seenCards`).
@@ -145,8 +154,10 @@ export function askEndingOf(
   tasks: TaskService,
   cards: {
     values(): Iterable<Card>;
+    readonly ended?: { answers(): Iterable<Card> };
     stored(id: string): Card | undefined;
     shownAt(card: Card): number;
+    answerSince?(card: Card): number;
     seenCards(taskId: string): readonly { cardId: string; at: number }[];
   },
   requestOpen?: (requestId: string) => "pending" | "unread" | undefined,
@@ -158,8 +169,10 @@ export function askEndingOf(
   return new AskEnding({
     tasks,
     openCards: () => cards.values(),
+    endedAnswers: () => cards.ended?.answers() ?? [],
     storedCard: (id) => cards.stored(id),
     shownAt: (card) => cards.shownAt(card),
+    answerSince: (card) => cards.answerSince?.(card) ?? cards.shownAt(card),
     seenCards: (taskId) => cards.seenCards(taskId),
     ...(requestOpen ? { requestOpen } : {}),
     ...(answeredOn ? { answeredOn } : {}),
@@ -306,10 +319,29 @@ export class AskEnding {
     return taskId !== undefined && thread.work.some((task) => task.id === taskId);
   }
 
+  /** The cards up that may answer a message: the open ones, and an ended one in a closing note's place. */
+  private *answersUp(): Iterable<Card> {
+    yield* this.host.openCards();
+    yield* this.host.endedAnswers?.() ?? [];
+  }
+
+  /**
+   * When a card began to count for a message: one the first mate showed for it
+   * at that showing, any other when it became the answer it is.
+   */
+  private countsSince(ask: Pick<AskRecord, "deliveryFacts">, card: Card): number {
+    return this.shownFor(ask).has(card.id) ? this.host.shownAt(card) : this.answerSince(card);
+  }
+
+  private answerSince(card: Card): number {
+    return (this.host.answerSince ?? this.host.shownAt)(card);
+  }
+
   waitingCard(thread: AskThread): Card | undefined {
     let newest: Card | undefined;
-    for (const card of this.host.openCards()) {
-      if (!this.candidate(thread, card) || this.host.shownAt(card) < thread.ask.at) continue;
+    for (const card of this.answersUp()) {
+      if (!this.candidate(thread, card) || this.countsSince(thread.ask, card) < thread.ask.at)
+        continue;
       if (!newest || this.host.shownAt(card) > this.host.shownAt(newest)) newest = card;
     }
     return newest;
@@ -317,8 +349,9 @@ export class AskEnding {
 
   /**
    * An answer the captain saw (INF-2845, direction A): the newest answering
-   * crewmate card of the thread's work they saw since its message, never a
-   * merge offer and never one its own author withdrew. Once the thread's
+   * crewmate card of the thread's work written and seen since its message,
+   * never a merge offer and never one its own author withdrew. A card written
+   * before the message is no answer to it, whenever it was read (#3305). Once the thread's
    * work has ended it is the answer: the crewmate is not asked again, the
    * first mate is not asked, and no closing note goes up.
    */
@@ -334,6 +367,7 @@ export class AskEnding {
         const card = this.host.storedCard(seen.cardId);
         if (card?.author !== "crewmate" || card.answering !== true) continue;
         if (card.actions.some((action) => mergeEffectOf(action) !== undefined)) continue;
+        if (this.answerSince(card) < since) continue;
         newest = { card, at: seen.at };
       }
     }
@@ -502,9 +536,9 @@ export class AskEnding {
     if (thread.ask.answeredAt !== null || thread.ask.delivery === "unresolved") return false;
     if (this.live(thread)) return true;
     if (cardId === undefined || this.acceptance(thread)) return false;
-    for (const card of this.host.openCards())
+    for (const card of this.answersUp())
       if (card.id === cardId)
-        return this.candidate(thread, card) && this.host.shownAt(card) >= thread.ask.at;
+        return this.candidate(thread, card) && this.countsSince(thread.ask, card) >= thread.ask.at;
     return false;
   }
 
@@ -540,8 +574,8 @@ export class AskEnding {
    * answers each message the card is about, as a choice does.
    * `settled` is the captain's line under a decision that its author marked
    * as settling it (#454, `CardThreads.settle`): it answers as the
-   * captain's choice on that card would, so a decision that continues or
-   * still asks mid-work answers nothing yet.
+   * captain's choice on that card would, so a decision that continues,
+   * asks a permission or still asks mid-work answers nothing yet.
    */
   captainResponded(
     card: Card,
@@ -563,7 +597,9 @@ export class AskEnding {
         : response === "choice" && answerTaskChoice(card, record(), action));
     if (
       (response === "choice" || response === "settled") &&
-      (card.continues || (card.asking && !terminalAnswer))
+      (card.continues ||
+        (card.asking && !terminalAnswer) ||
+        asksPermission(record()?.delivery, card))
     )
       return;
     for (const thread of this.openThreads(true)) {
@@ -572,7 +608,7 @@ export class AskEnding {
       // A line its author signed off (INF-2845, INF-6317) answers it like a choice.
       const answers =
         response === "close" ? this.candidate(thread, card) : this.about(thread, card);
-      if (!answers || this.host.shownAt(card) < thread.ask.at) continue;
+      if (!answers || this.countsSince(thread.ask, card) < thread.ask.at) continue;
       if (this.waitingReply(card, thread, pending)) continue;
       this.host.tasks.capture.acceptAnswer(thread.ask.id, card.id);
     }
@@ -664,7 +700,8 @@ export class AskEnding {
     const mergedWork = new Set(merged.work.map((task) => task.id));
     const cards: Card[] = [];
     for (const card of this.host.openCards()) {
-      if (this.host.shownAt(card) < newestAt) continue;
+      const since = shown.has(card.id) ? this.host.shownAt(card) : this.answerSince(card);
+      if (since < newestAt) continue;
       const taskId = this.cardTask(card);
       const about = shown.has(card.id) || (taskId !== undefined && mergedWork.has(taskId));
       if (about && (shown.has(card.id) || answersByShape(card))) cards.push(card);
@@ -748,7 +785,7 @@ export class AskEnding {
       return { kind: "quiet" };
     if (this.waitsOnOther(thread, taskId)) return { kind: "quiet" };
     const waiting = this.waitingCard(thread);
-    if (waiting && this.cardTask(waiting) === taskId)
+    if (waiting && !waiting.ended && this.cardTask(waiting) === taskId)
       return { kind: "revise", card: waiting, open: true };
     if (this.seenAnswer(thread)) return { kind: "quiet" };
     if (quiet?.taskId === taskId && this.leavesNoNote(taskId)) return { kind: "quiet" };

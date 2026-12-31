@@ -1,7 +1,7 @@
-import { TASK_LIFECYCLE_OPS } from "@shared/cardEffects";
 import * as m from "@shared/i18n/messages.generated";
 import { panelChangePlace } from "@shared/panelChangePlace";
 import { PANEL_CHANGES } from "@shared/panelChanges";
+import { TASK_LIFECYCLE_OPS } from "@shared/taskLifecycleOps";
 import { describe, expect, it } from "vitest";
 import {
   type PhonePagePanel,

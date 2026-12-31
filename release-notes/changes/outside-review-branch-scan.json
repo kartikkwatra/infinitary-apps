@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-review-branch-scan",
+      "reason": "Internal: the script outside reviews use to see which branches a pull request conflicts with now lives in this repository and works in a throwaway git folder. Nothing in the app changes."
+    }
+  ]
+}

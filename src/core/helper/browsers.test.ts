@@ -626,3 +626,191 @@ describe("a work computer's browser under its own and its home's browser rules (
     expect(there.computer.browsers.fact("t1")).toMatchObject({ state: "open", httpLocked: true });
   });
 });
+
+// INF-22134: an answer the home gave before a change never replaces the newer
+// one, whichever arrives first; the captain's ruling on INF-3129, "a removed
+// site stops loading at once", holds on a computer that runs work too. Every
+// longer order is in the two arrivals.bounded.test.ts files beside the owners.
+describe('a work computer whose home\'s answers and changes cross (docs/task-browser.md, "Private sites")', () => {
+  const SITE = "wiki.corp.example";
+  const BLOCKED = "https://example.com/billing";
+
+  /** Holds each answer until the test lets it arrive; `t1` has a page open and its first answers arrived. */
+  async function crossing() {
+    const dir = scratchDir("infinitary-work-crossing-");
+    const pages: FakePage[] = [];
+    let list: string[] = [SITE];
+    let rules = NO_POLICY;
+    let holding = false;
+    let openHeld: Promise<void> | undefined;
+    let opening = 0;
+    const held: { channel: string; arrive: () => void }[] = [];
+    const computer = await ComputerBrowsers.open({
+      host: {
+        open: async (input) => {
+          opening += 1;
+          await openHeld;
+          const page = new FakePage(input);
+          pages.push(page);
+          return page;
+        },
+      },
+      spawner: {
+        spawn: () => {
+          throw new Error("No command runs on this computer here.");
+        },
+      },
+      binDir: join(dir, "bin"),
+      version: "9.9.9-test",
+      keysDir: join(dir, "task-channel"),
+      evidenceDir: (task) => join(dir, task, "evidence"),
+      tell: (channel) => {
+        const answer =
+          channel === "inf:work:private-sites"
+            ? { sites: list }
+            : { installedOnly: false, rules: browserRuleValues(rules) };
+        const asks = ["inf:work:private-sites", "inf:work:browser-policy"].includes(channel);
+        if (!asks || !holding) return Promise.resolve(answer);
+        return new Promise((resolve) => held.push({ channel, arrive: () => resolve(answer) }));
+      },
+      ask: async () => undefined,
+      homeChanges: () => ["managed-browser-engine", "home-browser-rules"],
+      log: () => undefined,
+    });
+    opened.push(computer);
+    await computer.browsers.forTask("t1").navigate({ url: "https://example.com/" });
+    holding = true;
+    const allows = (url: string, topLevel: boolean) =>
+      pages.map((page) => page.opened.allow({ url, topLevel }));
+    return {
+      /** Another task's crewmate names an address, so this computer asks the home; refused, so no browser opens. */
+      ask: async () => {
+        void computer.browsers.forTask("t2").navigate({ url: "https://192.168.1.1/" });
+        await flush();
+      },
+      /** The answer to the oldest question still held on a channel arrives, or to the `nth` after it. */
+      arrives: async (channel: "inf:work:private-sites" | "inf:work:browser-policy", nth = 0) => {
+        const one = held.filter((each) => each.channel === channel)[nth];
+        if (!one) throw new Error(`no answer to ${channel} is held`);
+        held.splice(held.indexOf(one), 1);
+        one.arrive();
+        await flush();
+      },
+      allArrive: async () => {
+        while (held.length) {
+          held.shift()?.arrive();
+          await flush();
+        }
+      },
+      listed: (sites: string[]) => {
+        list = sites;
+      },
+      ruled: () => {
+        rules = { ...NO_POLICY, browserBlockedUrls: ["example.com/billing"] };
+      },
+      orderSites: (sites: string[]) =>
+        computer.answer("inf:task-browser:private-sites", [{ sites }]),
+      orderPolicy: async () => {
+        await computer.answer("inf:task-browser:policy", [{ disabled: false }]);
+        await flush();
+      },
+      /**
+       * The open browser closes and another task's starts: every answer it
+       * waits for arrives, and its engine opens only once `open` is called.
+       */
+      startAnother: async () => {
+        computer.browsers.closeTask("t1");
+        let open = () => {};
+        openHeld = new Promise((resolve) => {
+          open = resolve;
+        });
+        const started = computer.browsers.forTask("t3").navigate({ url: "https://example.com/" });
+        for (const before = opening; opening === before; await flush()) held.shift()?.arrive();
+        return { open, started };
+      },
+      reaches: () => allows(`http://${SITE}/`, false).includes(true),
+      opensBlocked: () => allows(BLOCKED, true).at(-1) === true,
+    };
+  }
+
+  it("keeps a removed site blocked when an answer from before the Remove arrives after it", async () => {
+    const there = await crossing();
+    await there.ask();
+    there.listed([]);
+    await there.orderSites([]);
+    expect(there.reaches()).toBe(false);
+    await there.arrives("inf:work:private-sites");
+    await there.arrives("inf:work:browser-policy");
+    expect(there.reaches()).toBe(false);
+    await there.allArrive();
+    expect(there.reaches()).toBe(false);
+  });
+
+  it("keeps a removed site blocked when the Remove arrives between the list and the browser rules asked with it", async () => {
+    const there = await crossing();
+    await there.ask();
+    await there.arrives("inf:work:private-sites");
+    there.listed([]);
+    await there.orderSites([]);
+    await there.arrives("inf:work:browser-policy");
+    expect(there.reaches()).toBe(false);
+    await there.allArrive();
+    expect(there.reaches()).toBe(false);
+  });
+
+  it("blocks a removed site when an answer from before the Remove arrives first", async () => {
+    const there = await crossing();
+    await there.ask();
+    there.listed([]);
+    await there.allArrive();
+    expect(there.reaches()).toBe(true);
+    await there.orderSites([]);
+    expect(there.reaches()).toBe(false);
+  });
+
+  it("keeps a removed site blocked when word of an earlier change arrives after the answer without it", async () => {
+    const there = await crossing();
+    there.listed([]);
+    await there.ask();
+    await there.allArrive();
+    expect(there.reaches()).toBe(false);
+    // The list as another site's Remove left it, sent before this site's own.
+    await there.orderSites([SITE]);
+    expect(there.reaches()).toBe(false);
+    await there.allArrive();
+    expect(there.reaches()).toBe(false);
+  });
+
+  it("keeps the newer browser rules when an answer from before the change arrives after them", async () => {
+    const there = await crossing();
+    await there.ask();
+    there.ruled();
+    await there.orderPolicy();
+    // The question the change's word asked is the newest, and its answer comes first.
+    await there.arrives("inf:work:browser-policy", 1);
+    expect(there.opensBlocked()).toBe(false);
+    await there.allArrive();
+    expect(there.opensBlocked()).toBe(false);
+  });
+
+  it("takes the newer browser rules when an answer from before the change arrives first", async () => {
+    const there = await crossing();
+    await there.ask();
+    there.ruled();
+    await there.arrives("inf:work:browser-policy");
+    await there.orderPolicy();
+    await there.allArrive();
+    expect(there.opensBlocked()).toBe(false);
+  });
+
+  it("takes the newer browser rules when they change while the first browser is starting", async () => {
+    const there = await crossing();
+    const another = await there.startAnother();
+    there.ruled();
+    await there.orderPolicy();
+    await there.allArrive();
+    another.open();
+    await another.started;
+    expect(there.opensBlocked()).toBe(false);
+  });
+});

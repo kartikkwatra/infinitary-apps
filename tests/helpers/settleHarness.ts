@@ -5,6 +5,7 @@
  * before merging. Every live fact the supervisor would supply is a field of
  * `live` a test changes, and every hook records what it heard.
  */
+import type { CopyRetirement } from "../../src/core/computers/copies";
 import type { ForgePull } from "../../src/core/forge";
 import { askEndingOf } from "../../src/core/orchestrator/askEnding";
 import type { CardService } from "../../src/core/orchestrator/cardService";
@@ -18,6 +19,7 @@ import { seedTask } from "../../src/core/tasks/seedTask";
 import type { TaskService } from "../../src/core/tasks/taskService";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { seedProject } from "../../src/core/workspace/seedProject";
+import type { TaskWorkspace } from "../../src/core/workspace/workspaceService";
 import { setup as cardWorld } from "./cardServiceHarness";
 import { freshDatabase } from "./database";
 import { seedDelivery } from "./taskDelivery";
@@ -81,6 +83,10 @@ export type SettleWorld = SettleOwners & {
   ) => Promise<PrOutcome>;
   /** What reading the working copy does; a test replaces it. */
   readWork: () => Promise<{ dirty: boolean; unlandedCommits: number } | null>;
+  /** What saving and removing a working copy does; a test replaces it. */
+  retireCopy: (copy: TaskWorkspace) => Promise<CopyRetirement>;
+  /** What removing a working copy with what it holds does; a test replaces it. */
+  removeCopy: (copy: TaskWorkspace) => Promise<void>;
   /** Every hook call, in order, with what the record showed at that moment. */
   log: string[];
   wakes: unknown[];
@@ -101,6 +107,8 @@ export function settleWorld(
     ownTurn?: SettleServiceHost["ownTurn"];
     /** Told the task's state at each sweep of the rows that waited on it. */
     swept?: (state: string) => void;
+    /** What ends the programs a closed task left; absent, none is left. */
+    leftovers?: SettleServiceHost["leftovers"];
   } = {},
 ): SettleWorld {
   const now = 1_000;
@@ -162,6 +170,8 @@ export function settleWorld(
     },
     merge: async () => ({ ok: true, text: `Merged #${PR} on GitHub.`, receipt: { head: HEAD } }),
     readWork: async () => world.live.work,
+    retireCopy: async () => ({ outcome: "removed", kept: null }),
+    removeCopy: async () => {},
     log,
     wakes,
   };
@@ -173,12 +183,13 @@ export function settleWorld(
     },
     commitOnMain: async () => world.live.onMain,
     fullCommit: async () => world.live.fullCommit,
-    retireTaskWorktree: async () => {
+    retireTaskWorktree: async (copy: TaskWorkspace) => {
       log.push(`retire worktree: ${state()}`);
-      return { outcome: "removed" as const, kept: null };
+      return world.retireCopy(copy);
     },
-    removeTaskWorktree: async () => {
+    removeTaskWorktree: async (copy: TaskWorkspace) => {
       log.push(`remove worktree: ${state()}`);
+      await world.removeCopy(copy);
     },
   } as unknown as SettleServiceHost["workspace"];
   const host: SettleServiceHost = {
@@ -201,6 +212,7 @@ export function settleWorld(
     endLiveTask: () => {},
     ...(options.removeQueuedApproval ? { removeQueuedApproval: options.removeQueuedApproval } : {}),
     ...(options.copiesOf ? { copiesOf: options.copiesOf } : {}),
+    ...(options.leftovers ? { leftovers: options.leftovers } : {}),
     mergePullRequest: (_taskId, guard, boundary) => {
       log.push(`merge: ${state()}`);
       return world.merge(guard, boundary);

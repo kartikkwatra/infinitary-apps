@@ -82,9 +82,11 @@ describe('a card\'s live attachment (docs/task-browser.md, "From a card")', () =
     const box = marked(root, "data-card-attachment");
     expect(box?.attribs?.["data-card-attachment"]).toBe("browser");
     expect(box?.attribs?.["data-attachment-standing"]).toBe("same");
-    expect(textOf(marked(root, "data-attachment-line"))).toBe("localhost:5173 · nobody is driving");
+    expect(textOf(marked(root, "data-attachment-line"))).toBe(
+      "localhost:5173\u2003nobody is driving",
+    );
     expect(textOf(strip(attachmentReading(ATTACHMENT, detail(OPEN, true))))).toContain(
-      "localhost:5173 · the crewmate is driving",
+      "localhost:5173\u2003the crewmate is driving",
     );
     // One host button, the crewmate's words on it, and nothing a body script could name.
     expect(buttons(root).map(textOf)).toEqual(["Try it"]);
@@ -104,7 +106,7 @@ describe('a card\'s live attachment (docs/task-browser.md, "From a card")', () =
     const reading = attachmentReading(ATTACHMENT, detail(stopped));
     expect(reading.standing).toBe("same");
     expect(textOf(marked(strip(reading), "data-attachment-line"))).toBe(
-      "localhost:5173 · stopped after 30 minutes unused",
+      "localhost:5173\u2003stopped after 30 minutes unused",
     );
   });
 
@@ -144,18 +146,18 @@ describe('a card\'s live attachment (docs/task-browser.md, "From a card")', () =
     };
     expect(box("waiting")).toMatchObject({
       handoff: "waiting",
-      line: "localhost:5173 · paused for your help",
+      line: "localhost:5173\u2003paused for your help",
     });
     expect(box("waiting").style).toContain("var(--warn-dim)");
     expect(box("captain")).toMatchObject({
       handoff: "captain",
-      line: "localhost:5173 · you have control",
+      line: "localhost:5173\u2003you have control",
     });
     expect(box("captain").style).toContain("var(--captain-dim)");
     // Returned, the request is done and the strip is the ordinary one.
     expect(box()).toMatchObject({
       handoff: "done",
-      line: "localhost:5173 · the crewmate is driving",
+      line: "localhost:5173\u2003the crewmate is driving",
     });
     expect(box().style).not.toContain("-dim");
     // The captain's words on INF-155's sign-in card: "there are two "open
@@ -180,7 +182,7 @@ describe('a card\'s live attachment (docs/task-browser.md, "From a card")', () =
     };
     expect(
       textOf(marked(strip(attachmentReading(ATTACHMENT, detail(quit))), "data-attachment-line")),
-    ).toBe("localhost:5173 · stopped when Infinitary quit");
+    ).toBe("localhost:5173\u2003stopped when Infinitary quit");
   });
 
   it("opens a stopped browser again on the press only while it may be opened again", () => {

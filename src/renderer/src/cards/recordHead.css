@@ -44,10 +44,8 @@
 .fm-record-head .label,
 .fm-record-fold .label {
   margin: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
 }
 .fm-record-head .goal {
@@ -103,8 +101,8 @@
 .fm-task-facts .delivered .basis {
   flex: none;
   margin-inline-start: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-task-facts .delivered [data-record-delivery-fact="unread"] .basis {

@@ -292,7 +292,7 @@ describe("the Formal verification runbook's card sections", () => {
     const secondSummary = second.slice(second.indexOf("<summary"), second.indexOf("</summary>"));
     expect(secondSummary).toContain(">The payment was taken.</span>");
     expect(secondSummary).toContain(">The payment was not refunded.</span>");
-    expect(second).toContain(" · found and fixed 1 bug");
+    expect(second).toContain("&emsp;found and fixed 1 bug");
     expect(second).toContain(">Fixed</span>");
     expect(card.match(/data-formal-your-part/g)).toHaveLength(1);
     expect(card).toContain(
@@ -349,7 +349,7 @@ describe("the Formal verification runbook's card sections", () => {
       .split("<div data-formal-rule")
       .slice(1);
     const summary = (row: string) => row.slice(row.indexOf("<summary"), row.indexOf("</summary>"));
-    expect(summary(first)).toContain(" · found and fixed 1 bug · now also covers 1 bug");
+    expect(summary(first)).toContain("&emsp;found and fixed 1 bug&emsp;now also covers 1 bug");
     expect(first).toContain(
       "The check's own run found 1 bug in this change before anything else named it. It was fixed before this card.",
     );
@@ -360,7 +360,7 @@ describe("the Formal verification runbook's card sections", () => {
     expect(first).toContain(`<li>${ALSO_COVERS[0]}</li>`);
     // A rule with nothing its own run found first never says found and fixed, anywhere.
     expect(second).not.toMatch(/found and fixed|>Fixed<\/span>/);
-    expect(summary(second)).toContain(" · now also covers 2 bugs");
+    expect(summary(second)).toContain("&emsp;now also covers 2 bugs");
     expect(second).toContain(
       "Now also covers 2 bugs that a review, another test or the brief named first. The check fails if one comes back.",
     );

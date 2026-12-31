@@ -5,12 +5,13 @@ import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   disposableCertificate,
+  MAC_APP_OPENED_BY_MACOS,
   TAILSCALE_NAME as NAME,
   shellStandIn,
   tailscaleStatus as status,
   tailscalePrefs,
 } from "../../../tests/helpers/tailscaleAppStandIn";
-import { HomeBrowserDoor } from "./homeBrowserDoor";
+import { HomeBrowserDoor, type HomeBrowserDoorOptions } from "./homeBrowserDoor";
 import {
   fetchCertificate,
   keptCertificate,
@@ -91,14 +92,18 @@ describe.skipIf(process.platform === "win32")("the Tailscale app's reading", () 
 });
 
 describe.skipIf(process.platform === "win32")("the browser door at the Tailscale name", () => {
-  /** The Tailscale app answering status, and a certificate for each `cert`, each ask written to `asked`. */
-  function tailscaleApp() {
+  /**
+   * The Tailscale app answering status, and a certificate for each `cert`, each ask written to
+   * `asked`; `first` runs before any answer.
+   */
+  function tailscaleApp(first = "") {
     const made = disposableCertificate();
     writeFileSync(join(made, "status.json"), status());
     const asked = join(made, "asked");
     const command = shellStandIn(
       "tailscale",
       [
+        first,
         `echo "$1 $6" >> '${asked}'`,
         `[ "$1" = status ] && exec cat '${join(made, "status.json")}'`,
         `[ "$1" = cert ] && exec cat '${join(made, "cert.pem")}' '${join(made, "key.pem")}'`,
@@ -107,10 +112,17 @@ describe.skipIf(process.platform === "win32")("the browser door at the Tailscale
     );
     const asks = () => (existsSync(asked) ? readFileSync(asked, "utf8").trim().split("\n") : []);
     const certAsks = () => asks().filter((each) => each.startsWith("cert "));
-    return { command, asks, certAsks };
+    /** Tailscale's settings changed: what the app says from now on. */
+    const says = (json: string) => writeFileSync(join(made, "status.json"), json);
+    return { command, asks, certAsks, says };
   }
 
-  function door(command: string | null, dir: string, holds = true) {
+  function door(
+    command: string | null,
+    dir: string,
+    holds = true,
+    options: Partial<HomeBrowserDoorOptions> = {},
+  ) {
     const home = new HomeBrowserDoor({
       dir,
       computer: "harbour",
@@ -118,6 +130,7 @@ describe.skipIf(process.platform === "win32")("the browser door at the Tailscale
       allows: () => true,
       emit: () => {},
       port: 47_624,
+      ...options,
     });
     // The stand-in's Tailscale addresses are not this computer's, so no real door can listen
     // there; a door holding every address it is asked about stands in, and the links read
@@ -150,12 +163,76 @@ describe.skipIf(process.platform === "win32")("the browser door at the Tailscale
     expect(home.doorTailscale()?.addresses).toEqual(["100.101.102.103", "fd7a:115c:a1e0::1"]);
     home.close();
 
+    // The first link after a start has the app read and waits for it, so it carries the address.
     const restarted = door(command, dir);
-    await restarted.invite();
-    await restarted.read();
+    expect((await restarted.invite()).tailscale).toMatch(
+      new RegExp(`^https://${NAME.replaceAll(".", "\\.")}:47624/pair#`),
+    );
     expect(restarted.tailscale()).toEqual({ state: "ready", name: NAME });
     expect(certAsks()).toEqual([`cert ${NAME}`]);
     restarted.close();
+  });
+
+  // The person's report: with the Tailscale app running on the Mac, Settings still said to turn it on.
+  it("reads the Mac's Tailscale app and gets its certificate when macOS opened Infinitary", async () => {
+    const { command, certAsks } = tailscaleApp(MAC_APP_OPENED_BY_MACOS);
+    const home = door(command, scratchDir("browser-door-home-"));
+    await home.invite();
+    await home.read();
+    expect(home.tailscale()).toEqual({ state: "ask", name: NAME });
+    expect((await home.fetchTailscaleCertificate()).tailscale).toEqual({
+      state: "ready",
+      name: NAME,
+    });
+    expect(certAsks()).toEqual([`cert ${NAME}`]);
+    home.close();
+  });
+
+  // The person's ask to be just given an address (docs/browser-door.md, "The steps to an
+  // address"): once they allow one on Tailscale's page, the panel goes on by itself.
+  it("reads the app often while a link still waits for an address", async () => {
+    const { command, says } = tailscaleApp();
+    says(status({ certDomains: null }));
+    const home = door(command, scratchDir("browser-door-home-"), true, { setupReadMs: 50 });
+    await home.invite();
+    expect(home.tailscale()).toEqual({ state: "no-certificates" });
+    says(status());
+    await expect.poll(() => home.tailscale()).toEqual({ state: "ask", name: NAME });
+    home.close();
+  });
+
+  it("opens the page Tailscale names to allow addresses, and only a page of Tailscale's own", async () => {
+    const permissionPage = async (command: string | null) => {
+      const home = door(command, scratchDir("browser-door-home-"));
+      const page = await home.tailscalePermissionPage();
+      home.close();
+      return page;
+    };
+    // As the Mac app 1.98.10 prints it: a line of its own, then Tailscale's answer.
+    const saying = (answer: object) =>
+      shellStandIn(
+        "tailscale",
+        `[ "$*" = "debug localapi POST query-feature?feature=serve" ] || exit 1
+echo '# doing POST http://local-tailscaled.sock/localapi/v0/query-feature?feature=serve'
+cat <<'ANSWER'
+${JSON.stringify(answer)}
+ANSWER`,
+      );
+    const page = "https://login.tailscale.com/f/serve?node=nQ8vJ2kL4mCNTRL";
+    expect(await permissionPage(saying({ URL: page, ShouldWait: true }))).toBe(page);
+
+    const settings = "https://login.tailscale.com/admin/dns";
+    expect(await permissionPage(saying({ Complete: true }))).toBe(settings);
+    for (const elsewhere of [
+      "http://login.tailscale.com/f/serve",
+      "https://login.tailscale.com.harbour.example/f/serve",
+      "https://harbour.example/login.tailscale.com",
+      "file:///Applications/Calculator.app",
+      "not a page",
+    ])
+      expect(await permissionPage(saying({ URL: elsewhere })), elsewhere).toBe(settings);
+    expect(await permissionPage(shellStandIn("tailscale", "exit 1"))).toBe(settings);
+    expect(await permissionPage(null)).toBe(settings);
   });
 
   // The careful review of the built-in device's door: with another program at the app's address,

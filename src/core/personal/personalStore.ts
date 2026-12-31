@@ -1,9 +1,9 @@
 import type { StoreEntry, StoreValue } from "@shared/personal/contracts";
+import { PERSONAL_STORE_MAX_BYTES } from "@shared/personal/manifest";
 import {
   PERSONAL_STORE_KEY_MAX_LENGTH,
-  PERSONAL_STORE_MAX_BYTES,
   PERSONAL_STORE_VALUE_MAX_BYTES,
-} from "@shared/personal/manifest";
+} from "@shared/personal/storeRequest";
 import type { AppDatabase } from "../storage/db";
 
 /**

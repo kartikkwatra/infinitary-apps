@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "plain-labels-and-facts",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Labels, menus and facts are easier to read",
+      "body": "Small headings read in sentence case and are one size larger, in place of small capitals. Words such as a menu's choices or how long a plan's allowance lasts use the app's reading font, while task keys, commands and percentages keep the code font. Facts on one line stand apart by space, in place of dots. This holds in every language, and on iPhone, iPad and Android.",
+      "picture": {
+        "dark": "plain-labels-and-facts-dark.webp",
+        "light": "plain-labels-and-facts-light.webp",
+        "alt": "Settings, Intelligence: the headings AI subscriptions and Add account in sentence case, with plan names, on pace and empty in 4h 45m in the reading font"
+      },
+      "docsSite": ["cards-and-decisions", "subscriptions-and-quota", "tasks-and-crewmates", "the-crews-browser", "your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

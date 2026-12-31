@@ -55,6 +55,10 @@ import { buildDiagnosticBody, type DiagnosticsConfig, type TelemetryClient } fro
  *   published terms, once ever, and `answerAsk` settles it; "not now" is a
  *   full answer and the app never asks again on its own.
  *
+ * - The add count (docs/sharing.md, "The add count"). A finished add from the
+ *   public list tells the counter the item's id, once, while Diagnostics is
+ *   open. It is no event: it holds no install ID, and nothing of it is kept.
+ *
  * - The administrator's policy. While `disableDiagnostics` holds
  *   (docs/managed-policy.md), Diagnostics is off whatever the switch says:
  *   the install IDs and everything waiting are dropped, nothing is kept or
@@ -104,6 +108,8 @@ export type SharingServiceOptions = {
   decisions: DecisionBacklog;
   /** The beta's sender; absent today, so the backlog is a preview only. */
   contributionSender?: (records: Record<string, unknown>[]) => Promise<void>;
+  /** Tells the add counter one item's id; absent, this build counts no adds. */
+  addCounter?: (id: string) => Promise<void>;
   terms?: SharingTerms;
   now?: () => number;
   /** Mints an install ID; a random UUID. Injectable for tests only. */
@@ -122,6 +128,7 @@ export class SharingService {
   private readonly destination: string | null;
   private readonly decisions: DecisionBacklog;
   private readonly contributionSender: SharingServiceOptions["contributionSender"];
+  private readonly addCounter: SharingServiceOptions["addCounter"];
   private readonly terms: SharingTerms;
   private readonly now: () => number;
   private readonly newInstallId: () => string;
@@ -139,6 +146,7 @@ export class SharingService {
     this.destination = options.destination;
     this.decisions = options.decisions;
     this.contributionSender = options.contributionSender;
+    this.addCounter = options.addCounter;
     this.terms = options.terms ?? { published: DATA_TERMS.published, version: DATA_TERMS.version };
     this.now = options.now ?? (() => Date.now());
     this.newInstallId = options.newInstallId ?? randomUUID;
@@ -386,6 +394,16 @@ export class SharingService {
     );
     this.emit("inf:sharing", this.get());
     return "sent";
+  }
+
+  /** Whether an add from the public list would be counted now. */
+  countsAdds(): boolean {
+    return this.addCounter !== undefined && this.open("diagnostics");
+  }
+
+  /** Counts one finished add, at once or never: nothing of it waits. */
+  countAdd(id: string): void {
+    if (this.countsAdds()) void this.addCounter?.(id);
   }
 
   /**

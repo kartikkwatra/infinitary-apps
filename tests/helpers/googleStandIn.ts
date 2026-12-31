@@ -33,12 +33,14 @@ import {
   type GoogleMcpService,
   type GoogleMcpWorld,
   gmailMcpServer,
+  mailOf,
   type Outgoing,
   type StandInMail,
+  type StoredDraft,
 } from "./googleMcpStandIn";
 
 export type { StandInDriveFile } from "./driveMcpStandIn";
-export type { Outgoing, StandInMail } from "./googleMcpStandIn";
+export type { Outgoing, StandInMail, StoredDraft } from "./googleMcpStandIn";
 
 export const STAND_IN_CLIENT_ID = "1084716423951-k2v7o3lq.apps.googleusercontent.com";
 export const STAND_IN_CLIENT_SECRET = "GOCSPX-stand-in-desktop-secret";
@@ -206,7 +208,7 @@ export async function startGoogleStandIn() {
   /** Every token request, with its form. */
   const tokens: Record<string, string>[] = [];
   const revoked: string[] = [];
-  const drafts: Outgoing[] = [];
+  const held = new Map<string, StoredDraft>();
   const sent: Outgoing[] = [];
   const mail = new Map<string, StandInMail>();
   let delivered = 0;
@@ -227,9 +229,9 @@ export async function startGoogleStandIn() {
     limited: [] as StandInLimit[],
     /**
      * What Google does after each of the next calls that changed something:
-     * the connection drops before it answers, or it answers 500.
+     * it answers, the connection drops before it answers, or it answers 500.
      */
-    afterTaking: [] as ("drop" | 500)[],
+    afterTaking: [] as ("answer" | "drop" | 500)[],
     /** The Gmail address the person signs in as on the consent page. */
     account: STAND_IN_ACCOUNT,
     /** The clients Google knows, by id, with their secrets: Infinitary's and the person's own. */
@@ -266,6 +268,12 @@ export async function startGoogleStandIn() {
     pageSize: undefined as number | undefined,
     /** Calendar lists a cancelled event with its status, as its event schema allows. */
     listsCancelled: false,
+    /** Gmail stores a link as it was written; Google's server rewrites each one today. */
+    keepsLinks: false,
+    /** Gmail puts a quote of the answered mail under a reply, as on some accounts. */
+    quotesReplies: false,
+    /** Runs as Gmail stores a draft, for a test to change what its server wrote. */
+    onStored: undefined as ((draft: StoredDraft) => void) | undefined,
     /** The stand-in's clock, for Calendar's default window and an event's `updated`. */
     now: () => Date.now(),
   };
@@ -305,7 +313,7 @@ export async function startGoogleStandIn() {
 
   const world = (granted: string[]): GoogleMcpWorld => ({
     mail,
-    drafts,
+    held,
     sent,
     calendars: calendar.calendars,
     change: calendar.change,
@@ -593,6 +601,10 @@ export async function startGoogleStandIn() {
     }
     return json(response, 404, NOT_FOUND);
   });
+  // Node ends an idle connection after 5 seconds. A test process stalled for
+  // longer then sends its next call into the ended connection, which reads as
+  // Google out of reach.
+  server.keepAliveTimeout = 0;
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -608,7 +620,12 @@ export async function startGoogleStandIn() {
       ),
     tokens,
     revoked,
-    drafts,
+    /** The mails of the drafts Gmail holds now: a draft that was sent is none. */
+    get drafts(): Outgoing[] {
+      return [...held.values()].map(mailOf);
+    },
+    /** Those drafts by id, as Gmail stores them: a test edits one as the person would there. */
+    held,
     sent,
     mail,
     /** The person's Drive: a test puts files in it by id. */

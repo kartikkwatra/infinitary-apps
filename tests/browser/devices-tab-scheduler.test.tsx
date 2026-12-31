@@ -38,14 +38,17 @@ const switchOf = () =>
 
 test("the scheduler switch turns on at once, and turning it off while runs wait asks first", async () => {
   const bridge = fakeBridge(freshHome());
-  bridge.answer("inf:devices:list", [BOX]);
+  let scheduler = false;
+  bridge.answer("inf:devices:list", () => [{ ...BOX, scheduler }]);
   bridge.answer("inf:devices:addresses", ADDRESSES);
   bridge.answer("inf:devices:sign-ins", []);
   bridge.answer("inf:devices:nearby", { state: "off", user: null, macs: [] });
   bridge.answer("inf:standby:list", { standbys: [] });
-  bridge.answer("inf:devices:set-scheduler", (_id: string | null, on: boolean, start?: boolean) =>
-    on || start ? { ok: true } : { ok: false, refused: "waiting", waiting: 3 },
-  );
+  bridge.answer("inf:devices:set-scheduler", (_id: string | null, on: boolean, start?: boolean) => {
+    if (!on && !start) return { ok: false, refused: "waiting", waiting: 3 };
+    scheduler = on;
+    return { ok: true };
+  });
   await openSize();
   await openWindow(bridge);
   await openDevices();

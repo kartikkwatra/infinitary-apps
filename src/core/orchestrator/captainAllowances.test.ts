@@ -235,7 +235,7 @@ describe("a yes the captain gave on a crewmate's card", () => {
     if (!entry) throw new Error("the yes was not kept");
     await vi.waitFor(() =>
       expect(servedTo(h.crewmate)).toContain(
-        alreadyAllowedWords({ allowances: [entry] }, "crewmate", "github_write"),
+        alreadyAllowedWords({ allowances: [entry] }, "crewmate", "infinitary-forge-axi write"),
       ),
     );
   });
@@ -275,7 +275,7 @@ describe("a yes the captain gave on a crewmate's card", () => {
           allowances: [{ ...entry, from: { key: h.key, title: "Fix the sign-in check" } }],
         },
         "crewmate",
-        "github_write",
+        "infinitary-forge-axi write",
       ),
     );
   });
@@ -342,7 +342,11 @@ describe("a yes the captain gave on a crewmate's card", () => {
     h.tasks.graph.link(h.taskId, carrierId, "replaced-by", "firstmate");
     const record = h.tasks.get(carrierId);
     if (!record) throw new Error("the carrier is gone");
-    const served = alreadyAllowedWords(alreadyAllowed(h.tasks, record), "crewmate", "github_write");
+    const served = alreadyAllowedWords(
+      alreadyAllowed(h.tasks, record),
+      "crewmate",
+      "infinitary-forge-axi write",
+    );
     expect(served).toContain(`on ${h.key} "Fix the sign-in check", whose work this is`);
     await vi.waitFor(() => expect(servedTo(carrier)).toContain(served));
   });
@@ -410,7 +414,11 @@ describe("a yes the captain gave on a crewmate's card", () => {
     if (!record) throw new Error("the task is gone");
     await vi.waitFor(() =>
       expect(servedTo(h.crewmate)).toContain(
-        alreadyAllowedWords(alreadyAllowed(h.tasks, record), "crewmate", "github_write"),
+        alreadyAllowedWords(
+          alreadyAllowed(h.tasks, record),
+          "crewmate",
+          "infinitary-forge-axi write",
+        ),
       ),
     );
     // The second check runs on the same sign-in, and that yes does not list it.

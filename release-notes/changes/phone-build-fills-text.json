@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-build-fills-text",
+      "reason": "Internal: the iPhone and iPad app's table of what each message fills compiles as one text instead of a dictionary literal, so the phone check's app build and package tests take minutes less, and their time limits follow the new times; the words the app shows are the same."
+    }
+  ]
+}

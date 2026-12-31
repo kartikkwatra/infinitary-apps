@@ -19,10 +19,15 @@ export type DnsSdRun = (
   heard: { line: (text: string) => void; ended: (finished: boolean) => void },
 ) => { stop: () => void };
 
+/** How long a stopped run has to end by itself before it is killed, in milliseconds. */
+const STOP_GRACE_MS = 1_000;
+
 /**
  * Runs `program` with the app's environment (`hostEnv`) and hands back
  * each whole line it prints, on either stream. dns-sd flushes at the end of each batch, so a
- * line is never cut; a line still unfinished when it ends is dropped.
+ * line is never cut; a line still unfinished when it ends is dropped. A stopped
+ * run that ignores SIGTERM is killed: the search for the home starts one on
+ * every try, so each would otherwise leave a program behind.
  */
 export function runDnsSd(program: string): DnsSdRun {
   return (args, heard) => {
@@ -52,7 +57,12 @@ export function runDnsSd(program: string): DnsSdRun {
     return {
       stop: () => {
         ended = true;
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+        const running = () => child.exitCode === null && child.signalCode === null;
+        if (!running()) return;
+        child.kill("SIGTERM");
+        setTimeout(() => {
+          if (running()) child.kill("SIGKILL");
+        }, STOP_GRACE_MS).unref();
       },
     };
   };

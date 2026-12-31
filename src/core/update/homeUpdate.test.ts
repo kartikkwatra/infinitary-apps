@@ -70,6 +70,16 @@ describe("the first mate's computer's update, as a paired view sees it", () => {
       offered: null,
       problem: m.viewHomeUpdateAtComputer(),
     });
+    // Issue #2494: a NixOS computer with no screen draws no notice, so the view says how it updates.
+    const nixos = createHomeUpdates({
+      updates: updater(macStatus({ install: undefined, nixConfiguration: true })).updates,
+      stops,
+    });
+    expect(await nixos.status()).toMatchObject({
+      step: "elsewhere",
+      offered: null,
+      problem: "Your Nix configuration installs this copy: replace its recipe there, then rebuild.",
+    });
     // A Linux package that asks for a password installs only at the computer.
     const password = createHomeUpdates({
       updates: updater(macStatus({ install: { asksPassword: true } })).updates,
@@ -181,6 +191,9 @@ describe("the first mate's computer's update, as a paired view sees it", () => {
       waitingFor: ["Fix the flaky test"],
     });
     expect(mac.install).toHaveBeenCalledTimes(1);
+    // #3530: it says when it waits for words someone there has not sent.
+    mac.move({ work: { state: "saving", tasks: [], words: true } });
+    expect(await home.status()).toMatchObject({ step: "saving", waitingFor: [], words: true });
     mac.move({ work: undefined, phase: "idle" });
     mac.end({ ok: false, problem: "The download could not be verified." });
     await vi.waitFor(async () =>

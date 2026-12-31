@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "會隨之公開的與你有關的詞語",
   "listingStripNote": "按下之前不會傳送任何內容。",
   "listingStripNumber": "GitHub 會在建立存放庫時為它編號，條目隨後也會寫上這個編號。",
+  "listingStripPictures": "它在社群中的圖片，用虛構資料繪製",
   "listingStripPull": "{project}，透過 pull request",
   "listingStripRemoved": "此版本去掉的檔案",
   "listingStripRepository": "存放庫",

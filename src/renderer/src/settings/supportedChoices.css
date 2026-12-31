@@ -49,6 +49,15 @@
   display: contents;
 }
 
+/* Under a provider's header line, where its key menu sits, the choice keeps
+   its own two columns so its step stays the button's width. */
+.fm-choices-wide > .fm-choices-locked-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
 .fm-choices-locked-row > span {
   grid-column: 1;
 }

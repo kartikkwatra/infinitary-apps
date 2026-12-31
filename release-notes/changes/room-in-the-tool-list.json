@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "room-in-the-tool-list",
+      "reason": "Internal: six of a crewmate's tools say the rules about one field on that field instead of in the tool's own description, so the tool list an Antigravity crewmate is served has room under its unchanged limit. Every rule is still served, and nothing a person sees in the app changes."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "rebuilt-branch-typecheck-request",
+      "reason": "Internal: one ci.yml request for the branch check now runs the typecheck on a branch rebuilt on a batch's or practice version; nothing in the app changes."
+    }
+  ]
+}

@@ -31,7 +31,7 @@ data class PhoneConversationRound(
     val replaces: String?,
     /**
      * The message's id and when the computer accepted it, from the last turn, which a take back names; null on a round
-     * the last turn does not hold, or from an older computer.
+     * the last turn does not hold, or from an older computer. A page names a message an interrupt set aside itself.
      */
     val askId: String?,
     val sentAt: Double?,
@@ -88,13 +88,16 @@ data class PhoneConversationRound(
         val words: String?,
         /** The captain took the message back before any turn read it (`PhoneLastTurn.Reply.withdrawn`). */
         val withdrawn: Boolean?,
+        /** The captain interrupted the turn that read it (`PhoneLastTurn.Reply.interrupted`). */
+        val interrupted: Boolean? = null,
     ) {
-        constructor(reply: PhoneLastTurn.Reply) : this(reply.text, reply.problem, reply.eligibility, reply.words, reply.withdrawn)
+        constructor(reply: PhoneLastTurn.Reply) :
+            this(reply.text, reply.problem, reply.eligibility, reply.words, reply.withdrawn, reply.interrupted)
 
-        /** The line as the phone shows it: its own words for a message withdrawn unread. */
-        val shown: String get() = if (withdrawn == true) PhoneMessages.shellLastTurnRevertedUnread() else text
+        /** The line as the phone shows it: its own words for a message withdrawn unread or interrupted. */
+        val shown: String get() = PhoneLastTurn.Reply.line(text, withdrawn, interrupted)
         /** The whole reply as the Conversation shows it. */
-        val whole: String get() = if (withdrawn == true) shown else words ?: text
+        val whole: String get() = if (withdrawn == true || interrupted == true) shown else words ?: text
 
         companion object {
             fun read(value: JsonElement): Reply = Reply(PhoneLastTurn.Reply.read(value))
@@ -145,7 +148,7 @@ data class PhoneConversationRound(
                 typedAsMessage = kind == Kind.reply && f.has("reply"),
                 takenBack = f.boolOr("takenBack") ?: false,
                 replaces = f.stringOr("replaces"),
-                askId = null,
+                askId = f.stringOr("askId"),
                 sentAt = null,
                 // A shape this phone does not know is left out, as the Mac's view leaves it, never a round lost.
                 sent = PhoneSentPictures.of(f.raw("sent")),

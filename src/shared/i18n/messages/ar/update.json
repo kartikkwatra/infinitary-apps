@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "توقّف مثبّت النظام، لذا لم يتغيّر شيء. قال: {said}",
   "updateLinuxInstallerStoppedSilent": "توقّف مثبّت النظام، لذا لم يتغيّر شيء.",
   "updateLinuxNoPrompt": "لا توجد في هذا الحاسوب طريقة لطلب كلمة مرورك، لذا لم يُثبَّت شيء.",
+  "updateMacNoAnswer": "لم يستجب macOS في الوقت المناسب، لذا لم يُثبَّت التحديث. على الحاسوب الذي كان يُحدَّث، أغلق Infinitary وافتحه من جديد ليكتمل التحديث.",
   "updateMacNotInApplications": "انسخ Infinitary إلى التطبيقات وافتح تلك النسخة قبل التحديث.",
   "updateMacNotInstalled": "تعذّر تثبيت التحديث. حاول مرة أخرى، أو نزّل صورة القرص من صفحة الإصدارات.",
   "updateMacNotStaged": "نُزّل التحديث، لكن تعذّر تجهيزه ليحلّ محلّ هذه النسخة، لذا لم يتغير شيء. حاول مرة أخرى، أو نزّل صورة القرص من صفحة الإصدارات.",
   "updateMacTooOld": "ثبّت Infinitary على macOS Monterey أو أحدث لاستخدام التحديثات داخل التطبيق.",
+  "updateNixConfiguration": "إعدادات Nix لديك هي التي تثبّت هذه النسخة: استبدل وصفتها هناك، ثم أعد البناء.",
+  "updateNixNotInProfile": "لا يحتوي أي ملف شخصي لـ Nix في هذا الحساب على Infinitary، لذا لم يتغير شيء.",
   "updateNoRelease": "لا يتوفر أي إصدار في هذه القناة بعد.",
   "updateNoneToInstall": "لا يوجد تحديث يستطيع هذا التطبيق تثبيته بنفسه.",
   "updateNotFollowed": "لم يعد هذا التطبيق يتبع ذلك الإصدار، لذا لم يُثبَّت شيء.",
@@ -111,6 +114,7 @@
   "updateUpToDate": "محدّثة على القناة «{channel}».",
   "updateUpdatingButton": "جارٍ التحديث…",
   "updateViewRelease": "عرض الإصدار",
+  "updateWaitingButton": "قيد الانتظار…",
   "updateWindowsChannelNotPutBack": "تعذّر على Infinitary إعادة قناة التحديث التي كان يتبعها من قبل، لذا تحقّق من القناة في الإعدادات ← عام.",
   "updateWindowsInstallFailed": "توقّف المثبّت قبل أن يكتمل، لذا أُبقيت هذه النسخة.",
   "updateWindowsNoCopy": "تعذّر على Infinitary أن يفتح مجددًا بعد تحديثه. نزّل المثبّت من {page} وشغّله؛ مهامك وإعداداتك محفوظة.",
@@ -126,5 +130,6 @@
   },
   "updateWorkSaving": "جارٍ حفظ العمل قبل التحديث. ينتهي العمل الجاري أولًا، فلا يضيع شيء.",
   "updateWorkUpdating": "جارٍ التحديث. يفحص Infinitary النسخة الجديدة ثم يعيد التشغيل.",
-  "updateWorkWaitingFor": "في انتظار أن تُنهي «{task}» ما يعمل الآن."
+  "updateWorkWaitingFor": "في انتظار أن تُنهي «{task}» ما يعمل الآن.",
+  "updateWorkWaitingWords": "ينتظر التحديث إلى أن تُرسل أو تُمسح الرسالة أو الرد الذي تكتبه أو تمليه."
 }

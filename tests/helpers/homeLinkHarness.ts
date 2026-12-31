@@ -17,6 +17,7 @@ import { CoreEventBus } from "../../src/core/events";
 import type { ViewWindows } from "../../src/core/viewWindows";
 import { claimedPort } from "./claimedPort";
 import { scratchDir } from "./scratchDirs";
+import { onSentFrame } from "./sentFrames";
 
 /**
  * The device's side of a home link against the real connection and pairing
@@ -259,17 +260,7 @@ export function follow(
     dial: async (dialing, _reached, signal) => {
       const socket = await dialHome(dialing, { signal });
       sockets.push(socket);
-      const send = socket.send.bind(socket) as (...args: unknown[]) => void;
-      // A long frame goes as the fragments of one message, `fin` on its last.
-      let fragments: Buffer[] = [];
-      socket.send = ((data: string | Buffer, sending?: { fin?: boolean }, ...rest: unknown[]) => {
-        fragments.push(Buffer.from(data as Buffer));
-        if (sending?.fin !== false) {
-          wire.sent.push(JSON.parse(Buffer.concat(fragments).toString("utf8")));
-          fragments = [];
-        }
-        return send(data, sending, ...rest);
-      }) as typeof socket.send;
+      onSentFrame(socket, (frame) => wire.sent.push(frame));
       // Each frame reaches the link whole, all its parts together, or not at all.
       const emit = socket.emit.bind(socket) as (
         event: string | symbol,

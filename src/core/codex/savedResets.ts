@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { Said } from "@shared/i18n/said";
 import { said } from "@shared/i18n/said";
@@ -35,7 +36,9 @@ export type SavedResetVault = {
 /** The account as the feed and refusals name it: "Codex · Work". */
 export function accountWords(account: { providerId: string; label: string }): string {
   const provider = catalogEntry(account.providerId)?.name ?? account.providerId;
-  return account.label && account.label !== provider ? `${provider} · ${account.label}` : provider;
+  return account.label && account.label !== provider
+    ? `${provider}${FACT_GAP}${account.label}`
+    : provider;
 }
 
 /** Whether an account's provider has saved resets Codex can use: ChatGPT's Codex. */

@@ -62,7 +62,7 @@
       "closedReason": null,
       "startPolicy": "when-ready",
       "queueWait": {
-        "line": "Waiting for a computer to start it · since Jan 10, 4:00 PM",
+        "line": "Waiting for a computer to start it\u2003since Jan 10, 4:00 PM",
         "since": 864000000
       },
       "flags": {
@@ -155,7 +155,7 @@
       "closedReason": null,
       "startPolicy": "on-request",
       "queueWait": {
-        "line": "Your first mate has not looked at it yet · since Jan 10, 4:00 PM",
+        "line": "Your first mate has not looked at it yet\u2003since Jan 10, 4:00 PM",
         "said": {
           "m": "taskQueueWaitFilingUnread"
         },

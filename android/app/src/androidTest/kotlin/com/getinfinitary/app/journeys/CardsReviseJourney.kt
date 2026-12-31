@@ -44,7 +44,7 @@ class CardsReviseJourney : Journey() {
         requireVisible(By.res("card-back"), "the card's back")
         requireVisible(By.text(mate).hasAncestor(By.res("card-back")), "the first mate's handoff in the thread")
         headDown()
-        assertEquals("The back counts the thread\n${dump()}", "THREAD · 2", requireVisible(By.res("thread-count")).text)
+        assertEquals("The back counts the thread\n${dump()}", "Thread\u20032", requireVisible(By.res("thread-count")).text)
         picture("1-thread-open-before-revision")
 
         val revised = home("flip-card-revise")
@@ -53,7 +53,7 @@ class CardsReviseJourney : Journey() {
         // The revision has reached the phone once the thread counts its "revised:" line and the answer after it, on
         // whichever side shows.
         eventually("The revision's thread lines never reached the phone", REVISION_MS) {
-            device.findObject(By.res("thread-count"))?.text == "THREAD · 4" ||
+            device.findObject(By.res("thread-count"))?.text == "Thread\u20034" ||
                 device.findObject(By.res("thread-cue"))?.contentDescription?.endsWith("4") == true
         }
         picture("2-after-revision")

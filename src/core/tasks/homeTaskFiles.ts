@@ -10,7 +10,6 @@ import {
   type KeptFilesView,
 } from "@shared/keptFiles";
 import type { WorkOrderResponse } from "@shared/work";
-import type { OutsideReads } from "../integrations/outsideReads";
 import type { Ticker } from "../orchestrator/ticker";
 import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
@@ -22,6 +21,7 @@ import { KeptFilesElsewhere, type KeptFilesRefusal } from "./keptFilesElsewhere"
 import { keptGoes } from "./keptFilesStore";
 import { KeptWorkingFiles, type KeptWorkingFilesOptions } from "./keptWorkingFiles";
 import type { LeftoverPrograms } from "./leftoverPrograms";
+import { noteMounts } from "./mountNotes";
 import { RESTING_PASS_MS, type RestingTask, RestingTaskFiles } from "./restingTaskFiles";
 import type { TaskService } from "./taskService";
 import {
@@ -109,6 +109,7 @@ export function startHomeTaskFiles(
     settings,
     outsideReads,
     holds,
+    awayCopies,
   }: {
     paths: ClosedTaskFilesOptions["paths"] &
       KeptWorkingFilesOptions["paths"] &
@@ -129,8 +130,9 @@ export function startHomeTaskFiles(
       | "getKeptFilesThere"
       | "setKeptFilesThere"
     >;
-    outsideReads: Pick<OutsideReads, "filesOf" | "removed">;
+    outsideReads: KeptWorkingFilesOptions["outside"];
     holds?: ClosedTaskFilesOptions["holds"];
+    awayCopies?: TaskTempFilesOptions["awayCopies"];
   },
 ): KeptFilesControl {
   const removals = {
@@ -216,6 +218,7 @@ export function startHomeTaskFiles(
       if (result.status === "kept") void elsewhere.sweep();
       return result;
     },
+    awayCopies,
     leftoversSettled: (taskId) => leftoverPrograms.settled(taskId),
     deleteInBackground: (dir) => workspace.deleteInBackground(dir),
     now: ticker.now,
@@ -235,6 +238,7 @@ export function startHomeTaskFiles(
     trashDir: paths.worktreeTrashDir,
     deleteInBackground: (dir) => workspace.deleteInBackground(dir),
     now: ticker.now,
+    staysMounted: (id, mounts) => noteMounts(tasks, id, "cacheMounts", mounts),
   });
   void restingTaskFiles.settle();
   ticker.register("resting-task-files", RESTING_PASS_MS, () => restingTaskFiles.sweep());

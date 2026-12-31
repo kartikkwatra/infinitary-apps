@@ -1,16 +1,25 @@
 {
   "communityAbout": "詳細",
   "communityAdd": "追加",
+  "communityAddCount": {
+    "plural": "count",
+    "other": "追加{count}回"
+  },
   "communityAddNamed": "{name} を追加",
   "communityAdded": "追加済み",
   "communityAddedNoPanels": "追加したパネルはまだありません。",
   "communityAddedNoRunbooks": "追加したランブックはまだありません。",
+  "communityAdds": "追加回数",
+  "communityAddsFew": "追加10回未満",
+  "communityAddsMonth": "{total}回（うち過去30日間に{month}回）",
   "communityAllFiles": "すべてのファイル",
   "communityAllKinds": "すべて",
   "communityAwayAdd": "{computer} と連絡がつかないため、今は何も追加できません。",
+  "communityAwayChange": "{computer} と連絡がつかないため、今は何も変更できません。",
+  "communityAwayOwn": "{computer} と連絡がつきません。連絡がついたら、追加したものと作ったものが表示されます。",
   "communityAwayRead": "{computer} と連絡がつきません。連絡がついたら、みんなが共有しているものが表示されます。",
   "communityBackTo": "{tab}に戻る",
-  "communityBy": "作者 {author} · v{version}",
+  "communityBy": "作者 {author}\u2003v{version}",
   "communityByAuthor": "作者 {author}",
   "communityCrewCare": "慎重さ",
   "communityCrewChanges": "{files} への変更のレビュー",
@@ -37,6 +46,7 @@
   "communityFind": "ランブックやパネルを検索",
   "communityGuideWhen": "一等航海士が使うとき",
   "communityInside": "内容",
+  "communityItemUpdateThere": "内容を見るには、{computer} の Infinitary をアップデートしてください。",
   "communityLicense": "ライセンス",
   "communityMine": "自作",
   "communityMineFailed": "作ったものを読み取れませんでした。",
@@ -46,11 +56,18 @@
   "communityMineNoRunbooks": "作ったランブックはまだありません。一等航海士に頼んで作ってもらいましょう。",
   "communityMineNotShared": "共有していません。",
   "communityMineShared": "バージョン {version} として共有中です。",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "other": "バージョン {version} として共有中です。追加は{count}回です。"
+  },
+  "communityMineSharedFew": "バージョン {version} として共有中です。追加は10回未満です。",
   "communityMineSharing": "共有の準備中です。公開する前にカードで確認します。",
   "communityMineSignedOut": "共有されているかどうかを見るには、設定で GitHub にサインインしてください。",
   "communityMineTakenBack": "あなたが取り下げました。追加した人の手元のコピーは残ります。",
   "communityMineTakingBack": "取り下げの準備中です。変更する前にカードで確認します。",
   "communityMoreBy": "{author} のほかの作品",
+  "communityMostAddedPanels": "追加が多いパネル",
+  "communityMostAddedRunbooks": "追加が多いランブック",
   "communityNewestPanels": "新しいパネル",
   "communityNewestRunbooks": "新しいランブック",
   "communityNoMatch": "「{words}」に一致する共有項目はありません。",
@@ -60,6 +77,11 @@
   "communityNoRunbooks": "共有されているランブックはまだありません。",
   "communityNotRead": "まだ読み取っていません。",
   "communityNothing": "なし",
+  "communityOrder": "並び順",
+  "communityOrderAdded": "追加が多い順",
+  "communityOrderBest": "一致度順",
+  "communityOrderNewest": "新しい順",
+  "communityOrderUpdated": "更新が新しい順",
   "communityOtherFiles": "テキストとして表示できないもの：{files}。",
   "communityOutOfReach": "一覧に接続できませんでした。前回の読み取り：{ago}。",
   "communityOutOfReachNever": "一覧に接続できませんでした。インターネット接続を確認して、もう一度お試しください。",
@@ -68,6 +90,10 @@
     "other": "{count}件のパネル"
   },
   "communityPanels": "パネル",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "other": "パネル{count}件（追加が多い順）"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "other": "パネル{count}件（一致度順）"
@@ -77,10 +103,16 @@
     "other": "パネル{count}件（新しい順）"
   },
   "communityPanelsPlace": "共有パネル",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "other": "パネル{count}件（更新が新しい順）"
+  },
   "communityPartCount": {
     "plural": "count",
     "other": "{count}件のカードパーツ"
   },
+  "communityPictureMadeUp": "このパネルが架空のデータを描いたものです。",
+  "communityPictureOf": "{name}の画像",
   "communityPlaceWords": "検索, 追加, 見て回る, ほかの人",
   "communityReading": "一覧を読み取り中…",
   "communityReadingFiles": "ファイルを読み取り中…",
@@ -88,6 +120,10 @@
   "communityReportNamed": "{name} を報告する",
   "communityRepository": "リポジトリ",
   "communityRunbooks": "ランブック",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "other": "ランブック{count}件（追加が多い順）"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "other": "ランブック{count}件（一致度順）"
@@ -97,6 +133,10 @@
     "other": "ランブック{count}件（新しい順）"
   },
   "communityRunbooksPlace": "共有ランブック",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "other": "ランブック{count}件（更新が新しい順）"
+  },
   "communityShareNewVersion": "新しいバージョンを共有",
   "communityShareNewVersionNamed": "{name} の新しいバージョンを共有",
   "communityShared": "みんなが共有しているランブックとパネル",
@@ -116,7 +156,6 @@
     "plural": "count",
     "other": "{count}件のバージョンをすべて表示"
   },
-  "communityShowMore": "さらに表示",
   "communityShowMoreCount": {
     "plural": "count",
     "other": "さらに{count}件表示"
@@ -134,6 +173,8 @@
   "communityTryAgain": "再試行",
   "communityUnreadable": "このバージョンの Infinitary では最新の一覧を読み取れません。表示するには Infinitary をアップデートしてください。",
   "communityUpdateThere": "みんなが共有しているものを見るには、{computer} の Infinitary をアップデートしてください。",
+  "communityUpdatedPanels": "最近更新されたパネル",
+  "communityUpdatedRunbooks": "最近更新されたランブック",
   "communityVersionShared": "{version}、{day}に共有",
   "communityVersions": {
     "plural": "count",

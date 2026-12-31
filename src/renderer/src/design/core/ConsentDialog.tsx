@@ -17,6 +17,7 @@ export function ConsentDialog({
   facts,
   act,
   actDisabled = false,
+  acting = false,
   onAct,
   onClose,
   children,
@@ -27,6 +28,8 @@ export function ConsentDialog({
   /** The act's verb on the primary button: "Turn on", "Allow". */
   act: string;
   actDisabled?: boolean;
+  /** The act was pressed and its answer is on the way: the button says so. */
+  acting?: boolean;
   onAct: () => void;
   onClose: () => void;
   /** A field the act needs, under the rows. */
@@ -88,7 +91,7 @@ export function ConsentDialog({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (!actDisabled) onAct();
+            if (!actDisabled && !acting) onAct();
           }}
           style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}
         >
@@ -147,7 +150,13 @@ export function ConsentDialog({
             <Button variant="ghost" size="sm" onClick={onClose}>
               {m.uiConsentNotNow()}
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={actDisabled}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={actDisabled}
+              pending={acting}
+            >
               {act}
             </Button>
           </div>

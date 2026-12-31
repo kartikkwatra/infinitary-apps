@@ -6,7 +6,7 @@
 .inf-annotation-count,
 .inf-annotation-hint,
 .inf-annotation-actions > span {
-  font: var(--text-xs) / 1.5 var(--font-mono);
+  font: var(--text-sm) / 1.5 var(--font-ui);
   color: var(--fg-3);
 }
 .inf-queued-note {

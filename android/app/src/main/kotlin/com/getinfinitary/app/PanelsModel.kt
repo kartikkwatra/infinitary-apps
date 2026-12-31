@@ -37,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -161,6 +162,10 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
             scope.launch { read() }
         }
         session.onPanelGrant = { for (page in all()) page.regrant() }
+        // What the phone holds became the computer's now again: the folded headers' pages catch up.
+        scope.launch {
+            merge(session.catchingUp, session.reach).collect { if (session.readsCurrent) for (page in pages.values) page.current() }
+        }
         scope.launch { delay(SETTLE_MS); patient = false }
         read()
         var turn = 0

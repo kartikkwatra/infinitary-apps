@@ -101,7 +101,19 @@ export type LinuxSeal = {
  */
 export interface SecretCustody {
   seal?: LinuxSeal;
-  read(slot: CustodySlot): Promise<CustodyRead>;
+  /**
+   * Whether the store gave no answer the last time it was asked, as a stalled
+   * keyring does; only a store with its own time limit can say so. It is a
+   * fact about the wait, never a reason to use anything but a fresh read.
+   */
+  silent?(): boolean;
+  /** Hears each time `silent` changes, once the asking that changed it is over. */
+  onSilent?(hear: (silent: boolean) => void): void;
+  /**
+   * `leave` ends this caller's wait for its turn once the work it reads for
+   * was given up; it answers unavailable then.
+   */
+  read(slot: CustodySlot, leave?: AbortSignal): Promise<CustodyRead>;
   /** A lost write reply rejects; it is not a definite locked/unavailable refusal. */
   write(slot: CustodySlot, bytes: Buffer): Promise<CustodyWrite>;
   /**

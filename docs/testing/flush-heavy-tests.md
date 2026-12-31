@@ -11,6 +11,11 @@ so the load clock cannot leave that wait out of a test's limit as it does on Lin
 `src/main/view/pairedRecovery.test.ts` is such a file:
 it runs on Windows to check the real private-file writer and its flushes,
 so it keeps them real.
+`src/core/plugins/folderPanel.windows.integration.test.ts` is another:
+the app makes the panels' workspace a real git repository first,
+and git's `init`, `add` and `commit` wait on the same disk,
+over 5 seconds together beside other programs' writes and under 0.4 seconds on the checkout's disk.
+It hands `checkoutScratchDir` to the plugin installer's `harness` as `scratch`.
 A test that loops over cases, each with a home of its own, is one test per case instead, so each case has the whole limit.
 
 The Windows tests job keeps its temp folder where it is:

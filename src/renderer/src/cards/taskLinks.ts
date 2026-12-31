@@ -1,7 +1,7 @@
+import { TASK_KEYS_PER_READ } from "@shared/boardDelta";
 import type { FrameTaskPoint } from "@shared/plugins/bridge";
 import { taskKeysIn } from "@shared/taskKeys";
 import type { TaskBoard, TaskView } from "@shared/tasks";
-import { TASK_KEYS_PER_READ } from "@shared/tasks";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLitTaskId } from "../plugins/point/litTask";
 import { openTaskFromKey } from "../plugins/point/openTask";

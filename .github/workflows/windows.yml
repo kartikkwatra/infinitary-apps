@@ -92,6 +92,14 @@ on:
         required: false
         type: string
         default: ''
+      # Only release.yml's call takes it, for an alpha (docs/alpha.md,
+      # "Failed alpha checks"): a batch's, an outside pull request's and a
+      # stable's Windows-only tests fail on a test's first failure.
+      confirm_tests:
+        description: Confirm a failed Windows-only test file, three rounds, in the tests job, which goes on with its list when they pass
+        required: false
+        type: boolean
+        default: false
     outputs:
       sums:
         description: >-
@@ -208,6 +216,7 @@ jobs:
       - &requested-version
         name: Check a branch of this project holds the requested version
         if: github.event_name == 'workflow_dispatch' && github.workflow == 'windows'
+        timeout-minutes: 5
         env:
           VERSION: ${{ inputs.ref }}
           SERVER: ${{ github.server_url }}
@@ -252,12 +261,14 @@ jobs:
             exit 1
           fi
           echo "Branch $holder holds $VERSION."
-      # A refused checkout waits until GitHub takes the job's token again,
-      # then runs once more (docs/testing.md, "GitHub refusing a job's
-      # token"); the wait runs in the portable Git's bash with its curl.
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging"); the wait runs in the
+      # portable Git's bash with its curl.
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &build-checkout
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
@@ -266,10 +277,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -291,6 +313,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *build-checkout
       # Every local action here comes from the workflow's own commit and runs
       # against the source above: a stable builds its alpha's commit, which
@@ -304,6 +327,7 @@ jobs:
         name: Check out the workflow's own actions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &build-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -323,6 +347,7 @@ jobs:
       - name: Check out the workflow's own actions again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *build-tooling
       # pnpm, Electron and electron-builder's tools from the Actions cache, as
       # every other job takes them (docs/testing.md, "pnpm's own download",
@@ -373,8 +398,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: ${{ !steps.reuse.outputs.run }}
         timeout-minutes: 20
-        env:
-          INFINITARY_PHONE_FILES: skip
       # The update check's test versions read their releases from the clean
       # machine's own feed; nothing this run builds then is published.
       - name: Point the test versions at the clean machine's feed
@@ -590,7 +613,9 @@ jobs:
   tests:
     name: ${{ format('{0} · Run the Windows-only tests', (inputs.trigger || 'Manual request')) }}
     runs-on: ${{ inputs.hosted && 'windows-2025' || vars.WINDOWS_RUNNER || 'windows-2025' }}
-    timeout-minutes: 30
+    # The whole list took 20.5 minutes in an alpha cut, and three rounds of
+    # its slowest file add five.
+    timeout-minutes: ${{ inputs.confirm_tests && 45 || 30 }}
     # The batch's and the cut's stop's group for this job, as the build's.
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-windows-tests', github.run_id, github.run_attempt) }}
@@ -605,6 +630,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: *build-checkout
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
@@ -614,11 +640,13 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *build-checkout
       - id: tooling
         name: Check out the workflow's own actions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: *build-tooling
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
@@ -628,6 +656,7 @@ jobs:
       - name: Check out the workflow's own actions again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *build-tooling
       - *pnpm
       - *node
@@ -639,13 +668,21 @@ jobs:
       # it runs and why it runs here. The list is the workflow's own version's,
       # not the checked-out source's, so a release from an older commit reads
       # it too. Each runs alone, in the order of the file names, and the first
-      # failure ends the step.
-      - name: Run each Windows-only test
+      # failure ends the step. With confirm_tests, a file that failed runs
+      # three more rounds here first, as verify.yml's lanes confirm theirs:
+      # the list goes on when every round passes, and the first failed round
+      # ends the step. The rounds are run here rather than by
+      # scripts/batch-confirm.ts, which cannot start pnpm on Windows.
+      - id: tests
+        name: Run each Windows-only test
         if: ${{ !inputs.tests }}
+        env:
+          CONFIRM: ${{ inputs.confirm_tests }}
         run: |
           shopt -s nullglob
           entries=(.release-tooling/.github/windows-tests/*.yml)
           if [ ${#entries[@]} -eq 0 ]; then echo "::error::no entries in .github/windows-tests/"; exit 1; fi
+          confirmed=
           for entry in "${entries[@]}"; do
             name=$(sed -n 's/^name: //p' "$entry" | tr -d '\r')
             file=$(sed -n 's/^test: //p' "$entry" | tr -d '\r')
@@ -654,8 +691,29 @@ jobs:
             failed=0
             pnpm exec vitest run "$file" || failed=1
             echo "::endgroup::"
-            if [ "$failed" = 1 ]; then echo "::error::$name failed ($file)"; exit 1; fi
+            if [ "$failed" = 0 ]; then continue; fi
+            if [ "$CONFIRM" != true ]; then echo "::error::$name failed ($file)"; exit 1; fi
+            for round in 1 2 3; do
+              echo "Confirm round $round of 3: $file"
+              if ! pnpm exec vitest run "$file"; then
+                echo "Failed in round $round of 3."
+                echo "::error::$name failed again ($file)"
+                exit 1
+              fi
+            done
+            echo "::warning title=Passed on its confirm::$file failed once and passed three more rounds on the same version."
+            printf '### Passed on its confirm\n\n%s failed once and passed three more rounds on the same version.\n' "$file" >> "$GITHUB_STEP_SUMMARY"
+            confirmed="${confirmed:+$confirmed }$file"
+            echo "confirmed=$confirmed" >> "$GITHUB_OUTPUT"
           done
+      # The run's jobs list only step names, so this step is how a cut finds
+      # that a file here needed its confirm (scripts/cut-second-look.mjs,
+      # WINDOWS_CONFIRM_STEP), though a later file then failed the job.
+      - name: Name the Windows-only tests that passed on their confirm
+        if: ${{ always() && steps.tests.outputs.confirmed != '' }}
+        env:
+          CONFIRMED: ${{ steps.tests.outputs.confirmed }}
+        run: 'echo "Passed on their confirm: $CONFIRMED"'
       # A pushed branch's check names the Windows-only tests its change
       # reaches (scripts/unit-repeats.ts --windows), each run alone as the
       # step above runs its entries, and every one runs though another failed.
@@ -686,6 +744,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &wait-checkout
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -700,6 +759,7 @@ jobs:
       - name: Check out again once GitHub takes the token
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *wait-checkout
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
@@ -787,6 +847,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &check-checkout
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
@@ -799,12 +860,14 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *check-checkout
       # The workflow's own actions, as the build takes them.
       - id: tooling
         name: Check out the workflow's own actions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &check-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -824,6 +887,7 @@ jobs:
       - name: Check out the workflow's own actions again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *check-tooling
       - uses: ./.release-tooling/.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -1017,6 +1081,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &update-checkout
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
@@ -1029,12 +1094,14 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *update-checkout
       # The workflow's own actions, as the build takes them.
       - id: tooling
         name: Check out the workflow's own actions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &update-tooling
           ref: ${{ github.sha }}
           path: .release-tooling
@@ -1054,6 +1121,7 @@ jobs:
       - name: Check out the workflow's own actions again
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *update-tooling
       - uses: ./.release-tooling/.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020

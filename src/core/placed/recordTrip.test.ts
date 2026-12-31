@@ -8,8 +8,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
-import { SESSION_COPY_FROM_MAX, type WorkOrderRequest, type WorkOrderResponse } from "@shared/work";
+import { SESSION_COPY_FROM_MAX } from "@shared/work";
 import { PLACED_COPY_CHUNK_BYTES } from "@shared/workIdentity";
 import { describe, expect, it } from "vitest";
 import {
@@ -19,6 +20,8 @@ import {
   swapForLink,
   writeFiles,
 } from "../../../tests/helpers/folderTrip";
+import { stepsRead, writeSteps } from "../../../tests/helpers/leftDatabases";
+import { type Answer, homeCopy, TASK, trip } from "../../../tests/helpers/recordTrip";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   ANTIGRAVITY_TOKEN_FILE_NAME,
@@ -26,9 +29,7 @@ import {
   applyAntigravityLink,
 } from "../antigravity/antigravityFolder";
 import { antigravityCrewHome } from "../antigravity/antigravityHomes";
-import { PlacedTasks } from "../helper/placedTasks";
-import { RecordCopy } from "./recordCopy";
-import { WorkDevices } from "./workDevices";
+import { removeInterruptedReturns } from "./recordCopy";
 
 /**
  * A placed task's record on its way home: the work computer's real copy
@@ -39,55 +40,7 @@ import { WorkDevices } from "./workDevices";
  * out on both ends (170935822b, 9c6fc326e4).
  */
 
-const TASK = "a1b2c3d4";
-const COMPUTER = "work-mini";
 const SIGN_INS = [ANTIGRAVITY_TOKEN_FILE_NAME, ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME];
-
-type Answer = WorkOrderResponse<"inf:session:copy">;
-
-/** The home's copy of the task's record at `recordDir`, fed by `answer`. */
-function homeCopy(
-  recordDir: string,
-  answer: (order: WorkOrderRequest<"inf:session:copy">[0]) => Promise<Answer>,
-): RecordCopy {
-  const devices = new WorkDevices();
-  devices.attach({
-    ask: async (_device, channel, args) => {
-      if (channel !== "inf:session:copy") throw new Error(`asked ${channel}`);
-      return answer((args as WorkOrderRequest<"inf:session:copy">)[0]);
-    },
-    onWorkDevice: () => () => {},
-    onViewDevice: () => () => {},
-  });
-  return new RecordCopy(
-    {
-      task: TASK,
-      deviceId: COMPUTER,
-      devices,
-      now: () => 0,
-      log: () => {},
-      following: () => false,
-      callOpen: () => false,
-    },
-    recordDir,
-  );
-}
-
-/** A work computer holding the task, the home's copy answered by it, and every file name it sent. */
-function trip(root: string) {
-  const tasks = new PlacedTasks(join(root, "work"));
-  const sessions = tasks.ensure(TASK).sessions;
-  const recordDir = join(root, "home", "sessions");
-  const sent: string[] = [];
-  const copy = homeCopy(recordDir, async (order) => {
-    const answer = await tasks.copy(order.task, order.from, {
-      withoutStaged: order.withoutStaged === true,
-    });
-    sent.push(...answer.files.map((file) => file.name));
-    return answer;
-  });
-  return { sessions, recordDir, copy, sent };
-}
 
 /** A sent piece of a file whole, as an older work computer's answer carries it. */
 function piece(name: string, text: string): Answer["files"][number] {
@@ -101,6 +54,60 @@ function plainFilesUnder(dir: string): string[] {
     .map((name) => name.split(sep).join("/"))
     .sort();
 }
+
+/** INF-20701: return accepts earlier workers' history, never their machine-local store. */
+it("keeps the live Antigravity store when an earlier worker sends its own", async () => {
+  const root = scratchDir("record-return-legacy-");
+  const recordDir = join(root, "sessions");
+  const store = "antigravity/antigravity-cli/conversations/c1.db";
+  writeFiles(recordDir, [store]);
+  const copy = homeCopy(recordDir, async () => ({
+    files: [piece(store, "earlier worker's conversation"), piece("s1.jsonl", "returned history")],
+    more: false,
+  }));
+  await copy.copyAgain();
+  expect(readFileSync(join(recordDir, store), "utf8")).toBe(`content of ${store}\n`);
+  expect(readFileSync(join(recordDir, "s1.jsonl"), "utf8")).toBe("returned history");
+});
+
+/** Outside issue #2400: an older database's log left beside the newer one loses its newest rows. */
+it("brings a database in the record home whole over an older one left with its log", async () => {
+  const root = scratchDir("record-return-database-");
+  const { sessions, recordDir, copy } = trip(root);
+  writeSteps(join(recordDir, "notes.db"), 1, 33, "its log");
+  writeSteps(join(sessions, "notes.db"), 1, 111, "closed");
+  await copy.copyAgain();
+  expect(stepsRead(join(recordDir, "notes.db"), root)).toBe(
+    "111 rows to step 111, 0 half made, check ok",
+  );
+});
+
+/** INF-20701: an interrupted return cannot leave an unswept second copy in a live task folder. */
+it("continues clearing interrupted returns if a worker's earlier copy cannot be removed", async () => {
+  const root = scratchDir("record-return-boot-");
+  const refused = "message-draft";
+  writeFiles(root, [
+    `${refused}/sessions.returning/sessions/s1.jsonl`,
+    `${TASK}/sessions.returning/sessions/s1.jsonl`,
+    `${TASK}/sessions/s1.jsonl`,
+  ]);
+  const blocked = join(root, refused, "sessions.returning");
+  const failures: unknown[] = [];
+  await removeInterruptedReturns(
+    [join(root, refused, "sessions"), join(root, TASK, "sessions")],
+    (error) => failures.push(error),
+    async (path) => {
+      if (path === blocked) throw Object.assign(new Error("file in use"), { code: "EBUSY" });
+      await rm(path, { recursive: true, force: true });
+    },
+  );
+  expect(failures).toHaveLength(1);
+  expect(existsSync(blocked)).toBe(true);
+  expect(existsSync(join(root, TASK, "sessions.returning"))).toBe(false);
+  expect(readFileSync(join(root, TASK, "sessions/s1.jsonl"), "utf8")).toBe(
+    `content of ${TASK}/sessions/s1.jsonl\n`,
+  );
+});
 
 describe("a placed task's record copied home", () => {
   it.each(LINK_ROWS)(

@@ -60,12 +60,12 @@ export type AnswerDeliveryHost = {
  */
 export function cardLookups(cards: {
   snapshot: () => readonly Pick<Card, "id" | "title">[];
-  ended: { get: (cardId: string) => Pick<Card, "id" | "title"> | undefined };
+  ended: { told: { get: (cardId: string) => Pick<Card, "id" | "title"> | undefined } };
   past: (cardId: string) => PastCard | undefined;
 }): Pick<AnswerDeliveryHost, "cardTitle" | "withdrawnTitle"> {
   return {
     cardTitle: (cardId) =>
-      (cards.snapshot().find((card) => card.id === cardId) ?? cards.ended.get(cardId))?.title,
+      (cards.snapshot().find((card) => card.id === cardId) ?? cards.ended.told.get(cardId))?.title,
     withdrawnTitle: (cardId) => {
       const past = cards.past(cardId);
       return past?.ending.how === "author-withdrawal" ? past.title : undefined;

@@ -7,9 +7,16 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import kotlin.math.roundToInt
 
 /**
  * The phone shares each open card's unsent picks with every other screen (docs/android.md, "Cards"; docs/ios.md, "Unsent
@@ -20,11 +27,19 @@ import org.junit.Test
 class PhoneCardDraftsTest {
     /** The computer as the phone reaches it: each change the phone sent, and the pause, which runs when the test says. */
     private class Home(private val test: TestScope, private val kept: Kept) {
+        /** What happens on the phone while a request is on its way: true once the request is lost. */
+        var onTheWay: () -> Boolean = { false }
         val sent = mutableListOf<JsonElement>()
+        val sentCards = mutableListOf<String>()
         private class Pause(val run: () -> Unit) { var cancelled = false }
         private val pauses = mutableListOf<Pause>()
         val drafts = PhoneCardDrafts(
-            send = { _, change -> sent += change; kept.change(change) },
+            send = { card, change ->
+                sentCards += card
+                sent += change
+                if (onTheWay()) throw IOException("link lost")
+                kept.change(change)
+            },
             canSend = { true },
             later = { run -> val pause = Pause(run); pauses += pause; PhoneDraftTimer { pause.cancelled = true } },
             scope = test.backgroundScope,
@@ -49,10 +64,13 @@ class PhoneCardDraftsTest {
      * a part changed after a request's `since` keeps the newer value, and every part taken moves to one new revision.
      */
     private class Kept(var draft: PhoneCardDraft) {
+        /** The card ended, and this computer keeps no ended card's draft. */
+        var closed = false
         private val revisions = mutableMapOf<String, Int>()
 
         /** The computer's answer to the phone's `inf:cards:draft` request. */
         fun change(asked: JsonElement): JsonElement {
+            if (closed) return json(mapOf("refused" to "closed"))
             val since = asked["since"].numeric?.toInt() ?: 0
             fun current(part: String) = (revisions[part] ?: 0) <= since
             val taken = asked["answers"].list.filter { current("answer:" + it["name"].text) }
@@ -66,11 +84,21 @@ class PhoneCardDraftsTest {
                 if (at >= 0) answers[at] = answer else answers += answer
             }
             if (words != null) revisions["words"] = revision
-            draft = draft.copy(revision = revision, answers = answers, words = words ?: draft.words)
+            val pick = asked["reviewModel"]?.takeIf { current("reviewModel") }
+            if (pick != null) revisions["reviewModel"] = revision
+            draft = draft.copy(revision = revision, answers = answers, words = words ?: draft.words, reviewModel = pick ?: draft.reviewModel,
+                broughtOver = draft.broughtOver - taken.mapNotNull { it["name"].text }.toSet())
             return JsonObject(mapOf("draft" to json(mapOf(
                 "cardId" to draft.cardId, "lifecycle" to draft.lifecycle, "revision" to draft.revision,
-                "answers" to draft.answers, "words" to draft.words, "notes" to draft.notes,
-            ))))
+                "answers" to draft.answers, "words" to draft.words, "notes" to draft.notes, "unsentPicks" to draft.unsentPicks,
+                "broughtOver" to draft.broughtOver,
+            ) + if (draft.reviewModel is JsonNull) emptyMap() else mapOf("reviewModel" to draft.reviewModel))))
+        }
+
+        /** Another screen's model pick, JSON's null for Auto, taken as the other `elsewhere` takes its answers. */
+        fun elsewhere(pick: JsonElement): PhoneCardDraft {
+            change(JsonObject(mapOf("since" to JsonPrimitive(draft.revision), "reviewModel" to pick)))
+            return draft
         }
 
         /** Another screen's change, taken over everything the phone sent: the draft its live frame carries. */
@@ -121,14 +149,63 @@ class PhoneCardDraftsTest {
         }
     }
 
+    /** How a card's playable preview takes a setting from another screen: as it is, rounded to tens, or not at all. */
+    private enum class PreviewKind {
+        Applies, Rounds, Keeps;
+
+        fun drawn(value: Int) = if (this == Rounds) (value / 10.0).roundToInt() * 10 else value
+    }
+
+    /**
+     * A card page holding a playable preview, as the bridge keeps it (src/shared/plugins/frameScript.ts and
+     * frameFormScript.ts) under the phone's own rule for `fill` (app/CardBody.kt): it starts with the draft the phone
+     * held as it was made and each change since, shows its own opening value first, and says which values it set itself.
+     */
+    private class Preview(private val test: TestScope, private val drafts: PhoneCardDrafts, private val kind: PreviewKind) {
+        var value = OPENING
+            private set
+        private var byPage = true
+        private var open = false
+        private val waiting = listOfNotNull(lookOf(drafts.fill(CARD).list)).toMutableList()
+        private var posted: Pair<Int, Boolean>? = null
+
+        fun fill(answers: JsonElement): Boolean {
+            val given = lookOf(answers.list) ?: return open
+            if (!open) { waiting += given; return false }
+            take(given)
+            test.backgroundScope.launch { post() }
+            return true
+        }
+
+        private fun take(given: Int) {
+            if (kind == PreviewKind.Keeps || kind.drawn(given) == value) return
+            value = kind.drawn(given)
+            byPage = true
+        }
+
+        fun start() {
+            open = true
+            waiting.forEach(::take)
+            post()
+        }
+
+        fun move(to: Int) { value = to; byPage = false; post() }
+
+        private fun post() {
+            val reading = value to byPage
+            if (reading == posted) return
+            posted = reading
+            drafts.read(CARD, JsonArray(listOf(look(value))), if (byPage) setOf("look") else emptySet())
+        }
+
+        companion object { const val OPENING = 16 }
+    }
+
     /** A phone holding one open card whose draft holds a harbour and the note's words the person typed in its body. */
     private fun TestScope.typedIn(words: String): Pair<Home, Kept> {
         val kept = Kept(PhoneCardDraft(CARD, "open-1", 1, listOf(SOUTH, crewNote(words))))
         val home = Home(this, kept)
-        home.drafts.cards(listOf(PhoneCard.read(json(mapOf(
-            "id" to CARD, "lifecycleId" to "open-1", "title" to "Pick one", "author" to "firstmate",
-            "body" to "<p>Pick one</p>", "actions" to emptyList<Any>(),
-        )))))
+        home.drafts.cards(listOf(OPEN))
         home.drafts.welcome(listOf(kept.draft))
         home.settle()
         return home to kept
@@ -270,14 +347,358 @@ class PhoneCardDraftsTest {
         assertEquals(42, cases)
     }
 
+    private enum class PageStep { Read, Open, Change, Move, Again }
+    private data class Setting(val sent: List<Int>, val shown: Int, val home: Int?)
+
+    /**
+     * Formal verification, bounded check (INF-21585's goal: a card page "that opens with an older draft, or before its
+     * draft is read, never sends its opening staged value over newer answers from another window or phone"): the phone
+     * sends a preview's setting only when the person moved it here, and the page shows the newest setting it can apply.
+     * Every order of the drafts being read, a page opening, another screen's change, the person's own move and a page made
+     * anew in its place, with or without a pause past the quiet window before each step after the move, runs on the real
+     * `PhoneCardDrafts` and `PhoneDraftSync`, for a preview that applies a setting, one that rounds it and one that cannot
+     * apply it; the page follows the bridge's rules.
+     */
+    @Test fun aPreviewsSettingGoesOnlyWhenThePersonMovedItInEveryOrder() = runTest {
+        val older = 72
+        val newer = 37
+        val moved = 50
+        val orders = mutableListOf<List<PageStep>>()
+        fun extend(order: List<PageStep>, left: List<PageStep>) {
+            if (PageStep.Read in order && PageStep.Open in order) orders += order
+            // The person moves, and a page takes another's place, only once one has opened.
+            for (step in left) if (PageStep.Open in order || (step != PageStep.Move && step != PageStep.Again)) extend(order + step, left - step)
+        }
+        extend(emptyList(), PageStep.entries)
+        /** What the rule says, worked out from the order alone. */
+        fun expected(kind: PreviewKind, order: List<PageStep>, paused: List<Boolean>): Setting {
+            val sent = mutableListOf<Int>()
+            var shown = Preview.OPENING
+            var held = older
+            var read = false
+            var open = false
+            var unsent = false
+            fun goes() {
+                if (!unsent || !read) return
+                sent += moved
+                held = moved
+                unsent = false
+            }
+            for ((at, step) in order.withIndex()) {
+                if (paused[at]) goes()
+                when (step) {
+                    PageStep.Read -> { read = true; goes() }
+                    PageStep.Open -> open = true
+                    PageStep.Change -> held = newer
+                    PageStep.Move -> { shown = moved; unsent = true }
+                    // A new page that cannot apply a setting puts its own where the move was, so no move is left to send.
+                    PageStep.Again ->
+                        if (kind == PreviewKind.Keeps) { shown = Preview.OPENING; unsent = false } else shown = kind.drawn(shown)
+                }
+                // A page holding the person's own unsent move, or one that cannot apply a setting, keeps what it shows.
+                if (step != PageStep.Move && open && read && !unsent && kind != PreviewKind.Keeps) shown = kind.drawn(held)
+            }
+            goes()
+            return Setting(sent, shown, held)
+        }
+        val failures = mutableListOf<String>()
+        var cases = 0
+        for (kind in PreviewKind.entries) for (order in orders) {
+            val after = if (PageStep.Move in order) order.size - order.indexOf(PageStep.Move) - 1 else 0
+            for (mask in 0 until (1 shl after)) {
+                cases += 1
+                val paused = order.indices.map { it >= order.size - after && mask and (1 shl (it - order.size + after)) != 0 }
+                val kept = Kept(PhoneCardDraft(CARD, "open-1", 1, listOf(look(older))))
+                val home = Home(this, kept)
+                home.drafts.cards(listOf(OPEN))
+                var page = Preview(this, home.drafts, kind)
+                var detach = home.drafts.attach(CARD, page::fill)
+                for ((at, step) in order.withIndex()) {
+                    if (paused[at]) home.quiet()
+                    when (step) {
+                        PageStep.Read -> home.drafts.welcome(listOf(kept.draft))
+                        PageStep.Open -> page.start()
+                        PageStep.Change -> home.drafts.heard(kept.elsewhere(listOf(look(newer))))
+                        PageStep.Move -> page.move(moved)
+                        PageStep.Again -> {
+                            detach()
+                            page = Preview(this, home.drafts, kind)
+                            detach = home.drafts.attach(CARD, page::fill)
+                            page.start()
+                        }
+                    }
+                    home.settle()
+                }
+                home.quiet()
+                val got = Setting(home.sent.mapNotNull { lookOf(it["answers"].list) }, page.value, lookOf(kept.draft.answers))
+                val want = expected(kind, order, paused)
+                if (got != want) {
+                    val steps = order.indices.map { (if (paused[it]) "pause " else "") + order[it].name.lowercase() }
+                    failures += "${kind.name.lowercase()}: ${steps.joinToString()}: $got, not $want"
+                }
+                detach()
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+        // 86 orders, each with a pause or none before every step after the move (190 cases), for the three previews.
+        assertEquals(570, cases)
+    }
+
+    /**
+     * INF-21585: a preview's setting that did not arrive goes again only while the card still shows it, since a page made
+     * since may have put its own value in its place, which would go over another screen's newer one.
+     */
+    @Test fun aSettingThatDidNotArriveGoesAgainOnlyWhileTheCardShowsIt() = runTest {
+        for (reborn in listOf(false, true)) {
+            val kept = Kept(PhoneCardDraft(CARD, "open-1", 1))
+            val home = Home(this, kept)
+            home.drafts.cards(listOf(OPEN))
+            home.drafts.welcome(listOf(kept.draft))
+            home.onTheWay = {
+                home.onTheWay = { false }
+                if (reborn) home.drafts.read(CARD, JsonArray(listOf(look(16))), setOf("look"))
+                true
+            }
+            home.drafts.read(CARD, JsonArray(listOf(look(45))))
+            home.quiet()
+            home.drafts.welcome(listOf(kept.draft))
+            home.quiet()
+            assertEquals(if (reborn) listOf(45) else listOf(45, 45), home.sent.mapNotNull { lookOf(it["answers"].list) })
+            assertEquals(if (reborn) null else 45, lookOf(kept.draft.answers))
+        }
+    }
+
+    private class Pick(val here: Boolean, val pick: PhoneReviewPick?)
+
+    /**
+     * Formal verification, bounded check (docs/card-authoring.md, "Unsent picks follow you"; the ask, a pick "displayed
+     * more visibly directly in the button", which every screen's button shows): the last model picked for a card's review
+     * button is the one the phone and the computer both hold, where a pick made here and not yet sent counts as later than
+     * one another screen makes meanwhile, and Auto is a pick like any other; and a computer that reads no pick is sent none
+     * and shows none here. Every run of one to three picks, each made here or elsewhere, a model or Auto, each with or
+     * without a pause past the quiet window before it, on a computer that reads picks and one that does not, runs on the
+     * real `PhoneCardDrafts` and `PhoneDraftSync`.
+     */
+    @Test fun theLastModelPickedIsTheOneBothScreensHoldInEveryOrder() = runTest {
+        val sol = PhoneReviewPick("critique", "openai-codex/gpt-6.2-sol", "high", "GPT-6.2 Sol")
+        val normal = PhoneReviewPick("critique", level = "medium")
+        val steps = listOf(Pick(true, sol), Pick(true, null), Pick(false, normal), Pick(false, null))
+        val ones = steps.map { listOf(it) }
+        val twos = ones.flatMap { run -> steps.map { run + it } }
+        val threes = twos.flatMap { run -> steps.map { run + it } }
+        val failures = mutableListOf<String>()
+        var cases = 0
+        for (takes in listOf(true, false)) for (run in ones + twos + threes) for (mask in 0 until (1 shl run.size)) {
+            cases += 1
+            val kept = Kept(PhoneCardDraft(CARD, "open-1", 1))
+            val home = Home(this, kept)
+            home.drafts.readsReviewModels(takes)
+            home.drafts.cards(listOf(OPEN))
+            home.drafts.welcome(listOf(kept.draft))
+            home.settle()
+            // What the rule says: the pick the phone shows, the one the computer holds, and whether one here waits.
+            var shown: PhoneReviewPick? = null
+            var held: PhoneReviewPick? = null
+            var waits = false
+            for ((at, step) in run.withIndex()) {
+                if (mask and (1 shl at) != 0) {
+                    home.quiet()
+                    if (waits) { held = shown; waits = false }
+                }
+                if (step.here) {
+                    home.drafts.pick(CARD, step.pick)
+                    if (shown != step.pick) { shown = step.pick; waits = shown != held }
+                } else {
+                    home.drafts.heard(kept.elsewhere(step.pick?.stored ?: JsonNull))
+                    held = step.pick
+                    if (!waits) shown = held
+                }
+                home.settle()
+            }
+            home.quiet()
+            if (waits) held = shown
+            val got = PhoneReviewPick.read(home.drafts.reviewModels.value[CARD]) to PhoneReviewPick.read(kept.draft.reviewModel)
+            val want = if (takes) shown to held else null to run.lastOrNull { !it.here }?.pick
+            if (got != want || (!takes && home.sent.isNotEmpty())) {
+                val words = run.withIndex().joinToString { (at, step) ->
+                    "${if (mask and (1 shl at) != 0) "pause " else ""}${if (step.here) "here" else "elsewhere"} ${step.pick?.model ?: step.pick?.level ?: "Auto"}"
+                }
+                failures += "${if (takes) "reads" else "older"}, $words: $got, not $want, sent ${home.sent.size}"
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+        // 4 runs of one pick, 16 of two and 64 of three, each with a pause or none before every pick, on both computers.
+        assertEquals(2 * (4 * 2 + 16 * 4 + 64 * 8), cases)
+    }
+
+    /**
+     * Going back to Auto reaches the computer as JSON's null, never as a part left out, which would keep the old pick.
+     * The captain's answer, "a pick holds on that card only": going back to Auto on one card, or picking on it, leaves
+     * another card's pick as it was and sends nothing for that card.
+     */
+    @Test fun autoGoesAsANullPick() = runTest {
+        val kept = Kept(PhoneCardDraft(CARD, "open-1", 1, reviewModel = PhoneReviewPick("critique", level = "high").stored))
+        val medium = PhoneReviewPick("critique", level = "medium")
+        val home = Home(this, kept)
+        home.drafts.readsReviewModels(true)
+        home.drafts.cards(listOf(OPEN, open("card-2")))
+        home.drafts.welcome(listOf(kept.draft, PhoneCardDraft("card-2", "open-1", 1, reviewModel = medium.stored)))
+        assertEquals("high", PhoneReviewPick.read(home.drafts.reviewModels.value[CARD])?.level)
+
+        home.drafts.pick(CARD, null)
+        home.quiet()
+
+        assertEquals(listOf("""{"since":1,"lifecycle":"open-1","reviewModel":null}"""), home.sent.map(PhoneJson::write))
+        assertEquals(medium, PhoneReviewPick.read(home.drafts.reviewModels.value["card-2"]))
+
+        home.drafts.pick(CARD, PhoneReviewPick("critique", level = "low"))
+        home.quiet()
+
+        assertEquals(listOf(CARD, CARD), home.sentCards)
+        assertEquals(medium, PhoneReviewPick.read(home.drafts.reviewModels.value["card-2"]))
+    }
+
+    /**
+     * Intent (docs/card-authoring.md, "What you left on a card that ended"): words typed as the card ends go to its draft,
+     * and the phone offers Send my answers while a pick, words or a note is not sent, on an ended card only.
+     */
+    @Test fun anEndedCardKeepsWhatWasTypedAsItEndedAndOffersToSendIt() = runTest {
+        val (home, kept) = typedIn("Bring the chart")
+        assertFalse(home.drafts.sendsAnswers(CARD))
+        home.drafts.type(CARD, "After the morning tide")
+        home.drafts.cards(listOf(open(CARD, ended = true)))
+        kept.draft = kept.draft.copy(unsentPicks = 2)
+        home.drafts.welcome(listOf(kept.draft))
+        assertEquals("After the morning tide", home.drafts.words.value[CARD])
+        home.quiet()
+        assertEquals("After the morning tide", kept.draft.words)
+        assertEquals(2, home.drafts.unsentPicks.value[CARD])
+        assertTrue(home.drafts.sendsAnswers(CARD))
+        // The reply took the words, and then the computer counts its picks as sent.
+        home.drafts.type(CARD, "")
+        home.quiet()
+        assertTrue(home.drafts.sendsAnswers(CARD))
+        kept.draft = kept.draft.copy(revision = kept.draft.revision + 1, unsentPicks = 0)
+        home.drafts.heard(kept.draft)
+        assertFalse(home.drafts.sendsAnswers(CARD))
+        // Close takes the card from the computer's cards, and all it held here goes with it.
+        home.drafts.cards(emptyList())
+        assertNull(home.drafts.answers.value[CARD])
+        assertNull(home.drafts.unsentPicks.value[CARD])
+    }
+
+    /**
+     * Intent (the same section): a computer that keeps no ended card's draft leaves the phone's own picks and words as they
+     * are, and the phone offers Close alone.
+     */
+    @Test fun anEndedCardWithNoDraftOnTheComputerKeepsWhatThePhoneHolds() = runTest {
+        val (home) = typedIn("Bring the chart")
+        home.drafts.type(CARD, "After the morning tide")
+        home.quiet()
+        home.drafts.cards(listOf(open(CARD, ended = true)))
+        home.drafts.welcome(emptyList())
+        home.quiet()
+        assertEquals(setOf(SOUTH, crewNote("Bring the chart")), home.drafts.answers.value[CARD].list.toSet())
+        assertEquals("After the morning tide", home.drafts.words.value[CARD])
+        assertFalse(home.drafts.sendsAnswers(CARD))
+    }
+
+    /** Intent (the same section): such a computer refuses words typed after the card ended, and the phone keeps them. */
+    @Test fun wordsTypedAfterACardEndedStayWhenTheComputerKeepsNoDraftForIt() = runTest {
+        val (home, kept) = typedIn("Bring the chart")
+        home.drafts.cards(listOf(open(CARD, ended = true)))
+        kept.closed = true
+        home.drafts.type(CARD, "After the morning tide")
+        home.quiet()
+        assertEquals(1, home.sent.size)
+        home.drafts.welcome(emptyList())
+        home.quiet()
+        assertEquals("After the morning tide", home.drafts.words.value[CARD])
+        assertEquals(setOf(SOUTH, crewNote("Bring the chart")), home.drafts.answers.value[CARD].list.toSet())
+    }
+
+    /**
+     * Intent (the same section, and the captain's pick "Put the card aside with its picks; Close stays below"): an ended
+     * card's minus puts it aside while anything is unsent. A pick made just before the press goes to the computer first,
+     * whose count is the phone's only word that it is unsent.
+     */
+    @Test fun anEndedCardsMinusPutsItAsideWhileAPickJustMadeIsUnsentAndClosesItOnceNothingIs() = runTest {
+        val (home, kept) = typedIn("Bring the chart")
+        home.drafts.cards(listOf(open(CARD, ended = true)))
+        kept.draft = kept.draft.copy(unsentPicks = 1)
+        home.drafts.read(CARD, JsonArray(listOf(NORTH, crewNote("Bring the chart"))))
+        assertEquals(emptyList<JsonElement>(), home.sent)
+        assertTrue(home.drafts.minusPutsAside(CARD))
+        assertEquals(listOf(listOf(NORTH)), home.sent.map { it["answers"].list })
+        kept.draft = kept.draft.copy(revision = kept.draft.revision + 1, unsentPicks = 0)
+        home.drafts.heard(kept.draft)
+        assertFalse(home.drafts.minusPutsAside(CARD))
+        assertEquals(1, home.sent.size)
+    }
+
+    /**
+     * Intent (docs/card-authoring.md, "A question asked again", and the captain's answer to its plan: "Filled with your
+     * earlier picks, marked as brought over"): the phone says which picks were brought over, and Clear empties those
+     * questions alone and sends that.
+     */
+    @Test fun picksBroughtOverFromAnEndedCardAreMarkedUntilTheyAreCleared() = runTest {
+        val pilot = answer("boat", "pilot", "The pilot boat")
+        val kept = Kept(PhoneCardDraft(CARD, "open-1", 1, listOf(SOUTH, pilot), broughtOver = listOf("harbour")))
+        val home = Home(this, kept)
+        home.drafts.cards(listOf(OPEN))
+        home.drafts.welcome(listOf(kept.draft))
+        home.settle()
+        assertEquals(listOf("harbour"), home.drafts.broughtOver.value[CARD])
+        val filled = mutableListOf<JsonElement>()
+        val detach = home.drafts.attach(CARD) { filled.add(it) }
+        home.drafts.clearBroughtOver(CARD)
+        // The body hears that this is the captain's Clear, which applies even with the caret in that question.
+        assertEquals(
+            listOf(json(listOf(mapOf(
+                "name" to "harbour", "values" to emptyList<String>(), "changed" to false, "skipped" to true, "cleared" to true,
+            )))),
+            filled,
+        )
+        detach()
+        assertNull(home.drafts.broughtOver.value[CARD])
+        val none = json(mapOf("name" to "harbour", "values" to emptyList<String>(), "changed" to false))
+        assertEquals(setOf(none, pilot), home.drafts.answers.value[CARD].list.toSet())
+        home.quiet()
+        assertEquals(listOf(listOf(none)), home.sent.map { it["answers"].list })
+        assertNull(home.drafts.broughtOver.value[CARD])
+        // A card that leaves takes its mark along.
+        home.drafts.heard(kept.draft.copy(revision = kept.draft.revision + 1, broughtOver = listOf("harbour")))
+        home.drafts.cards(emptyList())
+        assertNull(home.drafts.broughtOver.value[CARD])
+    }
+
     private companion object {
         const val CARD = "card-1"
+        val OPEN = open(CARD)
+
+        fun open(id: String, ended: Boolean = false): PhoneCard = PhoneCard.read(json(buildMap {
+            putAll(mapOf(
+                "id" to id, "lifecycleId" to "open-1", "title" to "Pick one", "author" to "firstmate",
+                "body" to "<p>Pick one</p>", "actions" to emptyList<Any>(),
+            ))
+            if (ended) put("ended", mapOf(
+                "by" to "firstmate", "at" to 2000, "line" to "Your first mate ended this card. Nothing on it waits on you.",
+            ))
+        }))
+
         val SOUTH = answer("harbour", "south", "South Basin")
         val NORTH = answer("harbour", "north", "North Basin")
 
         /** A pick as a card body reads it (`cardAnswerSchema` in src/shared/cardAnswers.ts). */
         fun answer(name: String, value: String, label: String): JsonElement =
             json(mapOf("name" to name, "values" to listOf(value), "labels" to listOf(label), "changed" to true))
+
+        /** A preview's setting as its body stages it, and the one among a reading's answers. */
+        fun look(value: Int): JsonElement = json(mapOf(
+            "name" to "look", "values" to listOf(value.toString()), "labels" to listOf("$value°"), "changed" to true, "json" to true,
+        ))
+        fun lookOf(answers: List<JsonElement>): Int? =
+            answers.firstOrNull { it["name"].text == "look" }?.get("values").list.firstOrNull().text?.toInt()
 
         /** The words in the body's own text field for a note to the crew, as the body reads them. */
         fun crewNote(words: String): JsonElement = json(mapOf("name" to "crew_note", "values" to listOf(words), "changed" to true))

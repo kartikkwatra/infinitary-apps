@@ -1,14 +1,16 @@
 import { WRITE_ANSWERED_LEAD } from "../../../src/core/orchestrator/deliveryWakes";
 import { SHARE_COMMAND } from "../../../src/shared/listingShare";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
+import { shellAnswers } from "../browserScript";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
-import { sinceLastUser } from "../providerRequest";
+import { calledTool, providerToolCalls, sinceLastUser } from "../providerRequest";
 
 /**
  * The crewmate of a share started from Settings (docs/listing-share.md).
  * Hermetic replay of the host's part, not a claim that a live model follows
- * the Share runbook: the stand-in copies the item from the folder its brief
- * names, adds what every share needs, drafts it, and puts what the app
+ * the Share runbook: the stand-in copies the item from the folder its brief or
+ * the share command's list names, adds what every share needs, has a panel
+ * drawn from the answers it makes up, drafts it, and puts what the app
  * answered on a card - the kept share, the reason it was stopped, or the
  * sign-in it lacks. After the click it follows the listing until it is live.
  * One started by Take back in Community asks to take the listing back, and
@@ -16,6 +18,34 @@ import { sinceLastUser } from "../providerRequest";
  */
 export const SHARE_ASKED = "share my tokyo clock panel so anyone can add it";
 const ASKED_GOAL = `Share the captain's panel "Tokyo" for others to add, with the share-item skill.`;
+/** What it says each panel does, and the answers it makes up for its pictures, by the panel's folder. */
+const PANELS: Record<string, { line: string; samples: unknown; meantPublic?: string }> = {
+  "tokyo-clock": { line: "Shows the time in Tokyo.", samples: {} },
+  "open-work": {
+    line: "Lists every open task.",
+    // The integration its manifest asks for, whose name the app holds as the person's own.
+    meantPublic: "stand-in",
+    samples: {
+      reads: [
+        {
+          read: "tasks.board",
+          answer: {
+            seq: 1,
+            at: 0,
+            projects: [],
+            tasks: ["Water the tomatoes", "Book the ferry", "Send the invitations"].map(
+              (title, at) => ({ id: `made-up-${at}`, title }),
+            ),
+          },
+        },
+      ],
+      store: { note: "Ferry at noon" },
+      integrations: [
+        { name: "stand-in", action: "count_items", answer: { text: "Four letters wait" } },
+      ],
+    },
+  },
+};
 const LICENSE = "MIT License\n\nCopyright (c) 2026 octo\n";
 export const cardTitles = {
   ask: (name: string) => `Share ${name} publicly?`,
@@ -32,7 +62,7 @@ const report = (text: string, more: Record<string, unknown> = {}) =>
 
 export const shareItem: Scenario =
   () =>
-  ({ body, isFirstmate, wantsStream, latestUserTail }) => {
+  ({ body, isFirstmate, wantsStream }) => {
     if (!wantsStream) return undefined;
     if (isFirstmate) {
       const { user, results } = sinceLastUser(body);
@@ -50,32 +80,43 @@ export const shareItem: Scenario =
     const listed = new RegExp(`Run ${SHARE_COMMAND} withdraw ([a-z0-9-]+)`).exec(body)?.[1];
     const item = back ?? /Share the captain's (panel|runbook) \\?"([^"\\]+)\\?"/.exec(body);
     // Settings names the folder; asked in words, the crewmate reads it from the command's list.
-    const folder =
-      /its folder on this computer is ([^"\\]+?)\. Copy it before/.exec(body)?.[1] ??
-      (body.includes(SHARE_ASKED) ? "tokyo-clock" : undefined);
-    if (!item || !(back ? listed : folder)) return undefined;
+    const told = /its folder on this computer is ([^"\\]+?)\. Copy it before/.exec(body)?.[1];
+    if (!item || !(back ? listed : told || body.includes(SHARE_ASKED))) return undefined;
     const [, kind, name = ""] = item;
+    const { asked, answers } = shellAnswers(body, (words) => words.includes(WRITE_ANSWERED_LEAD));
+    const said = answers.filter((one) => one !== undefined);
+    // A command that became a background job answers on the turn its end starts.
+    if (said.length < answers.length) return { text: "" };
     // An answer past the shell's limit is kept for the task's next share command, which reads it.
     const late = (one: string) =>
-      /running: (?:draft|status|withdraw)|is still running, so this/.test(one);
-    const said = sinceLastUser(body).results;
+      /running: (?:draft|list|status|withdraw)|is still running, so this/.test(one);
     if (late(said.at(-1) ?? "")) return bash(`${SHARE_COMMAND} status`);
+    // A panel's copy is drawn before it is drafted, which the steps below do not count.
     const results = said.filter((one) => !late(one));
+    const copyAt = results.findIndex((one) => /^copied: /m.test(one));
+    const copy = /^copied: (.+)$/m.exec(results[copyAt] ?? "")?.[1];
+    if (copy && !calledTool(body, "capture_panel"))
+      return call({
+        name: "capture_panel",
+        args: { folder: copy, samples: `${copy}.samples.json` },
+      });
+    if (copy) results.splice(copyAt, 2);
     const last = results.at(-1) ?? "";
-    if (latestUserTail.includes(WRITE_ANSWERED_LEAD)) {
-      if (results.length === 0)
-        return report(`${name} is public and waits for its review.`, {
+    if (body.includes(WRITE_ANSWERED_LEAD)) {
+      const waits = () =>
+        report(`${name} is public and waits for its review.`, {
           check_back: { minutes: 1, waiting_for: "the listing's review" },
         });
-      return { text: "Waiting for the review." };
-    }
-    if (body.includes(WRITE_ANSWERED_LEAD)) {
-      if (results.length === 0) return bash(`${SHARE_COMMAND} status`);
-      if (back)
-        return /state: \W*taken back/.test(last)
-          ? report(`${name} is taken back.`, { finished: true })
-          : { text: `${name} is not taken back yet.` };
-      if (results.length === 1 && last.includes("state: listed"))
+      if (results.length === 0)
+        return asked.includes(WRITE_ANSWERED_LEAD) ? waits() : bash(`${SHARE_COMMAND} status`);
+      const done = providerToolCalls(body).at(-1);
+      if (done?.name === "report")
+        return { text: done.args.check_back ? "Waiting for the review." : "Done." };
+      if (done?.name === "emit_card" && last.includes("Card shown"))
+        return report(`${name} is live.`);
+      const state = /^state: "?([a-z ]+)/m.exec(last)?.[1];
+      if (state === "taken back") return report(`${name} is taken back.`, { finished: true });
+      if (state === "listed" && !back)
         return call({
           name: "emit_card",
           args: {
@@ -85,23 +126,36 @@ export const shareItem: Scenario =
             actions: [],
           },
         });
-      if (results.length <= 2) return report(`${name} is live.`);
-      return { text: "Done." };
+      if (state === "waiting") return waits();
+      throw new Error(`${name} is not ${back ? "taken back" : "live"}: ${last}`);
+    }
+    let folder = told;
+    if (!back && !folder) {
+      const list = results.shift();
+      if (list === undefined) return bash(`${SHARE_COMMAND} list`);
+      folder = new RegExp(`^\\s*${kind},[^,]+,${name},"?([^"\\n]+)`, "m").exec(list)?.[1];
+      if (!folder) throw new Error(`The list names no folder for ${name}: ${list}`);
     }
     if (results.length === 0) {
       if (back || !folder) return bash(`${SHARE_COMMAND} withdraw ${listed}`);
-      const id = folder.split("/").at(-1);
+      const id = folder.split("/").at(-1) ?? "";
+      const panel = kind === "panel" ? PANELS[id] : undefined;
       const manifest = kind === "panel" ? "manifest.json" : "runbook.json";
       const license = kind === "panel" ? "LICENSE" : "LICENSE.txt";
       const edit = `const f=process.argv[1],fs=require("fs"),j=JSON.parse(fs.readFileSync(f));${kind === "panel" ? 'j.name="octo";' : ""}j.version="1.0.0";fs.writeFileSync(f,JSON.stringify(j,null,2)+"\\n")`;
+      const draft = `${SHARE_COMMAND} draft --folder "$PWD/${id}" --name "${name}" --description "${panel?.line ?? "Keeps a reading list beside your work."}" --license MIT${panel?.meantPublic ? ` --public ${panel.meantPublic}` : ""}`;
+      if (copy) return bash(draft);
       return bash(
         [
-          folder.includes("/")
-            ? `cp -R '${folder}' ./${id}`
-            : `cp -R "$(${SHARE_COMMAND} list | sed -n 's/^.*,${id},[^,]*,//p' | tr -d '"')" ./${id}`,
+          `cp -R '${folder}' ./${id}`,
           `node -e '${edit}' ./${id}/${manifest}`,
           `printf '%s' '${LICENSE}' > ./${id}/${license}`,
-          `${SHARE_COMMAND} draft --folder "$PWD/${id}" --name "${name}" --description "${kind === "panel" ? "Shows the time in Tokyo." : "Keeps a reading list beside your work."}" --license MIT`,
+          ...(panel
+            ? [
+                `printf '%s' '${JSON.stringify(panel.samples)}' > ./${id}.samples.json`,
+                `echo "copied: $PWD/${id}"`,
+              ]
+            : [draft]),
         ].join(" && "),
       );
     }

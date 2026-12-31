@@ -10,12 +10,13 @@ import { ANDROID_APP_FIXTURES, ANDROID_KIT_FIXTURES, keepGenerated } from "./pho
  * acts are written by their real owners - the capture side for messages, the card service for presses and lines -
  * so the phone package's tests replay real readings (`PhoneConversationTests`). `takeBack` is a second conversation
  * where a message was replaced before any turn read it and the replacement was then taken back (INF-6763's plan,
- * part 3; `PhoneTakeBackTests`). `sent` is a third, where the captain sent a long paste with a message and pictures
+ * part 3; `PhoneTakeBackTests`). `interrupted` is one whose newest message lost its turn to an interrupt and waits for
+ * Try again (docs/composer.md, "Interrupting your first mate"; `PhoneFirstmateTurnTests`). `sent` is another, where the captain sent a long paste with a message and pictures
  * and a paste on lines under a card (INF-7521's plan, parts 2 and 3; `PhoneSentTests`). `notePressed` is the first
  * conversation as a phone reads it on each side of the captain's Got it on a note, for the Android Conversation that
  * reads again when the strip's page changes (INF-13078; `PhoneSessionStripTest`, `PhoneScreensTest`). The journeys'
- * own reply-reading rounds (`seedReplyReading`), a long question and a message that sent only a picture, are a
- * fourth, which only the Android app's screen tests replay (`PhoneScreensTest`), so they are written to its test
+ * own reply-reading rounds (`seedReplyReading`), a long question and a message that sent only a picture, are the
+ * last, which only the Android app's screen tests replay (`PhoneScreensTest`), so they are written to its test
  * resources alone.
  */
 const OUT = join(REPO_ROOT, "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneConversation.generated.json");
@@ -139,6 +140,11 @@ try {
     });
     tick(10_000);
     back.capture.takeBack("ask-edit");
+    // The line `FirstmateStop` saves for the message whose turn it ended.
+    const cutDb = freshDatabase();
+    const cut = new TaskService({ db: cutDb, strict: true, now: () => clock });
+    cut.capture.openAsk({ id: "ask-hung", text: "chart the open tasks", at: clock });
+    cut.capture.setAskReply("ask-hung", { text: inLanguage(SOURCE_LANGUAGE, () => m.shellLastTurnInterrupted()), interrupted: true });
     // The kept copies go to a folder of the run's own, whose place the reading never names but a preview's pointer does.
     const kept = mkdtempSync(join(tmpdir(), "phone-conversation-"));
     initOverflowDir(join(kept, "overflow"));
@@ -226,6 +232,7 @@ try {
       strip: readConversation(db, { limit: 2 }),
       cards: cards.snapshot(),
       takeBack: { lastTurn: back.capture.lastTurn(), strip: readConversation(backDb, { limit: 2 }) },
+      interrupted: { lastTurn: cut.capture.lastTurn(), strip: readConversation(cutDb, { limit: 2 }) },
       sent,
       // Last, so the stable stand-ins numbered by first appearance above stay as they were.
       notePressed: { before: beforePress, after: afterPress },

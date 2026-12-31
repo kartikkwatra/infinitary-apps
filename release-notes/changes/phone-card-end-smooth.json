@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "phone-card-end-smooth",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Scroll a card to its end on your phone without the screen bouncing",
+      "body": "On your iPhone and Android phone, a fast swipe to a card's end now stops there, and the bar at the top comes back once the words are still. Let go near the end and the card goes on to it, so its buttons always show whole.",
+      "noPicture": "The fix changes how the screen moves as a card reaches its end, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -14,7 +14,8 @@ public struct PhoneChrome: Equatable, Sendable {
     public static let showFlick: Double = 600
     /// Within this of the top the chrome always shows, so a bounce at the top never hides it.
     public static let topSlack: Double = 8
-    /// Within this of the end the chrome shows, top bar included.
+    /// Within this of the end the foot and the row are all the way in, and the chrome shows once the words rest (`rested`);
+    /// a page with no end zone shows it at once.
     public static let endSlack: Double = 1
     /// A body that overflows the rest layout by less than this never hides anything: hiding would gain more room than
     /// there is text to show, and read as a twitch.
@@ -68,14 +69,17 @@ public struct PhoneChrome: Equatable, Sendable {
 
     /// A reading of the card's scroller after it moved.
     public mutating func scrolled(_ reading: Reading) {
-        // iOS pulls the page past its top and bounces it back, which reads nothing. Android's scrollers stop at the top.
-        let offset = max(0, reading.offset)
+        // iOS pulls the page past its top or its end and springs it back, which reads nothing: a hard swipe ran 30 points past
+        // the end, and its spring back counted as a scroll up that showed the chrome mid-way. Android's scrollers stop at both.
+        let offset = min(max(0, reading.offset), max(0, reading.travel))
         let delta = offset - (last ?? offset)
         last = offset
         if delta > 0 { run = run > 0 ? run + delta : delta } else if delta < 0 { run = run < 0 ? run + delta : delta }
         let distance = reading.travel - reading.offset
-        if !pins.isEmpty || reading.overflow < Self.leastOverflow || reading.offset <= Self.topSlack
-            || distance <= Self.endSlack {
+        // Shown under a coast, the bar and the end zone's room moved the words' end while they ran at it, and UIKit pulled
+        // them back in one frame: with an end zone the ride alone brings the foot and the row in, and rest does the rest.
+        let ended = distance <= Self.endSlack && !(hidden && reading.zone > 0)
+        if !pins.isEmpty || reading.overflow < Self.leastOverflow || reading.offset <= Self.topSlack || ended {
             appear(keepingRun: true)
             return
         }
@@ -85,12 +89,15 @@ public struct PhoneChrome: Equatable, Sendable {
             }
             return
         }
-        if run <= -Self.showTravel || (reading.speed ?? 0) <= -Self.showFlick {
+        if run <= -Self.showTravel || (distance >= 0 && (reading.speed ?? 0) <= -Self.showFlick) {
             appear(keepingRun: false)
             return
         }
         ride = reading.zone > 0 ? min(max(1 - distance / reading.zone, 0), 1) : 0
     }
+
+    /// The words came to rest: inside the end zone everything comes back, so nothing stays part way in.
+    public mutating func rested() { if hidden && ride > 0 { appear(keepingRun: false) } }
 
     /// A signal that brings everything back: a tap on the status bar or the card's head, keyboard focus moving to a
     /// control, a shortcut, the app coming forward, the phone turning or the window changing size.

@@ -203,6 +203,7 @@ describe("one answer for every message it answers", () => {
         goal: "Say why the GitHub replies did not go out.",
         user_words: "the replies never went out, did it not work? i mean the ones on GitHub",
         ask_id: [question?.id, correction?.id],
+        shape: { kind: "fix" },
       });
     await toolsOf(f.specs)
       .get("close_card")

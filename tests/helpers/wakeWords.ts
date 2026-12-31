@@ -127,6 +127,7 @@ export type FirstmateWakeKind =
   | "taken-back"
   | "directions-to-confirm"
   | "direction-until-unmet"
+  | "closed-copy-stays"
   | "command-answered";
 
 /**

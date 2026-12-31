@@ -16,6 +16,7 @@ import {
   type HostPageEvents,
   type HostTaskBrowser,
 } from "../../src/core/host";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
@@ -67,6 +68,7 @@ test("POST popups refuse reload for both drivers while GET documents still reloa
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

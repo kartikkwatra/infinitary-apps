@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-writes-during-try-again",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Work for a batch no longer waits while Try again or a send-back puts it together",
+      "body": "When a project merges in batches, Try again on a held batch, sending changes back from it, and Try again on a merge that never finished each put the batch together again, which can take minutes on a busy computer. Until it ended, a crewmate could not confirm its change, show its merge card or declare a fix, and gave up after two minutes. Those now go through meanwhile. If the app closes before the batch is put together again, it finishes the job once it opens.",
+      "noPicture": "Nothing on screen changes: what a crewmate asks of a batch is recorded sooner.",
+      "noDocsSite": "No docs site page describes the order in which a batch takes the work asked of it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

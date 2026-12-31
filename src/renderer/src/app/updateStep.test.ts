@@ -198,6 +198,15 @@ describe("the update ladder", () => {
     expect(step({ ...OFFERED, install: undefined })?.secondary).toBeUndefined();
   });
 
+  // Issue #2494: a copy a Nix configuration installs was named a version and nothing to do.
+  it("says a Nix configuration's copy updates by a new recipe and a rebuild", () => {
+    expect(reads({ ...OFFERED, install: undefined, nixConfiguration: true })).toEqual([
+      `${UPDATE_NOTICES.available("0.1.31")} Checked just now. Your Nix configuration installs this copy: replace its recipe there, then rebuild.`,
+      null,
+      UPDATE_WORDS.check,
+    ]);
+  });
+
   it("shows a package manager's command with Copy command", () => {
     const command = "brew update && brew upgrade --cask infinitary";
     const homebrew = step({ ...OFFERED, install: undefined, upgradeCommand: command });
@@ -247,6 +256,19 @@ describe("the update ladder", () => {
     ).toMatchObject({
       line: UPDATE_WORK_WORDS.resuming(2),
       primary: { action: "check", disabled: true },
+    });
+  });
+
+  // Intent (#3530): the update waits for the person's own words, which only they can send or clear.
+  it("says the update waits for words not yet sent, and offers Update later", () => {
+    expect(
+      step({ ...OFFERED, phase: "installing", work: { state: "saving", tasks: [], words: true } }),
+    ).toEqual({
+      state: "saving",
+      line: "The update waits until the message or reply you are typing or dictating is sent or cleared.",
+      problem: false,
+      primary: { action: "install", label: UPDATE_WORDS.restart, pending: "Waiting…" },
+      secondary: { action: "later", label: UPDATE_WORDS.later },
     });
   });
 

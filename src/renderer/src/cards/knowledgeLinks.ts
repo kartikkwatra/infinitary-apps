@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import {
   KNOWLEDGE_STANDING_WORDS,
@@ -33,9 +34,9 @@ export function referenceLabel(ref: KnowledgeRef): string {
   const kind =
     ref.kind === "finding" ? m.cardKnowledgeFindingRef(named) : m.cardKnowledgeConceptRef(named);
   const standing = ref.standing
-    ? ` · ${KNOWLEDGE_STANDING_WORDS[ref.standing]}`
+    ? `${FACT_GAP}${KNOWLEDGE_STANDING_WORDS[ref.standing]}`
     : ref.retired
-      ? ` · ${m.cardKnowledgeRetired()}`
+      ? `${FACT_GAP}${m.cardKnowledgeRetired()}`
       : "";
   return `${kind}${standing}`;
 }

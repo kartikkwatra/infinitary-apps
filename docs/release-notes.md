@@ -130,6 +130,7 @@ The captain's INF-6704 plan: the docs site (`docs/docs-site.md`) changes in the 
   They refuse an entry that should declare and declares neither, a page that is not a hand-written page, and a page whose English file the change did not add or modify; in a batch, the commit that adds the note must edit the page, or for an outside pull request, the merge that carries it ("The release check").
   The refusal lists the page names.
   Every other check parses the fields by shape only, so renaming a page never breaks an older note, and the packaged catalog leaves both fields out.
+- **Until a stable holds the change**, each page a feature or improvement names says so under its title, by the entry's title (`docs/docs-site.md`, "The line on a change no stable holds").
 - **Translations** follow the English page through the languages check (`docs/docs-site.md`, "The languages check"), which makes the same change carry every catalog language.
 - **Whether the page tells the truth** stays with the author and the reviewing crewmate ("Who writes what" above), as a note's prose does.
 

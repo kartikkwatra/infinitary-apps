@@ -50,9 +50,9 @@ export default function Panel({ store, reads, point, rail, asks }: PanelProps) {
       <div className="lesson-days" role="img" aria-label={p.days.map((d) => `${dateLabel(d.date)}: ${d.state}`).join(", ")}>
         {p.days.map((d) => <i key={d.date} data-state={d.state} aria-hidden="true" />)}
       </div>
-      <p>{p.pauseUntil ? <>Paused until {dateLabel(p.pauseUntil)} · {count} days practised</> :
+      <p>{p.pauseUntil ? <>Paused until {dateLabel(p.pauseUntil)}, {count} days practised</> :
         p.run ? <>{count} {p.run === 1 ? "day" : "days in a row"}, nice going!</> : <>Welcome back!</>}</p>
-      <p className="lesson-muted">Best run: <span className="lesson-number">{p.best}</span> · Rest days banked: <span className="lesson-number">{p.bank}</span></p>
+      <p className="lesson-muted">Best run: <span className="lesson-number">{p.best}</span>, rest days banked: <span className="lesson-number">{p.bank}</span></p>
       {p.restedYesterday && <p className="lesson-muted">A rest day covered yesterday.</p>}
       {!p.run && p.last && <p className="lesson-muted">Last practised {dateLabel(p.last)}.</p>}
     </section>

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "settings-changes-show-at-once",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Settings change the moment you press, however slow the connection",
+      "body": "When you change Settings from another computer, in the app or a browser, every switch, choice and row now shows the change at your press instead of after the answer. If a change was not made, the control goes back and says why beside it. What only your first mate's computer can judge, such as testing a sign-in or adding a device, reads Working… while it does. If the connection drops, nothing you pressed is sent later.",
+      "noPicture": "Settings look the same; a change shows at the press instead of after the answer.",
+      "noDocsSite": "No page says how fast a setting answers a press; what each setting does is unchanged.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

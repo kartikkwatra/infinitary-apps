@@ -41,8 +41,8 @@ An extension is one directory `<id>/` (kebab-case: `open-prs`, `tokyo-clock`) ho
   `manifest.json` says `"api": 2`. A service outside the captain's projects (GitHub, a
   calendar) is reached through its integrations, never fetched (below).
 - `manifest.json` (optional) - `api`, `title`, `placement`, `order`, `size`, `presence`,
-  `cards`, `header`, `commands`, `reads`, `integrations`, `moves`, `actions`, `origin`; see `PersonalManifest`. A panel
-  with a `server.ts` sets `"api": 2`.
+  `cards`, `header`, `commands`, `reads`, `integrations`, `offers`, `moves`, `actions`,
+  `origin`; see `PersonalManifest`. A panel with a `server.ts` sets `"api": 2`.
 - a `.css` file (optional) - a stylesheet of its own, imported as text (below).
 - local helper files, used only by this extension.
 
@@ -151,6 +151,52 @@ same items wait in the store under `integrations:<name>/<event>`. Words from a k
 keeps only for a while leave the panel's store with that kind's days, so rewrite what you keep;
 its kept files leave with them, so keep again a file the panel still shows, and draw calmly
 when `files.show` answers `false`.
+
+## Offer an action to the crew
+
+When the captain wants the first mate, a crewmate or an automation to read or change what the
+panel holds ("add it to my meals"), offer the actions of `server.ts` that do it, in
+`manifest.json` `offers`:
+
+```json
+"offers": [
+  {
+    "id": "add_meal",
+    "description": "Add one meal to a day of this week's plan.",
+    "effect": "changes",
+    "input": {
+      "type": "object",
+      "properties": {
+        "day": { "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] },
+        "meal": { "type": "string", "minLength": 1 }
+      },
+      "required": ["day", "meal"],
+      "additionalProperties": false
+    }
+  }
+]
+```
+
+- `id` is a name `server.ts` exports in `actions`, in lowercase letters, digits and `_`:
+  `export const actions = { add_meal: addMeal }`. The app and the lint refuse an offer that
+  names none.
+- `description` is one line. The captain reads it on the approval card and in Settings, and
+  the caller chooses by it, so say what the action does to the panel's data.
+- `effect` is `reads` for an action that changes nothing, `changes` for any other. Never mark
+  a write as a read: the captain may let every read run without asking.
+- `input` is a JSON Schema whose type is `object`; the app checks each call against it before
+  the action runs. It takes `type`, `properties`, `required`, `additionalProperties`, `items`,
+  `minItems`, `maxItems`, `minLength`, `maxLength`, `format` (`date`, `date-time`, `email`,
+  `uri`), `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `enum`, `const`,
+  `title` and `description`, and refuses any other. An action that takes nothing has
+  `{ "type": "object", "properties": {}, "additionalProperties": false }`.
+
+Offer only what the captain asked the crew to do, and usually one read beside the changes, so
+a caller can see what is there first. Return what the caller needs to know, as text or JSON:
+the action's answer is what it reads. Write the store as any action does, and the panel redraws
+from its subscription. The crew then finds the panel in its integrations, named by its title;
+each action asks the captain until they choose Always allow, and your note says so. An action
+nobody offered stays the panel's own.
 
 ## The app's own data, tasks and cards
 
@@ -271,7 +317,7 @@ Reach every control with Tab, or the arrows inside a list, and draw the focus ri
 
 ## Presence and what the host owns
 
-A panel keeps running while its dock is collapsed, until it is let go after a minute out of
+A panel keeps running while its dock is collapsed, until it is let go after 15 seconds out of
 sight in a window at rest: `rail.collapsed` says so, and
 `rail.summarize([{ text: "2 waiting", strong: true }, { text: "1 working" }])` (at most three
 parts of at most 32 characters, `null` to clear) is drawn in its collapsed header. One part may
@@ -281,10 +327,12 @@ title's place while it shows, rises in when its words change, and opens the pane
 A part may be an age, `{ since: line.at }` (milliseconds since 1970): the app draws it as now,
 3m, 2h or 1d and keeps it current, so never tick an age yourself.
 
-Out of sight for a minute while nobody touches the window, the panel's page may be let go and
+Out of sight for 15 seconds while nobody touches the window, the panel's page may be let go and
 born again when it shows, when the window is touched, when a read it held changes, or when its
 store changes. While it is let go its own timers stop, so draw a clock with an age part and let
-a background task or a read change what the header says. Keep
+a background task or a read change what the header says. A page that has read nothing yet
+knows nothing: call `rail.summarize`, `null` included, and `rail.show(false)` only once its
+first reads have answered, so the header keeps the last page's words until then. Keep
 what a person would expect to find again with `rail.keep(value)` (JSON of at most 4,096 bytes,
 such as an open group, a search's words or the focused row) and start from `rail.kept`, read
 once as the page is born: `useState(() => rail?.kept ?? null)`.
@@ -327,7 +375,7 @@ its own waits behind what he is reading, so keep those for news he would want.
 The look is the design skill's `components/cards/PanelCard.prompt.md`.
 
 **Collapsed, it still speaks.** What the header says while the panel is
-folded is a count or two, never a sentence: "2 waiting · 1 working", with the
+folded is a count or two, never a sentence: "2 waiting" and "1 working", with the
 one that needs the captain marked strong and nothing strong when nothing
 does. Say nothing rather than "0 items"; hide the panel rather than show an
 empty one.
@@ -342,7 +390,7 @@ by a pixel. Build from these before you write your own markup:
 |---|---|
 | `Row` | One list row: a status dot, a title, one trailing datum in mono. The row every list is built from; `rest` shows a fact it only hints at while the pointer or the keyboard rests on it, and `mark` puts a task's `TaskStatusMark` in the dot's place for a row that is one task. |
 | `FeedLine` | One line of an event log: the text, and the kind over its age at the right. |
-| `MicroLabel` | The uppercase tracked label that names a region, with an optional mono count. |
+| `MicroLabel` | The small heading that names a region, in sentence case, with an optional mono count. |
 | `Empty` | One quiet line where a list would be. |
 | `Disclosure` | A region that shows only its count until it is clicked. |
 | `StatusDot` | State as one 6px dot: `ok` / `ring` / `warn` / `danger` / `idle` / `busy`. |
@@ -465,7 +513,7 @@ Two places, and the skill for the data source you need (`github-prs`, `quota`,
   not mountable - fix it. A **warning** names the nearest token - take it. A
   **note** is a shape worth a second thought. When the extension does not
   compile, the compiler's verdict follows the findings.
-- `{{tool:capture_panel}}` screenshots the panel at rail width, dark and light. While
+- `{{tool:capture_panel}}` with the panel's `id` screenshots the panel at rail width, dark and light. While
   you work it photographs your draft, drawn out of sight; the captain's rail
   keeps the version he had. Look at both. A panel that reads well in dark and
   turns to mud in light is not done; that is almost always a raw color.

@@ -1,6 +1,7 @@
 import { HERE } from "@shared/deviceNames";
 import type { HostBrowserEngine } from "../host";
 import { browserCommand } from "./commandWords";
+import { policyInTheWay } from "./engineRefusal";
 
 /**
  * Google's own page refusing a sign-in ("Couldn't sign you in: This browser
@@ -37,9 +38,20 @@ export function onGoogleRefusal(url: string, engine: HostBrowserEngine | undefin
  * What the crewmate's first look after the captain returned its browser
  * says when the page is Google's refusal in the built-in engine: asking the
  * captain again on this browser cannot help, and the captain needs to hear
- * that Google Chrome on the browser's computer is the way.
+ * that Google Chrome on the browser's computer is the way. The engine keeps
+ * only the last installed browser's reason and not which browser gave it, so
+ * a policy is named as that browser's and never as Chrome's.
  */
-export function googleRefusalPageWords(): string {
+export function googleRefusalPageWords(engine: HostBrowserEngine | undefined): string {
+  const policy =
+    engine?.kind === "built-in" && engine.fallback
+      ? // i18n-exempt: served only to the crewmate's model
+        policyInTheWay(engine.fallback, "that browser")
+      : undefined;
   // i18n-exempt: served only to the crewmate's model
-  return `This page is Google's refusal of the sign-in: Google refuses browsers built into apps, and this browser runs Infinitary's built-in engine because no Google Chrome it can use is on ${HERE.this}. Asking the captain to sign in again in this browser cannot help. Say in your report that installing or updating Google Chrome on ${HERE.this} lets task browsers sign in to Google; once it is there, stop this browser with ${browserCommand("stop")} and open the page again with ${browserCommand("open <url>")}, and the new browser uses Chrome.`;
+  const tried = policy
+    ? ` The last installed browser it tried, Google Chrome or Microsoft Edge, was not used: ${policy}.`
+    : "";
+  // i18n-exempt: served only to the crewmate's model
+  return `This page is Google's refusal of the sign-in: Google refuses browsers built into apps, and this browser runs Infinitary's built-in engine because no Google Chrome it can use is on ${HERE.this}.${tried} Asking the captain to sign in again in this browser cannot help. Say in your report that installing or updating Google Chrome on ${HERE.this} lets task browsers sign in to Google, unless the organization's own policy keeps Chrome out, which only its administrator can change${policy ? ", and name the policy above" : ""}; once Chrome can be used there, stop this browser with ${browserCommand("stop")} and open the page again with ${browserCommand("open <url>")}, and the new browser uses Chrome.`;
 }

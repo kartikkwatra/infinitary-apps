@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { ImageGenerationRow } from "@shared/imageGeneration";
 import { useEffect } from "react";
@@ -32,8 +33,7 @@ const ROW_WORDS: Record<
  * and the Grok row while a Grok subscription that is on is, so the list is
  * read again whenever those accounts or their plans change
  * (`accountsKey` here, `thereKey` on the computers), and its block is
- * hidden while no row shows. Saves queue in order, so the switch
- * stays enabled and keeps keyboard focus.
+ * hidden while no row shows.
  */
 export function ImageGenerationSection({ accountsKey }: { accountsKey: string }) {
   const save = useSettingSave(() => window.infinitary.settings.getImageGeneration());
@@ -78,26 +78,33 @@ export function ImageGenerationSection({ accountsKey }: { accountsKey: string })
         {m.settingsImageGenerationIntro()}
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
-        {rows.map((row, index) => {
+        {rows.map((row) => {
           const words = ROW_WORDS[row.id];
           const name = words.name();
           return (
             <SettingRow
               key={row.id}
               id={`image-generation-${row.id}`}
-              // One error line, under the last row, so a failed save shows once.
-              error={index === rows.length - 1 ? save.error : null}
+              error={save.errors?.[row.id]}
               title={name}
-              description={`${words.uses()} · ${words.where()}`}
+              description={`${words.uses()}${FACT_GAP}${words.where()}`}
               control={
                 <Switch
                   aria-label={m.settingsImageGenerationAllow({ source: name })}
                   checked={row.allowed}
                   onChange={(allowed) =>
-                    void save.save(() =>
-                      window.infinitary.settings.setImageGeneration(row.id, allowed).catch(() => {
-                        throw new Error(m.settingsImageGenerationSaveFailed());
+                    void save.save(
+                      () =>
+                        window.infinitary.settings.setImageGeneration(row.id, allowed).catch(() => {
+                          throw new Error(m.settingsImageGenerationSaveFailed());
+                        }),
+                      (now) => ({
+                        ...now,
+                        rows: now.rows.map((one) =>
+                          one.id === row.id ? { ...one, allowed } : one,
+                        ),
                       }),
+                      row.id,
                     )
                   }
                 />

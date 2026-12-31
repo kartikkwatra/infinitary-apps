@@ -27,6 +27,10 @@ Work that changes no files (an answer, a question) needs no working copy.
 - Project identity, setup and removal: `RepoRegistry` in [`../src/core/workspace/repoRegistry.ts`](../src/core/workspace/repoRegistry.ts) (`setup`, `check`, `configure`, `unregister`, `ensurePersonal`, `setRunsOn`, `setProjectsFolder`).
 - The project shape and the derivations: `repoSetupSpecSchema`, `repoKindSchema`, `repoDeliverySchema`, `repoPolicyPatchSchema`, `RepoView`, `deliveryFor` / `deliveryForRecord` and `autonomyFor` / `autonomyForRecord` in [`../src/shared/repos.ts`](../src/shared/repos.ts); `rigorFor` in [`../src/shared/rigor.ts`](../src/shared/rigor.ts).
 - Working copies: `WorkspaceService` in [`../src/core/workspace/workspaceService.ts`](../src/core/workspace/workspaceService.ts) (`createTaskWorktree`, `dispatchBase`, `landTaskWork`, `retireTaskWorktree`, `keepUnlandedWork`, `removeTaskWorktree`, `KEPT_REF_PREFIX`), with the warm pool `WorktreePool` in [`../src/core/workspace/worktreePool.ts`](../src/core/workspace/worktreePool.ts).
+- What `WorkspaceService` keeps behind its own methods:
+  `StartBases` in [`../src/core/workspace/startBases.ts`](../src/core/workspace/startBases.ts), where a task's work starts and every fetch of one repository in turn;
+  `DefaultRepo` in [`../src/core/workspace/defaultRepo.ts`](../src/core/workspace/defaultRepo.ts), the default workspace;
+  and `ReviewBases` in [`../src/core/workspace/reviewBases.ts`](../src/core/workspace/reviewBases.ts), what a change is measured from.
 - Proposals the captain approves: `ProjectSetups` in [`../src/core/workspace/projectSetups.ts`](../src/core/workspace/projectSetups.ts) and `ProjectChanges` in [`../src/core/workspace/projectChanges.ts`](../src/core/workspace/projectChanges.ts).
 - The forge seam: `createForgeResolver` in [`../src/core/forge/index.ts`](../src/core/forge/index.ts); `forgeOf` in [`../src/shared/forge.ts`](../src/shared/forge.ts).
 - On a computer that runs work: `WorkingCopies` in [`../src/core/helper/workingCopies.ts`](../src/core/helper/workingCopies.ts).
@@ -49,13 +53,20 @@ Target project in Settings changes a previously selected destination once existi
 Task-owned native remotes bind prepared task branches independently of the shared folder, including a new, pooled or moved copy.
 The host's `git worktree` commands and task-remote configuration writes run one at a time per canonical common Git directory, so concurrent starts and pool maintenance never read another command's unfinished administrative files.
 Linked checkouts and aliases share that queue; unrelated repositories and ordinary Git commands do not wait on it, and a failed command releases it without a retry.
+The warm pool keeps one line per repository too, and checks its copies outside it, so one project's starts and closes never wait on another's (`WorktreePool` in `src/core/workspace/worktreePool.ts`).
 A fetch the app makes starts none of Git's automatic cleanup, because the fetch's time limit would stop it partway and leave a lock file that fails every later one (`git` in `src/core/workspace/git.ts`).
 The app runs that cleanup itself after each fetch that ends well: one at a time per canonical common Git directory, with no time limit, and with nothing waiting on it (`GitCleanups` in `src/core/workspace/gitCleanup.ts`).
-It runs in two passes:
-the tasks that can prune a folder under `.git/worktrees` (`gc`,
-`worktree-prune`) run inside the worktree queue,
+It runs in two passes (`cleanUp` in `src/core/workspace/gitCleanup.ts`):
+the prune of folders under `.git/worktrees` runs inside the worktree queue,
 since a prune takes a copy `git worktree add` has not yet locked for a dead one,
-and every other task runs outside it (`WITHOUT_WORKTREE_PRUNING` in `src/core/workspace/gitCleanup.ts`).
+and nothing else runs there,
+since every start and close of the project's tasks waits in that queue.
+Git's `gc` does both, so it runs in neither: where the project's settings ask for it, its other jobs run outside the queue by name, under the limit `gc.auto` sets.
+A git before 2.52 cannot merge packs by such a job, so it gets the commands its `gc --auto` would have run, when that would have been due.
+A partial clone gets them before git 2.54, whose job of that name is the first that works there.
+Either way `gc.packRefs` and `gc.writeCommitGraph` still turn their jobs off, and those commands keep `gc`'s other settings, such as `gc.bigPackThreshold`, too.
+Either way the files a stopped git left half-written among the objects go once they are older than `gc.pruneExpire`, since a stopped fetch can leave a whole pack.
+A step that holds the queue for five seconds or more is logged with what it was and how long it took (`withWorktreeFiles` in `src/core/workspace/git.ts`).
 After a cleanup that fails, the next one there waits at least an hour, then twice as long after each further failure in a row, up to a day; a restart of the app forgets the wait.
 A cleanup that fails first removes each lock on a ref or its history that a stopped git left, an empty file at least an hour old at `HEAD.lock` or under `refs/` or `logs/`, in the git folder or a working copy's own, and runs once more when it removed one; only a cleanup that still fails starts that wait (`removeLeftOverLocks` in `src/core/workspace/gitLeftOverLocks.ts`).
 A fetch that failed to write or prune a ref, which git says by exiting 1, removes the same locks and fetches once more when it removed one, so such a lock beside a branch the app fetches does not fail that fetch for good (`git` in `src/core/workspace/git.ts`).
@@ -109,7 +120,10 @@ only the person's interrupt ends one").
 
 A setup refusal (a taken key, a folder already managed, a clone's typed sign-in refusal) comes before anything is cloned, created or linked, in words the caller relays.
 A "Not signed in" forge answer is a refusal whose ways are the sign-in and keeping the project on this Mac; a forge is never required.
-A failed kept-work save keeps the tree; a discard of unlanded work is refused without `confirm`.
+A failed kept-work save keeps the tree,
+and so does a disk or folder mounted in it ([task retention](../docs/task-retention.md),
+"What is mounted in a task's folder");
+a discard of unlanded work is refused without `confirm`.
 Kept work stays on its hidden ref, outside `refs/heads`, never named on a surface; nothing expires it yet.
 A kept ref the task record names and a project's folder lacks is made again at launch, from its recorded commit, and one that is there is never moved ([the task record](../docs/task-record.md), "Saved work named again").
 
@@ -124,6 +138,11 @@ A kept ref the task record names and a project's folder lacks is made again at l
 
 - [`../src/core/workspace/repoRegistry.test.ts`](../src/core/workspace/repoRegistry.test.ts), [`../src/shared/repos.test.ts`](../src/shared/repos.test.ts), [`../src/shared/rigor.test.ts`](../src/shared/rigor.test.ts) and [`../src/core/workspace/projectChanges.test.ts`](../src/core/workspace/projectChanges.test.ts).
 - [`../src/core/workspace/workspaceService.test.ts`](../src/core/workspace/workspaceService.test.ts) and [`../src/core/workspace/worktreePool.test.ts`](../src/core/workspace/worktreePool.test.ts): dispatch base, kept refs and retirement.
+- [`../src/core/workspace/worktreePool.bounded.test.ts`](../src/core/workspace/worktreePool.bounded.test.ts):
+  in every order of starts,
+  returns and a launch,
+  no copy with leftovers is handed out and none a start is taking is deleted,
+  and one project's stuck step holds no other project's.
 - [`../src/core/workspace/savedWorkRefs.bounded.test.ts`](../src/core/workspace/savedWorkRefs.bounded.test.ts): a missing kept ref made again, and one that is there left alone.
 - [`../src/core/orchestrator/settleService.test.ts`](../src/core/orchestrator/settleService.test.ts): the `autonomy-off` refusal.
 - The Biome fence on `src/core/forge/providers/` in `biome.json`.

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.core.content.FileProvider
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneCardFile
 import com.getinfinitary.kit.PhoneCardFileOpening
 import com.getinfinitary.kit.PhoneCardFileStore
@@ -227,7 +228,7 @@ private fun CountingRow(count: String, size: String, open: Boolean, onToggle: ()
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = palette.text)) { append(count) }
-                append(" · $size")
+                append("${FACT_GAP}$size")
             },
             style = PhoneFonts.caption, color = palette.secondary, maxLines = 1,
             modifier = Modifier.weight(1f).testTag("card-files-count"),
@@ -241,5 +242,5 @@ private fun CountingRow(count: String, size: String, open: Boolean, onToggle: ()
 
 @Composable
 private fun FileLabel() {
-    Text(PhoneMessages.`cardFileLabel`().uppercase(), style = PhoneFonts.micro, color = LocalPalette.current.secondary, maxLines = 1)
+    Text(PhoneMessages.`cardFileLabel`(), style = PhoneFonts.caption, color = LocalPalette.current.secondary, maxLines = 1)
 }

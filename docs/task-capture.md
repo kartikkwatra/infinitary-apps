@@ -247,14 +247,25 @@ One module owns the walk (`src/core/tasks/askThreads.ts`, `AskThreads`): the thr
   A carried attachment counts as acted on; one the step added (`host:carried`) is never quoted as where work came from, and one it marked keeps the quote it had; the step raises no retry, notice or crewmate ask, and runs once.
 - **A card that can answer it.**
   A card about its work that its author marked `answering`, a merge card's merge, the app's merge line on a story note, or a card the first mate showed for the message; it counts only when it was shown since the message.
+  A card written before the message never counts as its answer, whenever the captain read it or the app drew it again:
+  a card counts from when its author wrote it,
+  the app's merge line and a card's ending from when they were shown (`CardService.answerSince`),
+  and a card the first mate showed for the message from that showing.
 - **Accepted.**
-  The captain's choice on a decision about its work that is not still asking (`asking`, `continues`), or Done or Got it on a note that can answer it (`CardService` reports each response through `captainResponded`).
+  The captain's choice on a decision about its work that is not still asking (`asking`,
+  `continues`,
+  or a permission its task keeps on it),
+  or Done or Got it on a note that can answer it (`CardService` reports each response through `captainResponded`).
   A reply waiting under the note keeps that reply's message open; Got it and Done still accept the note for every other message it can answer.
   A choice, a sign-off or a settled line while a reply waits accepts nothing.
   Putting a taskless note or an already-completed task's note away as read also acknowledges the message when the note qualifies as its answer; this ends no work.
   Reading an active task's note accepts nothing: a saved answer still waits for explicit Done.
   An explicitly answering crewmate card on an active answer-deliverable task also counts when its admitted choice qualifies to close that task, even with `asking` set.
-  Ask acceptance and task completion for that admitted answer-task choice share `taskResultResponse`; continuing cards, held writes, browser handoffs and pending replies do not qualify.
+  Ask acceptance and task completion for that admitted answer-task choice share `taskResultResponse`;
+  continuing cards,
+  permission cards,
+  held writes,
+  browser handoffs and pending replies do not qualify.
   The author judges whether the requested result is supplied, including a ready plan that offers further work, rather than a prerequisite question or consent.
   The host checks attribution, the admitted choice and offer freshness, never card meaning or button wording.
   CardService saves choice acceptance through TaskService in the resolution transaction before task closure, preserving the original offer and submitted answers.
@@ -279,8 +290,21 @@ One module owns the walk (`src/core/tasks/askThreads.ts`, `AskThreads`): the thr
   After any other last card,
   such as an app approval,
   the first mate's own question,
-  a card marked `continues` or a withdrawn card,
+  a card marked `continues` or asking a permission, or a withdrawn card,
   the first mate closes it as answered once nothing on it asks and its crewmate has finished.
+  A newer message to the crewmate holds the task the same way (outside #3305, `messageHoldingAnswer` in the same file):
+  a response request still pending,
+  or a message no turn has read to its end that its crewmate read after the answered card was written, or has not read yet, whenever it was sent or handed over,
+  from the first mate, from the Crewmate tab or as a reply under another card of the task.
+  A turn that read such a message and left a background job or a check-back going for its crewmate leaves it held too (`noteQuestionsRead`, `docs/saved-data/read-questions.md`),
+  until a turn ends with neither or, for a reply under another card, its crewmate answers there.
+  The host's own lines, a card's outcome and a message set aside to the first mate hold nothing.
+  `CardService.holdingAnswer` is the one reader of both,
+  for the close and for what a note's button says it does,
+  so Done carries no closing hint while either holds and the stack is drawn again when a hold starts or ends (`recheckAnswerNotes`).
+  The crewmate hears which message it still owes,
+  the first mate's `still_asks` names that message,
+  and the task closes on the crewmate's next answer or by the first mate once it has finished.
   The captain's response is accepted per message: for each message whose work or ties include the card's task, or for which the first mate showed the card.
   A choice counts whether it lands before or after the reply that showed the card finishes: `captainResponded` also reads the threads whose reply is still running.
   A decision closed without a choice answers nothing; a reply, a question or a new message keeps the message open.
@@ -300,7 +324,9 @@ One module owns the walk (`src/core/tasks/askThreads.ts`, `AskThreads`): the thr
   So is a reply the call's voice spoke for a spoken message whose own work never started: the captain heard it, so no output-only retry follows it and holds the next spoken message.
   Once its work has started, the spoken words were only that work's start, and the message is judged by its work's ending as any other.
 - **Seen.**
-  Once all of a message's work has ended, an answering crewmate card the captain saw since the message is its answer (`AskEnding.seenAnswer`), from the card's `seen` observations (`CardStore.seenCards`).
+  Once all of a message's work has ended,
+  an answering crewmate card written and seen since the message is its answer (`AskEnding.seenAnswer`),
+  from the card's `seen` observations (`CardStore.seenCards`).
   Only a sighting of the card's current version counts - its current offer, and its current released update once there is one - so a revision the captain never saw is still asked for.
   A merge offer never counts, and neither does a lifecycle its own author withdrew.
   An answering card still up keeps the message waiting on it as before; a seen answer counts only when none is up.
@@ -333,6 +359,11 @@ A card speaks only for its own task: the close line or merge line is written onl
   A crewmate is then not asked for an answering card, and a notice raised before the merge comes down.
   Other work of the message, and a drop of the same task later, still tell their own outcome, on a note not marked as the answer.
   A message sent after that merge is not answered by it: the closing note answers it as with the notes on (`AskEnding.leavesNoNote`).
+- A question the close took down in front of the captain stands in for the closing note,
+  its own or the answer,
+  marked ended with the same sentence (`docs/card-authoring.md`,
+  "A question its task's close took down").
+  In the answer's place it is the message's waiting card, and its Close answers the message.
 - Otherwise the app's one closing note goes up, marked as the answer.
 - Work no message of the captain's covers, such as work the fleet started, puts up a note only when it merged or released and nothing of the task is on the stack.
 

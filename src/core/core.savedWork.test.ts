@@ -278,6 +278,10 @@ it("names a moved project's old saves before any cleanup its launch would start"
     ["gc.autoPackLimit", "1"],
     // Git 2.54's default one drops old history on a schedule of its own.
     ["maintenance.strategy", "gc"],
+    // The app names gc's jobs one by one, and their repack leaves a large pack
+    // beside a small one, so nothing would be deleted here; at this factor it
+    // makes one pack of all and drops what is old and unnamed, as gc does.
+    ["maintenance.geometric-repack.splitFactor", "1000"],
     // Git's own cleanup after a command the app runs here, such as the
     // launch's fast-forward, stays inside that command: one that detaches
     // drops its maintenance lock (git 2.53) before its gc takes `gc.pid`, so

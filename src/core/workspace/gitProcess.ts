@@ -1,6 +1,16 @@
+import { saidPart } from "@shared/i18n/said";
+import { SaidError } from "@shared/i18n/saidError";
 import { processRoots } from "../placed/processRoots";
 import { hostPlatform } from "../platform";
 import { type ProgramEnd, startProgram, startProgramInline } from "../programThread";
+
+/** A git that had not answered within the `limitMs` its caller gave it, and was stopped. */
+export class GitTookTooLong extends SaidError {
+  override readonly name = "GitTookTooLong";
+  constructor() {
+    super(saidPart("crewmateGitTookTooLong"));
+  }
+}
 
 /**
  * One git process the host runs (`git.ts`), on the programs' thread
@@ -20,6 +30,10 @@ import { type ProgramEnd, startProgram, startProgramInline } from "../programThr
  * detached maintenance does, is not stopped. Windows has no process group
  * to signal: there a stop ends git alone, as before.
  *
+ * `timeoutMs` counts on the calling thread, from the call. `limitMs` counts
+ * where git runs, from its start, so time the app's own thread is held is
+ * never git's (#2707); past it the run fails with `GitTookTooLong`.
+ *
  * `ownGroup` asks for such a group for a run nothing here stops, so a Ctrl-C
  * in the terminal that started the app does not reach it either.
  *
@@ -36,13 +50,14 @@ export async function runGitProcess(
     env: NodeJS.ProcessEnv;
     maxBuffer: number;
     timeoutMs?: number;
+    limitMs?: number;
     input?: string;
     signal?: AbortSignal;
     ownGroup?: boolean;
     onStart?: (pid: number) => void;
   },
 ): Promise<string> {
-  const { env, maxBuffer, timeoutMs, input, signal, onStart } = options;
+  const { env, maxBuffer, timeoutMs, limitMs, input, signal, onStart } = options;
   const cmd = [file, ...args].join(" ");
   if (signal?.aborted) throw Object.assign(abortError(signal), { cmd, stdout: "", stderr: "" });
   const program = {
@@ -51,9 +66,10 @@ export async function runGitProcess(
     env,
     maxBuffer,
     ownGroup:
-      (options.ownGroup || Boolean(timeoutMs) || signal !== undefined) &&
+      (options.ownGroup || Boolean(timeoutMs) || Boolean(limitMs) || signal !== undefined) &&
       hostPlatform() !== "win32",
     ...(input === undefined ? {} : { input }),
+    ...(limitMs ? { limitMs } : {}),
   };
   const here = onStart && startProgramInline(program);
   const run = here ?? startProgram(program);
@@ -86,12 +102,13 @@ export async function runGitProcess(
 
 /** The failure an end stands for, or undefined for a git that did its work; `why` is the reason it was stopped, which a time limit has none of. */
 function gitError(cmd: string, end: ProgramEnd, why: Error | undefined): Error | undefined {
-  const { stdout, stderr, code, signal, stopped, over } = end;
+  const { stdout, stderr, code, signal, stopped, late, over } = end;
   let error = end.error;
   if (over)
     error = Object.assign(new RangeError(`${over} maxBuffer length exceeded`), {
       code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
     });
+  else if (late) error = new GitTookTooLong();
   else if (stopped) error ??= why;
   if (!error) {
     if (code === 0 && signal === null) return undefined;

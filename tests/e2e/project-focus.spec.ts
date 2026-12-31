@@ -730,7 +730,10 @@ test("the pill and the collapsed Tasks summary count crew working now apart from
     await expect(count(page, "waiting")).toHaveText("1");
     await expect(count(page, "working")).toHaveText("1");
     await expect(count(page, "idle")).toHaveText("2");
-    await expect(pill(page)).toHaveAttribute("aria-label", /1 waiting on you · 1 working · 2 idle/);
+    await expect(pill(page)).toHaveAttribute(
+      "aria-label",
+      /1 waiting on you\u20031 working\u20032 idle/,
+    );
     await expect
       .poll(() => dockSummaryParts(page, "now"))
       .toEqual(["1 waiting", "1 working", "2 idle"]);

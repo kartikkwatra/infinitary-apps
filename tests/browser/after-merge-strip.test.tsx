@@ -92,7 +92,7 @@ test("a merge card's after-merge steps end its body and scroll with it, the capt
     REQUIRED_ACTIONS_LEAD,
     AFTER_MERGE_LEAD,
   ]);
-  expect(strip.sections[0]?.words).toContain("Link the skill after merge · your dotfiles");
+  expect(strip.sections[0]?.words).toContain("Link the skill after merge\u2003your dotfiles");
   expect(strip.sections[0]?.words).toContain("The skill is not available until it is linked.");
   expect(strip.sections[1]?.words).toContain("DOT-41 Add the skill to the team's index");
   expect(strip.sections[1]?.words).toContain(AFTER_MERGE_DOER_WORDS.firstmate);

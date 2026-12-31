@@ -43,6 +43,8 @@ export type StagedPlugin = {
   registry?: string;
   /** Where it was listed, for one added by its listing; `spec` then names the listed commit. */
   listing?: AddedListing;
+  /** Its card said the add is counted (./listedCount.ts). */
+  counted?: true;
   stagedAt: number;
 };
 

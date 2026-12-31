@@ -4,6 +4,13 @@ import { writePrivate } from "../devices/identity";
 import { windowsRunHolds } from "../placed/windowsProcesses";
 import { hostPlatformProfile } from "../platform";
 import { bootPlist, bootUnit, launchctlOf, runAgentEnv, type ServiceManager } from "./background";
+import {
+  CARRIED_PROXY_FILE,
+  type CarriedProxy,
+  forgetCarriedProxy,
+  holdCarriedProxy,
+  keepCarriedProxy,
+} from "./carriedProxy";
 import { holderAlive, processAlive } from "./lock";
 import { endRunByForce, type RunPipes, runPipeSeen, samePipes, wakeRun } from "./runForce";
 import {
@@ -71,8 +78,10 @@ export type RunAgentContext = {
   /** Where this user's own systemd reads their services (Linux). */
   unitsDir: string;
   launcher: Launcher;
-  /** What the run carries of the window's environment: a development run's stand-ins alone. */
+  /** What the agent's own definition sets of the window's environment: a development run's stand-ins alone. */
   env: Readonly<Record<string, string>>;
+  /** The proxy its starter was started with (`carriedProxy`), kept for the run as it is started. */
+  proxy: CarriedProxy;
   /**
    * Whether a process runs, the system's own unless a test stands in, how
    * long a force stop waits for its run to end (`endRunByForce`), and how a
@@ -271,6 +280,7 @@ export async function refreshRunAgentUnit(context: RunAgentContext): Promise<boo
  * `start-at-boot` gave it.
  */
 export async function startRunAgent(context: RunAgentContext): Promise<MacLoad> {
+  await keepCarriedProxy(context.dataDir, context.proxy);
   if ("schtasks" in context) {
     // Registered anew, so it runs the program this window is, keeping the
     // settings file and sign-in trigger the task in place had.
@@ -356,10 +366,14 @@ export function setRunAgentAtLogin(context: RunAgentContext, enabled: boolean): 
 export function forgetRunAgentFiles(
   context: Pick<RunAgentContext, "label" | "dataDir" | "homeDir" | "unitsDir">,
 ): void {
-  rmSync(loginAgentFile(context), { force: true });
-  rmSync(sessionAgentFile(context), { force: true });
-  rmSync(wantedBy(unitFile(context)), { force: true });
-  rmSync(unitFile(context), { force: true });
+  for (const file of [
+    loginAgentFile(context),
+    sessionAgentFile(context),
+    wantedBy(unitFile(context)),
+    unitFile(context),
+    join(context.dataDir, CARRIED_PROXY_FILE),
+  ])
+    rmSync(file, { force: true });
 }
 
 /**
@@ -402,13 +416,16 @@ export function askAgentRunStop(dataDir: string): void {
  * unless the service manager or Task Scheduler says it holds no such job, or the job is stopped,
  * which is let go quietly; any other stop answers as it always has. A
  * force stop answers what it did (`endAgentRun`), and only `ended` lets the
- * window starting here retire the job.
+ * window starting here retire the job. With `replacing`, an update takes this
+ * copy's place, and the new copy's start keeps the run's proxy.
  */
 export async function stopRunAgent(
   context: RunAgentContext,
-  options: { forget: boolean; force?: RunInstance; run?: RunInstance | null },
+  options: { forget: boolean; force?: RunInstance; run?: RunInstance | null; replacing?: true },
 ): Promise<AgentRunEnd | undefined> {
   if (options.force) return await endAgentRun(context, options.force);
+  if (options.replacing) await holdCarriedProxy(context.dataDir);
+  if (options.forget) await forgetCarriedProxy(context.dataDir);
   if ("schtasks" in context) {
     // Task Scheduler's own end of a task ends its program with no clean stop,
     // so the run is asked to stop itself, as a signal asks it elsewhere. A

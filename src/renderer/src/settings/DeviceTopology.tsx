@@ -5,6 +5,7 @@ import {
   reachFrom,
   wordedDeviceLabel,
 } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -410,7 +411,7 @@ export function DeviceTopology({
                     (word.tone === "live" && word.text !== contactWord("live")),
                 )
                 .map((word) => word.text),
-            ].join(" · ");
+            ].join(FACT_GAP);
     const progress = device ? progressFor(device) : null;
     const waitingForWork = device ? retryDetail(device) : null;
     return (
@@ -468,7 +469,7 @@ export function DeviceTopology({
             count: formatNumber(peers.filter((device) => deviceContact(device) === "live").length),
             total: formatNumber(peers.length),
           })}
-          <span aria-hidden="true"> · </span>
+          {FACT_GAP}
           <span
             data-topology-tailscale=""
             data-tone={

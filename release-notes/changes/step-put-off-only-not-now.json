@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "step-put-off-only-not-now",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A step's record says you put it off only after Not now",
+      "body": "Pressing It failed, Do it in the crew's browser, Run in Terminal or Open Devices on a step card no longer adds a line to the step's record saying you put it off with Not now and nothing is set to bring its card back. Only Not now writes that line; the other choices stay recorded as the choice you made.",
+      "noPicture": "The change removes one wrong line from a step's record; nothing new appears on screen.",
+      "noDocsSite": "No docs site page describes a step's record lines.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

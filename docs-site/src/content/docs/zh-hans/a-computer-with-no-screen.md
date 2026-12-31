@@ -50,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 在 Fedora 上，用同样的方式安装 .rpm：`sudo dnf install ./infinitary-*.rpm`。
 软件包还会安装 git 和 Xvfb，Infinitary 在那里运行需要它们。
 
+在 NixOS 上，通过系统配置安装。
+在该页面上复制 Nix 配方的链接，然后把配方保存到你的配置旁边：
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+把软件包添加到该配置中，然后运行 `sudo nixos-rebuild switch`：
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+配方还会带来 git 和 Xvfb。
+如果你的配置是 git 仓库中的 flake，请先对配方运行 `git add`，因为 Nix 只读取 git 已知的文件。
+
 在其他 x64 或 ARM64 Linux 系统上，下载 AppImage，并用 `chmod +x` 允许它运行。
 它需要安装 git、Xvfb 和 FUSE 2，还需要桌面电脑上有、服务器上却常常没有的库，例如 GTK 3。
 本页凡是写 `infinitary` 的地方，都改为输入 AppImage 文件的路径。
@@ -146,6 +162,9 @@ Infinitary 随后会自己向在那里运行的 Infinitary 要一条链接。
 
 用第 1 步中同样的方式安装新的软件包。
 那里的 Infinitary 会注意到新版本，自己停止，然后用新版本重新启动。
+
+在 NixOS 上，按第 1 步的方式用新配方覆盖旧配方，并运行 `sudo nixos-rebuild switch`。
+然后再次运行 `infinitary start-at-boot`：在此之前，那里会一直运行旧版本。
 
 要允许 Ubuntu 或 Fedora 软件包免密码更新，请在大副所在电脑的更新行中选择命令旁的 **通过 SSH 运行**。
 检查账户、地址和命令，然后输入管理员密码并选择 **运行命令**。

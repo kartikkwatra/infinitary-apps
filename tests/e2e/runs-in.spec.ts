@@ -62,7 +62,7 @@ test("a project set to a container keeps the choice, and a start its runtime can
     await expect(runsIn).toHaveValue("");
     // The captain's answer on INF-18976's review: the chosen computer's apps are marked.
     await expect(runsIn.locator('option[value="podman"]')).toHaveText(
-      `Podman · ${m.settingsProjectsRunsInStopped()}`,
+      `Podman\u2003${m.settingsProjectsRunsInStopped()}`,
       { timeout: 15_000 },
     );
     await focusOn(runsIn);

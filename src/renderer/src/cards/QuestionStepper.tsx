@@ -73,8 +73,8 @@ export function QuestionStepper({
             borderRadius: "var(--radius-sm)",
             padding: "2px 4px",
             cursor: "pointer",
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             whiteSpace: "nowrap",
           }}

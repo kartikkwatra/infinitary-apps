@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup이 다시 켜져서 Infinitary가 자동 재시작을 그대로 두었어요.",
   "fseventsdOffThere": "관리자 창은 {computer}에만 나타나요. 그 Mac의 Infinitary에서 ‘자동 재시작 끄기’를 누르세요.",
   "fseventsdOffer": "재시작하면 이 메모리의 대부분이 반환될 것으로 보여요. macOS가 관리자 승인을 요청하고, Infinitary는 먼저 10초간 진단 샘플을 저장해요. 파일을 감시하는 앱은 다시 열어야 할 수 있어요.",
-  "fseventsdPressureLine": "{heading} · fseventsd 메모리 사용량: {size}GB",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd 메모리 사용량: {size}GB",
   "fseventsdReadingChanged": "측정값이 바뀌었어요. Infinitary는 재시작을 요청하지 않았어요.",
   "fseventsdRecovered": "{computer}에서 {size} 반환",
   "fseventsdReplaced": "{computer}의 파일 변경 서비스가 재시작됐어요",

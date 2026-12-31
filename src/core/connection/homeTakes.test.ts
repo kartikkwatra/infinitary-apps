@@ -35,10 +35,13 @@ describe("everything a view's home takes", () => {
   });
 
   it("holds the update facts and the cards' facts beside them", () => {
-    expect(homeTakes(null, ["home-update", "home-update-check", "review-model-menu"])).toEqual({
+    expect(
+      homeTakes(null, ["home-update", "home-update-check", "review-model-menu", "build-menu"]),
+    ).toEqual({
       homeUpdates: true,
       homeUpdateChecks: true,
       reviewModelMenu: true,
+      buildMenu: true,
     });
   });
 });

@@ -349,6 +349,40 @@ describe("protected Secrets owner", () => {
     }
   });
 
+  // Intent: SCR-394, rebuilt as the captain chose: a run the loader ends for a
+  // library says so, with none of the run's output, and still after a restart.
+  it("says a library was not loaded, keeps that across a restart and keeps the output", async () => {
+    const cwd = project();
+    const abort = [
+      "#!/bin/sh",
+      'echo "key is $STAGING_DEPLOY_TOKEN" >&2',
+      'echo "dyld[612]: Library not loaded: @rpath/libvendor.dylib" >&2',
+      "kill -ABRT $$",
+    ].join("\n");
+    writeFileSync(join(cwd, "scripts", "abort.sh"), `${abort}\n`);
+    const { dir, custody, backend, requests } = await owner();
+    const receipt = await requests.inject({
+      ...deploy(cwd),
+      argv: ["/bin/sh", "scripts/abort.sh"],
+    });
+    await requests.approve(
+      receipt.request,
+      await approveLocally(backend, requests, receipt.request),
+    );
+    const ended = {
+      request: receipt.request,
+      state: "unknown",
+      failure: { reason: "signal", signal: "SIGABRT" },
+      libraryNotLoaded: true,
+    };
+    expect(requests.status(receipt.request)).toEqual(ended);
+
+    const restarted = await open({ dir, custody, initialize: false });
+    expect(new SecretRequests(restarted).status(receipt.request)).toEqual(ended);
+    const journal = readFileSync(join(dir, "history.jsonl"), "utf8");
+    expect(leaks(journal) || journal.includes("libvendor")).toBe(false);
+  });
+
   /** A tool the crewmate installed on the search path: a script this user can change. */
   async function toolOwner() {
     const tools = realpathSync(scratchDir("secrets-tools-"));

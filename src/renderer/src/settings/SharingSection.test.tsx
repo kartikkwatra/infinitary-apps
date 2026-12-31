@@ -149,6 +149,19 @@ describe("SharingSectionView", () => {
     }
   });
 
+  // INF-19745's approved plan: with Diagnostics off nothing is counted, and
+  // "the line in Settings, General, Sharing" says so.
+  it("says an add is counted while Diagnostics can send, and not where it never can", () => {
+    const line = m.settingsSharingAddCount().replaceAll("'", "&#x27;");
+    for (const view of [OFF, ON]) expect(render(view, null)).toContain(line);
+    for (const view of [
+      { ...ON, diagnosticsDestination: null },
+      { ...ON, diagnosticsLocked: true as const },
+      null,
+    ])
+      expect(render(view, null)).not.toContain("data-sharing-add-count");
+  });
+
   // The App Store listing's piece of its approved plan: Settings links the
   // privacy policy, whatever the switches say.
   it("offers the privacy policy beside the switches, with Diagnostics on or off", () => {
@@ -180,6 +193,11 @@ describe("SharingSectionView", () => {
     }
     expect(html).toContain("reason: sign_in | time_limit | provider | no_session | error");
     expect(html).toContain("trigger: captain | operation");
+    // INF-23334: the viewer names both facts an Android phone's use events carry.
+    expect(html).toContain(
+      "last_run: fine | crash | native_crash | not_responding | other | unknown",
+    );
+    expect(html).toContain("android_api is its Android version and last_run is how the app’s last");
     expect(html).toContain('data-sharing-records="contribution-pending"');
     expect(html).toContain("newest 1 of 3");
     expect(html).toContain('data-sharing-record="d1"');
@@ -246,12 +264,11 @@ describe("the terms reader", () => {
 });
 
 describe("a refused change", () => {
-  it("is told beside its own switch, and the switches wait while a change is saved", () => {
+  it("is told beside its own switch, and both switches stay pressable", () => {
     const html = renderToStaticMarkup(
       <SharingSectionView
         view={{ ...ON, termsPublished: true }}
-        refusal={{ channel: "contribution", message: "Could not change sharing: Locked." }}
-        saving
+        refusals={{ contribution: "Could not change sharing: Locked." }}
         preview={null}
         viewerOpen={false}
         termsOpen={false}
@@ -266,7 +283,8 @@ describe("a refused change", () => {
     expect(contribution).toContain('role="alert"');
     expect(contribution).toContain("Could not change sharing: Locked.");
     expect(diagnostics).not.toContain('role="alert"');
-    expect(html.match(/role="switch"[^>]*disabled=""/g)).toHaveLength(2);
+    expect(html.match(/role="switch"/g)).toHaveLength(2);
+    expect(html).not.toMatch(/role="switch"[^>]*disabled/);
   });
 
   it("keeps the one-time ask up with the reason its answer was refused", () => {

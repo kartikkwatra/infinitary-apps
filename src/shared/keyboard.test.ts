@@ -122,6 +122,7 @@ describe("the command catalog", () => {
       "feedback.start", // INF-6172: /feedback in the message box, chosen by name or from the Help menu.
       "firstmate.reply",
       "call.mute", // INF-13692: the dictation key mutes a call, so command search alone names this.
+      "firstmate.interrupt", // INF-19806's plan: chosen by name; ⌃C in the message box is the field's own key.
       "message.take-back", // INF-6763: taking back the newest message is chosen by name; its icon sits beside the message.
       // INF-1988: the approved Runbooks tab and folder are chosen by name.
       "settings.runbooks",
@@ -187,8 +188,12 @@ describe("the command catalog", () => {
       "cards.choice-2",
       "cards.choice-3",
       "cards.choice-4",
-      // INF-17040's plan: the shown card's review button's model menu.
+      // INF-17040's and INF-18856's plans: the menu on the shown card's button.
       "cards.review-model",
+      // INF-19801's approved plan, part carry-picks: clears the picks brought over from an ended card.
+      "cards.clear-brought-over",
+      // INF-21588's plan: the settings menu on a plan's approval.
+      "cards.build-settings",
       "regions.next",
       "regions.previous",
       "regions.left",
@@ -277,6 +282,7 @@ describe("the command catalog", () => {
       "firstmate.reply",
       "call.toggle",
       "call.mute", // INF-13692: the shell mutes the call on.
+      "firstmate.interrupt", // INF-19806's plan: the shell ends the first mate's turn.
       "message.take-back", // INF-6763: the shell takes back the newest message.
       // INF-1988: the shell opens the approved Runbooks tab and folder.
       "settings.runbooks",

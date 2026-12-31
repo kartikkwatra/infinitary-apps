@@ -3,6 +3,7 @@ import { CHECK_REFRESH_MS } from "../../src/core/orchestrator/checkWatch";
 import { openDatabase } from "../../src/core/storage/db";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import { TaskService } from "../../src/core/tasks/taskService";
+import { onStage } from "../../src/shared/cards";
 import { MERGE_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
@@ -85,8 +86,17 @@ test("a change approved while its own checks run hears of a clash at once and go
     const input = promptInput(page);
     await input.fill(ownBatchPrompt("meterlab", changes));
     await input.press("Enter");
+    // INF-21168: the list holds a card before its crewmate's close-out puts it on the stage
+    // (docs/card-threads.md, "When a card reaches the stage"), and showCard pages the stage.
     await expect
-      .poll(async () => (await cardTitles()).sort(), { timeout: 120_000 })
+      .poll(
+        async () =>
+          (await page.evaluate(() => window.infinitary.cards.list()))
+            .filter(onStage)
+            .map((card) => card.title)
+            .sort(),
+        { timeout: 120_000 },
+      )
       .toEqual(changes.map(ownBatchTitle).sort());
     const board = (await page.evaluate(() => window.infinitary.tasks.board())).tasks;
     const idOf = (change: Change) =>

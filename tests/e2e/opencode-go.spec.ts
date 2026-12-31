@@ -155,7 +155,7 @@ test.describe("OpenCode Go", () => {
 
     await openIntelligence(app);
     const row = page.locator("[data-account-row]").filter({ hasText: "OpenCode Go" });
-    for (const label of ["session", "weekly", "monthly"]) {
+    for (const label of ["Session", "Weekly", "Monthly"]) {
       await expect(row.getByText(label, { exact: true })).toBeVisible({ timeout: 30_000 });
     }
     await regionShot(row, test.info().outputPath("opencode-go-account-row.png"));
@@ -201,7 +201,7 @@ test.describe("OpenCode Go", () => {
     await openIntelligence(app);
 
     const live = accountRow(app, LIVE);
-    await expect(live.getByText("session", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(live.getByText("Session", { exact: true })).toBeVisible({ timeout: 30_000 });
 
     const noPlan = accountRow(app, NO_PLAN);
     await expect(noPlan.getByText(m.accountsQuotaOpenCodeGoNoPlan())).toBeVisible({
@@ -220,7 +220,7 @@ test.describe("OpenCode Go", () => {
     await expect(signedOut.getByRole("button", { name: "Sign in" })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(signedOut.getByText("session", { exact: true })).toHaveCount(0);
+    await expect(signedOut.getByText("Session", { exact: true })).toHaveCount(0);
     await regionShot(signedOut, test.info().outputPath("opencode-go-signed-out.png"));
     expect(usage.seen).not.toContain(ENVIRONMENT_KEY);
     expect(new Set(usage.seen)).toEqual(new Set([LIVE_KEY, NO_PLAN_KEY, WRONG_KEY]));

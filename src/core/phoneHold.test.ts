@@ -13,10 +13,12 @@ import { withdrawable } from "./phonePush";
 describe("the phone's held notices", () => {
   it("sends each held card once nobody is there, oldest first, in the words it has then", () => {
     let here = true;
+    let stack: Card[] = [];
     const sent: Pick<CardNotice, "kind" | "cardId" | "title">[] = [];
     const hold = new PhoneHold({
       someoneHere: () => here,
       send: ({ kind, cardId, title }) => sent.push({ kind, cardId, title }),
+      stack: () => stack,
       words: (card, kind) => ({ kind, cardId: card.id, title: card.title, body: "" }),
       done: withdrawable,
     });
@@ -40,7 +42,8 @@ describe("the phone's held notices", () => {
     hold.offer(notice(venue, "card"));
     // The older card replied to meanwhile keeps its place, as its newer moment.
     hold.offer(notice(launch, "reply"));
-    hold.observe([{ ...launch, title: "Plan the launch week, moved" }, venue]);
+    stack = [{ ...launch, title: "Plan the launch week, moved" }, venue];
+    hold.observe(stack);
     expect(sent).toEqual([]);
 
     here = false;

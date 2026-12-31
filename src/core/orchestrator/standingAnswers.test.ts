@@ -1,4 +1,5 @@
-import { type Card, MERGE_HELD_MARK } from "@shared/cards";
+import { MERGE_HELD_MARK } from "@shared/cardStanding";
+import type { Card } from "@shared/cards";
 import { describe, expect, it } from "vitest";
 import { seedTask } from "../tasks/seedTask";
 import { STANDING_ROW_CAP } from "./heartbeatHandoffs";

@@ -254,7 +254,7 @@ export const browserOrders = {
     request: z.tuple([]),
     response: taskBrowserCommandResultSchema,
   },
-  /** The captain changed the private sites list: every browser there checks names against it at once. */
+  /** The captain changed the private sites list: a removed site is blocked there at once, an added one reached once that computer read the list again. */
   "inf:task-browser:private-sites": {
     effect: "change",
     request: z.tuple([z.strictObject({ sites: z.array(privateSiteSchema) })]),

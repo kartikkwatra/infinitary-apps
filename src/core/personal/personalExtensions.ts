@@ -13,7 +13,6 @@ import {
   DEFAULT_PERSONAL_ORDER,
   DEFAULT_PERSONAL_PLACEMENT,
   manifestCapabilities,
-  PANEL_READ_NAMES,
   type PanelIntegrationsRequest,
   type PanelIntegrationsResponse,
   PERSONAL_REFUSED_MAX,
@@ -23,24 +22,25 @@ import {
   type PersonalInvokeOptions,
   type PersonalInvokeResult,
   type PersonalSnapshot,
-  type PersonalStoreRequest,
   type PersonalStoreResponse,
   PLUGIN_HOST_SUPPORT,
   type PluginSource,
-  personalIdSchema,
   personalManifestSchema,
   presenceSatisfied,
 } from "@shared/personal/manifest";
+import { PANEL_READ_NAMES } from "@shared/personal/panelReadNames";
 import {
   type OffPanel,
   type RemovablePanelSource,
   sameOffPanel,
 } from "@shared/personal/panelRemoval";
+import { type PersonalStoreRequest, personalIdSchema } from "@shared/personal/storeRequest";
 import { type PluginCapabilities, unservableGrants } from "@shared/plugins/manifest";
 import { panelCardsProblem, withoutPanelCards } from "@shared/plugins/panelCards";
+import { offerProblem } from "@shared/plugins/panelOffers";
 import { isPublishedView, sqlQuerySchema, sqlRefusal } from "@shared/sql";
 import { zodRefusal } from "@shared/zodRefusal";
-import type { PanelCaller } from "../integrations";
+import type { OfferingPanels, PanelCaller } from "../integrations";
 import {
   NO_PANEL_INTEGRATIONS,
   type PanelRuntime,
@@ -67,6 +67,7 @@ import {
   runbookRefusal,
 } from "./framedPanels";
 import { committedTrees, isPanelFolder } from "./liveWorkspace";
+import { OfferedPanels } from "./offeredPanels";
 import {
   findOffPanel,
   hasOwnPanelFolder,
@@ -278,6 +279,8 @@ export class PersonalExtensions {
   private readonly liveBuilds: PanelLiveBuilds;
   /** Whose reads count toward "Reads that keep failing" (docs/personal-panels.md), and what they tell. */
   private readonly reads: PanelReadCounting;
+  /** What the captain's own panels offer the crew (docs/personal-panels.md, "What a panel offers"). */
+  private readonly offered: OfferedPanels;
 
   private constructor(private readonly options: PersonalExtensionsOptions) {
     this.log = options.log ?? (() => {});
@@ -330,6 +333,21 @@ export class PersonalExtensions {
       keyOf: panelKey,
       isLive: (slice) => runtimeOf(slice) === "live",
     });
+    this.offered = new OfferedPanels({
+      loaded: () => this.loaded.values(),
+      get: (id) => this.loaded.get(id),
+      isDrafted: (id) => this.drafts.has(id),
+      enabled: () => this.enabled,
+      offReason: () => options.offers?.offReason() ?? null,
+      workspaceDir: options.workspaceDir,
+      folders: async () => {
+        const folders = await this.workspaceWatch.folders();
+        return this.disposed ? null : folders;
+      },
+      changed: () => options.offers?.changed(),
+      own: (ids) => options.offers?.own(ids),
+      log: (message) => this.log(message),
+    });
   }
 
   static async start(options: PersonalExtensionsOptions): Promise<PersonalExtensions> {
@@ -339,6 +357,7 @@ export class PersonalExtensions {
       (slice) => service.ownerOf(slice)?.granted.storage?.kv.maxBytes ?? PERSONAL_STORE_MAX_BYTES,
     );
     if (service.enabled) await service.activate();
+    else await service.offered.readResting();
     if (options.integrations) {
       service.events = new PanelEvents({
         panels: () => service.listening(),
@@ -416,10 +435,14 @@ export class PersonalExtensions {
     if (!enabled) {
       this.workspaceWatch.stopWatching();
       this.refreshAgain = false;
+      this.offered.rest();
       this.unloadAll();
       this.push();
       if (this.refreshing) await this.refreshing;
-      if (!this.enabled && !this.disposed) this.unloadAll();
+      if (!this.enabled && !this.disposed) {
+        this.unloadAll();
+        await this.offered.readResting();
+      }
       return;
     }
     await this.activate();
@@ -600,6 +623,14 @@ export class PersonalExtensions {
     const entry = this.enabled && !this.disposed ? this.loaded.get(extensionId) : undefined;
     if (!entry || !(entry.granted.actions ?? []).includes(action)) return null;
     return entry.manifest.title ?? entry.id;
+  }
+
+  /** What the crew may call of the captain's own panels, for the integrations. */
+  get offering(): OfferingPanels {
+    return {
+      offering: () => this.offered.list(),
+      runOffer: (id, action, input) => this.offered.run(id, action, input),
+    };
   }
 
   /** The captain's Ask again on a panel's turned-down or waiting integration call. */
@@ -788,7 +819,7 @@ export class PersonalExtensions {
     if (this.disposed) return Promise.resolve();
     if (!this.enabled) {
       this.options.emit("inf:plugins:personal", this.lastSnapshot);
-      return Promise.resolve();
+      return this.offered.readResting();
     }
     if (this.refreshing) {
       this.refreshAgain = true;
@@ -1132,6 +1163,7 @@ export class PersonalExtensions {
     this.refusedRunbookPanels = refused;
     this.workspaceWatch.lastFingerprint = fingerprint;
     this.pushIfChanged();
+    await this.offered.loadedAll();
   }
 
   /** The panel on the rails: the working files, or the last commit of one being built. */
@@ -1304,11 +1336,30 @@ export class PersonalExtensions {
       next.server = null;
       next.serverHash = null;
     }
+    next.manifest = this.servedOffers(id, next, hasServer);
     if (!this.enabled || this.disposed || generation !== this.generation) {
       if (next.server && next.server !== current()?.server) next.server.dispose();
       return null;
     }
     return next;
+  }
+
+  /**
+   * The manifest with only the offers its module can keep: one naming an
+   * action `server.ts` does not export is left out with the reason named.
+   * A module that is not running now is not judged, so its offers stay
+   * listed with why they cannot run.
+   */
+  private servedOffers(id: string, entry: Loaded, hasServer: boolean): PersonalManifest {
+    const { offers, ...rest } = entry.manifest;
+    if (!offers || (hasServer && !entry.server)) return entry.manifest;
+    const actions = entry.server ? entry.server.actions : null;
+    const problems = offers.map((offer) => offerProblem(offer.id, actions));
+    const problem = problems.find((one) => one !== null);
+    if (!problem) return entry.manifest;
+    entry.error ??= { stage: "manifest", message: `${id}/manifest.json: ${problem}` };
+    const kept = offers.filter((_, index) => problems[index] === null);
+    return kept.length > 0 ? { ...rest, offers: kept } : rest;
   }
 
   /**
@@ -1621,12 +1672,14 @@ export class PersonalExtensions {
     this.reads.sweep();
     this.lastSnapshot = this.build();
     this.options.emit("inf:plugins:personal", this.lastSnapshot);
+    this.offered.tell();
   }
 
   /** Presence and running are derived from data that moves without a file changing. */
   private pushIfChanged(): void {
     if (!this.enabled || this.disposed) return;
     this.reads.sweep();
+    this.offered.tell();
     const next = this.build();
     if (JSON.stringify(next) === JSON.stringify(this.lastSnapshot)) return;
     this.lastSnapshot = next;

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { secretUseFailureSchema } from "@shared/secretUseFailure";
 import { describe, expect, it } from "vitest";
-import { failureOf, NO_CHANNEL_CODE, NO_CHANNEL_LEADS } from "./useFailure";
+import { failureOf, libraryNotLoaded, NO_CHANNEL_CODE, NO_CHANNEL_LEADS } from "./useFailure";
 
 /**
  * Intent: INF-7917's approved plan, part 2, the captain's choice "A reason
@@ -105,5 +105,40 @@ describe("a failed run's reason", () => {
       "signal",
       "task-command",
     ]);
+  });
+});
+
+/**
+ * Intent: SCR-394, rebuilt as the captain chose ("Rebuild as a short reason",
+ * docs/secrets.md, "Why a run failed"). The rule, over every signal below and
+ * every error output of up to three of these lines:
+ *
+ * A run is said to have failed to load a library only when SIGABRT ended it
+ * and a line of its error output is the loader's own.
+ */
+describe("a library the loader could not load", () => {
+  const lines = [
+    { text: "dyld[612]: Library not loaded: @rpath/libvendor.dylib", loaders: true },
+    { text: "dyld: Library not loaded: /usr/local/lib/libvendor.dylib", loaders: true },
+    { text: "  Referenced from: <06C1352B> /opt/tool", loaders: false },
+    { text: "warning: dyld[612]: Library not loaded: quoted in a log", loaders: false },
+    { text: "dyld[612]: Symbol not found: _vendor_open", loaders: false },
+    { text: "Library not loaded: @rpath/libvendor.dylib", loaders: false },
+  ];
+  const signals = ["SIGABRT", "SIGKILL", "SIGSEGV", "SIGTRAP", "unknown"];
+
+  it("is claimed only for SIGABRT with the loader's line", () => {
+    let outputs: (typeof lines)[] = [[]];
+    for (let length = 0; length < 3; length += 1)
+      outputs = [[], ...outputs.flatMap((output) => lines.map((line) => [...output, line]))];
+    expect(outputs).toHaveLength(1 + 6 + 36 + 216);
+    for (const signal of signals)
+      for (const output of outputs)
+        for (const end of ["\n", "\r\n"]) {
+          const errors = output.map((line) => line.text).join(end);
+          expect(libraryNotLoaded(signal, errors), JSON.stringify({ signal, errors })).toBe(
+            signal === "SIGABRT" && output.some((line) => line.loaders),
+          );
+        }
   });
 });

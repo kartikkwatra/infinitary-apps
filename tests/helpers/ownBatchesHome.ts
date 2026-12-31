@@ -4,6 +4,7 @@ import type { Batches } from "../../src/core/batches/batches";
 import type { ConfirmedFix } from "../../src/core/batches/trial";
 import { batchesViewOf } from "../../src/core/batches/viewSources";
 import { KeptApproval } from "../../src/core/orchestrator/keptApproval";
+import type { MergeDirections } from "../../src/core/orchestrator/mergeDirections";
 import { createOwnBatches } from "../../src/core/orchestrator/ownBatches";
 import type { SettleServiceHost } from "../../src/core/orchestrator/settleHost";
 import { SettleLocks } from "../../src/core/orchestrator/settleLocks";
@@ -13,7 +14,7 @@ import type { MergeAuthorization } from "../../src/core/storage/taskRecordTypes"
 import { TaskService } from "../../src/core/tasks/taskService";
 import { gitStarts } from "../../src/core/workspace/gitStarts";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
-import { seedProject } from "../../src/core/workspace/seedProject";
+import { type ProjectSeed, seedProject } from "../../src/core/workspace/seedProject";
 import type { BatchHoldRow } from "../../src/shared/batches";
 import { BatchHostForge, standInGit } from "./batchHost";
 import { freshDatabase } from "./database";
@@ -104,6 +105,7 @@ export function home(
   options: {
     stalled?: true;
     mergeDecision?: SettleServiceHost["mergeDecision"];
+    mergeOutdated?: MergeDirections["outdated"];
     approvalsRead?: SettleServiceHost["approvalsRead"];
     /** The project's folder at home, where a test runs real git; without one, no git starts. */
     path?: string;
@@ -149,6 +151,7 @@ export function home(
   const start = () =>
     createOwnBatches({
       mergeDecision: options.mergeDecision,
+      mergeOutdated: options.mergeOutdated,
       approvalsRead: options.approvalsRead,
       repos,
       forgeFor: () => forge,
@@ -234,6 +237,10 @@ export function home(
     });
   };
   return {
+    /** Adds another project beside `REPO`. */
+    addProject(seed: ProjectSeed): void {
+      seedProject(db, seed);
+    },
     tasks,
     repos,
     forge,

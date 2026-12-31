@@ -55,12 +55,12 @@
   "shareNotesShow": "عرض الملاحظات، {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "zero": "الملاحظات · {count}",
-    "one": "الملاحظات · {count}",
-    "two": "الملاحظات · {count}",
-    "few": "الملاحظات · {count}",
-    "many": "الملاحظات · {count}",
-    "other": "الملاحظات · {count}"
+    "zero": "الملاحظات\u2003{count}",
+    "one": "الملاحظات\u2003{count}",
+    "two": "الملاحظات\u2003{count}",
+    "few": "الملاحظات\u2003{count}",
+    "many": "الملاحظات\u2003{count}",
+    "other": "الملاحظات\u2003{count}"
   },
   "shareOpenLink": "فتح",
   "sharePausedHeading": "هذه الصفحة متوقفة مؤقتًا",

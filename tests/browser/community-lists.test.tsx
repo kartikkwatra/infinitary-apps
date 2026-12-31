@@ -125,7 +125,7 @@ test("Community lists what people share, in every state the list can be in", asy
     { words: "", each: true, read: "newest" },
   ]);
   expect(notes.textContent).toContain("Standup notes");
-  expect(notes.textContent).toContain("by ana-r · v1.2.0");
+  expect(notes.textContent).toContain("by ana-r\u2003v1.2.0");
   expect(notes.textContent).toContain(NOTES.description);
   // A listing taken back is not offered.
   expect(ids()).not.toContain("gone-notes");

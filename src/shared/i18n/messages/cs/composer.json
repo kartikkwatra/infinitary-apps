@@ -5,7 +5,7 @@
   "composerFolderNotProject": "Tuto složku se nepodařilo přidat jako projekt.",
   "composerFolderProject": "Tato složka už je jedním z vašich projektů.",
   "composerHintFeedback": "{command}: sdělit tvůrci aplikace Infinitary problém nebo nápad",
-  "composerHintReplaces": "nahradí ·",
+  "composerHintReplaces": "nahradí",
   "composerHintSendsAsNew": "odešle jako novou",
   "composerLines": {
     "plural": "count",

@@ -226,7 +226,7 @@ export async function switchTaskAccount(
     // only a move asked for this task (`TaskMoves.requestMove`, a carry-on's
     // account way included) answers it.
     const keepCrashHold = ranOut?.asked ? ranOut.asked.keepCrashHold === true : true;
-    options.inbox.movedProvider(taskId, { keepCrashHold });
+    options.inbox.holds.movedProvider(taskId, { keepCrashHold });
     const resumed = await host.resumeTask(taskId, "switch-reopen", {
       model: targetModel,
       accountId: there?.accountId ?? accountId,

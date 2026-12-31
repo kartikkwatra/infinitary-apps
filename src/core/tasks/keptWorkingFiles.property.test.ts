@@ -44,6 +44,7 @@ const DERIVED = [
   "completions.sqlite-shm",
   "browser.json",
   "stops.json",
+  "stops-left-with.json",
 ];
 
 function random(seed: number) {

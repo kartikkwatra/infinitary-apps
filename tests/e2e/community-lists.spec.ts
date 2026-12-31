@@ -6,6 +6,7 @@ import { panelConsentTitle } from "../../src/core/plugins/consentWords";
 import { runbookAddedLine, runbookConsentTitle } from "../../src/core/runbooks/words";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { findableListings } from "../helpers/findableListings";
+import { pngOf } from "../helpers/pngs";
 import { scratchDir } from "../helpers/scratchDirs";
 import { panelBody } from "./frames";
 import { redirectGitClones } from "./homeFixtures";
@@ -19,6 +20,7 @@ import {
   standInIndex,
 } from "./listedItems";
 import { recordOpened } from "./openedPages";
+import { themed } from "./pictures";
 import { feedLine } from "./rails";
 import { joinByLink } from "./replacedPage";
 import { COACH_ID, COACH_SKILLS, COACH_WHEN, QUIZ_TEXT, sharedKinds } from "./sharedKinds";
@@ -35,7 +37,11 @@ import { commandSearch, pressKey, pressWindowKey, runFromSearch } from "./window
  * is read on by pointer and by keys (INF-19239's approved plan, "With
  * thousands shared"; docs/personal-panels.md, "Finding one"). Each item opens
  * on a page of its own, "shown by pointer and keyboard", and goes back to its
- * row (docs/personal-panels.md, "An item's page"). The index and the author's repository are this
+ * row (docs/personal-panels.md, "An item's page"). Find is put in each of its orders, with how many
+ * adds each item has (INF-19745's approved plan, part "most-added"). A shared panel shows its
+ * own picture only when its bytes are the ones listed, and a plain tile when
+ * it is "missing, failed or mismatched" (the approved plan for a picture of
+ * every shared panel; docs/personal-panels.md, "A panel's picture"). The index and the author's repository are this
  * computer's own (./listedItems.ts).
  */
 
@@ -51,8 +57,9 @@ async function shared(kinds = twoAndALostOne()) {
   const index = await standInIndex(listings);
   const homeDir = scratchDir("infinitary-community-home-");
   redirectGitClones(homeDir, [{ origin: repo.address, local: repo.local }]);
-  const launch = (env: Record<string, string> = {}) =>
+  const launch = (env: Record<string, string> = {}, userDataDir?: string) =>
     launchApp({
+      ...(userDataDir ? { userDataDir } : {}),
       withMockProvider: true,
       homeDir,
       env: {
@@ -102,6 +109,9 @@ const tab = (page: Page, id: "find" | "added" | "mine" | "links") =>
 const list = (page: Page, kind: "runbooks" | "panels") =>
   page.locator(`[data-setting="community-${kind}"]`);
 
+const tilePicture = (page: Page, id: string) => row(page, id).locator("[data-panel-picture]");
+const base64 = (png: Buffer) => `data:image/png;base64,${png.toString("base64")}`;
+
 /** Community from command search, with its field ready to type in. */
 async function openCommunity(app: ElectronApplication, page: Page): Promise<void> {
   await runFromSearch(app, page, "settings.community");
@@ -125,6 +135,8 @@ test("a listed runbook and a listed panel are found, read and added from Communi
       );
       await find(page).pressSequentially("standup");
       await expect(row(page, CLOCK_ID)).toHaveCount(0);
+      await page.keyboard.press("Tab");
+      await expect(page.locator("[data-community-order]")).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(open(page, NOTES_ID)).toBeFocused();
       await page.keyboard.press("Enter");
@@ -328,13 +340,24 @@ test("Community says when the list is slow, empty or out of reach, and Runbooks,
 test("Find opens a list of thousands on the newest, searches it and reads on, by pointer and by keys", async () => {
   test.setTimeout(120_000);
   const listings = findableListings(3000);
+  // Two in five were never added ten times, and every other total is held by several items.
+  const total = (at: number) => (at % 5 < 2 ? 0 : 10 * (1 + (at % 90)));
+  const adds = Object.fromEntries(
+    listings.flatMap(({ id }, at) => (total(at) ? [[id, { total: total(at), month: 0 }]] : [])),
+  );
   const newest = (kind: "runbook" | "panel") =>
     listings
       .filter((one) => one.kind === kind)
       .map(({ id, versions }) => ({ id, day: versions[0]?.listedOn ?? "" }))
       .sort((a, b) => b.day.localeCompare(a.day) || (a.id < b.id ? -1 : 1))
       .map(({ id }) => id);
-  const index = await standInIndex(listings);
+  const mostAdded = (kind: "runbook" | "panel") =>
+    newest(kind).sort((a, b) => (adds[b]?.total ?? 0) - (adds[a]?.total ?? 0));
+  const updated = (kind: "runbook" | "panel") => {
+    const last = new Map(listings.map(({ id, versions }) => [id, versions.at(-1)?.listedOn ?? ""]));
+    return newest(kind).sort((a, b) => (last.get(b) ?? "").localeCompare(last.get(a) ?? ""));
+  };
+  const index = await standInIndex(listings, { adds });
   const at = await launchApp({ env: { INFINITARY_LISTINGS_URL: index.url } });
   const { app, page } = at;
   const drawn = () =>
@@ -392,6 +415,21 @@ test("Find opens a list of thousands on the newest, searches it and reads on, by
       await expect.poll(drawn).toEqual(newest("panel").slice(0, 40));
     });
 
+    await test.step("in each other order it reads on where it left off, equal ones newest first", async () => {
+      const order = page.locator("[data-community-order]");
+      for (const [chosen, ids] of [
+        ["added", mostAdded("panel")],
+        ["updated", updated("panel")],
+      ] as const) {
+        await order.selectOption(chosen);
+        await expect.poll(drawn).toEqual(ids.slice(0, 20));
+        for (const rows of [40, 60]) {
+          await button(m.communityShowMoreCount({ count: 20 })).click();
+          await expect.poll(drawn).toEqual(ids.slice(0, rows));
+        }
+      }
+    });
+
     await test.step("a landing on a list shows it as Find opens", async () => {
       await find(page).fill("clock");
       await runFromSearch(app, page, "settings.runbooks");
@@ -399,6 +437,109 @@ test("Find opens a list of thousands on the newest, searches it and reads on, by
       await expect(open(page, newest("runbook")[0] ?? "")).toBeFocused();
       await expect(find(page)).toHaveValue("");
       await expect(kind("all")).toBeChecked();
+    });
+  } finally {
+    await at.close();
+    await index.close();
+  }
+});
+
+test("Find's Order puts the most added or the last updated first, and says each item's adds", async () => {
+  test.setTimeout(120_000);
+  const { repo } = twoAndALostOne();
+  const v = (listedOn: string, version = "1.0.0") => ({ version, commit: repo.listed, listedOn });
+  const runbook = (id: string, versions: ReturnType<typeof v>[]) =>
+    listing({ id, kind: "runbook", name: id.replaceAll("-", " "), versions });
+  const index = await standInIndex([
+    runbook("garden-log", [v("2026-12-25")]),
+    runbook("trip-notes", [v("2026-12-20")]),
+    runbook("release-notes", [v("2026-09-12")]),
+    runbook("receipt-filer", [v("2026-10-04"), v("2026-12-26", "1.2.0")]),
+  ]);
+  const at = await launchApp({ env: { INFINITARY_LISTINGS_URL: index.url } });
+  const { app, page } = at;
+  const drawn = () =>
+    page
+      .locator("[data-shared-item]")
+      .evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.sharedItem));
+  const order = page.locator("[data-community-order]");
+  const offered = () => order.locator("option").allTextContents();
+  const holds = (id: string) => row(page, id).locator("[data-shared-facts] > span");
+  const adds = (id: string) => row(page, id).locator("[data-shared-adds]");
+  const newest = ["garden-log", "trip-notes", "receipt-filer", "release-notes"];
+  try {
+    await test.step("with no totals to read, it opens on the newest and offers no Most added", async () => {
+      await openCommunity(app, page);
+      await expect.poll(drawn).toEqual(newest);
+      expect(await offered()).toEqual([m.communityOrderNewest(), m.communityOrderUpdated()]);
+      await expect(holds("release-notes")).toHaveCount(0);
+      await expect(adds("release-notes")).toHaveCount(0);
+    });
+
+    await test.step("once they are there, each row says its adds and what it holds", async () => {
+      index.tell({
+        adds: {
+          "release-notes": { total: 1200, month: 45 },
+          "receipt-filer": { total: 41, month: 0 },
+        },
+        holds: { "release-notes": { skills: 2, cardParts: 1, panels: 0 } },
+      });
+      await runFromSearch(app, page, "settings.usage");
+      await openCommunity(app, page);
+      await expect(holds("release-notes")).toHaveText([
+        m.communitySkillCount({ count: 2 }),
+        m.communityPartCount({ count: 1 }),
+      ]);
+      await expect(adds("release-notes")).toHaveText(m.communityAddCount({ count: 1200 }));
+      await expect(adds("garden-log")).toHaveText(m.communityAddsFew());
+      expect(await drawn()).toEqual(newest);
+    });
+
+    await test.step("reached by Tab and picked by a letter, each order puts its own first, equal totals newest first", async () => {
+      await find(page).press("Tab");
+      await expect(order).toBeFocused();
+      // A letter picks on every system; an arrow opens the menu on a Mac.
+      await order.press("m");
+      await expect(order).toHaveValue("added");
+      await expect
+        .poll(drawn)
+        .toEqual(["release-notes", "receipt-filer", "garden-log", "trip-notes"]);
+      await expect(list(page, "runbooks")).toContainText(m.communityMostAddedRunbooks());
+      // A second letter within a second would be read as one word with the first.
+      await order.selectOption("updated");
+      await expect
+        .poll(drawn)
+        .toEqual(["receipt-filer", "garden-log", "trip-notes", "release-notes"]);
+      await expect(list(page, "runbooks")).toContainText(m.communityUpdatedRunbooks());
+    });
+
+    await test.step("while words are typed, Best match takes Newest's place", async () => {
+      await order.selectOption("newest");
+      await find(page).fill("notes");
+      await expect.poll(drawn).toEqual(["trip-notes", "release-notes"]);
+      expect((await offered())[0]).toBe(m.communityOrderBest());
+      await order.selectOption("added");
+      await expect.poll(drawn).toEqual(["release-notes", "trip-notes"]);
+    });
+
+    await test.step("an item's page says its adds, and the last 30 days when there are any", async () => {
+      await pressKey(open(page, "release-notes"), "Enter");
+      await expect(itemPage(page, "release-notes").locator("[data-shared-adds]")).toHaveText(
+        m.communityAddCount({ count: 1200 }),
+      );
+      await expect(inside(page, "adds")).toHaveText(
+        m.communityAddsMonth({ total: "1,200", month: "45" }),
+      );
+      await page.keyboard.press("Escape");
+      await expect(open(page, "release-notes")).toBeFocused();
+      await expect(order).toHaveValue("added");
+    });
+
+    await test.step("opened again, Find is on Newest", async () => {
+      await runFromSearch(app, page, "settings.usage");
+      await openCommunity(app, page);
+      await expect(order).toHaveValue("newest");
+      await expect.poll(drawn).toEqual(newest);
     });
   } finally {
     await at.close();
@@ -486,6 +627,88 @@ test("each kind of item opens on a page that says what its files hold, by pointe
   }
 });
 
+test("a shared panel shows its listed picture in both themes, a plain tile without one, and keeps it offline", async () => {
+  test.setTimeout(150_000);
+  const { repo, listings: some } = twoAndALostOne();
+  const other = (id: string, name: string) =>
+    listing({
+      id,
+      kind: "panel",
+      name,
+      versions: [{ version: "1.0.0", commit: repo.listed, listedOn: "2026-12-24" }],
+    });
+  const swapped = other("swapped-clock", "Swapped clock");
+  const missing = other("missing-clock", "Missing clock");
+  const clock = some.find((one) => one.id === CLOCK_ID) as (typeof some)[number];
+  const { index, launch } = await shared({ repo, listings: [clock, swapped, missing] });
+  // Kept by fingerprint, a picture two panels share is drawn for both, so each here lists its own.
+  const shades = (dark: number, light: number) => ({
+    dark: pngOf(640, 1200, { shade: dark }),
+    light: pngOf(640, 1200, { shade: light }),
+  });
+  const pictures = shades(20, 90);
+  index.draw(clock, pictures);
+  index.draw(swapped, shades(30, 100), { dark: pngOf(640, 1200, { shade: 7 }) });
+  index.draw(missing, shades(40, 110), {});
+  const userDataDir = scratchDir("infinitary-community-pictures-");
+  const image = (page: Page) => tilePicture(page, CLOCK_ID).locator("img");
+  const plain = async (page: Page, id: string, name: string) => {
+    await expect(tilePicture(page, id)).toHaveAttribute("data-panel-picture", "plain");
+    await expect(tilePicture(page, id)).toHaveText(name);
+  };
+  let at: LaunchedApp | undefined = await launch({}, userDataDir);
+  try {
+    await test.step("Find draws the picture for the window's theme, and names a panel without one", async () => {
+      const { app, page } = at as LaunchedApp;
+      await openCommunity(app, page);
+      await expect(image(page)).toHaveAttribute("src", base64(pictures.dark), { timeout: 30_000 });
+      await expect(image(page)).toHaveAccessibleName(m.communityPictureOf({ name: CLOCK }));
+      // Each of the two was asked for and answered before its tile is read as plain.
+      for (const [id, name] of [
+        ["swapped-clock", "Swapped clock"],
+        ["missing-clock", "Missing clock"],
+      ] as const) {
+        await expect
+          .poll(() => index.requests.some(({ url }) => url?.endsWith(`${id}/preview-dark.png`)))
+          .toBe(true);
+        await plain(page, id, name);
+      }
+      await themed(app, page, "light");
+      await expect(image(page)).toHaveAttribute("src", base64(pictures.light), {
+        timeout: 30_000,
+      });
+      await plain(page, "swapped-clock", "Swapped clock");
+      await themed(app, page);
+    });
+
+    await test.step("by keys, its page shows the whole picture and says it is made up", async () => {
+      const { page } = at as LaunchedApp;
+      await pressKey(open(page, CLOCK_ID), "Enter");
+      const whole = itemPage(page, CLOCK_ID).locator("[data-panel-picture] img");
+      const box = await whole.boundingBox();
+      expect((box?.height ?? 0) / (box?.width ?? 1)).toBeCloseTo(1200 / 640, 1);
+      await expect(itemPage(page, CLOCK_ID)).toContainText(m.communityPictureMadeUp());
+      await page.keyboard.press("Escape");
+      await expect(open(page, CLOCK_ID)).toBeFocused();
+    });
+
+    await test.step("opened again with nothing in reach, it still draws what it kept", async () => {
+      await at?.close();
+      at = undefined;
+      index.fail(true);
+      at = await launch({}, userDataDir);
+      await openCommunity(at.app, at.page);
+      await expect(image(at.page)).toHaveAttribute("src", base64(pictures.dark), {
+        timeout: 30_000,
+      });
+      await plain(at.page, "swapped-clock", "Swapped clock");
+    });
+  } finally {
+    await at?.close();
+    await index.close();
+  }
+});
+
 test("what the organization does not allow reads Blocked by your organization, with no Add", async () => {
   const { index, launch } = await shared();
   const policyDir = scratchDir("infinitary-community-policy-");
@@ -511,7 +734,9 @@ test("what the organization does not allow reads Blocked by your organization, w
 
 test("a window on another computer reads and adds what the first mate's computer lists", async () => {
   test.setTimeout(150_000);
-  const { repo, index, launch } = await shared();
+  const { repo, listings, index, launch } = await shared();
+  const pictures = { dark: pngOf(640, 460), light: pngOf(640, 460, { shade: 90 }) };
+  index.draw(listings.find((one) => one.id === CLOCK_ID) as (typeof listings)[number], pictures);
   const home = await launch({
     INFINITARY_DEVICE_NAME: "Mac mini",
     INFINITARY_JOINS_FROM_ANOTHER_MAC: "1",
@@ -530,6 +755,11 @@ test("a window on another computer reads and adds what the first mate's computer
       "in-reach",
     );
     await openCommunity(app, page);
+    await expect(tilePicture(page, CLOCK_ID).locator("img")).toHaveAttribute(
+      "src",
+      base64(pictures.dark),
+      { timeout: 30_000 },
+    );
     await pressKey(open(page, NOTES_ID), "Enter");
     await expect(files(page)).toBeVisible({ timeout: 30_000 });
     await pressKey(files(page), "Enter");

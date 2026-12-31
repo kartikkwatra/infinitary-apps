@@ -64,7 +64,7 @@ export function holdRoom(
       });
     }
     // i18n-exempt: said to the first mate
-    throw new Error("This task's container left the line before it started");
+    throw new Error("This task's container or virtual machine left the line before it started");
   })();
   const settled = () => clearInterval(asking);
   given.then(settled, settled);

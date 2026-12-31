@@ -136,17 +136,14 @@ export function SidePanelChrome({
         {showTitle && (
           <span
             style={{
-              fontSize: "var(--text-xs)",
+              fontSize: "var(--text-sm)",
               fontWeight: 500,
-              letterSpacing: "var(--tracking-label)",
-              textTransform: "uppercase",
               color: "var(--fg-2)",
               whiteSpace: "nowrap",
-              // Each text run in the header is trimmed to its letters - this
-              // uppercase title to its cap height, the rest to their
-              // x-height - so the row centres them on the chevron (design
-              // skill readme, Type: one line beside a dot or an icon).
-              textBox: "trim-both cap alphabetic",
+              // Each text run in the header is trimmed to its x-height, so
+              // the row centres them on the chevron (design skill readme,
+              // Type: one line beside a dot or an icon).
+              textBox: "trim-both ex alphabetic",
               flex: titleTakesRoom && status == null ? 1 : undefined,
             }}
           >
@@ -176,8 +173,8 @@ export function SidePanelChrome({
           <span
             data-side-panel-attribution=""
             style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
+              fontFamily: "var(--font-ui)",
+              fontSize: "var(--text-sm)",
               color: "var(--fg-3)",
               whiteSpace: "nowrap",
               textBox: "trim-both ex alphabetic",
@@ -205,8 +202,8 @@ export function SidePanelChrome({
                     flex: 1,
                   }
                 : {
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "var(--text-xs)",
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "var(--text-sm)",
                     color: "var(--fg-3)",
                     whiteSpace: "nowrap",
                     textBox: "trim-both ex alphabetic",

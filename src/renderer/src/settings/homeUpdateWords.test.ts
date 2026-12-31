@@ -119,6 +119,14 @@ describe("the first mate's computer's update row", () => {
     expect([homeUpdateUnderWay(later), homeUpdateOffersUpdate(later)]).toEqual([false, false]);
   });
 
+  // Intent (#3530): someone elsewhere cannot send the words the update waits for, so the line says where they are.
+  it("says the update waits for words written on that computer", () => {
+    const waits: HomeUpdate = { ...OFFERED, step: "saving", waitingFor: [], words: true };
+    expect(homeUpdateLine(waits, "Mac mini")).toBe(
+      "The update on Mac mini waits until the message or reply being typed or dictated there is sent or cleared.",
+    );
+  });
+
   // INF-12196, the captain's pick: wait 2 minutes, then cut what still runs.
   // A home from before sends `letGo` with an offer; it reads as that offer.
   it("names when the save's limit stops what still runs, and reads an older home's let-go as its offer", () => {

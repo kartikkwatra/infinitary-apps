@@ -74,7 +74,7 @@ internal fun CardAnswersCount(reading: JsonElement?, onStep: ((step: Int, unpick
     val whole = modifier.width(IntrinsicSize.Max)
     if (steps == 0 || onStep == null) {
         Box(whole.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-            Text(words, style = PhoneFonts.mono, color = palette.secondary)
+            Text(words, style = PhoneFonts.caption, color = palette.secondary)
         }
         return
     }
@@ -91,7 +91,7 @@ internal fun CardAnswersCount(reading: JsonElement?, onStep: ((step: Int, unpick
                 .clickable(role = Role.Button, onClickLabel = PhoneMessages.`commandCardsUnansweredQuestion`()) { onStep(1, true) }
                 .padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(words, style = PhoneFonts.mono, color = palette.secondary) }
+        ) { Text(words, style = PhoneFonts.caption, color = palette.secondary) }
         if (steps > 1) {
             QuestionArrow(PhoneMessages.`uiCardNextQuestion`(), if (rtl) PhoneIcons.chevronLeft else PhoneIcons.chevronRight,
                 "card-question-next") { onStep(1, false) }

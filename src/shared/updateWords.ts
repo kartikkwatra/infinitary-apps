@@ -55,6 +55,9 @@ export const UPDATE_WORDS = {
   get saving() {
     return m.updateSavingButton();
   },
+  get waiting() {
+    return m.updateWaitingButton();
+  },
   get updating() {
     return m.updateUpdatingButton();
   },
@@ -140,12 +143,16 @@ export const WINDOWS_HAND_OVER_WORDS = {
   noCopy: (page: string) => m.updateWindowsNoCopy({ page }),
 };
 
-/** The crew's work around this computer's own update, in the update notice and on the Version row. */
+/** What this computer's own update waits for or carries on, in the update notice and on the Version row. */
 export const UPDATE_WORK_WORDS = {
   get saving() {
     return m.updateWorkSaving();
   },
   waitingFor: (task: string) => m.updateWorkWaitingFor({ task }),
+  /** The update waits for the person's own unsent words (docs/alpha.md, "Words not yet sent"). */
+  get words() {
+    return m.updateWorkWaitingWords();
+  },
   get updating() {
     return m.updateWorkUpdating();
   },
@@ -213,6 +220,9 @@ export const UPDATE_STEP_WORDS = {
   },
   get command() {
     return m.updateRunCommand();
+  },
+  get nixConfiguration() {
+    return m.updateNixConfiguration();
   },
   downloading: (version: string) => m.updateDownloading({ version }),
   get ready() {

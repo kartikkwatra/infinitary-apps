@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import type { ApprovalMode } from "@shared/approvalMode";
 import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, expectYeses } from "./allowMenu";
 import { cardBody } from "./frames";
 import { type GitHubStub, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { answerDecisionsWithJev, type JevStandIn, startJevStandIn } from "./jevStandIn";
@@ -50,7 +51,8 @@ test.afterEach(async () => {
 });
 
 const [READ, WRITE] = GITHUB_MODE_CALLS;
-const CHANGE_TITLE = INTEGRATION_ASK_WORDS.changeTitle("GitHub");
+/** The change's card, named by the short title of the task whose prompt `marker` starts. */
+const changeTitle = (marker: string) => askTitle.change(marker, "octo/meterlab");
 
 const titles = (page: Page) =>
   page.evaluate(async () => (await window.infinitary.cards.list()).map((card) => card.title));
@@ -104,23 +106,24 @@ async function start(
   return launched;
 }
 
-async function approval(page: Page) {
-  await expect.poll(() => titles(page), { timeout: 90_000 }).toContain(CHANGE_TITLE);
-  await showCard(page, CHANGE_TITLE);
-  return shownCard(page, CHANGE_TITLE);
+async function approval(page: Page, title: string) {
+  await expect.poll(() => titles(page), { timeout: 90_000 }).toContain(title);
+  await showCard(page, title);
+  return shownCard(page, title);
 }
 
 test("under Ask first a crewmate's GitHub read runs, and its change asks once though Always allow is set", async () => {
   test.setTimeout(240_000);
   const { app, page } = await start("ask");
-  const card = await approval(page);
+  const title = changeTitle(GITHUB_MODE_MARKER);
+  const card = await approval(page, title);
 
   // The read ran with no card: under Ask first the action gate would have
   // stopped its shell command had it not passed the integrations command.
   expect(github?.requests()).toContain(`GET ${READ.path}`);
   expect(github?.requests()).not.toContain(`POST ${WRITE.path}`);
 
-  const body = cardBody(page, CHANGE_TITLE);
+  const body = cardBody(page, title);
   await expect(body.locator("[data-inf-ask-facts]")).toContainText(GITHUB_MODE_REASON);
   await expect(body.locator("[data-inf-ask-first]")).toHaveText(INTEGRATION_ASK_WORDS.askFirst);
   await expect(body.locator("[data-inf-ask-reach]")).toContainText(INTEGRATION_ASK_WORDS.onceLine);
@@ -146,14 +149,15 @@ test("under Ask first a crewmate's GitHub read runs, and its change asks once th
       timeout: 30_000,
     })
     .toBe(1);
-  await expect.poll(() => titles(page), { timeout: 30_000 }).not.toContain(CHANGE_TITLE);
+  await expect.poll(() => titles(page), { timeout: 30_000 }).not.toContain(title);
 });
 
 test("under Automatic review the reviewer reads a crewmate's GitHub change, not its read, and its block asks the captain", async () => {
   test.setTimeout(240_000);
   jev = await startJevStandIn((id) => (id === "review" ? "block-data" : undefined));
   const { page } = await start("auto", { INFINITARY_JEV_URL: jev.url });
-  const card = await approval(page);
+  const title = changeTitle(GITHUB_MODE_MARKER);
+  const card = await approval(page, title);
 
   expect(github?.requests()).toContain(`GET ${READ.path}`);
   expect(github?.requests()).not.toContain(`POST ${WRITE.path}`);
@@ -168,19 +172,18 @@ test("under Automatic review the reviewer reads a crewmate's GitHub change, not 
     input: { method: WRITE.method, path: WRITE.path },
   });
   // Its block asks on the ordinary card, which keeps the task's yes.
-  await expect(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task, exact: true }),
-  ).toHaveCount(1);
-  await expect(cardBody(page, CHANGE_TITLE).locator("[data-inf-ask-first]")).toHaveCount(0);
+  await expectYeses(card, ["once", "task", "place"]);
+  await expect(cardBody(page, title).locator("[data-inf-ask-first]")).toHaveCount(0);
 });
 
 test("under Ask first a crewmate's github_write asks once on the same card though Always allow is set", async () => {
   test.setTimeout(240_000);
   const { page } = await start("ask", {}, GITHUB_TOOL_MODE_MARKER);
-  const card = await approval(page);
+  const title = changeTitle(GITHUB_TOOL_MODE_MARKER);
+  const card = await approval(page, title);
 
   expect(github?.requests()).not.toContain(`POST ${WRITE.path}`);
-  const body = cardBody(page, CHANGE_TITLE);
+  const body = cardBody(page, title);
   await expect(body.locator("[data-inf-ask-facts]")).toContainText(GITHUB_MODE_REASON);
   await expect(body.locator("[data-inf-ask-first]")).toHaveText(INTEGRATION_ASK_WORDS.askFirst);
   await expect(card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task })).toHaveCount(0);
@@ -216,7 +219,8 @@ test("under Automatic review the reviewer reads a crewmate's github_write once, 
   test.setTimeout(240_000);
   jev = await startJevStandIn((id) => (id === "review" ? "block-data" : undefined));
   const { page } = await start("auto", { INFINITARY_JEV_URL: jev.url }, GITHUB_TOOL_MODE_MARKER);
-  const card = await approval(page);
+  const title = changeTitle(GITHUB_TOOL_MODE_MARKER);
+  const card = await approval(page, title);
 
   expect(github?.requests()).not.toContain(`POST ${WRITE.path}`);
   const reviewed = (jev?.asked ?? []).flatMap((one) =>
@@ -224,8 +228,6 @@ test("under Automatic review the reviewer reads a crewmate's github_write once, 
   );
   expect(reviewed).toHaveLength(1);
   expect(reviewed[0]).toContain(WRITE.path);
-  await expect(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task, exact: true }),
-  ).toHaveCount(1);
-  await expect(cardBody(page, CHANGE_TITLE).locator("[data-inf-ask-first]")).toHaveCount(0);
+  await expectYeses(card, ["once", "task", "place"]);
+  await expect(cardBody(page, title).locator("[data-inf-ask-first]")).toHaveCount(0);
 });

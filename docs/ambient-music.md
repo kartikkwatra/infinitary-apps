@@ -73,6 +73,7 @@ A bar whose start already passed, after a stalled window or slowed timers, is sk
 The mark reads four frequency bands from the music before the volume gain and measures each against its own quietest and loudest level of about the last 3.3 seconds, so every bar uses its full height.
 It is the captain's Calm look from INF-5053: on the 24-unit icon a bar rests at 4 units and peaks at 16, rising slowly and falling more slowly, at the same height at any volume above zero, and still at zero.
 It samples up to 30 times a second only while visible, holds still under reduced motion, dims while hushed and becomes four still dots while off.
+A window parked past a display's edge stops it too, while the music plays on (`docs/renderer.md`, "When the figures can be seen").
 
 The crew level is the number of crewmates working on every computer, read from the crew ring (`workingCrew` in `character/crew/crewSignal.ts`):
 

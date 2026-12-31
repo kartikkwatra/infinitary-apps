@@ -78,6 +78,7 @@ class TalkComposeJourney : TalkJourney() {
         longReplyReading()
         conversationCards()
         takeBack(fixture.getString("takeBackWords"))
+        interrupts(fixture.getString("hangWords"), fixture.getString("hangAnswer"))
         requireEveryFact()
     }
 
@@ -462,6 +463,37 @@ class TalkComposeJourney : TalkJourney() {
         requireThat(Math.abs(said.left - named.right - dp(8)) <= dp(1) + 1, "The card's name at $named does not stand 8 dp before the answer at $said")
         requireThat(said.width() <= row.width() * 0.55 + dp(1), "The answer at $said takes more than 55% of the row $row")
         return row
+    }
+
+    /**
+     * The approved plan for interrupting the first mate: the button stands just before Send while a turn hangs, a press
+     * keeps the draft, and the message waits marked Interrupted until Try again brings its answer. The test home's mock
+     * first mate never answers these words the first time.
+     */
+    private fun interrupts(words: String, answer: String) {
+        val draft = "Then check the tide table"
+        sendMessage(words)
+        ask(words, takenBack = false)
+        fact("A press on Interrupt keeps the draft and leaves the message waiting for Try again") {
+            focusMessageBox()
+            requireVisible(By.res("interrupt-first-mate"), "Interrupt while the turn hangs", 15_000)
+            type(By.res("message-input"), draft)
+            val button = requireVisible(By.res("interrupt-first-mate"), "Interrupt beside the draft").visibleBounds
+            val send = requireVisible(By.res("send-button"), "Send").visibleBounds
+            requireThat(button.centerX() < send.left, "Interrupt at $button does not stand before Send at $send")
+            picture("interrupt-offered")
+            tap(By.res("interrupt-first-mate"))
+            requireVisible(By.res("try-again"), "Try again beside the interrupted message", 15_000)
+            requireThat(waitForGone(By.res("interrupt-first-mate")), "The button stayed after its turn ended")
+            requireWords(By.res("message-input"), draft, "The draft after the press")
+            picture("interrupted")
+        }
+        fact("Try again brings the message's answer") {
+            tap(By.res("try-again"))
+            requireVisible(By.res("last-turn-reply").textContains(answer), "the answer", 20_000)
+            val presses = writes(ask(words, takenBack = false)).map { it.optString("channel") }.filter { it.startsWith("inf:firstmate:") }
+            requireThat(presses == listOf("inf:firstmate:interrupt", "inf:firstmate:try-again"), "The phone sent $presses")
+        }
     }
 
     /** Waits on the test home until the message with these words is saved, taken back or not. */

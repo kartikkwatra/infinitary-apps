@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { isPlayableBody, isPreviewBody } from "./cardBodyShape";
 import { LEGACY_CLOSE_CONTROL_IDS } from "./cardLeave";
 import { opensSettings } from "./cardShellClicks";
+import { takesTaskFacts } from "./cardStanding";
 import {
   agentEffectSchema,
   type Card,
@@ -12,12 +14,9 @@ import {
   cardWord,
   compareStack,
   HOST_OPS,
-  isPlayableBody,
-  isPreviewBody,
   MERGE_CLOSES_WORDS,
   splitMergeClosesLine,
   splitSettleFacts,
-  takesTaskFacts,
   withMergeClosesLine,
   withoutMergeClosesLine,
 } from "./cards";

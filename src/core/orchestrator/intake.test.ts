@@ -549,7 +549,7 @@ describe("new work", () => {
       });
 
     await expect(queue({ afterTask: "NOPE-9" })).rejects.toThrow(
-      'Unknown task "NOPE-9" in start_after. Use a task id from crew_status.',
+      'Unknown task "NOPE-9" in start_after. Use a task id from infinitary-crew-axi status.',
     );
     // The refusal's wording is starts.classify.test.ts's; this case owns that it names the scope.
     await expect(queue({ whenQuotaResets: "openai" })).rejects.toThrow('"openai"');

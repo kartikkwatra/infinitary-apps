@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed de/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed es/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed fr/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed ja/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed ko/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed pt-br/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed ru/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed vi/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed zh-hans/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8
+reviewed zh-hant/your-other-computers.md #take-over read=19f4e92e86e7fecd lines=753f2cb2,3e457dd8

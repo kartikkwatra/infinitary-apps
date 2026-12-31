@@ -1,5 +1,6 @@
 import { z } from "zod";
 import * as m from "./i18n/messages.generated.ts";
+import { listsPrivateSite } from "./linkify";
 
 /**
  * The private sites the captain lets task browsers reach (docs/task-browser.md,
@@ -73,7 +74,16 @@ export function normalizePrivateSite(
 }
 
 /** Whether a host a page, a card or the crewmate named is on the list (one rule, in ./linkify.ts). */
-export { listsPrivateSite } from "./linkify";
+export { listsPrivateSite };
+
+/** The list that covers exactly the names both lists cover: each entry of one that the other covers whole. */
+export function privateSitesOnBoth(one: readonly string[], other: readonly string[]): string[] {
+  // A suffix ends with every wider suffix, so the rule for a host answers for an entry too.
+  return [
+    ...one.filter((site) => listsPrivateSite(other, site)),
+    ...other.filter((site) => !one.includes(site) && listsPrivateSite(one, site)),
+  ];
+}
 
 /** Settings' words for the list (`PrivateSitesSection`, in Settings › Integrations). */
 export const PRIVATE_SITES_WORDS = {

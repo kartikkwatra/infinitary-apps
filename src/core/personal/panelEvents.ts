@@ -1,9 +1,6 @@
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
-import {
-  type PanelEventEntry,
-  PERSONAL_STORE_VALUE_MAX_BYTES,
-  panelEventKey,
-} from "@shared/personal/manifest";
+import { type PanelEventEntry, panelEventKey } from "@shared/personal/manifest";
+import { PERSONAL_STORE_VALUE_MAX_BYTES } from "@shared/personal/storeRequest";
 import type { PanelIntegrationsReach } from "../integrations";
 import { errorText } from "./errorText";
 

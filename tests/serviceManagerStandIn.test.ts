@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { processAlive } from "../src/core/helper/lock";
 import {
   afterStandIn,
+  RESTART_MS,
   type ServiceManagerStandIn,
   serviceManagerStandIn,
 } from "./e2e/serviceManagerStandIn";
@@ -17,13 +18,39 @@ import { scratchDir } from "./helpers/scratchDirs";
  * A supervisor that dies before its run exits, as one that crashed, leaves
  * the job as it was: its stop fails, the job still shows as loaded or active,
  * and the journeys' cleanup says the run may still be there, all without
- * signalling any saved process number.
+ * signalling any saved process number. A stop taken while a failed job waits
+ * to start again starts no other run, however late its supervisor takes it
+ * (the first look of follow-along-owner in the 0.8.24-alpha.296 cut).
  */
 
 vi.setConfig({ testTimeout: 15_000 });
 
 const LINUX = process.platform === "linux";
 const LABEL = "app.infinitary.stand-in-check";
+
+/** A job of these words, as the platform's manager reads it: a systemd unit or a launchd agent. */
+function jobRunning(standIn: ServiceManagerStandIn, home: string, program: string[]) {
+  const manager = Object.values(standIn.env)[0] ?? "";
+  const ask = (...words: string[]) => spawnSync(manager, words, { encoding: "utf8" });
+  const plist = join(home, `${LABEL}.plist`);
+  if (LINUX) {
+    const units = join(home, ".config", "systemd", "user");
+    mkdirSync(units, { recursive: true });
+    writeFileSync(
+      join(units, `${LABEL}.service`),
+      `[Service]\nExecStart=${program.map((word) => JSON.stringify(word)).join(" ")}\n`,
+    );
+  } else {
+    writeFileSync(
+      plist,
+      `<plist><dict><key>Label</key><string>${LABEL}</string><key>ProgramArguments</key><array>${program
+        .map((word) => `<string>${word.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</string>`)
+        .join("")}</array></dict></plist>`,
+    );
+  }
+  const start = () => (LINUX ? ask("--user", "start", LABEL) : ask("bootstrap", "gui/501", plist));
+  return { ask, start };
+}
 
 describe.skipIf(process.platform === "win32")("the stand-in service manager", () => {
   it("accepts a removed supervisor PID record but surfaces other PID read failures", () => {
@@ -42,8 +69,6 @@ describe.skipIf(process.platform === "win32")("the stand-in service manager", ()
   it("keeps a job whose supervisor died before its run exited, and says its cleanup failed", async () => {
     const home = scratchDir("stand-in-home-");
     const standIn = serviceManagerStandIn(home);
-    const manager = Object.values(standIn.env)[0] ?? "";
-    const ask = (...words: string[]) => spawnSync(manager, words, { encoding: "utf8" });
     // The job's run ends on its own once this test lets it go, by a file it waits for, and within a
     // minute whatever happens, so nothing here signals it.
     const release = join(home, "release");
@@ -53,24 +78,7 @@ describe.skipIf(process.platform === "win32")("the stand-in service manager", ()
       "const f = process.argv[1]; setInterval(() => require(`node:fs`).existsSync(f) && process.exit(0), 50); setTimeout(() => process.exit(0), 60000);",
       release,
     ];
-    const plist = join(home, `${LABEL}.plist`);
-    const start = () =>
-      LINUX ? ask("--user", "start", LABEL) : ask("bootstrap", "gui/501", plist);
-    if (LINUX) {
-      const units = join(home, ".config", "systemd", "user");
-      mkdirSync(units, { recursive: true });
-      writeFileSync(
-        join(units, `${LABEL}.service`),
-        `[Service]\nExecStart=${program.map((word) => JSON.stringify(word)).join(" ")}\n`,
-      );
-    } else {
-      writeFileSync(
-        plist,
-        `<plist><dict><key>Label</key><string>${LABEL}</string><key>ProgramArguments</key><array>${program
-          .map((word) => `<string>${word.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</string>`)
-          .join("")}</array></dict></plist>`,
-      );
-    }
+    const { ask, start } = jobRunning(standIn, home, program);
     expect(start().status).toBe(0);
     await expect.poll(() => standIn.runs(LABEL).length).toBe(1);
     const run = standIn.runs(LABEL)[0] ?? 0;
@@ -100,6 +108,51 @@ describe.skipIf(process.platform === "win32")("the stand-in service manager", ()
       // Let go only now, every reading done: the run ends on its own, and nothing here signalled it.
       writeFileSync(release, "");
       await expect.poll(() => processAlive(run), { timeout: 10_000 }).toBe(false);
+    }
+  });
+
+  it("starts no other run once a stop is taken, as its failed job is due to start again", async () => {
+    const home = scratchDir("stand-in-home-");
+    const standIn = serviceManagerStandIn(home);
+    // The work service of a computer that has not joined, as that journey's last step leaves it.
+    const { start } = jobRunning(standIn, home, [
+      process.execPath,
+      "-e",
+      "console.error(`This user has not joined Infinitary yet.`); process.exit(1);",
+    ]);
+    expect(start().status).toBe(0);
+    const supervisor = Number(readFileSync(join(standIn.dir, "state", `${LABEL}.pid`), "utf8"));
+    const suspended = () =>
+      spawnSync("ps", ["-o", "stat=", "-p", String(supervisor)], { encoding: "utf8" })
+        .stdout.trim()
+        .startsWith("T");
+    try {
+      // Suspended between two runs, as a busy computer leaves it waiting: every run it started ended.
+      await expect
+        .poll(
+          async () => {
+            process.kill(supervisor, "SIGSTOP");
+            await expect.poll(suspended, { timeout: 10_000 }).toBe(true);
+            const started = standIn.runs(LABEL).length;
+            if (started > 0 && standIn.exits(LABEL).length === started) return true;
+            process.kill(supervisor, "SIGCONT");
+            return false;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(true);
+      const ended = standIn.runs(LABEL);
+      const stopped = standIn.stop(LABEL, ended.at(-1) ?? 0);
+      // The next start is timed inside the suspended supervisor, where nothing shows it is due; once
+      // it is, the supervisor meets the stop and that start in the same turn.
+      await new Promise((resolve) => setTimeout(resolve, RESTART_MS));
+      process.kill(supervisor, "SIGCONT");
+      expect(await stopped).toBe("sent");
+      await expect.poll(() => standIn.running(LABEL), { timeout: 10_000 }).toBe(false);
+      expect(() => standIn.stopAll()).not.toThrow();
+      expect(standIn.runs(LABEL)).toEqual(ended);
+    } finally {
+      if (standIn.running(LABEL)) process.kill(supervisor, "SIGCONT");
     }
   });
 

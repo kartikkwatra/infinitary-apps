@@ -177,6 +177,14 @@ type KeptCall = LineSpot & {
   report?: CallLine;
 };
 
+/**
+ * What the log thread answers of each kept answer's line (`indexed`): the
+ * answer itself is left out, since only a callback asked again reads it, and
+ * a report's line comes whole, since a load replays it (`reports`).
+ */
+const INDEX_OMITS = ["answer"] as const;
+const INDEX_WHOLE = "report";
+
 /** The files that count one conversation's events (`setAside`). */
 const COUNTED_FILES = ["state.json", "calls.jsonl", "begun.jsonl"] as const;
 
@@ -189,6 +197,10 @@ export class PlacedLedger {
   private readonly calls = new Map<string, KeptCall | undefined>();
   /** The files whose answers `read` reads next: the task's own at first use, and each whose lines moved since. */
   private readonly unread = new Set<AppendLog>();
+  /** The files in `unread` being read on the log thread (`indexed`). */
+  private indexing: Promise<void> | undefined;
+  /** Counts each file whose lines moved, so one the log thread read before that is not taken. */
+  private moves = 0;
   /** The calls whose answers are being kept, in keep order: not synced yet, or not even in the file. */
   private readonly keeping = new Set<string>();
   /** `begun.jsonl`, read once at the first change. */
@@ -225,7 +237,7 @@ export class PlacedLedger {
     const log = this.callLog;
     return log.inTurn(async () => {
       const replaced = await rewrite(log.file);
-      if (replaced > 0) this.unread.add(log);
+      if (replaced > 0) this.linesMoved(log);
       return replaced;
     });
   }
@@ -263,7 +275,10 @@ export class PlacedLedger {
    * marks about the conversation held there now, such as `refused`, stay.
    */
   setAside(to: string): void {
-    this.read();
+    // Its answers' file stays unread, in `unread`, and goes on as `to`'s
+    // (`follow`): the log thread reads it there (`indexed`). A computer with
+    // no stay numbers sets it aside as its roster loads the task, so reading
+    // it here would hold the main thread at every start of the app.
     this.readBegun();
     mkdirSync(to, { recursive: true });
     const { callLog, placeFile } = this;
@@ -422,10 +437,57 @@ export class PlacedLedger {
   }
 
   /**
+   * Reads where each answer sits on the log thread (`AppendLog.outlines`),
+   * once, so the reads after it parse nothing on the main thread. A home's
+   * restart loads every task it hears of, and each task's kept answers run
+   * to megabytes: parsed on the main thread, the first message from a
+   * computer that runs work held it for up to a second. A read that cannot
+   * be done rejects, and the next call reads again.
+   *
+   * One asked while a read is under way waits for that read, even once a
+   * caller that could not wait has read the files itself, so callbacks go on
+   * in the order they were asked.
+   */
+  indexed(): Promise<void> {
+    if (this.indexing) return this.indexing;
+    if (this.unread.size === 0) return Promise.resolve();
+    this.indexing = this.index().finally(() => {
+      this.indexing = undefined;
+    });
+    return this.indexing;
+  }
+
+  /** The end of the read under way (`indexed`), if any, whether or not it could be done; starts none. */
+  async indexUnderWay(): Promise<void> {
+    await this.indexing?.catch(() => undefined);
+  }
+
+  private async index(): Promise<void> {
+    for (;;) {
+      const [log] = this.unread;
+      if (!log) return;
+      const { file } = log;
+      const { moves } = this;
+      const lines = await log.outlines(INDEX_OMITS, INDEX_WHOLE);
+      // Read on this thread meanwhile, by a caller that could not wait: that read is newer.
+      if (!this.unread.has(log)) continue;
+      // Written again whole, or its folder moved, while the thread read it: read it again.
+      if (moves !== this.moves || file !== log.file) continue;
+      this.take(log, (visit) => {
+        for (const { value, spot } of lines) {
+          const call = callLineOf(value);
+          if (call) visit(call, spot);
+        }
+      });
+    }
+  }
+
+  /**
    * The answer kept under `callId`, read back from its file off the main
    * thread; undefined at once while none is kept, so its caller knows in the
-   * same step whether to do the callback. A line that can no longer be read
-   * rejects, so nothing is done again over an answer the file held.
+   * same step whether to do the callback. Before `indexed` resolves, this
+   * reads the whole file on the calling thread. A line that can no longer be
+   * read rejects, so nothing is done again over an answer the file held.
    */
   answered(callId: string): Promise<CallLine> | undefined {
     const kept = this.read().get(callId);
@@ -458,7 +520,8 @@ export class PlacedLedger {
     if (line?.callId === callId) return line;
     // Written again whole meanwhile, or set aside while it was read: where
     // its line sits now is read again once.
-    this.unread.add(kept.in);
+    this.linesMoved(kept.in);
+    await this.indexed();
     const again = this.read().get(callId);
     const reread = again && (await callLineAt(again));
     if (reread?.callId === callId) return reread;
@@ -542,16 +605,28 @@ export class PlacedLedger {
   }
 
   private read(): Map<string, KeptCall | undefined> {
-    for (const log of this.unread) {
-      log.scan(callLineOf, (call, spot) => {
-        this.calls.set(call.callId, keptCall(log, spot, call));
-      });
-      // Not before: a file that could not be read is tried again at the next use.
-      this.unread.delete(log);
-      // A line in the file whose sync is not done is not answered yet.
-      for (const callId of this.keeping) this.calls.set(callId, undefined);
-    }
+    for (const log of this.unread) this.take(log, (visit) => log.scan(callLineOf, visit));
     return this.calls;
+  }
+
+  /** Takes in where each of `log`'s answers sits, as `lines` hands them over. */
+  private take(
+    log: AppendLog,
+    lines: (visit: (call: CallLine, spot: LineSpot) => void) => void,
+  ): void {
+    lines((call, spot) => {
+      this.calls.set(call.callId, keptCall(log, spot, call));
+    });
+    // Not before: a file that could not be read is tried again at the next use.
+    this.unread.delete(log);
+    // A line in the file whose sync is not done is not answered yet.
+    for (const callId of this.keeping) this.calls.set(callId, undefined);
+  }
+
+  /** `log`'s lines may sit elsewhere in its file now: it is read again at its next use. */
+  private linesMoved(log: AppendLog): void {
+    this.unread.add(log);
+    this.moves += 1;
   }
 }
 

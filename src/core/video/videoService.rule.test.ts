@@ -16,7 +16,8 @@ import { generateVideo } from "./videoService";
  * The rule the approved video plan names (its item 6): a request for a new
  * video leaves only when the switch is on, the subscription sign-in is on,
  * xAI has not refused its plan, its meter was read with at least 10% left,
- * and no other video is running on it. Checked on the real `generateVideo`
+ * and no other video is running on it; nor does one leave on a sign-in whose
+ * Use on leaves the task's project out (docs/subscriptions-tab.md, "Use on"). Checked on the real `generateVideo`
  * and its kept requests, with a stand-in xAI recording which account each
  * request reached.
  */
@@ -40,6 +41,7 @@ const EARLIER = {
 type Kind = {
   id: string;
   enabled: boolean;
+  leftOut?: boolean;
   planRefused: boolean;
   signedInBy: "subscription" | "key";
   left: number | undefined;
@@ -51,6 +53,7 @@ function mayReach(choice: VideoGenerationChoice, account: Kind): boolean {
   return (
     choice.grok !== false &&
     account.enabled &&
+    !account.leftOut &&
     account.signedInBy === "subscription" &&
     !account.planRefused &&
     account.left !== undefined &&
@@ -67,7 +70,12 @@ function kinds(id: string): Kind[] {
         for (const left of [undefined, 9.99, 10])
           for (const earlier of Object.keys(EARLIER) as (keyof typeof EARLIER)[])
             every.push({ id, enabled, planRefused, signedInBy, left, earlier });
-  return every;
+  // The sign-ins that could send but for their Use on, whatever each ran earlier.
+  const could = every.filter(
+    (each) =>
+      each.enabled && !each.planRefused && each.signedInBy === "subscription" && each.left === 10,
+  );
+  return [...every, ...could.map((each) => ({ ...each, leftOut: true }))];
 }
 
 /** One call against accounts as described; answers the accounts a new request reached. */
@@ -106,7 +114,12 @@ async function reachedBy(
     {
       choice: () => choice,
       accounts: () =>
-        accounts.map(({ id, enabled, planRefused }) => ({ id, enabled, planRefused })),
+        accounts.map(({ id, enabled, leftOut, planRefused }) => ({
+          id,
+          enabled,
+          leftOut,
+          planRefused,
+        })),
       bind: async (id) => grokBinding(id, of(id)?.signedInBy === "key"),
       requests,
       recordUsage: () => {},
@@ -143,8 +156,8 @@ describe("a new video's request", () => {
           if (!answer.isError) expect(answer.text).toBe("a refusal");
           cases += 1;
         }
-    // 144 kinds of sign-in: alone and in every ordered pair, under both switches.
-    expect(cases).toBe(2 * 144 * 145);
+    // 144 kinds of sign-in, and 6 left out: alone and in every ordered pair, under both switches.
+    expect(cases).toBe(2 * 150 * 151);
   }, 300_000);
 
   it("reaches an account once when two calls ask at the same moment", async () => {

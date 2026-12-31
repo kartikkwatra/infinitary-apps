@@ -154,7 +154,7 @@ private fun SoundRow(session: PhoneSession, soundKey: String, clip: PhoneTaskFil
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().testTag("task-files-sound"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
-            Text(PhoneMessages.`cardSoundWord`().uppercase(), style = PhoneFonts.micro, color = palette.small, maxLines = 1)
+            Text(PhoneMessages.`cardSoundWord`(), style = PhoneFonts.caption, color = palette.small, maxLines = 1)
             Text(clip.caption, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text, maxLines = 2, modifier = Modifier.weight(1f))
             Text(CardSound.clock(clip.durationMs / 1000), style = PhoneFonts.mono, color = palette.small, maxLines = 1)
             PhoneButton(PhoneMessages.`taskFilesListen`(), tag = "task-files-listen") {

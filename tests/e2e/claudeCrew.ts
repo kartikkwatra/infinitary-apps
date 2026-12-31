@@ -11,7 +11,7 @@ import type { CatalogModelView, QuotaCreditsView } from "../../src/shared/quota"
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { launchSignedInClaude } from "./claudeAccount";
-import { NO_CLAUDE_LOGIN_USER } from "./claudeSeat";
+import { CLAUDE_SEAT_MODEL, NO_CLAUDE_LOGIN_USER } from "./claudeSeat";
 import type { LaunchedApp, LaunchOptions } from "./launch";
 import { mainProcessSettled } from "./mainProcess";
 import { claudeFolderIdentity } from "./mockClaudeClient";
@@ -200,6 +200,8 @@ export async function launchClaudeCrew(
     allowance?: ClaudeAllowance;
     /** A second Claude account; crew work then starts on the first. */
     otherClaude?: OtherClaude;
+    /** Puts the first mate on Claude, on the second account, instead of OpenRouter. */
+    firstmateOnOther?: boolean;
   } = {},
 ): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? scratchDir("infinitary-e2e-");
@@ -256,6 +258,15 @@ export async function launchClaudeCrew(
       id: rest.join("/"),
     });
   }, FIRSTMATE_MODEL_KEY);
+  const seat = options.firstmateOnOther ? options.otherClaude?.id : undefined;
+  if (seat)
+    await page.evaluate(
+      async ({ model, accountId }) => {
+        await window.infinitary.settings.setFirstmateModel(model);
+        await window.infinitary.settings.setFirstmateAccount(accountId);
+      },
+      { model: CLAUDE_SEAT_MODEL, accountId: seat },
+    );
   // The window re-reads the first-run gate on each quota push (it follows
   // every account change); a slot change pushes none, so ask for one.
   await page.evaluate(() => window.infinitary.quota.refresh());

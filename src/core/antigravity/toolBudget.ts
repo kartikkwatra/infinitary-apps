@@ -64,12 +64,14 @@ function isSchema(value: unknown): value is Schema {
 }
 
 /**
- * A schema with every `description` taken out, at any depth, the rest
- * unchanged, and each one taken out added to `lines` by its path: `.field`
- * for an object's field, `.*` for a field of any name, `[]` for an array's
- * items, `[n]` for its nth item, `|n` for a union's nth member and `#name`
- * for a named definition. One walk strips and records, so no description
- * leaves the schema without reaching the guide.
+ * A schema with every `description` taken out, at any depth, and each one
+ * taken out added to `lines` by its path: `.field` for an object's field,
+ * `.*` for a field of any name, `[]` for an array's items, `[n]` for its nth
+ * item, `|n` for a union's nth member and `#name` for a named definition.
+ * One walk strips and records, so no description leaves the schema without
+ * reaching the guide. An inner object's empty `properties` goes too, since
+ * JSON Schema reads the object the same without it; the whole input keeps
+ * its own, which some models' tool formats require.
  */
 function strip(schema: unknown, path: string, lines: string[]): unknown {
   if (Array.isArray(schema)) return schema.map((member) => strip(member, path, lines));
@@ -81,6 +83,8 @@ function strip(schema: unknown, path: string, lines: string[]): unknown {
       lines.push(`- ${path || "(the whole input)"}: ${value}`);
       continue;
     }
+    if (key === "properties" && path && isSchema(value) && Object.keys(value).length === 0)
+      continue;
     if (
       (key === "properties" || key === "patternProperties" || key === "$defs") &&
       isSchema(value)

@@ -106,10 +106,10 @@ This is a transport lifetime, not the account Pause policy.
 
 1. The form asks for a name, the full base address, **Connect with** (an optional masked key or a token command), the protocol, optional **Extra request headers** and the models.
    There is no network question and no no-key checkbox.
-   A live line under the address reads "Sends to (canonical address) · (network)" (`inf:accounts:custom:address`, DNS only, nothing sent to the server).
+   A live line under the address reads "Sends to (canonical address) (network)" (`inf:accounts:custom:address`, DNS only, nothing sent to the server).
    Before the first answer its place is held blank and one line tall, so a one-line answer does not move the plain HTTP approval under it; after that, a changed address keeps the earlier answer's words until its own answer comes.
    An answer that comes while a pointer press in the form is held is drawn on its release (`useHeldUnderPress`), so a refusal's sentence and its exception never move the pressed control, such as **+ Add by hand**, away before the release lands.
-   On Edit at the same address the key field reads "Saved key kept · type to replace", beside **Remove saved key**; an empty key there keeps the saved one.
+   On Edit at the same address the key field reads "Saved key kept type to replace", beside **Remove saved key**; an empty key there keeps the saved one.
    Each model row has its check status, ID, context and output tokens, Reasoning profile, Cache retention and a remove button.
    A folded **Name and price** part under it takes an optional display name,
    an optional **Provider name**,
@@ -308,7 +308,7 @@ With no match, **Find when checking** is the default for a typed line; an existi
 An explicit profile, Model's own, or file definition is never replaced.
 Picking **Find when checking** on a line whose model has an exact profile is the person's own choice, so Save runs discovery there too.
 Model's own sends no reasoning settings, so the model reasons at its own default: some models, such as Claude Fable 5.2, always think.
-The form's option reads Model's own · nothing sent, and the hint under it says the reasoning level picked for the crew does not reach the model.
+The form's option reads Model's own nothing sent, and the hint under it says the reasoning level picked for the crew does not reach the model.
 Such a model reports `{ levels: [], fixed: "default" }` and its sessions open at `default`, so the Models board and a task's recorded reasoning read Model's own, never None (`isUnprofiledCustomModel`, `piReasoningCapabilities`, `clampThinkingLevel`).
 Cache retention starts at None, including existing connections; a model on Anthropic Messages starts at Short, Pi's own default (`customDefaultCacheRetention`), with or without a profile.
 A Messages or Chat model with no profile may choose None or Short; Long needs a profile that supports it.
@@ -375,7 +375,10 @@ A level the server refuses with a 4xx answer, or whose replies fail the check, i
 When every listed level is refused, the way is not kept and the model falls back to Model's own, as any failed way does.
 When no way shows a change, as on a server that hides reasoning or a model that always reasons, and the list names levels, Save checks each listed level on the protocol's own level field: Chat's `reasoning_effort` (the effort way), Responses' `reasoning.effort`, and Messages' adaptive thinking with effort.
 These checks give each level at most 60 seconds of its own, inside what Find's whole total has left after probing and before the fallback; on Chat that can follow a found switch way whose own level checks failed.
-Each level the server accepts is kept as on a found way, refused ones are dropped and named the same way, and the reasoning is saved with `unseen`, so the line says **Level sent · reasoning not shown** instead of **Follows your reasoning level**.
+Each level the server accepts is kept as on a found way,
+refused ones are dropped and named the same way,
+and the reasoning is saved with `unseen`,
+so the line says **Level sent reasoning not shown** instead of **Follows your reasoning level**.
 A level counted this way is one the list named and the server accepted with a passing check; nothing showed the server reason more or less at it.
 When the level way's own probe already saw a change and its level checks then failed for any reason, a timeout included, Save does not ask again; when no listed level is accepted, the model stays at Model's own.
 The proof is bound to the kept map, so each level it offers is one the check accepted.
@@ -383,7 +386,9 @@ A model the list does not name, a line from the connection file or the first mat
 A refusal, or no visible change with no listed level accepted, leaves the baseline check intact; the connection's approved address and output limit still apply.
 Save binds the discovered way to the proof as stated reasoning.
 Startup and launch rechecks use that checked way, never discover a new one.
-The checked model line says **Follows your reasoning level** for effort, **Reasoning on at every level** for a switch, or **Level sent · reasoning not shown** for listed levels kept without a visible change.
+The checked model line says **Follows your reasoning level** for effort,
+**Reasoning on at every level** for a switch,
+or **Level sent reasoning not shown** for listed levels kept without a visible change.
 The model's folded detail names the way.
 The private connection record saves that exact capability snapshot with its proof, so a catalog refresh cannot silently change checked behavior.
 Profile and retention edits require a new check; a failed replacement leaves the old connection intact.
@@ -472,21 +477,30 @@ every turn and saved history accept any printable ASCII up to 524,288 characters
 such as `functions.read:0`,
 and send it back unchanged on the call and its result while the conversation stays on its model.
 An id past that size,
-an empty one,
-and one holding a control character or a character outside ASCII are refused as an incompatible protocol,
-and so is a second use of one id later in the same conversation.
+an empty or missing one,
+and one holding a control character or a character outside ASCII are refused,
+and so is a second use of one id later in the same conversation or in one reply.
+A second use is refused when the reply is read, before its tool runs and before the reply joins the conversation, so the conversation can still be sent.
 On Responses, Pi joins the call's id and its item's id with `|`, so an id holding a `|` of its own is refused there: only the part before it would return.
+The app compares that joined id there, so an earlier call id that comes with a new item id is a new id: its tool runs, and both calls go back as the server sent them.
+Pi writes a call id the server left out there as a word, `null` or `undefined`, so that reply passes the check.
 A request carries an id twice, so two ids of the largest size fill the 1 MiB every request may use.
 A conversation moved to another model has its earlier ids rewritten by Pi where the new protocol's own rule is narrower.
 A tool call the app quit in the middle of reaches the paired-history check already answered as unknown, because the session answers it when the record reopens (`docs/architecture.md`, "Sessions").
 A call to a tool the request did not offer, such as `Read` where the app offers `read`, is passed on beside any other call:
 the session answers it `Tool Read not found` and the turn goes on, so the model can correct itself.
 Three replies in a row from one model are answered this way (`UNOFFERED_TOOL_REPLIES_MAX` in `src/core/pi/customApiUnofferedTool.ts`).
-The next one fails the turn as an incompatible protocol, with words of its own that quote nothing from the reply.
+The next one is refused (`tool-not-offered` below).
 A reply that calls only offered tools, or none, starts the count again.
 The count is read from the conversation, which a refused reply never joins, so a later try gets one more reply rather than three.
 A request that offered no tools, such as a summary, has nothing to answer the call, so it is refused at once, and the connection check still refuses any tool but its own.
-A name outside the safe tool names is refused too, since a server would refuse it when it was sent back.
+A name outside the safe tool names is refused too,
+since a server would refuse it when it was sent back:
+a missing or empty one,
+one over 64 characters,
+and one holding anything but ASCII letters,
+digits,
+`_` and `-` or starting with a digit or `-`.
 Chat requests usage and a terminal finish reason; Responses keeps the checked output cap.
 A narrow payload policy enforces storage consent and refuses remote continuation, background requests and service-tier changes.
 The connection transport remains the only sender and ignores Pi's URL, headers and availability marker except for validating the expected operation.
@@ -495,6 +509,15 @@ A reply that uses its full output allowance and stops there is kept as a shorten
 A finished reply needs words, a tool call or reasoning: a reasoning model that ends its turn with reasoning alone, sent as words or as replay details, is kept, and a finished reply with none of the three is refused as an incompatible protocol.
 The one exception is the reply right after the turn's tool results: a model with nothing to add may end its turn there with no words, as a LiteLLM proxy in front of Vertex AI does now and then, and that reply is kept.
 A reply cut off because the reply allowance was trimmed to fit the window is not kept: it becomes the same context refusal, so a retry that cannot recover shows the refusal instead of the cut text.
+A reply refused by one of these text and tool rules fails the turn by the rule's name (`CUSTOM_REPLY_RULES` in `src/shared/customReplyRules.ts`),
+which `turn_failed` carries as `replyRefused` beside words that say the rule or limit and quote nothing from the reply (`CustomReplyRefusedError`).
+The first rule met is the one named.
+The app reads one rule for a reply and for the conversation it joins (`callRule`), so a reply it accepted never blocks a later request.
+A conversation saved by an earlier version can still break a rule: its request is refused before anything is sent, with `conversation` set, and no later try in it can pass.
+The retry stops at the third refusal in a row by one rule,
+and at the first where the conversation breaks it or the model was already told three times that a tool is not offered ([inbox](inbox.md),
+"Stuck at its provider").
+A stream that ends early, an error the server sends inside a stream and a reply over a size limit name no rule and keep the honest retry.
 The price stays unknown when the server sends no usage.
 A reply that did not stop at its output limit keeps a zero token count, so a long chat still shortens from the character estimate.
 A reply that stopped at its output limit and reported no count stays unknown, so it is kept and does not become the size of the chat.
@@ -515,6 +538,9 @@ tool schemas and output limit already fill its window,
 no history room is left:
 every prompt then ends its turn unsent on the context limit (`NO_HISTORY_ROOM_TEXT`),
 whose words say to choose a model with a larger window or a smaller output limit (issue #1509).
+That failure carries `windowTooSmall`,
+so a crewmate's task opens no fresh conversation for it,
+and the first mate's wake and the feed line say the task needs a model with a larger window (`CrewTurns`, `window-too-small.md`).
 Pi sizes each request and compacts a rolling session from the server's reported count when it sends one.
 When it sends none, the token counts stay zero rather than an invalid number, and Pi compacts from its own character estimate.
 A server overflow is recognized from the error reply and raised as the context refusal Pi already compacts and retries once.

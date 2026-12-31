@@ -20,6 +20,8 @@ const SAVE_FILES = {
   prefix: "",
 } as const;
 
+const CARD_PRESS = { fallback: m.projectFilesApplyFailed(), prefix: "" } as const;
+
 const PROJECT_CHANGE = {
   fallback: "Could not save this project change. Please try again.",
   prefix: "",
@@ -34,6 +36,8 @@ const REASONING_SAVE = {
   fallback: "Could not save reasoning. Please try again.",
   prefix: "",
 } as const;
+
+const SETTING_SAVE = { fallback: m.settingsSaveFailed(), prefix: "" } as const;
 
 // Only requests whose caught rejection is shown directly to the captain.
 // Other channels retain their existing error contract.
@@ -73,6 +77,9 @@ export const REQUEST_COPY = {
     fallback: "Could not read your repos. Please try again.",
     prefix: "",
   },
+  // A computer's row shows its refused sign-out itself, such as a computer out of reach.
+  "inf:forges:sign-out": { fallback: m.settingsForgeSignOutFailed(), prefix: "" },
+  "inf:forges:sign-in": INTEGRATION_SIGN_IN,
   "inf:accounts:custom:review": {
     fallback: "Could not review this server address. Please try again.",
     prefix: "Could not review this server address: ",
@@ -104,6 +111,10 @@ export const REQUEST_COPY = {
     prefix: "Could not check this connection: ",
   },
   "inf:cards:act": { fallback: "Could not use this choice. Please try again.", prefix: "" },
+  // A refused press shows the first mate's computer's own words on the card it returns.
+  "inf:cards:minimize": CARD_PRESS,
+  "inf:cards:close": CARD_PRESS,
+  "inf:cards:note-done": CARD_PRESS,
   "inf:cards:reply": { fallback: "Could not send this reply. Please try again.", prefix: "" },
   // The Crewmate tab words a failure with no reason itself, in the window's language.
   "inf:task:steer": { fallback: "", prefix: "" },
@@ -312,6 +323,52 @@ export const REQUEST_COPY = {
   "inf:integrations:other-account": INTEGRATION_SIGN_IN,
   "inf:integrations:sign-in-again": INTEGRATION_SIGN_IN,
   "inf:integrations:discord": INTEGRATION_SIGN_IN,
+  // Settings shows why each of these was not made beside its control.
+  "inf:settings:local-orchestrator:set": {
+    fallback: m.settingsLocalSeatSaveFailed(),
+    prefix: "",
+  },
+  "inf:settings:usage-connection:remove": {
+    fallback: m.settingsUsageConnectionFailed(),
+    prefix: "",
+  },
+  "inf:devices:keep": { fallback: m.settingsDevicesKeepFailed(), prefix: "" },
+  "inf:devices:carry-on": { fallback: m.settingsDevicesCarryFailed(), prefix: "" },
+  "inf:devices:fix-work": { fallback: m.settingsDevicesTryAgainFailed(), prefix: "" },
+  "inf:devices:update-app": { fallback: m.settingsDevicesTryAgainFailed(), prefix: "" },
+  "inf:devices:update-later": { fallback: m.devicesUpdateLaterFailed(), prefix: "" },
+  "inf:devices:restart": SETTING_SAVE,
+  "inf:devices:tailscale:set": SETTING_SAVE,
+  "inf:devices:tailscale:logout": SETTING_SAVE,
+  "inf:home-update:install": { fallback: m.settingsDevicesUpdateFailed(), prefix: "" },
+  "inf:home-update:later": { fallback: m.devicesUpdateLaterFailed(), prefix: "" },
+  "inf:projects:tag-check": SETTING_SAVE,
+  "inf:app:reset": SETTING_SAVE,
+  "inf:browser:sign-ins:automatic": SETTING_SAVE,
+  "inf:browser:sign-ins:remove": SETTING_SAVE,
+  "inf:browser:sign-ins:remove-all": SETTING_SAVE,
+  "inf:devices:set-ability": SETTING_SAVE,
+  "inf:devices:set-scheduler": SETTING_SAVE,
+  "inf:standby:name": SETTING_SAVE,
+  "inf:settings:live-voice:set": SETTING_SAVE,
+  "inf:settings:live-voice:style": SETTING_SAVE,
+  "inf:live-voice:key:remove": SETTING_SAVE,
+  "inf:live-voice:openai-key:remove": SETTING_SAVE,
+  "inf:settings:hooks:change": SETTING_SAVE,
+  "inf:settings:crew-actions:set": SETTING_SAVE,
+  "inf:automation:kept-check": SETTING_SAVE,
+  "inf:automation:kept-remove": SETTING_SAVE,
+  "inf:automation:kept-forget": SETTING_SAVE,
+  "inf:integrations:rule": SETTING_SAVE,
+  "inf:integrations:group-rule": SETTING_SAVE,
+  "inf:integrations:forget-place": SETTING_SAVE,
+  "inf:integrations:remove": SETTING_SAVE,
+  "inf:integrations:check": SETTING_SAVE,
+  "inf:integrations:secret": SETTING_SAVE,
+  "inf:integrations:sign-in-return": INTEGRATION_SIGN_IN,
+  "inf:integrations:inbox-link": SETTING_SAVE,
+  "inf:integrations:sign-in-page": SETTING_SAVE,
+  "inf:integrations:sign-in-cancel": SETTING_SAVE,
 } as const;
 
 type ReadableRequestChannel = keyof typeof REQUEST_COPY;

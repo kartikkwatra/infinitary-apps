@@ -5,6 +5,8 @@ export const ACCEPTED: string;
 export const RELEASED: string;
 /** On an issue the maintainer's crew will not plan, whose change a pull request from anyone is welcome to make. */
 export const PR_WELCOME: string;
+/** On a pull request the waiting-on-author timer closed. */
+export const CLOSED_BY_TIMER: string;
 /** The branch listing pull requests target, and the labels the registry's items carry. */
 export const REGISTRY_BRANCH: string;
 export const REGISTRY_LISTING: string;
@@ -15,10 +17,13 @@ export function isRegistryItem(labels: readonly string[]): boolean;
 export const NEEDS_REPRODUCE: string;
 /** On an issue GitHub's side of intake left to the local round. */
 export const NEEDS_MAINTAINER: string;
+export const FROM_DISCORD: string;
 /** Both of them. */
 export const HANDOFF_LABELS: readonly string[];
 /** The commit statuses main's branch rule requires of an outside pull request. */
 export const REQUIRED: readonly string[];
+/** GitHub's collaborator permissions that can write to the project. */
+export const WRITERS: ReadonlySet<string>;
 /** Takes a label off an item; one already off is no error. */
 export function removeLabel(target: {
   github: unknown;
@@ -34,7 +39,11 @@ export function requiredStates(target: {
   repo: string;
   sha: string;
 }): Promise<(string | undefined)[]>;
-/** Every update a comment's crew-update marks name. */
+/** The hidden last line of a review's comment that passes one exact version. */
+export function passMark(sha: string): string;
+/** The version a comment passes, or null. */
+export function readPass(body: string | null | undefined): string | null;
+/** The update a comment's crew-update mark names, as a list of one or none. */
 export function readUpdates(body: string | null | undefined): { from: string; to: string }[];
 /** The versions the maintainer's crew brought up to date to `head`, nearest first, read only from comments by accounts that can write. */
 export function crewUpdatedFrom(read: {
@@ -43,6 +52,8 @@ export function crewUpdatedFrom(read: {
   repo: string;
   comments: readonly { user?: { login?: string } | null; body?: string | null }[];
   head: string;
+  /** Judges a comment's `user` in place of GitHub's collaborator permission alone. */
+  canWrite?: (user: { login?: string }) => Promise<boolean>;
 }): Promise<string[]>;
 /** Sets "waiting on author" on an outside pull request from its required statuses and says what it decided. */
 export function syncWaiting(script: {

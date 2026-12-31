@@ -54,13 +54,15 @@ The budget is counted from each file's size as it is listed, so a skill too larg
 It reads a file again only when its listing changed (its size, times, mode or inode), keeping each file's hash otherwise, and reads the whole set only when it sends one.
 
 `PersonalSync` (`src/core/placed/personalSync.ts`) keeps each computer that runs work on the home's version, while the switch or Hooks is on, through the `inf:session:personal` order.
-Each computer's roster says which version it keeps; the home sends its set only when that is not the version it has now, one send at a time per computer.
+Each computer's roster says which version it keeps, or none once that version's folder is empty; the home sends its set only when that is not the version it has now, one send at a time per computer.
 It sends at each contact, before a placed open that reads personal resources, when the switch turns on, and when a read of the set finds a new version.
 Both sides speak the `personal-sync` contract change (`src/shared/contract-changes/personal-sync.md`): a home sends only to a computer that lists it, and a computer reads the kept set only for a home that lists it, reading its own home folder for an older home as before.
 Plugin files go only to a computer that lists the `personal-plugins` change (`src/shared/contract-changes/personal-plugins.md`); a computer without it is sent the set without them, under that set's own version, and is sent nothing more while neither changes.
 
 On the computer, `PersonalCopy` (`src/core/helper/personalCopy.ts`) is the one writer over `personal/` in its work folder (`docs/helper.md`).
 It accepts only the three instruction files, files inside a skill folder, files inside a plugin's folder under `.claude/plugins/<plugin id>/` and a hook's kept copy under `.infinitary-hooks/<sha256>/<name>`, writes the set into a fresh folder, keeps it only when what it wrote has the fingerprint the home named, then points `current` at it with one rename and removes every other version that no open conversation reads.
+A version already kept is written again only when a file of it is gone from its folder.
+On Windows `current` is a junction, which `removeTreeSync` (`src/core/removeWhole.ts`) deletes without reaching the version it leads to, a link an interrupted swap left included.
 A conversation opened with the switch on reads the folder of the version kept as it opened, never `current`, and that folder stays until the conversation ends, so a skill script running from it keeps its files; the version's folder goes once its last conversation ends and a newer one is kept.
 Under the computer's own `disablePersonalResources`, it refuses the set and removes every version it kept (`docs/managed-policy.md`).
 The reader reads that folder in place of the home folder, its plugins from the set's plugin folder alone and never that computer's own Claude settings, so a computer out of reach keeps the version it last received, and one that has received none serves no personal file or skills.
@@ -109,7 +111,11 @@ They also serve a turned-on plugin read through the real settings reader: Pi lis
 On a Windows PC whose `HOME` names another folder, the boxed Claude client is served the profile's instruction file, skill and plugin skill and none of `HOME`'s, and a reopened conversation resumes with them unchanged (`claudeProjectResources.integration.test.ts`).
 `tests/e2e/personal-resources.spec.ts` turns on the switch by keyboard, checks a crewmate's served prompt and verifies the saved choice across a restart.
 Placed-session tests hold the flag's production sender and receiver to the same contract.
-`personalCopy.test.ts` covers keeping, replacing and refusing a set on a computer, and a plugin's files kept under its id with its other parts left out and one fingerprint on both sides.
+`removeWhole.windows.integration.test.ts` changes the kept set in the app's own Electron on Windows, links left by earlier sends included.
+`personalCopy.test.ts` covers keeping,
+replacing,
+filling again and refusing a set on a computer,
+and a plugin's files kept under its id with its other parts left out and one fingerprint on both sides.
 `personalSync.test.ts` checks a computer without `personal-plugins` is sent the set without plugin files, once.
 `sessionHostPersonal.test.ts` sends the home's set through the real connection and helper, edits it on the home, and checks one fingerprint on both computers and a crewmate's served prompt with the computer's own files unread.
 It also keeps a new version while a crewmate's conversation is open and checks the skill folder named in its prompt still holds the version it opened with, until that conversation closes.

@@ -1,5 +1,5 @@
 import { type HoldAction, type HoldOwner, overridePasses } from "@shared/holds";
-import { stepAsksCaptain } from "@shared/requiredActions";
+import { stepAsksCaptain } from "@shared/stepWaits";
 import type { TaskDelivery, TaskGate, TaskRecord } from "../storage/taskRecords";
 
 type Action = Extract<HoldAction, "close" | "start" | "move" | "merge">;

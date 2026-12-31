@@ -8,7 +8,8 @@ type Released = { id: string; seq: number; offer_id: string | null };
  * Which released updates of a card are quiet (INF-11335, docs/card-threads.md
  * "A quiet revision"): an update whose decision asks what the update released
  * just before it on its lifecycle asked (`asksTheSame`), with nothing but the
- * app's own lines written in the thread between them. It only reads
+ * app's own lines written in the thread between them and the card on the
+ * stage throughout: one back from its critique is new again. It only reads
  * `card_observations`, whose one writer is `CardStore`.
  */
 export class QuietUpdates {
@@ -59,7 +60,7 @@ export class QuietUpdates {
       last !== undefined &&
       was !== undefined &&
       asksTheSame(was, version) &&
-      !this.linesBetween(cardId, last.seq, Number.MAX_SAFE_INTEGER)
+      !this.newsBetween(cardId, last, Number.MAX_SAFE_INTEGER)
     );
   }
 
@@ -83,7 +84,7 @@ export class QuietUpdates {
 
   private quietPair(cardId: string, before: Released, after: Released): boolean {
     if (!before.offer_id || !after.offer_id) return false;
-    if (this.linesBetween(cardId, before.seq, after.seq)) return false;
+    if (this.newsBetween(cardId, before, after.seq)) return false;
     const was = this.offerOf(cardId, before.offer_id);
     const now = this.offerOf(cardId, after.offer_id);
     return was !== undefined && now !== undefined && asksTheSame(was, now);
@@ -110,17 +111,24 @@ export class QuietUpdates {
     ).get(cardId, lifecycleId, seq) as Released | undefined;
   }
 
-  /** Whether anyone but the app wrote in the card's thread between two positions. */
-  private linesBetween(cardId: string, from: number, to: number): boolean {
+  /**
+   * Whether anyone but the app wrote in the card's thread after `shown` and
+   * before position `to`, or `shown` itself began to wait, as when its card
+   * is sent away for a critique. A newer write waits under an offer of its
+   * own, beside the version that stays shown.
+   */
+  private newsBetween(cardId: string, shown: Released, to: number): boolean {
     return (
       prepared(
         this.db,
         // i18n-exempt: SQL, never shown
         `SELECT 1 FROM card_observations
-          WHERE card_id = ? AND kind = 'message_ref' AND seq > ? AND seq < ?
-            AND json_extract(payload_json, '$.who') <> 'host'
+          WHERE card_id = ? AND seq > ? AND seq < ?
+            AND ((kind = 'message_ref' AND json_extract(payload_json, '$.who') <> 'host')
+              OR (kind = 'availability' AND offer_id = ?
+                AND json_extract(payload_json, '$.state') = 'waiting'))
           LIMIT 1`,
-      ).get(cardId, from, to) !== undefined
+      ).get(cardId, shown.seq, to, shown.offer_id) !== undefined
     );
   }
 }

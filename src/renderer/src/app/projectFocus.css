@@ -83,7 +83,7 @@
   border: 0;
   background: none;
   padding: 0 2px;
-  font: 400 var(--text-xs) / 1 var(--font-mono);
+  font: 400 var(--text-xs) / 1 var(--font-ui);
   color: var(--fg-3);
   cursor: pointer;
   white-space: nowrap;

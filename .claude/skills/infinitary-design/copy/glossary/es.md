@@ -22,6 +22,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | administrative template (Windows) | plantilla administrativa | Windows' own Spanish word; the Group Policy editor's folder is «Plantillas administrativas». |
 | administrator password | Contraseña de administrador | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | consejo | The Advise button: "Aconsejar". |
+| adviser (the model an Advise press asks) | asesor | On its finding card's Advice block. |
 | agent plugins | plugins de agente | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agente con IA | "agentes de IA" for AI agents in general. |
 | Allow for this task (secrets approval button) | Permitir para esta tarea | Lets any program in one task use the secret until the task closes. |
@@ -86,6 +87,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | crew section (a runbook's guidance for crewmates) | sección de la tripulación | Feminine. |
 | Crew use (a secret's label for Always allowed or Asks you) | Uso por la tripulación | |
 | crewmate | tripulante | Masculine by default ("el tripulante", "los tripulantes"). |
+| critic (the model a Critique press asks) | crítico | On its plan card's Critique block. |
 | critique (a plan's) | crítica |  |
 | custom API | API personalizada | Feminine: "una API personalizada"; a connection the person adds to a server of their own. |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | Tarjetas de decisión / Preguntarme / Recomendar por defecto / Decidir automáticamente | |
@@ -122,6 +124,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | fold (where an iPhone Duo folds) | el pliegue | |
 | folder picker (the computer's own) | selector de carpetas | What Work in a folder on my computer opens: "el selector de carpetas de tu computadora". |
 | font (Settings → Appearance) | fuente | |
+| forward (another computer's connection passed on) | redirección | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | marco | In the administrator guide's section on the crew's browser. |
 | Full access | Acceso total | a Crew actions mode |
 | gate | control | The checks work passes before it merges: "Aquí nada pasa por un control." |
@@ -186,7 +189,9 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | middle half (Usage, Cost per task) | mitad central | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | Míos | What the person made, whether or not it is shared; the mark on one item in Find is "Mío". |
 | model | modelo | |
+| Most added (an order of Community's Find) | Más agregados | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | montaje | "límite de montajes" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | montado | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | Mover a una computadora | Opens the picker beside Mover a; its confirm button is Mover. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Mover sin eso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Ahora no | |
@@ -196,6 +201,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Bajo demanda / Difícil / Normal / Simple, Dificultad | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (an allowance) | al ritmo / se agota, agotada | "se agota en 2h", "agotada"; never "vacía". |
 | Only this time (secrets approval button) | Solo esta vez | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Orden | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | fuera de alcance | Never "desconectado" or "sin conexión". |
 | Override (a merge card's state where your words pass a hold) | Excepción | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Corregidas | |
@@ -291,8 +297,9 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | tag (a project's name for a kind of task) | etiqueta | The app's own word ("Etiquetas", "Por etiqueta"), the usual Spanish for a label that sorts things; feminine, plural "etiquetas"; the verb is "etiquetar" and a task "lleva" a tag ("las tareas que la llevan"). |
 | tailnet (a person's Tailscale network) | tu red de Tailscale | Never "tailnet", as the Tailscale rows already say. |
 | Take back (a listing the person shared) | Retirar | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | Tomar el control / Devolver el control | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | task | tarea | Feminine, so feed lines agree: "Iniciada", "Terminada", "Fusionada". |
-| task board / its lanes | tablero de tareas / Esperándote, Pendientes, En cola, Trabajando, Terminadas · 7 d | |
+| task board / its lanes | tablero de tareas / Esperándote, Pendientes, En cola, Trabajando, Terminadas, últimos 7 días | |
 | task status (Backlog / Queued / Starting / Working / Idle / Interrupted / Waiting on you / Done / Dropped) | Pendientes / En cola / Iniciándose / Trabajando / En reposo / Interrumpida / Esperándote / Hecha / Abandonada | The word beside a task's status mark, on the desktop and the phone alike. |
 | tenant (a Microsoft Entra tenant) | inquilino | Microsoft's own Spanish word ("restricciones de inquilino"); in the administrator guide's section on the crew's browser. |
 | test call (a live voice model's check) | llamada de prueba | "una breve llamada de prueba". |
@@ -319,10 +326,12 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | user (another user account on this computer) | usuario | "as {user}" is "como {user}"; "Se ejecuta como {user}" for running as that user. |
 | version (replaces SHA, hash) | versión | Feminine: "la versión {version}", "una versión más nueva". |
 | video generation, video (Settings > Intelligence list) | generación de vídeos, vídeo | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | máquina virtual | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | voto, votar | Voting is "la votación". |
 | waiting on others (sub-line under Working) | esperando a otros | |
 | warm working copy | copia de trabajo ya preparada |  |
 | watch (on a crewmate's change while its checks run) | vigilancia, vigilar | "El cambio se vigila", "la vigilancia termina". |
+| web address (where a browser opens the first mate) | dirección web | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | búsqueda web | Exa Free keeps its own name. |
 | where the project lives | donde se aloja el proyecto | |
 | window wash | velo de la ventana | The theme color laid over the blurred background. |

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "messages-wait-after-computer-restart",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A message sent just after a computer restarts waits for its task",
+      "body": "When Infinitary on a computer that runs your tasks restarted, a message sent to one of them in the first moments could close the task as failed, and the message was lost. The message now waits until the task's conversation is open again there and is delivered once. This also works when that computer still runs an older version.",
+      "noPicture": "No screen changes: the task stays open and the message arrives.",
+      "noDocsSite": "The docs site does not describe what happens to a message while a computer restarts.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

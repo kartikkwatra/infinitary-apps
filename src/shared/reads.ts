@@ -1,15 +1,18 @@
 import { z } from "zod";
 import type { BatchesView } from "./batches";
 import { taskMovesBatches } from "./batchMoves";
-import type { Card, CardThread } from "./cards";
 import {
-  type CrewLive,
-  type CrewTranscript,
-  type CrewTranscriptRead,
-  transcriptAfter,
-} from "./crewTranscript";
+  applyTaskBoardDelta,
+  boardDeltaMovesRecord,
+  cardsMoveRecord,
+  responseMovesRecord,
+  TASK_KEYS_PER_READ,
+  threadMovesRecord,
+} from "./boardDelta";
+import type { Card, CardThread } from "./cards";
+import type { CrewLive, CrewTranscript, CrewTranscriptRead } from "./crewTranscript";
 import type { FmEvent } from "./events";
-import { changesFeed } from "./feed";
+import { changesFeed } from "./feedRule";
 import type { CoreInvokeChannel, CorePushChannel, InvokeRequest, InvokeResponse } from "./ipc";
 import {
   knowledgeConceptsArgsSchema,
@@ -20,24 +23,21 @@ import {
   knowledgeGraphArgsSchema,
   knowledgeRefsArgsSchema,
   knowledgeUsesArgsSchema,
-} from "./knowledge";
+} from "./knowledgeReadArgs";
+import { RESOURCE_DEMAND_RENEW_MS } from "./panelResources";
 import { panelSettingNamesSchema } from "./panelSettingNames";
-import { RESOURCE_DEMAND_RENEW_MS } from "./resources";
+import type { ReadGrant } from "./plugins/frameReads.ts";
 import { sameSqlAnswer, sqlQuerySchema } from "./sql";
 import type { TaskAsks } from "./taskAsks";
+import type { TaskBoard, TaskBoardDelta, TaskDetail } from "./tasks";
+import { transcriptAfter } from "./transcriptTail";
 import {
-  applyTaskBoardDelta,
-  boardDeltaMovesRecord,
-  cardsMoveRecord,
-  responseMovesRecord,
-  TASK_KEYS_PER_READ,
-  type TaskBoard,
-  type TaskBoardDelta,
-  type TaskDetail,
-  threadMovesRecord,
-} from "./tasks";
-import { usageQuerySchema, usageTaskCostsQuerySchema, usageTasksQuerySchema } from "./usage";
-import { usageWrappedQuerySchema, WRAPPED_POLL_MS } from "./usageWrapped";
+  usageQuerySchema,
+  usageTaskCostsQuerySchema,
+  usageTasksQuerySchema,
+  usageWrappedQuerySchema,
+  WRAPPED_POLL_MS,
+} from "./usageReadArgs";
 
 /**
  * The read catalog (v0 in phase 1 of the UI plugin system, docs/ui-plugins.md;
@@ -100,38 +100,17 @@ export type ReadInvalidation<A> = {
   presentation?: boolean;
   pollMs?: number;
   /**
+   * The poll rests while the window cannot be seen and runs at once when it
+   * can again: for a poll whose asking is itself what keeps the home working.
+   */
+  pollWhileSeen?: true;
+  /**
    * When a re-run's value says the same thing as the one the subscriber
    * holds, it is not delivered: a read re-run on every event would
    * otherwise hand a subscriber the same answer many times a second.
    */
   sameValue?: (current: unknown, next: unknown) => boolean;
 };
-
-/**
- * What the HOST adds to a read on a plugin's behalf, from the plugin's
- * manifest - never from the subscriber, whose args are strict: the views a
- * plugin may query (`capabilities.sql`, or a personal manifest's `sql`), and
- * `panel`, which every frame but the app's own carries (`FrameSubscriptions`),
- * so its feed and task record name each Claude account without its sign-in
- * email (`panelReadSchema`). A read that takes no grant ignores it.
- */
-export type ReadGrant = {
-  sql?: readonly string[];
-  panel?: true;
-};
-
-/**
- * What a frame may subscribe to and the grant the host adds, from the reads
- * and views a panel's manifest or a crewmate's card declared: declaring a
- * view is what lets it name the `sql` read, which runs under those views.
- * One shaping for every frame that declares them.
- */
-export function frameReads(
-  reads: readonly string[],
-  views: readonly string[],
-): { reads: string[]; grant: ReadGrant } {
-  return { reads: [...reads, ...(views.length ? ["sql"] : [])], grant: { sql: [...views] } };
-}
 
 export type ReadEntry<C extends CoreInvokeChannel, A extends z.ZodType> = {
   channel: C;
@@ -249,6 +228,7 @@ export const readCatalog = {
       valueFromPush: "inf:computers:resources",
       // Renew the shared core source's demand lease, never sample per subscription.
       pollMs: RESOURCE_DEMAND_RENEW_MS,
+      pollWhileSeen: true,
     },
     description:
       "Current CPU, memory and disk space readings for the computers that run work, with age or why unavailable.",
@@ -341,7 +321,8 @@ export const readCatalog = {
       // A left-out change's task mostly moves nothing the panel says of it.
       sameValue: (current, next) => JSON.stringify(current) === JSON.stringify(next),
     },
-    // i18n-exempt: served only to the first mate, as the read's description (src/core/pi/appReads.ts).
+    // Agents read the same answer with `tasks` and `batches` (src/core/batches/agentRead.ts).
+    // i18n-exempt: read by whoever writes a panel, never shown in the app
     description:
       "Each project on batched pull requests: the approved changes in line, the open batch with its checks, the changes left out and the batches that ended in the last day.",
   }),

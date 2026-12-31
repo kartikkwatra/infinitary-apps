@@ -1,28 +1,26 @@
 import * as m from "@shared/i18n/messages.generated";
-import { phoneAppStores } from "@shared/sitePages";
-import { act } from "react";
+import { GET_APP_PAGE } from "@shared/sitePages";
+import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
-import { PhoneStores } from "../../src/renderer/src/settings/DevicesLinks";
+import { PhoneGetApp } from "../../src/renderer/src/settings/DevicesLinks";
+import { PhoneCode } from "../../src/renderer/src/settings/PhoneCode";
 import "../../src/renderer/src/design/styles.css";
 import "../../src/renderer/src/settings/devices.css";
 
 /**
- * Get the app on the phone panel (`src/shared/contract-changes/android-system.md`;
- * design skill components/devices/PhoneView): the plan's android-contract part
- * offers Google Play beside the App Store, and the captain chose to show it
- * only once the listing is live, so this draws the panel with a listing
- * address passed in.
+ * Get the app on the phone panel (design skill components/devices/PhoneView):
+ * INF-10738, the captain's ask for one code whose page on the website sends
+ * each phone to its own store, since two codes side by side are easy to scan
+ * the wrong one of. `linkCommand.test.ts` owns the page's address.
  */
 
-const PLAY = "https://play.google.com/store/apps/details?id=com.example.app";
-
-function draw(stores: ReturnType<typeof phoneAppStores>) {
+function draw(shown: ReactElement) {
   const mount = document.createElement("div");
   mount.style.width = "900px";
   document.body.append(mount);
   const root = createRoot(mount);
-  act(() => root.render(<PhoneStores stores={stores} />));
+  act(() => root.render(shown));
   return {
     mount,
     close: () => {
@@ -32,49 +30,23 @@ function draw(stores: ReturnType<typeof phoneAppStores>) {
   };
 }
 
-test("with a Google Play listing, Get the app shows both stores' codes side by side, App Store first", () => {
-  const { mount, close } = draw(phoneAppStores(PLAY));
-  try {
-    expect(mount.textContent).toContain(
-      "Scan a code with your phone’s camera to get Infinitary: the App Store for an iPhone or iPad, Google Play for an Android phone.",
-    );
-    const stores = [...mount.querySelectorAll<HTMLElement>("[data-phone-store]")];
-    expect(
-      stores.map((store) => ({
-        store: store.dataset.phoneStore,
-        label: store.querySelector("[data-phone-code]")?.getAttribute("aria-label"),
-        caption: store.querySelector("figcaption")?.textContent,
-      })),
-    ).toEqual([
-      { store: "app-store", label: m.settingsDevicesPhoneAppCodeLabel(), caption: "App Store" },
-      {
-        store: "google-play",
-        label: m.settingsDevicesPhonePlayCodeLabel(),
-        caption: "Google Play",
-      },
-    ]);
-    const [apple, play] = stores.map((store) =>
-      (store.querySelector("[data-phone-code]") as HTMLElement).getBoundingClientRect(),
-    );
-    if (!apple || !play) throw new Error("two codes were not drawn");
-    expect(play.top).toBe(apple.top);
-    expect(play.left).toBeGreaterThanOrEqual(apple.right);
-  } finally {
-    close();
-  }
-});
+const squares = (mount: HTMLElement) =>
+  [...mount.querySelectorAll("[data-phone-code] path")].map((path) => path.getAttribute("d"));
 
-test("with no Google Play listing, Get the app shows the App Store's code alone, as before", () => {
-  const { mount, close } = draw(phoneAppStores(null));
+test("Get the app shows one code, for the page that sends each phone to its own store", () => {
+  const panel = draw(<PhoneGetApp />);
+  const page = draw(<PhoneCode link={GET_APP_PAGE} />);
   try {
-    expect(mount.textContent).toContain(m.settingsDevicesPanelPhoneAppScan());
-    expect(mount.querySelector("[data-phone-store]")).toBeNull();
-    expect(
-      [...mount.querySelectorAll("[data-phone-code]")].map((code) =>
-        code.getAttribute("aria-label"),
-      ),
-    ).toEqual([m.settingsDevicesPhoneAppCodeLabel()]);
+    expect(panel.mount.textContent).toBe(
+      "Scan this code with your phone’s camera to get Infinitary from the App Store or Google Play.",
+    );
+    expect(squares(page.mount)).toHaveLength(1);
+    expect(squares(panel.mount)).toEqual(squares(page.mount));
+    expect(panel.mount.querySelector("[data-phone-code]")?.getAttribute("aria-label")).toBe(
+      m.settingsDevicesPhoneAppCodeLabel(),
+    );
   } finally {
-    close();
+    panel.close();
+    page.close();
   }
 });

@@ -19,7 +19,10 @@ export type KeptSignIn = { secret: string } | { sealed: string };
 /** What one use of a kept value is for, which Secrets' Use history names. */
 export type KeptUse = "read" | "renew";
 
-export type KeptAnswer<T> = { value: T } | { problem: "unavailable" | "absent" };
+/** `silent` is an unavailable store that gave no answer, rather than a refusal. */
+export type KeptProblem = "unavailable" | "silent" | "absent";
+
+export type KeptAnswer<T> = { value: T } | { problem: KeptProblem };
 
 /**
  * A computer's custody for its sign-ins' lasting values. `keep` and `use`
@@ -118,7 +121,8 @@ export function secretsSignInValues(
           broker: FORGE_SIGN_IN_BROKER,
           input: { call, host, use },
         });
-        if (used.state !== "completed") return { problem: "unavailable" };
+        if (used.state !== "completed")
+          return { problem: used.why === "silent" ? "silent" : "unavailable" };
         const result = used.result as { value: unknown } | undefined;
         return result && "value" in result
           ? { value: result.value as never }
@@ -275,7 +279,8 @@ export function sealedSignInValues(custody: SecretCustody): ForgeSignInValues {
     async use({ kept, work }) {
       if (!("sealed" in kept)) return { problem: "absent" };
       const opening = await keyFor(false);
-      if (opening === "unavailable") return { problem: "unavailable" };
+      if (opening === "unavailable")
+        return { problem: custody.silent?.() ? "silent" : "unavailable" };
       if (opening === "absent") return { problem: "absent" };
       const value = unseal(opening, kept.sealed);
       if (value === undefined) return { problem: "absent" };

@@ -438,18 +438,18 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
 /** The Intelligence page the phone check's computer answers with a second computer still connecting, two accounts kept. */
 private val TWO_COMPUTERS = """
 {
-  "summary": "4 accounts · 1 needs a sign-in",
+  "summary": "4 accounts\u20031 needs a sign-in",
   "asOf": "as of 16:52",
   "computers": "Computers",
   "groups": [
     {
       "id": "home",
       "label": "Test Mac mini",
-      "marked": "Test Mac mini: 4 accounts · 1 needs a sign-in",
+      "marked": "Test Mac mini: 4 accounts\u20031 needs a sign-in",
       "rows": [
         {
-          "id": "acct_phone_personal", "provider": "Codex", "name": "Personal", "sub": "Plus · ada@example.com",
-          "dot": "ok", "dotLabel": "ready", "marks": ["firstmate"],
+          "id": "acct_phone_personal", "provider": "Codex", "name": "Personal", "sub": "Plus\u2003ada@example.com",
+          "dot": "ok", "dotLabel": "ready", "marks": ["First mate"],
           "meters": [
             {"id": "session", "label": "session", "text": "74%", "fill": 74, "bar": "accent", "figure": "fg-1", "clock": 33, "stale": false, "reset": "resets in 2h"},
             {"id": "weekly", "label": "weekly", "text": "62%", "fill": 62, "bar": "accent", "figure": "fg-1", "clock": 43, "stale": false, "reset": "resets in 3d"}
@@ -474,7 +474,7 @@ private val TWO_COMPUTERS = """
       "rows": []
     }
   ],
-  "marks": [{"mark": "firstmate", "words": "Your first mate runs on this account"}],
+  "marks": [{"mark": "First mate", "words": "Your first mate runs on this account"}],
   "foot": "Sign-ins stay on Test Mac mini. Add, pause or remove an account there."
 }
 """
@@ -482,7 +482,7 @@ private val TWO_COMPUTERS = """
 /** An added runbook with a newer version listed, and one stopped as harmful, as `runbooksPage` words them. */
 private val ADDED_RUNBOOKS = """
 {
-  "summary": "1 on · 1 off",
+  "summary": "1 on\u20031 off",
   "lead": "Runbooks guide your first mate and crew.",
   "groups": [
     {
@@ -494,7 +494,7 @@ private val ADDED_RUNBOOKS = """
           "name": "Standup notes",
           "description": "Gathers what each task did yesterday into one morning note.",
           "enabled": true,
-          "from": "By ana-r · https://github.com/ana-r/desk/standup-notes · version 1.0.0",
+          "from": "By ana-r\u2003https://github.com/ana-r/desk/standup-notes\u2003version 1.0.0",
           "notes": ["Version 1.1.0 is in Community."],
           "presses": [
             {"kind": "update", "id": "standup-notes", "label": "Update", "refused": "Could not update it, and nothing changed."},
@@ -507,7 +507,7 @@ private val ADDED_RUNBOOKS = """
           "description": "Writes a release's notes from its merged changes.",
           "enabled": false,
           "error": "Stopped: it was withdrawn from Community as harmful. It does nothing until you turn it back on.",
-          "from": "By sam-k · https://github.com/sam-k/books/release-notes · version 2.0.0",
+          "from": "By sam-k\u2003https://github.com/sam-k/books/release-notes\u2003version 2.0.0",
           "presses": [
             {"kind": "turn-on", "id": "release-notes", "label": "Turn back on"},
             {"kind": "remove", "id": "release-notes", "label": "Remove", "ask": {"question": "Remove Release notes? Its files and its panels' saved data go with it.", "confirm": "Remove", "keep": "Keep"}}

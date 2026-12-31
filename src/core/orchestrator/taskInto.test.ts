@@ -53,11 +53,23 @@ describe("checkTaskInto", () => {
     expect(answer).toEqual({ refused: expect.stringContaining('into "release" is not a branch') });
   });
 
-  it("refuses a branch under infinitary-batch/, even where the project lives", async () => {
-    const repo = project();
-    git(repo.path, "push", "origin", "HEAD:refs/heads/infinitary-batch/x");
-    const answer = await checkTaskInto({ into: "infinitary-batch/x", repo });
-    expect(answer).toEqual({ refused: expect.stringContaining("keeps for its batches") });
+  // INF-23273: a batch's branch is known under the project's own batch branch name too, by the
+  // record, so a teammate's branch that only starts the same way is taken.
+  it("refuses a batch's branch, under either name, even where the project lives", async () => {
+    const own = "acme/batch-3fa9c1d2";
+    const repo: RepoView = {
+      ...project(),
+      batch: { line: [], ownBranches: [{ branch: own, origin: null, at: 1 }] } as never,
+    };
+    for (const into of ["infinitary-batch/x", own, "acme/batch-notes"])
+      git(repo.path, "push", "origin", `HEAD:refs/heads/${into}`);
+    for (const into of ["infinitary-batch/x", own])
+      expect(await checkTaskInto({ into, repo })).toEqual({
+        refused: expect.stringContaining("keeps for its batches"),
+      });
+    expect(await checkTaskInto({ into: "acme/batch-notes", repo })).toEqual({
+      into: "acme/batch-notes",
+    });
   });
 
   it("refuses the task's own branch, even where the project lives", async () => {

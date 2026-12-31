@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "quit-past-held-folder-read",
+      "kind": "fix",
+      "area": "other",
+      "title": "Infinitary quits on a Mac where macOS is still asking about a folder",
+      "body": "When macOS asks on a Mac's own screen whether Infinitary may open a folder such as Documents, and nobody there answers, quitting, updating or restarting Infinitary no longer waits for that answer. Before, the app could keep running after you asked it to quit, until someone answered the question on that Mac.",
+      "noPicture": "No screen changes: the app ends when asked, as it does when macOS is not asking.",
+      "noDocsSite": "The docs site says nothing about quitting while macOS asks about a folder, so no page changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

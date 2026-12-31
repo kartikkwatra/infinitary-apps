@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "accepted-plan-start-now-ready-piece",
+      "reason": "Developer-only evaluation scorer: the accepted plan case no longer fails a start-now on a ready approved piece, matching the step titles case; nothing in the app changes."
+    }
+  ]
+}

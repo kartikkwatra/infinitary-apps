@@ -468,33 +468,49 @@ describe("SharingService - a phone's events", () => {
     });
   });
 
-  // The android-contract part: diagnostics gain Android phone kinds, still anonymous.
-  it("an Android phone's event goes under its own ID with only its kind and version", async () => {
+  // The android-contract part: diagnostics gain Android phone kinds, still anonymous. INF-23334: each use event
+  // carries the Android version and how the last run ended, with "No words, names, traces or phone model".
+  it("an Android phone's event goes under its own ID with its kind, Android version, last run and version alone", async () => {
     const { service, raw } = setup();
     service.start();
     service.markViewed("diagnostics");
     await drain();
     const computerSent = raw.sent.length;
-    const pixel = { name: "ios_launch", data: { device: "android_phone" } } as const;
+    const facts = { device: "android_phone", android_api: 36, last_run: "crash" } as const;
+    const pixel = { name: "ios_launch", data: facts } as const;
     expect(phoneDiagnosticSchema.parse({ ...pixel, version: "0.1.0", at: 1 })).toMatchObject(pixel);
     service.recordPhone("device-pixel", pixel, "0.1.0", 10_000);
+    service.recordPhone("device-pixel", { name: "ios_message_sent", data: facts }, "0.1.0", 10_000);
     await drain();
     expect(raw.sent.slice(computerSent).map(payloadOf)).toEqual([
       expect.objectContaining({
         hostname: "ios",
         url: "app://infinitary-ios/ios_launch",
-        data: { device: "android_phone", version: "0.1.0" },
+        data: { device: "android_phone", android_api: 36, last_run: "crash", version: "0.1.0" },
         id: installId(2),
       }),
+      ...["ios_ftue_first_message", "ios_message_sent"].map((name) =>
+        expect.objectContaining({
+          name,
+          data: { device: "android_phone", android_api: 36, last_run: "crash", version: "0.1.0" },
+        }),
+      ),
     ]);
-    expect(
-      phoneDiagnosticSchema.safeParse({
-        name: "ios_launch",
-        data: { device: "Pixel 9" },
-        version: "0.1.0",
-        at: 1,
-      }).success,
-    ).toBe(false);
+    const refused = [
+      { ...facts, device: "Pixel 9" },
+      { ...facts, last_run: "java.lang.IllegalStateException" },
+      { ...facts, android_api: 36.5 },
+      { ...facts, model: "Pixel 9" },
+      { device: "android_phone" },
+      { ...facts, device: "iphone" },
+    ];
+    for (const data of refused) {
+      expect(
+        phoneDiagnosticSchema.safeParse({ name: "ios_launch", data, version: "0.1.0", at: 1 })
+          .success,
+        JSON.stringify(data),
+      ).toBe(false);
+    }
   });
 
   // The Android crew scene's goal (INF-10376): "The settled level goes to anonymous diagnostics where diagnostics are on".

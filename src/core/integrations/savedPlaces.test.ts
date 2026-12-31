@@ -80,7 +80,7 @@ describe("yeses saved with forge place facts read as before", () => {
 
   it("draws a saved ask to change the repository itself as a change to the project's own settings", () => {
     const card = integrationApprovalCard(SAVED_PROJECT_ASK, TASK);
-    expect(card.title).toBe("Allow a change on GitHub?");
+    expect(card.title).toBe("Let “Publish the meter…” change octo/meterlab on GitHub?");
     expect(card.body).toContain('<span class="inf-mono">octo/meterlab</span>');
     expect(card.body).toContain("Change the project’s own settings");
     expect(card.body).toContain("The same kind of request to the project itself");

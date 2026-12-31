@@ -14,6 +14,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  INTAKE_SCRIPTS,
+  LIST_SCRIPTS,
+  seedIntakeFiles,
+  seedListFiles,
+} from "../scripts/evals/intakeScripts";
+import {
   checkDraft,
   DEFAULT_DOCS_ORIGIN,
   DEFAULT_PAGE_PATH,
@@ -87,6 +93,24 @@ afterEach(() => {
     const dir = tempDirs.pop();
     if (dir) rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// Intent: a replay stands for a real round only when its seat's scripts start; one that the seat's
+// copy left an import of out stopped every list case.
+it.each([
+  { seat: "the draft check", seed: seedIntakeFiles, scripts: INTAKE_SCRIPTS },
+  { seat: "the list", seed: seedListFiles, scripts: LIST_SCRIPTS },
+])("copies every module that $seat of a replay imports", async ({ seed, scripts }) => {
+  const dir = makeTempDir("intake-seat-");
+  initRepo(dir);
+  await seed(dir, "# Outside intake\n");
+  const load = "for (const path of process.argv.slice(1)) await import(path)";
+  const files = scripts.map((name) => `./scripts/intake/${name}`);
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", load, ...files], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  expect([run.status, run.stderr]).toEqual([0, ""]);
 });
 
 describe("release-holds.mjs (incidents 6, 9, 11)", () => {
@@ -603,6 +627,18 @@ describe("draft-check.mjs (incidents 7, 20, 21 and INF-8353 recorded drafts)", (
       { input: firstReply, encoding: "utf8" },
     );
     expect(JSON.parse(cliOk).ok).toBe(true);
+    // INF-20737's approved plan, part 3: a person on Discord has no account to give or mention.
+    const discord = spawnSync(
+      process.execPath,
+      [DRAFT_CHECK_CLI, "--from-discord", "--author", "reporter-1", "--no-mark"],
+      {
+        input: firstReply,
+        encoding: "utf8",
+      },
+    );
+    expect(JSON.parse(discord.stdout).problems).toEqual([
+      expect.objectContaining({ check: "mentions" }),
+    ]);
   });
 
   // docs/outside-intake.md, "Which bugs the crew takes": that reply goes out with no click, so

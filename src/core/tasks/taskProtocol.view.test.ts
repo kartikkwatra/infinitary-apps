@@ -154,6 +154,27 @@ describe("the task protocol (task-system P3)", () => {
     expect(taskDetailSchema.safeParse(protocol.detail(record.id)).success).toBe(true);
   });
 
+  // INF-21966's approved plan, part filed-list: "The card and the task then both show it."
+  it("shows a task the first mate filed for a change as found on it, and one that already existed as it was", () => {
+    const { tasks, protocol } = taskProtocolFixture();
+    tasks.create({ id: "change", title: "Change", prompt: "p", repoId: "r1" });
+    for (const id of ["filed", "held"])
+      tasks.create({ id, title: id, prompt: "p", repoId: "r1", status: "open" });
+    tasks.graph.linkFound("filed", "change", true);
+    tasks.graph.linkFound("held", "change", false);
+    const key = tasks.get("change")?.key;
+    const row = (id: string) => protocol.board().tasks.find((task) => task.id === id);
+    expect(row("filed")?.foundOn).toBe(key);
+    // Only a crewmate's filing asks to be looked at, so this one is never marked new.
+    expect(row("filed")?.filingNew).toBeUndefined();
+    expect(protocol.detail("filed").filing).toBeUndefined();
+    expect(row("held")?.foundOn).toBeUndefined();
+    for (const id of ["filed", "held"])
+      expect(protocol.detail(id).events.map((event) => event.text)).toContain(
+        `holds what "Change" (${key}) left open`,
+      );
+  });
+
   // INF-2546 R5, under the captain's "close the task when its finishing
   // change merges; others merge as continuing": the record's Info tab says
   // merging closes the task only for the change the open finishing card was

@@ -12,4 +12,10 @@ Null on every existing row and on one added by its address or folder.
 `PluginRecords` is its only writer; no published view reads it.
 Dropping the column reverses it: the item stays, added by its address alone.
 The last answer of the public list itself is a file, `cache/listings.json` in the data folder, which only `ListingIndex` writes; deleting it costs one read.
+The add totals and what each runbook holds are two more, `cache/listing-facts/adds.json` and `cache/listing-facts/details.json`, which only `ListingFacts` writes, on the same terms.
+A staged add that will be counted holds `counted` until its card is answered; an older build ignores it and counts nothing.
+The pictures of shared panels are files too,
+`cache/listing-pictures` in the data folder with the registry's `details.json`,
+which only `ListingPictures` writes;
+deleting the folder costs reading them again.
 An older build refuses the profile on its migration history (`docs/saved-data-compatibility.md`, "Before services start").

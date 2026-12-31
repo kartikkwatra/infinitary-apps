@@ -18,7 +18,15 @@ import {
   visibleStack,
 } from "./stack";
 import { useShellStore } from "./store";
-import { card, DECIDE, gesture, picture, resetShell, viewOfOlderHome } from "./storeTestKit";
+import {
+  card,
+  DECIDE,
+  gesture,
+  picture,
+  resetShell,
+  throughDoor,
+  viewOfOlderHome,
+} from "./storeTestKit";
 
 /**
  * The window's project focus, as the stack reads it: the focused project and
@@ -1083,7 +1091,7 @@ describe("put every card aside or bring them back (INF-4002)", () => {
     const close = vi.fn((_id: string, _submission?: unknown) => answered);
     const minimize = vi.fn(async () => ({ ok: true as const }));
     vi.stubGlobal("window", {
-      infinitary: { cards: { close, minimize, list: async () => owned } },
+      infinitary: throughDoor({ cards: { close, minimize, list: async () => owned } }),
     });
     state().applyCards(owned);
     focus.on = "repo-inf";
@@ -1104,7 +1112,9 @@ describe("put every card aside or bring them back (INF-4002)", () => {
 
     owned = [{ ...inf, minimized: true }, { ...mate, minimized: true }, web, asideWeb];
     answer();
-    await vi.waitFor(() => expect(state().goingAsideCardIds).toEqual([]));
+    // The owner's push carries what it did.
+    state().applyCards(owned);
+    await vi.waitFor(() => expect(state().presses).toEqual([]));
     await vi.waitFor(() => expect(state().cards).toEqual(owned));
     expect(stackIds()).toEqual([]);
 
@@ -1114,6 +1124,35 @@ describe("put every card aside or bring them back (INF-4002)", () => {
       ["inf", false],
       ["mate", false],
     ]);
+  });
+
+  // docs/card-authoring.md, "What you left on a card that ended": only sending or closing ends it.
+  it("puts an ended card aside while something on it is unsent, and closes one with nothing", async () => {
+    const ended = (id: string) =>
+      ready(id, {
+        actions: [],
+        ended: { by: "crewmate", at: 2_000, line: "The crewmate withdrew it." },
+      });
+    const cards = [ended("picked"), ended("typed"), ended("picture"), ended("sent"), ready("open")];
+    const close = vi.fn(async (_id: string, _submission?: unknown) => ({ ok: true as const }));
+    const minimize = vi.fn(async (_id: string, _aside: boolean) => ({ ok: true as const }));
+    vi.stubGlobal("window", {
+      infinitary: throughDoor({ cards: { close, minimize, list: async () => cards } }),
+    });
+    state().applyCards(cards);
+    useShellStore.setState({
+      unsentPicks: { picked: 1, typed: 0, picture: 0, sent: 0 },
+      replyDrafts: { typed: "Only if the boat is back" },
+      replyImages: { picture: [picture("chart")] },
+    });
+    state().putEveryCardAside();
+    // The rest leave in one move; only this window holds the picture, so its card stays.
+    expect(stackIds()).toEqual(["picture"]);
+    expect(minimize.mock.calls).toEqual([
+      ["picked", true],
+      ["typed", true],
+    ]);
+    expect(close.mock.calls.map(([id]) => id).toSorted()).toEqual(["open", "sent"]);
   });
 
   it("returns to the resting list when bringing back multiple put-aside cards in list view", async () => {
@@ -1130,7 +1169,7 @@ describe("put every card aside or bring them back (INF-4002)", () => {
       return { ok: true as const };
     });
     vi.stubGlobal("window", {
-      infinitary: { cards: { minimize, list: async () => owned } },
+      infinitary: throughDoor({ cards: { minimize, list: async () => owned } }),
     });
     useShellStore.setState({ cardView: "list", listOpen: false });
     state().applyCards(owned);

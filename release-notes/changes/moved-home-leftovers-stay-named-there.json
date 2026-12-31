@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "moved-home-leftovers-stay-named-there",
+      "kind": "fix",
+      "area": "devices",
+      "title": "After moving your first mate, programs a task left running are named on the right computer",
+      "body": "When a task's close could not stop something, such as a scratch machine, and you then move your first mate to another computer or another computer takes over from its copy, the memory warning names that leftover under the computer it is on. A cleanup look there can still stop it. Before, the new computer named it as its own and a cleanup look there could not find it.",
+      "noPicture": "No view changed how it looks: the memory warning's notice names these leftovers as it names any computer's.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

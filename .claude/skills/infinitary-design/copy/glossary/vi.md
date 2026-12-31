@@ -19,6 +19,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | administrative template (Windows) | mẫu quản trị | The Group Policy editor's own folder names (Administrative Templates, Computer Configuration, Enabled) stay in English, as most administrators see them. |
 | administrator password | Mật khẩu quản trị viên | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | tư vấn | The Advise button: "Tư vấn". |
+| adviser (the model an Advise press asks) | người tư vấn | On its finding card's Advice block. |
 | agent plugins | plugin tác nhân | Only the plugins turned on in the person's coding agent; a panel stays "bảng". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | tác nhân dùng AI | "các tác nhân AI" for AI agents in general. |
 | Allow (secrets approval button) | Cho phép | |
@@ -91,6 +92,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | Crew use (a secret's label for Always allowed or Asks you) | Quyền dùng của thủy thủ đoàn | |
 | crew's browser (a task's own browser) | trình duyệt của thủy thủ đoàn | |
 | crewmate | thủy thủ | Pairs directly with thuyền trưởng, thuyền phó and thủy thủ đoàn. |
+| critic (the model a Critique press asks) | người phản biện | On its plan card's Critique block. |
 | critique (a plan's) | phản biện |  |
 | custom API | API tùy chỉnh | |
 | decision model | mô hình quyết định |  |
@@ -130,6 +132,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | folder picker | trình chọn thư mục | The system window for choosing a folder. |
 | font (Settings → Appearance) | phông chữ | |
 | forget (a computer, on the phone) | Quên | Pairs with "Rời khỏi" for Leave. |
+| forward (another computer's connection passed on) | chuyển tiếp | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | khung | In the administrator guide's section on the crew's browser. |
 | From your projects (Settings, Runbooks group) | Từ các dự án của bạn | Runbooks a repository keeps in its own `.infinitary/runbooks` folder. |
 | Full access | Toàn quyền | a Crew actions mode |
@@ -191,7 +194,9 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | middle half (Usage, Cost per task) | nửa giữa | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | Của tôi | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | mô hình | |
+| Most added (an order of Community's Find) | Được thêm nhiều nhất | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | điểm gắn kết | |
+| mounted (a disk or folder, inside another folder) | được gắn kết | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | Chuyển sang một máy tính | Opens the picker beside Chuyển sang; its confirm button is Chuyển. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Chuyển mà không có phần đó | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute / End call (a call's controls) | Tắt tiếng / Bật tiếng / Kết thúc cuộc gọi | The buttons a call shows by the message box. |
@@ -201,6 +206,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | offline, disconnected (never said) | ngoài tầm với | |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Theo yêu cầu / Khó / Thường / Đơn giản, Độ khó | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Chỉ lần này | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Thứ tự | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | ngoài tầm với | Never "ngoại tuyến" or "mất kết nối". |
 | Override (a merge card's state where your words pass a hold) | Ngoại lệ | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Đã điều chỉnh | |
@@ -312,7 +318,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | Take back (a listing the person shared) | Rút lại | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | Take control / Return control (browser) | Tiếp quản / Trả lại quyền điều khiển | |
 | task | tác vụ | |
-| task board / its lanes | bảng tác vụ / Đang chờ bạn, Kho chờ, Đang xếp hàng, Đang làm, Xong · 7 ng | |
+| task board / its lanes | bảng tác vụ / Đang chờ bạn, Kho chờ, Đang xếp hàng, Đang làm, Xong, 7 ngày qua | |
 | task status (Backlog / Queued / Starting / Working / Idle / Interrupted / Waiting on you / Done / Dropped) | Kho chờ / Đang xếp hàng / Đang khởi chạy / Đang làm / Đang nghỉ / Bị gián đoạn / Đang chờ bạn / Xong / Đã bỏ qua | The word beside a task's status mark, on the desktop and the phone alike. |
 | tenant (a Microsoft Entra tenant) | đối tượng thuê | Microsoft's own Vietnamese word ("hạn chế đối tượng thuê"); in the administrator guide's section on the crew's browser. |
 | terminal | cửa sổ dòng lệnh | "Terminal" stays as written when it names the macOS app. |
@@ -344,10 +350,12 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | Use this client for an AI-powered agent (Google Cloud's checkbox) | “Use this client for an AI-powered agent” | Google's console shows its own translation, which the app cannot check, so the label stays English in quotes. |
 | user (another user account on this computer) | người dùng | "as {user}" is "dưới tên người dùng {user}". |
 | video generation, video (Settings > Intelligence list) | tạo video, video | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | máy ảo | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | phiếu, bình chọn | A vote is "phiếu"; voting is "bình chọn". |
 | waiting on others (sub-line under Working) | đang chờ người khác | |
 | warm working copy | bản sao làm việc đã chuẩn bị sẵn |  |
 | watch (on a crewmate's change while its checks run) | theo dõi | "Việc theo dõi kết thúc". |
+| web address (where a browser opens the first mate) | địa chỉ web | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | tìm kiếm trên web | Exa Free keeps its own name. |
 | where the project lives | nơi lưu trữ dự án | |
 | widget (Home Screen) | tiện ích | iOS's own word; Home Screen is "Màn hình chính". |

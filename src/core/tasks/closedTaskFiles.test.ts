@@ -686,6 +686,7 @@ describe("a closed task's leftover files", () => {
         keepApart: notYet,
         keepThere: notYet,
         keptThere: notYet,
+        homeTempWent: notYet,
       },
     });
     await keeping.sweep();

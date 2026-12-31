@@ -6,7 +6,6 @@ import { ListingIndex } from "@core/plugins/listingIndex";
 import { readTitle } from "@core/plugins/pluginInstaller";
 import { fetchPluginSource, type PluginFetchRequest } from "@core/plugins/pluginSource";
 import type { Listing } from "@shared/listings";
-import type { ManagedPolicy } from "@shared/managedPolicy";
 import { harness, manifest, PANEL } from "./pluginInstallerHarness";
 import { scratchDir } from "./scratchDirs";
 
@@ -105,7 +104,10 @@ export function listed(
  * answers are this computer's, the index `state.index` holds (null: no answer)
  * and the repository `dir` at any GitHub address, which `state.answers` can make answer another commit.
  */
-export async function listedHarness(dir: string, options: { policy?: () => ManagedPolicy } = {}) {
+export async function listedHarness(
+  dir: string,
+  options: Pick<NonNullable<Parameters<typeof harness>[0]>, "policy" | "counted"> = {},
+) {
   const state: {
     index: unknown;
     answers: (commit: string) => string;

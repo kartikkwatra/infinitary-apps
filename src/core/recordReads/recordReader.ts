@@ -1,12 +1,6 @@
-import type {
-  UsageQuery,
-  UsageSummary,
-  UsageTaskCosts,
-  UsageTaskCostsQuery,
-  UsageTasks,
-  UsageTasksQuery,
-} from "@shared/usage";
-import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
+import type { UsageSummary, UsageTaskCosts, UsageTasks } from "@shared/usage";
+import type { UsageQuery, UsageTaskCostsQuery, UsageTasksQuery } from "@shared/usageReadArgs";
+import type { RecordRefusal } from "@shared/usageWrapped";
 import type { HostChildProcess, HostChildSpawner } from "../host";
 import type { PlacedWorkAnswer, PlacedWorkRead } from "../routing/placedWork";
 import type { CardSearchSlice, CardSearchSliceAnswer } from "../storage/cardSearch";
@@ -22,6 +16,7 @@ import type {
   TaskSelection,
   TaskSelectionInput,
 } from "../storage/taskSelection";
+import type { WrappedStep, WrappedStepAnswer } from "../storage/usageWrapped";
 import type { WindowUsage, WindowUsageInput } from "../storage/windowUsage";
 import type {
   CostLimitRecentInput,
@@ -49,8 +44,32 @@ export const RECORD_READER_TIMEOUTS = { openMs: 10_000, answerMs: 10_000, idleMs
 type Pending = {
   request: RecordRead;
   resolve: (answer: RecordAnswer) => void;
-  reject: (error: Error) => void;
+  refuse: (refused: RecordReadError) => void;
 };
+
+/** A read the reader refused: its message is for logs and agents, `reason` for a caller that must tell causes apart. */
+export class RecordReadError extends Error {
+  constructor(
+    readonly reason: RecordRefusal,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The reads a window asks for. A window shows a refusal at most as words that
+ * leave with it, so each writes a log line; the starts' and agents' reads and
+ * the cost limit's count reach a caller that records its own.
+ */
+const WINDOW_READS: ReadonlySet<RecordRead["kind"]> = new Set([
+  "closed",
+  "sessionTurns",
+  "usageSummary",
+  "usageTasks",
+  "usageTaskCosts",
+  "usageWrapped",
+]);
 
 /**
  * One process that reads the record and writes only its word index, shared
@@ -127,9 +146,9 @@ export class RecordReader {
     return this.read({ kind: "usageTaskCosts", input }) as Promise<UsageTaskCosts>;
   }
 
-  /** Usage's Wrapped numbers; its models carry their recorded ids as names. */
-  usageWrapped(input: { query: UsageWrappedQuery; now: number }): Promise<UsageWrapped> {
-    return this.read({ kind: "usageWrapped", input }) as Promise<UsageWrapped>;
+  /** One step of Usage's Wrapped numbers (`usageWrapped`). */
+  wrappedStep(input: WrappedStep): Promise<WrappedStepAnswer> {
+    return this.read({ kind: "usageWrapped", input }) as Promise<WrappedStepAnswer>;
   }
 
   /**
@@ -219,15 +238,15 @@ export class RecordReader {
     const stopped = child
       ? new Promise<void>((resolve) => child.onExit(() => resolve()))
       : Promise.resolve();
-    this.fail(new Error("the record reader is shut down"));
+    this.fail(new RecordReadError("stopped", "the record reader is shut down"));
     return stopped;
   }
 
   /** Refuses every read: the reader is shut down, or no process can open the record. */
-  private fail(error: Error): void {
+  private fail(refusal: RecordReadError): void {
     const refused = [...(this.reading?.reads.values() ?? []), ...this.waiting.splice(0)];
     this.letGo();
-    for (const read of refused) read.reject(error);
+    for (const read of refused) read.refuse(refusal);
   }
 
   /**
@@ -235,14 +254,14 @@ export class RecordReader {
    * still waiting. Every process opened this way follows a read refused, so
    * a record that ends each process still ends the line.
    */
-  private lose(error: Error): void {
+  private lose(refusal: RecordReadError): void {
     if (!this.reading) {
-      this.fail(error);
+      this.fail(refusal);
       return;
     }
     const refused = [...this.reading.reads.values()];
     this.letGo();
-    for (const read of refused) read.reject(error);
+    for (const read of refused) read.refuse(refusal);
     this.open();
   }
 
@@ -262,10 +281,18 @@ export class RecordReader {
   }
 
   private read(request: RecordRead): Promise<RecordAnswer> {
-    if (!this.available) return Promise.reject(new Error("the record reader is unavailable"));
-    this.stopIdle();
     return new Promise((resolve, reject) => {
-      this.waiting.push({ request, resolve, reject });
+      const refuse = (refused: RecordReadError) => {
+        if (WINDOW_READS.has(request.kind))
+          console.warn(`[record reader] refused ${request.kind} (${refused.reason})`);
+        reject(refused);
+      };
+      if (!this.available) {
+        refuse(new RecordReadError("stopped", "the record reader is unavailable"));
+        return;
+      }
+      this.stopIdle();
+      this.waiting.push({ request, resolve, refuse });
       this.open();
       this.schedule();
     });
@@ -280,16 +307,19 @@ export class RecordReader {
         if (this.child === child) this.receive(message as RecordChild);
       });
       child.onExit(() => {
-        if (this.child === child) this.lose(new Error("the record reader stopped"));
+        if (this.child === child)
+          this.lose(
+            new RecordReadError(this.ready ? "stopped" : "unopened", "the record reader stopped"),
+          );
       });
       this.opening = setTimeout(
-        () => this.fail(new Error("the record reader did not open in time")),
+        () => this.fail(new RecordReadError("unopened", "the record reader did not open in time")),
         this.timeouts.openMs,
       );
       const open: RecordParent = { type: "open", path: this.path };
       child.postMessage(open);
     } catch (error) {
-      this.fail(error instanceof Error ? error : new Error(String(error)));
+      this.fail(new RecordReadError("unopened", messageOf(error)));
     }
   }
 
@@ -302,14 +332,14 @@ export class RecordReader {
       return;
     }
     if (message.type === "failed") {
-      this.fail(new Error(message.message));
+      this.fail(new RecordReadError("unopened", message.message));
       return;
     }
     const read = this.reading?.reads.get(message.id);
     if (!this.reading || !read) return;
     this.reading.reads.delete(message.id);
     if (message.type === "answer") read.resolve(message.answer);
-    else read.reject(new Error(message.message));
+    else read.refuse(new RecordReadError("failed", message.message));
     if (this.reading.reads.size) return;
     clearTimeout(this.reading.limit);
     this.reading = undefined;
@@ -368,19 +398,24 @@ export class RecordReader {
     try {
       this.child?.postMessage(message);
     } catch (error) {
-      this.lose(error instanceof Error ? error : new Error(String(error)));
+      this.lose(new RecordReadError("stopped", messageOf(error)));
     }
   }
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** A review window's refusal reaches the agent that asked, so it says what passes. */
-function tooSlow([read]: Pending[], limitMs: number): Error {
+function tooSlow([read]: Pending[], limitMs: number): RecordReadError {
   const request = read?.request;
   const window =
     request?.kind === "windowUsage" ||
     (request?.kind === "tasks" && request.input.since !== undefined);
-  if (!window) return new Error("the record reader did not answer in time");
-  return new Error(
+  if (!window) return new RecordReadError("slow", "the record reader did not answer in time");
+  return new RecordReadError(
+    "slow",
     `the record reader did not answer in time: reading this window took over ${limitMs / 1000} seconds, so it was stopped. A shorter window passes, such as one day at a time.`,
   );
 }

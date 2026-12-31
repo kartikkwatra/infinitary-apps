@@ -37,8 +37,11 @@ tests/browser/__screenshots__/
 /src/shared/i18n/translations/
 /src/panels/*/messages.generated.ts
 /resources/runbooks/*/*/messages.generated.ts
-# The phone's generated files, which every build writes and git never holds
-# (scripts/phone-files.ts, docs/testing/phone-files.md).
+# The phone's generated files, which every phone build writes and git never
+# holds, and the record and lock of their writing (scripts/phone-files.ts,
+# docs/testing/phone-files.md).
+/.phone-files
+/.phone-files.lock
 /ios/**/*.generated.*
 /ios/**/Localizable.strings
 /ios/**/Localizable.stringsdict

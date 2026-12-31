@@ -524,7 +524,7 @@ test("the inline Sign in signs an existing account into its own store", async ()
     timeout: 20_000,
   });
   await expect(row(page, ID.openrouter).locator("[data-account-name]")).toHaveText(
-    "OpenRouter · Personal",
+    "OpenRouter\u2003Personal",
   );
   await expect(row(page, ID.openrouter).getByRole("button", { name: "Sign in" })).toHaveCount(0);
   await expect(page.locator("[data-account-row]")).toHaveCount(ACCOUNTS.length);

@@ -1,5 +1,6 @@
 import type { IntegrationKind, IntegrationNotice } from "@shared/integrations";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type ReturnRefusal, SIGN_IN_ADDRESS_MAX } from "@shared/signInAddress";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "../design";
 import { RETURN_PASTE_WORDS, type ViewMac } from "../devices/viewWords";
 
@@ -80,33 +81,60 @@ export function IntegrationNoticeAside({
 }
 
 /**
- * The address the browser ended on, pasted, for a sign-in whose return this
- * computer could not catch: sent to the first mate's computer, which hands
- * it to the waiting sign-in; its refusal shows under the field.
+ * The address the browser ended on, pasted, for a sign-in whose return may
+ * not reach the first mate's computer by itself: sent there, where it is
+ * handed to the waiting sign-in; its refusal shows under the field. It leads
+ * with why the browser's own return was refused, when it was. It is
+ * never a form, since an MCP server's wait draws it inside the form that adds
+ * the server, which Enter here must not submit.
  */
-export function ReturnPaste({ mac, id, name }: { mac: ViewMac; id: string; name: string }) {
+export function ReturnPaste({
+  mac,
+  id,
+  name,
+  caught,
+  refused,
+}: {
+  mac: ViewMac;
+  id: string;
+  name: string;
+  /** This computer still listens for the browser, so the address may never be needed. */
+  caught: boolean;
+  refused?: ReturnRefusal | undefined;
+}) {
   const [typed, setTyped] = useState("");
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    if (!typed.trim()) return;
+  const send = () => {
+    if (!typed.trim() || sending) return;
+    const address = typed.trim();
     setSending(true);
     setRefusal(null);
     window.infinitary.integrations
-      .signInReturn(id, typed.trim())
+      .signInReturn(id, address)
       .then(({ status }) => {
         if (status !== 200) setRefusal(RETURN_PASTE_WORDS.refused);
       })
-      .catch((caught: unknown) =>
-        setRefusal(caught instanceof Error ? caught.message : String(caught)),
-      )
+      .catch((caught: unknown) => {
+        // In a web browser the request check answers a too long address, in words for no person.
+        if (address.length > SIGN_IN_ADDRESS_MAX)
+          setRefusal(RETURN_PASTE_WORDS.notTaken(mac, "too-long"));
+        else setRefusal(caught instanceof Error ? caught.message : String(caught));
+      })
       .finally(() => setSending(false));
   };
   return (
-    <form data-integration-return-paste="" onSubmit={send}>
-      <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
-        {RETURN_PASTE_WORDS.lead(name)}
+    <div data-integration-return-paste="">
+      <div
+        role="status"
+        data-integration-return-refused={refused}
+        style={{ fontSize: "var(--text-sm)", color: refused ? "var(--danger)" : "var(--fg-2)" }}
+      >
+        {refused
+          ? RETURN_PASTE_WORDS.notTaken(mac, refused)
+          : caught
+            ? RETURN_PASTE_WORDS.stuck
+            : RETURN_PASTE_WORDS.lead(name)}
       </div>
       <div
         style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}
@@ -115,12 +143,24 @@ export function ReturnPaste({ mac, id, name }: { mac: ViewMac; id: string; name:
           <Input
             mono
             value={typed}
+            wordHint
             placeholder={RETURN_PASTE_WORDS.placeholder}
             onChange={(event) => setTyped(event.target.value)}
+            onKeyDown={(event: KeyboardEvent) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              send();
+            }}
             aria-label={RETURN_PASTE_WORDS.label(name)}
           />
         </div>
-        <Button variant="primary" size="sm" type="submit" disabled={!typed.trim() || sending}>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={send}
+          pending={sending}
+          disabled={!typed.trim()}
+        >
           {RETURN_PASTE_WORDS.send(mac)}
         </Button>
       </div>
@@ -132,6 +172,6 @@ export function ReturnPaste({ mac, id, name }: { mac: ViewMac; id: string; name:
           {refusal}
         </div>
       )}
-    </form>
+    </div>
   );
 }

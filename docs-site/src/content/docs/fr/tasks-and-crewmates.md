@@ -20,7 +20,7 @@ Tâches, à droite de la fenêtre, classe vos tâches selon leur état :
 - **Réserve** : elle attend que vous la démarriez.
   Appuyez sur **Démarrer** sur sa ligne quand vous voulez qu’elle commence.
   Une tâche confiée à votre second, comme une étape qu’il fait lui-même après une fusion, attend aussi ici : son bouton **Démarrer** la remet à votre second plutôt qu’à un membre d’équipage. Une fois que votre second l’a, elle passe dans **En cours**, affiche *Avec votre second* et n’a plus de bouton **Démarrer**, et elle reste jusqu’à ce que votre second la ferme.
-- **Terminées · 7 j** : finies cette semaine.
+- **Terminées, 7 j** : finies cette semaine.
 
 Une ligne peut ajouter un mot après son titre, comme « bloquée », « retenue », « vérifications » ou « n’a pas pu démarrer ».
 Une tâche qui n’a pas pu démarrer propose **Réessayer**.
@@ -93,7 +93,7 @@ Le tableau affiche En attente de vous en haut, puis trois colonnes : Réserve, 
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="Le tableau des tâches : une rangée des étiquettes du projet, une tâche en attente de vous en haut, puis les colonnes Réserve, En attente et En cours." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="Le tableau des tâches : une rangée des étiquettes du projet, une tâche en attente de vous en haut, puis les colonnes Réserve, En attente et En cours." width="876" height="493" />
 
-Ses vues listent aussi toute la réserve, Terminées · 7 j et le travail écarté cette semaine.
+Ses vues listent aussi toute la réserve, **Terminées, 7 j** et le travail écarté cette semaine.
 **Vos demandes** liste chacun de vos messages qui a lancé du travail sur le tableau, le plus récent d'abord, avec les tâches qu'il a lancées.
 Une tâche fusionnée dit si votre app l'a déjà, et les tâches terminées se replient en une ligne que vous pouvez ouvrir.
 Tapez des mots dans **Rechercher une tâche** pour restreindre chaque colonne par clé ou par titre ; **Résultats plus anciens** liste le travail terminé plus ancien qui contient ces mots n’importe où dans sa fiche.

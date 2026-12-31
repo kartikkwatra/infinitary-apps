@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "read-card-notifies-no-one",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A card you just read no longer notifies your phone",
+      "body": "If you read a card and left your computer, or closed a paired browser's page, right after, your phone or that browser could still be notified of it. Now a card you have read sends no notification, however quickly you leave, and one you have not read still does.",
+      "noPicture": "Nothing on screen changes: a notification that should not have come no longer does.",
+      "noDocsSite": "The docs site says only that nothing is sent while you are at a computer or page that shows your first mate, which stays true.",
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "critique-return-reads-new",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A plan back from its critique counts as new again",
+      "body": "When a plan came back from its critique with the same question and choices, it could still count as read from before you sent it. The same was true of a review finding back from its advice. Now it counts as new on every computer and phone until you see it again, and a phone keeps its notification until then.",
+      "noPicture": "The mark on a new card looks as it did; only when one of these cards carries it changes.",
+      "noDocsSite": "The docs site says the card comes back once its critique is in, which stays true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -12,9 +12,25 @@ type Waiting = { actor: string; go: () => void };
 export type OrderBound = {
   /** The most times the turn may pass from an actor that could still go on. */
   switches: number;
+  /**
+   * How long to let the actors run before the next choice. `turn`, the
+   * default, waits one turn of the event loop, so timers and real I/O due by
+   * then have run. `microtasks` waits only until the promise jobs queued so far
+   * have all run, and a turn when no actor is waiting then: for code under test
+   * that steps through promises alone, it tries the same orders without paying
+   * an event-loop turn, and the system call that goes with it, for each step.
+   */
+  settle?: "turn" | "microtasks";
 };
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const aTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+/**
+ * Node runs the ticks queued while promise jobs run only once no job is left,
+ * jobs queued meanwhile included. The tick is queued from a job, never
+ * directly: queued from a timer or from another tick, it would run first.
+ */
+const promiseJobsRun = () =>
+  new Promise<void>((resolve) => queueMicrotask(() => process.nextTick(resolve)));
 
 /**
  * `run` starts the actors, given a fresh `step`, and resolves when they have
@@ -22,7 +38,7 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
  * Answers how many orders ran.
  */
 export async function everyOrder(
-  { switches }: OrderBound,
+  { switches, settle = "turn" }: OrderBound,
   run: (step: Step) => Promise<void>,
 ): Promise<number> {
   let orders = 0;
@@ -41,7 +57,8 @@ export async function everyOrder(
     // Its failure is thrown below, after the loop that lets it go on.
     running.catch(() => {});
     for (;;) {
-      await settle();
+      await (settle === "microtasks" ? promiseJobsRun() : aTurn());
+      if (settle === "microtasks" && waiting.length === 0 && !ended) await aTurn();
       if (ended) break;
       const last = taken.at(-1);
       const actors = [...new Set(waiting.map(({ actor }) => actor))];

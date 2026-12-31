@@ -6,8 +6,8 @@ import { CardProjectParts } from "./TaskKey";
 
 /**
  * #311, part first-mate-card-project of the approved plan: a first mate
- * card's head names each project before "first mate" - one, `INF · first
- * mate`; two, `INF · DOP · first mate`; three or more, the first two then
+ * card's head names each project before "first mate" - one, `INF first
+ * mate`; two, `INF DOP first mate`; three or more, the first two then
  * `+1` - and the Cards list's first mate rows read the same.
  */
 const APP: CardProject = { projectId: "proj-desktop", key: "APP", taskId: "release" };
@@ -42,13 +42,13 @@ describe("a first mate card's project parts", () => {
     expect(words(at)).toBe("APP");
   });
 
-  it("draws two projects as two links with a dot between", () => {
+  it("draws two projects as two links and no mark between them", () => {
     const at = head([APP, WEB]);
     expect(parts(at)).toEqual([
       ["APP", "Project APP", "0"],
       ["WEB", "Project WEB", "0"],
     ]);
-    expect(words(at)).toBe("APP·WEB");
+    expect(words(at)).toBe("APPWEB");
   });
 
   it("draws the first two of three or more, then how many more", () => {
@@ -100,8 +100,8 @@ describe("a first mate card's row in the Cards list", () => {
         .replace(/<span[\s\S]*$/, "")
         .trim();
     };
-    expect(key("fm-two")).toBe("APP · WEB · First mate");
-    expect(key("fm-three")).toBe("APP · WEB · +1 · First mate");
+    expect(key("fm-two")).toBe("APP\u2003WEB\u2003First mate");
+    expect(key("fm-three")).toBe("APP\u2003WEB\u2003+1\u2003First mate");
     expect(key("fm-none")).toBe("First mate");
   });
 });

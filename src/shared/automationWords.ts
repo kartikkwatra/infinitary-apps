@@ -146,14 +146,91 @@ export function automationEventWords(label: string, integration: string): string
   return `When ${label.charAt(0).toLowerCase()}${label.slice(1)} in ${integration}`;
 }
 
+/** An event rule's event as typed facts (`AutomationRule["event"]`). */
+export type AutomationEventFact = NonNullable<AutomationRule["event"]>;
+
+type EventSentence = (inputs: { integration: string }) => string;
+
+/**
+ * Each event's whole sentence by its integration's kind and its name: a
+ * sentence is one message, since a language may need the event's words in
+ * another order or form around "when" (docs/i18n.md). GitHub Enterprise
+ * tells GitHub's events, and every MCP server, Slack and X among them, is
+ * kind `mcp`; Slack's and X's mention events share one label and sentence.
+ */
+const EVENT_SENTENCES: Readonly<Record<string, EventSentence | undefined>> = {
+  "tasks/task_closed": m.automationWhenEventTaskClosed,
+  "tasks/task_tagged": m.automationWhenEventTaskTagged,
+  "github/release_published": m.automationWhenEventReleasePublished,
+  "github/workflow_run_failed": m.automationWhenEventWorkflowRunFailed,
+  "github/workflow_run_finished": m.automationWhenEventWorkflowRunFinished,
+  "github/workflow_run_succeeded": m.automationWhenEventWorkflowRunSucceeded,
+  "google/message_received": m.automationWhenEventMessageArrives,
+  "google/event_changed": m.automationWhenEventCalendarChanged,
+  "mcp/thread_replied": m.automationWhenEventSlackThreadReplied,
+  "mcp/message_posted": m.automationWhenEventSlackMessagePosted,
+  "mcp/mentioned": m.automationWhenEventMentioned,
+  "mcp/resource_changed": m.automationWhenEventResourceChanged,
+  "discord/message_posted": m.automationWhenEventDiscordMessagePosted,
+  "discord/thread_opened": m.automationWhenEventDiscordThreadOpened,
+  "discord/mentioned": m.automationWhenEventDiscordMentioned,
+  "discord/direct_message": m.automationWhenEventDiscordDirectMessage,
+  "inbox/event_arrived": m.automationWhenEventInboxArrived,
+};
+
+/** A watch (`answer_changed`) is the same event on every kind that offers it. */
+const ANSWER_CHANGED = "answer_changed";
+
+/**
+ * What an event rule listens for in the app's language: its event's own
+ * sentence where the catalog holds one, otherwise the integration's own
+ * English label inside the catalog's frame. The core keeps `when` in
+ * English for the first mate (`automationEventWords`), and both read the
+ * same in English.
+ */
+export function automationEventWhen(fact: AutomationEventFact): string {
+  const kind = fact.kind === "github-enterprise" ? "github" : fact.kind;
+  const sentence =
+    fact.event === ANSWER_CHANGED
+      ? m.automationWhenEventAnswerChanged
+      : EVENT_SENTENCES[`${kind}/${fact.event}`];
+  if (sentence) return sentence({ integration: fact.name });
+  return m.automationWhenEventOther({
+    event: `${fact.label.charAt(0).toLowerCase()}${fact.label.slice(1)}`,
+    integration: fact.name,
+  });
+}
+
+/**
+ * The facts of an event a row of the integrations view offers, as the core
+ * gives them on a rule: the app's own events' source has an id and no kind.
+ */
+export function automationEventFactOf(
+  integration: { id: string; kind?: string; name: string },
+  event: { name: string; label: string },
+): AutomationEventFact {
+  return {
+    kind: integration.kind ?? integration.id,
+    event: event.name,
+    label: event.label,
+    name: integration.name,
+  };
+}
+
 /**
  * A schedule in a few words: "Every hour", "Sundays at 7:00 AM", "Once, Sun,
- * Oct 11, 7:00 AM"; an event rule's `when`, the core's words for it.
+ * Oct 11, 7:00 AM"; an event rule's event in the app's language from its
+ * facts, else `when`, the core's English words for it, from a home older
+ * than the facts.
  */
-export function automationWhenWords(spec: AutomationSpec, when?: string): string {
+export function automationWhenWords(
+  spec: AutomationSpec,
+  rule?: Pick<AutomationRule, "when" | "event">,
+): string {
   switch (spec.kind) {
     case "event":
-      return when ?? m.automationWhenEventUnknown();
+      if (rule?.event) return automationEventWhen(rule.event);
+      return rule?.when ?? m.automationWhenEventUnknown();
     case "every":
       if (spec.minutes === 60) return m.automationWhenEveryHour();
       return spec.minutes % 60 === 0

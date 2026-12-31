@@ -1,4 +1,4 @@
-import { mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { cardWords } from "@shared/cardWords";
 import { decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
@@ -10,11 +10,12 @@ import { personalReadOf } from "@shared/personalSet";
 import { failureProblemSaid } from "@shared/plainProblem";
 import { isAllowanceProvider, servedProviderOf } from "@shared/quota";
 import { type Reasoning, reasoningSchema } from "@shared/reasoning";
+import { isUnstartedWork } from "@shared/recordBarRule";
 import { type TaskHold, taskHoldWords } from "@shared/taskHold";
 import { planOf } from "@shared/taskPlan";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
-import { isUnstartedWork, type TaskDetail, type TaskEventView } from "@shared/tasks";
-import { renderKeptAppToolMentions } from "../axi/appToolWords";
+import type { TaskDetail, TaskEventView } from "@shared/tasks";
+import { renderSavedAppToolMentions } from "../axi/appToolWords";
 import { openQuestionsOf } from "../orchestrator/lostQuestions";
 import { withoutReaderMarksIn } from "../orchestrator/readerData";
 import { sameFilesOf } from "../orchestrator/reviewCarry";
@@ -300,8 +301,7 @@ export function* taskDetailParts(
     // The basis as the record names it, its verdict derived now.
     basis: tasks.graph.basisOf(record),
     skippedPlanBecause: record.shape?.skipped_plan_because ?? null,
-    // A brief kept for its reader's words reads here as tools.
-    brief: renderKeptAppToolMentions(record.prompt, "tools"),
+    brief: renderSavedAppToolMentions(record.prompt),
     outcome: readableOutcome(record, timeline),
     modelLabel: record.model ? modelLabel(record.model) : null,
     ...(modelReason ? { modelReason } : {}),
@@ -491,7 +491,8 @@ function closingOf(
  * for - a premium ask, or a stronger-model retry's rung - is that ask's
  * wait (`requiresReasoningWait`), with the gate's cause when no allowance
  * reset can end it (`TaskGate.cause`); any other gate on queued work is one
- * Firstmate set with start_after. The captain's own gate says nothing here.
+ * Firstmate set with start_after, or a start time the captain's approval of
+ * its plan set. The captain's own gate says nothing here.
  */
 function holdOf(record: TaskRecord): TaskHold | undefined {
   const gate = liveGate(record);

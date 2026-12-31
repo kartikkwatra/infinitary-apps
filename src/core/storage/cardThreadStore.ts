@@ -273,6 +273,18 @@ export class CardThreadStore {
     return rows.map(messageOf);
   }
 
+  /** Whether the captain had replied by `by` on any card of a task's own, open or closed. */
+  captainRepliedOn(taskId: string, by: number): boolean {
+    return (
+      prepared(
+        this.db,
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT 1 FROM cards c CROSS JOIN card_messages m ON m.card_id = c.id
+         WHERE c.task_id = ? AND m.who = 'captain' AND m.at <= ? LIMIT 1`,
+      ).get(taskId, by) !== undefined
+    );
+  }
+
   /** One thread line by its id; undefined once its card is gone. */
   messageById(id: number): CardMessage | undefined {
     const row = this.db

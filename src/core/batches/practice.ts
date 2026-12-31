@@ -75,10 +75,20 @@ const PRACTICE_REFS = "refs/infinitary/practice/";
 const PRACTICE_BASE_REF = `${PRACTICE_REFS}base`;
 
 /**
- * How long a batch that forms before anything fits its tip tries the waiting changes itself: it
- * goes then with those that fit, so its start waits no longer for the rest.
+ * How long a batch that forms before anything fits its tip tries the waiting changes itself, in
+ * the project's turn. A start goes then with those that fit, and one that forms by itself leaves
+ * the rest to the tries outside that turn.
  */
 const FIRST_TRIES_MS = 30_000;
+
+/**
+ * How long a batch that forms by itself waits with no try of its line ending, past any one try's
+ * own limits (`REMOTE_TIMEOUT_MS`, each read of the host made twice), and how long in all, as
+ * where the default branch moves faster than the line is tried on it. It goes then with those
+ * that fit, so no try holds up a batch for good.
+ */
+const TRIES_STALL_MS = 5 * 60_000;
+const TRIES_MOST_MS = 60 * 60_000;
 
 /**
  * `waiting-base`: practice skipped it because of another change it is built on, named by
@@ -165,6 +175,8 @@ export type PracticeOwner = {
   onPracticed?: (repoId: string) => void;
   /** Every waiting change was tried and `tip` holds those that fit: once for each tip. */
   fitted?: (repo: RepoView, tip: WaitingTip) => void;
+  /** A run ended with tries a batch forming by itself waits for: it may form now (`form`). */
+  tried?: (repo: RepoView) => void;
   /** A ref among `BatchRecord.practiced` that stays though no told rebuild names it. */
   kept?: (repo: RepoView) => string | undefined;
   /**
@@ -208,7 +220,7 @@ type Ground = {
   onto: string;
   /** Whether each branch a stacked change stands on is still where the record has it. */
   refsCurrent: boolean;
-  /** The batches formed from the tip when it was read: a forming reads the branch anew. */
+  /** The forms from the tip when it was read (`State.formed`): each reads the branch anew. */
   formed: number;
 };
 
@@ -228,8 +240,15 @@ type State = {
   setting?: string;
   /** The tip as this clone last kept it (`keepTip`). */
   kept?: WaitingTip;
-  /** How many times a batch formed from the tip. */
+  /** How many times a batch formed from the tip, or read it and waits for its tries. */
   formed: number;
+  /** Whether the branches the stacked changes stand on were still in place, as last read. */
+  refsCurrent?: boolean;
+  /**
+   * A batch that forms by itself waits for the tries: since when, so it waits for no change
+   * approved later, when a try last ended, and whether one did since the batch last asked.
+   */
+  due?: { since: number; tried: number; news: boolean };
 };
 
 /**
@@ -431,6 +450,10 @@ export class BatchPractice {
         this.runs.delete(repo.id);
         this.triesEnded(repo.id);
       }
+      const due = this.states.get(repo.id)?.due;
+      if (!due?.news) return;
+      due.news = false;
+      this.host.tried?.(run.repo);
     })();
     return run.done;
   }
@@ -451,6 +474,11 @@ export class BatchPractice {
     if (changes?.get(taskId)?.head !== head) return;
     changes.delete(taskId);
     this.states.get(repoId)?.early.delete(taskId);
+  }
+
+  /** No batch forms by itself now, as while one is open or the captain paused them. */
+  notDue(repoId: string): void {
+    delete this.states.get(repoId)?.due;
   }
 
   /** The end of the run under way for a project, or now with none. */
@@ -699,6 +727,7 @@ export class BatchPractice {
     const setting = JSON.stringify([ground.refsCurrent, plan.record.regenerated !== undefined]);
     if (!known || known.changed || stood !== moved || state.setting !== setting) state.epoch += 1;
     state.setting = setting;
+    state.refsCurrent = ground.refsCurrent;
     state.tip = next;
     if (!read) state.kept = tip;
     return state;
@@ -887,6 +916,7 @@ export class BatchPractice {
     return this.turn(repo, () => {
       const now = this.stands(repo, plan, state, tip, [change]);
       if (!now?.stands) return now?.plan;
+      if (state.due) Object.assign(state.due, { tried: this.host.options.now(), news: true });
       const joined = result.members[tip.members.length];
       if (joined) {
         state.tip = { onto: tip.onto, members: [...tip.members, { key, member: joined }] };
@@ -1388,22 +1418,29 @@ export class BatchPractice {
    * change found clashing is left out as it was read, and one refused for another reason is read
    * again and left out with it. Undefined when nothing approved waits. A pass that starts over
    * for a change that joined the line meanwhile goes on with the batch formed here.
+   *
+   * A batch that forms by itself (`byItself`) has nobody waiting for it, and the next one may be a
+   * whole gap away, so it leaves no change behind only because its try had not come: undefined
+   * then too, until each change in line when it came due was tried (`PracticeOwner.tried`), or
+   * for `TRIES_STALL_MS` with no try ending and `TRIES_MOST_MS` in all.
    */
   form(
     repo: RepoView,
     input: Omit<CombineInput, "changes" | "at">,
     changes: readonly BatchChange[],
     at: number,
+    byItself = false,
   ): Promise<Combined | undefined> {
     return turnGitRead(
-      () => this.formNow(repo, input, changes, at),
+      () => this.formNow(repo, input, changes, at, byItself),
       () => {
         // The whole line, since the tip can hold a change `changes` leaves waiting.
         const record = this.host.record(repo.id);
         const late = joinedSince(record, at);
         const line = record.line.filter((change) => !late.includes(change));
         const versions = line.map(({ taskId, head }) => [taskId, head]);
-        return `form:${JSON.stringify(versions)}:${combineKey({ ...input, changes, at })}`;
+        const how = byItself ? "waits" : "starts";
+        return `form:${how}:${JSON.stringify(versions)}:${combineKey({ ...input, changes, at })}`;
       },
     );
   }
@@ -1413,21 +1450,33 @@ export class BatchPractice {
     input: Omit<CombineInput, "changes" | "at">,
     changes: readonly BatchChange[],
     at: number,
+    byItself: boolean,
   ): Promise<Combined | undefined> {
     const started = this.host.options.now();
     const plan = this.plan(repo);
-    if (!plan?.line.length) return undefined;
+    if (!plan?.line.length) {
+      this.notDue(repo.id);
+      return undefined;
+    }
     const state = this.state(repo);
+    if (byItself) state.due ??= { since: at, tried: started, news: false };
+    const due = byItself ? state.due : undefined;
+    const waits =
+      due && started - due.tried < TRIES_STALL_MS && started - due.since < TRIES_MOST_MS;
     const kept = state.tip ?? (await keptTip(repo.path));
     const from = kept && (await this.formFrom(repo, plan, input).catch(unreadTip));
     const on = from ? from.tip.members : [];
     const known: Combined["leftOut"] = [];
     const owed: BatchChange[] = [];
     const untried = new Set<string>();
+    /** Those the batch waits for, read as a run reads which it owes a try. */
+    const awaited = new Set<string>();
     for (const change of changes) {
       const { taskId } = change;
       if (!plan.waiting.has(taskId)) continue;
       if (on.some(({ member }) => member.taskId === taskId)) continue;
+      if (waits && (change.admitted ?? 0) <= due.since)
+        if (!from || this.untried(state, plan, from.ground, change)) awaited.add(taskId);
       const left = from && this.verdictOf(state, plan, from.ground, change)?.left;
       if (left?.clash) {
         known.push({ ...left, change });
@@ -1444,6 +1493,13 @@ export class BatchPractice {
         untried.add(taskId);
       else owed.push(change);
     }
+    if (due && [...untried].some((taskId) => awaited.has(taskId))) {
+      // A run under way reads the branch anew too, or it would put the tip back where it was.
+      state.formed += 1;
+      due.news = false;
+      return undefined;
+    }
+    const firstEnded = () => this.host.options.now() - started >= FIRST_TRIES_MS;
     const result = await (this.host.options.combine ?? combineChanges)({
       ...input,
       ...(from
@@ -1455,7 +1511,7 @@ export class BatchPractice {
         : {}),
       changes: owed,
       at,
-      enough: (fitting) => fitting > 0 && this.host.options.now() - started >= FIRST_TRIES_MS,
+      enough: (fitting) => fitting > 0 && firstEnded(),
     });
     state.formed += 1;
     state.tip = {
@@ -1467,6 +1523,13 @@ export class BatchPractice {
         }),
       ),
     };
+    for (const { taskId } of [...result.members, ...result.leftOut.map((left) => left.change)])
+      awaited.delete(taskId);
+    if (due && awaited.size && firstEnded()) {
+      Object.assign(due, { tried: this.host.options.now(), news: false });
+      return undefined;
+    }
+    this.notDue(repo.id);
     return { ...result, leftOut: [...known, ...result.leftOut] };
   }
 
@@ -1487,7 +1550,8 @@ export class BatchPractice {
       defaultBranch: input.defaultBranch,
       main,
       onto: main,
-      refsCurrent: true,
+      // As the last run read them: another answer here would have every clash tried again.
+      refsCurrent: this.state(repo).refsCurrent ?? true,
       formed: this.state(repo).formed,
     };
     // A run beside this turn only moves the tip between its own turns, by dropping what left.

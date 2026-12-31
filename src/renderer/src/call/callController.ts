@@ -22,6 +22,8 @@ import { broughtBack, runVoiceMove, shownCardArriving } from "./voiceMove";
 /**
  * Why a call is over without the captain ending it, as the line under the
  * message box says it: a call that was on dropped, or one could not start.
+ * The account's limit reads as `limited` before or during the call alike,
+ * since only another model or more credit helps either.
  * Two lines are the card overlay's alone, which opens no Settings and no
  * question of macOS: no live voice model is picked (`no-model`), and macOS
  * has not asked for the microphone yet (`mic-first`).
@@ -31,6 +33,7 @@ export type CallProblem =
   | "not-started"
   | "unavailable"
   | "busy"
+  | "limited"
   | "no-model"
   | "mic-first";
 
@@ -80,6 +83,12 @@ export const callOn = (call: Pick<CallView, "state">): boolean => call.state !==
  * does. This page draws it and asks the holder to act on it.
  */
 export const useSharedCall = create<{ call: SharedCall | null }>(() => ({ call: null }));
+
+/**
+ * The last call a page of this program held, kept once it is over: the first
+ * mate's computer may still name it as on for a moment after it ended here.
+ */
+export const useLastHeldCall = create<{ callId: string | null }>(() => ({ callId: null }));
 
 /** Whether a call is on in this page or another of this program. */
 export function anyCallOn(): boolean {
@@ -297,6 +306,7 @@ function holdForShared(): void {
 
 function heardShared(call: SharedCall | null): void {
   useSharedCall.setState({ call });
+  if (call?.callId) useLastHeldCall.setState({ callId: call.callId });
   holdForShared();
   if (call) return;
   releaseShared?.();
@@ -385,6 +395,7 @@ function heard(call: Attempt, live: CallLive): void {
   if (call.id === null) {
     if (live.kind !== "state" || live.state !== "connecting") return;
     call.id = live.callId;
+    useLastHeldCall.setState({ callId: live.callId });
     // Hung up before the core had named the call: it ends as soon as it has a name.
     if (call.over) tellEnd(live.callId);
     else useCallStore.setState({ callId: live.callId });
@@ -533,7 +544,7 @@ const ARRIVAL_WAIT_MS = 1_500;
  */
 function problemOf(reason: CallEnd, wasLive: boolean): CallProblem | null {
   if (reason === "hung-up" || reason === "no-model") return null;
-  if (reason === "unavailable" || reason === "busy") return reason;
+  if (reason === "unavailable" || reason === "busy" || reason === "limited") return reason;
   return wasLive ? "dropped" : "not-started";
 }
 

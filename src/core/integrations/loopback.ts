@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { escapeHtml } from "@shared/cardBodyMarkup";
 import * as m from "@shared/i18n/messages.generated";
+import { SIGN_IN_RETURN_HEADER_BYTES } from "@shared/signInAddress";
 import { cutText } from "@shared/textCut";
 
 /**
@@ -57,7 +58,7 @@ export async function listenOnLoopback(options: {
    */
   port?: number;
 }): Promise<Loopback> {
-  const servers = [createServer()];
+  const servers = [createServer({ maxHeaderSize: SIGN_IN_RETURN_HEADER_BYTES })];
   const close = () => {
     for (const server of servers) {
       server.close();
@@ -68,7 +69,7 @@ export async function listenOnLoopback(options: {
   try {
     port = await listen(servers[0] as Server, options.signal, options.name, options.port);
     if (options.port !== undefined) {
-      const second = createServer();
+      const second = createServer({ maxHeaderSize: SIGN_IN_RETURN_HEADER_BYTES });
       servers.push(second);
       // A computer without IPv6 loopback still returns on 127.0.0.1.
       await listen(second, options.signal, options.name, options.port, "::1").catch((error) => {

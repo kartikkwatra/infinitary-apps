@@ -33,9 +33,11 @@ import type { BackgroundContext } from "./background";
 import type { CleanUpResult } from "./cleanUp";
 import type { ComputerBrowserParts, Conversations } from "./conversations";
 import type { PlacedTasks } from "./placedTasks";
+import type { ProjectAccounts } from "./projectAccounts";
 import type { HeldSignIns } from "./signIns";
 import type { SourceBuilt } from "./sourceBuild";
 import type { UpdatedHere } from "./update";
+import type { WorkingCopiesOptions } from "./workingCopies";
 
 /**
  * How a run ended: `removed` when the home took it off its list, `updated`
@@ -124,7 +126,7 @@ export type StartHelperOptions = {
    */
   silenceGuard?: SilenceGuardHost & { startsAgain: boolean };
   diskDiscovery?: DiskDiscovery | undefined;
-  /** Starts the process that reads a Mac's graphics chip (`HostCapabilities.graphicsProcess`). */
+  /** Starts the program that reads a Mac's graphics chip (`HostCapabilities.graphicsProcess`). */
   graphicsProcess?: HostChildSpawner;
   interfaces?: () => NodeJS.Dict<NetworkInterfaceInfo[]>;
   /**
@@ -232,6 +234,10 @@ export type StartHelperOptions = {
     browser?: ComputerBrowserParts;
     policy?: import("../policy/managedPolicy").ManagedPolicyOwner;
     accounts: () => Promise<ComputerAccounts>;
+    /** The work mode's record of the account each project uses. */
+    projectAccounts?: ProjectAccounts;
+    /** What a project's host names as stopping this computer's own sign-in from it. */
+    projectBlock?: WorkingCopiesOptions["projectBlock"];
     /** This computer's own sign-ins when it keeps or is making any, never loaded for nothing. */
     signedIn: () => Promise<ComputerAccounts> | undefined;
     mediaProbe?: MediaProbe;

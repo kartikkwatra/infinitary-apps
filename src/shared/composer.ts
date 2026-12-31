@@ -150,11 +150,11 @@ export type ComposerHintPart = { key: string } | { words: string };
  * the keys, the keys inside an open code block, and what to do over the limit.
  */
 export const COMPOSER_HINTS = {
-  keys: [{ key: "⏎" }, { words: "send ·" }, { key: "⇧⏎" }, { words: "new line" }],
+  keys: [{ key: "⏎" }, { words: "send" }, { key: "⇧⏎" }, { words: "new line" }],
   fence: [
     { words: "in a code block" },
     { key: "⏎" },
-    { words: "adds a line ·" },
+    { words: "adds a line" },
     { key: "⌘⏎" },
     { words: "sends" },
   ],

@@ -14,6 +14,7 @@ import {
   automationZoneOf,
   automationZoneWords,
 } from "@shared/automationWords";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { runbookName } from "@shared/runbookWords";
@@ -486,7 +487,7 @@ export function automationStoppedWhen(rule: Pick<AutomationRule, "stoppedBy">): 
 
 /** What an event rule listens for, as its integration declares it: its words, cadence and filters. */
 export type ListenedEvent = {
-  /** "When an item arrives in Stand-in". */
+  /** "When an item arrives in Stand-in", in the app's language. */
   when: string;
   /** How often, in minutes, the app looks for it. */
   every: number;
@@ -572,7 +573,10 @@ export function reviewFacts(
     };
   };
   return [
-    { term: m.settingsAutomationWhen(), value: automationWhenWords(spec, listened?.when) },
+    {
+      term: m.settingsAutomationWhen(),
+      value: automationWhenWords(spec, listened && { when: listened.when }),
+    },
     ...(spec.kind === "daily" || spec.kind === "weekly" ? [zoneFact()] : []),
     ...(spec.kind === "event"
       ? (listened?.filters ?? []).map((field) => {
@@ -594,7 +598,7 @@ export function reviewFacts(
       ? { term: m.settingsAutomationRuns(), value: cost ?? eventRunsWords(listened?.every) }
       : {
           term: spec.kind === "once" ? m.settingsAutomationRuns() : m.settingsAutomationNextRuns(),
-          value: next.length === 0 ? m.settingsAutomationPassed() : next.join(" · "),
+          value: next.length === 0 ? m.settingsAutomationPassed() : next.join(FACT_GAP),
           ...(next.length > 1 ? { lines: next } : {}),
         },
     ...(spec.kind !== "event" && cost ? [{ term: m.settingsAutomationCost(), value: cost }] : []),

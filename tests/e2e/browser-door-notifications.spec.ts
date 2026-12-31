@@ -71,7 +71,7 @@ test("a paired browser is notified of a card while its page is closed, opens it 
     const pushes = await workerPushes(beside, origin);
 
     const tab = await context.newPage();
-    await pairTab(page, tab);
+    await pairTab(launched.app, page, tab);
     const row = page.locator("[data-browser-row]");
     await expect(row).toContainText(m.devicesBrowserNotifyOff());
 

@@ -114,18 +114,23 @@ Un ordinateur qui ne fait que piloter votre second a besoin d’un nouveau lien 
 Un navigateur que vous associez affiche la même fenêtre qu’Infinitary, avec vos cartes, vos tâches et votre conversation.
 Il pilote votre second comme le fait un autre ordinateur.
 
-1. Sur l’ordinateur où vit votre second, ouvrez Réglages → **Appareils**.
+1. Dans Infinitary, ouvrez Réglages → **Appareils**.
 2. Sous **Navigateurs**, appuyez sur **Contrôler depuis un navigateur web**.
-3. Sur cet ordinateur, appuyez sur **Ouvrir**, ou copiez le lien dans une version récente de Chrome, Edge, Firefox ou Safari qui s’y trouve.
-   Sur un autre appareil de votre réseau Tailscale, scannez le code ou ouvrez le deuxième lien.
+3. Si on vous le demande, appuyez sur **Se connecter à Tailscale**, puis connectez-vous ou créez un compte sur la page qui s’ouvre.
+   Tailscale donne à l’ordinateur où vit votre second une adresse web que seuls vos propres appareils peuvent ouvrir.
+4. Si on vous le demande, appuyez sur **Ouvrir Tailscale** et autorisez-y les adresses web sécurisées.
+   Vous ne le faites qu’une fois.
+5. Quand votre adresse apparaît, scannez son code avec votre téléphone, ou ouvrez-la dans une version récente de Chrome, Edge, Firefox ou Safari sur l’un de vos appareils.
 
-Chaque lien fonctionne une fois, pendant dix minutes.
-Le navigateur garde une clé qui ne le quitte jamais, il n’a donc plus besoin de lien.
+Si l’app Tailscale est déjà ouverte sur cet ordinateur, appuyez sur **Obtenir mon adresse** au lieu de vous connecter.
+Un téléphone ou un ordinateur qui ne peut pas ouvrir l’adresse a lui aussi besoin de l’app Tailscale, connectée au même compte.
 
-Pour l’ouvrir depuis un autre appareil, activez **Tailscale intégré** dans Réglages → **Appareils** sur l’ordinateur où vit votre second, ou lancez-y l’app Tailscale, et activez MagicDNS et HTTPS dans les réglages DNS de Tailscale.
-Appuyez ensuite sur **Obtenir le certificat**.
-Le certificat de Tailscale inscrit le nom de cet ordinateur dans des journaux publics de certificats, que tout le monde peut lire.
-Tant que Tailscale intégré est activé, le second lien utilise son propre nom, qui commence par `infinitary-`.
+Pour utiliser un navigateur sur l’ordinateur où vit votre second, appuyez là-bas sur **Ouvrir**, en bas du même panneau.
+Tailscale n’est pas nécessaire pour cela.
+
+Chaque adresse fonctionne une fois, pendant dix minutes.
+Le navigateur garde une clé qui ne le quitte jamais, il n’a donc pas besoin d’une nouvelle adresse.
+Tout le monde peut trouver le nom de votre adresse dans des listes publiques, mais il n’ouvre rien sans un lien de votre part.
 
 Sur un téléphone, ou dans toute fenêtre de navigateur de moins de 960 pixels de large, vous retrouvez les écrans d’Infinitary sur iPhone : **Accueil**, **Tâches**, **Activité** et **Panneaux**, avec Réglages en haut.
 Balayez une carte pour voir la suivante.
@@ -280,6 +285,7 @@ Elle se déplace à la fin de son tour, son exécution garde sa place dans la fi
 
 L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio, même lorsque l’équipage ne travaille pas.
 Votre second contacte le membre d’équipage dont la tâche écrit le fichier, ou s’adresse à vous si l’équipage ne peut pas intervenir.
+Avant de vous proposer un nettoyage, il demande aussi aux membres d’équipage dont les tâches ouvertes occupent le plus ce disque de supprimer leurs propres fichiers qu’ils peuvent recréer ; Infinitary ne supprime rien de lui-même.
 Un avertissement n’empêche pas le démarrage de nouvelles tâches.
 Tant que le disque qui contient le travail d’une tâche a moins de 10 Gio libres, son ordinateur, si son Planificateur de ressources système est activé, lance une seule exécution lourde à la fois sur ce disque, comme une installation, une compilation ou une vérification, pour qu’un petit disque fasse quand même son travail ; celles déjà en cours continuent.
 La fiche de la tâche montre une exécution qui attend son tour comme en attente d’espace disque, avec l’espace libre, et elle démarre d’elle-même dès que l’exécution précédente se termine ou que le disque en a plus.
@@ -305,6 +311,7 @@ Quand l’autre ordinateur revient, il cesse de travailler sur la tâche et enre
 
 Un équipier peut copier un fichier d’un autre de vos ordinateurs dans sa tâche, pour le lire.
 Il ne fait que lire : rien n’est écrit sur un autre ordinateur.
+Un équipier qui travaille sous un autre utilisateur de l’ordinateur où vit votre second ne copie que les fichiers de cet ordinateur, et demande à votre second ceux des autres.
 Chaque copie ajoute une ligne à l’Activité de la tâche, qui nomme le fichier et l’ordinateur d’où il vient.
 
 ## Déplacer votre second {#move-your-first-mate}
@@ -339,7 +346,7 @@ Si l’ordinateur où vit votre second est alors perdu, ou longtemps hors de por
 2. Activez **Peut faire tourner votre second** sur sa ligne.
 
 Il prend une copie complète, puis chaque changement qu’enregistre votre second.
-Sous cet interrupteur, sa ligne indique où en est la copie, comme **Copie à jour** ou **Copie en rattrapage · 3 modifications**, et, tant qu’il est hors de portée, **Copie de** suivi d’une heure.
+Sous cet interrupteur, sa ligne indique où en est la copie, comme **Copie à jour** ou **Copie en rattrapage 3 modifications**, et, tant qu’il est hors de portée, **Copie de** suivi d’une heure.
 Vous pouvez garder une copie sur plusieurs ordinateurs.
 
 La copie contient les tâches, les cartes, la conversation, les connaissances et les automatisations de votre second.
@@ -372,7 +379,7 @@ Si une copie plus récente est à portée, l’ordinateur que vous utilisez la r
 
 1. Appuyez sur **Prendre le relais**.
 2. Appuyez de nouveau sur **Prendre le relais** pour confirmer, ou sur **Rester** pour laisser les choses en l’état.
-3. Sur un Mac, confirmez avec Touch ID ou votre mot de passe ; sur un PC Windows, avec Windows Hello ou votre mot de passe Windows.
+3. Sur un Mac, confirmez avec Touch ID ou votre mot de passe ; sur un PC Windows, avec Windows Hello ou votre mot de passe Windows ; sous Linux, avec votre mot de passe.
 
 Votre second démarre alors sur l’ordinateur que vous utilisez, qui fait désormais tourner votre second.
 Vos autres ordinateurs et votre téléphone l’y trouvent d’eux-mêmes, sans nouveau lien.

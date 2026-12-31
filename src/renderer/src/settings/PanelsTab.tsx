@@ -66,6 +66,8 @@ const UNDER_ROW_START = "calc(var(--space-6) + var(--space-2))";
 
 const SIDES: readonly RailSide[] = ["left", "right"];
 const ENDS: readonly RailY[] = ["top", "bottom"];
+/** Room after a key's own words, so the next keys read as another choice. */
+const KEY_WORDS = { marginInlineEnd: "var(--space-2)" };
 
 /** Re-renders on every record a row's state reads: the rails' room, what each panel said, and its data. */
 function useRowFacts(panels: readonly SidePanelContribution[]): void {
@@ -491,8 +493,8 @@ export function PanelsTab() {
                               {attribution !== null && (
                                 <span
                                   style={{
-                                    fontFamily: "var(--font-mono)",
-                                    fontSize: "var(--text-xs)",
+                                    fontFamily: "var(--font-ui)",
+                                    fontSize: "var(--text-sm)",
                                     color: "var(--fg-3)",
                                     whiteSpace: "nowrap",
                                     flexShrink: 0,
@@ -639,20 +641,20 @@ export function PanelsTab() {
       >
         <KeyCap>{alt("ArrowUp")}</KeyCap>
         <KeyCap>{alt("ArrowDown")}</KeyCap>
-        <span>{PANELS_WORDS.keys.move}</span>
+        <span style={KEY_WORDS}>{PANELS_WORDS.keys.move}</span>
         <KeyCap>{alt("ArrowLeft")}</KeyCap>
         <KeyCap>{alt("ArrowRight")}</KeyCap>
-        <span>{PANELS_WORDS.keys.otherRail}</span>
+        <span style={KEY_WORDS}>{PANELS_WORDS.keys.otherRail}</span>
         <KeyCap>{chordLabel({ key: " " }, keys)}</KeyCap>
-        <span>{PANELS_WORDS.keys.showOrHide}</span>
+        <span style={KEY_WORDS}>{PANELS_WORDS.keys.showOrHide}</span>
         <KeyCap>{chordLabel({ key: "Enter" }, keys)}</KeyCap>
-        <span>{PANELS_WORDS.keys.openOrCollapse}</span>
+        <span style={KEY_WORDS}>{PANELS_WORDS.keys.openOrCollapse}</span>
         <KeyCap>{chordLabel({ key: "p" }, keys)}</KeyCap>
-        <span>{PANELS_WORDS.keys.projects}</span>
+        <span style={KEY_WORDS}>{PANELS_WORDS.keys.projects}</span>
         {anyMine && (
           <>
             <KeyCap>{chordLabel({ key: "s" }, keys)}</KeyCap>
-            <span>{PANELS_WORDS.keys.share}</span>
+            <span style={KEY_WORDS}>{PANELS_WORDS.keys.share}</span>
           </>
         )}
         <KeyCap>{chordLabel({ key: "Backspace" }, keys)}</KeyCap>

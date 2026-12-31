@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { commandNoticeSchema } from "./commandNotice";
+import { RETURN_REFUSALS } from "./signInAddress";
 import { deviceWorkSetupSchema } from "./workSetup";
 
 /**
@@ -242,6 +243,7 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     seenUpdates: z.literal(true).optional(),
     cardDrafts: z.literal(true).optional(),
     reviewModelMenu: z.literal(true).optional(),
+    buildMenu: z.literal(true).optional(),
     heardAt: z.number().int().nonnegative().nullable(),
     caughtUp: z.number().int().nonnegative(),
     /**
@@ -291,9 +293,16 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     /**
      * A sign-in there waits for its page's return from this computer, by the
      * return's id: `caught` while this computer listens for the browser, and
-     * false when it could not, so Settings asks for the address instead.
+     * false when it could not, so Settings asks for the address instead;
+     * `refused` says why what the browser brought back was not taken there.
      */
-    signInReturn: z.strictObject({ id: z.string().min(1).max(64), caught: z.boolean() }).optional(),
+    signInReturn: z
+      .strictObject({
+        id: z.string().min(1).max(64),
+        caught: z.boolean(),
+        refused: z.enum(RETURN_REFUSALS).optional(),
+      })
+      .optional(),
     /**
      * The first mate there does not answer a view its computers, phones
      * and Knowledge (the `devices-from-a-view` contract change), so Devices

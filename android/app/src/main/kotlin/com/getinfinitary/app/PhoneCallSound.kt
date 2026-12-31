@@ -54,6 +54,7 @@ class PhoneCallSound(context: Context, private val ask: suspend () -> Boolean) :
     override suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit, played: (PhoneCallOutput) -> Unit) {
         val sound = OpenSound(app, main, hear, lost, played)
         open = sound
+        PageSound.watching = true
         try { withContext(opener) { sound.open() } } catch (error: Throwable) {
             // A cancelled wait too: the microphone may have opened by then.
             if (open === sound) stop()
@@ -74,6 +75,7 @@ class PhoneCallSound(context: Context, private val ask: suspend () -> Boolean) :
         playback.clear()
         val sound = open ?: return
         open = null
+        PageSound.watching = false
         sound.silence()
         opener.executor.execute(sound::close)
     }
@@ -129,11 +131,18 @@ private class OpenSound(
     /** The Bluetooth headset whose voice link `routeByLink` last asked for, by its id. */
     private var linked: Int? = null
 
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(VOICE)
-        .setOnAudioFocusChangeListener({ change ->
-            // A phone call or another app took the sound.
-            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gone()
-        }, main).build()
+    private val focusHeard: AudioManager.OnAudioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change != AudioManager.AUDIOFOCUS_LOSS && change != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) return@OnAudioFocusChangeListener
+        // A card's page never ends the call: it plays on more quietly while the call has the sound back, which Android
+        // refuses while the phone rings.
+        if (!over && PageSound.tookIt() && manager.requestAudioFocus(focus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+            return@OnAudioFocusChangeListener
+        // A phone call or another app took the sound.
+        gone()
+    }
+    private val focus = focus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+    /** Android knows a request by its listener, so each of the call's takes the place of the one before. */
+    private fun focus(gain: Int): AudioFocusRequest = AudioFocusRequest.Builder(gain).setAudioAttributes(VOICE).setOnAudioFocusChangeListener(focusHeard, main).build()
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = route()
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = route()

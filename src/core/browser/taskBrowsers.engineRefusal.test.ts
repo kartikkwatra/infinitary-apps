@@ -51,6 +51,41 @@ describe("a browser under the organization's installed-browser policy", () => {
     );
   });
 
+  // Outside issue #2235: neither side was told that Chrome's own policy was why.
+  it("names the policy to both sides when no installed browser may answer the guard's sign-in", async () => {
+    const { browsers } = harness({
+      serve,
+      installedOnly: () => true,
+      installedRefusal: new HostEngineRefused("sign-in-off", "chrome"),
+    });
+    const answer = await browsers.forTask("t1").navigate({ url: URL_ASKED });
+    expect(answer.refused).toBe("refused");
+    expect(answer.text).toContain(
+      "the organization's own policy for Google Chrome lets it answer no sign-in this browser's connection guard offers (BasicAuthOverHttpEnabled or AuthSchemes;",
+    );
+    expect(await browsers.openPage("t1", { folder: "/work/site", path: "index.html" })).toEqual({
+      ok: false,
+      text: m.cardBrowserEngineSignInOff({ browser: "Google Chrome" }),
+    });
+  });
+
+  // Careful review of #2235's fix: a browser that goes around the guard was
+  // said not to have started, which hid the policy that is why.
+  it("names the proxy policy to both sides when the installed browser goes around the guard", async () => {
+    const { browsers } = harness({
+      serve,
+      installedOnly: () => true,
+      installedRefusal: new HostEngineRefused("guard-bypassed", "chrome"),
+    });
+    expect((await browsers.forTask("t1").navigate({ url: URL_ASKED })).text).toContain(
+      "as when the organization's own policy sets its proxy (ProxySettings or ProxyMode)",
+    );
+    expect(await browsers.openPage("t1", { folder: "/work/site", path: "index.html" })).toEqual({
+      ok: false,
+      text: m.cardBrowserEngineGuardBypassed({ browser: "Google Chrome" }),
+    });
+  });
+
   it("tells the captain why in the browser view when a project page cannot open", async () => {
     const { browsers } = harness({
       serve,

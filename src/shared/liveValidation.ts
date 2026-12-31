@@ -352,6 +352,8 @@ export const validationPermissionSchema = z.object({
       offer: z.string(),
       action: z.string(),
       lifecycle: z.string().optional(),
+      /** When the request first went up on this card; a revision keeps it. Absent on a record kept before. */
+      at: z.number().optional(),
     })
     .optional(),
   answer: z.object({ at: z.number(), action: z.string(), label: z.string() }).optional(),
@@ -643,6 +645,12 @@ export function changedShownCheck(
 export type ValidationAllowance = {
   card: string;
   at: number;
+  /**
+   * When the captain gave the words of the standing direction this yes is, or
+   * rests on; absent on any other yes. `at` is when the yes was saved, which
+   * can be long after.
+   */
+  heardAt?: number;
   revision?: number;
   /** The checks this yes lists, when its card listed them; it covers no other. */
   checks?: readonly ListedCheck[];
@@ -675,6 +683,31 @@ export function yesListsCheck(
   );
 }
 
+/**
+ * The newest unanswered request for this same check, by `yesListsCheck`'s
+ * match, whose card still asks it. `asks` says whether a card does.
+ */
+export function waitingCheckQuestion(
+  state: LiveValidation,
+  scenario: ValidationScenario,
+  asks: (decision: NonNullable<ValidationPermission["decision"]>) => boolean,
+): { request: string; card: string; at: number } | undefined {
+  let newest: { request: string; card: string; at: number } | undefined;
+  for (const { request, scenario: shown, state: now, decision, at } of state.permissions) {
+    const wentUp = decision?.at ?? at;
+    if (
+      request.kind === "check" &&
+      now === "requested" &&
+      decision &&
+      asks(decision) &&
+      yesListsCheck([listedCheck(shown)], scenario) &&
+      (!newest || wentUp > newest.at)
+    )
+      newest = { request: request.id, card: decision.card, at: wentUp };
+  }
+  return newest;
+}
+
 export function checkApproval(
   state: LiveValidation,
   scenario: ValidationScenario,
@@ -692,7 +725,8 @@ export function checkApproval(
             entry.card === permission.yes &&
             (entry.checks
               ? yesListsCheck(entry.checks, scenario)
-              : entry.at === permission.answer?.at &&
+              : // `answer.at` may be when a direction's words were given, earlier than its save.
+                entry.at === (permission.allowanceSnapshot?.at ?? permission.answer?.at) &&
                 entry.revision === permission.allowanceSnapshot?.revision),
         )),
   );

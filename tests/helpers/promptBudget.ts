@@ -115,8 +115,12 @@ export function fixedTokens(context: Counted): number {
  * Which line a run holds. The tests hold the hard line; the prompt-budget
  * check sets `PROMPT_BUDGET_LINE=budget` and holds the budget itself.
  */
+function heldLine(budget: number, hard: number): number {
+  return process.env.PROMPT_BUDGET_LINE === "budget" ? budget : hard;
+}
+
 export function failingLine(budget: number, factor = HARD_LINE_FACTOR): number {
-  return process.env.PROMPT_BUDGET_LINE === "budget" ? budget : hardLine(budget, factor);
+  return heldLine(budget, hardLine(budget, factor));
 }
 
 export type Reading = { label: string; tokens: number };
@@ -140,6 +144,29 @@ function writeServed(seat: string, readings: Reading[]): void {
     join(out, `${seat}.json`),
     JSON.stringify(readings.map((row, index) => ({ label: row.label, ...parts[index] }))),
   );
+}
+
+/**
+ * A served tool list's reading against its own two lines, in the unit its test
+ * counts. Apart from `overLine`, which writes a seat's prompt for
+ * `scripts/served-sentences.ts`: a list has no prompt to write.
+ */
+export function overListLine(
+  list: string,
+  lines: { warning: number; limit: number },
+  tokens: number,
+): string[] {
+  const { warning, limit } = lines;
+  console.info(list, {
+    budget: warning,
+    trimTarget: trimTarget(warning),
+    hardLine: limit,
+    tokens,
+    room: warning - tokens,
+  });
+  return tokens > heldLine(warning, limit)
+    ? [`${list} reads ${tokens} tokens: budget ${warning}, hard line ${limit}`]
+    : [];
 }
 
 export function overLine(

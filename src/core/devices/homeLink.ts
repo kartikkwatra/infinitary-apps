@@ -37,6 +37,7 @@ import {
 import { HOME_MOVED_LIVE, type HomeMoved, homeMovedSchema } from "@shared/homeMove";
 import { type CoreInvokeChannel, invokeContract, PROTOCOL_VERSION, VIEW_FLOOR } from "@shared/ipc";
 import type { LocalYesRefusalShape } from "@shared/localYes";
+import { LOST_ANSWER } from "@shared/lostAnswer";
 import {
   HOME_ROUTES_LIVE,
   homeRoutesSchema,
@@ -52,6 +53,7 @@ import {
   contractChange,
   listsChange,
 } from "../connection/contractChanges";
+import { ConversationNotOpenError } from "../connection/conversationNotOpen";
 import { FramePartsReader } from "../connection/frameParts";
 import { HELD_ANSWERS, HeldAnswers, type HeldRead } from "../connection/heldAnswers";
 import { type LocalDoorRun, localDoorRunOf } from "../connection/localDoor";
@@ -181,6 +183,20 @@ export class HomeOutOfReachError extends Error {
   ) {
     super(message);
     this.name = "HomeOutOfReachError";
+  }
+}
+
+/**
+ * A request whose own answer never came, since the connection went first: the
+ * home may have done it, or, asked on the next connection, said it never
+ * arrived (docs/connection.md, "A message whose answer was lost"). A window
+ * keeps such a change shown until a list read since says which
+ * (primitives/predicted-changes.md).
+ */
+export class LostAnswerError extends HomeOutOfReachError {
+  constructor(message: string) {
+    super(message);
+    this.name = LOST_ANSWER;
   }
 }
 
@@ -1274,7 +1290,7 @@ export class HomeLink {
   ): Promise<void> {
     let outcome:
       | { ok: true; value: unknown }
-      | { ok: false; error: string; refusal?: LocalYesRefusalShape };
+      | { ok: false; error: string; refusal?: LocalYesRefusalShape; notOpen?: true };
     try {
       if (!this.options.onInvoke)
         throw new Error(`${frame.channel} is not a request this device answers.`);
@@ -1286,6 +1302,7 @@ export class HomeLink {
         ok: false,
         error: error instanceof Error ? error.message : String(error),
         ...(refusal ? { refusal: refusal.refusal } : {}),
+        ...(error instanceof ConversationNotOpenError ? { notOpen: true as const } : {}),
       };
     }
     // An answer for a connection that went is dropped: the home asks again.
@@ -1535,8 +1552,8 @@ export class HomeLink {
   }
 }
 
-function wentMidRequest(): HomeOutOfReachError {
-  return new HomeOutOfReachError(`The connection to the other ${COMPUTER.one} went mid-request.`);
+function wentMidRequest(): LostAnswerError {
+  return new LostAnswerError(`The connection to the other ${COMPUTER.one} went mid-request.`);
 }
 
 /** Why a link ended a welcomed connection itself, which its close's log line names. */

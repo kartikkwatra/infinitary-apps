@@ -68,7 +68,11 @@ A search runs on the crewmate's own computer, on that computer's own accounts, a
 For a crewmate here the home runs it (`homeWebSearch`, `src/core/search/homeWebSearch.ts`): a plan row runs on the account the account policy picks (`selectForSpawn`), and a crewmate's own row on its own account when this home holds it.
 On a computer that runs work the search runs there, beside the crewmate (`besideWebSearch`, `src/core/helper/besideWebSearch.ts`): its plan rows bind that computer's own accounts as its conversations do (`bindHere`), and a row with no account there is skipped.
 That computer asks its home `inf:work:web-search-choice` before each search and again before each row, which answers the list as it stands and the model each plan row searches with, since only the home knows which models work may use.
-The home picks that model from that computer's own pool for the task, as routing builds it from that computer's sign-ins with Use on applied (`HomeWebSearchOptions.poolThere`), never from the home's own accounts; a computer whose pool cannot be read is answered no model, so its plan rows are skipped.
+The home picks that model from that computer's own pool for the task,
+as routing builds it from that computer's sign-ins with Use on applied and the levels read as a start reads them (`HomeWebSearchOptions.poolThere`),
+never from the home's own accounts;
+a computer whose pool cannot be read is answered no model,
+so its plan rows are skipped.
 An unanswered ask reads every row as off, so the search sends nothing.
 What a plan row's search spent there is booked at the home with `inf:work:web-search-usage`, on the account and model it ran on there.
 

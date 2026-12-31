@@ -10,11 +10,9 @@ import { PANEL_KEPT_FILE_ID } from "../personal/keptFiles";
 import {
   panelIntegrationsRequestSchema,
   panelIntegrationsResponseSchema,
-  personalIdSchema,
   personalInvokeOptionsSchema,
   personalInvokeResultSchema,
   personalSnapshotSchema,
-  personalStoreRequestSchema,
   personalStoreResponseSchema,
 } from "../personal/manifest";
 import { panelMountsSchema } from "../personal/mounts";
@@ -25,9 +23,10 @@ import {
   panelLibrarySchema,
 } from "../personal/panelFiles";
 import { offPanelSchema, panelRemoveAnswerSchema } from "../personal/panelRemoval";
+import { personalIdSchema, personalStoreRequestSchema } from "../personal/storeRequest";
+import { actionNameSchema } from "../plugins/actionName";
 import { mediatedFetchCallSchema, mediatedFetchResultSchema } from "../plugins/fetch";
 import { frameMountAnswerSchema, frameMountRequestSchema } from "../plugins/frameDocument";
-import { actionNameSchema } from "../plugins/manifest";
 import { sqlAnswerSchema, sqlRequestSchema } from "../sql";
 import { type ChannelDeclaration, okSchema } from "./common";
 

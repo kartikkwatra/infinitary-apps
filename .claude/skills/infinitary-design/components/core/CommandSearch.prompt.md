@@ -20,7 +20,7 @@ The chosen row has an `--accent-dim` fill and its words in `--fg-1`; it is the p
 A command that cannot run now, once words find it, says so: its words in `--fg-3`, and under them, at `--text-sm` / `--fg-3`, the reason in a few plain words ("This is the only card", "A recording is running").
 Choosing it runs nothing.
 No match leaves one quiet line, "No matches", at `--text-sm` / `--fg-3`.
-A panel's own commands follow the app's, each panel's under its title: the title as the uppercase tracked micro label (`--text-xs`, weight 500, `--tracking-label`, `--fg-3`) above its rows, never a row itself, and typing the panel's title finds them.
+A panel's own commands follow the app's, each panel's under its title: the title as the micro label (`--text-sm`, weight 500, `--fg-3`) above its rows, never a row itself, and typing the panel's title finds them.
 Open cards follow under a Cards micro label, only after words are typed.
 Each word can match the title, project, task key or author.
 A row has the card title and a `--text-sm` / `--fg-3` line for the project (First mate for its own cards), task key when present, and Shown, New, Put aside or Other project.
@@ -30,7 +30,7 @@ Go to a card opens the same search with only cards, all listed before any words 
 Settings' rows follow the cards under a Settings micro label, only after words are typed.
 A row has the setting's title and a `--text-sm` / `--fg-3` line naming its section, in Settings' own order; a row this window does not draw is never listed.
 Find a setting, and the search field over Settings' tabs, open the same search with only Settings' rows, all listed before any words are typed: named "Search settings", its hint ending "Enter opens", and from the field it starts with the words typed there.
-Under the list one hint at `--text-xs` / `--fg-3`: "Arrow keys choose · Enter runs · Escape goes back".
+Under the list one hint at `--text-xs` / `--fg-3`: "Arrow keys choose Enter runs Escape goes back".
 
 **The keys.** ↑ and ↓ move the chosen row, wrapping at either end; Enter runs it; Escape closes the search and nothing else; Tab stays in the field.
 While it is open its keys reach nothing underneath: the shell's Escape, the dictation key and the stack's paging never hear them.

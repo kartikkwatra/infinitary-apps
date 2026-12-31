@@ -841,7 +841,8 @@ export class TaskPlacement {
       if (
         current?.kind === wait.kind &&
         current.words === wait.words &&
-        JSON.stringify(current.said) === JSON.stringify(wait.said)
+        JSON.stringify(current.said) === JSON.stringify(wait.said) &&
+        JSON.stringify(current.start_now) === JSON.stringify(wait.start_now)
       )
         return;
       this.writer.patch(id, {

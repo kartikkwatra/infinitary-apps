@@ -56,10 +56,10 @@ class CardsPlaceJourney : Journey() {
 
         val added = home("place-card-more").getString("added")
         facts.check("Two new lines leave the first message where it was and the jump counts them") {
-            val counted = "THREAD · ${count + 2}"
+            val counted = "Thread\u2003${count + 2}"
             if (!CardNodes.waitUntil(20_000) { device.findObject(By.res("thread-count"))?.text == counted })
                 fail("The thread's count never read $counted\n${dump()}")
-            if (!CardNodes.waitUntil(WAIT_MS) { device.findObject(By.res("thread-jump"))?.let(::label) == "↓ 2 NEW" })
+            if (!CardNodes.waitUntil(WAIT_MS) { device.findObject(By.res("thread-jump"))?.let(::label) == "↓ 2 new" })
                 fail("The jump never counted the two new lines\n${dump()}")
             val still = inThread(By.text(first)) ?: run { fail("A new line moved the first message out of view\n${dump()}"); error("unreachable") }
             assertEquals("A new line moved the thread\n${dump()}", before.toFloat(), still.top.toFloat(), 1f)

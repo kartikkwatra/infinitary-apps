@@ -105,6 +105,8 @@ type VideoAnswer = ToolOutput & { isError?: true };
 const REFUSAL_WORDS: Record<VideoRefusal, string> = {
   off: "Grok is off under Video generation in Settings > Intelligence",
   none: "no Grok subscription is connected and on on this computer",
+  "left-out":
+    "Use on in Settings > Intelligence leaves this project out of every Grok subscription here",
   plan: "xAI refused videos for the Grok subscription here",
   unread:
     "the Grok allowance could not be read, and a video is made only while it shows enough credits left",
@@ -263,7 +265,8 @@ async function leftBehind(
   known: readonly VideoAccount[],
 ): Promise<VideoRequestNote | undefined> {
   for (const note of unanswered(options, caller)) {
-    if (!known.some((each) => each.id === note.accountId && each.enabled)) continue;
+    if (!known.some((each) => each.id === note.accountId && each.enabled && !each.leftOut))
+      continue;
     const binding = await options.bind(note.accountId).catch(() => undefined);
     if (binding?.backend !== "pi") continue;
     const state = await settled(options, caller, note, binding.runtime);
@@ -389,6 +392,11 @@ async function collect(
   requests.claimed.add(claim);
   try {
     const account = (await options.accounts()).find((each) => each.id === note.accountId);
+    if (account?.enabled && account.leftOut)
+      // i18n-exempt: served to a crewmate model
+      return failed(
+        "Use on in Settings > Intelligence now leaves this project out of the Grok subscription this video was made on, so it was not collected",
+      );
     const binding = account?.enabled
       ? await options.bind(note.accountId).catch(() => undefined)
       : undefined;
@@ -470,7 +478,7 @@ async function make(
     (a, b) => Number(b.id === caller.own) - Number(a.id === caller.own),
   );
   // The reason nearest to a clip is the one worth reading, so a later account's never hides it.
-  const nearest: VideoRefusal[] = ["off", "none", "plan", "unread", "low", "busy"];
+  const nearest: VideoRefusal[] = ["off", "none", "left-out", "plan", "unread", "low", "busy"];
   // Kept whole: TypeScript would hold a plain variable to "none", blind to `refuse` below.
   const met: { refusal: VideoRefusal } = { refusal: "none" };
   let ownWaiting: { requestId: string; state: VideoWait } | undefined;
@@ -480,8 +488,8 @@ async function make(
   };
   for (const candidate of order) {
     if (signal?.aborted) return failed(FAILURE_WORDS.stopped);
-    if (!candidate.enabled || candidate.planRefused) {
-      refuse(candidate.enabled ? "plan" : "none");
+    if (!candidate.enabled || candidate.leftOut || candidate.planRefused) {
+      refuse(!candidate.enabled ? "none" : candidate.leftOut ? "left-out" : "plan");
       continue;
     }
     if (requests.claimed.has(candidate.id)) {
@@ -576,5 +584,6 @@ async function make(
       // i18n-exempt: served to a crewmate model
       `this task's earlier video comes first: ${WAIT_WORDS[ownWaiting.state]}; call again with request ${JSON.stringify(ownWaiting.requestId)} to collect it`,
     );
-  return failed(met.refusal === "none" && last ? FAILURE_WORDS[last] : REFUSAL_WORDS[met.refusal]);
+  const unusable = met.refusal === "none" || met.refusal === "left-out";
+  return failed(unusable && last ? FAILURE_WORDS[last] : REFUSAL_WORDS[met.refusal]);
 }

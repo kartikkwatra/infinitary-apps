@@ -31,6 +31,8 @@ From your phone you can:
 
 Your work stays yours. Your messages and answers go only to your own computer, over an encrypted connection that trusts only your computer's key. So your computer's cards reach you while the app is closed, the phone also registers with Infinitary's notification relay, which passes on sealed cards it cannot read. It sends nothing to AI providers, needs no account and shows no ads.
 
+Some cards can use your camera or microphone while they are open, such as a small game that follows your movements. You allow it on the card each time, the app shows it for as long as it is on, and nothing the card sees or hears is sent until you press something in it.
+
 Getting started: install Infinitary on your Mac, Windows or Linux computer from getinfinitary.com, then open Settings, Devices, A phone, and scan the code with this app.
 
 No computer yet? Tap Look around a sample to try the app with made-up work.

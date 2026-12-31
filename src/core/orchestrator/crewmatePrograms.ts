@@ -90,7 +90,7 @@ export class CrewmatePrograms {
         });
         tasks.note(filed.id, started, {
           news: true,
-          ...(run ? { data: { [RUN_NOTE_KEY]: run } } : {}),
+          data: { originId: origin.id, ...(run ? { [RUN_NOTE_KEY]: run } : {}) },
           actor: "crewmate",
           feed: false,
           about: [origin.id],

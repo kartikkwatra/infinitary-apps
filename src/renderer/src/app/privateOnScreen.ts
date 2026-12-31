@@ -1,5 +1,6 @@
 import type { ReportSecretPlace, SecretAsk } from "@shared/hiddenSecrets";
-import { type OnScreenDetail, type OnScreenKind, onScreenDetails } from "@shared/privateDetails";
+import { type OnScreenDetail, onScreenDetails } from "@shared/privateDetails";
+import type { OnScreenKind } from "@shared/screenPatterns";
 import { thisDesktop } from "../design/core/desktop";
 import { labelEnter, labelLeave } from "../design/core/iconLabel";
 import { PRIVATE_WORDS } from "./privateWords";

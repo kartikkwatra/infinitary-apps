@@ -27,11 +27,14 @@ const COMMIT_NAME_VARIABLES = new Set([
 
 const APP_GIT_VARIABLES = new Set([
   "CARGO_NET_GIT_FETCH_WITH_CLI",
+  "GCM_INTERACTIVE",
   "GIT_ASKPASS",
   "GIT_CONFIG_PARAMETERS",
   "GIT_TERMINAL_PROMPT",
   "INFINITARY_GIT_KEY",
   "INFINITARY_GIT_SIGNIN_DIR",
+  "SSH_ASKPASS",
+  "SSH_ASKPASS_REQUIRE",
 ]);
 
 function fromRunnerSession(name: string): boolean {

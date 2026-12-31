@@ -150,7 +150,7 @@ describe("the task graph (R1)", () => {
     });
     const starting = supervisor.starts.startQueuedNow(task.id);
     await comparing;
-    // As update_task does with runs_on this-mac, which a task not yet claimed accepts.
+    // As infinitary-task-axi update does with runs_on this-mac, which a task not yet claimed accepts.
     expect(supervisor.placement.runsOnRefusal(task.id, RUNS_ON_THIS_MAC)).toBeUndefined();
     tasks.updateFields(
       task.id,
@@ -294,7 +294,7 @@ describe("an Automatic wait in Activity", () => {
     const record = tasks.get(handle.taskId) as TaskRecord;
     expect(record.status).not.toBe("active");
     expect(tasks.starts.startAttemptOf(record.id)).toBeUndefined();
-    expect(queueWaitOf(record, [], [])?.line.startsWith(`${room.words} · `)).toBe(true);
+    expect(queueWaitOf(record, [], [])?.line.startsWith(`${room.words}\u2003`)).toBe(true);
     expect(ops.some((line) => line.includes("has not started yet"))).toBe(false);
   });
 
@@ -336,7 +336,7 @@ describe("an Automatic wait in Activity", () => {
     const waiting = tasks.get(task.id) as TaskRecord;
     expect(waiting.shape?.placement_wait?.said).toEqual(fact);
     const tile = inLanguage("de", () => queueWaitOf(waiting, [], []))?.line;
-    expect(tile?.startsWith(`${german} · seit `)).toBe(true);
+    expect(tile?.startsWith(`${german}\u2003seit `)).toBe(true);
     expect(notes().map((note) => note.said)).toEqual([
       { m: "placeTaskWait", a: { title: task.title, wait: fact } },
     ]);
@@ -757,7 +757,7 @@ describe("an Automatic wait in Activity", () => {
     expect(words).toContain("Mac mini runs on Intel (x64)");
     expect(words).toContain("held to this computer's Apple silicon (arm64)");
     expect(words).toContain(
-      `app_change project-settings for ${repo.id} with changes {"placementRequirements":{"chips":["arm64","x64"]}}`,
+      `infinitary-app-axi change project-settings for ${repo.id} with changes {"placementRequirements":{"chips":["arm64","x64"]}}`,
     );
 
     inbox.ack(heard().map((row) => row.id));

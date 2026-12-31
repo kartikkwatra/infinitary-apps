@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type CallLive,
   EARLIER_GPT_LIVE_MODEL,
   GPT_LIVE_MODEL,
   LIVE_VOICE_APPROVAL_VERSION,
@@ -16,6 +17,7 @@ import { openOpenAiVoiceSocket } from "../pi/openAiVoiceSocket";
 import { CALL_SETUP } from "../prompts/liveVoiceCall";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
+import { Calls, callCapabilities } from "./calls";
 import type { ProviderEvent } from "./callTrace";
 import { type GeminiStandInClose, GeminiVoiceStandIn } from "./geminiVoiceStandIn";
 import {
@@ -607,4 +609,58 @@ describe("a Gemini model that closes the test call", () => {
     expect((failed as NoVoice).why).toEqual({ outcome: "unreachable", reason: "limited" });
     expect(failureOf(failed)).toBe(`unreachable limited: closed during setup: 1011 ${NO_CREDIT}`);
   });
+
+  /**
+   * INF-16949, the captain's pick on INF-21776: the call window says "The live
+   * voice model's account hit its limit." for a limit met before a call and
+   * during one alike. The home names it `limited` to a window or phone that
+   * lists `call-end-limited`, and an older one hears the end it heard before.
+   */
+  it.each([
+    ["at the setup", { at: "setup", code: 1011, reason: NO_CREDIT }, true, "limited"],
+    ["at the setup", { at: "setup", code: 1011, reason: NO_CREDIT }, false, "failed"],
+    [
+      "after the voice spoke",
+      { at: "message", code: 1011, reason: EXHAUSTED, spoke: true },
+      true,
+      "limited",
+    ],
+    [
+      "after the voice spoke",
+      { at: "message", code: 1011, reason: EXHAUSTED, spoke: true },
+      false,
+      "provider-closed",
+    ],
+  ] as const)(
+    "ends a call Google closed for its limit %s, to a listener reading limits: %s, as %s",
+    async (_when, close, limited, ended) => {
+      settings.setLiveVoice({
+        version: 1,
+        pick: { source: "gemini", model: LIVE.model },
+        approvals: { gemini: LIVE_VOICE_APPROVAL_VERSION },
+      });
+      gemini.closes = close;
+      const heard: CallLive[] = [];
+      const calls = new Calls({
+        voices: new LiveVoiceModels(options),
+        firstMate: { converse: async () => {}, spokenOnCall: () => {} },
+        card: () => undefined,
+        onEvent: () => () => {},
+        recordUsage: () => {},
+      });
+      await calls.start(
+        {},
+        {
+          hear: (live) => heard.push(live),
+          onGone: () => {},
+          ...callCapabilities(limited ? ["call-end-limited"] : []),
+        },
+      );
+      const end = await until(
+        () => heard.find((live) => live.kind === "state" && live.state === "ended"),
+        "the call's end",
+      );
+      expect(end).toMatchObject({ ended });
+    },
+  );
 });

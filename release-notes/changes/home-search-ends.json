@@ -4,9 +4,10 @@
       "id": "home-search-ends",
       "kind": "fix",
       "area": "devices",
-      "title": "A Linux computer finds your first mate again after its app restarts",
-      "body": "When your first mate's app restarted, a Linux computer that runs your work or controls your first mate could stay out of reach, because its search of the local network never ended and it did not try again. The search now stops after ten seconds, and the computer keeps trying until it is connected.",
-      "noPicture": "No screen changes: the computer connects again by itself where it stayed out of reach.",
+      "title": "A Linux computer comes back after your first mate's computer restarts",
+      "body": "A Linux computer that runs work could stay out of reach for good after Infinitary restarted on your first mate's computer, and tasks placed there waited without end. Its search for that computer on the local network could hang, and it never tried again. The search now stops after 10 seconds and the computer keeps trying. The Linux computer itself needs this update.",
+      "noPicture": "Nothing looks different: the computer comes back in reach in Settings → Devices as it did before.",
+      "noDocsSite": "The docs site does not describe how a computer looks for your first mate's computer, and nothing it says changes.",
       "provenance": { "origin": "change" }
     }
   ],

@@ -3,7 +3,7 @@ import { JoinedHome } from "@core/devices/joinedHome";
 import { lockFolder } from "@core/helper/lock";
 import type { DeviceGrant } from "@shared/devices";
 import { WORK_REACH_GRACE_MS, type WorkSetupReport } from "@shared/workSetup";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ViewWorkHere } from "./viewWorkHere";
 
@@ -24,7 +24,7 @@ const GRANT: DeviceGrant = {
 };
 const RUNNING: WorkSetupReport = { state: "running" };
 
-function workBeside(host = "192.168.1.20", platform = "darwin") {
+function workBeside(host = "192.168.1.20", platform = "darwin", changed = () => {}) {
   const dataDir = join(scratchDir("infinitary-work-here-"), "work");
   const clock = { now: Date.UTC(2026, 9, 3, 14, 6) };
   const folder = new JoinedHome(dataDir, () => {});
@@ -33,8 +33,9 @@ function workBeside(host = "192.168.1.20", platform = "darwin") {
     deviceId: GRANT.deviceId,
     host: () => host,
     platform,
-    changed: () => {},
+    changed,
     now: () => clock.now,
+    lookMs: 5,
   });
   return {
     work,
@@ -113,4 +114,26 @@ it("never takes another first mate's work in the folder for this one's", () => {
   run({ ...GRANT, deviceId: "0e5d1f0a-3a39-4b2b-8a53-7f0d0c1b2a33" });
   work.checked({ state: "blocked", reason: "other-home" });
   expect(work.reading()).toEqual({ workSetup: { state: "blocked", reason: "other-home" } });
+});
+
+// The home never welcomes a refused window, so it said the address it dials instead of the home's name.
+it("names the home as its welcome told this computer's work, and says when that name arrives", async () => {
+  const changed = vi.fn();
+  const { work, folder, run } = workBeside(undefined, undefined, changed);
+  expect(work.homeName()).toBeNull();
+  run();
+  work.watch();
+  onTestFinished(() => work.rest());
+  expect(work.homeName()).toBeNull();
+
+  folder.name("MacBook Pro");
+  expect(work.homeName()).toBe("MacBook Pro");
+  await expect.poll(() => changed.mock.calls.length).toBe(1);
+});
+
+it("never names the home of another first mate's work in the folder", () => {
+  const { work, folder, run } = workBeside();
+  run({ ...GRANT, deviceId: "0e5d1f0a-3a39-4b2b-8a53-7f0d0c1b2a33" });
+  folder.name("Studio");
+  expect(work.homeName()).toBeNull();
 });

@@ -218,7 +218,7 @@ export const FRAME_PICTURE_SCRIPT = `  var STRIP_SHOWN = ${PICTURE_STRIP_SHOWN};
       button.type = "button";
       button.setAttribute("data-inf-demo-play", "");
       button.setAttribute("aria-label", "Play the demo" + (demo.sound ? " with sound" : "") + ", " + seconds + (seconds === 1 ? " second" : " seconds"));
-      button.textContent = "Play \u00b7 " + seconds + " s" + (demo.sound ? " \u00b7 sound" : "");
+      button.textContent = "Play\u2003" + seconds + " s" + (demo.sound ? "\u2003sound" : "");
       demo.poster.insertAdjacentElement("afterend", button);
       drawn = true;
     }

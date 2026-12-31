@@ -16,12 +16,7 @@ import type { RunbookFacts } from "@shared/runbooks";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import { goesIntoOwnBranch } from "@shared/workingBranch";
 import { attachmentPath, loadImages } from "../attachments";
-import {
-  type AppToolWordsMode,
-  appTool,
-  renderKeptAppToolMentions,
-  withAppToolWords,
-} from "../axi/appToolWords";
+import { appTool, renderSavedAppToolMentions } from "../axi/appToolWords";
 import { CONTRIBUTION_DELIVERY_WORDS } from "../forge";
 import { renderBriefKnowledge, renderReferenceImport, savedKnowledge } from "../knowledge/context";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
@@ -56,9 +51,11 @@ import {
   type CodeElsewhere,
   joinParts,
   type LeftQuestionFacts,
+  previousWorkLine,
   renderAnswerBasisSection,
   renderAnswerShapeSection,
   renderBranchFromCarriedLine,
+  renderBranchFromEarlierLine,
   renderBranchFromLine,
   renderBuiltOnLine,
   renderFiledAtLine,
@@ -91,6 +88,7 @@ import {
   basisFacts,
   branchFromSource,
   deliverableOf,
+  keptRefOf,
   type MergeSource,
   mergeFromSources,
   sourceFacts,
@@ -181,8 +179,6 @@ export type CrewBriefHost = {
   backendOf(taskId: string): string | undefined;
   /** The notes section of a crewmate an automation's run started (docs/automation.md, "A rule's notes"). */
   ruleNotesSection?(taskId: string): Promise<string | undefined>;
-  /** How the task's conversation names the app's tools, which its brief names them in. */
-  wordsOf?(taskId: string): AppToolWordsMode;
   /** Resolves once the retire under way for a closed task has settled (`TaskClosing.workspaceRetired`). */
   workspaceRetired(taskId: string): Promise<void>;
 };
@@ -297,174 +293,14 @@ export class CrewBrief {
    * it starts. It answers in pieces, each report it copied marked as its
    * event, for the receipt (`TaskService.recordBrief`).
    */
-  mintBrief(
+  async mintBrief(
     taskId: string,
-    /** The brief, or how to write it, in the words its conversation names the app's tools in. */
-    brief: string | (() => string),
+    brief: string,
     repoId: string | null,
     pictures = "",
     // Whether this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
     fromSource = false,
-    restart?: { id: string; ref: string },
-  ): Promise<BriefPart[]> {
-    return withAppToolWords(this.host.wordsOf?.(taskId) ?? "tools", () =>
-      this.mintInWords(
-        taskId,
-        typeof brief === "function" ? brief() : brief,
-        repoId,
-        pictures,
-        fromSource,
-        restart,
-      ),
-    );
-  }
-
-  /**
-   * The brief line of a task that combines others (`merge_from`), a
-   * program's part or the first mate's own: each listed task closed done
-   * with saved work, in order, at its saved commit here, or on a computer
-   * that runs work at the ref the home carried it to there, one ref per
-   * task (`PlacedCopies.sourceRef`); the rest named as left out. The start
-   * already waited for each listed task's work to come home.
-   */
-  private async mergeFromLine(
-    taskId: string,
-    record: TaskRecord,
-    merging: readonly string[],
-  ): Promise<string> {
-    const read = mergeFromSources(this.options.tasks, merging, record.repoId, record.id);
-    if ("refused" in read) throw new Error(read.refused);
-    if ("coming" in read)
-      throw new Error(
-        `${read.coming.task.key || read.coming.task.id}'s work is not home yet, so this task cannot combine it.`,
-      );
-    const machine = this.host.machineOf(taskId);
-    // Here the home names each part's saved commit; there it carries each to that computer.
-    const here = machine === LOCAL_MACHINE_ID;
-    const machines = this.options.machines;
-    const sources = [];
-    const leftOut = [...read.leftOut];
-    for (const listed of read.sources) {
-      const source = await this.sourceNow(listed, record);
-      if ("refused" in source) {
-        leftOut.push({ task: listed.task, why: "nothing-saved" });
-        continue;
-      }
-      const named = {
-        key: source.task.key || source.task.id,
-        title: source.task.title,
-        ref: source.ref,
-      };
-      if (here) {
-        const { sha } = source;
-        if (!sha)
-          throw new Error(`${named.key}'s work names no commit here, so it cannot be combined.`);
-        await this.giveHere(record, sha);
-        // A part closed here whose copy is still being retired names its
-        // branch; one with no commit past where this task starts saves
-        // nothing when it retires, so it is left out as it will be then.
-        if (record.worktreeDir && (await isAncestor(record.worktreeDir, sha, "HEAD"))) {
-          leftOut.push({ task: source.task, why: "nothing-saved" });
-          continue;
-        }
-        // The commit, not the branch: a retire here deletes the branch once its work is saved.
-        sources.push({ ...named, ref: sha });
-        continue;
-      }
-      if (!machines?.sourceRef)
-        throw new Error("Update Infinitary on the work computer to carry starting work.");
-      const carried = await machines.sourceRef(
-        machine,
-        taskId,
-        record.repoId,
-        source.task.id,
-        source.sha ?? source.ref,
-      );
-      sources.push({ ...named, carried });
-    }
-    return renderMergeFromLine(
-      sources,
-      leftOut
-        .sort((a, b) => listedAt(merging, a.task) - listedAt(merging, b.task))
-        .map((part) => ({
-          key: part.task.key || part.task.id,
-          title: part.task.title,
-          why: part.why,
-        })),
-      record.shape?.program_part ? "part" : "task",
-    );
-  }
-
-  /** Where a source's work is here now, past a retire that is putting it away (`sourceCommitHere`). */
-  private async sourceNow(
-    source: MergeSource,
-    record: TaskRecord,
-  ): Promise<SourceCommit | { refused: string }> {
-    const repoDir = record.repoId
-      ? this.options.repos.get(record.repoId)?.path
-      : await this.options.workspace.ensureDefaultRepo();
-    if (!repoDir) return { ...source, sha: null };
-    return sourceCommitHere(
-      this.options.tasks,
-      (taskId) => this.host.workspaceRetired(taskId),
-      repoDir,
-      source,
-      record,
-    );
-  }
-
-  /** A ref or commit of this Mac's project that a brief names, given to a task here whose copy is a clone of its own. */
-  private async giveHere(record: TaskRecord | undefined, ref: string): Promise<void> {
-    await giveToClone(record?.worktreeDir ?? "", [ref]);
-  }
-
-  /**
-   * A stronger-model retry's brief names the earlier attempt's kept ref, which
-   * the home holds once that attempt's save answered. On a computer that runs
-   * work the ref crosses first and the brief names it there, as a part's
-   * starting work does. A save that never reached the home leaves the brief as
-   * written: there is nothing here to carry.
-   */
-  private async carryPreviousWork(
-    taskId: string,
-    record: TaskRecord | undefined,
-    brief: string,
-  ): Promise<string> {
-    const from = record?.shape?.escalation?.from;
-    if (!record || !from) return brief;
-    const machine = this.host.machineOf(taskId);
-    const previous = this.options.tasks.resolve(from);
-    if (!previous) return brief;
-    const kept = keptRefFor(previous.id);
-    if (!brief.includes(kept)) return brief;
-    if (machine === LOCAL_MACHINE_ID) {
-      await this.giveHere(record, kept);
-      return brief;
-    }
-    const repoDir = record.repoId
-      ? this.options.repos.get(record.repoId)?.path
-      : await this.options.workspace.ensureDefaultRepo();
-    if (!repoDir || !(await resolveCommit(repoDir, kept))) return brief;
-    const machines = this.options.machines;
-    if (!machines?.sourceRef)
-      throw new Error("Update Infinitary on the work computer to carry starting work.");
-    const carried = await machines.sourceRef(
-      machine,
-      taskId,
-      record.repoId ?? null,
-      previous.id,
-      kept,
-    );
-    return brief.replaceAll(kept, carried);
-  }
-
-  private async mintInWords(
-    taskId: string,
-    brief: string,
-    repoId: string | null,
-    pictures: string,
-    fromSource: boolean,
     restart?: { id: string; ref: string },
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
@@ -509,8 +345,7 @@ export class CrewBrief {
         : undefined;
     if (inherited) sections.push([inheritedOverrideWords(inherited.override, inherited.from)]);
     const deliverable = deliverableOf(record);
-    // A brief another task's turn filed for this one is read in this one's words.
-    let base = await this.carryPreviousWork(taskId, record, renderKeptAppToolMentions(brief));
+    let base = await this.carryPreviousWork(taskId, record, renderSavedAppToolMentions(brief));
     // Whatever the brief was rendered from: a crewmate's follow-up has no
     // intent, and its tools follow the deliverable all the same (FI3-598).
     if (deliverable === "answer") {
@@ -575,7 +410,7 @@ export class CrewBrief {
       const machines = this.options.machines;
       if (machine === LOCAL_MACHINE_ID) {
         await this.giveHere(record, branchFrom.ref);
-        sections.push([renderBranchFromLine(source)]);
+        sections.push([await this.startsAtLine(record, source, branchFrom.sha)]);
       } else {
         if (!machines?.sourceRef)
           throw new Error("Update Infinitary on the work computer to carry starting work.");
@@ -706,7 +541,7 @@ export class CrewBrief {
         sections.push([
           facts.startingRef
             ? renderBranchFromCarriedLine({ ...source, carried: facts.startingRef })
-            : renderBranchFromLine(source),
+            : await this.startsAtLine(record, source, restart.ref),
         ]);
         // The starting line owns recovery. The ordinary provenance line would ask for it a second time.
         delete facts.keptRef;
@@ -732,21 +567,178 @@ export class CrewBrief {
   }
 
   /**
+   * The brief line of a task that combines others (`merge_from`), a
+   * program's part or the first mate's own: each listed task closed done
+   * with saved work, in order, at its saved commit here, or on a computer
+   * that runs work at the ref the home carried it to there, one ref per
+   * task (`PlacedCopies.sourceRef`); the rest named as left out. The start
+   * already waited for each listed task's work to come home.
+   */
+  private async mergeFromLine(
+    taskId: string,
+    record: TaskRecord,
+    merging: readonly string[],
+  ): Promise<string> {
+    const read = mergeFromSources(this.options.tasks, merging, record.repoId, record.id);
+    if ("refused" in read) throw new Error(read.refused);
+    if ("coming" in read)
+      throw new Error(
+        `${read.coming.task.key || read.coming.task.id}'s work is not home yet, so this task cannot combine it.`,
+      );
+    const machine = this.host.machineOf(taskId);
+    // Here the home names each part's saved commit; there it carries each to that computer.
+    const here = machine === LOCAL_MACHINE_ID;
+    const machines = this.options.machines;
+    const sources = [];
+    const leftOut = [...read.leftOut];
+    for (const listed of read.sources) {
+      const source = await this.sourceNow(listed, record);
+      if ("refused" in source) {
+        leftOut.push({ task: listed.task, why: "nothing-saved" });
+        continue;
+      }
+      const named = {
+        key: source.task.key || source.task.id,
+        title: source.task.title,
+        ref: source.ref,
+      };
+      if (here) {
+        const { sha } = source;
+        if (!sha)
+          throw new Error(`${named.key}'s work names no commit here, so it cannot be combined.`);
+        await this.giveHere(record, sha);
+        // A part whose copy could not go names its branch still; one with no
+        // commit past where this task starts brings nothing in.
+        if ((await this.copyHere(record, sha))?.holds) {
+          leftOut.push({ task: source.task, why: "nothing-saved" });
+          continue;
+        }
+        // The commit, not the branch: the branch goes once the app's next start has saved a copy that stayed.
+        sources.push({ ...named, ref: sha });
+        continue;
+      }
+      if (!machines?.sourceRef)
+        throw new Error("Update Infinitary on the work computer to carry starting work.");
+      const carried = await machines.sourceRef(
+        machine,
+        taskId,
+        record.repoId,
+        source.task.id,
+        source.sha ?? source.ref,
+      );
+      sources.push({ ...named, carried });
+    }
+    return renderMergeFromLine(
+      sources,
+      leftOut
+        .sort((a, b) => listedAt(merging, a.task) - listedAt(merging, b.task))
+        .map((part) => ({
+          key: part.task.key || part.task.id,
+          title: part.task.title,
+          why: part.why,
+        })),
+      record.shape?.program_part ? "part" : "task",
+    );
+  }
+
+  /**
+   * What a copy here holds of the work it starts from, read from the copy: a
+   * source that closes once its commit is taken saves its uncommitted edits
+   * as a later one, and a retry reuses the copy an earlier start left.
+   */
+  private async startsAtLine(
+    record: TaskRecord | undefined,
+    source: { key: string; title: string; ref: string },
+    work: string | null,
+  ): Promise<string> {
+    const copy = work ? await this.copyHere(record, work) : undefined;
+    return copy && !copy.holds
+      ? renderBranchFromEarlierLine({ ...source, startedAt: copy.head })
+      : renderBranchFromLine(source);
+  }
+
+  /** The commit a task's copy here is at, and whether it holds `work`; undefined when no copy here can be read. */
+  private async copyHere(
+    record: TaskRecord | undefined,
+    work: string,
+  ): Promise<{ head: string; holds: boolean } | undefined> {
+    const folder = record?.worktreeDir;
+    const head = folder ? await resolveCommit(folder, "HEAD") : null;
+    return folder && head ? { head, holds: await isAncestor(folder, work, head) } : undefined;
+  }
+
+  /** Where a source's work is here now, past a retire that is putting it away (`sourceCommitHere`). */
+  private async sourceNow(
+    source: MergeSource,
+    record: TaskRecord,
+  ): Promise<SourceCommit | { refused: string }> {
+    const repoDir = record.repoId
+      ? this.options.repos.get(record.repoId)?.path
+      : await this.options.workspace.ensureDefaultRepo();
+    if (!repoDir) return { ...source, sha: null };
+    return sourceCommitHere(
+      this.options.tasks,
+      (taskId) => this.host.workspaceRetired(taskId),
+      repoDir,
+      source,
+      record,
+    );
+  }
+
+  /** A ref or commit of this Mac's project that a brief names, given to a task here whose copy is a clone of its own. */
+  private async giveHere(record: TaskRecord | undefined, ref: string): Promise<void> {
+    await giveToClone(record?.worktreeDir ?? "", [ref]);
+  }
+
+  /**
+   * A stronger-model retry's brief names the earlier attempt's kept ref, which
+   * the home holds once that attempt's save answered. On a computer that runs
+   * work the ref crosses first and the brief names it there, as a part's
+   * starting work does. The brief was written before that save, so it loses
+   * the line when the attempt's record names no save by now: its copy held
+   * nothing of its own, stayed, or is on a computer out of reach.
+   */
+  private async carryPreviousWork(
+    taskId: string,
+    record: TaskRecord | undefined,
+    brief: string,
+  ): Promise<string> {
+    const from = record?.shape?.escalation?.from;
+    if (!record || !from) return brief;
+    const machine = this.host.machineOf(taskId);
+    const previous = this.options.tasks.resolve(from);
+    if (!previous) return brief;
+    const kept = keptRefFor(previous.id);
+    if (!brief.includes(kept)) return brief;
+    if (!keptRefOf(this.options.tasks, previous.id))
+      return brief.replace(`\n${previousWorkLine(kept)}`, "");
+    if (machine === LOCAL_MACHINE_ID) {
+      await this.giveHere(record, kept);
+      return brief;
+    }
+    const repoDir = record.repoId
+      ? this.options.repos.get(record.repoId)?.path
+      : await this.options.workspace.ensureDefaultRepo();
+    if (!repoDir || !(await resolveCommit(repoDir, kept))) return brief;
+    const machines = this.options.machines;
+    if (!machines?.sourceRef)
+      throw new Error("Update Infinitary on the work computer to carry starting work.");
+    const carried = await machines.sourceRef(
+      machine,
+      taskId,
+      record.repoId ?? null,
+      previous.id,
+      kept,
+    );
+    return brief.replaceAll(kept, carried);
+  }
+
+  /**
    * The brief with who its answer is for worded in: `crewAnswer` is decided
    * in the same write that hands the brief to the inbox
    * (`TaskCapture.commitBrief`), after every wait `mintBrief` makes.
    */
   withAudience(taskId: string, parts: readonly BriefPart[], crewAnswer: boolean): BriefPart[] {
-    return withAppToolWords(this.host.wordsOf?.(taskId) ?? "tools", () =>
-      this.audienceInWords(taskId, parts, crewAnswer),
-    );
-  }
-
-  private audienceInWords(
-    taskId: string,
-    parts: readonly BriefPart[],
-    crewAnswer: boolean,
-  ): BriefPart[] {
     const kind = this.options.tasks.get(taskId)?.shape?.kind;
     const worded: BriefPart[] = [];
     for (const part of parts) {

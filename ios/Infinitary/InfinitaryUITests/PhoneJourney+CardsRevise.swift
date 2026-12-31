@@ -28,7 +28,7 @@ extension PhoneJourney {
         XCTAssertTrue(back.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(back.staticTexts[mate].waitForPresence(timeout: 10), app.debugDescription)
         let count = app.staticTexts["thread-count"]
-        XCTAssertEqual(count.label, "THREAD · 2")
+        XCTAssertEqual(count.label, "Thread\u{2003}2")
         picture("1-thread-open-before-revision")
         let revised = try await home("flip-card-revise")
         let added = try XCTUnwrap(revised["added"] as? String)
@@ -36,7 +36,7 @@ extension PhoneJourney {
         // The revision has reached the phone once the thread counts its "revised:" line and the answer after it, on
         // whichever side shows.
         let arrived = NSPredicate { _, _ in
-            (count.exists && count.label == "THREAD · 4") || (cue.exists && cue.label.hasSuffix("4"))
+            (count.exists && count.label == "Thread\u{2003}4") || (cue.exists && cue.label.hasSuffix("4"))
         }
         XCTAssertEqual(waitForPhonePredicate(arrived, object: nil, timeout: 20), .completed, app.debugDescription)
         picture("2-after-revision")

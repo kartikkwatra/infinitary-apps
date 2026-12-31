@@ -30,7 +30,8 @@ import { FIRSTMATE_MAX_OUTPUT_TOKENS } from "./seat";
 
 const MODEL = "operator-model";
 const WINDOW = 200_000;
-const OUTPUT = 32_768;
+// Under the room a summary of a nearly full window leaves, so Pi trims no request sent at it.
+const OUTPUT = 24_000;
 const EARLIEST = "Note that the release waits on the migration check.";
 const SUMMARY = "## Goal\nShip the release once the migration check passes.";
 /** One long answer, about 8,000 tokens at the stand-in's four bytes a token. */

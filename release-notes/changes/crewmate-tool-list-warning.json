@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crewmate-tool-list-warning",
+      "reason": "Changes only how the project checks the size of a crewmate's tool list: a separate check on main asks for a trim before the list reaches its unchanged limit. Nothing in the app changes."
+    }
+  ]
+}

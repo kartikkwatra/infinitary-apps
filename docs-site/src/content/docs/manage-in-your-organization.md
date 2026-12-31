@@ -15,7 +15,7 @@ Each setting is a switch: `true` turns its part off, and `false`, or leaving it 
 | --- | --- |
 | `disableBrowser` | The crew's browser. No task opens a web page in a browser of its own, and a task has no **Browser** tab. A browser already open closes. |
 | `disableRemoteAccess` | Every connection from or to another device. Phones, tablets and other computers cannot pair or connect, and built-in Tailscale, connections over SSH, copies of the first mate kept on another computer, and phone notifications stop. Only the managed computer's own window and command line reach its first mate. |
-| `disableDiagnostics` | Diagnostics. Infinitary keeps and sends no Diagnostics from the managed computer or the phones paired with it, and forgets its install ID and the events waiting to be sent. |
+| `disableDiagnostics` | Diagnostics. Infinitary keeps and sends no Diagnostics from the managed computer or the phones paired with it, and forgets its install ID and the events waiting to be sent. It also counts no add from **Community**. |
 | `disableCardSharing` | Sharing cards as links. No card offers **Share**, and open links stay listed in Settings to copy or end. |
 | `disableUsageConnection` | The person's own usage reporting. No reporting connection can be added or edited in Settings, and one already saved sends nothing, while **Remove** is still offered. A company reporting setup in Claude Code's managed settings is not this connection and keeps reporting. |
 | `disableSecretsWithoutAsking` | **Always allowed** for kept secrets. Settings → **Secrets** shows the choice off, a secret's card offers no **Always allow**, and every secret set to Always allowed asks before each use again. The setting stays saved, and applies again when the policy is lifted. |
@@ -46,6 +46,9 @@ An empty list allows no kind, the same as `disableRemoteAccess`.
 When several places set the list, only the kinds every one lists stay allowed, and `disableRemoteAccess` wins over any list.
 A place that cannot be read allows no kind.
 A connection of a kind that leaves the list closes at once.
+
+`this-computer-users` does not hold against a forward: if someone passes a connection from another computer on through the managed computer, that computer counts as another account there and can take work.
+Infinitary cannot reliably tell the two apart, so where no other computer may run work, leave out both `work-computers` and `this-computer-users`.
 
 Each sample carries the list: in the Mac profile, delete `disableRemoteAccess` and the two lines of the comment around the list; on Windows, enable **Allow only some kinds of remote access** and put one kind on each line; with files, delete `disableRemoteAccess` from `managed-policy.json` and add `remote-access.json` to `managed-policy.d`.
 On Windows, setting that policy to **Disabled**, or enabling it with no line, limits nothing, the same as **Not configured**; to allow no kind there, enable **Turn off remote access** (`disableRemoteAccess`).

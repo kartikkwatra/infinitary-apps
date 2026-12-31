@@ -24,7 +24,10 @@ import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
  * over the real paired connection: Call in this window opens the voice from
  * the first mate's computer alone, which hears this window and knows its card,
  * its words reach this window and not the first mate's own, a second call is
- * refused while one is on, and a connection that drops ends the call at both
+ * refused while one is on, each window names the computer the other's call is
+ * on and ends it, which closes that computer's microphone (from the outside
+ * report of a call left on where nobody was,
+ * docs/live-voice/a-call-on-another-device.md), and a connection that drops ends the call at both
  * ends with this window's microphone no longer allowed with dictation off, and its line saying
  * "The call dropped" (the captain's pick when a link drops mid-call: end the
  * call and say so), until a new call starts once the first mate's computer is
@@ -68,6 +71,37 @@ const startCall = (page: Page) =>
   page.evaluate(() => window.infinitary.voice.callStart({ cardId: "harbour" }));
 const callButton = (page: Page) => page.getByRole("button", { name: m.uiCallStart() });
 const callRow = (page: Page) => page.locator("[data-call-row]");
+const otherCall = (page: Page) => page.locator('[data-other-call="row"]');
+
+type Tracks = { callTracks?: MediaStreamTrack[] };
+
+/** Keeps each microphone track the page opens from now on, to read whether it still listens. */
+const keepTracks = (page: Page) =>
+  page.evaluate(() => {
+    const kept: MediaStreamTrack[] = [];
+    (window as unknown as Tracks).callTracks = kept;
+    const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (asked) => {
+      const stream = await open(asked);
+      kept.push(...stream.getAudioTracks());
+      return stream;
+    };
+  });
+const tracks = (page: Page) =>
+  page.evaluate(() => (window as unknown as Tracks).callTracks?.map((track) => track.readyState));
+
+/**
+ * `from` holds the live call on `device`; the other window names it, and its
+ * End closes the microphone there.
+ */
+async function endFromElsewhere(from: Page, device: string, other: Page): Promise<void> {
+  await expect(otherCall(other)).toHaveText(m.uiCallOtherDevice({ device }));
+  await expect(callButton(other)).toHaveCount(0);
+  await press(otherCall(other).locator("[data-call-end]"));
+  await expect(callRow(from)).toHaveCount(0);
+  await expect(otherCall(other)).toHaveCount(0);
+  await expect(callButton(other)).toBeVisible();
+}
 async function press(control: Locator): Promise<void> {
   await focusOn(control);
   await pressKey(control, "Enter");
@@ -206,9 +240,10 @@ test("another computer holds the same call with its own card, and loses it with 
       await view.screenshot({ path: test.info().outputPath("call-from-another-computer.png") });
     });
 
-    await test.step("a second call from the first mate's own window is refused and ends nothing", async () => {
-      await press(callButton(pro.page));
-      await expect(pro.page.locator('[data-call-notice="busy"]')).toContainText(m.shellCallBusy());
+    await test.step("the first mate's own window names this computer, and a second call is refused and ends nothing", async () => {
+      await expect(otherCall(pro.page)).toHaveText(m.uiCallOtherDevice({ device: "MacBook Air" }));
+      await expect(callButton(pro.page)).toHaveCount(0);
+      expect(await startCall(pro.page)).toEqual({ started: false, reason: "busy" });
       expect(voice.closes).toBe(0);
       await expect(callRow(view)).toHaveAttribute("data-call-row", "live");
     });
@@ -255,6 +290,23 @@ test("another computer holds the same call with its own card, and loses it with 
       await expect(callRow(view)).toHaveAttribute("data-call-row", "live");
       await expect(view.locator("[data-call-notice]")).toHaveCount(0);
       expect(voice.urls).toHaveLength(4);
+    });
+
+    await test.step("the first mate's own window ends this computer's call, and its microphone closes", async () => {
+      await endFromElsewhere(view, "MacBook Air", pro.page);
+      await expect.poll(() => voice.closes).toBe(4);
+      expect(await microphoneOpens(view)).toBe(false);
+      await expect(view.locator("[data-call-notice]")).toHaveCount(0);
+    });
+
+    await test.step("this computer ends a call in the first mate's own window, and the microphone there closes", async () => {
+      await keepTracks(pro.page);
+      await press(callButton(pro.page));
+      await expect(callRow(pro.page)).toHaveAttribute("data-call-row", "live");
+      expect(await tracks(pro.page)).toEqual(["live"]);
+      await endFromElsewhere(pro.page, "MacBook Pro", view);
+      await expect.poll(() => voice.closes).toBe(5);
+      await expect.poll(() => tracks(pro.page)).toEqual(["ended"]);
     });
   } finally {
     // This window goes first: one that has lost its home keeps listening for it (docs/devices.md, "Finding the home again").

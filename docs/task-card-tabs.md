@@ -110,7 +110,14 @@ It reads three things and stores nothing:
   A picture a session holds stays in its file until the tab asks for it (`docs/architecture.md`, "Pictures in an open conversation").
   A transcript whose sessions and record did not move is the same one, and the read is not delivered again (`revision`); it re-reads on the task's events, on each call's start and end and at each turn's end, and each second while it shows, since a call's result lands in the session after the call's own event.
   Each re-read names the revision it holds, and the core answers a transcript that did not move with `{ taskId, revision, unchanged: true }` and no lines, so a long tab carries its lines across only when they changed (`crewmate-transcript-held.md`); a view on a computer whose welcome does not list that change reads without the revision and drops the whole answer as the same one.
-  For each task it follows, the core keeps a print of each line of its latest few transcripts by revision (`TranscriptTails`, `src/core/tasks/crewTranscriptTails.ts`), so a re-read naming one of them after the transcript moved gets `{ taskId, base, earlier, from, lines, revision }`: the index of the first line that differs and the lines from there, and the reader keeps the lines it holds before it (`withTail`, `src/shared/crewTranscript.ts`; `crewmate-transcript-tails.md`).
+  For each task it follows,
+  the core keeps a print of each line of its latest few transcripts by revision (`TranscriptTails`,
+  `src/core/tasks/crewTranscriptTails.ts`),
+  so a re-read naming one of them after the transcript moved gets `{ taskId, base, earlier, from, lines, revision }`:
+  the index of the first line that differs and the lines from there,
+  and the reader keeps the lines it holds before it (`withTail`,
+  `src/shared/transcriptTail.ts`;
+  `crewmate-transcript-tails.md`).
   A working crewmate's new line then costs a view about its own bytes; the window on the home takes these answers, a paired view or phone only when its hello lists that change, and any other reader, or one naming an older revision, gets the whole transcript.
   A reader whose tail does not fit what it holds reads the whole transcript again.
   The revision names each session by its file's name and its follower's generation, which no other follower shares, because the client's own file and the app's copy share a name: when one stands in for the other, the transcript moves too, and never keeps lines from before the swap.
@@ -172,6 +179,15 @@ The transcript's lines (`CrewLine`, `src/shared/crewTranscript.ts`):
   A call with no answer reads `running…` in the running turn, else `no result`.
 - The app's own tools as blocks: a progress note's plan, a report with its headline that opens to its whole text, a card it put up with Show the card once the stage can show it or once it closed, and the pull request it opened, with its label and page from the record and its checks while the work is live.
   Show the card follows the shared `onStage` rule: a new card awaiting close-out has no button, while a replied-under card stays reachable; a minimized or collapsed card can still be brought back.
+  A command that runs one of them,
+  in the shell or in the tool that carries the app's commands,
+  draws the same block,
+  each of a line's several in turn (`lineCalls`,
+  `src/core/axi/lineCalls.ts`);
+  a line that also ran something else,
+  or that a plain reading cannot follow,
+  such as one with a pipe,
+  keeps its own call line too.
   Every other call to the app's own tools reads as a call.
 - What an edit or a write changed, drawn from the call's own arguments (`diffOf`): each replacement as the lines it took out and put in, with up to two lines it kept on either side, and a new file as its lines, bounded at 80 lines and the rest counted.
 - A picture a call's result holds - the browser's photograph of a page, a picture the crewmate read - shown small under the call, larger on a press; the transcript names it by ref and its bytes are read only when it shows (`inf:tasks:crewmate:picture`).

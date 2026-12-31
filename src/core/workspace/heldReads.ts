@@ -1,5 +1,5 @@
-import { readdir, readFile, stat } from "node:fs/promises";
 import { hostPlatform } from "../platform";
+import { folderRead } from "./folderReads";
 
 /**
  * Folder reads a session asks for, which macOS may first ask a person to
@@ -9,13 +9,12 @@ import { hostPlatform } from "../platform";
  * Documents, Desktop, Downloads, a removable or network volume - until
  * someone answers on that Mac's own screen, which a Mac used without one may
  * never get. Read synchronously, that held the app's main thread and with it
- * every paired device's connection. So these reads go through Node's thread
- * pool and their callers wait a limited time.
+ * every paired device's connection. So these reads run off the main thread,
+ * in the process ./folderReads.ts names, and their callers wait a limited time.
  *
- * A path has one read at a time: a held read keeps one pool thread until
- * macOS has its answer, and a later ask joins it instead of holding another.
- * Node's pool has four threads, shared by every asynchronous file read, DNS
- * lookup and compression job in the process.
+ * A path has one read at a time: a held read keeps one of its process's four
+ * pool threads until macOS has its answer, and a later ask joins it instead of
+ * holding another.
  */
 
 /** How long a caller waits for a folder read before it says the read is held. */
@@ -57,28 +56,12 @@ export class ReadLimit {
 
 /** A folder's child folders: no hidden one, no symlink; none when it cannot be listed. */
 export function childFolders(dir: string): Promise<string[]> {
-  return sharedRead(`list:${dir}`, async () => {
-    try {
-      // A symlinked child is never a folder here, so the walk cannot leave the folder.
-      const entries = await readdir(dir, { withFileTypes: true });
-      return entries
-        .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-        .map((entry) => entry.name);
-    } catch {
-      return [];
-    }
-  });
+  return sharedRead(`list:${dir}`, () => folderRead("child-folders", dir));
 }
 
 /** What is at a path, following symlinks as `stat` does; none when it cannot be read. */
 export function pathKind(path: string): Promise<"folder" | "other" | "none"> {
-  return sharedRead(`stat:${path}`, async () => {
-    try {
-      return (await stat(path)).isDirectory() ? "folder" : "other";
-    } catch {
-      return "none";
-    }
-  });
+  return sharedRead(`stat:${path}`, () => folderRead("path-kind", path));
 }
 
 /** What is at a path, or HELD when its read has not finished at the limit. */
@@ -96,13 +79,7 @@ export async function pathKindWithin(
 
 /** A file's text, or undefined when it cannot be read. */
 export function textAt(path: string): Promise<string | undefined> {
-  return sharedRead(`read:${path}`, async () => {
-    try {
-      return await readFile(path, "utf8");
-    } catch {
-      return undefined;
-    }
-  });
+  return sharedRead(`read:${path}`, () => folderRead("text", path));
 }
 
 /**

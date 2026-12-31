@@ -1,5 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
-import { type OnScreenKind, onScreenDetails } from "./privateDetails";
+import { onScreenDetails } from "./privateDetails";
+import type { OnScreenKind } from "./screenPatterns";
 
 /** The words that stand in for a hidden detail where the system draws the text (docs/private-details.md). */
 function standIn(kind: OnScreenKind): string {

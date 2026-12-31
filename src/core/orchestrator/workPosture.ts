@@ -190,7 +190,7 @@ export type WorkPostureHost = {
   runtime(taskId: string): TaskRuntime | undefined;
   /** What the task's put-off cards wait for (`PutOffs.postureOf`); absent = none is kept. */
   putOffWait?(taskId: string): PutOffWait | undefined;
-  /** The owner outside the fleet its crewmate's standing report declared (`IdleLadder.declaredOutside`). */
+  /** The owner outside the fleet its crewmate's standing report declared (`IdleRungs.declaredOutside`). */
   outsideOwner?(record: TaskRecord): string | undefined;
 };
 
@@ -240,10 +240,10 @@ export class WorkPostures {
     return this.options.tasks.projectedFact(record, this.postureInputs, () => {
       const runtime = this.host.runtime(record.id);
       const hold = this.holdOf(record);
-      const stuck = this.options.inbox.stuck(record.id);
+      const stuck = this.options.inbox.holds.stuck(record.id);
       const atProvider = stuck
         ? ("stuck" as const)
-        : this.options.inbox.outage(record.id).failures > 0
+        : this.options.inbox.holds.outage(record.id).failures > 0
           ? ("retrying" as const)
           : undefined;
       const putOffWait = this.host.putOffWait?.(record.id);

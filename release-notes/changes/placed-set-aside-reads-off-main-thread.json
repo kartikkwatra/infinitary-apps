@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-set-aside-reads-off-main-thread",
+      "reason": "Finishes the fix the note placed-answers-read-off-main-thread already describes, for a crewmate's computer on an older version: the window no longer pauses while that computer's earlier answers are set aside after a restart. That note covers what a person notices."
+    }
+  ]
+}

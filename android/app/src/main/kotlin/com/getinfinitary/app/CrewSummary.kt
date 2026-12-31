@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
@@ -96,7 +97,7 @@ fun CrewSummary(
     val shown = answered?.second ?: task
     val facts = PhoneTaskFacts(shown, modelName = { shown.modelLabel ?: modelTail(it) }, unreadable = answered != null && answered.second == null)
     val project = listOfNotNull(board?.projects.orEmpty().firstOrNull { it.id == task.projectId }?.name, task.place?.where)
-        .filter { it.isNotEmpty() }.joinToString(" · ")
+        .filter { it.isNotEmpty() }.joinToString(FACT_GAP)
     val plan = if (facts.status.mark == "done" || facts.status.mark == "dropped") null else facts.plan?.takeIf { it.items.isNotEmpty() }
     val labels = widestLabel(task)
 
@@ -117,7 +118,7 @@ fun CrewSummary(
             val builder = tasks.firstOrNull { it.id == builderID }
             KeyRow(PhoneMessages.`crewSummaryReviewing`(), "crew-summary-reviewing") {
                 if (builder != null) KeyButton(builder.key) { show(builder) }
-                else Text(PhoneMessages.`crewSummaryAnotherTask`(), style = PhoneFonts.micro, color = palette.secondary)
+                else Text(PhoneMessages.`crewSummaryAnotherTask`(), style = PhoneFonts.caption, color = palette.secondary)
             }
         }
         task.parentId?.let { parentID -> tasks.firstOrNull { it.id == parentID && it.program == true } }?.let { program ->
@@ -155,9 +156,8 @@ fun CrewSummary(
                 val counts = PhoneTaskFacts.planCounts(shownPlan.items)
                 FactRow(PhoneMessages.`uiTaskFactsProgress`(), labels) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-                        Text(counts.countWords, style = PhoneFonts.micro, color = palette.small, maxLines = 1)
-                        if (counts.skipped > 0) Text(PhoneMessages.`uiTaskFactsPlanSkipped`(`count` = counts.skipped), style = PhoneFonts.micro, color = palette.small, maxLines = 1)
-                        Text("·", style = PhoneFonts.subheadline, color = palette.muted)
+                        Text(counts.countWords, style = PhoneFonts.caption, color = palette.small, maxLines = 1)
+                        if (counts.skipped > 0) Text(PhoneMessages.`uiTaskFactsPlanSkipped`(`count` = counts.skipped), style = PhoneFonts.caption, color = palette.small, maxLines = 1)
                         Text(
                             counts.current ?: if (counts.done == counts.total) PhoneMessages.`uiTaskFactsAllDone`() else PhoneMessages.`uiTaskFactsBetweenItems`(),
                             style = PhoneFonts.subheadline.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -185,7 +185,7 @@ private fun widestLabel(task: PhoneTask): Int {
     val measurer = rememberTextMeasurer()
     val labels = listOf(PhoneMessages.`uiTaskFactsTask`(), PhoneMessages.`uiTaskFactsProject`(), PhoneMessages.`uiTaskFactsNow`(), PhoneMessages.`uiTaskFactsProgress`()) +
         if (task.program == true) listOf(PhoneMessages.`crewSummaryParts`(), PhoneMessages.`crewSummaryRunning`()) else emptyList()
-    return labels.maxOf { measurer.measure(it.uppercase(), PhoneFonts.micro, maxLines = 1).size.width }
+    return labels.maxOf { measurer.measure(it, PhoneFonts.caption, maxLines = 1).size.width }
 }
 
 /**
@@ -208,7 +208,7 @@ private fun FactRow(label: String, widest: Int, value: @Composable () -> Unit) {
 
 @Composable
 private fun FactLabel(text: String, modifier: Modifier = Modifier, overflow: TextOverflow = TextOverflow.Clip) {
-    Text(text.uppercase(), style = PhoneFonts.micro, color = LocalPalette.current.muted, maxLines = 1, overflow = overflow, modifier = modifier)
+    Text(text, style = PhoneFonts.caption, color = LocalPalette.current.muted, maxLines = 1, overflow = overflow, modifier = modifier)
 }
 
 /** Reviewing, Part of and Blocked by: a small label, then each key, which shows that task here. */
@@ -219,7 +219,7 @@ private fun KeyRow(label: String, tag: String, keys: @Composable () -> Unit) {
         Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag(tag),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(label, style = PhoneFonts.micro, color = LocalPalette.current.muted)
+        Text(label, style = PhoneFonts.caption, color = LocalPalette.current.muted)
         keys()
     }
 }
@@ -270,7 +270,7 @@ private fun Parts(program: PhoneTask, tasks: List<PhoneTask>, labels: Int, show:
                     for (part in running) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             KeyButton(part.key) { show(part) }
-                            part.place?.where?.takeIf { it.isNotEmpty() }?.let { Text(" $it", style = PhoneFonts.micro, color = palette.small) }
+                            part.place?.where?.takeIf { it.isNotEmpty() }?.let { Text(" $it", style = PhoneFonts.caption, color = palette.small) }
                         }
                     }
                 }
@@ -441,17 +441,30 @@ internal fun FactDot(state: String) {
 @Composable
 internal fun SlotBadge(slot: String) {
     val palette = LocalPalette.current
-    val (label, color, bars) = when (slot) {
-        "premium" -> Triple(PhoneMessages.`uiSlotPremium`(), palette.slotPremium, 4)
-        "high" -> Triple(PhoneMessages.`uiSlotHigh`(), palette.slotHigh, 3)
-        "low" -> Triple(PhoneMessages.`uiSlotLow`(), palette.slotLow, 1)
-        else -> Triple(PhoneMessages.`uiSlotMedium`(), palette.slotMedium, 2)
+    val (label, color) = when (slot) {
+        "premium" -> PhoneMessages.`uiSlotPremium`() to palette.slotPremium
+        "high" -> PhoneMessages.`uiSlotHigh`() to palette.slotHigh
+        "low" -> PhoneMessages.`uiSlotLow`() to palette.slotLow
+        else -> PhoneMessages.`uiSlotMedium`() to palette.slotMedium
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-            for (i in 0 until 4) Box(Modifier.width(3.dp).height((4 + i * 2).dp).background(if (i < bars) color else palette.raised, RoundedCornerShape(1.dp)))
-        }
-        Text(label.uppercase(), style = PhoneFonts.micro, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
+        SlotBars(slot)
+        Text(label, style = PhoneFonts.caption, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
+    }
+}
+
+/** The badge's bars alone, in the level's color: a menu row names the level beside them. */
+@Composable
+internal fun SlotBars(slot: String) {
+    val palette = LocalPalette.current
+    val (color, bars) = when (slot) {
+        "premium" -> palette.slotPremium to 4
+        "high" -> palette.slotHigh to 3
+        "low" -> palette.slotLow to 1
+        else -> palette.slotMedium to 2
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        for (i in 0 until 4) Box(Modifier.width(3.dp).height((4 + i * 2).dp).background(if (i < bars) color else palette.raised, RoundedCornerShape(1.dp)))
     }
 }
 

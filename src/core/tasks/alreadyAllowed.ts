@@ -139,6 +139,8 @@ export function inheritedOverride(
  * current revision was heard from the captain (docs/knowledge.md, "Heard
  * from the captain"). One the first mate saved on its own judgment, or
  * from before heard marks were kept, is no yes until the captain is heard.
+ * A direction, and an override resting on one, carries when its words were
+ * given, or when it was saved where the record kept no such time.
  */
 export function keptYeses(
   tasks: AllowedReaderTasks,
@@ -150,6 +152,10 @@ export function keptYeses(
   const crewDirections =
     directions?.standing({ kind: "crewmate", taskId: record.id, repoId: record.repoId ?? "" }) ??
     [];
+  const cited = override?.direction;
+  const restsOn = cited
+    ? crewDirections.find((row) => row.id === cited.id && row.revision === cited.revision)
+    : undefined;
   return [
     ...crewDirections
       .filter((row) => row.origin === "captain-turn" && row.heard)
@@ -157,10 +163,20 @@ export function keptYeses(
         card: `d:${row.id}`,
         words: row.text,
         at: row.updatedAt,
+        heardAt: row.heardAt ?? row.updatedAt,
         revision: row.revision,
       })),
     ...alreadyAllowed(tasks, record, head).allowances,
-    ...(override ? [{ card: STANDING_WORDS_FROM, words: override.words, at: override.at }] : []),
+    ...(override
+      ? [
+          {
+            card: STANDING_WORDS_FROM,
+            words: override.words,
+            at: override.at,
+            ...(cited ? { heardAt: restsOn?.heardAt ?? restsOn?.updatedAt ?? override.at } : {}),
+          },
+        ]
+      : []),
   ];
 }
 

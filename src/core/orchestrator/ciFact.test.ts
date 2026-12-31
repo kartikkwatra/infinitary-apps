@@ -86,12 +86,12 @@ describe("the recorded checks words while the app speaks another language", () =
     await loadLanguage(tag);
     setCurrentLanguage(tag);
     const batch = ciFactOf(waitingForBatch, now);
-    expect(batch?.checksWords).toBe("waiting for its batch · 1 passed");
+    expect(batch?.checksWords).toBe("waiting for its batch\u20031 passed");
     expect(batch && ciFactWords(batch)).toBe(
-      " The app's recorded checks: waiting for its batch · 1 passed (read 1 min ago, head 5f0c2e9); a merge rechecks them fresh.",
+      " The app's recorded checks: waiting for its batch, 1 passed (read 1 min ago, head 5f0c2e9); a merge rechecks them fresh.",
     );
     expect(ciFactOf(requiredUnreported, now)?.checksWords).toBe(
-      "1 passed · 1 required, not reported",
+      "1 passed\u20031 required, not reported",
     );
   });
 
@@ -99,9 +99,11 @@ describe("the recorded checks words while the app speaks another language", () =
     await loadLanguage("de");
     setCurrentLanguage("de");
     ciFactOf(waitingForBatch, now);
-    expect(currentCheckSummary(waitingForBatch)?.words).toBe("wartet auf sein Bündel · 1 passed");
+    expect(currentCheckSummary(waitingForBatch)?.words).toBe(
+      "wartet auf sein Bündel\u20031 passed",
+    );
     expect(currentCheckSummary(requiredUnreported)?.words).toBe(
-      "1 passed · 1 erforderlich, nicht gemeldet",
+      "1 passed\u20031 erforderlich, nicht gemeldet",
     );
   });
 });

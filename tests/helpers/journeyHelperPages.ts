@@ -142,3 +142,63 @@ export async function firstmateIdleReadings(
     return readings;
   });
 }
+
+/**
+ * The element a press lands on when `clickOnPage` of `tests/e2e/taskBrowser.ts`
+ * clicks the link of a page that has just opened. The page is a frame of
+ * 1280 by 800, and the view's picture of it stands as the app draws it:
+ * centred, at most 234 points high, its presses read at the size it is
+ * labelled with. As Chrome's first picture can be, it is 1158 pixels wide
+ * under that label, and the full one replaces it once the helper has read it
+ * twice, or as the pointer reaches it, whichever comes first.
+ */
+export async function pressOnNewPicture(context: BrowserCommandContext): Promise<string | null> {
+  const { clickOnPage } = await context.project.import<typeof import("../e2e/taskBrowser")>(
+    join(context.project.config.root, "tests/e2e/taskBrowser.ts"),
+  );
+  return onPlainPage(context, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setContent(`<!doctype html><body style="margin: 0">
+      <div data-card-layer><div data-stage-entry="shown"><div data-task-browser="new"
+        style="display: flex; justify-content: center; width: 886px">
+        <canvas data-browser-canvas data-browser-frame-size="1280x800" width="1158" height="800"
+          style="display: block; max-width: 100%; max-height: 234px"></canvas>
+      </div></div></div>
+      <iframe width="1280" height="800" style="border: 0"
+        srcdoc='<!doctype html><body style="font: 18px sans-serif"><a id="shop" href="#shop">Shop</a>'></iframe>`);
+    await page.evaluate(() => {
+      const canvas = document.querySelector("canvas") as HTMLCanvasElement;
+      const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
+      const read = pen.getImageData.bind(pen);
+      const whole = () => {
+        if (canvas.width !== 1280) canvas.width = 1280;
+      };
+      let reads = 0;
+      pen.getImageData = (...at: Parameters<typeof read>) => {
+        const pixels = read(...at);
+        reads += 1;
+        if (reads === 2) whole();
+        return pixels;
+      };
+      canvas.addEventListener("mousemove", whole);
+      canvas.addEventListener("mousedown", (event) => {
+        const drawn = canvas.getBoundingClientRect();
+        const under = document
+          .querySelector("iframe")
+          ?.contentDocument?.elementFromPoint(
+            ((event.clientX - drawn.left) * 1280) / drawn.width,
+            ((event.clientY - drawn.top) * 800) / drawn.height,
+          );
+        canvas.dataset.pressed = under?.id || under?.localName || "nothing";
+      });
+    });
+    await page.frameLocator("iframe").locator("#shop").waitFor();
+    const site = page.frames()[1];
+    const app = {
+      evaluate: (_read: unknown, wanted: { expression: string }) =>
+        site?.evaluate(wanted.expression),
+    } as unknown as Parameters<typeof clickOnPage>[0];
+    await clickOnPage(app, page, "new", "about:srcdoc", "shop");
+    return page.locator("canvas").getAttribute("data-pressed");
+  });
+}

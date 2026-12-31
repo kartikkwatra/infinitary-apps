@@ -16,6 +16,7 @@ import type { IntegrationActionSpec } from "../integrations/binding";
 import { afterActionPress, afterGroupPress, groupFollows } from "../integrations/groupRules";
 import { WHOLE_ACTION } from "../integrations/scopes";
 import type { IntegrationSettingsStore } from "../integrations/store";
+import type { EndedYes } from "../integrations/whyAsks";
 
 /**
  * The yeses smaller than an action's rule (docs/integrations.md, "The
@@ -215,6 +216,21 @@ export class IntegrationYeses {
     );
   }
 
+  /** Every yes the task holds or held for this connection and action, with why one no longer binds. */
+  taskYesesNow(
+    taskId: string,
+    ref: string,
+    spec: IntegrationActionSpec,
+  ): { allowance: IntegrationAllowance; ended?: EndedYes }[] {
+    return (this.asks?.allowances?.(taskId) ?? [])
+      .filter((allowance) => allowance.connection === ref && allowance.action === spec.name)
+      .map((allowance) => {
+        if (!signatureHolds(spec, allowance.signature)) return { allowance, ended: "changed" };
+        if (allowance.mark !== this.ruleMark(ref, spec)) return { allowance, ended: "rule" };
+        return { allowance };
+      });
+  }
+
   /**
    * Whether a saved place covers this call for any caller: the same action
    * and place, chosen under the action's current signature and rule mark.
@@ -287,6 +303,31 @@ export class IntegrationYeses {
       grant,
     ].slice(-PLACES_PER_ACTION);
     all[ref] = actions;
+    this.store.writePlaces(all);
+    return true;
+  }
+
+  /** Every kept place, by connection reference and action. */
+  kept(): Record<string, Record<string, readonly IntegrationPlaceGrant[]>> {
+    return this.store.places();
+  }
+
+  /**
+   * Give a kept place other words, leaving what it covers as it is; false,
+   * changing nothing, when it was removed or kept again since it was read.
+   */
+  reword(
+    ref: string,
+    action: string,
+    kept: Pick<IntegrationPlaceGrant, "scope" | "words">,
+    words: string,
+  ): boolean {
+    const all = this.store.places();
+    const grant = all[ref]?.[action]?.find(
+      (each) => each.scope === kept.scope && each.words === kept.words,
+    );
+    if (!grant || !this.store.placeFits({ ...grant, words })) return false;
+    grant.words = words;
     this.store.writePlaces(all);
     return true;
   }

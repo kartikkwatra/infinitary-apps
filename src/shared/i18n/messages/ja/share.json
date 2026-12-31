@@ -50,7 +50,7 @@
   "shareNotesShow": "メモを表示、{notes}",
   "shareNotesTab": {
     "plural": "count",
-    "other": "メモ · {count}"
+    "other": "メモ\u2003{count}"
   },
   "shareOpenLink": "開く",
   "sharePausedHeading": "このページは一時停止中です",

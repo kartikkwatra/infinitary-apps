@@ -8,8 +8,24 @@ import { Switch } from "../design/core/Switch";
 import { shortCommit } from "./AutomationFileRule";
 import { PolicyLockedLine, PolicyLockedValue, useManagedPolicy } from "./policyLock";
 import { ROW_GAP, SECTION_GAP, SETTINGS_QUIET_TEXT, SectionLabel, SettingRow } from "./settingRows";
+import { rowAt } from "./settingSave";
+import type { useSettingSave } from "./useSettingSave";
 
 type ProjectBook = RunbookView & { project: ProjectRunbookView };
+type SavedBooks = Pick<
+  ReturnType<typeof useSettingSave<RunbookView[]>>,
+  "save" | "errors" | "working"
+>;
+
+/** Settings covers the stage, so the add card a press put up comes forward. */
+function bringForward(books: RunbookView[], id: string): RunbookView[] {
+  if (books.find((book) => book.id === id)?.project?.asking) {
+    const shell = useShellStore.getState();
+    shell.setView("home");
+    shell.focusCard(projectRunbookCardId(id));
+  }
+  return books;
+}
 
 /**
  * Settings, Runbooks' From your projects (docs/runbooks.md, "From a
@@ -21,12 +37,10 @@ type ProjectBook = RunbookView & { project: ProjectRunbookView };
  */
 export function ProjectRunbookGroup({
   books,
-  saving,
-  save,
+  saved,
 }: {
   books: readonly RunbookView[];
-  saving: boolean;
-  save: (run: () => Promise<RunbookView[]>) => Promise<unknown>;
+  saved: SavedBooks;
 }) {
   const policy = useManagedPolicy();
   const own = books.filter((book): book is ProjectBook => book.project !== undefined);
@@ -58,7 +72,7 @@ export function ProjectRunbookGroup({
                   id={`runbook-${book.id}`}
                   title={book.name}
                   description={book.description}
-                  error={book.error}
+                  error={saved.errors?.[book.id] ?? book.error}
                   detail={
                     <>
                       <span data-runbook-from="">
@@ -90,9 +104,7 @@ export function ProjectRunbookGroup({
                           <PolicyLockedLine policy={policy} policyKey="disableRepositorySkills" />
                         </div>
                       ) : null}
-                      {book.project.waiting ? (
-                        <Waiting book={book} saving={saving} save={save} />
-                      ) : null}
+                      {book.project.waiting ? <Waiting book={book} saved={saved} /> : null}
                     </>
                   }
                   control={
@@ -102,21 +114,23 @@ export function ProjectRunbookGroup({
                       <Switch
                         aria-label={book.name}
                         checked={book.enabled}
-                        disabled={saving}
+                        pending={saved.working?.includes(book.id) === true}
                         onChange={(enabled) =>
-                          void save(async () => {
-                            const next = await window.infinitary.settings.setRunbook(
-                              book.id,
-                              enabled,
-                            );
-                            // Settings covers the stage, so the add card this press put up comes forward.
-                            if (next.find((each) => each.id === book.id)?.project?.asking) {
-                              const shell = useShellStore.getState();
-                              shell.setView("home");
-                              shell.focusCard(projectRunbookCardId(book.id));
-                            }
-                            return next;
-                          })
+                          void saved.save(
+                            async () =>
+                              bringForward(
+                                await window.infinitary.settings.setRunbook(book.id, enabled),
+                                book.id,
+                              ),
+                            // On may put up its add card first, which only the home can say.
+                            enabled
+                              ? undefined
+                              : (now) =>
+                                  now.map((one) =>
+                                    one.id === book.id ? { ...one, enabled } : one,
+                                  ),
+                            rowAt(book.id, "on"),
+                          )
                         }
                       />
                     )
@@ -131,15 +145,7 @@ export function ProjectRunbookGroup({
 }
 
 /** A change to an added runbook's folder the captain did not merge, with Apply at its commit. */
-function Waiting({
-  book,
-  saving,
-  save,
-}: {
-  book: ProjectBook;
-  saving: boolean;
-  save: (run: () => Promise<RunbookView[]>) => Promise<unknown>;
-}) {
+function Waiting({ book, saved }: { book: ProjectBook; saved: SavedBooks }) {
   const waiting = book.project.waiting;
   if (!waiting) return null;
   const commit = shortCommit(waiting.commit);
@@ -183,18 +189,17 @@ function Waiting({
         <Button
           type="button"
           variant="primary"
-          disabled={saving}
+          pending={saved.working?.includes(book.id) === true}
           onClick={() =>
-            void save(async () => {
-              const next = await window.infinitary.settings.applyRunbook(book.id, waiting.commit);
-              // Applying a change whose panels ask for more puts the add card up; Settings covers the stage.
-              if (next.find((each) => each.id === book.id)?.project?.asking) {
-                const shell = useShellStore.getState();
-                shell.setView("home");
-                shell.focusCard(projectRunbookCardId(book.id));
-              }
-              return next;
-            })
+            void saved.save(
+              async () =>
+                bringForward(
+                  await window.infinitary.settings.applyRunbook(book.id, waiting.commit),
+                  book.id,
+                ),
+              undefined,
+              rowAt(book.id, "file"),
+            )
           }
         >
           {waiting.more ? m.panelAllow() : m.projectFilesApply()}

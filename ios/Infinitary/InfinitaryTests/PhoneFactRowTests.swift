@@ -129,7 +129,7 @@ import XCTest
         for language in try languages() {
             let words = try words(language)
             func say(_ message: String) -> String { words.localizedString(forKey: message, value: nil, table: nil) }
-            let delivery = say("phoneRecordDeliveryBatched") + " · " + String(format: say("phoneRecordDeliveryRigor"), say("feedCareStandard"))
+            let delivery = say("phoneRecordDeliveryBatched") + "\u{2003}" + String(format: say("phoneRecordDeliveryRigor"), say("feedCareStandard"))
             for size in DynamicTypeSize.allCases {
                 try assertInside(PhoneRecordFactStrip.cells {
                     PhoneFactCell(label: say("phoneTaskFactsChangePull")) { Text(verbatim: "#1417") }

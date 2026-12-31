@@ -280,6 +280,25 @@ describe("generateVideo", () => {
     expect(at.posts).toHaveLength(1);
   });
 
+  // docs/subscriptions-tab.md, "Use on": Use on changed after the request left, so nothing of
+  // this project is asked on that sign-in any more.
+  it("neither collects nor asks about an earlier video on a sign-in that now leaves the project out", async () => {
+    const options: Partial<VideoServiceOptions> = {};
+    const at = computer({ made: () => false }, options);
+    await at.call({});
+    const asked = at.readings.length;
+    options.accounts = () => [{ id: "acct-a", enabled: true, leftOut: true }];
+    expect(await at.call({ request: "req-1" })).toEqual({
+      text: "generate_video made nothing: Use on in Settings > Intelligence now leaves this project out of the Grok subscription this video was made on, so it was not collected.",
+      isError: true,
+    });
+    expect((await at.call({ path: "next.mp4" })).text).toBe(
+      "generate_video made nothing: Use on in Settings > Intelligence leaves this project out of every Grok subscription here.",
+    );
+    expect(at.readings).toHaveLength(asked);
+    expect(at.posts).toHaveLength(1);
+  });
+
   it("frees the account once xAI refuses the earlier request for good, and never says it is being made", async () => {
     let refusal: number | undefined = 503;
     const at = computer({ made: () => false, refuses: () => refusal });

@@ -119,6 +119,7 @@ describe("the line naming the work a reply started", () => {
       title: "Read the meter in kWh",
       goal: "The meter reads kilowatt-hours.",
       user_words: "start someone on the meter now",
+      shape: { kind: "implement" },
       // A later start, so nothing reaches the workspace this seat has none of.
       start_after: { at_time: "2099-01-01T09:00:00Z" },
       from_card: card.id,

@@ -7,6 +7,7 @@ import { useCommandKeys } from "../app/keyHints";
 import { useShellStore } from "../app/store";
 import { useAnyCallOn } from "../call/callController";
 import { useCardSound } from "../cards/playingSound";
+import { onWindowParkedChange, windowParked } from "../character/parkedWindow";
 import { onReducedMotionChange, prefersReducedMotion } from "../character/reducedMotion";
 import { IconButton } from "../design";
 import { readAmbientBands } from "./ambient";
@@ -68,13 +69,15 @@ function SoundMark({ off, hushed, silent }: { off: boolean; hushed: boolean; sil
     };
     const sync = () => {
       window.clearInterval(timer);
-      if (!document.hidden) timer = window.setInterval(paint, 1000 / 30);
+      if (!document.hidden && !windowParked()) timer = window.setInterval(paint, 1000 / 30);
     };
     sync();
     document.addEventListener("visibilitychange", sync);
+    const unbindParked = onWindowParkedChange(sync);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
+      unbindParked();
       for (const bar of bars) bar.style.removeProperty("transform");
     };
   }, [off, hushed, reduced, silent]);

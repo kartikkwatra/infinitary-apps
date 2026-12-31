@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Porządkowanie komputera jest znów włączone, więc Infinitary zostawia automatyczne ponowne uruchamianie bez zmian.",
   "fseventsdOffThere": "Prośba o hasło administratora pojawia się tylko na komputerze {computer}. Naciśnij „Wyłącz automatyczne ponowne uruchamianie” w Infinitary na tamtym Macu.",
   "fseventsdOffer": "Ponowne uruchomienie powinno zwolnić większość tej pamięci. System macOS prosi o zatwierdzenie przez administratora, a Infinitary najpierw zapisuje 10-sekundową próbkę diagnostyczną. Aplikacje śledzące pliki mogą wymagać ponownego otwarcia.",
-  "fseventsdPressureLine": "{heading} · fseventsd: zajmuje {size} GB",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd: zajmuje {size} GB",
   "fseventsdReadingChanged": "Odczyt się zmienił. Infinitary nie poprosiło o ponowne uruchomienie.",
   "fseventsdRecovered": "Odzyskano {size} na komputerze {computer}",
   "fseventsdReplaced": "Usługa zmian plików uruchomiła się ponownie na komputerze {computer}",

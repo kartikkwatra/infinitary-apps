@@ -1,4 +1,5 @@
-import type { DropTaskReview, TaskLifecycleOp, TaskMoveFrom } from "@shared/cards";
+import type { TaskMoveFrom } from "@shared/cards";
+import type { DropTaskReview, TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import type { HostOps } from "../orchestrator/hostOps";
 import type { TaskService } from "./taskService";
 import { TaskTagRefusal } from "./taskTags";

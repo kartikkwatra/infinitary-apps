@@ -20,6 +20,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | administrative template (Windows) | modèle d’administration | Windows’s own French name; the Group Policy editor shows « Modèles d’administration ». |
 | administrator password | Mot de passe administrateur | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | conseil | The Advise button: "Conseiller". |
+| adviser (the model an Advise press asks) | conseiller | On its finding card's Advice block. |
 | agent plugins | plugins d’agent | Only the plugins turned on in the person's coding agent; a panel stays "panneau". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agent basé sur l’IA | "agents d’IA" for AI agents in general. |
 | Allow (secrets approval button) | « Autoriser » |  |
@@ -88,6 +89,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | crew section (a runbook's guidance for crewmates) | section de l’équipage | Feminine. |
 | Crew use (a secret's label for Always allowed or Asks you) | Utilisation par l’équipage | |
 | crewmate | équipier | Masculine; shorter than "membre d’équipage" and natural for one member of a crew. |
+| critic (the model a Critique press asks) | critique (le critique) | On its plan card's Critique block. |
 | critique (a plan's) | critique |  |
 | custom API | API personnalisée | Feminine: "une API personnalisée". |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | Cartes de décision / Me demander / Proposer les choix par défaut / Décider automatiquement | |
@@ -126,6 +128,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | fold (where an iPhone Duo folds) | le pli | |
 | folder picker | sélecteur de dossier | The system window for choosing a folder, as the app's own message names it. |
 | font (Settings → Appearance) | police | |
+| forward (another computer's connection passed on) | redirection | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | cadre | Masculine; in the administrator guide's section on the crew's browser. |
 | Full access | Accès complet | a Crew actions mode |
 | gate (the checks work passes before it merges) | point de contrôle | "Ici, rien ne passe par un point de contrôle"; kept apart from "les vérifications". |
@@ -187,7 +190,9 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | middle half (Usage, Cost per task) | moitié centrale | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | De moi | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | modèle | |
+| Most added (an order of Community's Find) | Les plus ajoutés | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | montage | "limite de montages" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | monté | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | Déplacer vers un ordinateur | Opens the picker beside Déplacer vers; its confirm button is Déplacer. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Déplacer sans cela | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Pas maintenant | |
@@ -196,6 +201,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | offline, disconnected (never said) | hors de portée | |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | À la demande / Difficile / Normale / Simple, Difficulté | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Seulement cette fois | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Ordre | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | hors de portée | Never "hors ligne" or "déconnecté". |
 | Override (a merge card's state where your words pass a hold) | Dérogation | The formal word for an exception to a rule; "exception" reads as an error. |
 | Overruled (the Wrapped number) | Corrigées | |
@@ -294,8 +300,9 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | tag (a project's name for a kind of task) | étiquette | The catalog's own word ("Étiquettes", "Ajouter une étiquette"), plain French for a label put on a thing; feminine, so "une étiquette renommée"; a task "porte" one and the verb is "étiqueter". |
 | tailnet (a person's Tailscale network) | votre réseau Tailscale | Never "tailnet", as the Tailscale rows already say. |
 | Take back (a listing the person shared) | Retirer | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | Prendre le contrôle / Rendre le contrôle | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | task | tâche | Feminine, so feed lines about a task agree ("Terminée", "Écartée"). |
-| task board / its lanes | tableau des tâches / En attente de vous, Réserve, En attente, En cours, Terminées · 7 j | |
+| task board / its lanes | tableau des tâches / En attente de vous, Réserve, En attente, En cours, Terminées, 7 derniers jours | |
 | task status (Backlog / Queued / Starting / Working / Idle / Interrupted / Waiting on you / Done / Dropped) | Réserve / En attente / Démarrage / Au travail / Au repos / Interrompue / En attente de vous / Terminée / Écartée | The word beside a task's status mark, on the desktop and the phone alike. |
 | tenant (a Microsoft Entra tenant) | locataire | Microsoft's own French word ("restrictions de locataire"); in the administrator guide's section on the crew's browser. |
 | test call (a live voice model's check) | appel de test | "un court appel de test". |
@@ -324,10 +331,12 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | user (another user account on this computer) | utilisateur | "as {user}" is "sous l’utilisateur {user}", as in "Sous un autre utilisateur". |
 | version (replaces SHA, hash) | version | Feminine: "la version {version}", "une version plus récente". |
 | video generation, video (Settings > Intelligence list) | génération de vidéos, vidéo | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | machine virtuelle | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | vote, voter | "Le vote est clos". |
 | waiting on others (sub-line under Working) | en attente d'autres personnes | |
 | warm working copy | copie de travail déjà prête |  |
 | watch (on a crewmate's change while its checks run) | suivi, suivre | "Le changement est suivi", "le suivi prend fin". |
+| web address (where a browser opens the first mate) | adresse web | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | recherche web | Exa Free keeps its own name. |
 | where the project lives | là où le projet est hébergé | |
 | window wash | voile de la fenêtre | The theme color laid over the blurred background. |

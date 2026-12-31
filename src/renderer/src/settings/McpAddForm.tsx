@@ -11,7 +11,7 @@ import {
 } from "@shared/integrations";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useCopyCode } from "../accounts/CopyCode";
-import { Button, Input } from "../design";
+import { Button, Input, WorkingMark } from "../design";
 import { focusWithRing } from "../design/focus";
 import { useHereAs } from "../devices/useFirstMatePlace";
 
@@ -234,15 +234,21 @@ export function McpAddForm({
 /**
  * An MCP server's sign-in waiting for the person's browser: finish there,
  * the page's address, the host the person's own app's code and secret go
- * to when it is not the page's, and the page again or Cancel. Its first
+ * to when it is not the page's, on a computer that controls the first mate
+ * the field for the address the browser ended on, and the page again or Cancel. Its first
  * button takes the keyboard, since what had it is now pending.
  */
 export function McpSignInWait({
   signingIn,
+  paste,
+  working,
   onAgain,
   onCancel,
 }: {
   signingIn: { name: string; page: string; tokenHost?: string };
+  paste: ReactNode;
+  /** The press still with the first mate's computer. */
+  working: "again" | "cancel" | null;
   onAgain: () => void;
   onCancel: () => void;
 }) {
@@ -268,13 +274,16 @@ export function McpSignInWait({
           </>
         ) : null}
       </div>
+      {paste && <div style={{ marginBlock: "var(--space-2)" }}>{paste}</div>}
       <div className="fm-forges-aside-actions">
         <Button ref={again} variant="secondary" size="sm" onClick={onAgain}>
           {INTEGRATIONS_BROWSER_SIGN_IN_WORDS.again}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <Button variant="ghost" size="sm" pending={working === "cancel"} onClick={onCancel}>
           {INTEGRATIONS_BROWSER_SIGN_IN_WORDS.cancel}
         </Button>
+        {/* Beside it rather than on it, so the page can be asked for again from the keyboard. */}
+        {working === "again" && <WorkingMark />}
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ package com.getinfinitary.kit
 internal object PhoneHello {
     /** The contract changes this phone understands, which the computer reads in its hello. */
     val CHANGES = listOf(
-        PhoneContract.frameParts, PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts,
+        PhoneContract.frameParts, PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.endedCardDrafts, PhoneContract.broughtOverPicks,
+        PhoneContract.reviewModelMenu,
         PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown, PhoneContract.removalNotice,
         PhoneContract.planStepsInBody, PhoneContract.sentPictures, PhoneContract.sentFiles, PhoneContract.cardLabelFacts, PhoneContract.pastCardFiles,
         PhoneContract.secretsAsk, PhoneContract.secretsBring,
@@ -13,10 +14,14 @@ internal object PhoneHello {
         // The call's voice moves this phone's cards, lights a button it waits on the captain's yes for and names a
         // go-to's card by its id.
         PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses, PhoneContract.callVoiceCardIds,
+        // The call's voice brings a section of the card in front into view, and is given that card by section.
+        PhoneContract.callVoiceSections,
         // The call's voice comes between the parts of a long board or card list, never behind all of it.
         PhoneContract.callBetweenParts,
         // A call's exchanges come whole, each under one key, and each piece of speech names its reply.
         PhoneContract.callTurns,
+        // A call that ended on the voice model's account limit says so, never only that it dropped.
+        PhoneContract.callEndLimited,
         PhoneContract.crewmateTranscriptTails, // A read naming the revision it holds gets only the lines after it.
         // A past card's `carried`, the notes, pictures and files that went with its closing choice, which the computer
         // leaves out for a phone that does not list it.
@@ -37,5 +42,9 @@ internal object PhoneHello {
         // Which stop a waiting automation rule has, so Settings names Use on for one it keeps out, and each
         // integration row's Use on, which the settings pages read.
         PhoneContract.integrationUseOn,
+        // An event rule's event as facts, which Settings words in the phone's language.
+        PhoneContract.automationEventFact,
+        // A held page's dialog, which this phone draws and answers over the page.
+        PhoneContract.browserDialogs,
     )
 }

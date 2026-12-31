@@ -8,6 +8,7 @@ import {
   elapsedWords,
   CREWMATE_WORDS as WORDS,
 } from "@shared/crewTranscript";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
 import { messagePicturesGo, picturesBytes, toTurnFile } from "@shared/pictureSets";
@@ -549,7 +550,8 @@ const Composer = memo(function Composer({
             </span>
           )}
           <span className="to" data-crew-sends="">
-            {notes.length > 0 ? sendNotesLabel(notes.length) : WORDS.sendsTo} ·{" "}
+            {notes.length > 0 ? sendNotesLabel(notes.length) : WORDS.sendsTo}
+            {FACT_GAP}
             <KeyCap>{thisDesktop().mac ? "↩" : "Enter"}</KeyCap>
           </span>
         </div>

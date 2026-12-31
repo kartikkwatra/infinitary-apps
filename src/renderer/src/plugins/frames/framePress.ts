@@ -14,10 +14,11 @@
  * go on naming one frame while another holds it (docs/keyboard.md, "Cards
  * and frames"). And it says there each key it heard, though never which.
  *
- * Each word carries the time of the event it tells of, which reaches the
- * page late and in no order with another frame's, so moves are judged by
- * those times. They are wall-clock times: each page's `performance` clock
- * starts anew, and stops while the computer sleeps.
+ * Each word carries the time of the event it tells of, since it reaches the
+ * page late and in no order with another frame's. They are wall-clock times:
+ * each page's `performance` clock starts anew, and stops while the computer
+ * sleeps. Two frames' clocks still differ, so a time says whether a move is
+ * recent and never which of two frames moved first: `beganBefore` says that.
  */
 
 /** How long a press in a frame explains its focus: Chromium's own activation lifespan. */
@@ -28,6 +29,11 @@ const TAB_MS = 500;
 const TAKEN_BACK_MS = 100;
 /** WebKit stamps input that waited for a stalled page when it hands it out, all in one millisecond or the next. */
 const SAME_MOMENT_MS = 2;
+/**
+ * How far apart two frames can date one moment. Each adds up three readings of its own clock, and a browser rounds each
+ * reading by itself: by a millisecond as a rule, and by a sixtieth of a second under Firefox's strict privacy setting.
+ */
+const CLOCKS_APART_MS = 100;
 /** How long a frame may take to say the presses it already began. */
 export const ANSWER_LIMIT_MS = 1_000;
 /** The same for a frame that already took focus, or still owes an answer: a press already on its way. */
@@ -46,20 +52,41 @@ type Doubt = {
 /** The frame that held focus before the page did, and the act that put it there: a Tab in it since moved focus out. */
 type LeftBy = { frame: HTMLIFrameElement; after: number };
 
-/** One stay of focus in a frame. */
-type Stay = { frame: HTMLIFrameElement; gainedAt: number; lostAt: number };
+/**
+ * One stay of focus, in the page or a frame. Its turns place it in the order the page itself heard and asked things,
+ * which no clock's error touches.
+ */
+type Stay = {
+  /** Null for the page's own. */
+  frame: HTMLIFrameElement | null;
+  gainedAt: number;
+  lostAt: number;
+  /** A script was running as it began, which is so for no Tab. */
+  byScript: boolean;
+  /** The latest press made while it lasted, or the one just before that began it. */
+  pressedAt: number;
+  /** A Tab pressed while it lasted, which may have ended it. */
+  tabbedAt: number;
+  begunTurn: number;
+  endedTurn: number;
+  /** The latest question its frame had answered before it began. */
+  afterTurn: number;
+  /** The latest question its frame answered while it lasted. */
+  heldTurn: number;
+};
 
 type Channel = {
   port: MessagePort;
+  /** A press made while the frame did not have focus, until the stay after it begins: it explains no later one. */
   pressedAt: number;
-  tabbedAt: number;
   /** The Tab that moved focus out of the frame, kept when focus then lands in it again. */
   tabbedOutAt: number;
   stay: Stay;
   keyAt: number;
   doubt: Doubt | null;
-  /** What waits for each question the frame has yet to answer, oldest first. */
-  asked: (() => void)[];
+  /** Each question the frame has yet to answer, oldest first, and what waits for it. */
+  asked: { turn: number; answered?: () => void }[];
+  answeredTurn: number;
 };
 
 const channels = new WeakMap<HTMLIFrameElement, Channel>();
@@ -83,19 +110,38 @@ let movedInto: HTMLIFrameElement | null = null;
  * explains the one move after it: a script that takes focus later cannot lean on it.
  */
 let actedAt = Number.NEGATIVE_INFINITY;
+let actedTurn = -1;
+/** The stay it was made in, when that was the page's own. */
+let actedIn: Stay | null = null;
 let tabbedAt = Number.NEGATIVE_INFINITY;
+/** The stays the page had heard of when a Tab was pressed in it, all from before that Tab. */
+let heardBeforeTab: ReadonlySet<Stay> = new Set();
 /**
  * From when a key a frame hears was not meant for it. It is `actedAt`, but for a press or a Tab that brought
  * focus to a page a frame had stalled: the captain may have typed between that act and the page hearing of it.
  */
 let keysFrom = Number.NEGATIVE_INFINITY;
 let leftBy: LeftBy | null = null;
-/** A Tab pressed in `from`, or in the page: it never says where it went. */
-type Tab = { at: number; from: HTMLIFrameElement | null };
-/** The Tab that explains the admitted frame, and the stay it began there once that frame has said it. */
-let tabMove: (Tab & { began?: Stay }) | null = null;
-/** Stays that ended, in the order heard, which is not the order they began in. */
-let passed: Stay[] = [];
+/** A Tab pressed during `stay`: it never says where it went. */
+type Tab = {
+  at: number;
+  stay: Stay;
+  /** Stays from before it, whatever their clocks say. */
+  before: ReadonlySet<Stay>;
+  /** The stays that may have begun since, in the order heard: the Tab began one of them. */
+  begun: Set<Stay>;
+  /** The stay it led to, or the last of the Tabs pressed on from there did, once that is sure. */
+  reached?: Stay;
+  /** The frame that seems to have focus but has not said so. */
+  unsaid?: HTMLIFrameElement;
+};
+/** The Tab that explains the admitted frame, or whose move is still open. */
+let tabMove: Tab | null = null;
+/** Stays that began lately, in the order heard, which is not the order they began in. */
+let lately: Stay[] = [];
+let turn = 0;
+let askedSince: Stay | null = null;
+let pageStay = newStay(null);
 
 /**
  * Starts asking for proof; `heard` runs each time a frame says a press, a Tab or where focus is.
@@ -123,7 +169,8 @@ export function startAdmitting(heard: () => void): () => void {
     heardFrame = () => {};
     pageTookFocus(Date.now());
     pageHolds = false;
-    passed = [];
+    pageStay = newStay(null);
+    lately = [];
   };
 }
 
@@ -141,14 +188,18 @@ export function pageTookFocus(at: number, pressedAt?: number): void {
   keysFrom = pressedAt === undefined ? actedAt : pressedAt - SAME_MOMENT_MS;
   leftBy = left;
   pageHolds = true;
+  pageStay = newStay(null, at);
+  actedIn = pageStay;
   admitted = null;
   lastHeld = null;
   holding.clear();
+  askOthers();
 }
 
 /** The page's own window lost focus, to a frame or to another window. */
 export function pageLostFocus(at: number): void {
   pageHolds = false;
+  pageStay.endedTurn = turn++;
   leftAt = at;
 }
 
@@ -173,7 +224,10 @@ export function expectPresses(at: { readonly current: HTMLIFrameElement | null }
   takers.delete(frame);
   holding.delete(frame);
   if (lastHeld === frame) lastHeld = null;
-  if (admitted === frame) admitted = null;
+  if (admitted === frame) {
+    admitted = null;
+    tabMove = null;
+  }
 }
 
 /** Takes the channel a document's bridge sent. Only the first counts: a script can send another. */
@@ -182,56 +236,109 @@ export function hearPresses(frame: HTMLIFrameElement, port: MessagePort): void {
   const channel: Channel = {
     port,
     pressedAt: Number.NEGATIVE_INFINITY,
-    tabbedAt: Number.NEGATIVE_INFINITY,
     tabbedOutAt: Number.NEGATIVE_INFINITY,
-    stay: { frame, gainedAt: Number.NEGATIVE_INFINITY, lostAt: Number.NEGATIVE_INFINITY },
+    // What the frame says before its first word of focus is of a stay nobody saw begin.
+    stay: { ...newStay(frame), lostAt: Number.NEGATIVE_INFINITY },
     keyAt: Number.NEGATIVE_INFINITY,
     doubt: null,
     asked: [],
+    answeredTurn: -1,
   };
   channels.set(frame, channel);
   port.onmessage = ({ data }) => {
-    const [word, at] = data as [string, number];
+    // The app asks for no proof, and nothing there would ever let go of the frames noted below.
+    if (!guarding) return;
+    const [word, at, byScript] = data as [string, number, boolean?];
+    const { stay } = channel;
     if (word === "said") {
-      channel.asked.shift()?.();
+      const question = channel.asked.shift();
+      if (!question) return;
+      channel.answeredTurn = question.turn;
+      if (lasts(stay)) stay.heldTurn = question.turn;
+      question.answered?.();
       return;
     }
     if (word === "key") {
       const { doubt } = channel;
       channel.keyAt = at;
-      if (doubt && at > doubtedSince(doubt)) doubt.keyAt = Math.min(doubt.keyAt, at);
+      if (doubt && at > doubtedSince(frame, doubt)) doubt.keyAt = Math.min(doubt.keyAt, at);
       settleDoubt(frame);
       return;
     }
-    if (word === "press") channel.pressedAt = at;
-    else if (word === "tab") channel.tabbedAt = at;
-    else if (word === "kept") channel.tabbedAt = Number.NEGATIVE_INFINITY;
+    if (word === "press") (lasts(stay) ? stay : channel).pressedAt = at;
+    else if (word === "tab") stay.tabbedAt = at;
+    else if (word === "kept") stay.tabbedAt = Number.NEGATIVE_INFINITY;
     else if (word === "blur") {
-      channel.stay.lostAt = at;
-      if (channel.tabbedAt > Number.NEGATIVE_INFINITY) channel.tabbedOutAt = channel.tabbedAt;
+      stay.lostAt = at;
+      stay.endedTurn = turn++;
+      if (stay.tabbedAt > Number.NEGATIVE_INFINITY) channel.tabbedOutAt = stay.tabbedAt;
       holding.delete(frame);
       // A frame can say both that it gained and lost focus after the one that holds it now spoke.
       lastHeld = [...holding].at(-1) ?? lastHeld;
       leftAt = Math.max(leftAt, at);
-      // No Tab still to come can have begun an older one. A count would let a script push out the one that matters.
-      const oldest = Date.now() - TAB_MS - SAME_MOMENT_MS;
-      passed = [...passed.filter(({ gainedAt }) => gainedAt >= oldest), channel.stay];
     } else {
       // Where the Tab moved focus may not have spoken yet, or be stalled.
-      const tookBack = channel.tabbedOutAt > actedAt && at - channel.stay.lostAt < TAKEN_BACK_MS;
-      channel.stay = { frame, gainedAt: at, lostAt: Number.POSITIVE_INFINITY };
+      const tookBack = tabUnspent(stay) && at - stay.lostAt < TAKEN_BACK_MS;
+      channel.stay = {
+        ...newStay(frame, at),
+        byScript: byScript === true,
+        pressedAt: channel.pressedAt,
+        afterTurn: channel.answeredTurn,
+      };
+      channel.pressedAt = Number.NEGATIVE_INFINITY;
+      // A script's own is no Tab's, however many there are.
+      if (!byScript) {
+        // No Tab still to come can have begun an older one. A count would let a script push out the one that matters.
+        const oldest = Date.now() - TAB_MS - CLOCKS_APART_MS;
+        lately = [...lately.filter(({ gainedAt }) => gainedAt >= oldest), channel.stay];
+      }
       if (frame === admitted && tookBack) {
         admitted = null;
+        tabMove = null;
         keysFrom = channel.tabbedOutAt - SAME_MOMENT_MS;
       }
       holding.delete(frame);
       holding.add(frame);
       lastHeld = frame;
     }
-    if (tabMove && admitted) admitByTab(admitted, tabMove);
+    if (tabMove) {
+      countBegun(tabMove, channel.stay);
+      admitByTab(tabMove);
+    }
+    askOthers();
     heardFrame();
   };
   heardFrame();
+}
+
+/** A stay as it begins; one nobody saw begin has no time of its own. */
+function newStay(frame: HTMLIFrameElement | null, gainedAt = Number.NEGATIVE_INFINITY): Stay {
+  return {
+    frame,
+    gainedAt,
+    lostAt: Number.POSITIVE_INFINITY,
+    byScript: false,
+    pressedAt: Number.NEGATIVE_INFINITY,
+    tabbedAt: Number.NEGATIVE_INFINITY,
+    begunTurn: turn++,
+    endedTurn: Number.POSITIVE_INFINITY,
+    afterTurn: -1,
+    heldTurn: -1,
+  };
+}
+
+/** Whether `stay` goes on, as far as its frame has said. */
+function lasts(stay: Stay): boolean {
+  return stay.lostAt === Number.POSITIVE_INFINITY;
+}
+
+/** Whether a Tab was pressed during `stay`, in the admitted frame, that explains no move yet. */
+function tabUnspent(stay: Stay): boolean {
+  return (
+    stay.tabbedAt > Number.NEGATIVE_INFINITY &&
+    ((stay.tabbedAt > actedAt && stay.endedTurn > actedTurn) ||
+      (tabMove !== null && tabMove.reached === stay))
+  );
 }
 
 /** The window itself, or the captain by an act at `at`, put focus in `frame`. */
@@ -251,6 +358,8 @@ function admit(frame: HTMLIFrameElement, at: number): void {
   if (doubt) doubt.until = Math.min(doubt.until, at);
   settleDoubt(frame);
   notePageAct(at);
+  actedIn = null;
+  askOthers();
 }
 
 export function admittedFrame(): HTMLIFrameElement | null {
@@ -276,49 +385,148 @@ export function saysPresses(frame: HTMLIFrameElement): boolean {
 /** Admits `frame` if an act of the captain's since their last one explains its focus: a press there, or a Tab. */
 export function explainFocus(frame: HTMLIFrameElement): boolean {
   const now = Date.now();
-  const pressedAt = channels.get(frame)?.pressedAt ?? Number.NEGATIVE_INFINITY;
-  if (pressedAt > actedAt && now - pressedAt < PRESS_LIFESPAN_MS) admitFrame(frame, pressedAt);
-  else if (now - tabbedAt < TAB_MS) admitByTab(frame, { at: tabbedAt, from: null });
-  else if (admitted) {
-    const at = channels.get(admitted)?.tabbedAt ?? Number.NEGATIVE_INFINITY;
-    if (at > actedAt && now - at < TAB_MS) admitByTab(frame, { at, from: admitted });
+  const press = pressFor(frame);
+  if (press?.sure) admitFrame(frame, press.at);
+  // Tabs pressed one right after another: each moves on from the frame the last one reached.
+  for (let from = undefined as typeof admitted | undefined; from !== admitted; ) {
+    if (admitted === frame) return true;
+    from = admitted;
+    const stay = from && channels.get(from)?.stay;
+    if (stay && stay !== tabMove?.stay && tabUnspent(stay) && now - stay.tabbedAt < TAB_MS)
+      admitByTab(tabFrom(stay.tabbedAt, stay), frame);
+    else if (now - tabbedAt < TAB_MS) admitByTab(tabFrom(tabbedAt, pageStay), frame);
+    else if (tabMove && !tabMove.reached) admitByTab(tabMove, frame);
   }
   return admitted === frame;
 }
 
-/**
- * Admits the frame a Tab moved into: the first that gained focus since. `frame` is the one it seems to be, which has
- * focus or was admitted for this Tab already; until it says when it gained focus, no other can be earlier. The frame
- * the Tab was pressed in does not count.
- */
-function admitByTab(frame: HTMLIFrameElement, tab: NonNullable<typeof tabMove>): void {
-  const since = tab.at - SAME_MOMENT_MS;
-  const stay = channels.get(frame)?.stay;
-  let began = tab.began ?? (stay && stay.gainedAt >= since ? stay : undefined);
-  for (const each of passed)
-    if (
-      began &&
-      each.gainedAt >= since &&
-      each.frame !== tab.from &&
-      each.frame.isConnected &&
-      (each.gainedAt - began.gainedAt || each.lostAt - began.lostAt) < 0
-    )
-      began = each;
-  const first = began?.frame ?? frame;
-  if (first !== admitted) {
-    if (first === frame) admitFrame(frame, tab.at);
-    else {
-      admit(first, tab.at);
-      keysFrom = since;
-    }
-  }
-  // A later word can still name an earlier frame.
-  tabMove = { ...tab, ...(began ? { began } : {}) };
+/** The press that put focus in `frame`, if the captain made one since their last act, and whether that is sure. */
+function pressFor(frame: HTMLIFrameElement): { at: number; sure: boolean } | null {
+  const channel = channels.get(frame);
+  if (!channel) return null;
+  const { stay } = channel;
+  const at = lasts(stay) ? stay.pressedAt : channel.pressedAt;
+  if (at <= actedAt || Date.now() - at >= PRESS_LIFESPAN_MS) return null;
+  // Two clocks cannot order a press and an act this close, but the act would have ended a stay from before it.
+  const outlasts =
+    Math.max(stay.afterTurn, stay.heldTurn) > actedTurn ||
+    (actedIn !== null && surelyBefore(actedIn, stay));
+  return { at, sure: at > actedAt + CLOCKS_APART_MS || (lasts(stay) && outlasts) };
 }
 
-/** Runs the window's own give-back to the admitted frame, which says no more than the Tab that explains it did. */
+function tabFrom(at: number, stay: Stay): Tab {
+  const before = new Set(stay.frame ? tabMove?.before : heardBeforeTab).add(stay);
+  if (stay.frame && tabMove) before.add(tabMove.stay);
+  const tab: Tab = { at, stay, before, begun: new Set() };
+  for (const each of lately) countBegun(tab, each);
+  return tab;
+}
+
+/** Counts `stay` as one that may have begun since `tab`, unless it did not. */
+function countBegun(tab: Tab, stay: Stay): void {
+  if (
+    !stay.byScript &&
+    !tab.before.has(stay) &&
+    !beganBefore(stay, tab.stay) &&
+    stay.gainedAt >= tab.at - CLOCKS_APART_MS &&
+    stay.gainedAt < tab.at + TAB_MS + CLOCKS_APART_MS
+  )
+    tab.begun.add(stay);
+}
+
+/**
+ * Whether `one` surely began before `other`, by what the page heard and asked. A frame says its own in order. Of two
+ * frames only one holds focus at a time: `other` still went on when asked after `one` was heard to end, or had yet to
+ * begin when its frame answered a question asked after `one` was heard to begin.
+ */
+function beganBefore(one: Stay, other: Stay): boolean {
+  if (one.frame === other.frame) return one.begunTurn < other.begunTurn;
+  return one.endedTurn < other.heldTurn || one.begunTurn < other.afterTurn;
+}
+
+/** Whether `one` surely began before `other`, by turns or by times no clock's error reaches. */
+function surelyBefore(one: Stay, other: Stay): boolean {
+  return other.gainedAt > one.gainedAt + CLOCKS_APART_MS || beganBefore(one, other);
+}
+
+/**
+ * Admits the frame `tab` moved focus into: the one that surely gained it since, and before any other that did.
+ * No clock says which was first (docs/browser-door.md). Until it is sure, the Tab explains no frame's focus.
+ * `frame` seems to have focus, and until it says so and no other has, the Tab is taken to have moved there.
+ */
+function admitByTab(tab: Tab, frame?: HTMLIFrameElement): void {
+  const from = tab.stay.frame;
+  // Such a stay may have come first: its own Tab then moved focus on from there.
+  const tabbedOn = (each: Stay) => !lasts(each) && each.tabbedAt > Number.NEGATIVE_INFINITY;
+  // The Tab led out of its frame, and only another Tab leads back into it.
+  const begun = [...tab.begun].filter(
+    (each, _at, all) => each.frame !== from || all.some(tabbedOn),
+  );
+  tab.reached = begun.find(
+    (each) =>
+      // Whatever began after the stay the Tab was pressed in began after that stay's end, and so after the Tab.
+      surelyBefore(tab.stay, each) &&
+      begun.every(
+        (other) => other.frame === each.frame || tabbedOn(other) || beganBefore(each, other),
+      ),
+  );
+  if (frame && frame !== from && Date.now() - tab.at < TAB_MS) tab.unsaid = frame;
+  const spoken = tab.unsaid && channels.get(tab.unsaid);
+  const unsaid = spoken && lasts(spoken.stay) ? undefined : tab.unsaid;
+  const first = begun.length === 0 ? unsaid : tab.reached?.frame;
+  // Its document may have gone since, and the next one is not where the Tab went.
+  const reached = first?.isConnected && channels.has(first) ? first : null;
+  // Focus the frame Tab was pressed in has again is its own taking, unless Tabs surely led back there.
+  const stayed = from && channels.get(from)?.stay === tab.stay ? from : null;
+  const to = reached ?? stayed;
+  // Only `admit` ends a doubt about the frame's focus.
+  if (!to) admitted = null;
+  else if (to !== admitted) {
+    if (to === frameInFocus()) admitFrame(to, tab.at);
+    else admit(to, tab.at);
+  }
+  // A later word can still name an earlier frame.
+  tabMove = tab;
+}
+
+/**
+ * Asks every other frame as the page or the admitted frame begins a stay: once a frame has answered, whatever it says
+ * next came after that beginning, as `beganBefore` needs to know of a Tab pressed there.
+ */
+function askOthers(): void {
+  const stay = pageHolds ? pageStay : admitted && channels.get(admitted)?.stay;
+  if (!stay || stay === askedSince) return;
+  askedSince = stay;
+  for (const each of otherFrames(admitted)) ask(each);
+}
+
+/** Whether the captain may have put focus in a frame `frame` then took it from, though nothing proves they did. */
+export function mayHaveTakenFromFrame(frame: HTMLIFrameElement): boolean {
+  if (tabMove && !tabMove.reached && [...tabMove.begun].some((stay) => stay.frame !== frame))
+    return true;
+  return otherFrames(frame).some((each) => {
+    const pressedAt = channels.get(each)?.stay.pressedAt;
+    return pressedAt !== undefined && pressedAt > actedAt;
+  });
+}
+
+/** Whether a Tab pressed in the page may just have moved focus into a frame. */
+export function tabPending(): boolean {
+  return tabMove !== null || Date.now() - tabbedAt < TAB_MS;
+}
+
+/** Whether a press or a Tab may explain focus in `frame` once it answers again. */
+export function mayExplain(frame: HTMLIFrameElement): boolean {
+  return (
+    pressFor(frame) !== null || (tabMove !== null && !tabMove.reached && tabMove.begun.size > 0)
+  );
+}
+
+/** Runs the window's own give-back to the admitted frame, which says no more than the Tab that surely explains it did. */
 export function keepTabMove<T>(giveBack: () => T): T {
-  const kept = tabMove;
+  const kept = tabMove?.reached ? tabMove : null;
+  // Focus goes back to where an unsure Tab was pressed, and from then on it explains nothing.
+  if (!kept && tabMove) tabMove.stay.tabbedAt = Number.NEGATIVE_INFINITY;
   const frame = admitted;
   const given = giveBack();
   if (admitted === frame) tabMove = kept;
@@ -342,15 +550,32 @@ export function tabStayed(): void {
 /** The captain pressed or typed in the page itself, or focus moved, at `at`. */
 export function notePageAct(at: number, tab = false): void {
   actedAt = at;
+  actedTurn = turn++;
+  actedIn = pageStay.endedTurn === Number.POSITIVE_INFINITY ? pageStay : null;
   keysFrom = at;
   leftBy = null;
   tabMove = null;
   tabbedAt = tab ? actedAt : Number.NEGATIVE_INFINITY;
+  heardBeforeTab = new Set(tab ? lately : []);
 }
 
 function askLimit(frame: HTMLIFrameElement): number {
-  const owes = (channels.get(frame)?.asked.length ?? 0) > 0;
+  const owes = channels.get(frame)?.asked.some(({ answered }) => answered) === true;
   return takers.has(frame) || owes ? DOUBTED_LIMIT_MS : ANSWER_LIMIT_MS;
+}
+
+function ask(frame: HTMLIFrameElement, answered?: () => void): void {
+  const channel = channels.get(frame);
+  if (!channel) return;
+  channel.asked.push({ turn: turn++, answered });
+  channel.port.postMessage("ask");
+}
+
+/** Every frame that can say where focus went, but `frame`: from the page, since a list here would keep frames long gone. */
+export function otherFrames(frame: HTMLIFrameElement | null): HTMLIFrameElement[] {
+  return [...document.querySelectorAll("iframe")].filter(
+    (each) => each !== frame && channels.has(each),
+  );
 }
 
 /**
@@ -368,10 +593,13 @@ export function askPresses(
   const channel = channels.get(frame);
   if (!channel) return { soon: Promise.resolve(), said: Promise.resolve(false) };
   const since = actedAt;
+  const passed = lasts(channel.stay) ? null : channel.stay;
   const said = new Promise<boolean>((resolve) => {
-    channel.asked.push(() => resolve(channel.pressedAt > since));
+    ask(frame, () => {
+      const { stay, pressedAt } = channel;
+      resolve(Math.max(pressedAt, stay === passed ? pressedAt : stay.pressedAt) > since);
+    });
   });
-  channel.port.postMessage("ask");
   const soon = new Promise<void>((resolve) => {
     const timer = window.setTimeout(resolve, limit);
     void said.then(() => {
@@ -386,23 +614,28 @@ export function askPresses(
 export function doubtFrame(frame: HTMLIFrameElement): void {
   const channel = channels.get(frame);
   if (!channel || channel.doubt?.until === Number.POSITIVE_INFINITY) return;
+  const tab = tabMove && admitted !== tabMove.stay.frame ? tabMove : null;
   const doubt = {
-    since: keysFrom,
+    since: tab ? tab.at - clocksApart(frame, tab.stay.frame) : keysFrom,
     leftBy,
     until: Number.POSITIVE_INFINITY,
     keyAt: Number.POSITIVE_INFINITY,
   };
   // Its word can come before the page hears that it lost focus.
-  if (channel.keyAt > doubtedSince(doubt)) doubt.keyAt = channel.keyAt;
+  if (channel.keyAt > doubtedSince(frame, doubt)) doubt.keyAt = channel.keyAt;
   channel.doubt = doubt;
 }
 
 /** The frame says its Tab later than the page hears that focus moved, so this looks each time. */
-function doubtedSince({ since, leftBy }: Doubt): number {
+function doubtedSince(frame: HTMLIFrameElement, { since, leftBy }: Doubt): number {
   const tabbed = leftBy && channels.get(leftBy.frame)?.tabbedOutAt;
-  return leftBy && tabbed && tabbed > leftBy.after
-    ? Math.min(since, tabbed - SAME_MOMENT_MS)
-    : since;
+  if (!leftBy || !tabbed || tabbed <= leftBy.after) return since;
+  return Math.min(since, tabbed - clocksApart(frame, leftBy.frame));
+}
+
+/** How far apart `frame` and the page or frame a Tab was pressed in can date it. */
+function clocksApart(frame: HTMLIFrameElement, from: HTMLIFrameElement | null): number {
+  return from === frame ? SAME_MOMENT_MS : CLOCKS_APART_MS;
 }
 
 /**

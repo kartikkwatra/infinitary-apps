@@ -193,7 +193,7 @@ struct PhoneRuleView: View {
                 PhoneDot(tone: run.tone).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
                 Text(run.state).font(PhoneFont.body).foregroundStyle(PhoneTheme.text)
             }
-            Text(run.line).font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary)
+            Text(run.line).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
             if let note = run.note {
                 Text(note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).fixedSize(horizontal: false, vertical: true)
             }

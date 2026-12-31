@@ -77,6 +77,67 @@ describe("JobManager (R2: the exit is the wake)", () => {
     expect(jobs.hasRunningJobs("t1")).toBe(false);
   });
 
+  // INF-18981: the client's call of a command that runs inside an environment is a run here, and
+  // the person's interrupt ends that call as it ends the client's own.
+  it("ends a command inside its limit when its caller gives it up, and leaves a job alone", async () => {
+    const { jobs } = manager();
+    const caller = new AbortController();
+    const command = "echo began; sleep 60";
+    const held = jobs.run({ ownerId: "t1", command, cwd: "/tmp", signal: caller.signal });
+    const job = await jobs.run({
+      ownerId: "t1",
+      command,
+      cwd: "/tmp",
+      background: true,
+      signal: caller.signal,
+    });
+    caller.abort();
+    expect(await held).toMatchObject({ kind: "done", exitCode: null });
+    expect(job.kind).toBe("job");
+    expect(jobs.runningJobCount("t1")).toBe(1);
+    jobs.disposeAll();
+  });
+
+  it("names the command as its owner wrote it, whatever its shell runs for it", async () => {
+    const { jobs, exits } = manager();
+    await jobs.run({
+      ownerId: "t1",
+      command: "make",
+      script: "cd / && pwd",
+      cwd: "/tmp",
+      background: true,
+    });
+    await vi.waitFor(() => expect(exits).toHaveLength(1));
+    expect(exits[0]).toMatchObject({ command: "make", tail: "/" });
+  });
+
+  // INF-18981: a crewmate inside an environment reads its shell's folder off a line the app
+  // adds to its command. The command never printed it, so nobody told of the output may see it.
+  it("keeps the caller's marked line out of what a command and a job printed, and out of its file", async () => {
+    const { jobs, exits } = manager();
+    const run = { ownerId: "t1", command: "make", cwd: "/tmp", mark: "mark-1" };
+    const script = "echo made; printf '\\nmark-1 /a b\\n'";
+    expect(await jobs.run({ ...run, script })).toEqual({
+      kind: "done",
+      exitCode: 0,
+      output: "made",
+      marked: "/a b",
+    });
+    // What a program left running prints after it pushes the line out to the job's file.
+    const files: (string | undefined)[] = [];
+    await jobs.run({
+      ...run,
+      script: `${script}; sleep 0.2; seq 1 9000`,
+      background: true,
+      jobEnded: ({ file }) => files.push(file),
+    });
+    await vi.waitFor(() => expect(files).toHaveLength(1), 5_000);
+    const spilled = readFileSync(files[0] ?? "", "utf8");
+    expect(spilled.startsWith("made\n1\n2\n")).toBe(true);
+    expect(exits[0]?.tail.endsWith("\n9000")).toBe(true);
+    expect(spilled + exits[0]?.tail).not.toContain("mark-1");
+  });
+
   it("on Windows with no Git Bash, answers that Git for Windows is needed and never runs the Linux subsystem's bash", async () => {
     // INF-1238 (D6): Pi's lookup falls back to the first bash.exe on the
     // search path, which at shell-pc is WSL's; these are its two answers there

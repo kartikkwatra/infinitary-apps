@@ -515,7 +515,7 @@ extension PhoneJourney {
     root.descendants(matching: .any).matching(identifier: "tasks-column").firstMatch
 }
 
-/// INF-209: read the sidebar's own Activity or Tasks segment, never the identically named tab.
+/// INF-209: read the sidebar's own Activity or Tasks segment, never the identically named tab or the Tasks list's switch.
 @MainActor func phoneSidebarRail(_ name: String, in sidebar: XCUIElement) -> XCUIElement {
-    sidebar.buttons[name]
+    sidebar.segmentedControls["sidebar-picker"].buttons[name]
 }

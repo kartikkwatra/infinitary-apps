@@ -6,10 +6,10 @@ import { CONTRACT_CHANGES, changesWithout } from "../connection/contractChanges"
 import type { BoundTool } from "../session/tools";
 import type { SessionHostOptions } from "./sessionHost";
 
-// Intent: INF-9584's approved plan, part 6 (`switch`): with a runtime's switch
-// on, a crewmate with a shell on every computer is served no bridged app tool;
-// on a computer that runs work, the home's spec asks for commands and that
-// computer grants them to the conversation's shell instead.
+// Intent: INF-9584's approved plan, part 6 (`switch`), and direction d:d-ujycf8: a crewmate on
+// every computer is served no bridged app tool. On a computer that runs work, the home's spec
+// asks for commands, which that computer grants to the conversation's shell or runs through a
+// command tool.
 
 sessionHostHooks();
 
@@ -31,10 +31,9 @@ function channel() {
 }
 
 describe("a conversation on a computer that runs work", () => {
-  it("holds its bridged tools only as shell commands when the home asks for commands", async () => {
+  it("holds its bridged tools only as shell commands", async () => {
     const { commands, granted } = channel();
     const at = await placed({ commands });
-    at.spec.appCommands = true;
     await at.open();
     const served = at.opened[0]?.tools?.map((tool) => tool.name) ?? [];
     const bridged = at.spec.tools.filter(isBridgedAppTool);
@@ -46,20 +45,9 @@ describe("a conversation on a computer that runs work", () => {
     expect(at.opened[0]?.shell?.path).toContain("/app/axi-bin");
   });
 
-  it("serves its bridged tools and grants them to its shell too when the home asks for tools", async () => {
-    const { commands, granted } = channel();
-    const at = await placed({ commands });
-    await at.open();
-    const served = at.opened[0]?.tools?.map((tool) => tool.name) ?? [];
-    const bridged = at.spec.tools.filter(isBridgedAppTool);
-    expect(served.filter(isBridgedAppTool).toSorted()).toEqual(bridged.toSorted());
-    expect(granted.map((names) => names.toSorted())).toEqual([bridged.toSorted()]);
-  });
-
   // Intent: INF-16650's plan, part 1 (`agent-sql`): every crewmate but an unsafe data reader holds
-  // `infinitary-task-axi sql`, and only as a command, so a crewmate there on tools holds it in its
-  // shell and never as a typed tool.
-  it("holds the record query in its shell alone when the home asks for tools", async () => {
+  // `infinitary-task-axi sql`, and only as a command.
+  it("holds the record query in its shell alone", async () => {
     const { commands, granted } = channel();
     const at = await placed({ commands, homeChanges: CONTRACT_CHANGES.names });
     at.spec.tools = [...at.spec.tools, "sql"];
@@ -67,6 +55,30 @@ describe("a conversation on a computer that runs work", () => {
     const served = at.opened[0]?.tools?.map((tool) => tool.name) ?? [];
     expect(served).not.toContain("sql");
     expect(granted[0]).toContain("sql");
+  });
+
+  // Intent: direction d:d-ujycf8, every seat reaches the app's tools only as commands. A home from
+  // before that asks for tools by name, and a computer whose task channel is down can grant no
+  // command: neither opens a conversation with the tools missing or served another way.
+  it("opens nothing for a home that asks for tools, or for commands it has no channel to carry", async () => {
+    const asks = async (spec: Record<string, unknown>, commands = true) => {
+      const { commands: grants, granted } = channel();
+      const at = await placed(commands ? { commands: grants } : {});
+      delete at.spec.appCommands;
+      delete at.spec.appCommandTool;
+      Object.assign(at.spec, spec);
+      const refused = await at.open().then(
+        () => undefined,
+        (error: unknown) => (error as Error).message,
+      );
+      expect(at.opened).toEqual([]);
+      expect(granted).toEqual([]);
+      return refused;
+    };
+    const older = "The computer where the first mate lives runs an older Infinitary";
+    expect(await asks({})).toContain(older);
+    expect(await asks({ appCommands: true, fenced: true })).toContain(older);
+    expect(await asks({ appCommands: true }, false)).toContain("has no task channel");
   });
 
   // Intent: INF-16001's approved plan, answer `rules`: a builder opens the moved rules on every
@@ -94,7 +106,6 @@ describe("a conversation on a computer that runs work", () => {
   // as the channel's command tool refuses it, and never asks the home to start one.
   it("refuses a program through its command tool under a sandbox policy, asking the home nothing", async () => {
     const at = await placed({ homeChanges: CONTRACT_CHANGES.names });
-    at.spec.appCommandTool = true;
     at.spec.tools = [...at.spec.tools, "start_program"];
     await at.open();
     const opened = at.opened[0];
@@ -131,7 +142,6 @@ describe("a bare task command on a computer that runs work", () => {
     const { commands, homes } = channel();
     const at = await placed({ commands, homeChanges: CONTRACT_CHANGES.names });
     at.home.answer("inf:work:task-command-facts", { facts: FACTS });
-    at.spec.appCommands = true;
     await at.open();
     const appHome = homes[0];
     expect(appHome).toBeDefined();
@@ -146,7 +156,6 @@ describe("a bare task command on a computer that runs work", () => {
     const { commands, homes } = channel();
     const at = await placed({ commands, homeChanges: CONTRACT_CHANGES.names });
     const held = at.home.hold("inf:work:task-command-facts");
-    at.spec.appCommands = true;
     await at.open();
     const started = Date.now();
     expect(await homes[0]?.("tasks")).toEqual({});
@@ -162,7 +171,6 @@ describe("a bare task command on a computer that runs work", () => {
     const bare = async (fenced: boolean) => {
       const at = await placed({ homeChanges: CONTRACT_CHANGES.names });
       at.home.answer("inf:work:task-command-facts", { facts: FACTS });
-      at.spec.appCommandTool = true;
       if (fenced) at.spec.fenced = true;
       await at.open();
       const tool = at.opened[0]?.tools?.find((each) => each.name === "app_command");
@@ -205,7 +213,6 @@ describe("a bare task command on a computer that runs work", () => {
   it("refuses a reader's review window reads through its command tool there", async () => {
     const at = await placed({ homeChanges: CONTRACT_CHANGES.names });
     at.home.answer("inf:work:task-command-facts", { facts: FACTS });
-    at.spec.appCommandTool = true;
     at.spec.fenced = true;
     await at.open();
     const tool = at.opened[0]?.tools?.find((each) => each.name === "app_command");
@@ -226,7 +233,6 @@ describe("a bare task command on a computer that runs work", () => {
   it("serves only the verbs when the home is older", async () => {
     const { commands, homes } = channel();
     const at = await placed({ commands, homeChanges: changesWithout("task-command-facts") });
-    at.spec.appCommands = true;
     await at.open();
     expect(homes).toEqual([undefined]);
   });

@@ -201,6 +201,7 @@ async function check(
       expiresAt: clock + 6 * 24 * HOUR,
       version: 1,
       showDecision: false,
+      preview: "none",
       decided: null,
       decidePending: false,
     });

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "refresh-test-times-weights-19",
+      "reason": "Refreshes measured test times and the unit-test read ledger for repository CI; app behavior is unchanged."
+    }
+  ]
+}

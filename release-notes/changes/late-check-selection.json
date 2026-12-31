@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "late-check-selection",
+      "reason": "Changes only which tests and journeys the repository runs before merging. Nothing in the app changes."
+    }
+  ]
+}

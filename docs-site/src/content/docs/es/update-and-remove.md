@@ -6,6 +6,7 @@ description: Cómo recibe cada tipo de instalación una nueva versión estable, 
 Infinitary busca una nueva versión estable cada pocas horas.
 Buscar no descarga nada, y no se instala nada hasta que lo eliges.
 Una actualización conserva tu trabajo guardado.
+Una actualización que inicias en Infinitary espera a que el mensaje o la respuesta que estás escribiendo o dictando se envíe o se borre.
 
 ## Cuando sale una nueva versión {#when-a-new-version-is-out}
 
@@ -66,6 +67,9 @@ Homebrew cierra Infinitary mientras lo reemplaza, así que vuelve a abrir Infini
   Necesita poder cambiar la carpeta en la que está la AppImage.
 - **Arch, Omarchy y NixOS** se actualizan a través de su propio gestor de paquetes.
   El aviso muestra el comando, con **Copiar comando**; ejecútalo en una terminal.
+  En NixOS solo muestra uno para una copia en tu propio perfil de Nix.
+  Para una copia que instala tu configuración de Nix, te dice que reemplaces ahí la receta y reconstruyas; después, abre Infinitary de nuevo.
+  [Actualizarlo](/es/a-computer-with-no-screen/#update-it) tiene los pasos para NixOS.
 
 Si la instalación no puede terminar, no cambia nada y el trabajo de tu tripulación sigue adelante.
 El aviso muestra entonces un comando que instala la misma versión a mano.

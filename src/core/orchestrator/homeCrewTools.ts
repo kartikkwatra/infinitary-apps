@@ -1,4 +1,4 @@
-import type { SignInsNow } from "../computers/computers";
+import type { Computer } from "../computers/computers";
 import type { DeviceSignIns } from "../devices/deviceSignIns";
 import type { HostCapabilities } from "../host";
 import { HomeImages, type HomeImagesOptions } from "../image/homeImages";
@@ -43,7 +43,7 @@ export function openHomeCrewTools({
   vault: Pick<AccountVault, "list">;
   sessionFactories: SessionFactories;
   crewBinder: Pick<SessionBinder, "bindAccount">;
-  homeRouting: Pick<HomeRouting, "accounts" | "routableModels" | "slots">;
+  homeRouting: Pick<HomeRouting, "accounts" | "routableModels" | "selectors" | "slots">;
   quota: Pick<QuotaService, "latestModels">;
   placed: Pick<PlacedSessions, "served">;
   deviceSignIns: Pick<DeviceSignIns, "deviceIds">;
@@ -66,17 +66,30 @@ export function openHomeCrewTools({
     // A task on a computer that runs work searches with a model its sign-ins serve.
     poolThere: async (deviceId, taskId) => {
       const pool = await placed.served(deviceId, false, taskId);
-      return { available: slots.routable(pool.available).models, catalog: pool.catalog };
+      return {
+        available: slots.routable(pool.available, pool.leftOut).models,
+        catalog: pool.catalog,
+      };
     },
     recordUsage,
   });
   // The crew's pictures from a Codex plan or Grok subscription, from the Image generation
   // list (docs/image-generation.md), reading each computer's accounts through the port once
-  // `attachSignIns` hands it over.
-  let crewSignIns: (machineId: string) => SignInsNow | null = () => null;
+  // `attachComputers` hands it over.
+  let computerOf: (machineId: string) => Pick<Computer, "id" | "signIns"> | undefined = () =>
+    undefined;
+  const signIns = (machineId: string) => computerOf(machineId)?.signIns.now() ?? null;
+  // Use on, read by the computer's own selector as a crewmate's pick there reads it.
+  const allows = (machineId: string, accountId: string, taskId: string) => {
+    const computer = computerOf(machineId);
+    if (!computer) return false;
+    const there = homeRouting.selectors.at(computer.id);
+    return there.allows(accountId, there.projectOf(taskId));
+  };
   const images = new HomeImages({
     choice: () => settings.getImageGeneration(),
-    signIns: (machineId) => crewSignIns(machineId),
+    signIns,
+    allows,
     workComputers: () => deviceSignIns.deviceIds(),
     sessions: sessionFactories,
     bindAccount: (accountId, providerId) => crewBinder.bindAccount(accountId, providerId),
@@ -87,7 +100,8 @@ export function openHomeCrewTools({
   // Its videos from a Grok subscription, from the Video generation list (docs/video-generation.md).
   const videos = new HomeVideos({
     choice: () => settings.getVideoGeneration(),
-    signIns: (machineId) => crewSignIns(machineId),
+    signIns,
+    allows,
     workComputers: () => deviceSignIns.deviceIds(),
     bindAccount: (accountId, providerId) => crewBinder.bindAccount(accountId, providerId),
     requests: new VideoRequests(paths.userData),
@@ -100,8 +114,8 @@ export function openHomeCrewTools({
     webSearch,
     images,
     videos,
-    attachSignIns(signIns: (machineId: string) => SignInsNow | null): void {
-      crewSignIns = signIns;
+    attachComputers(atMachine: typeof computerOf): void {
+      computerOf = atMachine;
     },
   };
 }

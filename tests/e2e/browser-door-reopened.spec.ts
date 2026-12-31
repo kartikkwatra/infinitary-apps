@@ -27,12 +27,12 @@ test("a removed browser opened again keeps saying it is not paired once the wind
     browser = await chromium.launch(chromiumLaunchOptions({}));
     const context = await browser.newContext();
     const paired = await context.newPage();
-    await pairTab(page, paired);
+    await pairTab(launched.app, page, paired);
     await paired.close();
 
     // A second link keeps the door open once the only paired browser is gone.
     await pressKey(page.locator('[data-device-add="browser"]'), "Enter");
-    await expect(page.locator("[data-browser-panel] [data-browser-link]").first()).toBeVisible();
+    await expect(page.locator("[data-browser-panel] [data-browser-here]")).toBeVisible();
     await pressKey(page.locator("[data-browser-row]").getByRole("button"), "Enter");
     await expect(page.locator("[data-browser-row]")).toHaveCount(0);
 

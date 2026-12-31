@@ -81,6 +81,8 @@ export function runtimeKind(spec: SessionSpec | undefined): string | undefined {
 export function setupWithFlagship(options: {
   accounts: FlagshipAccount[];
   availableModels?: { provider: string; id: string }[];
+  /** The providers only a key set on the computer could ever have served; none unless a test names one. */
+  onlyComputerKeyServed?: readonly string[];
   catalog?: {
     provider: string;
     id: string;
@@ -100,8 +102,6 @@ export function setupWithFlagship(options: {
   seatsNameTheirModel?: boolean;
   /** Each Pi seat attach waits for this, as a real one waits on its runtime. */
   attachReady?: () => Promise<void>;
-  /** Which backends serve commands in place of tools; absent, none does. */
-  appToolCommands?: Parameters<typeof createTrackedAgent>[0]["appToolCommands"];
   /** The automations the first mate's seat reads at a move. */
   scheduler?: Parameters<typeof createTrackedAgent>[0]["scheduler"];
   /** The first mate's side of a usage ledger: a real one's records (`firstmateUsage`) replace `usages`. */
@@ -237,9 +237,9 @@ export function setupWithFlagship(options: {
     flagship,
     ...(options.recheckAllowance ? { recheckAllowance: options.recheckAllowance } : {}),
     ...(options.savedResetsSpent ? { savedResetsSpent: options.savedResetsSpent } : {}),
-    ...(options.appToolCommands ? { appToolCommands: options.appToolCommands } : {}),
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     availableModels: () => options.availableModels ?? [{ provider: "openai-codex", id: "gpt-5.5" }],
+    onlyComputerKeyServed: (provider) => options.onlyComputerKeyServed?.includes(provider) === true,
     quotaModels: () => (options.catalog ? { generatedAt: "", models: options.catalog } : undefined),
     quotaLine: () => "quota",
     repos,

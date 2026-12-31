@@ -55,6 +55,7 @@ Dans l’onglet de cet ordinateur dans **Réglages → Intelligence**, appuyez s
 Chaque compte garde sa connexion dans un dossier qui lui est propre sur cet ordinateur, si bien que la connexion Claude d’un terminal sur cet ordinateur reste telle quelle.
 Pour y ajouter un autre abonnement Claude, appuyez sur **Ajouter un autre compte Claude** et connectez-vous de la même façon.
 Le travail qui s’exécute sur cet ordinateur utilise ses propres comptes Claude : d’abord le compte réglé sur **Privilégier pour le travail de l’équipage**, puis celui qui a le plus d’allocation à dépenser.
+Là aussi, un compte préféré auquel il reste 10 % ou moins laisse la place à un compte qui a davantage.
 Le travail là-bas n’utilise que les comptes de cet ordinateur dont le réglage **Utiliser pour** inclut son projet.
 Quand un compte là-bas épuise son quota en cours de tâche, ses tâches passent d’elles-mêmes, entre deux tours, à un autre compte Claude de cet ordinateur qui a encore du quota et que leur projet peut utiliser, et le travail reste sur cet ordinateur.
 **Déconnecter** déconnecte le dossier de ce compte sur cet ordinateur.
@@ -169,6 +170,7 @@ Ouvrez le menu d’un compte, les trois points sur sa ligne, pour ces choix.
 Ses réglages viennent en premier, chacun avec un interrupteur qui montre s’il est activé ; en choisir un l’active ou le désactive, et le menu reste ouvert.
 
 - **Privilégier pour le travail de l’équipage** fait utiliser ce compte en premier par votre équipage.
+  Quand il lui reste 10 % ou moins et qu’un autre compte de votre équipage chez ce fournisseur a davantage, le nouveau travail de l’équipage utilise l’autre, et Activité le signale une fois.
   Un ✱ le signale.
 - **En pause** arrête tout travail sur ce compte tant que son interrupteur est activé.
 - **Utiliser pour** fixe les projets qui peuvent utiliser ce compte : **Tous les projets**, par défaut, ou **Projets choisis**, que vous cochez dans une liste qui s’ouvre sous la ligne.
@@ -182,6 +184,8 @@ Quand aucun compte ne peut faire tourner un projet, son travail attend, et une l
 
 Quand vous avez au moins deux comptes du fournisseur qu’utilise votre second, les Réglages vous laissent choisir celui sur lequel votre second répond.
 Une étiquette **second** signale ce compte.
+Le travail de l’équipage utilise ce compte en dernier.
+Le nouveau travail de l’équipage ne le prend que si aucun autre compte de ce fournisseur ne peut s’en charger, ou tant qu’il reste 10 % ou moins à tous les autres qui le peuvent et plus de 15 % à celui-ci.
 
 ## Nouveaux modèles {#new-models}
 
@@ -198,6 +202,10 @@ Pour un compte Claude, elle indique la version de Claude Code qui a répondu.
 Pour tout compte, elle nomme chaque modèle nouveau sur le tableau des modèles et où il se trouve, ou indique qu’il n’y a aucun nouveau modèle.
 Un compte connecté sur un autre de vos ordinateurs qui exécute du travail propose la même option sous le nom de cet ordinateur, et la vérification se fait sur cet ordinateur.
 Si l’Infinitary de cet ordinateur est plus ancien, l’option vous demande d’abord de mettre Infinitary à jour là-bas.
+
+Dès que vous changez vous-même le niveau d’un modèle dans **Modèles**, un modèle classé dans **Inutilisés** n’est plus jamais choisi de lui-même.
+Quand aucun modèle de vos niveaux n’est disponible, parce que ses comptes sont en pause, déconnectés ou sans session ouverte, le travail de l’équipage et les revues attendent en disant pourquoi jusqu’au retour de l’un d’eux, et les questions de décision d’Infinitary restent sans réponse.
+Un modèle que vous nommez pour une tâche fonctionne toujours.
 
 ## Vitesse de l’équipage {#crew-speed}
 
@@ -264,7 +272,7 @@ Une fois ce réglage modifié sur opencode.ai, appuyez sur **Actualiser** dans R
 
 ChatGPT peut donner à un compte Codex des réinitialisations enregistrées.
 Chacune renouvelle une allocation avant qu’elle ne se réinitialise d’elle-même.
-La ligne du compte indique combien il en détient et où en utiliser une, comme « 1 réinitialisation enregistrée · à utiliser sur chatgpt.com ».
+La ligne du compte indique combien il en détient et où en utiliser une, comme « 1 réinitialisation enregistrée à utiliser sur chatgpt.com ».
 
 Tant que l’une d’elles peut être utilisée maintenant, le menu du compte propose **Utiliser une réinitialisation enregistrée**.
 La carte qui indique qu’une allocation est épuisée le dit aussi, avec le même bouton et un lien vers la page d’utilisation sur chatgpt.com.
@@ -311,8 +319,8 @@ Si aucun **Profil de raisonnement** ne convient, laissez **Détecter lors de la 
 L’enregistrement garde un réglage après avoir observé un changement dans le raisonnement et vérifié les niveaux proposés, ou, pour les niveaux que votre serveur liste, une fois que le serveur les accepte, comme décrit ci-dessous. Il peut envoyer jusqu’à quatre courtes requêtes de détection par modèle, que le serveur peut facturer.
 S’il trouve un réglage, la ligne indique **Suit votre niveau de raisonnement** ou **Raisonnement actif à tous les niveaux** si le serveur n’a qu’un interrupteur.
 Si la liste des modèles de votre serveur indique les niveaux de raisonnement d’un modèle, sa ligne affiche **Le serveur liste** et ces niveaux, et l’enregistrement essaie exactement ceux-là, **Très élevé** et **Max.** compris, avec deux courtes requêtes chacun. Le modèle ne propose ensuite que les niveaux listés que le serveur a acceptés ; un niveau refusé est nommé sur la ligne après **Non proposé : le serveur a refusé**.
-Si aucune réponse ne montre que le réglage change le raisonnement du modèle, comme sur un serveur qui le masque, le modèle propose quand même les niveaux listés que le serveur a acceptés, et sa ligne affiche **Niveau envoyé · raisonnement non visible**.
-Choisissez **Celui du modèle · rien n’est envoyé** pour ignorer la détection. Avec ce choix ou si rien n’est trouvé, Infinitary n’envoie aucun réglage.
+Si aucune réponse ne montre que le réglage change le raisonnement du modèle, comme sur un serveur qui le masque, le modèle propose quand même les niveaux listés que le serveur a acceptés, et sa ligne affiche **Niveau envoyé, raisonnement non visible**.
+Choisissez **Celui du modèle, rien n'est envoyé** pour ignorer la détection. Avec ce choix ou si rien n’est trouvé, Infinitary n’envoie aucun réglage.
 Le tableau **Modèles** affiche alors son raisonnement comme **Celui du modèle** : le modèle raisonne, ou non, selon son serveur.
 Si **Enregistrer** voit le modèle raisonner malgré tout, sa ligne affiche **Raisonne de lui-même**.
 Si votre serveur refuse les réglages qu’envoie le **Profil de raisonnement** d’un modèle mais répond sans eux, **Enregistrer** l’indique sous le raisonnement de ce modèle et garde le profil choisi.

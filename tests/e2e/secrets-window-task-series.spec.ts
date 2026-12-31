@@ -1,16 +1,18 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { hostPlatform } from "../../src/core/platform";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { SECRET_DEVICE_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { allowButton, askTitle, expectYeses, pressAllow } from "./allowMenu";
 import type { LaunchedApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { heroShot, regionShot, windowShot } from "./pictures";
 import { joinByLink } from "./replacedPage";
 import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
-import { shownCard, shownEntry } from "./stack";
+import { showCard, shownCard, shownEntry } from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
 import { pressKey } from "./windowKeys";
 
@@ -37,6 +39,7 @@ const AIR = "MacBook Air";
 const LABEL = "Release signing key";
 const TASK = { id: "window-task-series", title: "Upload the nightly builds" };
 const OTHER = { id: "window-task-other", title: "Check the nightly upload" };
+const THIRD = { id: "window-task-third", title: "Mirror the nightly builds" };
 
 test("an approving Mac's window allows a task's series of seven runs with one press", {
   tag: MAC_ONLY_TAG,
@@ -53,7 +56,10 @@ test("an approving Mac's window allows a task's series of seven runs with one pr
     privateKey: pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
     publicKey: pair.publicKey.export({ format: "der", type: "spki" }).toString("base64"),
   };
-  const pro = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: PRO } });
+  const policyDir = scratchDir("secrets-window-task-series-policy-");
+  const pro = await launchSecrets({
+    env: { INFINITARY_DEVICE_NAME: PRO, INFINITARY_MANAGED_POLICY_DIR: policyDir },
+  });
   let air: LaunchedApp | undefined;
   try {
     const confirmations = (app: LaunchedApp["app"]) =>
@@ -140,16 +146,24 @@ test("an approving Mac's window allows a task's series of seven runs with one pr
       await expect(card.getByRole("button", { name: SECRETS_WORDS.task, exact: true })).toBeVisible(
         { timeout: 30_000 },
       );
-      await expect(
-        card.getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
-      ).toBeVisible();
+      await expectYeses(card, ["once", "task", "always"]);
+      // A pick shows in every window of the home, whichever window made it (INF-18856's approved plan).
+      const title = askTitle.secret(TASK.title, LABEL);
+      await showCard(pro.page, title);
+      const atHome = shownCard(pro.page, title);
+      const names = (shown: Locator, words: string) =>
+        expect(shown.getByRole("button", { name: words, exact: true })).toBeVisible();
+      await allowButton(card, "once");
+      await names(atHome, m.allowButtonOnce());
+      await allowButton(atHome, "task");
+      await names(card, SECRETS_WORDS.task);
       await regionShot(shownEntry(win.page), test.info().outputPath("window-task-card.png"));
       await heroShot(win.app, win.page, {
         region: shownEntry(win.page),
         name: "secret-task-yes-on-devices",
         dir: test.info().outputPath("hero"),
       });
-      await pressKey(card.getByRole("button", { name: SECRETS_WORDS.task, exact: true }), "Enter");
+      await pressAllow(card, "task");
       await expect.poll(runs, { timeout: 30_000 }).toEqual(["--run-1"]);
       for (let n = 2; n <= 7; n++) expect(["executing", "completed"]).toContain(await run(TASK, n));
       // Runs 2-7 start once the run before has begun, so two can note in either order.
@@ -174,6 +188,35 @@ test("an approving Mac's window allows a task's series of seven runs with one pr
       expect(await run(OTHER, 8)).toBe("waiting");
       expect(runs()).not.toContain("--run-8");
       expect(await confirmations(win.app)).toBe(windowBefore + 1);
+    });
+
+    // INF-18856's approved plan: a revision that no longer offers the pick goes back to the card's start.
+    await test.step("a pick a revision no longer offers goes back to the start in both windows", async () => {
+      await showCard(pro.page, askTitle.secret(OTHER.title, LABEL));
+      const [there, here] = [shownEntry(win.page), shownEntry(pro.page)];
+      const names = (words: string) =>
+        Promise.all(
+          [there, here].map((card) =>
+            expect(card.getByRole("button", { name: words, exact: true })).toBeVisible(),
+          ),
+        );
+      await allowButton(there, "always");
+      await names(SECRETS_WORDS.always);
+      // The administrator of the home's computer turns Always allowed off, and the next run to join draws the card again.
+      writeFileSync(
+        join(policyDir, "managed-policy.json"),
+        JSON.stringify({ disableSecretsWithoutAsking: true }),
+      );
+      await expect
+        .poll(
+          async () =>
+            (await pro.page.evaluate(() => window.infinitary.secrets.view())).alwaysOff === true,
+          { timeout: 40_000 },
+        )
+        .toBe(true);
+      expect(await run(THIRD, 9)).toBe("waiting");
+      await names(m.secretsAllowEachTask());
+      expect(runs()).toHaveLength(7);
     });
   } finally {
     await air?.close();

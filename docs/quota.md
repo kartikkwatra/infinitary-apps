@@ -14,7 +14,14 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
     A 401 - and only a 401, never a 403, which is also how a WAF refuses - makes `fetchOneAccount` (`src/core/quota/fetchQuota.ts`) ask `AccountBackend.renew` (`vendor_rejected`), then retry once after an observed credential change.
     A Claude rejection the renewal did not fix is then held until a release fact ("A rejected sign-in is held" below).
     Claude sessions renew their own sign-in; health reads the modification-date-cached store without a client status poll or an advance renewal.
-    Only after a rejection, with no live session and the store slot free, `ClaudeAuthBackend.renew` starts the installed client idle in the account's folder, asks its own usage read once (the client refreshes its saved sign-in before sending it; no model turn), closes it and rereads the store; only a changed saved sign-in counts as renewal (`docs/claude-renew-probe.md`).
+    Only after a rejection,
+    with no live session and the store slot free,
+    `ClaudeAuthBackend.renew` starts the installed client idle in the account's folder,
+    asks its own usage read once (the client refreshes its saved sign-in with it,
+    except one refused before its expiry where the person turned off nonessential traffic;
+    no model turn),
+    closes it and rereads the store;
+    only a changed saved sign-in counts as renewal (`docs/claude-renew-probe.md`).
     While the rejection is held, that renewal runs again on the hold's timer ("A rejected sign-in is held" below).
     It runs no fallback command and never speaks Anthropic OAuth.
     Pi accounts keep their existing proactive health policy and resolve-is-renewal: `getAuth` already refreshed.
@@ -74,6 +81,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   This runs no model turn and needs the same exclusive store lease as renewal.
   Both routes keep the sensor’s normal schedule and explicit refresh.
   If only the client can read and it is busy, missing or gives no usable answer, there is no fresh reading and no fallback to a permission dialog.
+  A person who turned off the client's nonessential traffic gets no usable answer from it (`docs/claude-client.md`, "What a person turned off").
   On an attended Mac’s own request and on other systems, `src/core/claude/claudeQuota.ts` reads each account's own login live (`.credentials.json` in the account's Claude Code folder, else that folder's Keychain item by its exact name - presence-probe first): `Claude Code-credentials-` and the first eight hex digits of the folder path's SHA-256 for an account's own folder, the bare `Claude Code-credentials` for the Terminal's `~/.claude`, which an account connected before each account had its own folder still uses (`docs/claude-client.md`, "Each Claude account's own folder").
   What it reads never leaves the computer except the token's own request to Anthropic: the folder's `.claude.json` (`~/.claude.json` for the Terminal's) email, account ID and organization ID only label the account, and `docs/sharing.md`, "What the app reads and never sends", is the promise.
   The item is found under whatever account the client keyed it on: the client names it after `USER`, but it runs on Bun, which names an unset `USER` `unknown` where the app would name the real user.
@@ -376,6 +384,11 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   Each health or allowance read passes its non-secret projection to `AccountVault.noteCredentialRead`; the vault compares that login and updates Claude's row label from the current identity.
   There is no separate focus-time identity scan; the next ordinary reading observes a swap.
   The first login seen is adopted and an unreadable one is no change; a different one clears whatever cut-off stood on the account and is heard through `AccountVault.onLoginChange`.
+  A Codex account's allowance read notes a login the same way,
+  a hash of the ChatGPT account and user ids its token names (`codexLoginHash`),
+  so a Codex row signed in to another ChatGPT account is a changed login too,
+  and a join folds two rows with one hash into one (`docs/devices.md`,
+  "The work already there").
   The home's quota wiring (`src/core/quota/homeQuota.ts`) then forgets the old login's pushed readings (`PushedQuotaStore.forget`), drops its row from the last snapshot so it is not carried forward (`QuotaService.forgetAccount`), and takes a reading at once (`refresh("account-changed")`, which, like `demand`, chains after a refresh in flight instead of joining it).
   The sensor keeps each Claude answer under the login it was asked with (`createQuotaFetcher`'s `loginOf`): an answer the old login got is never served from the five-minute ledger, and one that lands after the switch is dropped as `skipped`.
   An unchanged login keeps its spacing, its backoff and its genuine refusal.
@@ -393,7 +406,24 @@ One function builds that shape on every computer (`ownAccountFacts`): the home r
 Only the home picks, on this Mac and for every computer, so a computer that runs work keeps nothing of the pick.
 
 - An account serves when it is on, signed in, needs no new sign-in and nothing withholds it: on a computer that runs work, a missing or outdated client its row names, or a standing refusal or lost sign-in, withholds it as the vault withholds its own.
-- The Prefer for crew work pin wins while it serves and its allowance is not spent.
+- The Prefer for crew work pin wins while it serves and its allowance is not spent, with one exception for crew work (`healthierThanPin` in `src/core/routing/accountPolicy.ts`).
+  A pin with 10% or less left (the near-floor band) gives way to the provider's other crew accounts while one of them is in the room or conserve band,
+  or, with none, to the first mate's account while crew work may share it (below),
+  so the provider is ranked on that account and keeps the work.
+  It never gives way to an account whose allowance is unknown or one on credits; with no account to give way to, it wins.
+  Decision-model picks and providers with one active account keep the pin.
+  Activity says the switch once as it starts,
+  naming both accounts and,
+  off this Mac,
+  the computer (`PreferredSwitches`):
+  the saved `preferred-switches` setting keeps it standing across a restart until a crew pick reads the account above 10% for the model that started it,
+  or finds another account preferred.
+- The first mate's account goes last: a pick skips it while another account of the provider serves on its included allowance, with one exception for crew work (`sharesFlagship` in the same file).
+  Crew work takes it while it has more than 15% left (`FLAGSHIP_RESERVE_PERCENT`) in the room or conserve band and every other account that serves has 10% or less left, one on credits included.
+  At 15% or less it is last again.
+  An account whose allowance is unknown is not known to be low, so beside one the first mate's stays last.
+  Credits come after every included allowance, the first mate's too: with no other account that serves, or only ones on credits, every pick uses it down to nothing.
+  Decision-model picks never share it, and only the home holds it, so another computer's accounts are never kept back.
 - Otherwise the allowance band, then spend priority, then headroom rank the rest, an account whose allowance is spent passed over; accounts whose allowance is unknown or tied take turns, the least recently picked first.
   The home keeps when it last picked each account, its own by its id and a computer that runs work's by its key (`SelectionMarks`, `<accountId>@<deviceId>`); an account's first read after a restart takes its newest pick from the home's decision record (`DecisionStore.lastAccountPick`), so equal accounts keep taking turns across a restart on every computer.
 - The work already running on each account counts against its reading on every computer (`PlacedWorkScores`): a task on a computer that runs work charges that computer's reading of its account, never the home's.

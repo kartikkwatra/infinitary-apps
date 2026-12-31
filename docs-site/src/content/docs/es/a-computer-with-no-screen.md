@@ -50,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 En Fedora, instala el .rpm de la misma forma, con `sudo dnf install ./infinitary-*.rpm`.
 El paquete también instala git y Xvfb, que Infinitary necesita para ejecutarse ahí.
 
+En NixOS, instálalo desde la configuración de tu sistema.
+Copia en esa página el enlace de la receta de Nix y guarda la receta junto a tu configuración:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+Agrega el paquete a esa configuración y luego ejecuta `sudo nixos-rebuild switch`:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+La receta también trae git y Xvfb.
+Si tu configuración es un flake en un repositorio de git, ejecuta primero `git add` con la receta, porque Nix solo lee los archivos que git conoce.
+
 En otro sistema Linux x64 o ARM64, descarga el AppImage y permite que se ejecute con `chmod +x`.
 Necesita git, Xvfb y FUSE 2 instalados, y bibliotecas que tiene un escritorio y que a un servidor suelen faltarle, como GTK 3.
 Donde esta página dice `infinitary`, escribe en su lugar la ruta del archivo AppImage.
@@ -146,6 +162,9 @@ Vuelves a iniciar sesión ahí en tus suscripciones, y los [Secretos](/es/secret
 
 Instala el paquete nuevo de la misma forma que en el paso 1.
 Infinitary ahí nota la versión nueva, se detiene y vuelve a iniciarse con ella por sí solo.
+
+En NixOS, guarda la receta nueva sobre la anterior como en el paso 1 y ejecuta `sudo nixos-rebuild switch`.
+Luego ejecuta `infinitary start-at-boot` otra vez: hasta entonces, ahí sigue funcionando la versión anterior.
 
 Para permitir que un paquete de Ubuntu o Fedora se actualice sin contraseña, elige **Ejecutar por SSH** junto al comando en la fila de actualización del equipo de tu primer oficial.
 Revisa la cuenta, la dirección y el comando, introduce la contraseña de administrador y elige **Ejecutar comando**.

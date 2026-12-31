@@ -80,8 +80,8 @@ own money.
 ## Shape
 
 One line per window, grouped under a `MicroLabel` naming the provider and,
-when there is more than one account, the account's own label ("Codex ·
-Personal", "Claude · Account 2") - two rows both reading "Codex" tell the
+when there is more than one account, the account's own label ("Codex
+Personal", "Claude Account 2") - two rows both reading "Codex" tell the
 captain nothing.
 
 A panel is not the Subscriptions tab: no plan details, no model lists, no

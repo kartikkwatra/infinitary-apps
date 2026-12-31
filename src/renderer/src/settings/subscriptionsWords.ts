@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { AccountView } from "../../../shared/accounts";
@@ -137,7 +138,7 @@ export function creditsLine(
           refresh: m.settingsSubscriptionsRefresh(),
         })
       : m.settingsSubscriptionsCreditsKeepsGoing();
-  return `${fact} · ${after}`;
+  return `${fact}${FACT_GAP}${after}`;
 }
 
 /**

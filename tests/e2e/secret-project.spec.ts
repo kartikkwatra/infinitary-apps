@@ -1,18 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { secretName } from "../../src/shared/secretNames";
-import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { seedProject } from "./projectSeed";
 import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
 import { shownCard } from "./stack";
-import { pressKey, runFromSearch } from "./windowKeys";
+import { runFromSearch } from "./windowKeys";
 
 // Intent: INF-15946's plan, part 1, from the captain's ask for "a setting
 // that makes a secret never ask the user for approval (always allow for any
@@ -32,9 +32,11 @@ import { pressKey, runFromSearch } from "./windowKeys";
 const ENTRY = { ref: "website-deploy", label: "Website deployment", environment: "Staging" };
 /** The project's deploy script: the same bytes in every task's copy, writing where it runs. */
 const DEPLOY = 'test -n "$DEPLOY_TOKEN" && echo "$*" >> "$PWD/ran"\n';
-// A run names the real file behind its program: on Debian and Ubuntu /bin/sh is dash.
-const SH = basename(realpathSync("/bin/sh"));
-const TITLE = SECRET_APPROVAL_CARD_WORDS.titleProgram([secretName([ENTRY], ENTRY.ref)], SH);
+const MONDAY = "Deploy Monday's fixes";
+const TUESDAY = "Deploy Tuesday's fixes";
+const DOCS = "Deploy the docs";
+/** The approval card for one task's use of the key. */
+const cardOf = (task: string) => askTitle.secret(task, secretName([ENTRY], ENTRY.ref));
 
 test("Always allow in one task sets the key to Always allowed, so any later run of it needs no card", async () => {
   const userDataDir = scratchDir("infinitary-secret-project-");
@@ -52,9 +54,9 @@ test("Always allow in one task sets the key to Always allowed, so any later run 
   const tasks = new TaskService({ db, strict: true, now: () => now });
   const copies: Record<string, string> = {};
   for (const [id, repoId, title] of [
-    ["deploy-monday", "repo-website", "Deploy Monday's fixes"],
-    ["deploy-tuesday", "repo-website", "Deploy Tuesday's fixes"],
-    ["docs-deploy", "repo-docs", "Deploy the docs"],
+    ["deploy-monday", "repo-website", MONDAY],
+    ["deploy-tuesday", "repo-website", TUESDAY],
+    ["docs-deploy", "repo-docs", DOCS],
   ] as const) {
     const worktreeDir = join(worktrees, id);
     mkdirSync(worktreeDir, { recursive: true });
@@ -126,12 +128,11 @@ test("Always allow in one task sets the key to Always allowed, so any later run 
 
     const first = await run("deploy-monday", "deploy-1", ["--staging"]);
     expect(first.state).toBe("waiting");
-    await expect(cardBody(shownCard(page, TITLE), TITLE).locator("body")).toBeVisible();
+    await expect(
+      cardBody(shownCard(page, cardOf(MONDAY)), cardOf(MONDAY)).locator("body"),
+    ).toBeVisible();
     await runFromSearch(app, page, "focus.card-actions");
-    await pressKey(
-      shownCard(page, TITLE).getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
-      "Enter",
-    );
+    await pressAllow(shownCard(page, cardOf(MONDAY)), "always");
     await expect.poll(() => state(first.request)).toEqual({ state: "completed", confirmations: 1 });
     await expect.poll(async () => (await view()).alwaysAllowed).toEqual([ENTRY.ref]);
     expect((await view()).rules).toEqual([]);
@@ -139,7 +140,7 @@ test("Always allow in one task sets the key to Always allowed, so any later run 
     // Tuesday's task is another copy of the same project: the same run needs no card.
     const later = await run("deploy-tuesday", "deploy-2", ["--staging"]);
     await expect.poll(() => state(later.request)).toEqual({ state: "completed", confirmations: 1 });
-    await expect(shownCard(page, TITLE)).toHaveCount(0);
+    await expect(shownCard(page, cardOf(TUESDAY))).toHaveCount(0);
     expect(ran("deploy-tuesday")).toBe("--staging\n");
 
     // Other arguments, another project and an edited script need none either.
@@ -152,7 +153,7 @@ test("Always allow in one task sets the key to Always allowed, so any later run 
     await expect
       .poll(() => state(edited.request))
       .toEqual({ state: "completed", confirmations: 1 });
-    await expect(shownCard(page, TITLE)).toHaveCount(0);
+    for (const task of [TUESDAY, DOCS]) await expect(shownCard(page, cardOf(task))).toHaveCount(0);
     expect(ran("docs-deploy")).toBe("--staging\n");
     expect(ran("deploy-tuesday")).toBe("--staging\n--production\n--staging\n");
     expect((await view()).history.filter((item) => item.bySetting)).toHaveLength(4);

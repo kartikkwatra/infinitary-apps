@@ -75,7 +75,10 @@ export type CaptureConstraints = z.infer<typeof captureConstraintsSchema>;
 
 const trackId = z.number().int().positive();
 
-/** What a `capture` request asks: a stream, the devices, or new constraints on a track it has. */
+/**
+ * What a `capture` request asks: a stream, the devices, new constraints on a
+ * track it has, or that sound it starts while its capture is on may play.
+ */
 export const captureAskSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("open"),
@@ -88,6 +91,7 @@ export const captureAskSchema = z.discriminatedUnion("op", [
     track: trackId,
     constraints: captureConstraintsSchema,
   }),
+  z.object({ op: z.literal("sound"), started: z.literal(true).optional() }),
 ]);
 export type CaptureAsk = z.infer<typeof captureAskSchema>;
 
@@ -129,6 +133,7 @@ export type CaptureAnswer =
   | { ok: true; tracks: CaptureTrack[]; port: MessagePort }
   | { ok: true; devices: CaptureDevice[] }
   | { ok: true; facts: CaptureTrackFacts }
+  | { ok: true; sound: true }
   | CaptureRefusal;
 
 /** What the window sends over a capture's port. Times are in microseconds. */

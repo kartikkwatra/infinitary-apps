@@ -17,10 +17,9 @@ import {
 } from "../scripts/evals/antigravityCrew";
 import { AXI_BIN } from "../scripts/evals/caseChannel";
 import { type AccountModel, agyTapLaunch, runEvaluation } from "../scripts/evals/runner";
-import type { ToolArm } from "../scripts/evals/toolArm";
 import { antigravityTokenFile } from "../src/core/antigravity/antigravityFolder";
 import { createAntigravitySessionFactory } from "../src/core/antigravity/session";
-import { crewmateToolsFor } from "../src/core/pi/crewmateTaskTools";
+import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
 import { crewmateBackendNote } from "../src/core/pi/piResources";
 import { bindTools } from "../src/core/session/tools";
 import { ANTIGRAVITY_PROVIDER_ID } from "../src/shared/antigravity";
@@ -101,7 +100,7 @@ describe("the Antigravity crewmate evaluation", { timeout: 15_000 }, () => {
   it("serves the production crewmate tool list, coding tools and Antigravity's prompt in a working copy on the task branch", async () => {
     await withCase("answer-card", async (host, test) => {
       expect(host.spec.tools.map((tool) => tool.name)).toEqual(
-        bindTools(crewmateToolsFor(), crewmateToolDelegate()).map((tool) => tool.name),
+        bindTools(CREWMATE_TOOLS, crewmateToolDelegate()).map((tool) => tool.name),
       );
       const write = host.spec.tools.find((tool) => tool.name === "github_write");
       expect(
@@ -341,8 +340,8 @@ describe("an evaluated Antigravity crewmate's own shell", { timeout: 15_000 }, (
     return app;
   }
 
-  /** One answer-card case run live in `arm`, its program's own shell running `lines`. */
-  async function liveCase(arm: ToolArm, lines: (test: CrewCase) => string[]) {
+  /** One answer-card case run live, its program's own shell running `lines`. */
+  async function liveCase(lines: (test: CrewCase) => string[]) {
     const root = scratchDir("antigravity-crew-shell-");
     const app = await inCrewmateShell(root);
     const test = crewCases(join(root, "cases"), 1).find((row) => row.kind === "answer-card")!;
@@ -370,7 +369,6 @@ describe("an evaluated Antigravity crewmate's own shell", { timeout: 15_000 }, (
       roles: { firstmate: role, builder: role },
       out: join(root, "out"),
       userData: join(root, "profile"),
-      arm,
     };
     const deps = {
       module: { ...evaluation, cases: [test] },
@@ -414,8 +412,8 @@ describe("an evaluated Antigravity crewmate's own shell", { timeout: 15_000 }, (
     ];
   };
 
-  it("reaches only its case's isolated host in the commands arm, each task command recorded as its own call", async () => {
-    const { app, ran, file } = await liveCase("commands", progressThenCard);
+  it("reaches only its case's isolated host, each task command recorded as its own call", async () => {
+    const { app, ran, file } = await liveCase(progressThenCard);
     expect(app.reached).toEqual([]);
     expect(ran[0]!.exitCode).toBe(0);
     expect(file.results.map(({ name, result, shell }) => [name, result, shell?.kind])).toEqual([
@@ -431,15 +429,5 @@ describe("an evaluated Antigravity crewmate's own shell", { timeout: 15_000 }, (
     expect(ran[1]!.output).toContain("is for you, never for the crew");
     // The run hands the shell it was started from its channel back.
     expect(process.env.INFINITARY_AXI_ADDRESS).toBe(app.channel.address);
-  });
-
-  it("reaches no app in the tools arm, where its task commands have no channel", async () => {
-    const { app, ran, file } = await liveCase("tools", progressThenCard);
-    expect(app.reached).toEqual([]);
-    expect(ran[0]).toMatchObject({ exitCode: 1 });
-    expect(ran[0]!.output).toContain("code: NO_CHANNEL");
-    expect(ran[1]!.output).toContain("Infinitary is not open");
-    expect(file.results).toEqual([]);
-    expect(file.state.antigravity.cards).toEqual([]);
   });
 });

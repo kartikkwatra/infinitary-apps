@@ -15,7 +15,7 @@ description: 給管理員看的。透過 Mac 設定描述檔、Windows 群組原
 | --- | --- |
 | `disableBrowser` | 船員的瀏覽器。任何任務都不會在自己的瀏覽器裡開啟網頁，任務也沒有 **瀏覽器** 分頁。已經開啟的瀏覽器會關閉。 |
 | `disableRemoteAccess` | 和其他裝置之間的所有連線。手機、平板和其他電腦都無法配對或連線，內建的 Tailscale、透過 SSH 的連線、保存在另一台電腦上的大副副本和手機通知都會停止。只有受管理的電腦自己的視窗和命令列能連到它的大副。 |
-| `disableDiagnostics` | 診斷。Infinitary 不會保留或傳送來自受管理的電腦或與它配對的手機的診斷，並會忘記它的安裝 ID 和等待傳送的事件。 |
+| `disableDiagnostics` | 診斷。Infinitary 不會保留或傳送來自受管理的電腦或與它配對的手機的診斷，並會忘記它的安裝 ID 和等待傳送的事件。它也不會計入從 **社群** 新增的內容。 |
 | `disableCardSharing` | 以連結分享卡片。沒有卡片會提供 **分享**，開啟中的連結仍列在設定中，可以複製或結束。 |
 | `disableUsageConnection` | 個人自己的用量回報。無法在設定中新增或編輯回報連線，已儲存的連線不再傳送任何內容，但仍提供 **移除**。Claude Code 受管理設定中的公司回報設定不屬於這種連線，會繼續回報。 |
 | `disableSecretsWithoutAsking` | 保存機密的 **一律允許**。設定 → **機密** 中這個選項顯示為關閉，機密的卡片不提供 **一律允許**，每項設為一律允許的機密在每次使用前都會再次詢問。這項設定仍會保存，政策解除後會再次生效。 |
@@ -46,6 +46,9 @@ description: 給管理員看的。透過 Mac 設定描述檔、Windows 群組原
 多個位置都設定了清單時，只有每個位置都列出的類型仍然允許，而且 `disableRemoteAccess` 優先於任何清單。
 無法讀取的位置不允許任何類型。
 某種類型一旦不在清單中，它的連線會立即關閉。
+
+`this-computer-users` 防不住轉送：如果有人讓另一台電腦的連線經由受管理的電腦轉送，那台電腦就會被當作受管理的電腦上的另一個帳號，並且可以接手工作。
+Infinitary 無法可靠地分辨這兩種情況，因此如果不允許任何其他電腦執行工作，請把 `work-computers` 和 `this-computer-users` 都從清單中去掉。
 
 每個範例都帶有這份清單：在 Mac 描述檔中，刪除 `disableRemoteAccess` 以及清單前後那兩行註解；在 Windows 上，啟用 **Allow only some kinds of remote access**，每行填一種類型；使用檔案時，從 `managed-policy.json` 刪除 `disableRemoteAccess`，並把 `remote-access.json` 加到 `managed-policy.d`。
 在 Windows 上，把這項原則設為 **已停用**，或啟用它但不填任何一行，都不會限制任何連線，與 **尚未設定** 相同；若要不允許任何種類，請啟用 **Turn off remote access**（`disableRemoteAccess`）。

@@ -179,7 +179,7 @@ describe("a pushed branch with no merge request on GitLab", () => {
             source: "push",
           },
         ]);
-      // GitLab names the pipeline's own project by its number; its jobs are read there.
+      // GitLab provides the pipeline's project ID; its jobs are read there.
       if (path === "/api/v4/projects/7/pipelines/8841/jobs")
         return Response.json([
           {

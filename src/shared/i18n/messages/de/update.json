@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "Das Installationsprogramm des Systems hat angehalten, daher hat sich nichts geändert. Es meldete: {said}",
   "updateLinuxInstallerStoppedSilent": "Das Installationsprogramm des Systems hat angehalten, daher hat sich nichts geändert.",
   "updateLinuxNoPrompt": "Dieser Computer hat keine Möglichkeit, nach deinem Passwort zu fragen, daher wurde nichts installiert.",
+  "updateMacNoAnswer": "macOS hat nicht rechtzeitig geantwortet, daher wurde das Update nicht installiert. Beende Infinitary auf dem Computer, der aktualisiert werden sollte, und öffne es erneut, dann kann das Update durchlaufen.",
   "updateMacNotInApplications": "Kopiere Infinitary in den Ordner „Programme“ und öffne diese Kopie, bevor du aktualisierst.",
   "updateMacNotInstalled": "Das Update konnte nicht installiert werden. Versuche es erneut oder lade das Disk-Image von der Release-Seite herunter.",
   "updateMacNotStaged": "Das Update wurde heruntergeladen, konnte aber nicht vorbereitet werden, um diese Kopie zu ersetzen, daher hat sich nichts geändert. Versuche es erneut oder lade das Disk-Image von der Release-Seite herunter.",
   "updateMacTooOld": "Installiere Infinitary auf macOS Monterey oder neuer, um Updates in der App zu nutzen.",
+  "updateNixConfiguration": "Deine Nix-Konfiguration installiert diese Kopie: Ersetze dort ihr Rezept und bau dann neu.",
+  "updateNixNotInProfile": "Kein Nix-Profil dieses Kontos enthält Infinitary, daher hat sich nichts geändert.",
   "updateNoRelease": "In diesem Kanal ist noch keine Version verfügbar.",
   "updateNoneToInstall": "Es gibt kein Update, das diese App selbst installieren kann.",
   "updateNotFollowed": "Diese App folgt dieser Version nicht mehr, daher wurde nichts installiert.",
@@ -103,6 +106,7 @@
   "updateUpToDate": "Aktuell im Kanal „{channel}“.",
   "updateUpdatingButton": "Wird aktualisiert…",
   "updateViewRelease": "Version ansehen",
+  "updateWaitingButton": "Wartet…",
   "updateWindowsChannelNotPutBack": "Infinitary konnte den zuvor verwendeten Update-Kanal nicht wiederherstellen. Prüfe den Kanal unter Einstellungen → Allgemein.",
   "updateWindowsInstallFailed": "Das Installationsprogramm hielt vor dem Ende an, daher blieb diese Kopie erhalten.",
   "updateWindowsNoCopy": "Infinitary konnte nach dem Update nicht wieder öffnen. Lade das Installationsprogramm von {page} herunter und führe es aus; deine Aufgaben und Einstellungen bleiben erhalten.",
@@ -114,5 +118,6 @@
   },
   "updateWorkSaving": "Arbeit wird vor dem Update gesichert. Laufende Arbeit wird zuerst beendet, damit nichts verloren geht.",
   "updateWorkUpdating": "Wird aktualisiert. Infinitary prüft die neue Kopie und startet neu.",
-  "updateWorkWaitingFor": "Warte darauf, dass „{task}“ beendet, was gerade läuft."
+  "updateWorkWaitingFor": "Warte darauf, dass „{task}“ beendet, was gerade läuft.",
+  "updateWorkWaitingWords": "Das Update wartet, bis die Nachricht oder Antwort, die du gerade tippst oder diktierst, gesendet oder gelöscht ist."
 }

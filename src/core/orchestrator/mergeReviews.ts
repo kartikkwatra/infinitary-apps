@@ -779,6 +779,8 @@ export class MergeReviews {
       headRepo: pull.headRepo ?? review.headRepo,
       title: pull.title ?? review.title,
       body: "",
+      // Without it a check the base branch requires and that has not reported is left out.
+      base: pull.base,
     };
     let checks: Awaited<ReturnType<Forge["checks"]>>;
     try {

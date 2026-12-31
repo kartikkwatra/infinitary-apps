@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup 已重新開啟，所以 Infinitary 保持自動重新啟動不變。",
   "fseventsdOffThere": "管理者提示只會出現在 {computer} 上。請在那台 Mac 的 Infinitary 中按「關閉自動重新啟動」。",
   "fseventsdOffer": "重新啟動應可釋放大部分記憶體。macOS 會要求管理員授權，Infinitary 會先儲存一份 10 秒的診斷樣本。監控檔案的應用程式可能需要重新開啟。",
-  "fseventsdPressureLine": "{heading} · fseventsd 的記憶體用量：{size} GB",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd 的記憶體用量：{size} GB",
   "fseventsdReadingChanged": "讀數已變更。Infinitary 未請求重新啟動。",
   "fseventsdRecovered": "{computer} 釋放了 {size}",
   "fseventsdReplaced": "{computer} 的檔案變更服務已重新啟動",

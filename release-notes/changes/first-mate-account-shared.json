@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-account-shared",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "Crew work can use your first mate's account when the others are nearly spent",
+      "body": "When every other account of a provider that can do the work has 10% or less left and your first mate's own account has more than 15%, new crew work now uses that account instead of a nearly spent one or another provider. At 15% or less, your first mate's account is kept for last again.",
+      "noPicture": "The choice happens as work starts; no screen looks different.",
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

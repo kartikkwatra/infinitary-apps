@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { APP_FRAME_SCHEME } from "./csp";
 import { FILE_VIEW_KEYS } from "./fileViewerBridge";
+import { FILE_VIEWER_LIB_DIR } from "./plugins/frameLib";
 import { VIEWABLE_KINDS } from "./viewableFiles";
 
 /**
@@ -23,9 +24,6 @@ export const FILE_VIEW_HOST_PREFIX = "view-";
 
 /** A view's id: 32 lowercase hex, minted once per press of View. */
 export const FILE_VIEW_ID = /^[0-9a-f]{32}$/;
-
-/** Where the viewer's own modules sit in the frame lib. */
-export const FILE_VIEWER_LIB_DIR = "viewer";
 
 /** The module the viewer document boots from, under `FILE_VIEWER_LIB_DIR`. */
 export const FILE_VIEWER_ENTRY = `${FILE_VIEWER_LIB_DIR}/view.mjs`;

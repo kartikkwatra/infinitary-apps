@@ -8,7 +8,7 @@ import type { CoreEventSink } from "../events";
 import { protectedPlaces } from "../files/fileReach";
 import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
-import type { IntegrationsService, PanelAsks } from "../integrations";
+import type { IntegrationsService, OfferingPanels, PanelAsks } from "../integrations";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import type { PersonalLiveDelegate } from "../orchestrator/crewSupervisorOptions";
@@ -105,7 +105,9 @@ export async function startHomePersonal(options: {
     "reconcile" | "subscribe" | "setPanelProjects" | "clearPanel" | "get"
   >;
   sql: Pick<SqlService, "query">;
-  integrations: Pick<IntegrationsService, "forPanel" | "tieSavedPanels">;
+  integrations: Pick<IntegrationsService, "forPanel" | "tieSavedPanels" | "changed" | "ownPanels">;
+  /** Hands the integrations the panels that offer actions, once they have loaded. */
+  offerPanels: (panels: OfferingPanels) => void;
   panelAsks: PanelAsks;
   /** The crew, built after the panels and read only once the captain asks again. */
   crew: () => Pick<CrewSupervisor, "cards" | "integrationAsks">;
@@ -219,6 +221,11 @@ export async function startHomePersonal(options: {
     // the same way every other caller does (docs/integrations.md, "Panels").
     integrations: (panel) => options.integrations.forPanel(panel),
     savedPanels: (panels) => options.integrations.tieSavedPanels(panels),
+    offers: {
+      changed: () => options.integrations.changed(),
+      own: (ids) => options.integrations.ownPanels(ids),
+      offReason: () => preferences.get().panels.offReason,
+    },
     panelAsks: {
       of: (panel) => panelAsks.of(panel),
       subscribe: (listener) => panelAsks.subscribe(listener),
@@ -236,7 +243,8 @@ export async function startHomePersonal(options: {
           id: `ia${randomBytes(6).toString("hex")}`,
           at: options.clock.now(),
         };
-        panelAsks.asking(ask, options.crew().integrationAsks.askIntegrationForPanel(ask));
+        const kept = options.crew().integrationAsks.askIntegrationForPanel(ask);
+        panelAsks.asking(kept.ask, kept.card);
         return true;
       },
     },
@@ -267,6 +275,7 @@ export async function startHomePersonal(options: {
       ],
     },
   });
+  options.offerPanels(personal.offering);
   // A switch, a copy, an add or a removal can change which runbook panels show.
   runbooks.subscribe(() => void personal.refresh());
   options.projectPanels?.subscribe(() => void personal.refresh());

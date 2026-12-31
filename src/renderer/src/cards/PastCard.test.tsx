@@ -114,7 +114,7 @@ describe("a past card on the stage", () => {
   it("names the card's task key in the strip on its first drawing", () => {
     const root = column({ ...past, taskKey: "SCR-7833" });
     const strip = find(root, (n) => n.attribs?.["data-past-strip"] !== undefined)[0] as Node;
-    expect(textOf(strip)).toContain("SCR-7833 · You chose Approve and build");
+    expect(textOf(strip)).toContain("SCR-7833\u2003You chose Approve and build");
   });
 
   // INF-5005's move card saves the facts its words came from: the strip names

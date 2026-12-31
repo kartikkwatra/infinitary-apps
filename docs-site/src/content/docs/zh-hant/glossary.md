@@ -96,7 +96,7 @@ description: Infinitary 賦予特定意思的詞語，每一個用一兩句話�
 ### 船員的瀏覽器（Crew's browser） {#crews-browser}
 
 船員為自己的任務使用的瀏覽器，和你自己的瀏覽器以及它的登入分開。
-你可以觀看它、接手控制，而購買或預訂永遠由你來做。
+你可以觀看它、取得控制權，而購買或預訂永遠由你來做。
 請看 [船員的瀏覽器](/zh-hant/the-crews-browser/)。
 
 ### 船員（Crewmate） {#crewmate}

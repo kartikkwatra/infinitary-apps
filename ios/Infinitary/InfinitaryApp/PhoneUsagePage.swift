@@ -29,7 +29,7 @@ struct PhoneUsageView: View {
                 .phoneStop("period", ring, outset: 3).accessibilityIdentifier("usage-period")
                 PhonePills(name: "Unit", choices: page.units, value: page.unit) { settings.setUsage(unit: $0) }
                     .phoneStop("unit", ring, outset: 3).accessibilityIdentifier("usage-unit")
-                Text(page.label).font(PhoneFont.data).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("usage-label")
+                Text(page.label).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("usage-label")
             }
             if let empty = page.empty {
                 VStack(alignment: .leading, spacing: PhoneTheme.space2) {
@@ -89,9 +89,9 @@ struct PhoneUsageView: View {
             HStack(alignment: .firstTextBaseline) {
                 PhoneSectionLabel(page.daily.title)
                 Spacer(minLength: PhoneTheme.space3)
-                Text(page.daily.note).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                Text(page.daily.note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
             }
-            Text(page.daily.peak).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+            Text(page.daily.peak).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
             Canvas { context, size in
                 let bars = page.daily.bars
                 guard !bars.isEmpty else { return }

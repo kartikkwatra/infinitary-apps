@@ -9,12 +9,16 @@ import {
   doubtFrame,
   explainFocus,
   frameInFocus,
+  mayExplain,
+  mayHaveTakenFromFrame,
   notePageAct,
   noteTaker,
+  otherFrames,
   pageLostFocus,
   pageTookFocus,
   saysPresses,
   startAdmitting,
+  tabPending,
   tabStayed,
 } from "./framePress";
 
@@ -76,28 +80,38 @@ export function guardFrameEntry(): () => void {
     if (explainFocus(frame)) return;
     if (asked === frame) return;
     asked = frame;
-    const from = admittedFrame() ?? takenFrom;
+    const admitted = admittedFrame();
+    const from = admitted ?? takenFrom;
     // Beside the frame's own word of a key, which a script can silence with document.open().
     const mayHaveReadKeys =
       from instanceof HTMLIFrameElement ||
       (from?.matches(TYPING_CONTROL_SELECTOR) === true && leftTyping);
     doubtFrame(frame);
     const { soon, said } = askPresses(frame);
-    // A Tab pressed in the frame focus came from may still be on its way too.
-    const tabSaid =
-      from instanceof HTMLIFrameElement ? askPresses(from, DOUBTED_LIMIT_MS).soon : undefined;
-    void Promise.all([soon, tabSaid]).then(() => {
+    // A Tab pressed in the frame focus came from may still be on its way too, and so may the word of any
+    // frame it went to.
+    const others =
+      from instanceof HTMLIFrameElement || tabPending()
+        ? otherFrames(frame).map((each) => askPresses(each, DOUBTED_LIMIT_MS).soon)
+        : [];
+    // What moved focus can be sure only once `frame` still has it when asked after all that was heard.
+    const sure = Promise.all([soon, ...others]).then(() => {
+      if (explainFocus(frame) || !mayExplain(frame)) return;
+      return askPresses(frame, DOUBTED_LIMIT_MS).soon;
+    });
+    void sure.then(() => {
       if (asked === frame) asked = null;
-      if (focused() !== frame) {
+      // Focus moved on since, and may have come back from a frame nobody asked for its Tab.
+      if (focused() !== frame || admittedFrame() !== admitted) {
         decide();
         return;
       }
-      if (frame === admittedFrame()) return;
       if (explainFocus(frame)) return;
+      const tookKeys = mayHaveReadKeys || mayHaveTakenFromFrame(frame);
       giveBackFrom(frame, admittedFrame() ?? takenFrom);
       // A slow frame may still have a press of the captain's to say: only its answer tells that from a take.
       void said.then((pressed) => {
-        if (!pressed && mayHaveReadKeys) noteTaker(frame);
+        if (!pressed && tookKeys) noteTaker(frame);
       });
     });
   };

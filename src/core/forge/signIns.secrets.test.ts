@@ -572,6 +572,114 @@ describe("a kept sign-in's renewal the host or Secrets cannot answer", () => {
   });
 });
 
+/** Secrets whose store stalls: `use` or `keep` waits at the gate, as one waiting on a keyring does. */
+function stallingValues(values: ForgeSignInValues) {
+  let stalled: { on: "use" | "keep"; gate: ReturnType<typeof gate> } | undefined;
+  const pass = async (on: "use" | "keep") => {
+    if (stalled?.on === on) await stalled.gate.opened;
+  };
+  return {
+    values: {
+      ...values,
+      keep: async (...given) => {
+        await pass("keep");
+        return values.keep(...given);
+      },
+      use: async (given) => {
+        await pass("use");
+        return values.use(given);
+      },
+    } satisfies ForgeSignInValues,
+    stall: (on: "use" | "keep") => {
+      stalled = { on, gate: gate() };
+    },
+    wake: () => {
+      stalled?.gate.open();
+      stalled = undefined;
+    },
+  };
+}
+
+// Intent: issue #3433: while the Linux keyring stalls, GitHub work goes on
+// with the sign-in in hand for as long as that has time, and the renewal
+// finishes by itself once the keyring answers.
+describe("a renewal while the keyring stalls", () => {
+  async function stalling(sealed?: ForgeSignInValues) {
+    const github = renewingGitHub({ token: "gho_from_file", refresh: "ghr_1" });
+    const h = setup(github.provider);
+    earlierFile(h.root, {
+      token: "gho_from_file",
+      refreshToken: "ghr_1",
+      scopes: ["repo"],
+      login: "octo",
+      createdAt: START - 1000,
+      expiresAt: START + EIGHT_HOURS_S * 1000,
+    });
+    const keyring = stallingValues(sealed ?? h.atHome());
+    const signIns = h.service(keyring.values);
+    await signIns.move();
+    expect(await signIns.token(HOST)).toBe("gho_renewed_1");
+    return { github, h, keyring, signIns };
+  }
+
+  it("answers every request with the token in hand, and renews once it wakes", async () => {
+    const { github, h, keyring, signIns } = await stalling();
+    // Five minutes left: due for renewal, and good for the requests until then.
+    h.later((EIGHT_HOURS_S - 5 * 60) * 1000);
+    keyring.stall("use");
+
+    const answers = await Promise.all(Array.from({ length: 20 }, () => signIns.token(HOST)));
+
+    expect(new Set(answers)).toEqual(new Set(["gho_renewed_1"]));
+    expect(github.refreshes).toEqual(["ghr_1"]);
+    keyring.wake();
+    await vi.waitFor(async () => expect(await signIns.token(HOST)).toBe("gho_renewed_2"));
+    // Twenty requests asked for one renewal, and its refresh token was sent once.
+    expect(github.refreshes).toEqual(["ghr_1", "ghr_2"]);
+  });
+
+  it("answers with GitHub's new token before the keyring has taken it", async () => {
+    const { github, h, keyring, signIns } = await stalling();
+    h.later(EIGHT_HOURS_S * 1000);
+    keyring.stall("keep");
+
+    const token = await signIns.token(HOST);
+
+    expect(token).toBe("gho_renewed_2");
+    expect(github.live("gho_renewed_2")).toBe(true);
+    keyring.wake();
+    // The next renewal sends what the keyring took once it woke.
+    await vi.waitFor(() => expect(h.file().expiresAt).toBe(START + 2 * EIGHT_HOURS_S * 1000));
+    h.later(EIGHT_HOURS_S * 1000);
+    expect(await signIns.token(HOST)).toBe("gho_renewed_3");
+    expect(github.refreshes).toEqual(["ghr_1", "ghr_2", "ghr_3"]);
+    expect(h.onDisk()).not.toMatch(/gho_|ghr_/);
+  });
+
+  const UNSERVED =
+    "github.com sign-in renewal unavailable (its kept sign-in could not be read: this computer's keyring is not answering)";
+
+  it("says in the health log that the renewal was not served because the keyring gave no answer", async () => {
+    const { h, keyring } = await stalling();
+    const silent: ForgeSignInValues = {
+      ...keyring.values,
+      use: async () => ({ problem: "silent" }),
+    };
+    // A restart holds no token, so its first request asks the keyring.
+    expect(await h.service(silent).token(HOST)).toBeUndefined();
+    expect(readFileSync(join(h.root, "health.log"), "utf8")).toContain(UNSERVED);
+  });
+
+  it("says the same of a sign-in sealed on a computer that runs work", async () => {
+    const custody = disposableCustody();
+    const { h } = await stalling(sealedSignInValues(custody));
+    custody.state = "unavailable";
+    custody.silent = () => true;
+    expect(await h.service(sealedSignInValues(custody)).token(HOST)).toBeUndefined();
+    expect(readFileSync(join(h.root, "health.log"), "utf8")).toContain(UNSERVED);
+  });
+});
+
 /** A renewing GitHub sign-in moved into the home's Secrets, as the home keeps one before its first mate leaves. */
 async function keptAtHome(provider: ForgeSignInProvider) {
   const h = setup(provider);
@@ -707,6 +815,8 @@ describe("before a first mate moves away, the home seals its Secrets-kept sign-i
     expect(await h.hidden()).toEqual([]);
     const token = await paused.token(HOST);
     expect(token && github.live(token)).toBe(true);
+    // The token answers before its refresh token is sealed, which the paused home finishes first.
+    await vi.waitFor(() => expect(h.file().sealed).not.toEqual(sealed));
 
     // The resumed move completes: this computer's work half opens what the paused home kept.
     const work = h.service(sealedSignInValues(lock));

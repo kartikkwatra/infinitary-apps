@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import {
   formatLanguageDate,
   formatLanguageDateTime,
@@ -15,9 +16,7 @@ import {
   type UsageCategory,
   type UsageDay,
   type UsageModel,
-  type UsagePeriod,
   type UsagePriceSource,
-  type UsageScope,
   type UsageSummary,
   type UsageTask,
   type UsageTaskCost,
@@ -28,6 +27,7 @@ import {
   usageTokens,
   usageValue,
 } from "@shared/usage";
+import type { UsagePeriod, UsageScope } from "@shared/usageReadArgs";
 
 /**
  * Settings → Usage's words and numbers (docs/usage.md; the design skill's
@@ -112,6 +112,11 @@ export function formatAmount(amount: UsageAmount, unit: UsageUnit): string {
 export function tokensRecorded(amount: UsageAmount): string | undefined {
   if (amount.priced > 0 || amount.counted === 0) return undefined;
   return m.settingsUsageTokensRecorded({ tokens: compactTokens(usageTokens(amount)) });
+}
+
+/** The code font for a value that holds a figure; a value in words alone, such as Not available, keeps the reading font. */
+export function figureFont(value: string): string | undefined {
+  return /\p{Nd}/u.test(value) ? "fm-usage-mono" : undefined;
 }
 
 /** An amount with nothing recorded says so; it is not a measured zero. */
@@ -233,7 +238,7 @@ export function modelLine(model: UsageModel, unit?: UsageUnit): string {
   const line =
     model.attribution === "recorded" ? m.settingsUsageModelLineRecorded({ provider }) : provider;
   const recorded = unit === "usd" ? tokensRecorded(model.amount) : undefined;
-  return recorded ? `${line} · ${recorded}` : line;
+  return recorded ? `${line}${FACT_GAP}${recorded}` : line;
 }
 
 const ATTRIBUTION_WORDS: Readonly<Record<UsageAttribution, () => string>> = {

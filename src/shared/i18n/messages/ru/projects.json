@@ -8,6 +8,8 @@
     "many": "{count} задач в проекте {project} теперь собираются локально, без пул-реквеста.",
     "other": "{count} задачи в проекте {project} теперь собираются локально, без пул-реквеста."
   },
+  "projectsFirstCommitNotSigned": "Проект {name} добавлен, но ваш git подписывает коммиты и не смог подписать первый коммит проекта, поэтому приложение записало его без подписи от имени Infinitary. Разблокируйте или исправьте ключ для подписи перед следующим коммитом.",
+  "projectsFirstCommitSigningUnanswered": "Проект {name} добавлен, но ваш git подписывает коммиты, а программа для подписи не ответила за {seconds} секунд, поэтому приложение записало первый коммит проекта без подписи от имени Infinitary. Разблокируйте её перед следующим коммитом.",
   "projectsFolderCopyStranded": "Рабочая копия {copy} принадлежит папке проекта, которой больше нет по пути {folder}, поэтому она оставлена как есть. Если папку переместили, укажите её новое расположение в разделе «Настройки → Проекты».",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -153,7 +155,7 @@
   "projectsSetupWorkLead": "«Запустить» добавит {name} в ваши проекты, и член экипажа начнёт работу. Ничего не изменится, пока вы не нажмёте «Запустить».",
   "projectsSetupWorkLeadInto": "«Запустить» добавит репозиторий {name} в проект {project} (префикс задач {key}), и член экипажа начнёт работу. Ничего не изменится, пока вы не нажмёте «Запустить».",
   "projectsSetupWorkStart": "Запустить",
-  "projectsSetupWorkSuggested": "Предлагаемые настройки · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Предлагаемые настройки\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} в клоне репозитория {name}?",
   "projectsSetupWorkTitleFolder": "{work} в папке {name}?",
   "projectsSetupWorkTitleNew": "{work} в новом проекте?",

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "pull-request-task-moves-to-local-merge",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A task moved from a pull request to a local merge gets its merge card",
+      "body": "When a task that already prepared its pull request moves to merging on this computer, its crewmate can now show you a local merge card for it. The card names the open pull request and says the merge closes it; your Merge click merges on this computer and then closes that pull request, and says so if the pull request could not be closed. Before, the crewmate's story for the local merge was refused.",
+      "noPicture": "The merge card looks as it always did, with a few words beside the pull request's number; this fix lets the crewmate put it up for the local merge.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

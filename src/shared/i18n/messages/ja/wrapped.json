@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "完了したタスク",
   "wrappedLabelTokens": "トークン",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "私が下した判断",
   "wrappedNoteCost": "定価で推定",
   "wrappedNoteCourse": "私の判断のうち",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "1日1本の線",
   "wrappedOrbitLineOne": "人の乗組員が",
   "wrappedOrbitLineTwo": "同時に稼働",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "その他",
   "wrappedRunUnit": {
     "plural": "count",

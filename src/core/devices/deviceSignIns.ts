@@ -6,6 +6,7 @@ import { HERE } from "@shared/deviceNames";
 import { type ComputerReach, type DeviceView, deviceRunsWork, reachFrom } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import { hostOfAddress } from "@shared/forge";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
 import {
   type CommitIdentity,
   type ForgeBrowserSignIn,
@@ -36,7 +37,7 @@ import { oneAntigravityRow } from "../antigravity/oneAccount";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import { accountWords } from "../codex/savedResets";
 import type { ComputerSignInsSide } from "../computers/computers";
-import { FORGE_COMMIT_IDENTITY } from "../connection/cardCompatibility";
+import { FORGE_ACCOUNTS, FORGE_COMMIT_IDENTITY } from "../connection/cardCompatibility";
 import {
   DeviceOutOfReachError,
   type WorkDeviceContact,
@@ -231,6 +232,7 @@ export class DeviceSignIns {
         ...(this.takesSavedReset(device.id) ? { savedReset: true } : {}),
         ...(this.takesAutoSavedResets(device.id) ? { autoSavedResets: true } : {}),
         accountSettings: this.takesAccountSettings(device.id),
+        ...(this.takes(device.id, FORGE_ACCOUNTS) ? { forgeAccounts: true } : {}),
         ...(this.takesModelCheck(device.id) ? { modelCheck: true } : {}),
         signIns: this.narrowed(said?.signIns ?? null),
         flows: [...this.running.values()]
@@ -460,9 +462,12 @@ export class DeviceSignIns {
   /**
    * Starts that computer's own sign-in where a project lives (GitHub's
    * device flow) there; its code to read and its end arrive as
-   * `inf:devices:sign-in`, and `cancel` stops it.
+   * `inf:devices:sign-in`, and `cancel` stops it. A host adds whichever
+   * account the captain approves; a further account's key
+   * (`@shared/forgeAccounts`) signs that one in again.
    */
-  async startForge(deviceId: string, host: string): Promise<{ signInId: string }> {
+  async startForge(deviceId: string, target: string): Promise<{ signInId: string }> {
+    const host = hostOfSignInKey(target);
     const device = this.computer(deviceId);
     const words = signInPlace({ ...device, onThisMac: device.onThisMac === true });
     const offered = this.said
@@ -475,6 +480,7 @@ export class DeviceSignIns {
       providerId: host,
       target: "forge",
       phase: "running",
+      ...(target !== host ? { signInKey: target } : {}),
       ...(offered ? { name: offered.name } : {}),
     });
     try {
@@ -486,7 +492,7 @@ export class DeviceSignIns {
         throw new Error(
           `${words.who} does not offer a sign-in there. It may need ${HERE.this}'s version of Infinitary.`,
         );
-      await this.options.work.ask(deviceId, "inf:sign-ins:forge", [{ signInId, host }]);
+      await this.options.work.ask(deviceId, "inf:sign-ins:forge", [{ signInId, host: target }]);
     } catch (error) {
       this.end(signInId, {
         kind: "ended",
@@ -1252,16 +1258,26 @@ export class DeviceSignIns {
     await this.refresh(deviceId);
   }
 
-  /** Signs that computer out where a project lives; its sign-in there is deleted. */
-  async signOutForge(deviceId: string, host: string): Promise<{ ok: true }> {
+  /**
+   * Signs that computer out of one account where a project lives, named by
+   * its sign-in's key (`@shared/forgeAccounts`): the host's own name for its
+   * first account there. Its sign-in there is deleted.
+   */
+  async signOutForge(deviceId: string, key: string): Promise<{ ok: true }> {
     this.computer(deviceId);
-    const forges = this.said.get(deviceId)?.signIns?.forges;
-    if (forges && !forges.signIns.some((signIn) => signIn.host === host))
-      throw new Error(
-        `${this.who(deviceId)} has no sign-in to ${host}. Signed in: ${forges.signIns.map((signIn) => signIn.host).join(", ") || "none"}.`,
+    const held = this.said.get(deviceId)?.signIns?.forges?.signIns;
+    if (held && !held.some((signIn) => (signIn.key ?? signIn.host) === key)) {
+      // A further account's key means nothing to a person: its host does, and each other's login.
+      const host = hostOfSignInKey(key);
+      const named = held.map(({ host: on, login }) =>
+        login && held.filter((other) => other.host === on).length > 1 ? `${on} (${login})` : on,
       );
+      throw new Error(
+        `${this.who(deviceId)} has no sign-in to ${key === host ? host : `that account on ${host}`}. Signed in: ${named.join(", ") || "none"}.`,
+      );
+    }
     try {
-      await this.options.work.ask(deviceId, "inf:sign-ins:forge-out", [{ host }]);
+      await this.options.work.ask(deviceId, "inf:sign-ins:forge-out", [{ host: key }]);
     } catch (error) {
       throw reachable(error, this.who(deviceId));
     }

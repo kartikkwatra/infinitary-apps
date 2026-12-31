@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "paired-computers-update-from-github",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Paired computers get past a slow download too",
+      "body": "When Infinitary's download server crawls for a Mac or Windows PC you added, that computer now gets the same file from GitHub if GitHub tests at least three times faster, or at once if the server cannot be reached. If GitHub is no better, your first mate's computer soon sends its own copy, where a crawl used to run to its end. Every copy must still match Infinitary's published checksum. There is nothing to set. GitHub then sees the internet address the request comes from.",
+      "noPicture": "Nothing on screen changes: the same progress and words show, whichever place the file comes from.",
+      "noDocsSite": "The page on what leaves your computer already says a slow download may come from GitHub, which then sees the internet address; a paired computer now does the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

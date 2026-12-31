@@ -247,7 +247,7 @@ export function githubIntegration(
   const readForLook = api?.runEvents ? options.gateway.readForLook : undefined;
   // Every forge with an API can be watched through the host's own read
   // (docs/integrations.md, "A watch"); Bitbucket counts every read against
-  // its hourly allowance, so its watches look every five minutes.
+  // its hourly rate limit, so its watches look every five minutes.
   const watchRead = api ? options.gateway.readForLook : undefined;
   const watch = watchRead
     ? answerChangedEvent({

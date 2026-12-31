@@ -39,7 +39,7 @@ it("rejects a direction on update and spawn before either one changes the task b
     title: "Fix settings",
     goal: "Keep the settings choice on restart.",
     user_words: words,
-    shape: { autonomy_ask: false },
+    shape: { kind: "fix", autonomy_ask: false },
   };
   const from = { direction: "d:d-meter" };
   expect(await run("update_task", { ...update, ...from })).toContain("merge offer");

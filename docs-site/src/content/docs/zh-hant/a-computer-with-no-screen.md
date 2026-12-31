@@ -50,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 在 Fedora 上，用同樣的方式安裝 .rpm：`sudo dnf install ./infinitary-*.rpm`。
 套件也會安裝 git 和 Xvfb，Infinitary 在那裡執行需要它們。
 
+在 NixOS 上，透過系統設定安裝。
+在該頁面上複製 Nix 配方的連結，然後把配方儲存到你的設定旁邊：
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+把套件加入該設定，然後執行 `sudo nixos-rebuild switch`：
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+配方也會帶來 git 和 Xvfb。
+如果你的設定是 git 儲存庫中的 flake，請先對配方執行 `git add`，因為 Nix 只讀取 git 已知的檔案。
+
 在其他 x64 或 ARM64 Linux 系統上，下載 AppImage，並用 `chmod +x` 讓它可以執行。
 它需要安裝 git、Xvfb 和 FUSE 2，還需要桌上型電腦有、伺服器卻常常缺少的程式庫，例如 GTK 3。
 這一頁寫著 `infinitary` 的地方，都改為輸入 AppImage 檔案的路徑。
@@ -146,6 +162,9 @@ infinitary link
 
 用和第 1 步相同的方式安裝新的套件。
 那裡的 Infinitary 會注意到新版本，自己停止，再用新版本重新啟動。
+
+在 NixOS 上，按照第 1 步的方式用新配方覆蓋舊配方，並執行 `sudo nixos-rebuild switch`。
+然後再執行一次 `infinitary start-at-boot`：在那之前，那裡會一直執行舊版本。
 
 若要允許 Ubuntu 或 Fedora 套件免密碼更新，請在大副所在電腦的更新列中選擇指令旁的 **透過 SSH 執行**。
 檢查帳號、位址和指令，然後輸入管理員密碼並選擇 **執行指令**。

@@ -7,6 +7,8 @@
     "many": "{count} tâches de {project} se font désormais en local, sans demande de tirage.",
     "other": "{count} tâches de {project} se font désormais en local, sans demande de tirage."
   },
+  "projectsFirstCommitNotSigned": "{name} a été ajouté, mais votre git signe les commits et n’a pas pu signer le premier commit du projet : l’app l’a donc écrit sans signature sous le nom Infinitary. Déverrouillez ou corrigez votre clé de signature avant le prochain commit.",
+  "projectsFirstCommitSigningUnanswered": "{name} a été ajouté, mais votre git signe les commits et votre programme de signature n’a pas répondu en {seconds} secondes : l’app a donc écrit le premier commit du projet sans signature sous le nom Infinitary. Déverrouillez-le avant le prochain commit.",
   "projectsFolderCopyStranded": "La copie de travail dans {copy} appartient à un dossier de projet qui n’est plus dans {folder}, elle a donc été laissée telle quelle. Si le dossier a été déplacé, saisissez son nouvel emplacement dans Réglages → Projets.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -138,7 +140,7 @@
   "projectsSetupWorkLead": "« Démarrer » ajoute {name} à vos projets et un équipier commence le travail. Rien ne change tant que vous n’avez pas cliqué sur « Démarrer ».",
   "projectsSetupWorkLeadInto": "« Démarrer » ajoute le dépôt {name} à {project} (clé {key}) et un équipier commence le travail. Rien ne change tant que vous n’avez pas cliqué sur « Démarrer ».",
   "projectsSetupWorkStart": "Démarrer",
-  "projectsSetupWorkSuggested": "Réglages suggérés · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Réglages suggérés\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} dans un clone de {name} ?",
   "projectsSetupWorkTitleFolder": "{work} dans {name} ?",
   "projectsSetupWorkTitleNew": "{work} dans un nouveau projet ?",

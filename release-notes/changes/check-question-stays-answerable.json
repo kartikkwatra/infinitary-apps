@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "check-question-stays-answerable",
+      "kind": "fix",
+      "title": "A question about a live check keeps working buttons and waits for your click",
+      "body": "When a crewmate revised a card asking to run a live check, its buttons could stop answering, and the check could then be approved from a standing direction you gave before you were asked. The buttons now keep working, and a direction from before the question no longer approves that check while the card waits.",
+      "area": "cards",
+      "noPicture": "The card looks the same; its buttons now answer and an older direction no longer stands in for your click.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

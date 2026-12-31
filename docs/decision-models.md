@@ -80,7 +80,7 @@ and a date reminder to the user message),
 no tools,
 no MCP servers,
 none of the person's Claude notes and none of their settings but their company access,
-proxy and certificate authority (`tools: []`,
+proxy, certificate authority and privacy choices (`tools: []`,
 `strictMcpConfig`,
 `settingSources: []`,
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`),
@@ -94,7 +94,15 @@ and the client's model-specific output allowance - holding the account's shared 
 The question asks for one word, but Claude's output includes hidden thinking that cannot universally be disabled: imposing Pi's 64-token cap can leave no text at all (INF-1451).
 The adapter's 15-second wall clock bounds the whole call, and the question stays at low effort without an answer-only output cap on Claude.
 An answer the cap cuts short is still the answer, read as Pi reads it (the one option word in the text): `maxTurns` does not stop the client's own output-limit recovery, which re-asks within milliseconds up to three times, so the classifier reads the cut-short text off the first request (its typed `max_tokens` stop rides the streamed `message_delta`) and stops the client; the one re-ask already sent is dropped unanswered.
-Claude competes in the same low-first walk as every other provider (the owner's Q3 a); a Claude model binds only through its account, never the base runtime, and a backend with no factory is passed over.
+Claude competes in the same low-first walk as every other provider (the owner's Q3 a);
+a Claude model binds only through its account,
+never the base runtime,
+and so does any provider the person has an account of,
+on or off (`managed`);
+one with no account to take the question,
+such as one whose Use on leaves the project out,
+is passed over for the next model,
+and so is a backend with no factory.
 A typed cut-off the call sees is recorded on the account (`noteCutOff`, `docs/quota.md`), which takes the account's models out of the pool until a fact changes; the answer is the abstention with `provider` as its reason, like any failed turn.
 
 The adapter asks each question of a set in its own call, unless the asker sets `together` on its `DecisionCaller`.
@@ -198,13 +206,50 @@ a section of its own beside Models (the captain's pick on INF-17677),
 introduced as "One model answers quick questions,
 such as which level a task needs."
 
-One line, by state, names what answers now: `auto · your cheapest slotted model` by default; the pinned model's name while it answers; `Jev · TypeSafe · on` or `Gemini Decision 1 · Google · on` with `last answer · Task classification: Fix · 412 tokens` when the native option is ready; the provider model and its price while a provider pick answers.
-A saved choice that does not answer yet says so, who answers in its place and until when, so a choice saved where no approval is asked, as a configuration command saves it, never reads as auto (INF-12346): `You chose Jev · your cheapest placed model answers until you turn it on`, `… until its key is added`, `… until its key is replaced` after the vendor refuses the key (a 401, and for Google a 400 naming `API_KEY_INVALID`), `… until OpenRouter is signed in`, or `… until OpenRouter lists it again`.
-The last answer is the newest call that answered, from whichever use asked: the home keeps the use and every answer of that call in memory until the app quits, and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`, `src/shared/decisionAnswerWords.ts`), on a smaller line beneath the answerer line that wraps rather than being cut, such as `last answer · Reader check on cards: sentences too long and opening says what it means · 612 tokens`, never an option id.
+One line,
+by state,
+names what answers now:
+`auto your cheapest slotted model` by default;
+the pinned model's name while it answers;
+`Jev TypeSafe on` or `Gemini Decision 1 Google on` with `last answer Task classification: Fix 412 tokens` when the native option is ready;
+the provider model and its price while a provider pick answers.
+A saved choice that does not answer yet says so,
+who answers in its place and until when,
+so a choice saved where no approval is asked,
+as a configuration command saves it,
+never reads as auto (INF-12346):
+`You chose Jev your cheapest placed model answers until you turn it on`,
+`… until its key is added`,
+`… until its key is replaced` after the vendor refuses the key (a 401,
+and for Google a 400 naming `API_KEY_INVALID`),
+`… until OpenRouter is signed in`,
+or `… until OpenRouter lists it again`.
+The last answer is the newest call that answered,
+from whichever use asked:
+the home keeps the use and every answer of that call in memory until the app quits,
+and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`,
+`src/shared/decisionAnswerWords.ts`),
+on a smaller line beneath the answerer line that wraps rather than being cut,
+such as `last answer Reader check on cards: sentences too long and opening says what it means 612 tokens`,
+never an option id.
 A failed call leaves it as it was (rule 5), and a home that does not send the use (`src/shared/contract-changes/decision-last-use.md`) gets the tokens alone.
 The line names a pinned model only while it is the model answering: the view's `pinned` state comes from the same checks the call makes before it picks an account (`AdaptedDecisionModel.pinState`).
-A pick no signed-in account serves reads `chosen model unavailable · using your cheapest slotted model`, and the walk answers in its place; a named custom connection that cannot answer reads `chosen model unavailable · decisions go unanswered`, because it never moves to another account.
+A pick no signed-in account serves reads `chosen model unavailable, using your cheapest slotted model`,
+and the walk answers in its place;
+a named custom connection that cannot answer reads `chosen model unavailable, decisions go unanswered`,
+because it never moves to another account.
 Neither names the model, since a model that is gone may have only its id left.
+On Auto,
+while the levels hold no available model and nothing stands in for them (`docs/routing.md`,
+"The fallback"),
+`pinned` is `held` and the line reads `no model in your levels is available, decisions go unanswered until one is`;
+a pick that is gone reads held too then.
+With nothing signed in both still read held for a person who changed a level, and neither does for one who never did.
+No work waits on an unanswered question:
+each use takes its own way for no answer,
+such as asking the captain about a merge,
+leaving a message check undone,
+or running a task as unclear and asking its kind when it starts later.
 
 ### Every provider in the list
 
@@ -231,7 +276,7 @@ not at the foot of Intelligence;
 while the group is not drawn (the Decisions view not read,
 or no model placed) it and a failed read show in the board's always-shown body,
 or beside Live voice when no board is drawn,
-and while any write on the Models board is out the board says "Saving…" above its levels (INF-10279).
+and while a change only the first mate's computer can judge is out, such as a decision key, a provider's pick or a reset of the levels, the board says "Saving…" above its levels (INF-10279).
 Secrets' Manage on a kept key opens Decisions on the key menu of the first maker whose key is kept, Jev's before Gemini Decision 1's.
 Its view records the current approval screen in the existing settings owner; the key call alone records the first.
 
@@ -336,6 +381,11 @@ The listed uses are:
   It also tells the model that the counts miss a removed row of a table of cases and a skip decided at run time, so a zero does not show that no test was deleted or skipped.
   It also tells the model that the files a project asks of every change, such as a release note, the docs a change makes stale and the translated words for text it adds leave a change's kind as it is, that any other file, and any source, script or configuration file even when only its words change, does not, and that a change under a direction's own exception, or missing a condition it sets such as a level of care, is that direction's ask.
   The radar is its own fact, each dimension listed under its declared level, or "none declared", so a direction naming a reading, such as one letting a change rated low on every dimension merge, is judged on the declared levels (`riskRadarFact`).
+  The review is its own fact in a sentence, `review_at_offered_version` (`reviewFact`):
+  an independent review passed for this version, or none has, with the reason where the review of it had findings or was blocked.
+  A pass counts where it covers the version, a rebuilt version holding the same change included (`reviewCoversHead`).
+  The question tells the model that a direction making a passed review a condition of merging this change asks when that fact says none passed,
+  and that the fact decides nothing for any other direction.
   Which reading each direction's words name,
   a direction letting some changes merge at a level reading as that merge level,
   is its own question,
@@ -348,6 +398,10 @@ The listed uses are:
   and a merge offer asks only for a direction it finds no kept reading for.
   What each direction's own words say about merging is a second question kept the same way (`wordsQuestion`, `WORDS_READING`, `src/core/decisions/mergeWords.ts`), and it is read before the first:
   they permit some merges, permit some and forbid others, only ask first, forbid the app some merges, forbid it every merge, or say nothing about merging, such as an order for screenshots.
+  Words that let some changes merge and leave the others to ask first,
+  such as "everything else asks first",
+  permit some merges and forbid none:
+  a change counts as forbidden only when the app may not merge it even with the person's yes.
   Only words read as permitting can carry a merge,
   so an answer citing any other direction becomes unsure,
   and the merge question offers no merge option for a direction whose words were read as permitting none.
@@ -379,16 +433,35 @@ The listed uses are:
   a reasoned turn on a model Pi serves opens without the single word's output allowance,
   as a set or JSON answer does.
   Code still only makes the answer safer: a met ask reading asks, and a merge becomes unsure when its direction's reading is not met or any direction's reading is missing (`mergeChoice`).
-  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge15+reading11+words1`.
+  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge16+reading11+words2`.
   For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
   Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
   An explicit abstention counts as an answer; a timeout or failed call does not, so the next offer tries again.
   Changing the words or facts asks again; a kept approval waits without sending until that check finishes.
+  An answer that only a direction not read yet stopped,
+  because most votes on its words abstained or the read failed,
+  is never reused,
+  and one asked again for a kept approval is asked up to three times (`MergeDirections.askUntilRead`):
+  not without end,
+  since an open batch carrying the change waits for the answer,
+  so one direction no model can read would hold the other changes in it.
   Each answer keeps the card's words it read and a hash of each fact apart, so an approval the app took under a direction is asked again at the same version, with those words, once a direction is added, revised or retired or another fact changes, rather than ended (`MergeDirections.recheck`).
-  The approval stands on an answer naming a current, heard direction; any other answer, a timeout or a failed call ends it, so the project setting decides, in words naming each direction added, changed or no longer applying and each other fact that changed (`docs/delivery-rigor.md`, "Changing policy on open work").
+  The approval stands on an answer naming a current,
+  heard direction;
+  any other answer,
+  a direction still unread after those three asks,
+  a timeout or a failed call ends it,
+  so the project setting decides,
+  in words naming each direction added,
+  changed or no longer applying and each other fact that changed (`docs/delivery-rigor.md`,
+  "Changing policy on open work").
   Activity records each new answer with the offered version and any direction it names.
   The ledger row keeps the model's own answer beside the final choice: its option, how it came about, who answered, a failure's word and its detail, such as a native model's certainty, so an abstention can be told from a merge a reading stopped.
-  A merge card the app does not merge from itself opens with the answer when a direction leaves the merge to the person or none covers it; an unsure answer, a timeout or a failed call adds nothing to the card.
+  A merge card the app does not merge from itself ends with the answer when a direction leaves the merge to the person or none covers it:
+  one muted line after the crewmate's account,
+  since the card already asks and the change comes first;
+  an unsure answer,
+  a timeout or a failed call adds nothing to the card.
   A contributor’s fork review stays with the maintainer and asks no merge question.
   No patch text goes to the model, and no change category has special standing.
   Only one current, heard direction from the person can permit the whole change; a contrary requirement to ask keeps the decision on the card.
@@ -398,9 +471,17 @@ The listed uses are:
   as after it is recorded or after an update,
   holds such a merge until that read ends,
   also after an offer that ran out of time (`MergeDirections.unheard`);
+  an approval kept before then stands meanwhile and keeps its place in line,
+  one kept for a merge set at a task's start under that direction included,
+  while a new offer that runs out of time before the task's own direction was read shows its card to the person;
   a card that goes up meanwhile keeps its merge button, and once that read ended the app merges from it unless a ban holds it (`MergeDirections.heard`);
   a read that failed holds nothing in a project that merges by itself, and permits nothing anywhere.
   A ban recorded, reworded or first read after an answer holds the setting's merge too, as a new question would (`MergeDirections.settingHeld`, `KeptMerge.directionsChanged`).
+  After an update that changed the questions,
+  an approval a setting gave whose old answer never weighed a ban on some merges,
+  or whose cited direction got no reading,
+  is asked again at the new version before it can end (`MergeDirections.askAgain`):
+  it goes on or ends as that answer says.
   A task the first mate set at its start to merge by itself under a direction's item is still asked at its offer,
   and only that direction or a ban holds it:
   the card waits for the person when that direction changed between the task's start and the card,

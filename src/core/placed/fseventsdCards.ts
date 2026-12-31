@@ -1,5 +1,6 @@
 import { escapeHtml } from "@shared/cardBodyMarkup";
 import type { Card } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import { FSEVENTSD_AUTO_RESTART_OP, FSEVENTSD_RESTART_OP } from "@shared/hostOps";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -353,7 +354,7 @@ export class FseventsdCards {
         ? `<section class="inf-panel" style="margin-block-start:var(--space-3)"><p><strong>${text(m.fseventsdAutomaticHeading())}</strong></p><p>${text(m.fseventsdAutomaticOffer({ computer: name, size: limit }))}</p></section>`
         : "";
     const offer = pending && incident.ssh ? "" : `<p>${text(m.fseventsdOffer())}</p>`;
-    const body = `<section class="inf-panel" style="margin-block-end:var(--space-3)"><p><strong><mark class="inf-mono" style="font-size:var(--text-xl)">${text(size)}</mark></strong> ${text(m.fseventsdHeld())}</p><p class="inf-muted">${facts.map(text).join(" · ")}</p></section>${offer}${automatic}${status ? `<p role="status">${text(status)}</p>` : ""}${terminal}`;
+    const body = `<section class="inf-panel" style="margin-block-end:var(--space-3)"><p><strong><mark class="inf-mono" style="font-size:var(--text-xl)">${text(size)}</mark></strong> ${text(m.fseventsdHeld())}</p><p class="inf-muted">${facts.map(text).join(FACT_GAP)}</p></section>${offer}${automatic}${status ? `<p role="status">${text(status)}</p>` : ""}${terminal}`;
     this.options.raise(
       {
         id,

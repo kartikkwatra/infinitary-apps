@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
+import { removeTreeSync } from "../removeWhole";
 import { writeOver } from "../workspace/linkFiles";
 
 /**
@@ -257,12 +258,12 @@ function takeBackStep(step: HandOverStep, made: string, aside: string): void {
       mkdirSync(dirname(step.path), { recursive: true, mode: 0o700 });
       writeAt(step.path, Buffer.from(step.before, "base64"), step.mode);
     }
-  } else if (step.kind === "made") rmSync(step.path, { recursive: true, force: true });
+  } else if (step.kind === "made") removeTreeSync(step.path);
   else if (step.kind === "kept") {
-    if (step.copy === null) rmSync(step.path, { recursive: true, force: true });
+    if (step.copy === null) removeTreeSync(step.path);
     // A copy cut short before it was whole changed nothing yet: what is at the path is as it was.
     else if (existsSync(step.copy)) {
-      rmSync(step.path, { recursive: true, force: true });
+      removeTreeSync(step.path);
       mkdirSync(dirname(step.path), { recursive: true, mode: 0o700 });
       if (statSync(step.copy).isDirectory()) cpSync(step.copy, step.path, { recursive: true });
       else copyFileSync(step.copy, step.path, constants.COPYFILE_FICLONE);

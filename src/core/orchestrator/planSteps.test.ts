@@ -838,7 +838,7 @@ describe("an approved plan's chain", () => {
       expect(h.tasks.graph.listReady().map((row) => row.id)).not.toContain(h.waiter.id);
       // Dated from the plan's answer, as a nothing-merged wait is from its close.
       expect(queryTasks(h.tasks, { key: h.waiter.key }).rows[0]?.waiting).toMatch(
-        /^Waiting for the plan's parts to be filed · since /,
+        /^Waiting for the plan's parts to be filed\u2003since /,
       );
 
       const started = h.supervisor.startPlan(h.taskId);
@@ -1196,7 +1196,7 @@ describe("a part that waits for an outside event", () => {
     expect(h.part(GUARD_PART.title).startedAt).not.toBeNull();
     expect(docs.startedAt).toBeNull();
     expect(queueWaitOf(docs, [], [])?.line).toMatch(
-      /^Waiting for the runtime library's release · since /,
+      /^Waiting for the runtime library's release\u2003since /,
     );
     expect(h.part(SIGN_IN_PART.title).intent?.constraints).toContainEqual(
       expect.objectContaining({

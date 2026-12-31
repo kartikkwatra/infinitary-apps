@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "device-setup-journey-settings-wait",
+      "reason": "Internal: the journey for an answered setup card waits for Settings to be open before it presses Escape; nothing in the app changes."
+    }
+  ]
+}

@@ -1,10 +1,12 @@
 import { answerWaitWords } from "./cardLeave.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { formatDate, formatNumber, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
-import { sentRunWords } from "./load.ts";
-import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
+import type { RequiredActionStatus } from "./requiredActions.ts";
+import { sentRunWords } from "./sentRun.ts";
+import { stepAsksCaptain, stepWayBackWords } from "./stepWaits.ts";
 import type { TaskView } from "./tasks";
-import { workPostureLabel } from "./workPosture";
+import { workPostureLabel } from "./workPostureWords";
 
 export type TaskStatus =
   | "backlog"
@@ -360,8 +362,9 @@ export function waitChainWords(
 }
 
 /**
- * When a wait was recorded, in the person's local time: the time of day,
- * with the date in front when it was not today. Never when work stopped.
+ * When a wait was recorded or an automation's run fired, in the person's
+ * local time: the time of day, with the date in front when it was not
+ * today. Never when work stopped.
  */
 export function waitRecordedTime(at: number, now: number): string {
   const date = new Date(at);
@@ -371,7 +374,7 @@ export function waitRecordedTime(at: number, now: number): string {
 }
 
 export function taskStatusLabel(reading: TaskStatusReading): string {
-  return reading.reason ? `${reading.word} · ${reading.reason}` : reading.word;
+  return reading.reason ? `${reading.word}${FACT_GAP}${reading.reason}` : reading.word;
 }
 
 /**

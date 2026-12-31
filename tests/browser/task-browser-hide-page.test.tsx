@@ -66,7 +66,7 @@ test("the tick starts empty, is ticked and sent by keys, and clears on another p
   expect(foot()).toContain(CAPTAIN_CAPTION);
   await byKeys();
   // The foot line stops saying the page is shared, which the tick now denies.
-  expect(foot().trim()).toBe("· temporary");
+  expect(foot().trim()).toBe("temporary");
   // The page's own move to a fragment is the same page; another address is not.
   becomes({ ...held, canHide: true, url: `${TOKENS}#created` });
   await expect

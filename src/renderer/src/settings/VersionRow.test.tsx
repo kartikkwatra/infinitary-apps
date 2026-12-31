@@ -68,7 +68,7 @@ describe("the Version row", () => {
       ["0.1.28", "0"],
       ["0.1.28-alpha.2", "-1"],
     ]);
-    expect(text(html)).toContain("Stable 0.1.28 · no new changes");
+    expect(text(html)).toContain("Stable 0.1.28 no new changes");
     expect(text(html)).toContain("Alpha 0.1.28-alpha.2");
   });
 

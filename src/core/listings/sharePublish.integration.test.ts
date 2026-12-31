@@ -1,17 +1,17 @@
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SHARE_AGREEMENT_SENTENCE, type ShareAskFacts } from "@shared/listingShare";
 import type { Listing } from "@shared/listings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SENTENCE } from "../../../scripts/contributor-agreement.mjs";
 import { changeRefusals, listingText } from "../../../scripts/registry/rules.mjs";
+import { readyPanel } from "../../../tests/helpers/readyPanel";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AUTHOR, REGISTRY, ShareGitHubStandIn } from "../../../tests/helpers/shareGitHub";
 import { checkListing } from "../plugins/listingCheck";
 import { type DraftInput, draftShare, draftWithdrawal } from "./shareDraft";
 import { ShareGitHub } from "./shareGitHub";
 import { publishShare, ShareChanged } from "./sharePublish";
-import { blobOf } from "./shareTree";
 
 /**
  * Sharing from the app against real git and a stand-in GitHub (the approved
@@ -26,7 +26,6 @@ vi.mock("../utilityQos", async (importOriginal) =>
 vi.setConfig({ testTimeout: 60_000 });
 
 const RUNBOOKS = join(process.cwd(), "resources/runbooks");
-const CLOCK = join(process.cwd(), "tests/fixtures/personal-skills/tokyo-clock");
 const CLICKED_AT = Date.UTC(2026, 11, 20, 12);
 
 let root: string;
@@ -39,18 +38,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function panel(version = "1.0.0", extra: Record<string, string> = {}): string {
-  const dir = join(root, `made-${version}`, "tokyo-clock");
-  cpSync(CLOCK, dir, { recursive: true });
-  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-  writeFileSync(
-    join(dir, "manifest.json"),
-    `${JSON.stringify({ ...manifest, name: AUTHOR.login, version }, null, 2)}\n`,
-  );
-  writeFileSync(join(dir, "LICENSE"), "MIT License\n\nCopyright octocat\n");
-  for (const [path, text] of Object.entries(extra)) writeFileSync(join(dir, path), text);
-  return dir;
-}
+const panel = (version = "1.0.0", files: Record<string, string> = {}) =>
+  readyPanel(join(root, `made-${version}`), { version, files });
 
 const draftHost = (now = CLICKED_AT) => ({
   github: new ShareGitHub(hub),
@@ -131,12 +120,12 @@ async function judged(before: Listing | null = null): Promise<Listing> {
 /** What the repository holds at the listed commit, as git's hash of each file. */
 function publicFiles(listing: Listing): Record<string, string> {
   const { commit } = listing.versions.at(-1) as Listing["versions"][number];
-  const files = hub.files(listing.repository.replace("https://github.com/", ""), commit);
+  const blobs = hub.blobs(listing.repository.replace("https://github.com/", ""), commit);
   const prefix = listing.folder ? `${listing.folder}/` : "";
   return Object.fromEntries(
-    Object.entries(files)
+    Object.entries(blobs)
       .filter(([path]) => path.startsWith(prefix))
-      .map(([path, text]) => [path.slice(prefix.length), blobOf(Buffer.from(text))]),
+      .map(([path, blob]) => [path.slice(prefix.length), blob]),
   );
 }
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-crew-update-start",
+      "reason": "Internal: the GitHub workflow that starts a reviewed outside pull request's checks also starts them for the crew's own update of that pull request with main, on the reviewed version's pass and in its place in line, so its limits hold for both. Nothing a person using the app sees changes."
+    }
+  ]
+}

@@ -208,7 +208,7 @@ test("the task board opens from the Tasks header and ⌘B, and the keyboard driv
         boardEntryId(),
       );
       // Each task once, under its own state's lane: the Board's columns are
-      // the work not yet done, Backlog first, and Done · 7d is a list of its own.
+      // the work not yet done, Backlog first, and Done, 7d is a list of its own.
       expect(await boardView(page)).toBe("board");
       expect(await laneKeys(page, "waiting")).toEqual(["FM3K-1"]);
       expect(await laneKeys(page, "backlog")).toEqual(["FM3K-2", "FM3K-3", "WEB-1"]);
@@ -257,7 +257,7 @@ test("the task board opens from the Tasks header and ⌘B, and the keyboard driv
     await test.step("⌘B opens the board with focus on its tiles, the window coming forward keeps it there, and a repeat finds the same board", async () => {
       await pressWindowKey(app, "b", ["meta"]);
       await expect(boardEntry(page)).toBeVisible();
-      // Hide let go of the Done · 7d view: a new board opens on the Board.
+      // Hide let go of the Done, 7d view: a new board opens on the Board.
       expect(await boardView(page)).toBe("board");
       await expect.poll(() => focusedTileKey(page)).toBe("FM3K-1");
       // The decision behind the board is prepared in a page of its own while

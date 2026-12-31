@@ -615,6 +615,7 @@ export function turnFailureKind(
   if (event.contextOverflow) return "context_overflow";
   if (event.refused) return "refused";
   if (event.bypassWithheld) return "bypass_withheld";
+  if (event.replyRefused) return "reply_refused";
   if (event.cut) return event.unexpected ? "computer_ended" : "computer_stopped";
   if (isAuthFailureMessage(event.error)) return "signed_out";
   if (spentRefusalOf(provider, event.error)) return "no_headroom";

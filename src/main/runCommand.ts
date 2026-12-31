@@ -951,21 +951,34 @@ export function programIdentity(path: string): string | null {
 }
 
 /**
- * Follows the installed program while the command runs: once its file is
- * another than the one this process started from, the run ends, so whatever
- * started it starts the new version. Read on a clock, never by watching the
- * folder, which an update moves away whole. Returns its stop.
+ * Follows the installed program: once its file is another than the one this
+ * process started from, calls `updated`, once. A command with no window follows
+ * it for as long as it runs and then ends, so whatever started it starts the
+ * new version; a Mac window follows it for its first minutes and then starts
+ * the installed copy itself (`followInstall`, ./installedCopy.ts). Read on a
+ * clock, never by watching the folder, which an update moves away whole.
+ * `running` is the file this process runs where the system says
+ * (`runningProgram`): the path alone already names the new version in a
+ * process started as an update replaced it. Returns its stop.
  */
 export function followInstalledProgram(options: {
   path: string;
   updated: () => void;
   every: number;
+  running?: string | null;
+  /** How long to follow it; for as long as the process runs when left out. */
+  forMs?: number;
   identity?: (path: string) => string | null;
 }): () => void {
   const identity = options.identity ?? programIdentity;
-  const started = identity(options.path);
+  const started = options.running ?? identity(options.path);
   if (started === null) return () => {};
+  const until = Date.now() + (options.forMs ?? Number.POSITIVE_INFINITY);
   const timer = setInterval(() => {
+    if (Date.now() > until) {
+      clearInterval(timer);
+      return;
+    }
     const now = identity(options.path);
     if (now === null || now === started) return;
     clearInterval(timer);

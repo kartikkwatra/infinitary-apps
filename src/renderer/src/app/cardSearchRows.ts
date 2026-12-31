@@ -1,5 +1,6 @@
 import type { CardPlaces, CardWait } from "@shared/cardPlace";
 import { type Card, firstmateOwnCard, onStage } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import { shownEntry, visibleCards } from "./stack";
@@ -41,7 +42,7 @@ export type CardSearchFacts = {
 type State = "shown" | "new" | "aside" | "held" | "waiting" | "away";
 
 export function searchableCard(card: Card): boolean {
-  return !card.ended && (card.minimized === true || onStage(card));
+  return card.minimized === true || (!card.ended && onStage(card));
 }
 
 /** A card put aside or away comes forward only through a change, which a view with changes off cannot send. */
@@ -178,7 +179,7 @@ export function cardSearchRows(
           state === "away" && card.reviewTaskId ? m.shellCardSearchAwayAdvice() : states[state],
         ]
           .filter(Boolean)
-          .join(" · "),
+          .join(FACT_GAP),
         refusal:
           state === "waiting"
             ? waitRefusal(holder, wait, thisMac)

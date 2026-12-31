@@ -21,6 +21,7 @@ import {
   pressWindowKey,
   runFromSearch,
   typeInto,
+  typeToOption,
   untilFocused,
 } from "./windowKeys";
 
@@ -114,7 +115,7 @@ test("a task's hold until a member posts in a Discord channel ends on that membe
       await pressKey(create, "Enter");
       const sheet = tab.locator('[data-automation-sheet="new"]');
       const when = sheet.locator("#automation-when");
-      await pressKey(when, "w");
+      await typeToOption(when, "event");
       await expect(when).toHaveValue("event");
       const what = sheet.locator("[data-automation-event]");
       for (const [event, label, fields] of [

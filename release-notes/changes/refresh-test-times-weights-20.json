@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "refresh-test-times-weights-20",
+      "reason": "Refreshes measured test times for repository CI without changing app behavior."
+    }
+  ]
+}

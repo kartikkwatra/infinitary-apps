@@ -547,6 +547,8 @@ describe("a batch of one", () => {
     expect(home.place(PARSER)).toEqual({
       state: "failed",
       checks: ["unit-tests"],
+      notRun: [],
+      firstFailed: "unit-tests",
       number: 31,
       url: "https://github.com/acme/meter/pull/31",
     });

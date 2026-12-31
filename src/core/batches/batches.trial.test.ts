@@ -467,7 +467,7 @@ describe("a held batch's early run with its declared fix", () => {
 
     expect(home.heard.trialFailed).toEqual([{ task: FIX.taskId, failed: ["unit-tests"] }]);
     expect(home.heard.notes).toContainEqual(
-      BATCH_WORDS.trialFailed("meter", "#31", ["unit-tests"]),
+      BATCH_WORDS.trialFailed("meter", "#31", { checks: ["unit-tests"], notRun: [] }),
     );
     expect(home.open()).toMatchObject({ head: held.head, hold: { head: held.head } });
     expect(home.batches.status(REPO, FIX.taskId, FIX.head)).toMatchObject({ kind: "failed" });
@@ -477,6 +477,30 @@ describe("a held batch's early run with its declared fix", () => {
     expect(home.host.merges).toEqual([]);
     expect(home.open()).toMatchObject({ head: held.head, hold: { head: held.head } });
     expect(home.members()).toEqual(["t-parser", "t-export"]);
+    expect(home.heard.trialFailed).toHaveLength(1);
+  });
+
+  // Intent: the approved plan's rule that each check that did not pass shows as failed or as
+  // cancelled, and as failed when it did both. GitHub's reading can stop part way, and the next
+  // pass reads the rest.
+  it("corrects which checks failed once a reading that stopped part way is whole", async () => {
+    const { home } = await heldWithFix();
+    await confirm(home, FIX);
+    home.host.report([failed("unit-tests"), { name: "journeys", state: "cancelled" }]);
+    home.host.checksProblem = "GitHub could not provide all check runs: 502";
+    await home.pass();
+    const partial = repairTrialOf(home.record());
+    expect(partial?.failed).toEqual(["unit-tests", "journeys"]);
+    expect(partial).not.toHaveProperty("notRun");
+
+    home.host.checksProblem = undefined;
+    await home.pass();
+    expect(repairTrialOf(home.record())).toMatchObject({
+      failed: ["unit-tests", "journeys"],
+      notRun: ["journeys"],
+      firstFailed: "unit-tests",
+    });
+    // The fix's crewmate heard of the failed run once.
     expect(home.heard.trialFailed).toHaveLength(1);
   });
 

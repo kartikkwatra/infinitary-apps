@@ -9,7 +9,7 @@ import type { MergeReview } from "@shared/mergeReview";
 import { MERGE_HOLD_REFUSAL } from "@shared/plainProblem";
 import { hostedPresentation } from "@shared/presentationDestination";
 import { opensPullRequest } from "@shared/repos";
-import { seatTool, seatWords } from "../axi/appToolWords";
+import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import type { ForgePull } from "../forge";
 import { appMergedAt, currentChange } from "../storage/changeProjection";
 import type { DirectionApproval, TaskDelivery, TaskRecord } from "../storage/taskRecords";
@@ -197,9 +197,9 @@ export class SettleService {
         // only another commit stops the click.
         const ready = readyPresentation(record.delivery?.presentation);
         if (!ready || !initialStory || ready.head !== at)
-          return `${MERGE_HOLD_REFUSAL.storyNotReady} ${seatWords(softHoldWords("story", "firstmate"))}`;
+          return `${MERGE_HOLD_REFUSAL.storyNotReady} ${inSeatCommands(softHoldWords("story", "firstmate"))}`;
         if (ready.head !== initialStory.head)
-          return `${MERGE_HOLD_REFUSAL.commitAfterCard} ${seatWords(softHoldWords("story", "firstmate"))}`;
+          return `${MERGE_HOLD_REFUSAL.commitAfterCard} ${inSeatCommands(softHoldWords("story", "firstmate"))}`;
       }
       if (!clickedByCaptain(record, actor)) {
         const decisions = this.decisionsHold(record, taskId, at);
@@ -253,7 +253,7 @@ export class SettleService {
         ? MERGE_HOLD_REFUSAL.captainWait(wait.reason)
         : gateHoldWords(record, passed, reading);
     if (!reason) return undefined;
-    const text = `${reason}. ${seatWords(softHoldWords("decisions", "firstmate"))}`;
+    const text = `${reason}. ${inSeatCommands(softHoldWords("decisions", "firstmate"))}`;
     // A scheduled continuation or the plan's allowance ends without the captain's answer.
     if (!question && !wait && !reading.decision)
       return { wait: reading.allowance ? "allowance" : "continuation", text };
@@ -362,6 +362,15 @@ export class SettleService {
         landClickedByCaptain(actor, direction, record.pendingSettle),
       );
       this.host.broadcastEvent({ type: "task_landed", taskId, title: record.title, mode });
+      // A pull request opened before the task's delivery moved to local-only
+      // closes once the local merge put its work in, while the branch it
+      // names still exists. One left open is said on the task's record and
+      // the feed, with the task filed to close it; the merge stands.
+      const pull =
+        this.host.tasks.get(taskId)?.delivery?.prNumber !== undefined
+          ? await this.closing.closeOpenPullRequest(taskId)
+          : undefined;
+      const pullText = pull?.text ? ` ${pull.text}` : "";
       // A question still open on the task keeps it open past the merge (INF-2525).
       const stillOpen = await this.stillOpen(record, undefined, after);
       if (stillOpen) {
@@ -376,7 +385,7 @@ export class SettleService {
         const textSaid = said("recordNoteMergeLandedInto", { title: record.title, into });
         const continued = {
           ok: true,
-          text: englishOf(textSaid),
+          text: `${englishOf(textSaid)}${pullText}`,
           textSaid,
           continued: true,
           stillOpen,
@@ -394,7 +403,7 @@ export class SettleService {
           ...receipt,
         },
       });
-      return { ok: true, text: `Merged "${record.title}" into ${into}.` };
+      return { ok: true, text: `Merged "${record.title}" into ${into}.${pullText}` };
     } catch (caught) {
       if (caught instanceof LocalMergeConflict && this.host.localRepair) {
         this.host.localRepair(taskId, caught.clash, actor);
@@ -1215,7 +1224,8 @@ export class SettleService {
       }
     }
     // One owner across cards, the shell, and conversational tools. Claim
-    // before the first await, and retain it through worktree cleanup.
+    // before the first await, and retain it until the close is recorded and
+    // answered; the working copy goes behind that (`TaskClosing.putAway`).
     const lease = this.locks.claim(taskId, mode);
     const boundary = this.mergeBoundary(
       lease,
@@ -1395,7 +1405,7 @@ export class SettleService {
     return {
       ok: false,
       // i18n-exempt: a refusal served to the first mate, not shown to a person
-      text: `Cannot merge yet: ${MERGE_HOLD_REFUSAL.reviewQuestions}${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${seatWords(softHoldWords("decisions", "firstmate"))}`,
+      text: `Cannot merge yet: ${MERGE_HOLD_REFUSAL.reviewQuestions}${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${inSeatCommands(softHoldWords("decisions", "firstmate"))}`,
       stop: "questions",
     };
   }

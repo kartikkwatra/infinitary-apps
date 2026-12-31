@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "chrome-proxy-test-reset",
+      "reason": "Tests only: the stand-in proxy in the Chrome sign-in test hears a connection Chrome resets, which had failed a run whose tests all passed; nothing the app ships changes."
+    }
+  ]
+}

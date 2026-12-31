@@ -7,12 +7,12 @@ import type { DoorCertificate } from "./tailscaleApp";
 /**
  * This computer's built-in Tailscale device, as the browser door uses it
  * (docs/browser-door.md, "At the built-in Tailscale device"): its name and
- * whether its network gives that name a certificate, the certificate, and the
- * one port it passes to the door.
+ * whether its network gives that name a certificate, the page that lets it, the
+ * certificate, and the one port it passes to the door.
  */
 export type BuiltInTailscale = Pick<
   TailscaleService,
-  "status" | "subscribe" | "ensureStarted" | "getCertificate" | "listen"
+  "status" | "subscribe" | "ensureStarted" | "getCertificate" | "permissionPage" | "listen"
 >;
 
 const plainName = (name: string) => name.replace(/\.$/, "").toLowerCase();

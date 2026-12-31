@@ -59,7 +59,7 @@ export const STANDBY_WORDS = {
     "Your Secrets are not open on this computer, so no computer that keeps a copy can take them now.",
   whichTitle: "Which Secrets should your first mate use here?",
   whichBody:
-    "This computer kept Secrets of its own from before, and the copy your first mate started from holds the Secrets your earlier home kept. Both stay as they are until you choose. The set you do not choose is replaced on this computer and on the computers that keep a copy.",
+    "This computer kept Secrets of its own from before, and the copy your first mate started from holds the Secrets your earlier home kept. Both stay as they are until you choose. The set you do not choose is replaced on this computer and on the computers that keep a copy. If you keep this computer's Secrets, they go only to the computers it confirmed itself; press Keep Secrets there for any other computer that keeps a copy.",
   whichCopy: "Use the copy's Secrets",
   whichOwn: "Keep this computer's Secrets",
   // Values sealed to this computer's lock that its store could not take yet.

@@ -29,6 +29,7 @@ export {
   INFINITARY_COMMAND,
   INTEGRATIONS_COMMAND,
 } from "./commandWords";
+export { replacedWhy } from "./connectionRows";
 export { withRan } from "./keptAsks";
 export {
   ClaudeFiles,
@@ -81,6 +82,15 @@ export {
 } from "./providers/inbox";
 export { type McpIntegrationOptions, mcpIntegration } from "./providers/mcp/mcpIntegration";
 export {
+  type OfferingPanel,
+  type OfferingPanels,
+  type OfferRun,
+  PANEL_FENCE,
+  type PanelOffersOptions,
+  panelConnectionId,
+  panelOffersIntegration,
+} from "./providers/panelOffers";
+export {
   STAND_IN_COUNT,
   STAND_IN_EVENT,
   type StandInIntegrationOptions,
@@ -91,7 +101,6 @@ export {
   type PlacedOutsideVisit,
   SavedOutsideData,
   type SavedOutsideDataOptions,
-  type SetAsideOutside,
 } from "./savedOutsideData";
 export { type IntegrationKeys, REDACTED } from "./secrets";
 export {

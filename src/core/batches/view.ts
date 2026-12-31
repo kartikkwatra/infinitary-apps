@@ -11,6 +11,7 @@ import {
   repairFixesOf,
   repairTrialOf,
 } from "@shared/batches";
+import { redChecks } from "@shared/checkNames";
 import { wordSaid } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import {
@@ -223,6 +224,10 @@ function repoView(
                 reason: open.hold.reason,
                 at: open.hold.at,
                 checks: open.hold.checks,
+                ...(open.hold.notRun
+                  ? { cancelled: redChecks(open.hold.checks, open.hold.notRun).cancelled }
+                  : {}),
+                ...(open.hold.firstFailed ? { firstFailed: open.hold.firstFailed } : {}),
                 detail: open.hold.detail ?? null,
                 ...(open.hold.unconfirmed ? { unconfirmed: true as const } : {}),
               }

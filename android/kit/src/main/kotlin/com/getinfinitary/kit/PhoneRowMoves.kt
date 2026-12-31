@@ -82,8 +82,7 @@ object PhoneRowMoves {
 
     /** "INF-3", "INF-3 and INF-4", "INF-3, INF-4 and INF-5". */
     internal fun keyList(keys: List<String>): String {
-        if (keys.size <= 1) return keys.firstOrNull() ?: PhoneMessages.phoneRowMoveAnotherTask()
-        return PhoneMessages.phoneRowMoveKeyList(last = keys.last(), rest = keys.dropLast(1).joinToString(", "))
+        return if (keys.isEmpty()) PhoneMessages.phoneRowMoveAnotherTask() else PhoneFormats.fewNames(keys)
     }
 
     private fun blocked(task: PhoneTask): Boolean = task.flags?.blocked == true || task.blockedBy.isNotEmpty()
@@ -131,7 +130,12 @@ object PhoneRowMoves {
         }
         if (task.flags?.held == true) return Move.refused(PhoneMessages.phoneRowMoveHeldNoDrag())
         if (hasParts(task)) return Move.refused(PhoneMessages.phoneRowMovePartsStart())
-        if (task.startPolicy == "when-ready") return Move.refused(PhoneMessages.phoneRowMoveAlreadyQueued())
+        if (task.startPolicy == "when-ready") {
+            val room = task.queueWait?.startNow
+            return if (room != null && task.moves?.get("start-anyway")?.ok == true)
+                Move.ask("start-anyway", PhoneRecord.startAnywayAsk(room), PhoneRowMoveWords.startNow)
+            else Move.refused(PhoneMessages.phoneRowMoveAlreadyQueued())
+        }
         return Move.ask("start-task", PhoneMessages.phoneRowMoveStartAsk(key = key), PhoneRowMoveWords.start)
     }
 
@@ -167,7 +171,7 @@ object PhoneRowMoves {
     }
 
     /**
-     * The record's own question for never-started work, from the effects its record lists (`dropAskOf`): the sentence,
+     * The record's own question for never-started work, from the effects its record lists (`dropAskOf`): the sentence a dialog says,
      * naming the cards it takes down unanswered and saying its open parts stay planned, and the review the host checks again, or that the record changed.
      */
     sealed interface DropAsk {
@@ -177,10 +181,7 @@ object PhoneRowMoves {
 
     fun dropAsk(key: String, effects: PhoneTask.DropEffects?, questions: List<PhoneTask.OpenQuestion>? = null): DropAsk {
         if (effects == null) return DropAsk.refused(PhoneMessages.phoneRowMoveDropChanged(key = key))
-        val sentence = listOfNotNull(
-            PhoneRecord.dropLead(key, started = false), PhoneRecord.dropOpenCards(questions), PhoneRecord.dropParts(effects.parts),
-            PhoneRecord.dropWaiting(effects.waiting.map { it.key }), PhoneRecord.dropUnderway(effects.underway.map { it.key }),
-        ).joinToString(" ")
+        val sentence = PhoneNamedLine.text(PhoneRecord.dropQuestion(key, started = false, effects, questions))
         return DropAsk.ask(sentence, mapOf(
             "parts" to effects.parts.map { it.key }.sorted(),
             "waiting" to effects.waiting.map { it.key }.sorted(),
@@ -188,9 +189,9 @@ object PhoneRowMoves {
         ))
     }
 
-    /** The question for started work, naming the cards its stop takes down unanswered (`stopSentenceOf`). */
+    /** The question for started work, naming the cards its stop takes down unanswered (`stopLinesOf`), as a dialog says it. */
     fun stopSentence(key: String, questions: List<PhoneTask.OpenQuestion>?): String =
-        listOfNotNull(PhoneRecord.dropLead(key, started = true), PhoneRecord.dropOpenCards(questions)).joinToString(" ")
+        PhoneNamedLine.text(PhoneRecord.dropQuestion(key, started = true, null, questions))
 
     /**
      * The menu (`boardMenuOf`): Open record; Show the card while a decision waits; Continue on interrupted work not held;

@@ -151,7 +151,7 @@ class SecretsApprovalsJourney : SecretsJourney() {
         assertEquals("Each Allow here asks for your screen lock.", wordsOf("approval-note"))
         // The body's own words (who asks and why) are left to the secrets-use picture; the rows this phone signs are
         // checked on the computer below.
-        assertTrue(title, title.contains("the Planning calendar secret to "))
+        assertTrue(title, title.contains(" use the Planning calendar?"))
         assertFalse(dump(), exists(By.res("approval-secret-calendar")))
         waitUntilEnabled(allow, "Only this time")
         picture("secrets-use")

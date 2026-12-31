@@ -5,7 +5,7 @@
  * `waitingGuidance.ts`'s.
  */
 
-import { formatDurationShort } from "@shared/quotaSignals";
+import { formatDurationShort } from "@shared/durationWords";
 import { seatTool } from "../axi/appToolWords";
 
 /** One message waiting for a crewmate, as a refusal or a wake names it. */

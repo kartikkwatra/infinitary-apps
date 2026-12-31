@@ -9,6 +9,9 @@ import {
 } from "../session/questionTurns";
 import type { SettingsStore } from "../storage/settingsStore";
 
+/** The failure of a question the person's own levels hold no available model for (docs/routing.md, "The fallback"). */
+export const LEVELS_UNANSWERED = "levels-wait";
+
 /**
  * A program's ask() (docs/programs.md): one JSON answer from the person's
  * own cheapest slotted chat model, through the one-question walk
@@ -23,6 +26,7 @@ export class ProgramQuestions {
   constructor(
     private readonly options: {
       turns: Pick<QuestionTurns, "turn">;
+      levelsWait?: () => boolean;
       recordUsage?: (input: { taskId: string } & QuestionUsage) => void;
     },
   ) {}
@@ -48,7 +52,9 @@ export class ProgramQuestions {
         usage: burned.usage,
         ...(burned.observed ? { observed: true as const } : {}),
       });
-    return "failed" in turn ? { failed: turn.failed } : { text: turn.text };
+    if (!("failed" in turn)) return { text: turn.text };
+    const levels = turn.failed === "no-model" && this.options.levelsWait?.();
+    return { failed: levels ? LEVELS_UNANSWERED : turn.failed };
   }
 }
 
@@ -56,12 +62,13 @@ export class ProgramQuestions {
 export function startProgramQuestions(options: {
   paths: Pick<AppPaths, "firstmateHomeDir">;
   settings: Pick<SettingsStore, "getFirstmateAccount">;
-  vault: Pick<AccountVault, "runtimeFor">;
+  vault: Pick<AccountVault, "runtimeFor" | "list">;
   baseRuntime: ModelRuntime;
   models: Pick<
     QuestionTurnsOptions,
     "availableModels" | "capabilityFor" | "quotaModels" | "sessions" | "noteCutOff"
   >;
+  levelsWait: () => boolean;
   selectAccount: QuestionTurnsOptions["selectAccount"];
   recordUsage: (input: { taskId: string } & QuestionUsage) => void;
 }): ProgramQuestions {
@@ -71,6 +78,7 @@ export function startProgramQuestions(options: {
       homeDir: paths.firstmateHomeDir,
       ...options.models,
       selectAccount: options.selectAccount,
+      managed: (provider) => vault.list(provider).length > 0,
       flagshipAccountId: () => settings.getFirstmateAccount(),
       runtimeFor: (accountId) => vault.runtimeFor(accountId),
       baseRuntime: options.baseRuntime,
@@ -78,6 +86,7 @@ export function startProgramQuestions(options: {
         await mkdir(paths.firstmateHomeDir, { recursive: true });
       },
     }),
+    levelsWait: options.levelsWait,
     recordUsage: options.recordUsage,
   });
 }

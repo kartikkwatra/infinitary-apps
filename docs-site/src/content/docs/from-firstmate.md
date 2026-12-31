@@ -38,6 +38,35 @@ If you did not name a folder, your first mate asks for its path in one line and 
 
 Retiring `kunchenguid/firstmate` or deleting its folder is always your own step once its work in flight has landed.
 
+## What replaces your old commands
+
+Infinitary does not run the commands of `kunchenguid/firstmate`.
+Most have nothing left to do here, and for the rest you ask your first mate in plain words.
+If you send one out of habit, your first mate tells you what to do instead.
+
+| Old command | In Infinitary |
+| --- | --- |
+| `/bearings` | Open **Tasks** to see what is running, what waits for you and what comes next, or ask your first mate how things stand. |
+| `/ahoy` | Not needed: your stack of cards already shows you one decision at a time. |
+| `/afk` | Not needed: work goes on while you are away, and cards reach the [phone app](/iphone-and-ipad/). |
+| `/quiet` | Not needed: only cards that need you reach you. |
+| `/stow` | Not needed: your conversation and tasks are kept. To keep a preference, tell your first mate in plain words. |
+| `/lavish-url` | Not needed: every [card](/cards-and-decisions/) is already the equivalent of a Lavish artifact. |
+| `/updatefirstmate` | Not needed: Infinitary checks for its own updates, and Settings → **General** [shows them](/update-and-remove/). |
+
+## Projects in an organization that limits apps
+
+A GitHub organization can limit which apps open its private projects, and GitHub hides them from Infinitary until the organization approves it.
+The move's card groups those projects by organization, so you are asked once for each organization, however many projects it holds.
+There are two ways on:
+
+- One of the organization's owners approves Infinitary on GitHub's page for it.
+  A member can ask them to on the same page.
+- You choose **Use GitHub CLI** in Settings → **Integrations**, on the computer where the projects run.
+
+Until GitHub opens a project, its work stays in `kunchenguid/firstmate`, which keeps working.
+See [An organization that blocks Infinitary](/projects/#an-organization-that-blocks-infinitary) for single sign-on and for a task that cannot start.
+
 ## Turning the runbook off
 
 The **Moving from kunchenguid/firstmate** runbook starts on in Settings → **Runbooks**.

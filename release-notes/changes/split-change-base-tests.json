@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-change-base-tests",
+      "reason": "Internal: the tests of the branch check's reused manual checks and of practice versions whose ref is gone move unchanged out of tests/release-workflows-change-base.test.ts into their own files; nothing a person sees changes."
+    }
+  ]
+}

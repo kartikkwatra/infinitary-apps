@@ -1,6 +1,7 @@
 import type { AppDatabase } from "@core/storage/db";
 import { DATABASE_VERSION } from "@core/storage/db";
 import { PERMISSION_COLUMNS } from "@core/storage/taskDeliveryFields";
+import { TASK_EVENT_SET_TRIGGER_NAMES, TASK_EVENT_SETS } from "@core/storage/taskEventSets";
 import { TASK_SEARCH_TRIGGER_NAMES } from "@core/storage/taskSearchIndex";
 import { scratchDir } from "./scratchDirs";
 import { taskRecordRetirementReverseSql } from "./taskRecordRetirement";
@@ -15,12 +16,23 @@ import { taskRecordRetirementReverseSql } from "./taskRecordRetirement";
 
 export const ALL_VERSIONS = Array.from({ length: DATABASE_VERSION }, (_, index) => index + 1);
 /**
- * The record's word index, undone, before any reversal: its triggers name
- * columns of the record's tables, which SQLite refuses to drop under them.
+ * The timeline sets (taskEventSets.ts), which every open at the current
+ * version makes with no migration of their own: their triggers read
+ * `task_events`, so they go before any reversal too.
+ */
+const REVERSE_TASK_EVENT_SETS = [
+  ...TASK_EVENT_SET_TRIGGER_NAMES.map((name) => `DROP TRIGGER ${name};`),
+  ...Object.values(TASK_EVENT_SETS).map((set) => `DROP TABLE ${set.table};`),
+  "DROP TABLE task_event_sets;",
+].join(" ");
+/**
+ * The record's word index and the timeline sets, undone, before any
+ * reversal: their triggers name columns of the record's tables, which SQLite
+ * refuses to drop under them.
  */
 export const REVERSE_TASK_SEARCH_INDEX = `${TASK_SEARCH_TRIGGER_NAMES.map((name) => `DROP TRIGGER ${name};`).join(" ")}
 DROP TABLE task_search_queue; DROP TABLE task_search_record;
-`;
+${REVERSE_TASK_EVENT_SETS}`;
 /**
  * INF-1610 piece 2's ending of each captain message, undone, with the
  * optional query indexes over its columns (INF-2061's statement check).
@@ -144,9 +156,10 @@ export const MIGRATION_71_TABLE =
 export const TASK_REFERENCES_TABLE =
   "CREATE TABLE task_references (task_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, target_id TEXT, actor TEXT, recorded_at INTEGER, PRIMARY KEY (task_id, kind));";
 /** A rule's notes (docs/automation.md, "A rule's notes"), undone: its one table. */
-/** What came in from shared cards' links (docs/saved-data-compatibility.md, "Card links"; the newest tables), undone: its three tables, with their indexes. */
-const REVERSE_CARD_LINK_INPUT =
-  "DROP TABLE IF EXISTS card_link_notes;\nDROP TABLE IF EXISTS card_link_votes;\nDROP TABLE IF EXISTS card_link_shared;\n";
+/** The switch Preview in posts and chats (docs/saved-data/card-link-preview.md; the newest table), undone: its one table. */
+const REVERSE_CARD_LINK_PREVIEW = "DROP TABLE IF EXISTS card_link_preview_switch;\n";
+/** What came in from shared cards' links (docs/saved-data-compatibility.md, "Card links"), undone with the newer table: its three tables, with their indexes. */
+const REVERSE_CARD_LINK_INPUT = `${REVERSE_CARD_LINK_PREVIEW}DROP TABLE IF EXISTS card_link_notes;\nDROP TABLE IF EXISTS card_link_votes;\nDROP TABLE IF EXISTS card_link_shared;\n`;
 /** Cards shared as links (docs/saved-data-compatibility.md, "Card links"), undone with the newer tables: both tables, with the index. */
 const REVERSE_CARD_LINKS = `${REVERSE_CARD_LINK_INPUT}DROP TABLE IF EXISTS card_link_fingerprint;\nDROP TABLE IF EXISTS card_links;\n`;
 /** A finished task's time, kept (docs/saved-data-compatibility.md, "A finished task's time, kept"), undone with the newer tables: its one table, with its index. */
@@ -161,10 +174,10 @@ const REVERSE_RELEASE_WAITS_TO_TAGS = `${REVERSE_PLAN_CHAIN_TICKS}DROP TABLE IF 
 const REVERSE_TASK_TAGS = `${REVERSE_RELEASE_WAITS_TO_TAGS}DROP TABLE IF EXISTS task_tags;\nDROP TABLE IF EXISTS project_tags;\n`;
 /** INF-6115's one-time thread carries, undone with the newer tables: its one table. */
 const REVERSE_ASK_THREAD_CARRIES = `${REVERSE_TASK_TAGS}DROP TABLE IF EXISTS ask_thread_carries;\n`;
-/** The card drafts migration, undone with the newer table: its two triggers on `cards`, then its table. */
+/** The card drafts migrations, undone with the newer table: their three triggers on `cards`, then the table. */
 export const REVERSE_CARD_DRAFTS =
   REVERSE_ASK_THREAD_CARRIES +
-  "DROP TRIGGER IF EXISTS card_drafts_resolved;\nDROP TRIGGER IF EXISTS card_drafts_removed;\nDROP TABLE IF EXISTS card_drafts;\n";
+  "DROP TRIGGER IF EXISTS card_drafts_ended_closed;\nDROP TRIGGER IF EXISTS card_drafts_resolved;\nDROP TRIGGER IF EXISTS card_drafts_removed;\nDROP TABLE IF EXISTS card_drafts;\n";
 
 export const REVERSE_SCHEDULE_NOTES = `${REVERSE_CARD_DRAFTS}DROP TABLE IF EXISTS schedule_notes;\n`;
 /** INF-3108's record of the close controls it gave back, undone: its one table. */
@@ -185,8 +198,8 @@ export const REVERSE_RESOLVED_THROUGH = `${REVERSE_CARD_LIVE_READS}ALTER TABLE c
 export const REVERSE_PUT_OFF = `${REVERSE_RESOLVED_THROUGH}ALTER TABLE schedules DROP COLUMN card_id;\nDROP INDEX cards_put_off;\nALTER TABLE cards DROP COLUMN put_off_json;\n`;
 /** The files for the captain a card holds by reference, with the later card column undone. */
 export const REVERSE_CARD_FILES = `${REVERSE_PUT_OFF}ALTER TABLE cards DROP COLUMN files_json;\n`;
-/** INF-3071's ended card kept on the stack, with the later card columns undone. */
-export const REVERSE_ENDED = `${REVERSE_CARD_FILES}DROP INDEX cards_ended;\nALTER TABLE cards DROP COLUMN ended_json;\n`;
+/** INF-3071's ended card kept on the stack, with the later card columns and the trigger that reads its column undone. */
+export const REVERSE_ENDED = `${REVERSE_CARD_FILES}DROP TRIGGER IF EXISTS card_drafts_ended_closed;\nDROP INDEX cards_ended;\nALTER TABLE cards DROP COLUMN ended_json;\n`;
 /** INF-2796's after-merge steps on a merge card, with the later card column undone. */
 export const REVERSE_AFTER_MERGE = `${REVERSE_ENDED}ALTER TABLE cards DROP COLUMN after_merge_json;\n`;
 /** INF-1670's answerer of a card whose author cannot answer, with the later card column undone. */
@@ -238,8 +251,10 @@ export const REVERSE_MIGRATION_66 = `${REVERSE_USAGE_REQUEST_FACTS}
 `;
 /** Migration 65's live attachment, undone: the `cards` column. */
 export const REVERSE_MIGRATION_65 = "ALTER TABLE cards DROP COLUMN attachment_json;\n";
-/** What a project's crew commands run in (docs/saved-data/project-runs-in.md), the newest project column, undone first. */
-export const REVERSE_PROJECT_RUNS_IN = "ALTER TABLE repos DROP COLUMN runs_in;\n";
+/** A project's batch branch name (docs/saved-data/project-batch-branch.md), the newest project column, undone first. */
+export const REVERSE_PROJECT_BATCH_BRANCH = "ALTER TABLE repos DROP COLUMN batch_branch;\n";
+/** What a project's crew commands run in (docs/saved-data/project-runs-in.md), undone after the later batch branch name. */
+export const REVERSE_PROJECT_RUNS_IN = `${REVERSE_PROJECT_BATCH_BRANCH}ALTER TABLE repos DROP COLUMN runs_in;\n`;
 /** Whether a repository leaves merge notes (docs/card-authoring.md, "Merge notes turned off"), undone after the later Runs in. */
 export const REVERSE_PROJECT_MERGE_NOTES = `${REVERSE_PROJECT_RUNS_IN}ALTER TABLE repos DROP COLUMN merge_notes;\n`;
 /** A project's saved batch controls (docs/forge.md, "Batch controls"), undone after the later merge notes. */

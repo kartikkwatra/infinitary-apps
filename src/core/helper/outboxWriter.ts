@@ -15,6 +15,12 @@ import { Worker } from "node:worker_threads";
  *   its outbox does not hold yet, and no event leaves the outbox before the
  *   state that counts it is saved, so a run killed between any two of these
  *   leaves the next one every turn's start and end (`PlacedTasks.recovered`).
+ * - `state.json` is saved unsynced, so a power loss can bring it back older,
+ *   or empty, while a trim it came before lasts. Each rewrite of the outbox,
+ *   synced and moved into place whole, so carries the newest state saved as
+ *   its first line, `{"state":...}`, and the next run starts from the newer
+ *   of the two: whichever file a power loss brings back, the events a trim
+ *   took out are counted in a state on disk, at no sync of its own.
  * - The thread calls the file system itself, never through Node's shared
  *   file pool, so 30 files waiting on a sync hold up no other file read.
  * - A line is said synced only once it is on disk; a write that fails is
@@ -74,7 +80,7 @@ function outboxWriter(fs, post, now, retryMs) {
   function entryOf(file) {
     let entry = files.get(file);
     if (!entry) {
-      entry = { lines: "", through: 0, trim: null, state: null, replaced: null, id: 0, ended: false, retryAt: 0 };
+      entry = { lines: "", through: 0, trim: null, state: null, replaced: null, saved: null, id: 0, ended: false, retryAt: 0 };
       files.set(file, entry);
     }
     return entry;
@@ -141,12 +147,17 @@ function outboxWriter(fs, post, now, retryMs) {
     const lines = [];
     let newest = null;
     let last = 0;
+    let checkpoint = entry.saved === null ? null : JSON.stringify({ state: JSON.parse(entry.saved) });
     for (const line of text.split("\n")) {
       if (!line) continue;
       let value;
       try {
         value = JSON.parse(line);
       } catch {
+        continue;
+      }
+      if (value && typeof value === "object" && value.seq === undefined && value.state) {
+        if (entry.saved === null) checkpoint = line;
         continue;
       }
       // A line cut short, or one a failed write left twice, goes.
@@ -157,6 +168,7 @@ function outboxWriter(fs, post, now, retryMs) {
       if (!trim || value.seq > trim.kept) lines.push(newest);
     }
     if (trim && trim.keepNewest && lines.length === 0 && newest !== null) lines.push(newest);
+    if (checkpoint !== null) lines.unshift(checkpoint);
     const next = file + ".next";
     const fd = fs.openSync(next, "w", 0o600);
     try {
@@ -168,10 +180,11 @@ function outboxWriter(fs, post, now, retryMs) {
     fs.renameSync(next, file);
     entry.ended = true;
   }
-  function save(state) {
+  function save(entry, state) {
     const next = state.to + ".next";
     fs.writeFileSync(next, state.text, { mode: 0o600 });
     fs.renameSync(next, state.to);
+    entry.saved = state.text;
   }
   function write(file, entry) {
     const lines = entry.lines;
@@ -190,7 +203,7 @@ function outboxWriter(fs, post, now, retryMs) {
         append(file, entry, lines);
         appended = true;
       }
-      if (state) save(state);
+      if (state) save(entry, state);
       if (trim || replaced) rewrite(file, entry, trim, replaced);
     } catch (error) {
       if (appended) post({ kind: "synced", file, through });

@@ -1,5 +1,6 @@
 import { fileSizeWords } from "@shared/attachments";
 import type { CardFile, SavedCardFiles } from "@shared/cardFiles";
+import { FACT_GAP } from "@shared/factGap";
 import { languageLocale } from "@shared/i18n/current";
 import { viewableKindOf } from "@shared/viewableFiles";
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -349,10 +350,12 @@ export function CardFilesCount({
       >
         {line ?? (
           <>
-            <span style={{ color: "var(--fg-1)" }}>{count}</span> · {fileSizeWords(bytes)}
+            <span style={{ color: "var(--fg-1)" }}>{count}</span>
+            {FACT_GAP}
+            {fileSizeWords(bytes)}
             {names && (
               <>
-                {" · "}
+                {FACT_GAP}
                 <span
                   data-card-files-names=""
                   style={{ fontFamily: "var(--font-mono)", color: "var(--fg-2)" }}
@@ -517,7 +520,9 @@ export function CardFileStrip({
     saved &&
     (saved.folder ? cardFileInFolderWords(saved.folder) : cardFileSavedWords(saved.savedAs));
   const origin = file.origin ? cardFileOriginWords(file.origin) : undefined;
-  const said = [file.name, fileSizeWords(file.bytes), origin, detail].filter(Boolean).join(" · ");
+  const said = [file.name, fileSizeWords(file.bytes), origin, detail]
+    .filter(Boolean)
+    .join(FACT_GAP);
   return (
     <div
       data-card-file={file.id}
@@ -547,14 +552,15 @@ export function CardFileStrip({
           <>
             <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-1)" }}>
               {file.name}
-            </span>{" "}
-            · {fileSizeWords(file.bytes)}
+            </span>
+            {FACT_GAP}
+            {fileSizeWords(file.bytes)}
             {origin ? (
               <span data-card-file-origin={file.origin} style={{ color: "var(--fg-2)" }}>
-                {` · ${origin}`}
+                {`${FACT_GAP}${origin}`}
               </span>
             ) : null}
-            {detail ? ` · ${detail}` : null}
+            {detail ? `${FACT_GAP}${detail}` : null}
           </>
         )}
       </span>

@@ -59,6 +59,7 @@ export function practiceAt(
   checksRunning?: (taskId: string, head: string) => boolean,
 ) {
   let record: BatchRecord = { ...EMPTY_BATCH_RECORD, ...start };
+  let now = AT;
   const told: Told[] = [];
   const notes: { taskId: string; text: string | Said }[] = [];
   const toldOpen: string[] = [];
@@ -79,7 +80,7 @@ export function practiceAt(
     ...(mergedBase ? { mergedBase } : {}),
     ...(branchTask ? { branchTask: (_repo, branch) => branchTask(branch) } : {}),
     ...(checksRunning ? { checksRunning } : {}),
-    now: () => AT,
+    now: () => now,
     rebuild: ({ change: c, reason, told: t, carries, early }) =>
       told.push({
         taskId: c.taskId,
@@ -123,8 +124,11 @@ export function practiceAt(
       practice.endEarly(repo.id, passed);
       return practice.run(repo);
     },
-    /** The next batch, as a due time or Start now forms it. */
-    form: () =>
+    later: (ms: number) => {
+      now += ms;
+    },
+    /** The next batch, as Start now forms it, or as one that forms `byItself`. */
+    form: (byItself = false) =>
       practice.form(
         repo,
         {
@@ -133,7 +137,8 @@ export function practiceAt(
           ...(record.ways ? { mergeCommits: record.ways.merge } : {}),
         },
         record.line,
-        AT + 60_000,
+        now + 60_000,
+        byItself,
       ),
     snapshot: () => practice.snapshot(repo.id, record),
     record: () => record,

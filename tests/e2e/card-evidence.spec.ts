@@ -172,7 +172,7 @@ async function enter(frame: FrameLocator, selector: string, value: string) {
 
 /** The footer line's changed count, in `answersLine`'s own words. */
 function changedWords(changed: number): string {
-  const [, words] = answersLine({ answered: 0, of: 0, changed }).split(" · ");
+  const [, words] = answersLine({ answered: 0, of: 0, changed }).split(", ");
   if (!words) throw new Error("the footer line no longer names a changed count");
   return words;
 }

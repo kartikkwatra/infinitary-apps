@@ -1,4 +1,4 @@
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import { CLASSIFIER_MAX_OUTPUT_TOKENS } from "../orchestrator/seat";
 import { LOCAL_MACHINE_ID, type SessionBinding, type SessionSpec } from "./session";
 

@@ -20,7 +20,7 @@ A project already on the list gets no card.
 
 **Adding a repository to a project.**
 When the first mate names an existing project by its task key, the card adds a repository to that project instead (`ProjectRepositories.prompt.md`).
-Its title asks "Add harbor-ledger-api to Harbor Ledger?", its facts name the Project as "Harbor Ledger · HBL" in place of a Task key, and its button reads "Add repository".
+Its title asks "Add harbor-ledger-api to Harbor Ledger?", its facts name the Project as "Harbor Ledger HBL" in place of a Task key, and its button reads "Add repository".
 Its settings are the repository's own, as on any setup card.
 
 **What it says.**
@@ -30,7 +30,7 @@ When the first mate's single-project proposal carries `work` (INF-9573 part 2, c
   Nothing changes until you click Start."
   (or names the repository, project and key when joining an existing project).
 - The fact strip follows as below.
-- The five setting rows fold under one disclosure, "Suggested settings · {delivery} · {asks first or merges on its own} · {care}", which opens to the same rows.
+- The five setting rows fold under one disclosure, "Suggested settings {delivery} {asks first or merges on its own} {care}", which opens to the same rows.
 - The primary button reads "Start" beside ghost "Not now".
 
 When a single-project proposal carries no `work` (or comes from a dropped folder), the card keeps its open layout:
@@ -76,7 +76,7 @@ A setup that fails says so in one feed line, "Could not add dotfiles-private: �
 **Adding several projects on one card.**
 When the first mate proposes 2 to 24 projects at once, the host writes one batch setup card under an id made from the set: "Add N projects?".
 Its opening paragraph explains that the captain can untick any project to skip or open a row to change its settings, and that nothing changes until they click "Add projects".
-Each project is a row separated by a hairline: a checkbox that arrives ticked, the project's name in bold beside its mono source (remote address, folder path, or "A new project"), an optional muted one-line note beneath it, and a disclosure ("Suggested: Pull requests · Asks first · Careful") that opens to the same fact strip and five native setting rows with the first mate's suggestions selected.
+Each project is a row separated by a hairline: a checkbox that arrives ticked, the project's name in bold beside its mono source (remote address, folder path, or "A new project"), an optional muted one-line note beneath it, and a disclosure ("Suggested: Pull requests Asks first Careful") that opens to the same fact strip and five native setting rows with the first mate's suggestions selected.
 The checkbox sits outside the disclosure's summary so Space toggles inclusion without opening or closing the row, and Tab moves cleanly across checkboxes, disclosures and controls.
 The footer offers ghost "Not now" (declining the whole set) and primary default "Add projects", which sets up each ticked row in order so one row's failure never stops the others, and reports every row's outcome to the first mate once.
 A single proposal, or a batch with only one project not already on the list, keeps the single setup card unchanged.

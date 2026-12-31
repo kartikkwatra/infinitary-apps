@@ -7,15 +7,20 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import { type AddressInfo, connect as netConnect } from "node:net";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
 import {
   chrome,
+  engine,
   engines,
+  guarded,
   local,
   NO_CLIPBOARD,
   opening,
+  PUBLIC_NAME,
   press,
   serveChromeEngineSite,
   textOf,
@@ -266,6 +271,148 @@ describe.skipIf(!chrome)("one browser's own Chrome under the managed key", () =>
     const page = await made.open({ ...open, kept: true, installedOnly: true });
     expect(page.engine?.kind).toBe("chrome");
     page.close();
+  });
+});
+
+/**
+ * How Chrome signs in to its connection guard as it opens (outside issue
+ * #2235; docs/task-browser.md, "Installed browser engines"). Chrome's own
+ * sign-in preferences, written in a scratch profile, stand in for an
+ * organization's policy, which would change the computer for every Chrome on
+ * it: installedBrowserPolicy.integration.test.ts writes a real one on a
+ * throwaway machine.
+ */
+describe.skipIf(!chrome)("Chrome's sign-in to its connection guard", () => {
+  const PROFILES = [
+    ["an empty context", undefined],
+    ["the kept profile", { kept: true }],
+  ] as const;
+
+  function engineAllowing(auth: Record<string, unknown>, kept?: { kept: true }): ChromeEngine {
+    const dir = scratchDir("chrome-sign-in-");
+    mkdirSync(join(dir, "profile"));
+    writeFileSync(join(dir, "profile", "Local State"), JSON.stringify({ auth }));
+    return engine(dir, kept);
+  }
+
+  it.each(PROFILES)("opens pages with Basic over plain http off, in %s", async (_name, kept) => {
+    const { open } = await opening();
+    const page = await engineAllowing({ basic_over_http_enabled: false }, kept).open({
+      ...open,
+      ...kept,
+    });
+    // A backslash is one Chrome escapes in its answer's address.
+    expect(await page.load(local("/facts?q=a\\b"))).toMatchObject({ ok: true });
+    guarded.length = 0;
+    // The stand-in site speaks no TLS, so only the guard's own tunnel can be seen.
+    await page.load(`https://${PUBLIC_NAME}/`);
+    expect(guarded.length).toBeGreaterThan(0);
+    page.close();
+  });
+
+  it.each(PROFILES)(
+    "declines a Chrome that answers no sign-in the guard offers, in %s",
+    async (_name, kept) => {
+      const { open } = await opening();
+      await expect(
+        engineAllowing({ schemes: "ntlm,negotiate" }, kept).open({ ...open, ...kept }),
+      ).rejects.toMatchObject({ reason: "sign-in-off" });
+    },
+  );
+
+  // Careful review of #2235's fix: the kept profile's Chrome runs until the
+  // app quits only once a browser opened in it.
+  it("stops a kept profile's Chrome that it declined", async () => {
+    const dir = scratchDir("chrome-declined-");
+    mkdirSync(join(dir, "profile"));
+    writeFileSync(
+      join(dir, "profile", "Local State"),
+      JSON.stringify({ auth: { schemes: "ntlm,negotiate" } }),
+    );
+    const { open } = await opening();
+    await expect(engine(dir, { kept: true }).open({ ...open, kept: true })).rejects.toMatchObject({
+      reason: "sign-in-off",
+    });
+    // The lock a running Chrome holds on its profile, a dangling link outside Windows.
+    const lock = process.platform === "win32" ? "lockfile" : "SingletonLock";
+    await until(() => !readdirSync(join(dir, "profile")).includes(lock));
+  });
+
+  // Careful review of #2235's fix: a policy that sets Chrome's proxy wins over
+  // the guard it is started with. A later --proxy-server stands in for the
+  // policy, which installedBrowserPolicy.integration.test.ts writes for real.
+  it.skipIf(process.platform === "win32")(
+    "declines a Chrome that another proxy serves, and never gives that proxy the guard's sign-in",
+    async () => {
+      const asked: (string | undefined)[] = [];
+      const lost: string[] = [];
+      const company = createServer().on("connect", (request, socket) => {
+        // Node leaves a CONNECT's socket with no error listener, and an error
+        // nothing hears fails the whole run after every case passed.
+        socket.on("error", (error: NodeJS.ErrnoException) =>
+          lost.push(`${request.url} ${error.code}`),
+        );
+        asked.push(request.headers["proxy-authorization"]);
+        socket.end(
+          'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="company"\r\nContent-Length: 0\r\n\r\n',
+        );
+      });
+      await new Promise<void>((resolve) => company.listen(0, "127.0.0.1", resolve));
+      try {
+        const { port } = company.address() as AddressInfo;
+        const dir = scratchDir("chrome-company-proxy-");
+        const proxied = join(dir, "chrome");
+        writeFileSync(
+          proxied,
+          `#!/bin/sh\nexec "${chrome}" "$@" --proxy-server=127.0.0.1:${port}\n`,
+          { mode: 0o755 },
+        );
+        const made = createChromeEngine({
+          kept: true,
+          executable: () => proxied,
+          platform: process.platform,
+          profileDir: join(dir, "profile"),
+          downloadsDir: join(dir, "downloads"),
+          env: chromiumTempEnv,
+          clipboard: NO_CLIPBOARD,
+          log: () => undefined,
+        });
+        engines.push(made);
+        const { open } = await opening();
+        await expect(made.open({ ...open, kept: true })).rejects.toMatchObject({
+          reason: "guard-bypassed",
+        });
+        expect(asked.length).toBeGreaterThan(0);
+        expect(asked.filter((signIn) => signIn !== undefined)).toEqual([]);
+        // INF-23306: Chrome now and then resets a connection it makes for
+        // itself as it starts, which failed a run of the checks. Only some
+        // starts do, so one is reset here, answered first so that Node has let
+        // go of it. The wait names an address Chrome never asks for: one of
+        // Chrome's own resets would end it, and close the proxy, too soon.
+        const address = `${PUBLIC_NAME}:443`;
+        const reset = netConnect(port, "127.0.0.1");
+        reset.once("data", () => reset.resetAndDestroy());
+        reset.write(`CONNECT ${address} HTTP/1.1\r\nHost: ${address}\r\n\r\n`);
+        await vi.waitFor(() => expect(lost).toContain(`${address} ECONNRESET`), { timeout: 5_000 });
+      } finally {
+        company.close();
+      }
+    },
+  );
+
+  // Outside issue #2334: a kept site's service worker answered the browser's
+  // first page, and a worker's request answers no sign-in challenge.
+  it("loads a first page a kept site's service worker answers", async () => {
+    const dir = scratchDir("chrome-worker-");
+    const before = engine(dir, { kept: true });
+    const first = await opening();
+    const page = await before.open({ ...first.open, kept: true });
+    await page.load(local("/worker-answers"));
+    await until(() => textOf(page, "the worker answers"));
+    await before.stop();
+    const { open } = await opening();
+    const again = await engine(dir, { kept: true }).open({ ...open, kept: true });
+    expect(await again.load(local("/worker-answers"))).toMatchObject({ ok: true });
   });
 });
 

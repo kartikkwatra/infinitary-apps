@@ -213,7 +213,8 @@ test("a window follows along beside the command its agent started, and never sto
       air = undefined;
       expect(alive(owned)).toBe(true);
       const deviceId = await addedByAddress(join(userDataDir, "work"));
-      air = await launchApp({ userDataDir, homeDir, env });
+      // Following along starts the window over, which can come while the launch picks its keys.
+      air = await launchApp({ userDataDir, homeDir, env, startsOver: true });
       const { page } = air;
       // The window's own first launch asks the shell every few seconds; nothing was done here.
       await expect.poll(() => roleOf(page), { timeout: 60_000 }).toBe("view");

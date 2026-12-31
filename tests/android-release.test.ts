@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
+import { standInPlay } from "../scripts/android-play-handover.ts";
 import {
   bundleFindings,
   commitEdit,
@@ -12,7 +13,6 @@ import {
   moveBuild,
   openEdit,
   type PlayCall,
-  PlayRefusal,
   playCaller,
   playToken,
   resolveRequest,
@@ -55,6 +55,22 @@ describe("an Android release request", () => {
     );
     expect(() => resolveRequest({ ...dispatch, ANDROID_VERSION: "v0.1.0" })).toThrow();
     expect(() => resolveRequest({ ...dispatch, BUILD: "5" })).toThrow("leave it empty");
+  });
+
+  // The approved plan for how an Android build reaches everyone: a crashed build's replacement is built on its own
+  // source, and its version code still rises.
+  it("builds a fix's own source under the run's number, and only as an upload", () => {
+    const SOURCE = "337aa8c4197769eafec54dc2a119a949bd1fb5bc";
+    expect(resolveRequest({ ...dispatch, SOURCE })).toEqual({
+      version: "0.1.0",
+      version_code: "7",
+      source_commit: SOURCE,
+      mode: "upload",
+    });
+    for (const wrong of ["android-v0.3.0", SOURCE.slice(0, 12), "main"])
+      expect(() => resolveRequest({ ...dispatch, SOURCE: wrong })).toThrow("full commit id");
+    for (const other of [{ HAND_UPLOAD: "true" }, { MOVE: "closed", BUILD: "5" }])
+      expect(() => resolveRequest({ ...dispatch, SOURCE, ...other })).toThrow("Only an upload");
   });
 
   it("moves a named build to the closed test or production, and only a named one", () => {
@@ -286,78 +302,85 @@ describe("the Play pictures the listing check reads", () => {
 });
 
 describe("Play's tracks", () => {
-  // A stand-in for the Android Publisher API that answers as Play does and records each call.
-  function play(tracks: Record<string, unknown>) {
-    const calls: string[] = [];
-    const call: PlayCall = async (method, path, body) => {
-      calls.push(`${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`}`);
-      if (method === "POST" && path === "/edits")
-        return { id: "edit-1", expiryTimeSeconds: "1796710000" };
-      const track = /^\/edits\/edit-1\/tracks\/(\w+)$/.exec(path)?.[1];
-      if (method === "GET" && track) return tracks[track] ?? { track, releases: [] };
-      if (method === "PUT" && track) return body;
-      if (
-        method === "POST" &&
-        path === "/edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"
-      )
-        return { id: "edit-1" };
-      if (method === "DELETE") return null;
-      throw new Error(`Unexpected ${method} ${path}`);
-    };
-    return { call, calls };
+  const API = "/androidpublisher/v3/applications/com.getinfinitary.app";
+  const LISTING = "/listings/en-US";
+  type Play = ReturnType<typeof standInPlay>;
+
+  // The release script's own caller on the Play handover check's stand-in, recording each request it makes.
+  function play(
+    internal: object[] = [{ name: "0.1.0", versionCodes: ["7"], status: "completed" }],
+  ) {
+    const standIn = standInPlay({ internal });
+    const requests: string[] = [];
+    const call: PlayCall = playCaller("token", (async (url: string, init?: RequestInit) => {
+      const { pathname: path, search, searchParams: query } = new URL(url);
+      const method = init?.method ?? "GET";
+      requests.push(`${method} ${path.replace(API, "")}${search}`);
+      const reply = standIn.answer({ method, path, query }, String(init?.body ?? ""));
+      const { status, json } = reply ?? { status: 404, json: {} };
+      return new Response(status === 204 ? null : JSON.stringify(json), { status });
+    }) as typeof fetch);
+    return { standIn, call, requests };
   }
-  const internal = {
-    internal: {
-      track: "internal",
-      releases: [{ name: "0.1.0", versionCodes: ["7"], status: "completed" }],
-    },
-  };
+  /** An open edit holding one change, as Gradle Play Publisher leaves it for the script; its own calls go unrecorded. */
+  function publisherEdit(standIn: Play, path: string, change: object): string {
+    const query = new URLSearchParams();
+    standIn.answer({ method: "POST", path: `${API}/edits`, query }, "{}");
+    const id = standIn.openEdit();
+    if (!id) throw new Error("The stand-in Play opened no edit.");
+    standIn.answer(
+      { method: "PUT", path: `${API}/edits/${id}${path}`, query },
+      JSON.stringify(change),
+    );
+    return id;
+  }
 
   it("confirms a build on the internal track and never commits the read's edit", async () => {
-    const { call, calls } = play(internal);
+    const { call, requests } = play();
     await expect(confirmInternal(call, "7")).resolves.toBe(
       "Play's internal track holds version code 7 (0.1.0), completed.",
     );
-    expect(calls).toEqual([
-      "POST /edits {}",
-      "GET /edits/edit-1/tracks/internal",
-      "DELETE /edits/edit-1",
+    expect(requests).toEqual([
+      "POST /edits",
+      "GET /edits/handover-1/tracks/internal",
+      "DELETE /edits/handover-1",
     ]);
-    await expect(confirmInternal(play({}).call, "7")).rejects.toThrow(
+    await expect(confirmInternal(play([]).call, "7")).rejects.toThrow(
       "holds no release with version code 7",
     );
-    const draft = {
-      internal: { track: "internal", releases: [{ versionCodes: ["7"], status: "draft" }] },
-    };
-    await expect(confirmInternal(play(draft).call, "7")).rejects.toThrow("is draft, not completed");
+    const draft = play([{ versionCodes: ["7"], status: "draft" }]);
+    await expect(confirmInternal(draft.call, "7")).rejects.toThrow("is draft, not completed");
   });
 
-  it("moves an internal build to Play's closed track in one committed edit", async () => {
-    const { call, calls } = play(internal);
-    await expect(moveBuild(call, "closed", "7", "0.1.0")).resolves.toContain(
-      "alpha track now offers version code 7",
+  it("moves an internal build to Play's closed track in one committed edit with the listing", async () => {
+    const { standIn, call, requests } = play();
+    const edit = publisherEdit(standIn, LISTING, { title: "Infinitary" });
+    await expect(moveBuild(call, edit, "closed", "7", "0.1.0")).resolves.toContain(
+      "version code 7 (0.1.0) on its alpha track together",
     );
-    expect(calls).toEqual([
-      "POST /edits {}",
-      "GET /edits/edit-1/tracks/internal",
-      'PUT /edits/edit-1/tracks/alpha {"track":"alpha","releases":[{"name":"0.1.0","versionCodes":["7"],"status":"completed"}]}',
-      "POST /edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
+    expect(requests).toEqual([
+      "GET /edits/handover-1/tracks/internal",
+      "PUT /edits/handover-1/tracks/alpha",
+      "POST /edits/handover-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
     ]);
+    const release = { name: "0.1.0", versionCodes: ["7"], status: "completed" };
+    expect(standIn.committed()).toEqual({
+      listings: { "en-US": { title: "Infinitary" } },
+      tracks: { internal: [release], alpha: [release] },
+    });
   });
 
-  it("moves no build the internal track lacks, and deletes the edit it opened", async () => {
-    const { call, calls } = play(internal);
-    await expect(moveBuild(call, "production", "8", "0.1.0")).rejects.toThrow(
+  it("moves no build the internal track lacks, and deletes the edit with its listing", async () => {
+    const { standIn, call, requests } = play();
+    const edit = publisherEdit(standIn, LISTING, { title: "Infinitary" });
+    await expect(moveBuild(call, edit, "production", "8", "0.1.0")).rejects.toThrow(
       "only a build testers already had moves",
     );
-    expect(calls).toEqual([
-      "POST /edits {}",
-      "GET /edits/edit-1/tracks/internal",
-      "DELETE /edits/edit-1",
-    ]);
+    expect(requests).toEqual(["GET /edits/handover-1/tracks/internal", "DELETE /edits/handover-1"]);
+    expect(standIn.committed().listings).toEqual({});
   });
 
-  // Every Play commit, the upload's, the listing's and a move's, asks Play to refuse while Google reviews earlier
+  // Every Play commit, the upload's and a move's with its listing, asks Play to refuse while Google reviews earlier
   // changes, instead of Play's default of canceling that review (the Android release's Play commits rule, after the
   // first public release's review was at risk from an internal upload).
   describe("a commit while Google reviews", () => {
@@ -373,43 +396,23 @@ describe("Play's tracks", () => {
       }) as typeof fetch;
       return { call: playCaller("token", request), requests };
     }
-    // Google's "Changes in review error message sample" on the edits.commit reference page.
     const inReview =
-      "You already have changes in review. Cancel this review or wait for it to complete before you try again. See https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases";
-    const inReviewAnswer = {
-      status: 400,
-      body: {
-        error: {
-          code: 400,
-          message: inReview,
-          status: "FAILED_PRECONDITION",
-          details: [
-            {
-              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
-              reason: "CHANGES_ALREADY_IN_REVIEW",
-              domain: "googleapis.com",
-              metadata: {
-                editId: "edit-9",
-                method: "edits.commit",
-                service: "androidpublisher.googleapis.com",
-              },
-            },
-          ],
-        },
-      },
-    };
+      "You already have changes in review. Cancel this review or wait for it to complete before you try again.";
 
     it("stops with the reason and deletes the edit when Google is reviewing, without canceling the review", async () => {
-      const { call, requests } = playAnswering(inReviewAnswer, { status: 204 });
-      const refusal = commitEdit(call, "edit-9", "the upload");
+      const { standIn, call, requests } = play();
+      standIn.startReview("a production release");
+      const edit = publisherEdit(standIn, "/tracks/internal", { releases: [] });
+      const refusal = commitEdit(call, edit, "the upload");
       await expect(refusal).rejects.toThrow(
-        `Play did not commit the upload, and kept nothing of it. Play answered HTTP 400 to POST /edits/edit-9:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW: ${inReview}`,
+        `Play did not commit the upload, and kept nothing of it. Play answered HTTP 400 to POST /edits/handover-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW: ${inReview}`,
       );
       await expect(refusal).rejects.toThrow("start a new request once it decides");
       expect(requests).toEqual([
-        "POST /edits/edit-9:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
-        "DELETE /edits/edit-9",
+        "POST /edits/handover-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
+        "DELETE /edits/handover-1",
       ]);
+      expect(standIn.inReview()).toBe("a production release");
     });
 
     it("keeps the review rule when Play asks for the changes to wait for Send for review", async () => {
@@ -424,7 +427,7 @@ describe("Play's tracks", () => {
           },
         },
       });
-      await expect(commitEdit(call, "edit-9", "the listing")).resolves.toBeUndefined();
+      await expect(commitEdit(call, "edit-9", "the upload")).resolves.toBeUndefined();
       expect(requests).toEqual([
         "POST /edits/edit-9:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
         "POST /edits/edit-9:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW&changesNotSentForReview=true",
@@ -432,21 +435,83 @@ describe("Play's tracks", () => {
     });
 
     it("stops a move while Google reviews, and keeps nothing of it", async () => {
-      const { call: answering, calls } = play(internal);
-      const call: PlayCall = async (method, path, body) => {
-        if (path.includes(":commit")) {
-          calls.push(`${method} ${path}`);
-          throw new PlayRefusal(400, inReview, `${method} ${path}`);
-        }
-        return answering(method, path, body);
-      };
-      await expect(moveBuild(call, "production", "7", "0.1.0")).rejects.toThrow(
-        "Play did not commit the move of version code 7 to the production track",
+      const { standIn, call, requests } = play();
+      standIn.startReview("a production release");
+      const before = structuredClone(standIn.committed());
+      const edit = publisherEdit(standIn, LISTING, { title: "Infinitary" });
+      await expect(moveBuild(call, edit, "production", "7", "0.1.0")).rejects.toThrow(
+        "Play did not commit the listing and the move of version code 7 to the production track",
       );
-      expect(calls.slice(-2)).toEqual([
-        "POST /edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
-        "DELETE /edits/edit-1",
+      expect(requests.slice(-2)).toEqual([
+        "POST /edits/handover-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
+        "DELETE /edits/handover-1",
       ]);
+      expect(standIn.committed()).toEqual(before);
+    });
+
+    // Formal verification, a bounded check: every order of four events, run on the script's own move and commit. The
+    // rule, from the ask that a move is never refused because of the listing its own run sent: a request made while
+    // Google reviews nothing is committed whole, a move's listing and build together; one made during a review is
+    // refused, keeps nothing and leaves that review running.
+    it("commits a request whole or leaves Google's review alone, in every order of uploads, moves and reviews", async () => {
+      const events = ["upload", "closed", "production", "decide", "console"] as const;
+      let orders: (typeof events)[number][][] = [[]];
+      for (let step = 0; step < 4; step++) {
+        orders = orders.flatMap((order) => events.map((event) => [...order, event]));
+      }
+      const release = (code: number) => [
+        { name: "0.1.0", versionCodes: [String(code)], status: "completed" },
+      ];
+      for (const order of orders) {
+        const { standIn, call } = play(release(7));
+        // What Play should hold: each accepted request's change and no other's.
+        const held = { listings: {} as object, tracks: { internal: release(7) } };
+        let build = 7;
+        let reviewing: string | undefined;
+        for (const [step, event] of order.entries()) {
+          const label = `${order.join(", ")}: step ${step + 1}`;
+          if (event === "decide") {
+            standIn.decide();
+            reviewing = undefined;
+            continue;
+          }
+          if (event === "console") {
+            reviewing = `a change in Play Console at step ${step + 1}`;
+            standIn.startReview(reviewing);
+            continue;
+          }
+          const listing = { title: `Listing ${step + 1}` };
+          const uploaded = 8 + step;
+          const edit =
+            event === "upload"
+              ? publisherEdit(standIn, "/tracks/internal", { releases: release(uploaded) })
+              : publisherEdit(standIn, LISTING, listing);
+          const sent =
+            event === "upload"
+              ? commitEdit(call, edit, "the upload")
+              : moveBuild(call, edit, event, String(build), "0.1.0");
+          if (reviewing) {
+            await expect(sent, label).rejects.toThrow("start a new request once it decides");
+          } else {
+            await sent;
+            reviewing = edit;
+            if (event === "upload") {
+              build = uploaded;
+              held.tracks.internal = release(build);
+            } else {
+              held.listings = { "en-US": listing };
+              const track = event === "closed" ? "alpha" : "production";
+              held.tracks = { ...held.tracks, [track]: release(build) };
+            }
+          }
+          expect(standIn.committed(), label).toEqual(held);
+          expect([standIn.inReview(), standIn.canceled, standIn.openEdit()], label).toEqual([
+            reviewing,
+            [],
+            undefined,
+          ]);
+        }
+      }
     });
 
     it("reads the edit Gradle Play Publisher left open, and refuses when it left none", () => {
@@ -523,6 +588,7 @@ describe("android-release.yml", () => {
       ["upload", "android-release"],
       ["internal", "android-release"],
       ["move", "android-release"],
+      ["step", "android-release"],
     ]);
   });
 
@@ -591,10 +657,11 @@ describe("android-release.yml", () => {
     expect(JSON.stringify(all.launch)).not.toMatch(/secrets\./);
   });
 
-  // Gradle Play Publisher leaves its edit open, so each job that publishes through it commits right after.
+  // Gradle Play Publisher leaves its edit open, so each job that publishes through it commits right after, once: Play
+  // would refuse a second commit while it reviews the first.
   it.each([
     ["upload", "publishReleaseBundle", "commit upload"],
-    ["move", "publishListing", "commit listing"],
+    ["move", "publishListing", "move"],
   ])(
     "commits the %s job's %s edit in the next step, with Play's credentials",
     (id, task, command) => {
@@ -603,9 +670,12 @@ describe("android-release.yml", () => {
       const next = steps[publish + 1];
       expect(publish).toBeGreaterThanOrEqual(0);
       expect(next?.run).toBe(`node scripts/android-release.ts ${command}`);
-      expect(JSON.stringify(next?.env ?? (jobs[id] as { env?: unknown }).env)).toContain(
-        "secrets.PLAY_SERVICE_ACCOUNT_JSON",
-      );
+      // A step reads its job's env beneath its own.
+      const env = { ...(jobs[id] as { env?: Record<string, string> }).env, ...next?.env };
+      expect(env.ANDROID_PUBLISHER_CREDENTIALS).toContain("secrets.PLAY_SERVICE_ACCOUNT_JSON");
+      expect(
+        steps.filter((step) => /android-release\.ts (commit|move)\b/.test(step.run ?? "")),
+      ).toEqual([next]);
     },
   );
 

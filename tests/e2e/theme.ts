@@ -11,7 +11,7 @@ export async function setThemeViaSettings(
   want: "light" | "dark",
   options: { close?: boolean } = {},
 ): Promise<void> {
-  // Exact: a thread's "settings · N values" line is a button too.
+  // Exact: a thread's "Settings\u2003N values" line is a button too.
   const settings = page.getByRole("button", { name: "Settings", exact: true });
   const opened = (await settings.isVisible().catch(() => false)) === true;
   if (opened) await settings.click();

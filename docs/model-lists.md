@@ -25,7 +25,11 @@ The three raw-pool fallbacks read the listed set too, so an unslotted catalog's 
 - the candidate walk's tail;
 - the first mate model's derivation.
 
-If nothing listed is available either, routing falls back to the whole pool rather than routing nothing.
+If nothing listed is available either,
+routing falls back to the whole pool for a person who never changed a level;
+for one who did,
+work waits for a model in their levels (`docs/routing.md`,
+"The fallback").
 
 Families are data, beside `STARTER_SLOTS` in `src/shared/modelSlots.ts`:
 
@@ -364,7 +368,15 @@ Specified in the design skill, `components/quota/ModelsBoard.prompt.md`:
 
 The first mate's model list (`models_by_intelligence_bucket`, `FirstmateContext.modelBucketLines`) has one row per placed model and none for models in no level.
 After the placed rows, one line counts the offered models in no level per provider, listed and by-name alike, since each still runs when a task names it, and names the read that lists them.
-When nothing placed is available, the line says which fallback automatic routing uses instead (`ModelSlots.routable`'s rung): the starter levels, every listed model at medium, or every signed-in model at medium.
+When nothing placed is available,
+the line says that work naming no model waits,
+once the person changed a level themselves,
+or which fallback automatic routing uses instead (`ModelSlots.routable`'s rung;
+`docs/routing.md`,
+"The fallback"):
+the starter levels,
+every listed model at medium,
+or every signed-in model at medium.
 The `models.offered` read (`app_state`, `src/core/pi/appReads.ts`) lists those models over `ModelSlots.view()`: key, name, provider, and computer when not this one, narrowed by an optional text to the rows holding each of its words, a hundred rows at most.
 A provider can offer hundreds of models by name, so the list carries the count and the read carries the rows.
 

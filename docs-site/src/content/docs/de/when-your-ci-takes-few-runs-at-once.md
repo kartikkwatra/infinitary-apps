@@ -25,6 +25,7 @@ Füge dem Workflow, der deine Überprüfungen ausführt, einen `concurrency`-Blo
 Die erste Gruppe stoppt eine ersetzte Version desselben Branches: Pusht ein Crewmitglied erneut, wird der Lauf auf der älteren Version abgebrochen.
 Die zweite Gruppe, am Job, lässt jeweils einen schweren Lauf durch und lässt die anderen der Reihe nach warten.
 Bündel verwenden Branches, deren Namen mit `infinitary-batch/` beginnen, also bekommt ein Bündel einen eigenen Platz und wartet nie hinter dem Lauf einer Aufgabe.
+Wenn du [die Branches deiner Bündel selbst benennst](#name-your-batches-branches), schreib hier stattdessen diesen Namen.
 
 ```yaml
 concurrency:
@@ -102,6 +103,13 @@ pipelines:
 Eine Pipeline, deren Steps noch nicht gestartet sind, gilt als wartend in der Warteschlange ihrer CI.
 Die Dateien von Bitbucket haben keinen Eintrag, der eine ersetzte Version eines Branches stoppt, also behält die Pipeline einer älteren Version ihren Platz, bis sie endet oder jemand sie stoppt.
 Diese Zeilen folgen der Dokumentation von Bitbucket und liefen noch nicht auf einem Test-Repository.
+
+## Die Branches deiner Bündel benennen {#name-your-batches-branches}
+
+Um Bündel-Branches einen eigenen Namen zu geben, öffne das Projekt unter **Einstellungen → Projekte** und trag ihn bei **Branchname für Bündel** ein, etwa `acme/batch-`.
+Das nächste Bündel bekommt dann einen Branch wie `acme/batch-1a2b3c4d`; ein schon offenes Bündel behält seinen Branch.
+Ergänze den neuen Namen vor dem Speichern neben `infinitary-batch/` in den Zeilen oben und in jeder Regel außerhalb deiner Dateien, etwa einem Regelsatz für Branches oder einem Muster in Jenkins: Eine Überprüfung, die nur beim alten Namen startet, startet beim neuen nicht.
+Auf GitHub hält ein Workflow, der beim ersten Bündel mit einem neuen Namen nicht startet, oder eine Überprüfung, die vorher lief und dort übersprungen wird, dieses Bündel an, und das Bündel nennt den Namen.
 
 ## Frag den ersten Offizier {#ask-the-first-mate}
 

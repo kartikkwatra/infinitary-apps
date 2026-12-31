@@ -6,6 +6,7 @@ import { FIRSTMATE_CARD_META } from "@shared/cards";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import { type DeviceView, deviceRunsWork, deviceTakesWork } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
+import { FACT_GAP } from "@shared/factGap";
 import { cardWordsMark, englishOf, type Said, said, saidMark, saidPart } from "@shared/i18n/said";
 import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD } from "@shared/placement";
 import {
@@ -1293,7 +1294,7 @@ export function batchSetupCard(
         leading(PROJECT_DELIVERY_WORDS[item.proposed.delivery]),
         item.proposed.autonomy ? AUTONOMY_WORDS.putsInItself : AUTONOMY_WORDS.asksFirst,
         RIGOR_WORDS[item.proposed.rigor],
-      ].join(" · ");
+      ].join(FACT_GAP);
       return [
         `<div data-setup-row="${index}" data-setup-token="${item.token}" style="border-top: 1px solid var(--line-1); padding: var(--space-2) 0">`,
         `<div style="display: flex; align-items: flex-start; gap: var(--space-2)">`,

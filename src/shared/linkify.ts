@@ -36,12 +36,13 @@ export const OPEN_EXTERNAL_HREF_MAX = 4_096;
 export type CardBodyPart = { type: "text"; value: string } | { type: "url"; value: string };
 
 /**
- * An address in words, as a case-blind pattern: scheme-anchored, so javascript:, file: and friends never match.
- * It ends at the CJK symbols and punctuation block and at full-width punctuation (not full-width letters or
- * digits), which Chinese and Japanese words write right after an address with no space between.
+ * The CJK symbols and punctuation block and full-width punctuation (not full-width letters or digits), as a
+ * pattern's class holds them: Chinese and Japanese words write them right after an address with no space between.
  */
-export const URL_IN_TEXT =
-  "https?:\\/\\/[^\\s<>\"'`\\u3000-\\u303f\\uff01-\\uff0f\\uff1a-\\uff20\\uff3b-\\uff40\\uff5b-\\uff65]+";
+export const URL_CJK_MARKS =
+  "\\u3000-\\u303f\\uff01-\\uff0f\\uff1a-\\uff20\\uff3b-\\uff40\\uff5b-\\uff65";
+/** An address in words, as a case-blind pattern: scheme-anchored, so javascript:, file: and friends never match. */
+export const URL_IN_TEXT = `https?:\\/\\/[^\\s<>"'\`${URL_CJK_MARKS}]+`;
 const URL_RE = new RegExp(URL_IN_TEXT, "gi");
 
 /** Punctuation that ends a sentence around an address rather than the address itself. */

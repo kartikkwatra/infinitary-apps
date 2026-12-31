@@ -101,11 +101,11 @@ class CardPartsPicturesTest(private val look: Look) : PhoneScreenFixture() {
         assertTrue(cardShows("card-revised"))
         assertTrue(cardShows("card-asked"))
         if (english) {
-            assertTrue(wordsOf("card-revised"), wordsOf("card-revised").startsWith("Revised ") && wordsOf("card-revised").endsWith(" · 1 part new"))
-            assertTrue(wordsOf("card-asked-label"), wordsOf("card-asked-label").startsWith("You asked · "))
+            assertTrue(wordsOf("card-revised"), wordsOf("card-revised").startsWith("Revised ") && wordsOf("card-revised").endsWith("\u20031 part new"))
+            assertTrue(wordsOf("card-asked-label"), wordsOf("card-asked-label").startsWith("You asked\u2003"))
             assertEquals("Keep the north entrance clear on the next chart, at every tide.", wordsOf("card-asked-toggle"))
             // A browser held by nobody between its crewmate's turns, as its task's record says.
-            assertEquals("charts.example.org · nobody is driving", wordsOf("card-browser-line"))
+            assertEquals("charts.example.org\u2003nobody is driving", wordsOf("card-browser-line"))
         }
         shot("face")
 
@@ -115,7 +115,7 @@ class CardPartsPicturesTest(private val look: Look) : PhoneScreenFixture() {
         assertTrue(top("card-required-actions") < top("card-after-merge"))
         if (english) {
             assertEquals(
-                "After merging, you need to…\nPost the new chart at the harbour office · Harbour office\n" +
+                "After merging, you need to…\nPost the new chart at the harbour office\u2003Harbour office\n" +
                     "Skippers keep reading the old chart until it is posted.\nWhy only you: The crew cannot reach the noticeboard inside the harbour office.",
                 wordsOf("card-required-actions"),
             )
@@ -159,7 +159,7 @@ class CardPartsPicturesTest(private val look: Look) : PhoneScreenFixture() {
         inCard("card-risk").performScrollTo().performClick()
         until { shows("risk-sheet") }
         if (english) {
-            assertEquals("Dependencies · adds a package\nAdds the tide table reader", wordsOf("risk-deps", face = false))
+            assertEquals("Dependencies\u2003adds a package\nAdds the tide table reader", wordsOf("risk-deps", face = false))
         }
         shot("risk-sheet")
         compose.onNodeWithTag("viewer-done").performClick()
@@ -183,20 +183,22 @@ class CardPartsPicturesTest(private val look: Look) : PhoneScreenFixture() {
         until { computer.answer(MergeCardFixture.cards); shows("card-back") && !cardShows("card-title") }
         if (english) {
             assertEquals("Written by ${MergeCardFixture.SURVEY_LABEL}", wordsOf("thread-contributor", face = false))
-            assertEquals("settings · 1 value\n▸", wordsOf("thread-settings", face = false))
+            assertEquals("Settings\u20031 value\n▸", wordsOf("thread-settings", face = false))
         }
         shot("back")
-        compose.onNodeWithTag("thread-settings-toggle").performClick()
+        compose.onNodeWithTag("thread-settings-toggle").performScrollTo().performClick()
         until { shows("thread-settings-rows") }
         if (english) assertEquals("tides  The evening tide", wordsOf("thread-settings-rows", face = false))
         shot("back-settings")
 
-        // The browser stays on the computer: its button says where to open it. Pressed last, so its notice covers no picture.
+        // The browser's button opens the page's own screen. This computer sends its pages to no phone, so the screen says
+        // what to update in the page's place. Pressed last, since it covers the card.
         compose.onNodeWithTag("thread-return").performClick()
         until { cardShows("card-browser") }
         inCard("card-browser").performScrollTo().performClick()
-        compose.waitForIdle()
-        if (english) assertEquals("Do this on Studio.", session.changeNotice.value?.words)
+        until { shows("browser-update") }
+        if (english) assertEquals("Update Infinitary on Studio to show this task's browser here.", wordsOf("browser-update", face = false))
+        compose.onNodeWithTag("browser-screen").captureRoboImage(File(pictures, "card-parts-browser-update-${look.label}.png").path)
     }
 
     companion object {

@@ -23,10 +23,10 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [35])
 class CrewSummaryPlanDigitsTest : PhoneScreenFixture() {
     @Test @Config(qualifiers = "ar-rEG") fun egyptsPlanCountsAreAllInArabicDigits() =
-        reads("٨ من ٢٣", "· تم تخطي ١", "تم: ٧", "٧ أخرى")
+        reads("٨ من ٢٣", "تم تخطي ١", "تم: ٧", "٧ أخرى")
 
     @Test @Config(qualifiers = "ar-rAE") fun theEmiratesPlanCountsAreAllInLatinDigits() =
-        reads("8 من 23", "· تم تخطي 1", "تم: 7", "7 أخرى")
+        reads("8 من 23", "تم تخطي 1", "تم: 7", "7 أخرى")
 
     private fun reads(vararg counts: String) {
         val task = PhoneTask.read(StandInComputer.recorded("PhoneTaskFacts.generated.json")["cases"].list

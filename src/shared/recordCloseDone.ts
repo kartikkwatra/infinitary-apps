@@ -1,6 +1,6 @@
 import * as m from "./i18n/messages.generated";
 import { type SaidLine, said, saidLine } from "./i18n/said";
-import type { RecordBarInput } from "./recordBar";
+import type { RecordBarInput } from "./recordBarRule";
 import { taskStatusOf } from "./taskPresentation";
 
 /**

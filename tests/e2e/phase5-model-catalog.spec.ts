@@ -264,6 +264,12 @@ test("a model already in a bucket can be added to another from the catalog, and 
   await expect(opusIn(high)).toBeVisible();
 });
 
+/** A listed model as the app has it saved. The board shows a press before its save, so poll this for what a press saved. */
+const savedModel = async (page: Page, key: string) =>
+  (await page.evaluate(() => window.infinitary.models.slots())).models.find(
+    (model) => `${model.provider}/${model.id}` === key,
+  );
+
 /** A listed model that sits in exactly one level, and a level it is not in, read off the app. */
 async function modelInOneLevel(page: Page) {
   const view = await page.evaluate(() => window.infinitary.models.slots());
@@ -308,6 +314,8 @@ test("a model's panel appears only when its name is clicked, and changes the mod
   await expect(modelPill(models, from, key)).toBeVisible();
   await closeModelPanel(models);
   await expect(models.getByRole("complementary")).toHaveCount(0);
+  // The next test picks its model from what is saved.
+  await expect.poll(async () => (await savedModel(page, key))?.slots).toEqual([from]);
 });
 
 test("dragging a model moves it, ⌥ keeps both levels, and Not in use takes it out of every level", async () => {
@@ -345,11 +353,7 @@ test("dragging a model moves it, ⌥ keeps both levels, and Not in use takes it 
   await expect(modelPill(models, "off", key)).toBeVisible();
   await expect(modelPill(models, to, key)).toHaveCount(0);
   await expect(modelPill(models, spare, key)).toHaveCount(0);
-  expect(
-    (await page.evaluate(() => window.infinitary.models.slots())).models.find(
-      (model) => `${model.provider}/${model.id}` === key,
-    )?.slots,
-  ).toEqual([]);
+  await expect.poll(async () => (await savedModel(page, key))?.slots).toEqual([]);
 
   // Dragging it out of Not in use places it again, back where it started.
   await dragModel(page, modelPill(models, "off", key), lane(from), {
@@ -409,9 +413,8 @@ test("crew chip providers use muted UI type without renaming their models", asyn
   await expect(remove).toBeFocused();
   await pressKey(remove, "Enter");
   await expect(pill).toHaveCount(0);
-  const saved = await page.evaluate(() => window.infinitary.models.slots());
-  expect(saved.models.find((row) => `${row.provider}/${row.id}` === key)?.slots).toEqual(
-    model.slots.filter((slot) => slot !== level),
-  );
-  expect(saved.models.find((row) => `${row.provider}/${row.id}` === key)?.label).toBe(model.label);
+  await expect
+    .poll(async () => (await savedModel(page, key))?.slots)
+    .toEqual(model.slots.filter((slot) => slot !== level));
+  expect((await savedModel(page, key))?.label).toBe(model.label);
 });

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "linux-join-reads-its-version",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Run a command there works on a Linux computer that already has Infinitary",
+      "body": "On a Linux computer with the right version of Infinitary installed, such as a server whose keyring is locked, the command from Settings → Devices could say the version was wrong and offer an update that changed nothing. It now joins. Where the installed Infinitary cannot start, as in some containers, the command says so and shows its error.",
+      "noPicture": "Only the words the command prints in a terminal on the other computer change.",
+      "noDocsSite": "The docs site says when to use the command, which has not changed, and does not list what it prints.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,423 @@
+name: intake-closing
+
+# Looks for open welcomed issues a release already fixed or an older issue
+# covers (docs/outside-intake.md, "Closed on GitHub"; docs/public-ci.md,
+# "Intake"), and keeps a digest of every open issue for that look. A list with
+# no model picks the issues, the reader digests those without one, two closers
+# read the code and a script decides. It closes and posts nothing: every
+# decision is a run artifact, and no job can write to issues.
+#
+# Fences, held by tests/intake-shadow-workflow.test.ts: as intake-shadow.yml's.
+# While GITHUB_CLOSES in scripts/intake/sending.mjs is off, the timer only
+# makes digests, and welcomed issues are read by a manual start alone.
+
+on:
+  schedule:
+    - cron: "52 * * * *"
+  workflow_dispatch:
+    inputs:
+      issues:
+        description: Issue numbers to look at in place of the list, such as 12,34
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# One run at a time: the day's count assumes it.
+concurrency:
+  group: intake-closing
+  cancel-in-progress: false
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.353
+
+jobs:
+  list:
+    if: ${{ github.repository == 'infinitary-labs/infinitary-apps' && github.ref == 'refs/heads/main' }}
+    # Its name leads with what started it (scripts/ci-job-names.mjs).
+    name: ${{ github.event_name == 'schedule' && 'Hourly' || 'Manual request' }} · List issues to look at again
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    outputs:
+      batches: ${{ steps.list.outputs.batches }}
+      issues: ${{ steps.list.outputs.issues }}
+      # agent.mjs starts no agent in an attempt whose list did not run.
+      attempt: ${{ github.run_attempt }}
+    steps:
+      # Every commit and tag, since the list asks git what changed between two releases.
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &list-checkout
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/intake
+            scripts/intake-labels.mjs
+            scripts/triage-mark.mjs
+            docs/outside-intake.md
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *list-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Fetch the open issues' digests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for from in intake-digests:intake-shadow.yml intake-closing-state:intake-closing.yml; do
+            id="$(node scripts/intake/shadow/newest-artifact.mjs --name "${from%%:*}" --workflow "${from##*:}")"
+            if [ -n "$id" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/${from%%:*}.zip"
+              unzip -q "$RUNNER_TEMP/${from%%:*}.zip" -d "$RUNNER_TEMP/${from%%:*}"
+            fi
+          done
+      - name: List, with no model
+        id: list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUES: ${{ inputs.issues }}
+        run: |
+          node scripts/intake/shadow/closing-list.mjs --out "$RUNNER_TEMP/list" --state "$RUNNER_TEMP/intake-closing-state/state.json" \
+            --digests "$RUNNER_TEMP/intake-digests/digests.json" --digests "$RUNNER_TEMP/intake-closing-state/digests.json" --issues "$ISSUES"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intake-closing-list
+          path: ${{ runner.temp }}/list/listed.json
+          retention-days: 14
+
+  read:
+    needs: list
+    if: ${{ needs.list.outputs.batches != '' && needs.list.outputs.batches != '[]' }}
+    name: ${{ github.event_name == 'schedule' && 'Hourly' || 'Manual request' }} · Digest batch ${{ matrix.batch.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: intake-agents
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: ${{ fromJSON(needs.list.outputs.batches) }}
+    env:
+      ITEMS: ${{ matrix.batch.items }}
+      INDEX: ${{ matrix.batch.index }}
+      LIST_ATTEMPT: ${{ needs.list.outputs.attempt }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &read-checkout
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/intake
+            scripts/intake-labels.mjs
+            scripts/triage-mark.mjs
+            docs/outside-intake.md
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *read-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      - name: Read the issues, with no model
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/intake/shadow/fetch-items.mjs --items "$ITEMS" --out "$RUNNER_TEMP/items.json"
+      - name: Reader, with no tools
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/reader-cwd" "$RUNNER_TEMP/out"
+          node scripts/intake/shadow/agent.mjs --role reader --batch "$ITEMS" \
+            --input "$RUNNER_TEMP/items.json" --cwd "$RUNNER_TEMP/reader-cwd" --home "$RUNNER_TEMP/reader-home" \
+            --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --out "$RUNNER_TEMP/reader.json" --usage "$RUNNER_TEMP/out/usage-reader-$INDEX.json"
+      - name: Check the digest against its schema
+        run: node scripts/intake/shadow/digest.mjs --answer "$RUNNER_TEMP/reader.json" --read "$RUNNER_TEMP/items.json" --batch "$ITEMS" --out "$RUNNER_TEMP/out/digest-$INDEX.json"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intake-closing-digest-${{ matrix.batch.index }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  close:
+    needs: [list, read]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.issues != '' }}
+    name: ${{ github.event_name == 'schedule' && 'Hourly' || 'Manual request' }} · Look for fixed and repeated issues
+    runs-on: ubuntu-24.04
+    # A start by hand of 100 issues: 25 groups, four at a time.
+    timeout-minutes: 180
+    environment: intake-agents
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    env:
+      ISSUES: ${{ needs.list.outputs.issues }}
+      LIST_ATTEMPT: ${{ needs.list.outputs.attempt }}
+    steps:
+      # Every commit and tag, whose files git fetches only when read.
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &close-checkout
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *close-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Fetch the open issues' digests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for from in intake-digests:intake-shadow.yml intake-closing-state:intake-closing.yml; do
+            id="$(node scripts/intake/shadow/newest-artifact.mjs --name "${from%%:*}" --workflow "${from##*:}")"
+            if [ -n "$id" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/${from%%:*}.zip"
+              unzip -q "$RUNNER_TEMP/${from%%:*}.zip" -d "$RUNNER_TEMP/${from%%:*}"
+            fi
+          done
+      # A pattern, since a run that made no digest has none.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: intake-closing-digest-*
+          path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      - name: Write what the closers read, with no model
+        id: facts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/in"
+          node scripts/intake/shadow/releases.mjs --pages 10 --out "$RUNNER_TEMP/releases.json"
+          args=(--digests "$RUNNER_TEMP/intake-digests/digests.json" --digests "$RUNNER_TEMP/intake-closing-state/digests.json")
+          for file in "$RUNNER_TEMP"/in/digest-*.json; do args+=(--digests "$file"); done
+          node scripts/intake/shadow/closing-facts.mjs --issues "$ISSUES" "${args[@]}" \
+            --cwd "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/facts.json"
+          echo "written=true" >> "$GITHUB_OUTPUT"
+      - name: Closers, reading files in the checkout only
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          node scripts/intake/shadow/close-read.mjs --facts "$RUNNER_TEMP/facts.json" \
+            --cwd "$GITHUB_WORKSPACE" --home "$RUNNER_TEMP/closer-home" \
+            --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --out "$RUNNER_TEMP/out/closers.json" --usage "$RUNNER_TEMP/out/usage-closer"
+      # Also after a closer failed: what the others read still counts.
+      - name: Hold their answers against git and the releases, with no model
+        if: ${{ always() && steps.facts.outputs.written == 'true' }}
+        run: |
+          node scripts/intake/shadow/closing.mjs --settle --facts "$RUNNER_TEMP/facts.json" --answers "$RUNNER_TEMP/out/closers.json" \
+            --releases "$RUNNER_TEMP/releases.json" --cwd "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/out/finds.json"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intake-closing-finds
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  gate:
+    needs: [list, close]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.issues != '' }}
+    name: ${{ github.event_name == 'schedule' && 'Hourly' || 'Manual request' }} · Say which may close
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &gate-checkout
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/intake
+            scripts/intake-labels.mjs
+            scripts/triage-mark.mjs
+            docs/outside-intake.md
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *gate-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: intake-closing-finds
+          path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - name: Hold each find against GitHub's facts, with no model; closes none
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if [ -f "$RUNNER_TEMP/in/finds.json" ]; then
+            node scripts/intake/shadow/closing.mjs --finds "$RUNNER_TEMP/in/finds.json" --out "$RUNNER_TEMP/out/closing.json"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intake-closing-decisions
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  keep:
+    # Not in a later attempt that reused this run's list: a newer run may have
+    # kept its own state since, and this older one would replace it.
+    needs: [list, read, close]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.attempt == github.run_attempt }}
+    name: ${{ github.event_name == 'schedule' && 'Hourly' || 'Manual request' }} · Keep the digests and what was read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &keep-checkout
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/intake
+            scripts/intake-labels.mjs
+            scripts/triage-mark.mjs
+            docs/outside-intake.md
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *keep-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: intake-closing-list
+          path: ${{ runner.temp }}/list
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: "intake-closing-{digest,finds}*"
+          path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - name: Add what this run read to the state
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/in" "$RUNNER_TEMP/state"
+          id="$(node scripts/intake/shadow/newest-artifact.mjs --name intake-closing-state --workflow intake-closing.yml)"
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/kept.zip"
+            unzip -q "$RUNNER_TEMP/kept.zip" -d "$RUNNER_TEMP/kept"
+          fi
+          made=()
+          for file in "$RUNNER_TEMP"/in/digest-*.json; do made+=(--digests "$file"); done
+          node scripts/intake/shadow/digest-store.mjs --digests "$RUNNER_TEMP/kept/digests.json" "${made[@]}" --out "$RUNNER_TEMP/state/digests.json"
+          for file in "$RUNNER_TEMP"/in/usage-reader-*.json; do made+=(--usage "$file"); done
+          node scripts/intake/shadow/closing-list.mjs --keep "$RUNNER_TEMP/in/finds.json" --listed "$RUNNER_TEMP/list/listed.json" "${made[@]}" --out "$RUNNER_TEMP/state/state.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intake-closing-state
+          path: ${{ runner.temp }}/state
+          retention-days: 14

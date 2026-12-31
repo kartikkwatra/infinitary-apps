@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "El instalador del sistema se detuvo, así que nada cambió. Dijo: {said}",
   "updateLinuxInstallerStoppedSilent": "El instalador del sistema se detuvo, así que nada cambió.",
   "updateLinuxNoPrompt": "Esta computadora no tiene forma de pedir tu contraseña, así que no se instaló nada.",
+  "updateMacNoAnswer": "macOS no respondió a tiempo, así que la actualización no se instaló. En la computadora que se estaba actualizando, cierra Infinitary y vuelve a abrirlo para que la actualización pueda completarse.",
   "updateMacNotInApplications": "Copia Infinitary en Aplicaciones y abre esa copia antes de actualizar.",
   "updateMacNotInstalled": "No se pudo instalar la actualización. Inténtalo de nuevo o descarga la imagen de disco desde la página de versiones.",
   "updateMacNotStaged": "La actualización se descargó, pero no se pudo preparar para reemplazar esta copia, así que no cambió nada. Inténtalo de nuevo o descarga la imagen de disco desde la página de versiones.",
   "updateMacTooOld": "Instala Infinitary en macOS Monterey o posterior para usar las actualizaciones dentro de la app.",
+  "updateNixConfiguration": "Tu configuración de Nix instala esta copia: reemplaza ahí su receta y luego reconstruye.",
+  "updateNixNotInProfile": "Ningún perfil de Nix de esta cuenta contiene Infinitary, así que nada cambió.",
   "updateNoRelease": "Todavía no hay ninguna versión disponible en este canal.",
   "updateNoneToInstall": "No hay ninguna actualización que esta app pueda instalar por sí misma.",
   "updateNotFollowed": "Esta app ya no sigue esa versión, así que no se instaló nada.",
@@ -105,6 +108,7 @@
   "updateUpToDate": "Al día en el canal «{channel}».",
   "updateUpdatingButton": "Actualizando…",
   "updateViewRelease": "Ver la versión",
+  "updateWaitingButton": "En espera…",
   "updateWindowsChannelNotPutBack": "Infinitary no pudo restaurar el canal de actualizaciones que seguía antes; revisa el canal en Configuración → General.",
   "updateWindowsInstallFailed": "El instalador se detuvo antes de terminar, así que se conservó esta copia.",
   "updateWindowsNoCopy": "Infinitary no pudo volver a abrirse después de actualizarse. Descarga el instalador desde {page} y ejecútalo; tus tareas y ajustes se conservan.",
@@ -117,5 +121,6 @@
   },
   "updateWorkSaving": "Guardando el trabajo antes de la actualización. El trabajo en curso termina primero, así que no se pierde nada.",
   "updateWorkUpdating": "Actualizando. Infinitary comprueba la nueva copia y se reinicia.",
-  "updateWorkWaitingFor": "Esperando a que «{task}» termine lo que está ejecutando."
+  "updateWorkWaitingFor": "Esperando a que «{task}» termine lo que está ejecutando.",
+  "updateWorkWaitingWords": "La actualización espera a que el mensaje o la respuesta que estás escribiendo o dictando se envíe o se borre."
 }

@@ -93,11 +93,14 @@ Pídele uno, y te trae una tarjeta, como «Abrir Despliegue del sitio web en Sec
 
 ## Permitir un uso {#allow-a-use}
 
-Cuando un tripulante quiere usar un secreto, Infinitary pone una tarjeta, como «¿Dar la clave de App Store Connect a python3?», con la tarea que lo pidió encima del título.
+Cuando un tripulante quiere usar un secreto, Infinitary pone una tarjeta titulada con la tarea que lo pide, como «¿Permitir que “Publicar la versión” use clave de App Store Connect?».
 La tarjeta dice exactamente qué lo recibiría:
 
+- **Por qué pregunta**: por qué se te pregunta ahora, como el primer uso del secreto en esta tarea.
 - **Secreto**: cada secreto, y el nombre con el que lo recibe el programa.
 - **Ejecuta**: el comando exacto.
+- **Se ejecuta en**: el contenedor o la máquina virtual de la tarea, cuando sus comandos [se ejecutan ahí](/es/projects/#working-copies).
+  El programa se inicia ahí, y el secreto no queda protegido de los demás programas que hay dentro mientras se ejecuta.
 - **Motivo del tripulante**: el motivo del tripulante, con sus propias palabras.
 
 **Todo lo que se comprobó** enumera lo que Infinitary comprobó sobre el programa, y lo que no pudo comprobar.
@@ -113,7 +116,8 @@ Luego elige:
   Solo se ofrece en Infinitary en la computadora donde vive tu primer oficial.
 - **Ahora no** lo rechaza, y la próxima ejecución vuelve a preguntar.
 
-Una línea encima de los botones dice hasta dónde llega cada uno.
+Las opciones que permiten comparten un único botón **Permitir**, que empieza en **Permitir para esta tarea** cuando la tarjeta lo ofrece; su flecha abre las demás ([Elegir qué permiso dar](/es/cards-and-decisions/#choose-which-yes)).
+La línea encima del botón dice hasta dónde llega la que nombra.
 
 Cada permiso te pide confirmar primero: en una Mac con Touch ID o tu contraseña, en Linux con tu contraseña, y en Windows con Windows Hello o tu contraseña de Windows.
 Donde Windows Hello está configurado, Windows te pide tu cara, tu huella o tu PIN en lugar de tu contraseña.
@@ -153,7 +157,7 @@ La conexión guarda su propia copia: **Reemplazar** la actualiza también allí,
 
 Tu primer oficial también puede dar un secreto guardado a cualquier otra cosa de Configuración que pida una clave, así que nunca tienes que pegarla allí:
 
-- un servicio de **Búsqueda web**, Gemini en **Voz en vivo**, un modelo de decisiones y los **Informes de uso**
+- un servicio de **Búsqueda web**, Gemini u OpenAI en **Voz en vivo**, un modelo de decisiones y los **Informes de uso**
 - el bot de Discord, tu propio cliente de Google y tu propia aplicación para un servidor MCP
 - un sitio que aloja código, como GitLab, y una API personalizada
 
@@ -274,6 +278,7 @@ En una computadora Linux con el paquete .deb, .rpm o Arch que no tiene escritori
 En una PC con Windows así, el aviso indica poner una contraseña en Configuración de Windows, en Cuentas → Opciones de inicio de sesión, donde también puedes configurar Windows Hello.
 Después de cada inicio de Infinitary, aparece cuando pulsas Aceptar en Seguridad de Windows sin escribir una contraseña.
 **Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos** en esa computadora, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
+**Guardar copia de seguridad cifrada** y **Restaurar desde una copia de seguridad** también quedan desactivados, porque los dos necesitan que esa computadora confirme que eres tú.
 Un uso que cubre una decisión guardada, o cuyos secretos están todos en Siempre permitida, sigue ejecutándose.
 Si un teléfono, Mac o PC con Windows ya aprueba usos de secretos, la sección lo nombra, y también cada uso en espera: permite cada uso desde allí, una vez o para su tarea, y **Agregar secreto** y **Traer de otra herramienta** siguen activados.
 En una Mac o PC con Windows configurada para aprobar, también puedes elegir **Permitir siempre** o **Permitir durante 10 minutos** cuando aparezcan, o activar o desactivar **Siempre permitida** para una clave.

@@ -1,4 +1,7 @@
+import * as m from "@shared/i18n/messages.generated";
 import { describe, expect, it } from "vitest";
+import { createChangeDoor } from "../../../preload/changeDoor";
+import { noteChange } from "../app/sentChanges";
 import { SettingSave } from "./settingSave";
 
 function deferred<T>() {
@@ -36,16 +39,17 @@ describe("Settings save recovery", () => {
     ).toBe(false);
     expect(writer.state).toEqual({
       value: false,
+      saved: false,
       error: "Could not save notifications: Locked.",
       saving: false,
     });
     const held = deferred<boolean>();
     const retry = writer.save(() => held.promise);
     await Promise.resolve();
-    expect(writer.state).toEqual({ value: false, error: null, saving: true });
+    expect(writer.state).toEqual({ value: false, saved: false, error: null, saving: true });
     held.resolve(true);
     expect(await retry).toBe(true);
-    expect(writer.state).toEqual({ value: true, error: null, saving: false });
+    expect(writer.state).toEqual({ value: true, saved: true, error: null, saving: false });
   });
 
   it("re-reads the actual saved value when a write partially succeeds then rejects", async () => {
@@ -59,6 +63,7 @@ describe("Settings save recovery", () => {
     ).toBe(false);
     expect(writer.state).toEqual({
       value: true,
+      saved: true,
       error: "The dock could not be changed.",
       saving: false,
     });
@@ -104,12 +109,40 @@ describe("Settings save recovery", () => {
     ).toBe(false);
     expect(writer.state).toEqual({
       value: true,
+      saved: true,
       saving: false,
       error:
         "Locked. Could not reload the saved value. Try Turn off or OK again to save your choice.",
     });
     expect(await writer.save(async () => false)).toBe(true);
-    expect(writer.state).toEqual({ value: false, error: null, saving: false });
+    expect(writer.state).toEqual({ value: false, saved: false, error: null, saving: false });
+  });
+
+  // Intent: INF-20507's "give it the pressed value at once", for a view whose saved value is null,
+  // as the first mate's model is until one is chosen.
+  it("shows a press over a view saved as nothing, and one that saves nothing", async () => {
+    const writer = new SettingSave<string | null>(
+      async () => null,
+      () => {},
+    );
+    await writer.refresh();
+    const chosen = deferred<string | null>();
+    const choice = writer.save(
+      () => chosen.promise,
+      () => "operator-model",
+    );
+    expect(writer.state).toMatchObject({ value: "operator-model", saved: null });
+    chosen.resolve("operator-model");
+    expect(await choice).toBe(true);
+    const cleared = deferred<string | null>();
+    const clearing = writer.save(
+      () => cleared.promise,
+      () => null,
+    );
+    expect(writer.state).toMatchObject({ value: null, saved: "operator-model" });
+    cleared.resolve(null);
+    expect(await clearing).toBe(true);
+    expect(writer.state).toMatchObject({ value: null, saved: null, error: null });
   });
 
   it("orders writes and their recovery before allowing the next write", async () => {
@@ -142,7 +175,42 @@ describe("Settings save recovery", () => {
     expect(await a).toBe(false);
     expect(await b).toBe(true);
     expect(events).toEqual(["first", "read", "second"]);
-    expect(writer.state).toEqual({ value: 2, error: null, saving: false });
+    expect(writer.state).toEqual({ value: 2, saved: 2, error: null, saving: false });
+  });
+
+  // Intent: the ask's own answer on a drop, "Nothing lands late", for a write that reads the view
+  // after its change (the projects' list): the change is answered, and the drop takes the reading.
+  it("does not send what waits behind a change whose reading went missing", async () => {
+    const door = createChangeDoor();
+    const unfollow = door.follow(noteChange);
+    const reading = deferred<number>();
+    const writer = new SettingSave<number>(
+      async () => 1,
+      () => {},
+    );
+    await writer.refresh();
+    const first = writer.save(async () => {
+      await door.send("inf:repos:remove", [], async () => undefined);
+      return reading.promise;
+    });
+    const sent: string[] = [];
+    const second = writer.save(
+      async () => {
+        sent.push("second");
+        return 2;
+      },
+      () => 2,
+      "second",
+    );
+    reading.reject(new Error("The connection went mid-request."));
+    expect(await first).toBe(false);
+    expect(await second).toBe(false);
+    unfollow();
+    expect(sent).toEqual([]);
+    expect(writer.state).toMatchObject({
+      value: 1,
+      errors: { second: m.settingsSaveNotSent() },
+    });
   });
 
   it("never lets an older poll replace a save or recovery", async () => {
@@ -180,7 +248,7 @@ describe("Settings save recovery", () => {
     expect(writer.state.error).not.toBeNull();
     failRead = false;
     await writer.refresh();
-    expect(writer.state).toEqual({ value: false, error: null, saving: false });
+    expect(writer.state).toEqual({ value: false, saved: false, error: null, saving: false });
     await writer.save(async () => {
       throw new Error("Could not save notifications: Locked.");
     });
@@ -198,7 +266,7 @@ describe("Settings save recovery", () => {
     );
     await writer.refresh();
     writer.apply(2);
-    expect(writer.state).toEqual({ value: 2, error: null, saving: false });
+    expect(writer.state).toEqual({ value: 2, saved: 2, error: null, saving: false });
 
     // A refused write re-reads; the push that arrives meanwhile does not decide what shows.
     stored = 2;
@@ -211,6 +279,7 @@ describe("Settings save recovery", () => {
     expect(await refused).toBe(false);
     expect(writer.state).toEqual({
       value: 2,
+      saved: 2,
       error: "Could not change sharing: Locked.",
       saving: false,
     });
@@ -240,7 +309,7 @@ describe("Settings save recovery", () => {
     await writer.refresh();
     expect(writer.state.error).toBe("Could not load this setting. Please try again.");
     writer.apply(5);
-    expect(writer.state).toEqual({ value: 5, error: null, saving: false });
+    expect(writer.state).toEqual({ value: 5, saved: 5, error: null, saving: false });
   });
 
   it("contains a failed initial read, but allows explicit refresh actions to report their reason", async () => {
@@ -253,5 +322,41 @@ describe("Settings save recovery", () => {
     await writer.refresh();
     expect(writer.state.error).toBe("Could not load this setting. Please try again.");
     await expect(writer.refresh(true)).rejects.toThrow("Could not load models: Offline.");
+  });
+
+  // Intent: the ask's own answer on a press that was not made, "with words", when the refusal comes
+  // after the person has left the part of Settings it was made in.
+  describe("once its part of Settings was left", () => {
+    async function left(answer: (write: ReturnType<typeof deferred<boolean>>) => void) {
+      const elsewhere: string[] = [];
+      const write = deferred<boolean>();
+      const writer = new SettingSave<boolean>(
+        async () => false,
+        () => {},
+        undefined,
+        (words) => elsewhere.push(words),
+      );
+      const leave = writer.follow();
+      await writer.refresh();
+      const made = writer.save(
+        () => write.promise,
+        () => true,
+        "switch",
+      );
+      leave();
+      answer(write);
+      return { elsewhere, made: await made };
+    }
+
+    it("says a late refusal elsewhere", async () => {
+      expect(await left((write) => write.reject(new Error("This is locked.")))).toEqual({
+        elsewhere: ["This is locked."],
+        made: false,
+      });
+    });
+
+    it("says nothing of a press that was made", async () => {
+      expect(await left((write) => write.resolve(true))).toEqual({ elsewhere: [], made: true });
+    });
   });
 });

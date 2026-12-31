@@ -52,12 +52,12 @@ export function mirrorCardAnswers(
   if (next === previous || !storage) return;
   for (const [cardId, reading] of Object.entries(next)) {
     if (previous[cardId] === reading) continue;
-    const { answered, of, changed, picked, answers } = reading;
+    const { answered, of, changed, picked, answers, pageSet } = reading;
     try {
       if (keeps(reading))
         storage.setItem(
           PREFIX + cardId,
-          JSON.stringify({ answered, of, changed, picked, answers }),
+          JSON.stringify({ answered, of, changed, picked, answers, pageSet }),
         );
       else storage.removeItem(PREFIX + cardId);
     } catch {

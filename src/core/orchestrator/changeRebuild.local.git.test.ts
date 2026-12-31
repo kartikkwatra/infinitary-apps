@@ -117,7 +117,7 @@ describe("a task that merges locally, rebuilt on a new branch (#1119)", () => {
     const lab = await localTask();
 
     await expect(lab.emitMergeCard(1)).rejects.toThrow(
-      `This task's branch ${lab.own} has no prepared story. Prepare it with prepare_change before showing its merge card or merging.`,
+      `This task's branch ${lab.own} has no prepared story. Prepare it with infinitary-change-axi prepare before showing its merge card or merging.`,
     );
     expect(lab.at.cards().some((card) => card.title === TITLE)).toBe(false);
   });

@@ -121,11 +121,15 @@ Some programs are only shown, never ended:
   `src/core/programThread.ts`),
   and the others are marked where the app starts them (`processRoots.addOwnWork`).
   A program whose parents cannot be read counts as one of these while any of them runs (`onlyShown`).
-- a program no task owns, such as a Pi crewmate's own `find`, or its `grep` outside its working copy.
+- a program no task owns.
 - a crewmate's own model client (`processRoots.sessions()`), whose end would cut its session rather than one command.
 
 Everything else a crewmate runs can be ended, also where the app starts it without naming the task:
-a search in its working copy, a command run with a protected secret, and the saved start command of a page.
+a search by a Pi crewmate's own `grep` or `find` wherever it looks, a command run with a protected secret, and the saved start command of a page.
+Pi starts those searches itself and hands over no process number,
+so the session runs both tools as its own:
+Node's `child_process` channel names each program as it starts,
+and the app keeps it as the task's until it exits (`src/core/pi/ownedSearch.ts`).
 While someone uses that Mac, only the task's line stands.
 
 The waits travel in that computer's load reading (`privacyWaits`), with the program's file name and never a path, and stay there for ten minutes after they end.
@@ -201,12 +205,17 @@ macOS also protects Documents, Desktop, Downloads, and removable and network vol
 That question holds the read until a person answers on that Mac's own screen, which a Mac used without one may never get (issue #1546).
 The first mate's `locate_project` lists `~/Documents` among its roots, and project setup checks the folder a proposal names, so either can meet the question.
 
-Those reads go through Node's thread pool, never the main thread, and their callers wait at most `FOLDER_READ_LIMIT_MS`, 4 seconds, for each step (`src/core/workspace/heldReads.ts`).
+Those reads run in a process of their own, never the app's, and their callers wait at most `FOLDER_READ_LIMIT_MS`, 4 seconds, for each step (`src/core/workspace/heldReads.ts`).
+A held read keeps a thread of the process that made it in the kernel, and a process ends only once its threads have, so a held read in the app's own process kept the app from quitting.
+The read process is killed as the app exits, however it exits, and ends after a minute with nothing to read; a read it still had answers as unread (`src/core/workspace/folderReads.ts`).
 `locate_project` has two steps: listing its roots, then looking inside the candidates it picked.
 A new conversation's reads of its working copy's own instructions and skills keep the same limit, and one of 10 seconds for each set of them (`docs/delivery-rigor.md`, "Why instruction first").
 A folder still being read at the limit is left out of `locate_project`'s candidates and named in its answer; a held folder check refuses the proposal naming it.
 On a Mac the answer says macOS is most likely asking on that Mac's own screen, and that someone there or on Screen Sharing can answer, or Full Disk Access answers it for every folder.
-A path has one read at a time: a later ask joins the held read instead of holding another of the pool's four threads, and once macOS has its answer the next ask reads the folder again.
+A path has one read at a time: a later ask joins the held read instead of holding another of the read process's four pool threads, and once macOS has its answer the next ask reads the folder again.
+A file a crewmate's report hands on is kept by a thread of its own instead, which calls the file system directly (`keepHandoverFiles`, `src/core/tasks/handoverFiles.ts`).
+The keep gives up when no file call returns for the same 4 seconds, and the report is refused naming the held path.
+A slow file that keeps moving, up to the 1 GB bound, finishes however long it takes.
 
 The question watch above sees these questions too.
 No task owns the app's own read, so its line is in the general Activity and in Settings → Devices.

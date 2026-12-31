@@ -149,6 +149,11 @@ function failureIn(text: string): Failure {
 
 export type Exec = { child: ChildProcess; ended: Promise<ExecEnd> };
 
+/** A command's variables, or a function that gives them right before the command starts, and may throw to start nothing. */
+export type ExecValues =
+  | Readonly<Record<string, string>>
+  | (() => Readonly<Record<string, string>>);
+
 /**
  * Starts one command inside. `values` become the command's variables: they
  * travel in the exec process's own environment, so no command line holds one.
@@ -157,14 +162,22 @@ export async function startExec(
   driver: DriverCommand,
   id: string,
   command: readonly string[],
-  values: Readonly<Record<string, string>> = {},
+  values: ExecValues = {},
   stdio: StdioOptions = "pipe",
 ): Promise<Exec> {
   const folder = await mkdtemp(join(tmpdir(), "workenv-exec-"));
   const file = join(folder, "failure.json");
-  const args = [...driver.args, ...execArgs(id, command, Object.keys(values), file)];
+  let given: Readonly<Record<string, string>>;
+  try {
+    given = typeof values === "function" ? values() : values;
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
+  // No await from here: what `values` just decided still holds as the command starts.
+  const args = [...driver.args, ...execArgs(id, command, Object.keys(given), file)];
   const child = spawn(driver.command, args, {
-    env: { ...driver.env, ...values },
+    env: { ...driver.env, ...given },
     stdio,
     windowsHide: true,
   });

@@ -1,6 +1,15 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { mounts, nothingMounted } from "../../../tests/helpers/mounts";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { removeAll } from "../removeWhole";
 import { acquireMoveLock, releaseMoveLock } from "../storage/moveLock";
@@ -14,6 +23,15 @@ import {
   resetMarkPath,
   writeResetMark,
 } from "./mark";
+
+// The test setup loads some of these modules before the mocks below.
+vi.hoisted(() => vi.resetModules());
+vi.mock("../platform", async (load) =>
+  (await import("../../../tests/helpers/mounts")).platformWithMounts(load),
+);
+vi.mock("../plainFs", async (load) =>
+  (await import("../../../tests/helpers/mounts")).plainFsWithMounts(load),
+);
 
 /**
  * Finishing a reset at the next start (docs/reset.md, "At the next start"):
@@ -164,6 +182,38 @@ describe("finishing a reset at the next start", () => {
     expect(readResetMark(dataDir)?.stage).toBe("moved");
     await finishReset(dataDir, stuck);
     expect(existsSync(resetMarkPath(dataDir))).toBe(false);
+  });
+
+  // INF-21923: every delete of a task's folders leaves one that holds a mounted
+  // disk or folder in place and says why; the rename aside takes the mount along.
+  it("never empties a disk mounted in a task's folder, says why the folder stays and takes it at a later start", async () => {
+    const { parent, dataDir } = place();
+    const aside = join(realpathSync(parent), "Infinitary.resetting-4242");
+    const older = join(realpathSync(parent), "Infinitary-set-aside-2026");
+    mkdirSync(older);
+    writeFileSync(join(older, "earlier.txt"), "earlier\n");
+    writeResetMark(dataDir, askedResetMark([]));
+    const said = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => {
+      said.mockRestore();
+      nothingMounted();
+    });
+    const start = () => finishReset(dataDir, seams({ olderCopies: () => [older] }), { pid: 4242 });
+
+    mounts.at = [join(aside, "crewmates"), older];
+    expect(await start()).toEqual({ kind: "done", left: [] });
+    mounts.answer = Object.assign(new Error("permission denied"), { code: "EACCES" });
+    await start();
+    expect(readFileSync(join(aside, "crewmates", "work.txt"), "utf8")).toBe("saved\n");
+    expect(readFileSync(join(older, "earlier.txt"), "utf8")).toBe("earlier\n");
+    const stays = (folder: string) =>
+      `[reset] ${folder} stays where it is, because a disk or folder may still be mounted in it.`;
+    const lines = [stays(join(parent, "Infinitary.resetting-4242")), stays(older)];
+    expect(said.mock.calls.flat()).toEqual([...lines, ...lines]);
+
+    nothingMounted();
+    await start();
+    expect(readdirSync(parent)).toEqual([]);
   });
 
   it("counts a clearer that throws as a kind left, never a failed start", async () => {

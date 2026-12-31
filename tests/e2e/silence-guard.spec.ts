@@ -6,6 +6,7 @@ import { feedLineFrom } from "@shared/feed";
 import { joinHome } from "../../src/core/helper/join";
 import { SILENCE_RECORD_FILE } from "../../src/core/silence/record";
 import { silenceTimesAt } from "../../src/core/silence/rule";
+import { serverProcess } from "../../src/core/silence/serverProcess";
 import { RUN_MARKER, RunMarkerSchema } from "../../src/main/runCommand";
 import { runLabelOf } from "../../src/shared/codeNames";
 import { canPause, pausesOf } from "../helpers/pausedProcess";
@@ -46,6 +47,8 @@ const SPEED = Number(process.env.INFINITARY_JOURNEY_GUARD_SPEED ?? 10);
 const TIMES = silenceTimesAt(SPEED);
 /** Past the end of a paused server by half as long again. */
 const PAST_THE_END = 1.5 * TIMES.endAfter;
+/** With room for looks a busy computer makes late, each of which starts an end's time again. */
+const WELL_PAST_THE_END = 60_000 + 2 * TIMES.endAfter;
 const GUARD = { INFINITARY_SILENCE_GUARD: String(SPEED) };
 const LABEL = runLabelOf("dev");
 const COMPUTER = "Studio Mac";
@@ -108,6 +111,29 @@ const guardLog = (dataDir: string) => {
   return existsSync(path) ? readFileSync(path, "utf8") : "";
 };
 
+/**
+ * Whether the paused server `pid` was still there once it had used no processor time for `ms` on
+ * end. On a Mac each thread of a paused server moves that time once, when what the thread waits
+ * for comes: at real speed however fast the guard counts, and for some a minute or more into the
+ * pause. The guard counts an end's time from the last such move, so this does too.
+ */
+async function outlasts(pid: number, ms: number): Promise<boolean> {
+  const server = await serverProcess(pid);
+  if (!server) throw new Error(`the system would not say which process ${pid} is`);
+  let used: string | undefined;
+  let since = performance.now();
+  for (;;) {
+    const now = await server.read();
+    if (now === "gone") return false;
+    if (now === null || now.used !== used) {
+      used = now?.used;
+      since = performance.now();
+    }
+    if (performance.now() - since >= ms) return true;
+    await sleep(TIMES.every / 5);
+  }
+}
+
 const silentLines = async (page: Page) =>
   (await page.evaluate(() => window.infinitary.feed.recent()))
     .map((line) => line.text)
@@ -164,10 +190,10 @@ test("a first mate that stays paused is restarted once, and not again within the
 
       await test.step("paused past every wake, it is ended once and started again", async () => {
         pauses = await pausesOfRun(1);
+        const paused = holder();
         pauses.held();
-        await expect
-          .poll(() => manager.runs(LABEL).length, { timeout: 60_000 + 2 * TIMES.endAfter })
-          .toBe(2);
+        expect(await outlasts(paused, WELL_PAST_THE_END), guardLog(userDataDir)).toBe(false);
+        await expect.poll(() => manager.runs(LABEL).length, { timeout: 60_000 }).toBe(2);
         pauses = undefined;
         expect(manager.exits(LABEL)).toEqual([null]);
         expect(guardLog(userDataDir).match(/is woken/g)?.length).toBeGreaterThanOrEqual(3);
@@ -182,7 +208,7 @@ test("a first mate that stays paused is restarted once, and not again within the
       await test.step("paused again within the hour, it is not restarted", async () => {
         pauses = await pausesOfRun(2);
         pauses.held();
-        await sleep(PAST_THE_END);
+        expect(await outlasts(holder(), PAST_THE_END), guardLog(userDataDir)).toBe(true);
         expect(manager.runs(LABEL)).toHaveLength(2);
         expect(guardLog(userDataDir).match(/is ended/g), guardLog(userDataDir)).toHaveLength(1);
         const goesOn = pauses.letGo();
@@ -309,7 +335,7 @@ test("a first mate whose main thread is stuck or busy is never restarted, and on
 
 test("a computer that runs work is restarted once by its background when it stays paused, left running when started by hand, and the home's Activity names it", async () => {
   test.skip(!canPause(), "freezing a control group takes an administrator, which this one lacks");
-  test.setTimeout(240_000 + 6 * TIMES.endAfter);
+  test.setTimeout(240_000 + 12 * TIMES.endAfter);
   const launched = await launchApp({ withMockProvider: true });
   try {
     const { page } = launched;
@@ -348,8 +374,10 @@ test("a computer that runs work is restarted once by its background when it stay
 
     const first = await begin(["--background"]);
     first.pauses.held();
-    await Promise.race([first.exited, sleep(60_000 + 2 * TIMES.endAfter)]);
-    expect(first.child.signalCode, guardLog(me.dataDir)).toBe("SIGKILL");
+    const outlasted = await outlasts(first.child.pid ?? -1, WELL_PAST_THE_END);
+    expect(outlasted, guardLog(me.dataDir)).toBe(false);
+    await first.exited;
+    expect(first.child.signalCode).toBe("SIGKILL");
     // The background starts it again, as launchd and systemd do.
     const next = await begin(["--background"]);
     await expect.poll(() => silentLines(page), { timeout: 60_000 }).toHaveLength(1);
@@ -363,7 +391,8 @@ test("a computer that runs work is restarted once by its background when it stay
       byHand.pauses.held();
       let goesOn = false;
       try {
-        await sleep(PAST_THE_END);
+        const outlasted = await outlasts(byHand.child.pid ?? -1, PAST_THE_END);
+        expect(outlasted, guardLog(me.dataDir)).toBe(true);
         expect(byHand.child.exitCode).toBeNull();
         expect(byHand.child.signalCode).toBeNull();
       } finally {

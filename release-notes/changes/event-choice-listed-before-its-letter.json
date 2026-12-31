@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "event-choice-listed-before-its-letter",
+      "reason": "Only tests change: the journeys that pick When something happens for a new automation press its letter once the choice lists it, so a slow list of integrations no longer fails them."
+    }
+  ]
+}

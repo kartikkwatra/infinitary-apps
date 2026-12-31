@@ -1,4 +1,5 @@
 import { CONTRIBUTION_WORDS } from "@shared/contributions";
+import { FACT_GAP } from "@shared/factGap";
 import {
   type FolderNoticed,
   type FolderRefreshCause,
@@ -253,7 +254,7 @@ export function pendingMergeLine(
   direction?: { id: string; words: string },
   start?: Pick<StartDirection, "id" | "item">,
 ): string {
-  return `${MERGE_LINE_OPEN}${saidMark(said("mergesOnItsOwn"), "strong")} · ${saidMark(said("mergesNext"))}<br>${saidMark(direction ? said("mergeDirectionSource", { id: `d:${direction.id}`, words: direction.words }) : start ? startSetSaid(start) : MERGE_SETTING_SAID[source], "span", 'class="inf-muted"')}</p>`;
+  return `${MERGE_LINE_OPEN}${saidMark(said("mergesOnItsOwn"), "strong")}${FACT_GAP}${saidMark(said("mergesNext"))}<br>${saidMark(direction ? said("mergeDirectionSource", { id: `d:${direction.id}`, words: direction.words }) : start ? startSetSaid(start) : MERGE_SETTING_SAID[source], "span", 'class="inf-muted"')}</p>`;
 }
 
 /** The direction and item a task's merging by itself was set from as it started (INF-15301). */
@@ -277,7 +278,7 @@ export function mergedLine(input: {
 }): string {
   const at = { time: input.at };
   const change = input.change
-    ? ` · ${
+    ? `${FACT_GAP}${
         input.change.url && /^https:\/\//.test(input.change.url)
           ? `<a class="inf-mono" href="${escapeCardText(input.change.url)}">${escapeCardText(input.change.label)}</a>`
           : `<span class="inf-mono">${escapeCardText(input.change.label)}</span>`
@@ -375,7 +376,7 @@ export function contributionStatusLine(record: TaskRecord): string {
   const change = record.delivery?.prNumber;
   const link =
     url && /^https:\/\//.test(url) && change !== undefined
-      ? ` · <a class="inf-mono" href="${escapeCardText(url)}">${escapeCardText(changeName(record, change))}</a>`
+      ? `${FACT_GAP}<a class="inf-mono" href="${escapeCardText(url)}">${escapeCardText(changeName(record, change))}</a>`
       : "";
   const uncredited = record.delivery?.contributionCredit?.uncredited ?? 0;
   const credit = uncredited
@@ -386,6 +387,32 @@ export function contributionStatusLine(record: TaskRecord): string {
 
 export function withMergeLine(body: string, line: string): string {
   return hasMergeLine(body) ? body.replace(MERGE_LINE, () => line) : `${line}${body}`;
+}
+
+/** A card's body with its merging line taken out, as it was before the app took its merge. */
+export function withoutMergeLine(body: string): string {
+  return body.replace(MERGE_LINE, "");
+}
+
+const APPROVAL_ENDED_MARK = "data-approval-ended";
+const APPROVAL_ENDED_LINE = new RegExp(`<p [^>]*${APPROVAL_ENDED_MARK}[^>]*>[\\s\\S]*?</p>`);
+
+/**
+ * The line a merge card ends with once it has its buttons back because the
+ * app's own approval of its merge ended (`CrewmateCardMerges.giveBack`): why,
+ * muted at the end as the card's reason for asking is, since the buttons
+ * already ask. The merging line drops it if the app takes the card again.
+ */
+export function approvalEndedLine(why: string | SaidPart): string {
+  return saidMark(
+    said("mergeApprovalEnded", { why }),
+    "p",
+    `class="inf-muted" style="margin-top: var(--space-4)" ${APPROVAL_ENDED_MARK}`,
+  );
+}
+
+export function withoutApprovalEndedLine(body: string): string {
+  return body.replace(APPROVAL_ENDED_LINE, "");
 }
 
 /**

@@ -50,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 On Fedora, install the .rpm the same way, with `sudo dnf install ./infinitary-*.rpm`.
 The package also installs git and Xvfb, which Infinitary needs to run there.
 
+On NixOS, install it from your system configuration.
+Copy the link of the Nix recipe on that page, then save the recipe beside your configuration:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+Add the package to that configuration, then run `sudo nixos-rebuild switch`:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+The recipe brings git and Xvfb too.
+If your configuration is a flake in a git repository, run `git add` on the recipe first, since Nix reads only the files git knows.
+
 On another x64 or ARM64 Linux system, download the AppImage and allow it to run with `chmod +x`.
 It needs git, Xvfb and FUSE 2 installed, and libraries a desktop has and a server often lacks, such as GTK 3.
 Wherever this page says `infinitary`, type the AppImage file's path instead.
@@ -146,6 +162,9 @@ You sign in again there to your subscriptions, and [Secrets](/secrets/) stay on 
 
 Install the new package the same way as in step 1.
 Infinitary there notices the new version, stops, and starts again on it by itself.
+
+On NixOS, save the new recipe over the old one as in step 1 and run `sudo nixos-rebuild switch`.
+Then run `infinitary start-at-boot` again: until you do, the old version keeps running there.
 
 To allow password-free updates for an Ubuntu or Fedora package, choose **Run over SSH** beside the command on your first mate’s update row.
 Review the account, address and command, then enter the administrator password and choose **Run command**.

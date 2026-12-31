@@ -114,18 +114,23 @@ Um computador que só controla seu imediato precisa de um novo link para voltar.
 Um navegador que você pareia mostra a mesma janela que o Infinitary, com seus cartões, tarefas e conversa.
 Ele controla seu imediato como outro computador faz.
 
-1. No computador onde seu imediato mora, abra Ajustes → **Dispositivos**.
+1. No Infinitary, abra Ajustes → **Dispositivos**.
 2. Em **Navegadores**, pressione **Controlar por um navegador web**.
-3. Nesse computador, pressione **Abrir**, ou copie o link para uma versão atual do Chrome, Edge, Firefox ou Safari nele.
-   Em outro dispositivo da sua rede Tailscale, leia o código ou abra o segundo link.
+3. Se for pedido, pressione **Entrar no Tailscale** e entre ou crie uma conta na página que abrir.
+   O Tailscale dá ao computador onde seu imediato mora um endereço web que só os seus próprios dispositivos conseguem abrir.
+4. Se for pedido, pressione **Abrir o Tailscale** e permita endereços web seguros lá.
+   Isso é feito uma vez só.
+5. Quando seu endereço aparecer, escaneie o código com seu celular ou abra-o em uma versão atual do Chrome, Edge, Firefox ou Safari em qualquer um dos seus dispositivos.
 
-Cada link funciona uma vez, por dez minutos.
-O navegador guarda uma chave que nunca sai dele, então não precisa de link de novo.
+Se o app do Tailscale já estiver aberto nesse computador, pressione **Receber meu endereço** em vez de entrar.
+Um celular ou computador que não consiga abrir o endereço também precisa do app do Tailscale, com a mesma conta.
 
-Para abrir de outro dispositivo, ative o **Tailscale integrado** em Ajustes → **Dispositivos** no computador onde seu imediato mora, ou rode o app do Tailscale nele, e ative MagicDNS e HTTPS nos ajustes de DNS do Tailscale.
-Depois pressione **Obter o certificado**.
-O certificado do Tailscale coloca o nome desse computador em registros públicos de certificados, que qualquer pessoa pode ler.
-Enquanto o Tailscale integrado está ativado, o segundo link usa o nome próprio dele, que começa com `infinitary-`.
+Para usar um navegador no computador onde seu imediato mora, pressione **Abrir** nele, no fim do mesmo painel.
+Isso não precisa do Tailscale.
+
+Cada endereço funciona uma vez, por dez minutos.
+O navegador guarda uma chave que nunca sai dele, então não precisa de um endereço novo.
+Qualquer pessoa pode encontrar o nome do seu endereço em listas públicas, mas ele não abre nada sem um link seu.
 
 Em um celular, ou em qualquer janela de navegador com menos de 960 pixels de largura, você vê as telas do Infinitary no iPhone: **Início**, **Tarefas**, **Atividade** e **Painéis**, com Ajustes no topo.
 Deslize um cartão para ver o próximo.
@@ -280,6 +285,7 @@ Ela se muda no fim do turno, sua execução mantém o lugar na fila, e a **Ativi
 
 A Atividade avisa uma vez quando o disco pode ficar cheio em até duas horas ou tem menos de 20 GiB livres, mesmo quando a tripulação não está trabalhando.
 Seu imediato avisa o tripulante cuja tarefa está gravando o arquivo ou consulta você se a tripulação não puder agir.
+Antes de oferecer uma limpeza, ele também pede aos tripulantes cujas tarefas abertas ocupam mais espaço nesse disco que excluam os próprios arquivos que possam gerar de novo; o Infinitary não exclui nada por conta própria.
 Um aviso não impede que novas tarefas sejam iniciadas.
 Enquanto o disco que guarda o trabalho de uma tarefa tiver menos de 10 GiB livres, o computador dela, se o Agendador de recursos do sistema estiver ativado, roda uma execução pesada por vez nesse disco, como uma instalação, um build ou uma verificação, para que um disco pequeno também conclua seu trabalho; as que já estão rodando continuam.
 O registro da tarefa mostra uma execução que aguarda a vez como aguardando espaço em disco, com o espaço livre, e ela começa sozinha assim que a execução anterior termina ou o disco tiver mais.
@@ -305,6 +311,7 @@ Quando o outro computador volta, ele para de trabalhar na tarefa e salva o traba
 
 Um tripulante pode copiar um arquivo de outro dos seus computadores para a tarefa dele, para lê-lo.
 Ele só lê: nada é escrito em outro computador.
+Um tripulante que roda como outro usuário no computador onde seu imediato mora só copia arquivos desse computador, e pede ao seu imediato os de qualquer outro.
 Cada cópia acrescenta uma linha à Atividade da tarefa, com o nome do arquivo e o computador de onde ele veio.
 
 ## Mudar seu imediato de computador {#move-your-first-mate}
@@ -339,7 +346,7 @@ Se o computador onde seu imediato mora se perder, ou ficar fora de alcance por m
 2. Ative **Pode executar seu imediato** na linha dele.
 
 Ele faz uma cópia completa e depois recebe cada mudança que seu imediato salva.
-Abaixo desse interruptor, a linha dele diz em que ponto a cópia está, como **Cópia em dia** ou **Cópia se atualizando · 3 mudanças**, e, enquanto ele estiver fora de alcance, **Cópia das** e um horário.
+Abaixo desse interruptor, a linha dele diz em que ponto a cópia está, como **Cópia em dia** ou **Cópia se atualizando 3 mudanças**, e, enquanto ele estiver fora de alcance, **Cópia das** e um horário.
 Você pode manter uma cópia em mais de um computador.
 
 A cópia guarda as tarefas, os cartões, a conversa, o conhecimento e as automações do seu imediato.
@@ -372,7 +379,7 @@ Se uma cópia mais recente estiver ao alcance, o computador que você está usan
 
 1. Pressione **Assumir**.
 2. Pressione **Assumir** de novo para confirmar, ou **Ficar** para deixar tudo como está.
-3. No Mac, confirme com Touch ID ou sua senha; em um PC com Windows, com o Windows Hello ou sua senha do Windows.
+3. No Mac, confirme com Touch ID ou sua senha; em um PC com Windows, com o Windows Hello ou sua senha do Windows; no Linux, com sua senha.
 
 Seu imediato então começa no computador que você está usando, que agora executa seu imediato.
 Seus outros computadores e seu celular o encontram lá sozinhos, sem um novo link.

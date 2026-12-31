@@ -91,7 +91,14 @@ It runs five steps.
    It runs `node scripts/refusal-counts.ts --since <window start>` over the week's crewmate sessions (in both the Claude and Pi formats) to count refused app-tool calls by refusal, with how many were refused again on the retry or read the task record or a file before it, and ranks the ten costliest refusals.
    It counts each call once: the Claude client's own request records (such as `api-request-blob` lines) repeat calls and answers the conversation already holds, so it skips them.
    It groups refusals of one limit together whichever field they name, such as a risk reason over 100 characters on any risk dimension, and a refusal naming several such fields joins the same group.
-   A crewmate served the app's tools as commands (`docs/axi-commands.md`, "The switch") calls one through its shell or the app's command tool, so the counter reads each bridged command on such a line as a call of the tool its verb calls, and an answer of code `REFUSED` (exit 1) or `VALIDATION_ERROR` (exit 2) as that tool's refusal, in its `error` line's words; the next call of the same verb is its retry, and a help read of the app's commands counts as a read before it, never as the retry.
+   A crewmate calls the app's tools as commands (`docs/axi-commands.md`,
+   "Served as commands") through its shell or the app's command tool,
+   so the counter reads each bridged command on such a line as a call of the tool its verb calls,
+   and an answer of code `REFUSED` (exit 1) or `VALIDATION_ERROR` (exit 2) as that tool's refusal,
+   in its `error` line's words;
+   the next call of the same verb is its retry,
+   and a help read of the app's commands counts as a read before it,
+   never as the retry.
    A refusal on a line of several commands goes to the command that printed it where the output shows which (the command tool's heads, the line's one call, or a line of commands joined by `;` that exited with the last one's code); otherwise it is counted under the line's tools together, such as `close_card or tasks`.
    The browser's and the other task commands (any other `-axi` program) print refusals in the same shape, so on a line that runs one of them neither the one call nor matching numbers place a refusal.
    A refusal there is left out under that program's head in the command tool, or on a `;` line whose last app command exited with neither refusal code.
@@ -135,13 +142,26 @@ One with no project runs in an empty folder of its own, `crewmates/<taskId>/read
   It is told so, and asks the first mate with `needs_firstmate` for each of the captain's facts it needs before asking the captain; the report wake carries the first mate's half (`READER_FACTS_WORDS`, `src/core/orchestrator/reportWakes.ts`): search saved knowledge, start a read-only crewmate on a project that may hold the rest, and steer the reader with each fact found, with its value and where, or not found.
   Only facts not found, and what only the captain can confirm, reach its card.
 - It reaches the captain's integrations through two tools of its own, `integrations` and `use_integration` (`readerIntegrationsToolFor`, `READER_USE_INTEGRATION_TOOL`), under the same rules as every task (`IntegrationsService.forReader`), with three of its own ("A reader's integrations" in `docs/integrations.md`).
-- Where its runtime's switch serves commands (`docs/axi-commands.md`, "The switch"), it holds those same tools as the app's commands, its own three as `infinitary-app-axi integrations`, `use-integration` and `web-read`, run through one command tool over them (`heldCommandTool`, `docs/axi-commands.md`, "With no task channel"): still no shell and no channel grant, every tool's own fence and refusal, and no file read, so a reader on commands reaches nothing a reader on tools cannot.
+- It holds those same tools as the app's commands,
+  its own three as `infinitary-app-axi integrations`,
+  `use-integration` and `web-read`,
+  run through one command tool over them (`heldCommandTool`,
+  `docs/axi-commands.md`,
+  "With no task channel"):
+  still no shell and no channel grant,
+  every tool's own fence and refusal,
+  and no file read.
   A computer that runs work serves it so only when it lists the `app-command-tool` contract change, and otherwise serves it its tools.
   Its command tool answers the task record's reads, `infinitary-task-axi tasks` and `conversation` among them, `REFUSED` with words saying it asks the first mate with `report --needs-firstmate` for each fact and that its own report, progress and followup still pass (`READER_RECORD_REFUSALS`, `docs/axi-commands.md`, "Reading a review window").
 - `github_read` reaches only its own project, through the project's own sign-in, and a reader with no project is refused every read and write there before any sign-in is chosen, never falling back to the github.com sign-in an ordinary task with no project uses; and every answer comes fenced whole under its host's label, `github-data`, `gitlab-data` or `bitbucket-data` (`readerFenceLabel`), the way Google's words are (`docs/integrations.md`, "Data from outside"), with a fresh fence each read.
   Fencing the whole answer, not only the words of authors who cannot write to the project, keeps the host from judging who is trusted.
   Its answer must reach the model whole, since its fence refuses the temporary folder a long answer is saved to: a listing past that length, measured after the `fields` a read names are kept (`docs/forge.md`, "The gateway"), is read again at the largest page that fits (`smallerPage`), and an answer no page fits is refused with words on asking for less.
-  GitHub names a listing's next page by the repository's number, a path the reader may not read, so its `nextPath` names that page on the project's own path, and the reader follows a listing to its last page (`nextPagePath`, `docs/forge.md`, "The gateway").
+  GitHub names a listing's next page by the repository id,
+  a path the reader may not read,
+  so its `nextPath` names that page on the project's own path,
+  and the reader follows a listing to its last page (`nextPagePath`,
+  `docs/forge.md`,
+  "The gateway").
 - Every `github_write` it makes to its own project is kept, run starts included, whatever yes it names as its allowance (route A, the captain's pick on INF-6987), and the host puts it on one approval card with a ticked row each, beside its kept integration calls ("A reader's writes" in `docs/forge.md`); a write anywhere else, a release file and a validation effect are refused and nothing is kept.
 - `web_read` reads one public web page as text (`ReaderWebService`, `src/core/orchestrator/readerWeb.ts`), under "Web pages" below.
 - It writes no file, so its instructions name no evidence, temporary or card body folder: its card bodies go inline.
@@ -181,7 +201,8 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
 - Its report, its closing words when it makes none, and what it asks with `needs_firstmate` or `waiting_on_captain` are kept marked; its headline in the feed, the task row and the outcome is the host's fixed line saying the reader reported, worded in the app's language as it is saved and carrying none of its words, since a headline is cut short and would split the marks.
 - A follow-up it files keeps its goal and why marked in the record and in the brief a builder would start from, so no builder takes them as instructions; its title stays as written on the captain's screens and is marked where an agent reads it as the reader's: the report's wake, the `tasks` query, the first mate's context, every answer to starting it now (a refusal included) and a brief built on it (`servedTaskTitle`); its short title, which only a by-key `tasks` read serves an agent, is marked there the same way.
   A fresh task Start again files from it copies that title and is marked the same way, however many times it is started again (`TaskGraph.titleOrigins`).
-  The host's link lines name it by that title, such as "follow-up filed" on the reader's own task and "replaces" on a task started again from it, and so does "now under" on a task moved under it.
+  The host's link lines name it by that title, such as "follow-up filed" on the reader's own task and "replaces" on a task started again from it, and so does "now under" on a task moved under it,
+  and a note that names it by title and key, such as where a follow-up was filed or what a change left open.
   The `tasks` query's `timeline` field marks the title in each, on every task whose timeline shows the line.
   A line that no longer reads as written from the task's title and key, since it was retitled or moved to another project, is marked whole (`servedLinkLines`).
   Once the follow-up runs, its own crewmate's start, report, idle and delivery wakes name its title as written.

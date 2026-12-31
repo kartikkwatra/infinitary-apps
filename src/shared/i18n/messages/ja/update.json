@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "システムのインストーラーが止まったため、何も変わっていません。メッセージ: {said}",
   "updateLinuxInstallerStoppedSilent": "システムのインストーラーが止まったため、何も変わっていません。",
   "updateLinuxNoPrompt": "このコンピューターにはパスワードを求める手段がないため、何もインストールしませんでした。",
+  "updateMacNoAnswer": "macOS から時間内に応答がなかったため、アップデートはインストールされていません。アップデート中だったコンピューターで Infinitary を終了してもう一度開くと、アップデートを完了できます。",
   "updateMacNotInApplications": "アップデートの前に、Infinitary をアプリケーションフォルダーにコピーし、そのコピーを開いてください。",
   "updateMacNotInstalled": "アップデートをインストールできませんでした。もう一度お試しいただくか、リリースページからディスクイメージをダウンロードしてください。",
   "updateMacNotStaged": "アップデートはダウンロードされましたが、このコピーを置き換える準備ができなかったため、何も変わっていません。もう一度お試しいただくか、リリースページからディスクイメージをダウンロードしてください。",
   "updateMacTooOld": "アプリ内アップデートを使うには、macOS Monterey 以降に Infinitary をインストールしてください。",
+  "updateNixConfiguration": "このコピーは Nix の構成からインストールされています。構成内のレシピを置き換えてから、再ビルドしてください。",
+  "updateNixNotInProfile": "このアカウントの Nix プロファイルに Infinitary がないため、何も変更されていません。",
   "updateNoRelease": "このチャンネルには、まだ利用できるリリースがありません。",
   "updateNoneToInstall": "このアプリが自分でインストールできるアップデートはありません。",
   "updateNotFollowed": "このアプリはそのバージョンに追従しなくなったため、何もインストールされませんでした。",
@@ -101,6 +104,7 @@
   "updateUpToDate": "「{channel}」チャンネルの最新バージョンです。",
   "updateUpdatingButton": "アップデート中…",
   "updateViewRelease": "リリースを見る",
+  "updateWaitingButton": "待機中…",
   "updateWindowsChannelNotPutBack": "Infinitary は以前のアップデートチャンネルに戻せませんでした。設定 → 一般 でチャンネルを確認してください。",
   "updateWindowsInstallFailed": "インストーラーが途中で止まったため、このコピーをそのまま残しました。",
   "updateWindowsNoCopy": "Infinitary はアップデート後に再び開けませんでした。{page} からインストーラーをダウンロードして実行してください。タスクと設定はそのまま残ります。",
@@ -111,5 +115,6 @@
   },
   "updateWorkSaving": "アップデートの前に作業を保存しています。実行中の作業は先に終わるため、何も失われません。",
   "updateWorkUpdating": "アップデートしています。Infinitary は新しいコピーを確認して再起動します。",
-  "updateWorkWaitingFor": "「{task}」が実行中の処理を終えるのを待っています。"
+  "updateWorkWaitingFor": "「{task}」が実行中の処理を終えるのを待っています。",
+  "updateWorkWaitingWords": "入力中または音声入力中のメッセージや返信が送信または消去されるまで、アップデートは待機します。"
 }

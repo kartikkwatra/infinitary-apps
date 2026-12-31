@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "앱을 다시 연 뒤 이어서 진행하지 않았습니다. {reason}"
+  "restartCarriedOn": "앱을 다시 연 뒤 스스로 이어서 진행했습니다.",
+  "restartNotCarriedOn": "앱을 다시 연 뒤 이어서 진행하지 않았습니다. {reason}",
+  "restartStopped": "앱을 다시 연 뒤 멈췄습니다: {reason}.",
+  "restartWaiting": "앱을 다시 연 뒤 이어서 진행하지 않았습니다: {reason}.",
+  "restartWhyComputerReopened": "실행 컴퓨터가 다시 열렸지만 아직 새 요청을 확인하지 않았습니다",
+  "restartWhyComputerUpdate": "실행 컴퓨터를 먼저 업데이트해야 합니다",
+  "restartWhyMustUpdateOn": "{computer}의 Infinitary를 먼저 업데이트해야 합니다",
+  "restartWhyNewGuidance": "자동 복구가 확인되기 전에 새 지시가 도착했습니다",
+  "restartWhyNoConversation": "저장된 대화를 사용할 수 없습니다",
+  "restartWhyNoRequestYet": "자동 복구가 아직 요청을 시작하지 않았습니다",
+  "restartWhyNotResumable": "이 작업은 다시 이어 갈 수 없습니다",
+  "restartWhyOutOfReach": "실행 컴퓨터에 연결할 수 없거나 아직 따라잡는 중입니다",
+  "restartWhyRestartingOn": "{computer}의 Infinitary를 다시 시작하는 중입니다",
+  "restartWhySignIn": "구독이 로그인이나 사용 한도를 기다리고 있습니다",
+  "restartWhySubscriptionGone": "Infinitary가 지금 제공하지 않는 구독으로 실행되었습니다",
+  "restartWhyUpdating": "Infinitary를 업데이트하는 중입니다",
+  "restartWhyUpdatingOn": "{computer}의 Infinitary를 업데이트하는 중입니다"
 }

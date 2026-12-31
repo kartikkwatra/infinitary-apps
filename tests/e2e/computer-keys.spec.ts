@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import { GROK_CREDITS_LABEL } from "../../src/core/quota/providers/grok";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
@@ -176,7 +177,7 @@ test.describe("keys set on the computer", () => {
 
     // The account with its own key reads its allowance, so the meters run.
     await expect(
-      accountRow(app, SIGNED_IN).getByText(GROK_CREDITS_LABEL, { exact: true }),
+      accountRow(app, SIGNED_IN).getByText(sentenceCase(GROK_CREDITS_LABEL), { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     for (const account of KEYLESS) {
       const row = accountRow(app, account.id);

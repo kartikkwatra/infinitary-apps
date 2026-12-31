@@ -58,9 +58,6 @@ export const BASELINE: Record<string, Record<string, string>> = {
   "src/core/quota/fetchQuota.ts": {
     CLAUDE_RATE_LIMIT_BACKOFF_MS: "waited out (or a longer retry-after); the last reading serves",
   },
-  "src/core/routing/accountRouter.ts": {
-    FLAGSHIP_RESERVE_FLOOR_PERCENT: "none needed: only quoted in the reason; the flagship goes last anyway",
-  },
   "src/core/storage/inboxStore.ts": {
     INBOX_ATTEMPT_MAX: "set aside; the first mate is told, with the guidance, to act on it",
     INBOX_PENDING_LIMIT: "batched: the rest stay due and go in the next delivery",
@@ -120,7 +117,7 @@ export const BASELINE: Record<string, Record<string, string>> = {
   "src/shared/personal/contracts.ts": {
     PANEL_DRAFT_MAX: "point.draft throws naming the bound; nothing is drafted",
   },
-  "src/shared/personal/manifest.ts": {
+  "src/shared/personal/storeRequest.ts": {
     PERSONAL_ID_MAX_LENGTH: "add refused in words naming 48; nothing renames the panel",
   },
   "src/shared/placement.ts": {

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "container-question-at-quit",
+      "reason": "Quitting now ends a question to a container app that is still being answered. On Linux the quit first gives Podman up to about ten seconds to finish. No screen or choice a person has changes, and only a slow or hung Podman, still answering as the app quits, makes that wait noticeable."
+    }
+  ]
+}

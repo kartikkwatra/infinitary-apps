@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "windows-lfs-project-stays-clean",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Adding a Git LFS project on Windows leaves no stray folder in it",
+      "body": "On a Windows PC, adding a project that keeps large files in Git LFS left a folder named dev in it, holding four scripts nobody asked for, which the next commit could pick up. New projects and working copies now stay clean. A dev folder an earlier version left behind, with only a null folder inside, can be deleted.",
+      "noPicture": "The change is in the project's folder on disk; no view in the app looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

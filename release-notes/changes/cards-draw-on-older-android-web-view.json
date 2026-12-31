@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "cards-draw-on-older-android-web-view",
+      "reason": "No released Android app held the fault, so nobody met it: since the camera and microphone change of Dec 26, no card or panel started on an Android System WebView without the Permissions interface, such as version 124. The newest released Android app, 0.2.3, is from before that change."
+    }
+  ]
+}

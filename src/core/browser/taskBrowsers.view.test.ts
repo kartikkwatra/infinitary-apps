@@ -9,6 +9,7 @@ import { KEPT_PAGE_FILE_NAME, keptPagesIn } from "./keptPages";
 import { REF_PATTERN, refusedRefWords } from "./outline";
 import type { AnswerReading } from "./pageAnswers";
 import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
+import { WebSignIns } from "./webSignIns";
 
 /**
  * Each task's own browser, against the stand-in host whose page records every
@@ -531,6 +532,44 @@ describe("the room the captain's maximized view gives the page", () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(popup.viewport).toEqual({ width: 1280, height: 800 });
     expect(second.size).toEqual(ROOM);
+  });
+
+  // A phone asks for its room as it takes a sign-in, while the kept profile's page still opens.
+  it("follows a page a sign-in moves to the kept profile while the room changed", async () => {
+    const signIns = new WebSignIns(scratchDir("infinitary-web-sign-ins-"), () => 1_000);
+    signIns.record("localhost:5173", { automatic: false });
+    const opening = deferred<void>();
+    const asked = deferred<void>();
+    let moving = false;
+    const { browsers, pages } = harness({
+      signIns,
+      now: () => 1_000,
+      holdOpen: () => {
+        if (!moving) return Promise.resolve();
+        asked.resolve();
+        return opening.promise;
+      },
+    });
+    const browser = browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/pay" });
+    await browsers.requestHelp("t1", {
+      site: "localhost:5173",
+      reason: "The page needs your account to hold the fare",
+      after: "fill in the passenger details",
+    });
+    const sink = () => undefined;
+    browsers.watch("t1", sink);
+    moving = true;
+    const granted = browsers.grantSavedSignIn("t1", { session: browsers.session, generation: 1 });
+    await asked.promise;
+    browsers.sizeView("t1", sink, ROOM);
+    await flush();
+    expect((pages[0] as FakePage).size).toEqual(ROOM);
+    opening.resolve();
+    expect(await granted).toEqual({ ok: true });
+    const kept = pages.at(-1) as FakePage;
+    expect(kept.opened).toMatchObject({ kept: true, viewport: { width: 1280, height: 800 } });
+    expect(kept.size).toEqual(ROOM);
   });
 });
 

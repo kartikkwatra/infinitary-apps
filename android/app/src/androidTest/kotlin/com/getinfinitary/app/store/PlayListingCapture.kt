@@ -5,25 +5,21 @@ import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.KeyEvent
-import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.StaleObjectException
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.getinfinitary.app.MainActivity
 import com.getinfinitary.app.R
 import com.getinfinitary.app.journeys.CardNodes
 import com.getinfinitary.app.journeys.tapWhenStill
-import com.getinfinitary.kit.EmulatorDialog
 import com.getinfinitary.kit.PhoneMessages as Words
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -38,12 +34,24 @@ class PlayListingCapture {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()
-    private val device = UiDevice.getInstance(instrumentation)
+    private val front = AppInFront(compose)
 
-    @Test fun capture() {
+    @Test fun capture() = try {
+        pictures()
+    } catch (failure: Throwable) {
+        // The rule closes the activity as the test ends, so only the test can keep the screen it failed on.
+        val out = File(instrumentation.targetContext.filesDir, "play-failure").apply { mkdirs() }
+        fun keep(name: String, write: (File) -> Unit) = runCatching { write(File(out, name)) }.onFailure(failure::addSuppressed)
+        keep("screen.png") { file -> file.outputStream().use { screen().compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        keep("nodes.txt") { it.writeText(CardNodes.describe(CardNodes.read(instrumentation))) }
+        keep("compose.txt") { it.writeText(compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(Int.MAX_VALUE)) }
+        throw failure
+    }
+
+    private fun pictures() {
         assertEquals(args.getString("catalogLanguage"), compose.activity.getString(R.string.catalog_language))
         val shape = requireNotNull(args.getString("listingShape"))
-        front()
+        front.await()
         shown("open-sample").tapWhenStill(compose)
         shown("card-sample-photo")
         when (shape) {
@@ -63,6 +71,9 @@ class PlayListingCapture {
                 photo("07-computer", "home-name", Words.`phoneAppYourComputer`())
                 key(KeyEvent.KEYCODE_ESCAPE, 0)
                 shown("settings-button").tapWhenStill(compose)
+                // Community's row arrives once its page is built and moves the switch above it; a press under way as it
+                // lands is dropped (INF-21809).
+                shown("settings-community")
                 // Settings opens on its First mate side; Appearance is on the This phone side.
                 shown("settings-side-phone").tapWhenStill(compose)
                 shown("settings-appearance").tapWhenStill(compose)
@@ -91,7 +102,7 @@ class PlayListingCapture {
     }
 
     private fun openActivity(tab: String) {
-        front()
+        front.await()
         shown("record-back").tapWhenStill(compose)
         shown(tab).tapWhenStill(compose)
     }
@@ -121,7 +132,7 @@ class PlayListingCapture {
 
     private fun photo(name: String, tag: String, caption: String) {
         shown(tag)
-        front()
+        front.await()
         val body = when (tag) {
             "card-sample-photo" -> Words.`phoneSampleCardPhotoBody`()
             "card-sample-friday" -> Words.`phoneSampleCardFridayBody`()
@@ -129,21 +140,15 @@ class PlayListingCapture {
             else -> null
         }
         if (body != null) {
-            assertTrue("The sample card body is visible: $name", device.wait(Until.hasObject(By.text(body)), 15_000))
+            assertTrue("The sample card body is visible: $name", front.shows(body))
             // Accessibility can see the text before Compose applies the height reported by the WebView.
             CardNodes.waitForDrawn(15_000, compose) { marker ->
                 compose.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag(marker)), useUnmergedTree = true).isDisplayed()
             }
         }
         CardNodes.awaitSettled(compose)
-        front()
-        val display = args.getString("captureDisplay")?.takeUnless { it == "none" }?.let {
-            require(it.all(Char::isDigit) && it.isNotEmpty())
-            " -d $it"
-        }.orEmpty()
-        val image = ParcelFileDescriptor.AutoCloseInputStream(
-            instrumentation.uiAutomation.executeShellCommand("screencap -p$display")
-        ).use { requireNotNull(BitmapFactory.decodeStream(it)) }
+        front.await()
+        val image = screen()
         // Play's PNGs must be opaque; keep the emulator's full raster without scaling or framing it.
         image.setHasAlpha(false)
         val out = File(compose.activity.filesDir, "play-listing").apply { mkdirs() }
@@ -155,46 +160,20 @@ class PlayListingCapture {
         }
     }
 
-    private fun front() {
-        val app = instrumentation.targetContext.packageName
-        var clearedShade = false
-        try {
-            compose.waitUntil(15_000) {
-                // Android's crash and ANR dialogs both have Close app; only the hosted emulator's own are passed, never the app's.
-                if (!device.hasObject(By.res("android", "aerr_close"))) {
-                    val foreground = device.currentPackageName
-                    if (!clearedShade && foreground == "com.android.systemui" &&
-                        focusedWindows().any { it.trimEnd().endsWith(" NotificationShade}") }
-                    ) {
-                        // The cover screen can restore System UI's shade when it takes over from the inner display.
-                        device.executeShellCommand("wm dismiss-keyguard")
-                        device.executeShellCommand("cmd statusbar collapse")
-                        clearedShade = true
-                    }
-                    return@waitUntil foreground == app
-                }
-                val dialog = EmulatorDialog.inFront(focusedWindows()) ?: return@waitUntil false
-                // An emulator process can recover while Android is reporting the window that owns its dialog.
-                try {
-                    device.findObject(By.res("android", dialog.button))?.tapWhenStill() ?: return@waitUntil false
-                    println("Dismissed the hosted emulator's ${dialog.process} dialog before capture")
-                } catch (_: StaleObjectException) {
-                    return@waitUntil false
-                }
-                false
-            }
-        } catch (error: ComposeTimeoutException) {
-            throw AssertionError("The sample is not in front: ${device.currentPackageName}; ${focusedWindows()}", error)
-        }
+    private fun screen(): Bitmap {
+        val display = args.getString("captureDisplay")?.takeUnless { it == "none" }?.let {
+            require(it.all(Char::isDigit) && it.isNotEmpty())
+            " -d $it"
+        }.orEmpty()
+        return ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("screencap -p$display")
+        ).use { requireNotNull(BitmapFactory.decodeStream(it)) }
     }
-
-    private fun focusedWindows(): List<String> = device.executeShellCommand("dumpsys window displays")
-        .lineSequence().filter { "mCurrentFocus=" in it }.toList()
 
     private fun nextCard() = key(KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
 
     private fun key(code: Int, meta: Int = KeyEvent.META_CTRL_ON) {
-        front()
+        front.await()
         val now = SystemClock.uptimeMillis()
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), action, code, 0, meta))

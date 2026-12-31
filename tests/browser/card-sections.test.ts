@@ -1,10 +1,10 @@
-import type { CardSection } from "@shared/cardSectionName";
 import type { Card } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
+import { drawnNow, OUTSIDE, SECTION_BODY, SECTIONS, section } from "./sectionCard";
 import { answerStack, bodyDrawn, cardBodyFrame, inCardBody, inShown, stageAtRest } from "./stack";
 import { openWindow } from "./window";
 
@@ -28,110 +28,12 @@ import { openWindow } from "./window";
  */
 
 const TITLE = "Where notes and markers are stored";
-const lines = (count: number, words: string) =>
-  Array.from({ length: count }, (_, i) => `<p>${words}, line ${i + 1}.</p>`).join("");
-
-// "One row per marker" stands before every section and inside the storage one alone.
-const BODY = `
-<p>One row per marker, as the plan's first line says.</p>
-${lines(8, "What the plan answers")}
-<h2 id="changes">What changes</h2>${lines(8, "Each marker keeps its place")}
-<details id="builder"><summary>For the <b>builder</b></summary>
-  ${lines(6, "Read the store first")}
-  <details id="storage"><summary>Storage format</summary>
-    <p>One row per marker.</p>${lines(8, "The row keeps its card")}</details>
-  <h3 id="migration">Migration</h3>${lines(8, "Older rows stay readable")}
-  <h3 id="retired" style="display:none">Retired</h3>
-</details>
-<fieldset id="day"><legend>Which day ships it?</legend>
-  <label><input type="radio" name="day" value="tue"> Tuesday</label>
-  <label><input type="radio" name="day" value="thu"> Thursday</label>
-  <details id="why"><summary>Why these days</summary>${lines(8, "Tuesday is quiet")}</details>
-</fieldset>
-<figure id="life" aria-label="A marker's life"><svg viewBox="0 0 750 300" width="100%"><text x="10" y="40">moved</text></svg></figure>
-<h2 id="again">What changes</h2>${lines(40, "Nothing changes on the phone")}
-`;
-
-type Listed = { id: string; section: CardSection; opens: string[]; holds?: string };
-const section = (kind: CardSection["kind"], name: string, nth = 1, of = 1): CardSection => ({
-  kind,
-  name,
-  nth,
-  of,
-});
-/** The card's sections as a person reads them: the folds each needs open, and words it holds. */
-const SECTIONS: readonly Listed[] = [
-  {
-    id: "changes",
-    section: section("heading", "What changes", 1, 2),
-    opens: [],
-    holds: "keeps its place, line 2",
-  },
-  {
-    id: "builder",
-    section: section("fold", "For the builder"),
-    opens: ["builder"],
-    holds: "store first, line 2",
-  },
-  {
-    id: "storage",
-    section: section("fold", "Storage format"),
-    opens: ["builder", "storage"],
-    holds: "one row per marker",
-  },
-  {
-    id: "migration",
-    section: section("heading", "Migration"),
-    opens: ["builder"],
-    holds: "stay readable, line 2",
-  },
-  {
-    id: "day",
-    section: section("question", "Which day ships it?"),
-    opens: [],
-    holds: "Thursday",
-  },
-  {
-    id: "why",
-    section: section("fold", "Why these days"),
-    opens: ["why"],
-    holds: "is quiet, line 2",
-  },
-  { id: "life", section: section("figure", "A marker's life"), opens: [] },
-  {
-    id: "again",
-    section: section("heading", "What changes", 2, 2),
-    opens: [],
-    holds: "on the phone, line 2",
-  },
-];
-/** Words standing in the card's opening alone, outside every section. */
-const OUTSIDE = "as the plan's first line says";
-
 const CARD = "card-sections";
 const OTHER = "card-other";
 const VERSION = "offer-1/life-1";
 
-type Page = { open: string[]; lit: { words: string; inside: string[] } | null };
-
-/** The folds open in the card's page, and the words lit there with every section element holding them. */
-const pageNow = () =>
-  inCardBody(TITLE, (): Page => {
-    const range = [...(CSS.highlights.get("inf-find-current") ?? [])][0] as Range | undefined;
-    const inside: string[] = [];
-    for (let at = range?.startContainer.parentElement ?? null; at; at = at.parentElement)
-      if (at.id) inside.push(at.id);
-    // A highlight may hold static ranges, which cannot say their own words.
-    const words = range ? document.createRange() : null;
-    if (range && words) {
-      words.setStart(range.startContainer, range.startOffset);
-      words.setEnd(range.endContainer, range.endOffset);
-    }
-    return {
-      open: [...document.querySelectorAll("details")].filter((d) => d.open).map((d) => d.id),
-      lit: words ? { words: words.toString(), inside } : null,
-    };
-  });
+/** The folds open in the card's page, and the words lit there. */
+const pageNow = () => inCardBody(TITLE, drawnNow);
 
 const scroller = () => inShown("[data-card-body]");
 
@@ -161,7 +63,12 @@ async function atRest(): Promise<void> {
 
 async function openCard(): Promise<{ bridge: FakeBridge; card: Card }> {
   const home = subscribed(
-    await seededHome({ title: TITLE, body: BODY, lifecycleId: "life-1", offerId: "offer-1" }),
+    await seededHome({
+      title: TITLE,
+      body: SECTION_BODY,
+      lifecycleId: "life-1",
+      offerId: "offer-1",
+    }),
   );
   const bridge = fakeBridge(home);
   answerStack(bridge, home);

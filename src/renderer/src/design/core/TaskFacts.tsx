@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatDateTime, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { useMinute } from "./useMinute";
@@ -63,7 +64,7 @@ export function Age({
       data-task-fact-age=""
       dateTime={new Date(at).toISOString()}
       role="img"
-      aria-label={`${short} · ${exact}`}
+      aria-label={`${short}, ${exact}`}
       tabIndex={focusable ? 0 : undefined}
       {...rest}
     >
@@ -96,7 +97,7 @@ function ChecksWords({
       className="checks"
       data-task-fact-checks=""
       role="img"
-      aria-label={`${words} · ${exact}`}
+      aria-label={`${words}, ${exact}`}
       tabIndex={focusable ? 0 : undefined}
       {...rest}
     >
@@ -244,7 +245,7 @@ export function PlanMark({
   );
 }
 
-/** "2 of 4", and "· 1 skipped" when any item was. */
+/** "2 of 4", and "1 skipped" when any item was. */
 function PlanCount({ plan }: { plan: TaskPlan }) {
   const { done, total, skipped } = planCounts(plan.items);
   return (
@@ -428,7 +429,7 @@ export function hasFactStrip(facts: TaskFacts): boolean {
 /**
  * The task record's row of facts (INF-2261, the captain's pick: "At the end
  * of the Info body, under a hairline, scrolling with it"): one cell per fact,
- * each an uppercase micro label over a one-line value (a check-read refusal
+ * each a label over a one-line value (a check-read refusal
  * wraps within its cell), the cells wrapping whole. The hover preview's row
  * comes first with the same labels, dot and state words - the model with
  * its intelligence badge, then the pull request with its checks as one cell:
@@ -801,7 +802,7 @@ function ModelWhy({ why, model }: { why: TaskModelWhy; model: string | null }) {
             {why.model.note}
           </span>
         )}
-        {reading.length > 0 && <span className="why-note">{reading.join(" · ")}</span>}
+        {reading.length > 0 && <span className="why-note">{reading.join(FACT_GAP)}</span>}
         {others.length > 0 && (
           <span className="why-others">
             {others.map((other) => {

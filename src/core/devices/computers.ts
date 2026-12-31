@@ -1137,9 +1137,14 @@ export class Computers {
     return { workSetup: { state: "blocked", reason: held ? "local-network" : "not-reached" } };
   }
 
-  /** Held on the local network is macOS's alone, so never read of a Windows PC. */
+  /**
+   * Held on the local network is macOS's alone, so read only of a Mac or of an
+   * entry from before devices said their system, which only a Mac could be;
+   * never of a Linux computer or a Windows PC, whose systems hold no such dial.
+   */
   private heldByMacOs(device: DeviceView): boolean {
-    return device.system !== "windows" && this.options.pairing.heldOnLocalNetwork(device.id);
+    const mac = device.system === undefined || device.system === "macos";
+    return mac && this.options.pairing.heldOnLocalNetwork(device.id);
   }
 
   /**

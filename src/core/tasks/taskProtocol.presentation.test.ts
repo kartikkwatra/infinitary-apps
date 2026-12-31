@@ -1,9 +1,9 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import { DECLINE_ACTION_ID, DECLINE_LABEL } from "@shared/cardLeave";
 import type { Card } from "@shared/cards";
 import { nowGroupOf } from "@shared/nowPanel";
 import { taskMovesOf } from "@shared/taskMoves";
 import {
-  applyTaskBoardDelta,
   BOARD_RECENT_MS,
   type TaskBoard,
   type TaskBoardDelta,
@@ -387,6 +387,8 @@ describe("the task protocol (task-system P3)", () => {
       "dismiss-question": policy?.["dismiss-question"],
       "show-card": { ok: false, text: "It has no card to show." },
       "start-task": { ok: false, text: "NIA-1 must finish first." },
+      // INF-18586: Start now passes only a wait for room, never a blocker.
+      "start-anyway": { ok: false, text: "It does not wait for room on a computer." },
       "start-again": {
         ok: false,
         text: "Only dropped work without a replacement or parts starts again.",

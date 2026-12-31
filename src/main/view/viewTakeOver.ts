@@ -12,6 +12,7 @@ import {
 } from "@core/standby/takeOver";
 import type { TakeOverOffer, ViewContact } from "@shared/devices";
 import { offersTakeOver } from "@shared/firstMateRoles";
+import * as m from "@shared/i18n/messages.generated";
 
 export type TakeOverOutcome = { ok: boolean; text: string };
 
@@ -41,16 +42,39 @@ export const VIEW_TAKE_OVER_WORDS_WINDOWS: typeof VIEW_TAKE_OVER_WORDS = {
     "This window stopped waiting before this PC answered. Taking over may still go on, and its answer shows here.",
 };
 
+/**
+ * The same on Linux, which confirms with polkit (./host/linuxFreshAuthentication.ts),
+ * whose dialog shows only the installed policy's message, never this reason.
+ * polkit cannot ask from an AppImage, which installs no policy, nor from a
+ * session it refuses or one with no authentication agent, so the refusal
+ * names the install and the session that can.
+ */
+export const VIEW_TAKE_OVER_WORDS_LINUX: typeof VIEW_TAKE_OVER_WORDS = {
+  get noOffer() {
+    return m.settingsTakeOverLinuxNoOffer();
+  },
+  get noConfirm() {
+    return m.settingsTakeOverLinuxNoConfirm();
+  },
+  notConfirmed: VIEW_TAKE_OVER_WORDS.notConfirmed,
+  reason: VIEW_TAKE_OVER_WORDS_WINDOWS.reason,
+  get stoppedWaiting() {
+    return m.settingsTakeOverLinuxStoppedWaiting();
+  },
+};
+
 export function viewTakeOverWords(platform: NodeJS.Platform): typeof VIEW_TAKE_OVER_WORDS {
-  return platform === "win32" ? VIEW_TAKE_OVER_WORDS_WINDOWS : VIEW_TAKE_OVER_WORDS;
+  if (platform === "win32") return VIEW_TAKE_OVER_WORDS_WINDOWS;
+  if (platform === "linux") return VIEW_TAKE_OVER_WORDS_LINUX;
+  return VIEW_TAKE_OVER_WORDS;
 }
 
 /**
  * Take over on a computer that keeps a copy (docs/devices.md, "Taking
  * over"): the offer the window shows while the first mate's computer is out
  * of reach, and the captain's click, confirmed by Touch ID or the password
- * on a Mac and by Windows Hello or the Windows password on a Windows PC,
- * written for the work running here, which answers it.
+ * on a Mac, by Windows Hello or the Windows password on a Windows PC and by
+ * polkit on Linux, written for the work running here, which answers it.
  */
 export class ViewTakeOver {
   private goodbye: "sleep" | null = null;

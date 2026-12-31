@@ -33,10 +33,10 @@ const name = "\u2068Mac mini\u2069";
 describe("a task record's Run value", () => {
   it("reads as before in English, with the computer's name isolated", () => {
     expect(words("en")).toEqual([
-      `Running on ${name} · 3 processors · 4.00 GB declared`,
-      `Waiting in line to run on ${name} · waited 5 minutes · 2 ahead · 1 processor · 1.50 GB declared`,
-      `Waiting in line to run on ${name} · waited 5 minutes · memory pressure · 1 processor · 1.50 GB declared`,
-      `Waiting in line to run on ${name} · readings unavailable · 1 processor · 1.50 GB declared`,
+      `Running on ${name}\u20033 processors\u20034.00 GB declared`,
+      `Waiting in line to run on ${name}\u2003waited 5 minutes\u20032 ahead\u20031 processor\u20031.50 GB declared`,
+      `Waiting in line to run on ${name}\u2003waited 5 minutes\u2003memory pressure\u20031 processor\u20031.50 GB declared`,
+      `Waiting in line to run on ${name}\u2003readings unavailable\u20031 processor\u20031.50 GB declared`,
     ]);
   });
 
@@ -45,27 +45,27 @@ describe("a task record's Run value", () => {
     const rebuild = (tag: string) =>
       inLanguage(tag, () => loadRunWords({ ...inLine, priority: 3, rebuild: true }, "Mac mini"));
     expect(rebuild("en")).toBe(
-      `Waiting in line to run on ${name} · goes ahead: rebuilds an approved change · waited 5 minutes · 2 ahead · 1 processor · 1.50 GB declared`,
+      `Waiting in line to run on ${name}\u2003goes ahead: rebuilds an approved change\u2003waited 5 minutes\u20032 ahead\u20031 processor\u20031.50 GB declared`,
     );
-    expect(rebuild("de")).toContain(" · hat Vorrang: baut eine freigegebene Änderung neu · ");
+    expect(rebuild("de")).toContain("\u2003hat Vorrang: baut eine freigegebene Änderung neu\u2003");
   });
 
   it("reads whole in German, Russian and Arabic, with the language's decimals and plurals", () => {
     expect(words("de")).toEqual([
-      `Läuft auf ${name} · 3 Prozessoren · 4,00 GB angegeben`,
-      `Wartet in der Warteschlange für ${name} · wartet seit 5 Minuten · 2 davor · 1 Prozessor · 1,50 GB angegeben`,
-      `Wartet in der Warteschlange für ${name} · wartet seit 5 Minuten · Arbeitsspeicher knapp · 1 Prozessor · 1,50 GB angegeben`,
-      `Wartet in der Warteschlange für ${name} · keine Messwerte verfügbar · 1 Prozessor · 1,50 GB angegeben`,
+      `Läuft auf ${name}\u20033 Prozessoren\u20034,00 GB angegeben`,
+      `Wartet in der Warteschlange für ${name}\u2003wartet seit 5 Minuten\u20032 davor\u20031 Prozessor\u20031,50 GB angegeben`,
+      `Wartet in der Warteschlange für ${name}\u2003wartet seit 5 Minuten\u2003Arbeitsspeicher knapp\u20031 Prozessor\u20031,50 GB angegeben`,
+      `Wartet in der Warteschlange für ${name}\u2003keine Messwerte verfügbar\u20031 Prozessor\u20031,50 GB angegeben`,
     ]);
     expect(words("ru")).toEqual([
-      `Выполняется на компьютере ${name} · 3 процессора · заявлено 4,00 ГБ`,
-      `В очереди на запуск на компьютере ${name} · ожидание: 5 минут · впереди: 2 · 1 процессор · заявлено 1,50 ГБ`,
-      `В очереди на запуск на компьютере ${name} · ожидание: 5 минут · нехватка памяти · 1 процессор · заявлено 1,50 ГБ`,
-      `В очереди на запуск на компьютере ${name} · показания недоступны · 1 процессор · заявлено 1,50 ГБ`,
+      `Выполняется на компьютере ${name}\u20033 процессора\u2003заявлено 4,00 ГБ`,
+      `В очереди на запуск на компьютере ${name}\u2003ожидание: 5 минут\u2003впереди: 2\u20031 процессор\u2003заявлено 1,50 ГБ`,
+      `В очереди на запуск на компьютере ${name}\u2003ожидание: 5 минут\u2003нехватка памяти\u20031 процессор\u2003заявлено 1,50 ГБ`,
+      `В очереди на запуск на компьютере ${name}\u2003показания недоступны\u20031 процессор\u2003заявлено 1,50 ГБ`,
     ]);
     const [arRunning, arInLine] = words("ar");
-    expect(arRunning?.startsWith(`يعمل على ${name} · `)).toBe(true);
-    expect(arInLine?.startsWith(`بانتظار الدور للتشغيل على ${name} · `)).toBe(true);
+    expect(arRunning?.startsWith(`يعمل على ${name}\u2003`)).toBe(true);
+    expect(arInLine?.startsWith(`بانتظار الدور للتشغيل على ${name}\u2003`)).toBe(true);
     expect(words("ar").join(" ")).not.toMatch(/[A-Za-z]{3,}(?![^\u2068]*\u2069)/);
   });
 
@@ -78,15 +78,15 @@ describe("a task record's Run value", () => {
         loadRunUnavailableWords(HERE.this),
       ]);
     expect(here("en")).toEqual([
-      "Running on this computer · 3 processors · 4.00 GB declared",
-      "Program ended on this computer · 2 processes left · 3 processors · 4.00 GB declared",
-      "Waiting in line to run on this computer · waited 5 minutes · 2 ahead · 1 processor · 1.50 GB declared",
+      "Running on this computer\u20033 processors\u20034.00 GB declared",
+      "Program ended on this computer\u20032 processes left\u20033 processors\u20034.00 GB declared",
+      "Waiting in line to run on this computer\u2003waited 5 minutes\u20032 ahead\u20031 processor\u20031.50 GB declared",
       "Run status unavailable on this computer",
     ]);
     expect(here("ru")).toEqual([
-      "Выполняется на этом компьютере · 3 процессора · заявлено 4,00 ГБ",
-      "Программа завершилась на этом компьютере · осталось 2 процесса · 3 процессора · заявлено 4,00 ГБ",
-      "В очереди на запуск на этом компьютере · ожидание: 5 минут · впереди: 2 · 1 процессор · заявлено 1,50 ГБ",
+      "Выполняется на этом компьютере\u20033 процессора\u2003заявлено 4,00 ГБ",
+      "Программа завершилась на этом компьютере\u2003осталось 2 процесса\u20033 процессора\u2003заявлено 4,00 ГБ",
+      "В очереди на запуск на этом компьютере\u2003ожидание: 5 минут\u2003впереди: 2\u20031 процессор\u2003заявлено 1,50 ГБ",
       "Состояние запуска недоступно на этом компьютере",
     ]);
     expect(inLanguage("de", () => loadRunUnavailableWords("Mac mini"))).toBe(

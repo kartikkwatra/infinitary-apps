@@ -49,11 +49,12 @@ class ApprovalPrompt {
 
     /**
      * Whether the person confirms it is them now, with a Class 3 fingerprint or face or the screen lock, bound to no key:
-     * Android 10 offers the screen lock only beside a weaker fingerprint or face.
+     * Android 10 offers the screen lock only beside a weaker fingerprint or face. [anyStrength] takes that weaker one on
+     * every version, for a question that signs nothing.
      */
-    suspend fun confirm(title: String, reason: String): Boolean {
+    suspend fun confirm(title: String, reason: String, anyStrength: Boolean = false): Boolean {
         val request = AuthenticationRequest.biometricRequest(title, Biometric.Fallback.DeviceCredential) {
-            setMinStrength(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Biometric.Strength.Class3() else Biometric.Strength.Class2)
+            setMinStrength(if (!anyStrength && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Biometric.Strength.Class3() else Biometric.Strength.Class2)
             setSubtitle(reason)
         }
         return ask(request) is AuthenticationResult.Success

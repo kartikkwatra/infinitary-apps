@@ -39,7 +39,7 @@ import { focusOn, pressWindowKey, runFromSearch } from "./windowKeys";
  * come back to the same place; a child whose parent is on another page
  * stands alone as part of it, and no task is drawn twice; the project chip
  * and Find narrow before the pages, and Find's earlier matches stay apart
- * from Done · 7d, say when the search's answer may have been cut, and say
+ * from Done, 7d, say when the search's answer may have been cut, and say
  * when it cannot be read rather than that nothing matched; a live move under the focused row puts focus on the
  * nearest one and says where the task went; a move confirmed by keys runs
  * from an off-page row; and at the narrowest window the arrows still reach
@@ -251,7 +251,7 @@ test("with 60 in the backlog and 300 done this week, the board pages every lane 
       await expect(boardViewTab(page, "backlog")).toHaveAttribute("aria-pressed", "true");
       expect(await laneKeys(page, "backlog")).toHaveLength(20);
       expect((await laneKeys(page, "backlog"))[0]).toBe(first);
-      // Done · 7d is a list of its own, a page at a time.
+      // Done, 7d is a list of its own, a page at a time.
       await pressInBoard(boardViewTab(page, "landed"));
       await expect(boardViewTab(page, "landed")).toHaveAttribute("aria-pressed", "true");
       expect(await laneCount(page, "landed")).toBe(DONE);
@@ -317,7 +317,7 @@ test("with 60 in the backlog and 300 done this week, the board pages every lane 
       expect(seen.filter((key) => key === part1 || key === part2)).toEqual([part1, part2]);
     });
 
-    await test.step("the project chip and Find narrow before the pages, and Find's earlier matches stay apart from Done · 7d", async () => {
+    await test.step("the project chip and Find narrow before the pages, and Find's earlier matches stay apart from Done, 7d", async () => {
       await clickInBody(boardEntry(page).locator('[data-board-chip="WEB"]'));
       await expect(boardViewCount(page, "backlog")).toHaveText("2");
       expect(await laneKeys(page, "backlog")).toEqual([await keyOf(page, "web-1"), last]);

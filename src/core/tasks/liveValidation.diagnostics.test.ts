@@ -173,7 +173,7 @@ describe("INF-8125: a diagnostic for an open finding", () => {
       ],
     });
     expect(() => requested(noted, { ...breakPush, allowance: yes.card })).toThrow(
-      "holds no such finding",
+      "keeps prove-repaired-fold-assertion as a note that blocks nothing",
     );
     expect(() => requested(open, { ...breakPush, prerequisitePublication: true }, ctx)).toThrow(
       "never publishes the change",
@@ -205,6 +205,59 @@ describe("INF-8125: a diagnostic for an open finding", () => {
     );
     const answered = reviewed(bound, { findings: [{ ...foldFinding, id: "another-finding" }] });
     expect(() => decideValidation(answered, click)).toThrow(StaleValidationDecisionError);
+  });
+});
+
+// INF-19971's case: one review asked both for a new plan revision and, in another finding, for a
+// diagnostic. Its builder recorded the plan revision first, and the request was then refused.
+describe("INF-19971: a diagnostic asked after the plan revision its review asked for", () => {
+  const revisedPlan = (state: LiveValidation) =>
+    recordValidation(
+      state,
+      {
+        kind: "plan",
+        previousRevision: state.scenarioRevision,
+        reason: "The review asked for the fold's own check.",
+        scenarios: [scenario, { ...scenario, id: "phone-fold-check", boundary: "Phone fold" }],
+      },
+      ctx,
+    );
+
+  it("is recorded in either order, and starts only once a review of the new plan clears it", () => {
+    const open = reviewed(planned());
+    const before = revisedPlan(requested(open, { ...breakPush, allowance: yes.card }));
+    const after = requested(revisedPlan(open), { ...breakPush, allowance: yes.card });
+    for (const asked of [before, after]) {
+      expect(asked.permissions[0]).toMatchObject({ state: "requested" });
+      expect(() => recordValidation(asked, start(breakPush.id), kept)).toThrow(
+        "clear this exact action",
+      );
+      const started = recordValidation(reviewed(asked), start(breakPush.id), kept);
+      expect(started.permissions[0]).toMatchObject({ state: "started", yes: yes.card });
+      expect(validationCodeClearance(started, head)).toBeUndefined();
+    }
+  });
+
+  it("names why it refuses one", () => {
+    expect(() => requested(planned(), { ...breakPush, allowance: yes.card })).toThrow(
+      `no review has read this version ${head.slice(0, 11)} yet`,
+    );
+    const later = "b".repeat(40);
+    expect(() =>
+      requested(
+        reviewed(planned()),
+        { ...breakPush, head: later, allowance: yes.card },
+        { ...kept, head: later },
+      ),
+    ).toThrow(`prove-repaired-fold-assertion blocks in the review of ${head.slice(0, 11)}`);
+    const cleared = reviewed(revisedPlan(reviewed(planned())), { code: "clear", findings: [] });
+    expect(() => requested(cleared, { ...breakPush, allowance: yes.card })).toThrow(
+      "that review cleared the code and holds no finding prove-repaired-fold-assertion",
+    );
+    const other = reviewed(planned(), { findings: [{ ...foldFinding, id: "another-finding" }] });
+    expect(() => requested(other, { ...breakPush, allowance: yes.card })).toThrow(
+      "The findings that block there are another-finding",
+    );
   });
 });
 

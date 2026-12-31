@@ -1,6 +1,6 @@
 import { type Card, cardWord } from "@shared/cards";
+import { formatDurationShort } from "@shared/durationWords";
 import * as m from "@shared/i18n/messages.generated";
-import { formatDurationShort } from "@shared/quotaSignals";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import type { CrewStop } from "@shared/tasks";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";

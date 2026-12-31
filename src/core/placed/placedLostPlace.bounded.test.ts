@@ -195,15 +195,19 @@ async function run(
     });
     let session: ModelSession | undefined;
     const open = async () => {
-      session ??= await placed
-        .factories(THERE)
-        ?.pi?.open(
-          crewmateSessionSpec(
-            paths,
-            { taskId: TASK, machineId: THERE, cwd: `/there/${TASK}`, model: MODEL },
-            fakeBinding(),
-          ),
-        );
+      session ??= await placed.factories(THERE)?.pi?.open(
+        crewmateSessionSpec(
+          paths,
+          {
+            taskId: TASK,
+            machineId: THERE,
+            cwd: `/there/${TASK}`,
+            model: MODEL,
+            appCommandTool: true,
+          },
+          fakeBinding(),
+        ),
+      );
     };
     placed.serve({
       adopt: open,

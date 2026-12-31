@@ -6,7 +6,7 @@ import {
   pipelineAttestationSection,
 } from "../src/core/forge/pipelineAttestation";
 import { presentationRegionMarkers } from "../src/core/forge/presentation";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { firstTry, loadYamlFile } from "./helpers/releaseWorkflows";
 
 // INF-6302 builds piece 1 of INF-6297's approved plan (the captain: "for
 // infinitary-apps' repo, i want to enforce outside PRs must be raised with
@@ -415,7 +415,7 @@ describe("careful-review-check.yml", () => {
       "workflow_dispatch",
     ]);
     const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
-    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(steps).filter((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkouts).toHaveLength(1);
     for (const step of checkouts) {
       // No ref or repository: the event's own commit, which is this project's default branch.
@@ -430,7 +430,7 @@ describe("careful-review-check.yml", () => {
         "scripts/intake-labels.mjs",
       ]);
     }
-    expect(steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only the writes it needs, and no secret", () => {

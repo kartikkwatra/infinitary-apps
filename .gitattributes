@@ -2,7 +2,7 @@
 # its own commit and the app takes only when every file it changes is marked
 # here (docs/forge.md, "A generated commit"). GitHub folds them in a diff.
 # Git holds none of the phone's files listed below, but for the Tailscale notice:
-# `pnpm install` and every phone build write them (scripts/phone-files.ts).
+# every phone build and check that needs them writes them (scripts/phone-files.ts).
 ios/**/*.generated.* linguist-generated
 # `pnpm generate:messages` also writes the phone's strings from the translation
 # catalogs, which stay hand-written and unmarked.
@@ -28,8 +28,8 @@ docs-site/fingerprints/**/*.generated.json linguist-generated
 src/core/prompts/wording.generated.json linguist-generated
 resources/runbooks/architecture/skills/advanced-architecture/parts/map.html linguist-generated
 resources/runbooks/architecture/skills/advanced-architecture/parts/map-page.html linguist-generated
-# The stand-ins of release.yml and batch-checks.yml (docs/testing/job-order.md).
-.github/workflows/*.generated.yml linguist-generated
+# .github/workflows/*.generated.yml stays unmarked: the batch cannot write a
+# workflow file again (docs/testing/job-order.md).
 
 # wsl.yml runs this script in Linux from its checkout on Windows, where git
 # can write the CRLF line endings bash refuses.

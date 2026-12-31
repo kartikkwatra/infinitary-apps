@@ -1,15 +1,16 @@
-import type { DropTaskReview, TaskLifecycleOp } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import { type ReportSecretPlace, reportSecretPlaceSchema } from "@shared/hiddenSecrets";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
 import type { FrameTheme } from "@shared/plugins/frameDocument";
 import { partsDoTheWork, partsSentenceSpeaks } from "@shared/recordAttention";
-import { recordBarOf } from "@shared/recordBar";
+import { recordBarOf } from "@shared/recordBarRule";
 import { recordOffersCloseDone } from "@shared/recordCloseDone";
 import { recordProofDemo, recordProofPictures } from "@shared/recordProof";
 import { recordStartOf } from "@shared/recordStart";
 import { browserDriverOf } from "@shared/taskBrowser";
 import { taskFactsOf, taskPriorityWords } from "@shared/taskFacts";
+import type { DropTaskReview, TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import type { TaskDetail } from "@shared/tasks";
 import { presentTask } from "@shared/taskWaiting";
 import { taskWaitStatus } from "@shared/taskWaits";
@@ -131,7 +132,7 @@ function deliveryWordsOf(detail: TaskDetail): string {
   return [
     ...(mode ? [DELIVERY_WORDS[mode] ?? mode] : []),
     ...(care ? [m.cardRecordCare({ care: RIGOR_LABELS[care] ?? care })] : []),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 /**
@@ -379,10 +380,11 @@ export function RecordCard({
   };
   const [optimisticStart, setOptimisticStart] = useState(false);
   const runOp = async (op: TaskLifecycleOp, review?: DropTaskReview) => {
-    if (op === "start-task") setOptimisticStart(true);
+    const starts = op === "start-task" || op === "start-anyway";
+    if (starts) setOptimisticStart(true);
     const result = await window.infinitary.task.run(taskId, op, review);
     if (!result.ok) {
-      if (op === "start-task") setOptimisticStart(false);
+      if (starts) setOptimisticStart(false);
       throw new Error(result.text);
     }
     // Start, Start again and Drop task leave the record on acknowledgement:
@@ -391,7 +393,7 @@ export function RecordCard({
     // is opened again. A dropped task stays on its record, which the Tasks
     // panel opens again. A refusal stays here as the bar's inline line.
     // Closing a record the captain has paged away keeps the card they are on.
-    if (op === "start-task" || op === "start-again" || op === "drop-task" || op === "stop-task")
+    if (starts || op === "start-again" || op === "drop-task" || op === "stop-task")
       useShellStore.getState().closeTaskRecord(taskId);
   };
   const shown = useMemo(() => {
@@ -537,6 +539,7 @@ export function RecordCard({
             doneCloses={doneCloses}
             revision={shown}
             notice={start?.notice ?? undefined}
+            {...(shown.queueWait?.startNow ? { startNow: shown.queueWait.startNow } : {})}
             onRun={runOp}
             onShowCard={() => void showCard().catch(() => {})}
             move={{

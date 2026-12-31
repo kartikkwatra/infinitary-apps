@@ -23,7 +23,7 @@ class PhoneTaskFactsTest {
     // row's dim word is the Mac's `wordOf`: first mate.
     @Test fun aTaskHandedToTheFirstMateReadsWorking() {
         val handed = PhoneTask.read(case("handed to the first mate")["row"]!!)
-        assertEquals("Working · With your first mate", handed.state)
+        assertEquals("Working\u2003With your first mate", handed.state)
         assertEquals(PhoneTaskGroup.working, handed.group)
         assertEquals("first mate", PhoneTaskList.word(handed))
         val assigned = PhoneTask.read(case("assigned to the first mate")["row"]!!)

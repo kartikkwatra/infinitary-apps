@@ -94,7 +94,7 @@ describe("task projection reads", () => {
         const children = vi.spyOn(tasks.graph, "children");
         let parsed: number;
         try {
-          expect(ladder.unansweredAsk(record)).toEqual(request);
+          expect(ladder.rungs.unansweredAsk(record)).toEqual(request);
           expect(tasks.graph.openChildren(record.id)).toEqual([]);
           parsed = parse.mock.calls.filter(
             ([value]) => typeof value === "string" && value.includes(retained),
@@ -116,7 +116,7 @@ describe("task projection reads", () => {
           status: "cancelled",
           createdAt: now,
         });
-        expect(ladder.unansweredAsk(record)).toBeUndefined();
+        expect(ladder.rungs.unansweredAsk(record)).toBeUndefined();
       });
     } finally {
       db.close();
@@ -143,13 +143,15 @@ describe("task projection reads", () => {
         const links = vi.spyOn(tasks.graph, "linksTo");
         try {
           for (let reader = 0; reader < 20; reader += 1) {
-            expect(ladder.unstartedWaits(record).map((task) => task.id)).toEqual(["dependency"]);
-            expect(ladder.underwayWaits(record)).toEqual([]);
+            expect(ladder.taskWaits.unstartedWaits(record).map((task) => task.id)).toEqual([
+              "dependency",
+            ]);
+            expect(ladder.taskWaits.underwayWaits(record)).toEqual([]);
           }
           expect(links.mock.calls.filter(([id]) => id === record.id)).toHaveLength(1);
           tasks.graph.unlink("dependency", "builder", "blocks", "firstmate");
-          expect(ladder.unstartedWaits(record)).toEqual([]);
-          expect(ladder.underwayWaits(record)).toEqual([]);
+          expect(ladder.taskWaits.unstartedWaits(record)).toEqual([]);
+          expect(ladder.taskWaits.underwayWaits(record)).toEqual([]);
         } finally {
           links.mockRestore();
         }
@@ -197,7 +199,7 @@ describe("task projection reads", () => {
         const parse = vi.spyOn(JSON, "parse");
         let decoded: number;
         try {
-          expect(ladder.heldOn(finding).map((task) => task.id)).toEqual(["active"]);
+          expect(ladder.taskWaits.heldOn(finding).map((task) => task.id)).toEqual(["active"]);
           decoded = parse.mock.calls.filter(
             ([value]) => typeof value === "string" && value.includes(retained),
           ).length;

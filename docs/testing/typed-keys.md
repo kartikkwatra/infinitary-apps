@@ -23,6 +23,10 @@ Either way the system image's Gboard may have renamed the setting.
 Gboard can also put a letter sent after Enter into the field before Enter's new line, whatever that setting says.
 So `KeyboardJourney`'s `typeKeys` sends the line after an Enter only once the field reads the new line.
 
+One `input text` gives every key of its text the time it started, and Android drops a key event once it is 10 seconds old.
+Where an emulator takes a third of a second a key, a text of about 30 letters loses its last ones, which never reach the app.
+So `BrowserJourney`'s `type` sends an address in pieces of 8, each a command of its own.
+
 `TypedKeysCheck` can only fail on a keyboard that would correct, so three things about it stay:
 
 - It types once Gboard has run for 5 seconds, since Gboard corrects nothing until its language model has loaded.

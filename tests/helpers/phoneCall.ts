@@ -12,6 +12,7 @@ import {
 import type { MockProviderServer } from "../e2e/mockProvider";
 import { callFinished, callNamed } from "../e2e/scenarios/callFinished";
 import { cardHandle, resultOf, seedGrokVoicePicked } from "./liveVoiceHome";
+import { MARKER_ROWS, PLAN_CARD } from "./planCard";
 
 /** How the first mate answers the requests the journey says on a call: each waits until the journey lets it go. */
 export const callAsks = ({ call }: { call?: boolean }) => (call ? [callFinished, callNamed] : []);
@@ -76,8 +77,8 @@ function phoneCallControls(core: Core, voice: VoiceStandIn, firstMate: MockProvi
         listener.hear(live);
       },
     });
-  // The voice's newest go-to, so a later request can read its result.
-  let goTo = "";
+  // The voice's newest move, so a later request can read its result.
+  let newest = "";
   const pick = (picked: boolean) => {
     core.services.settings.setLiveVoice({
       ...DEFAULT_LIVE_VOICE,
@@ -96,7 +97,7 @@ function phoneCallControls(core: Core, voice: VoiceStandIn, firstMate: MockProvi
       instructions: voice.instructions() ?? "",
       pieces: speech.length,
       loud: speech.filter(loud).length,
-      pressed: resultOf(voice, goTo) ?? "",
+      pressed: resultOf(voice, newest) ?? "",
       turnOpen: open.size > 0,
     };
   };
@@ -141,9 +142,32 @@ function phoneCallControls(core: Core, voice: VoiceStandIn, firstMate: MockProvi
         const handle = cardHandle(voice, title);
         if (!handle) throw new Error(`The cards list names no card titled "${title}"`);
         voice.hears(`Show me ${title}`);
-        goTo = voice.press("cards.go-to", handle);
+        newest = voice.press("cards.go-to", handle);
         return state();
       }
+      // A long card whose storage format sits in a fold inside a fold (docs/live-voice/sections.md).
+      case "POST call-plan-card": {
+        const { id, title, body: plan, actions } = PLAN_CARD;
+        core.services.supervisor.addFirstmateCard({ id, title, body: plan, actions });
+        return { title };
+      }
+      // The voice shows the section with this name in the card in front, by its handle, and names words to light in it.
+      case "POST call-show-section": {
+        const name = await body();
+        const section = new RegExp(`(s\\d+) [a-z ]+ "${name}"`).exec(
+          voice.instructions() ?? "",
+        )?.[1];
+        if (!section) throw new Error(`The card note names no section "${name}"`);
+        newest = voice.press("cards.show-section", undefined, {
+          section,
+          words: MARKER_ROWS,
+        });
+        return state();
+      }
+      // The voice puts the card in front aside, or hears why it cannot.
+      case "POST call-minimize":
+        newest = voice.press("cards.minimize");
+        return state();
       // The whole of a request whose first part went at a pause.
       case "POST call-finish":
         voice.askForWork(await body(), true);

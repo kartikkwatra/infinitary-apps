@@ -14,6 +14,8 @@ export const LIVE_VOICE_VIEWS = new Set([
   "inf:settings:live-voice:style",
   "inf:live-voice:key:set",
   "inf:live-voice:key:remove",
+  "inf:live-voice:openai-key:set",
+  "inf:live-voice:openai-key:remove",
 ]);
 
 /**

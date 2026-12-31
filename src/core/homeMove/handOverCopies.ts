@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { olderPieces } from "../files/heldTogether";
 import { kindAt, walk } from "../files/noFollow";
 import { git } from "../workspace/git";
 import { gitPath } from "../workspace/linkFiles";
@@ -276,9 +277,11 @@ export const TASK_FOLDERS = [
  * Brings a task's folders on the service into the first mate's own for it.
  * A file only one side holds lands where it is; where both hold one, the
  * service's, where the conversation ran, takes the place and the first
- * mate's copy goes aside under `aside`. Nothing is written over. The walk
- * never follows a link (`walk`): a staged skill is a link (a junction on
- * Windows) into a working copy or a person's own skill folder, so a link
+ * mate's copy goes aside under `aside`. Nothing is written over. What of the
+ * first mate's copy only reads right with a file that goes (`olderPieces`)
+ * goes aside with it, first, so a database set aside still opens whole. The
+ * walk never follows a link (`walk`): a staged skill is a link (a junction
+ * on Windows) into a working copy or a person's own skill folder, so a link
  * moves as a link and only two real folders are walked.
  */
 export async function bringTaskFolders(
@@ -288,17 +291,33 @@ export async function bringTaskFolders(
   journal: HandOverJournal,
 ): Promise<void> {
   const folders = new Set<string>(TASK_FOLDERS);
+  const brought = (name: string) => folders.has(name.split("/")[0] as string);
+  const under = (dir: string, name: string) => join(dir, ...name.split("/"));
+  const arriving: string[] = [];
+  await walk(from, async ({ name, kind }) => {
+    if (!brought(name)) return false;
+    if (kind !== "folder") arriving.push(name);
+    // A folder only the service holds comes whole; its name alone tells a git folder's objects.
+    else if ((await kindAt(under(to, name))) !== "folder") arriving.push(`${name}/`);
+    else return true;
+    return false;
+  });
+  const older = await olderPieces(arriving, to);
+  for (const name of [...older.gitFolders, ...older.sideFiles])
+    journal.rename(under(to, name), under(aside, name));
+  // One left in the service's folder goes aside with the rest of it (`setWorkAside`).
+  const stray = new Set(older.strayLogs);
   await walk(from, async (entry) => {
-    if (!folders.has(entry.name.split("/")[0] as string)) return false;
-    const at = join(to, ...entry.name.split("/"));
+    if (!brought(entry.name) || stray.has(entry.name)) return false;
+    const at = under(to, entry.name);
     const there = await kindAt(at);
     if (there === undefined) {
-      journal.rename(join(from, ...entry.name.split("/")), at);
+      journal.rename(under(from, entry.name), at);
       return false;
     }
     if (entry.kind === "folder" && there === "folder") return true;
-    journal.rename(at, join(aside, ...entry.name.split("/")));
-    journal.rename(join(from, ...entry.name.split("/")), at);
+    journal.rename(at, under(aside, entry.name));
+    journal.rename(under(from, entry.name), at);
     return false;
   });
 }

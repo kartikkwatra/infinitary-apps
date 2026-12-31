@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "phone-community-tabs",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Update, remove and share from your phone",
+      "body": "Community in the iPhone, iPad and Android apps now has the same Find, Added and Mine as your computer. Find searches everything people share, Added updates or removes what you added, and Mine shares what you made, puts out a new version or takes it back. A card still asks you before anything is added or made public.",
+      "picture": {
+        "dark": "phone-community-tabs-dark.webp",
+        "light": "phone-community-tabs-light.webp",
+        "alt": "Community in the phone app's Settings with Mine picked in a switch of Find, Added and Mine: eight runbooks the person made, each with how it is shared, and Share, Share new version or Take back where each applies."
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

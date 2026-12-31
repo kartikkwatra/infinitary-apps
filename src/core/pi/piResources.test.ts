@@ -117,7 +117,7 @@ describe("selective filing reaches every agent that acts on it", () => {
     for (const backend of [undefined, "pi", "claude"] as const) {
       const prompt = buildCrewmateSystemPrompt(backend);
       expect(prompt).toContain("Do no unrelated work on the side");
-      expect(prompt).toContain("Use file_followup for discoveries by its rules");
+      expect(prompt).toContain("Use infinitary-task-axi followup for discoveries by its rules");
       expect(filing?.description).toContain(
         "a bug you can show on the current main line, or a credible risk to the person's data, accounts, signing material or merges",
       );
@@ -338,7 +338,7 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
     const facts = [
       "Save and defer keeps the agreed plan for later, starts nothing, and authorizes no build",
       "reuses the plan's planned successor, or else files one with create_task, on request",
-      'titled "Build the saved plan: …", with the plan as basis, the implement constraint',
+      'titled "Build the saved plan: …", with the plan as basis, kind implement, the implement constraint',
       "never a second, and with no card or reminder",
       "Abandon files nothing.",
       "The captain's Start on a saved build, or their words to build it, authorizes it",
@@ -396,7 +396,7 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
     // INF-416 piece H: reading the saved plan by key stays in the core, not a second time in HANDOFF.
     const [, firstmate] = firstmateAgent;
     expect(firstmate).toContain(
-      "Read saved plans with tasks by key and create accepted work yourself",
+      "Read saved plans with infinitary-task-axi tasks by key and create accepted work yourself",
     );
     expect(firstmate).not.toContain("On approval, read original user words");
     expect(firstmate).not.toContain("Successful basis edit precedes separate start_now");
@@ -505,7 +505,7 @@ describe("the card contract is re-homed by kind (contract v3.6, captain lock 1)"
     // write in an outside standard, and none carries a word list for it.
     const habits = [
       "A card sentence holds one fact in at most 25 words.",
-      "One thing keeps one name, and takes its full name wherever two things share a number",
+      "One thing keeps one name, its full name where two share a number",
       "A sentence names who or what did the work",
       "Speak literally, without figures of speech.",
       "Number three or more actions in a row.",
@@ -717,7 +717,7 @@ describe("the card contract is re-homed by kind (contract v3.6, captain lock 1)"
     );
     expect(prompt).toContain("completion is a note showing what you built, then your report");
     // The descriptor assertions above hold each outcome shape; the persona points there.
-    expect(prompt).toContain("Follow emit_card's contract for the outcome card");
+    expect(prompt).toContain("Follow infinitary-card-axi emit's contract for the outcome card");
   });
 
   it("keeps the crewmate's completion trigger and drops the buttons the host attaches (lock 3)", () => {

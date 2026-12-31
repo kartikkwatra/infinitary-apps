@@ -388,7 +388,7 @@ describe("the wait facts of background work", () => {
         projectedFact: (_record: unknown, _key: symbol, read: () => unknown) => read(),
         graph: { flagsOf: () => ({ blocked: false }) },
       },
-      inbox: { stuck: () => false, outage: () => ({ failures: 0 }) },
+      inbox: { holds: { stuck: () => false, outage: () => ({ failures: 0 }) } },
       hasRunningJobs: () => host.running === true,
       oldestRunningJob: () =>
         host.running ? { jobId: "j1", command: "pnpm test", startedAt: hostStart } : undefined,
@@ -500,7 +500,7 @@ describe("a held model group's wait words", () => {
         projectedFact: (_record: unknown, _key: symbol, read: () => unknown) => read(),
         graph: { flagsOf: () => ({ blocked: false }) },
       },
-      inbox: { stuck: () => false, outage: () => ({ failures: 0 }) },
+      inbox: { holds: { stuck: () => false, outage: () => ({ failures: 0 }) } },
       serveability: { providerName: () => "Antigravity" },
     } as unknown as CrewSupervisorOptions;
     return new WorkPostures(options, {

@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "Dokončené úkoly",
   "wrappedLabelTokens": "Tokeny",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "mnou učiněná",
   "wrappedNoteCost": "v ceníkových cenách",
   "wrappedNoteCourse": "z mých rozhodnutí",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "Jedna čára za každý den",
   "wrappedOrbitLineOne": "členové posádky v práci",
   "wrappedOrbitLineTwo": "ve stejnou chvíli",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "Ostatní",
   "wrappedRunUnit": {
     "plural": "count",

@@ -146,6 +146,7 @@ export type { LocatedReleaseFile } from "./releaseFile";
 export { PLACED_RELEASE_FILE_REFUSAL, releaseFileIn } from "./releaseFile";
 export type { SignInRefusal, SignInWay } from "./signInRefusal";
 export {
+  blockedProjectError,
   renderSignInRefusal,
   SignInRequiredError,
   signInRefusal,

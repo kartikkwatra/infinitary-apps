@@ -58,7 +58,7 @@ The record is durable and the captain's to read; only their own act deletes it.
 
 The first mate lives on a computer the captain chooses: one they own, or one run for them.
 Either way it stays theirs: their own computers can keep a copy of everything, and the first mate moves to any computer they own whenever they choose.
-On the captain's own computers the app needs no account of ours, and no feature there waits on sending us anything, except a card the captain chooses to share as a link: it leaves only on their press, sealed so we cannot read it, and ending the link deletes it.
+On the captain's own computers the app needs no account of ours, and no feature there waits on sending us anything, except a card the captain chooses to share as a link: it leaves only on their press, sealed so we cannot read it, with a preview they saw first, which we can open only while answering a request for the link, and ending the link deletes both.
 Model use runs on the captain's own account with the provider they chose and goes straight there; the app never sits between, meters or resells it.
 The captain's other computers and phone join the first mate's computer directly, and between the captain's own devices a service of ours carries only what it cannot read.
 What a build reports about itself is anonymous and never the captain's words, is told at first launch and in Settings, and a build made from this source reports nothing.

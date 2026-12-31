@@ -4,10 +4,10 @@
       "id": "left-task-folders-words",
       "kind": "fix",
       "area": "devices",
-      "title": "Google content is deleted from the task folders a move leaves behind",
-      "body": "When a task moves to another computer, a Gmail attachment it saved could stay in its old folder on your first mate's computer until the task closed. When a task moves off a computer that is out of reach, the copy it leaves there kept Google and X content past its 30 days, and Delete Google content missed it. Both now go from those folders, on a computer out of reach once it is back, and content you deleted no longer returns when that copy's record is brought home.",
+      "title": "Deleted Google and X content stays out of returning tasks",
+      "body": "A move can leave a copy of a task behind. The 30-day clean-up and Delete Google content and Delete X content leave that copy untouched. If its history comes back into use, Infinitary removes due content before it rejoins the live record. Old attachments that are due do not come back with the task.",
       "noPicture": "Nothing on screen changes its look; the content goes from files on disk, and the answer to a delete already had a sentence for a computer that follows later.",
-      "noDocsSite": "The integrations page already says what your first mate and crew read is replaced by a note after 30 days, or at once when you delete it, and this makes that true of the folders a move leaves behind.",
+      "noDocsSite": "The integrations page already explains that old copies stay until removed.",
       "provenance": {
         "origin": "change"
       }

@@ -204,7 +204,7 @@ describe("a setup in the environment the app was started from", () => {
   });
 
   it("is left to the client beside another reporting choice", () => {
-    expect(receiverStepsAside({ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" })).toBe(true);
+    expect(receiverStepsAside({ BETA_TRACING_ENDPOINT: "https://traces.example.com" })).toBe(true);
   });
 });
 

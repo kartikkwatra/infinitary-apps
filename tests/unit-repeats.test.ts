@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix, resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { PROBE_FILES } from "../scripts/affected-probes.ts";
 import {
   cgroupMemoryLimitBytes,
@@ -35,6 +35,7 @@ import {
   runEditedRounds,
   runLinuxReach,
   runLocalUnits,
+  runReach,
   runRepetitions,
   selectLinuxReach,
   selectLocalUnits,
@@ -476,6 +477,34 @@ describe("the pull request's direct-reader round", () => {
     expect(run).toContain("tests/release-workflows-pr-checks.test.ts");
   });
 
+  // docs/testing.md, "The split tasks": the size warning's split of release-workflows-change-base.test.ts
+  // loses no test a change to what the one file ran selected. The read ledger is left out, since a
+  // day's new read could stand in for a lost link.
+  it("runs each file of the change base's tests for the files it runs", () => {
+    const [base, deleted, reused] = ["change-base", "deleted-practice", "reused-check"].map(
+      (part) => `tests/release-workflows-${part}.test.ts`,
+    ) as [string, string, string];
+    const readers = [base, deleted, reused];
+    const selections: [folder: string, name: string, selected: string[]][] = [
+      [".github/actions/change-base", "action.yml", readers],
+      [".github/actions/change-base", "earlier-versions.py", readers],
+      [".github/actions/change-base", "other-branches.py", readers],
+      [".github/actions/change-base", "passed-request.py", readers],
+      [".github/workflows", "ci.yml", readers],
+      [".github/workflows", "phone.yml", [base, deleted]],
+      ["scripts", "affected-phone.ts", [base, deleted]],
+      ["scripts", "phone-test-plan.ts", [base, deleted]],
+      ["tests/helpers", "pushedBranch.ts", readers],
+      ["tests/helpers", "releaseWorkflows.ts", readers],
+      ["src/shared", "voice.ts", []],
+    ];
+    const noReads = { testFiles: [], tests: {}, loads: {}, listed: {} };
+    for (const [folder, name, selected] of selections)
+      expect(directUnitReach([`${folder}/${name}`], readers, root, "", noReads), name).toEqual(
+        selected,
+      );
+  });
+
   // INF-17739: every change adds a release note, which this probe reads, so a
   // probe left to a local round kept every change in the Mac's line. The paths
   // are joined so this file does not read them itself.
@@ -855,6 +884,68 @@ describe("the pull request's direct-reader round", () => {
       expect(lines).toContain(`- \`${listed}\` (${LINUX_SKIPS[listed]})`);
       expect(lines.filter((line) => line.includes(portable))).toEqual([]);
     });
+  });
+
+  /**
+   * The first mate's follow-up to INF-16989. Bounded check of its rule, over every way both tries of the readers and
+   * of the edited files can end, with the generators changing a file and changing none: the step passes only when each
+   * passed as pushed or, once a stale file was written again, on one more try that its first Vitest run's failure
+   * gave it.
+   */
+  it("passes only what passed as pushed or on its one try after a stale file was written again", () => {
+    // Its notices would otherwise stand on the run's page as this branch's own.
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    onTestFinished(() => said.mockRestore());
+    const reader = "src/shared/cards.test.ts";
+    const edited = "src/shared/actions.test.ts";
+    // Each round's end: 0 passed, 1 failed, null interrupted.
+    const reads = [[0], [1], [null]];
+    const rounds = [[0, 0, 0], [1], [null], [0, 1], [0, null], [0, 0, 1]];
+    const stale = { version: "c5ec5246dfa", files: ["src/core/prompts/wording.generated.json"] };
+    let cases = 0;
+    for (const rewritten of [stale, undefined])
+      for (const firstRead of reads)
+        for (const secondRead of reads)
+          for (const firstRounds of rounds)
+            for (const secondRounds of rounds) {
+              cases += 1;
+              const ends = {
+                [reader]: [firstRead, secondRead],
+                [edited]: [firstRounds, secondRounds],
+              };
+              const ran: Record<string, (number | null)[]> = { [reader]: [], [edited]: [] };
+              const left: Record<string, (number | null)[]> = {
+                [reader]: ends[reader].flat(),
+                [edited]: ends[edited].flat(),
+              };
+              const status = runReach(
+                { run: [reader], repeat: [edited] },
+                (args, file) => {
+                  const path = args.at(-1) as string;
+                  const end = left[path]?.shift() ?? null;
+                  ran[path]?.push(end);
+                  const testResults = [
+                    { name: join(root, path), assertionResults: [{ status: "passed" }] },
+                  ];
+                  writeFileSync(file, JSON.stringify({ testResults }));
+                  return end;
+                },
+                () => {},
+                root,
+                () => rewritten,
+              );
+              const passed = (tries: (number | null)[][]) => {
+                const [first = [], second = []] = tries;
+                if (first.every((end) => end === 0)) return { ok: true, runs: first };
+                if (!rewritten || first[0] !== 1) return { ok: false, runs: first };
+                return { ok: second.every((end) => end === 0), runs: [...first, ...second] };
+              };
+              const [read, round] = [passed(ends[reader]), passed(ends[edited])];
+              const at = JSON.stringify({ rewritten: Boolean(rewritten), ends });
+              expect(status === 0, at).toBe(read.ok && round.ok);
+              expect(ran, at).toEqual({ [reader]: read.runs, [edited]: round.runs });
+            }
+    expect(cases).toBe(648);
   });
 
   // INF-19681, the captain: "slow tests get fixed early", his pick "Build it at 85%": an edited test passes only with

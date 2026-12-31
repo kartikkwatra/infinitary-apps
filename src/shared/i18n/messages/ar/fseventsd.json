@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "عاد Computer cleanup إلى العمل، لذا ترك Infinitary إعادة التشغيل التلقائي كما كانت.",
   "fseventsdOffThere": "تظهر نافذة المسؤول على {computer} فقط. اضغط «إيقاف إعادة التشغيل التلقائي» في Infinitary على ذلك الـ Mac.",
   "fseventsdOffer": "من المتوقع أن تحرر إعادة التشغيل معظم هذه الذاكرة. يطلب macOS موافقة المسؤول، ويحفظ Infinitary عينة تشخيص مدتها عشر ثوانٍ أولًا. قد تحتاج التطبيقات التي تراقب الملفات إلى إعادة فتحها.",
-  "fseventsdPressureLine": "{heading} · بصمة ذاكرة fseventsd: ‏{size} غيغابايت",
+  "fseventsdPressureLine": "{heading}\u2003بصمة ذاكرة fseventsd: ‏{size} غيغابايت",
   "fseventsdReadingChanged": "تغيرت القراءة. لم يطلب Infinitary إعادة التشغيل.",
   "fseventsdRecovered": "تم تحرير {size} على {computer}",
   "fseventsdReplaced": "أُعيد تشغيل خدمة تغييرات الملفات على {computer}",

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "remove-embedded-page-storage",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Remove now clears what a site stored while it was shown inside another site's page",
+      "body": "Remove on a signed-in site now also clears the page storage that site kept while it was shown inside another site's page, in the built-in browser, Google Chrome and Microsoft Edge. Before, Infinitary said the site was signed out, yet a later task could still be signed in inside that other page. To find those pages, the computer now keeps the names of the sites its signed-in browser showed, never their addresses, until you press Remove all. Remove all in the built-in browser now also deletes the private files sites kept. For a site removed before this update, Remove all clears what stayed.",
+      "noPicture": "No screen changes: Remove and Remove all look the same, and the browser keeps none of the site's storage.",
+      "noDocsSite": "The crew's browser page already says Remove signs a site out on that computer at once; this fix makes it hold for this storage too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

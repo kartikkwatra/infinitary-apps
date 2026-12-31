@@ -35,6 +35,7 @@ import { answerPieces, type Outcome, refusalText, resultParts } from "./heldAnsw
 import { keptFilesSavedFor } from "./keptFilesCompatibility";
 import { liveVoiceCatalogFor } from "./liveVoiceCatalogCompatibility";
 import { liveVoiceGeminiListFor } from "./liveVoiceGeminiListCompatibility";
+import { liveVoiceOpenAiKeyFor } from "./liveVoiceOpenAiKeyCompatibility";
 import { liveVoiceSampleFor } from "./liveVoiceSampleCompatibility";
 import { liveVoiceSourcesFor } from "./liveVoiceSourcesCompatibility";
 import { liveVoiceStyleFor } from "./liveVoiceStyleCompatibility";
@@ -287,9 +288,13 @@ export async function answerRequest(
                             channel,
                             liveVoiceGeminiListFor(
                               channel,
-                              secretConsumersFor(
+                              liveVoiceOpenAiKeyFor(
                                 channel,
-                                keptFilesSavedFor(channel, answered, client.changes),
+                                secretConsumersFor(
+                                  channel,
+                                  keptFilesSavedFor(channel, answered, client.changes),
+                                  client.changes,
+                                ),
                                 client.changes,
                               ),
                               client.changes,

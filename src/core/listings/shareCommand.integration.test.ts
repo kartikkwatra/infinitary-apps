@@ -1,17 +1,12 @@
-import {
-  appendFileSync,
-  cpSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import * as m from "@shared/i18n/messages.generated";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SENTENCE } from "../../../scripts/contributor-agreement.mjs";
+import { PREVIEWS } from "../../../scripts/registry/inside.mjs";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { pngOf } from "../../../tests/helpers/pngs";
+import { readyPanel } from "../../../tests/helpers/readyPanel";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AUTHOR, REGISTRY, ShareGitHubStandIn } from "../../../tests/helpers/shareGitHub";
 import type { HeldIdentifier } from "../feedback/guard";
@@ -97,18 +92,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function panel(extra: Record<string, string | Buffer> = {}): string {
-  const dir = join(root, "made", "tokyo-clock");
-  cpSync(join(process.cwd(), "tests/fixtures/personal-skills/tokyo-clock"), dir, {
-    recursive: true,
-  });
-  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-  const named = { ...manifest, name: AUTHOR.login, version: "1.0.0" };
-  writeFileSync(join(dir, "manifest.json"), JSON.stringify(named));
-  writeFileSync(join(dir, "LICENSE"), "MIT License\n\nCopyright octocat\n");
-  for (const [path, text] of Object.entries(extra)) writeFileSync(join(dir, path), text);
-  return dir;
-}
+const panel = (files: Record<string, string | Buffer> = {}) =>
+  readyPanel(join(root, "made"), { files });
 
 const draft = (folder: string, meantPublic: string[] = [], repository?: string) =>
   share.draft({
@@ -170,6 +155,26 @@ describe("what stops a share before its card", () => {
     expect(hub.asked).toBe(0);
   });
 
+  // The person's words: "we need to make sure picture is always required for all panel submissions".
+  // Every other mix of the two is sharePictures.bounded.integration.test.ts's.
+  it("a panel with no pictures, saying how to draw them and what to do when it cannot be drawn", async () => {
+    const folder = panel();
+    for (const name of PREVIEWS) rmSync(join(folder, name));
+    for (const answer of [await share.check({ folder, meantPublic: [] }), await draft(folder)]) {
+      expect(answer.refused).toBe("refused");
+      for (const words of [
+        ...PREVIEWS,
+        "infinitary-panel-axi capture --folder",
+        "--samples",
+        '"Draw a panel\'s pictures"',
+        "share nothing and say why on your card",
+      ])
+        expect(answer.text).toContain(words);
+    }
+    expect(asks()).toEqual([]);
+    expect(hub.asked).toBe(0);
+  });
+
   it("never lets a key through, however it is named", async () => {
     const answer = await draft(panel({ "notes.md": `key ${PLANTED}\n` }), [PLANTED]);
     expect(answer.refused).toBe("refused");
@@ -210,6 +215,27 @@ describe("the share card and its click", () => {
     expect(strip).toContain('name="inf-share-agreement" value="accept" required');
     expect(strip).toContain("Version 1");
     expect(hub.asked).toBe(0);
+  });
+
+  // The approved plan for a picture of every shared panel: "the Share card shows both pictures beside
+  // every file before anything is public".
+  it("shows a panel's two pictures above its files", async () => {
+    await draft(panel());
+    const [ask] = asks();
+    if (!ask || !("share" in ask) || !ask.share) throw new Error("nothing was kept");
+    const strip = await shareStrip(ask.share);
+    const above = strip.slice(0, strip.indexOf(m.listingStripFiles()));
+    const shown = [
+      ...above.matchAll(/<figure><img src="([^"]+)"[^>]*><figcaption>([^<]+)<\/figcaption>/g),
+    ];
+    expect(shown.map(([, , theme]) => theme)).toEqual([
+      m.settingsAppearanceThemeDark(),
+      m.settingsAppearanceThemeLight(),
+    ]);
+    const kept = shown.map(([, src]) => src);
+    for (const [at, name] of ["preview-dark.png", "preview-light.png"].entries())
+      expect(strip).toContain(`<img src="${kept[at]}" alt="${name}">`);
+    expect(new Set(kept).size).toBe(2);
   });
 
   it("is refused once a file no longer holds the bytes that would be published", async () => {

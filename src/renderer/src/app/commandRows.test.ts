@@ -153,7 +153,7 @@ describe("command search's list", () => {
       { id: "cards.choice-4", label: "Press the fourth choice", keys: "⌘4", refusal: null },
       {
         id: "cards.review-model",
-        label: "Choose a model for this card's review",
+        label: "Open the menu on this card's button",
         keys: "⌥⌘2",
         refusal: null,
       },

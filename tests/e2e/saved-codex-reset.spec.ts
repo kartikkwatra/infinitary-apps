@@ -121,7 +121,7 @@ test("a spent Codex seat's card says its saved reset and opens ChatGPT's usage p
     await expect(shownCard(page, title)).toBeVisible({ timeout: 45_000 });
     const body = cardBody(page, title);
     await expect(
-      body.getByText(m.cardSavedResetsNow({ account: `Codex · ${codex?.label}`, count: HELD })),
+      body.getByText(m.cardSavedResetsNow({ account: `Codex\u2003${codex?.label}`, count: HELD })),
     ).toBeVisible();
 
     // Enter on the link opens the provider's usage page; nothing else is opened or used.
@@ -225,7 +225,7 @@ test("Use a saved reset on a spent Codex seat's card signs Codex in on the accou
     await expect(
       feedLineOf(page, {
         type: "firstmate_note",
-        text: m.accountsSavedResetUsed({ account: `Codex · ${label}`, count: 1 }),
+        text: m.accountsSavedResetUsed({ account: `Codex\u2003${label}`, count: 1 }),
       }),
     ).toBeVisible({ timeout: 30_000 });
     const consumed = codex
@@ -289,7 +289,7 @@ test("Use a saved reset on a spent Codex seat's card, with Codex already signed 
     await expect(
       feedLineOf(page, {
         type: "firstmate_note",
-        text: m.accountsSavedResetUsed({ account: `Codex · ${label}`, count: 1 }),
+        text: m.accountsSavedResetUsed({ account: `Codex\u2003${label}`, count: 1 }),
       }),
     ).toBeVisible({ timeout: 30_000 });
     const methods = codex.requests().map((request) => request.method);
@@ -386,7 +386,7 @@ test("Use saved resets on their own, turned on from a Codex row by keys, uses th
     await expect(
       feedLineOf(page, {
         type: "firstmate_note",
-        text: m.accountsSavedResetUsedAuto({ account: `Codex · ${label}`, count: 1 }),
+        text: m.accountsSavedResetUsedAuto({ account: `Codex\u2003${label}`, count: 1 }),
       }),
     ).toBeVisible({ timeout: 45_000 });
     expect(

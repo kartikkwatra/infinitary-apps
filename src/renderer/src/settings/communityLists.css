@@ -11,6 +11,116 @@
   inset-inline-start: calc(-1 * var(--space-2));
 }
 
+.fm-shared-rows,
+.fm-shared-tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-shared-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Three across in the settings column, two in the smallest window (SMALLEST_WINDOW). */
+.fm-shared-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(256px, 30%)), 1fr));
+  gap: 12px;
+}
+
+.fm-shared-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: clip;
+}
+
+.fm-shared-tile > .fm-shared-open {
+  flex: 1 1 auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-3);
+}
+
+/* The tile clips the ring of the button inside it, so it draws the ring itself, around Add too. */
+.fm-shared-tile > .fm-shared-open:focus-visible {
+  box-shadow: none;
+}
+.fm-shared-tile:has(> .fm-shared-open:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.fm-shared-tile .fm-shared-who,
+.fm-shared-tile .fm-shared-line {
+  flex: none;
+  padding-inline: 14px;
+}
+
+.fm-shared-tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 14px 14px;
+}
+
+/* A shared panel's picture (PanelPicture.tsx): its top in a tile, whole on its page. */
+.fm-panel-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-1);
+  background: var(--bg-2);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.fm-panel-picture > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* From its top at full width, on the ground it was drawn on: a short picture keeps both its sides. */
+.fm-panel-picture:has(> img) {
+  align-items: flex-start;
+  background: var(--bg-0);
+}
+
+.fm-panel-picture > bdi {
+  padding: var(--space-3);
+}
+
+.fm-item-picture {
+  width: 320px;
+  max-width: 100%;
+  margin: var(--space-5) 0 0;
+}
+
+.fm-item-picture > .fm-panel-picture {
+  aspect-ratio: auto;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+}
+
+.fm-item-picture > .fm-panel-picture:not(:has(img)) {
+  aspect-ratio: 4 / 3;
+}
+
+.fm-item-picture > figcaption {
+  margin-top: var(--space-2);
+  color: var(--settings-quiet-fg, var(--fg-3));
+  font-size: var(--text-sm);
+}
+
 .fm-shared-row {
   display: flex;
   flex-wrap: wrap;
@@ -63,7 +173,6 @@
 .fm-shared-by {
   display: block;
   color: var(--settings-quiet-fg, var(--fg-3));
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -72,6 +181,78 @@
   min-width: 0;
   color: var(--fg-2);
   font-size: var(--text-sm);
+}
+
+.fm-shared-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  margin-top: var(--space-1);
+  color: var(--settings-quiet-fg, var(--fg-3));
+}
+
+/* Its adds beside how it stands, one above the other once they would take half the row. */
+.fm-shared-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-4);
+  max-width: 50%;
+  padding-block: var(--space-2);
+  text-align: end;
+}
+
+.fm-shared-adds {
+  color: var(--settings-quiet-fg, var(--fg-3));
+  font-size: var(--text-sm);
+}
+
+/* The room Add takes with its pending word, in English, so a row with a quiet word ends its adds where the others do. */
+.fm-shared-stands {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 86px;
+}
+
+/* A tile's foot holds both, its adds at the start and how it stands at the end; with no adds known, that starts it. */
+.fm-shared-tile-foot > .fm-shared-side {
+  flex: 1 1 100%;
+  justify-content: space-between;
+  max-width: none;
+  padding-block: 0;
+}
+
+.fm-shared-tile-foot .fm-shared-stands {
+  min-width: 0;
+}
+
+/* Which kind on one side, the order on the other; on a narrow window one above the other. */
+.fm-shared-asks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.fm-shared-order {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  color: var(--settings-quiet-fg, var(--fg-3));
+  font-size: var(--text-sm);
+}
+
+.fm-shared-order > select {
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--field-line, var(--line-1));
+  border-radius: var(--radius-m);
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font: inherit;
 }
 
 .fm-shared-link {
@@ -124,6 +305,10 @@
 
 .fm-item-head > div {
   min-width: 0;
+}
+
+.fm-item-head > .fm-shared-side {
+  padding-block: 0;
 }
 
 .fm-item-head h2 {

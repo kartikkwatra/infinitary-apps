@@ -143,7 +143,7 @@ function fold(inbox: NoticeLane, unread: readonly NoticeRow[], now: number): boo
     },
   };
   if (from === now) {
-    // A held lane's rows carry its hold (`InboxStore.holdStuck`): one that
+    // A held lane's rows carry its hold (`LaneHolds.holdStuck`): one that
     // went would end the hold unanswered, so it stays until the lane goes on.
     const holds = first.stuckAt !== null;
     inbox.withdraw((holds ? later : unread).map((row) => row.id));

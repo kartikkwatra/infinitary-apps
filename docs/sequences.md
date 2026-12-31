@@ -17,7 +17,11 @@ The task's shape gained facts the first mate declares and the host only stores a
 
 A read-only answer from what the app can already read - a fact, or how or why something is so - is retrieval, with its question stated faithfully and the captain's words preserved verbatim; it is not broadened into an investigation by default.
 The goal names every source the answer needs, another computer included, because the classifier reads where the evidence lives from the words alone.
-The first mate declares the kind on spawn or create; the classifier sorts only undeclared work, within the same answer/change branches.
+The first mate declares the kind on spawn or create,
+and either tool refuses undeclared work with neither the read-only nor the operation constraint,
+unless another typed fact settles it (`docs/delivery-rigor.md`, "The deliverable axis");
+the classifier sorts what is left undeclared,
+within its answer or change branch (`docs/kind-classifier.md`).
 An answer that needs past runs compared, a computer the app does not reach, a reproduction, a measurement or the web is research or reproduce.
 When the captain chooses Look deeper on a retrieval answer's card, the first mate starts a read-only research step built on that answer, its goal naming the source the answer said was missing.
 When a retrieval crewmate reports that its sources hold no meaningful answer, the first mate starts that research step at once, with no card for the captain, and closes the retrieval as answered (INF-4344).
@@ -130,9 +134,10 @@ The host judges nothing: no dispatch rule reads a row's children.
   a reply that settled it or Done,
   never a card marked `continues` or a put-off (`endingAnswers`,
   `src/core/orchestrator/answerTaskResponse.ts`).
+  A card that asked a permission never goes, from any task, even when it is the only one answered (`docs/delivery-rigor.md`, "Whose choice a permission card's is").
   When a choice answered such a task,
   or more than one card did in any way,
-  the card the plan's own offer names (`requiredActionOffer.cardId`) goes alone when it is one of those,
+  the card the plan's own offer names for its parts or steps (`planCardOf`) goes alone when it is one of those,
   and otherwise each of them goes,
   newest first,
   each as its own file with its own thread,
@@ -155,7 +160,13 @@ The captain's click is what closes the step, so it has no turn after the choice;
 A ready plan ends in three choices: **Approve and build** for a product change, or **Start the next step** for an operation, beside **Save and defer** and **Abandon** (`HANDOFF`, `docs/card-authoring.md` "The handoff").
 Save and defer closes the plan like any choice on an answer, and the first mate's answer to that wake files the build, never the host.
 When the plan's step already has its build filed on request - an ask with a parent - the first mate reuses it and files nothing.
-A plan that stands alone has no build yet, so the first mate files one with `create_task`: on request, titled "Build the saved plan: …", with the plan as `basis`, the implement line as its constraint and the plan's original words as the captain's.
+A plan that stands alone has no build yet,
+so the first mate files one with `create_task`:
+on request,
+titled "Build the saved plan" with what it builds,
+with the plan as `basis`,
+kind `implement`,
+the implement line as its constraint and the plan's original words as the captain's.
 It starts nothing and raises no card or reminder: its row in the Tasks backlog is where the build waits, and its record reads "Starts when you press Start."
 The captain's Start, or the captain's words asking the first mate to build it, starts it; Drop task removes it.
 The brief is minted at dispatch, so the builder gets the plan's recorded spec, card, thread, choice and answers as any builder grounded on a plan does, and checks the plan against the current code first.

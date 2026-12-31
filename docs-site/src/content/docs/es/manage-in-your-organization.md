@@ -15,7 +15,7 @@ Cada ajuste es un interruptor: `true` desactiva su parte, y `false`, o dejarlo f
 | --- | --- |
 | `disableBrowser` | El navegador de la tripulación. Ninguna tarea abre una página web en un navegador propio, y una tarea no tiene la pestaña **Navegador**. Un navegador ya abierto se cierra. |
 | `disableRemoteAccess` | Toda conexión desde o hacia otro dispositivo. Los teléfonos, las tabletas y las demás computadoras no pueden vincularse ni conectarse, y se detienen el Tailscale integrado, las conexiones por SSH, las copias del primer oficial guardadas en otra computadora y las notificaciones al teléfono. Solo la ventana y la línea de comandos de la computadora administrada llegan a su primer oficial. |
-| `disableDiagnostics` | Los Diagnósticos. Infinitary no guarda ni envía Diagnósticos desde la computadora administrada ni desde los teléfonos vinculados a ella, y olvida su ID de instalación y los eventos que esperan para enviarse. |
+| `disableDiagnostics` | Los Diagnósticos. Infinitary no guarda ni envía Diagnósticos desde la computadora administrada ni desde los teléfonos vinculados a ella, y olvida su ID de instalación y los eventos que esperan para enviarse. Tampoco cuenta lo que se agrega desde **Comunidad**. |
 | `disableCardSharing` | Compartir tarjetas como enlaces. Ninguna tarjeta ofrece **Compartir**, y los enlaces abiertos siguen listados en Configuración para copiarlos o terminarlos. |
 | `disableUsageConnection` | Los informes de uso propios de la persona. No se puede agregar ni editar ninguna conexión de informes en Configuración, y una ya guardada no envía nada, mientras **Quitar** se sigue ofreciendo. Una configuración de informes de la empresa en los ajustes administrados de Claude Code no es esta conexión y sigue informando. |
 | `disableSecretsWithoutAsking` | **Siempre permitida** para los secretos guardados. Configuración → **Secretos** muestra la opción desactivada, la tarjeta de un secreto no ofrece **Permitir siempre**, y cada secreto en Siempre permitida vuelve a preguntar antes de cada uso. La opción sigue guardada y vuelve a aplicarse cuando se levanta la política. |
@@ -46,6 +46,9 @@ Una lista vacía no permite ningún tipo, igual que `disableRemoteAccess`.
 Cuando varios lugares establecen la lista, solo siguen permitidos los tipos que todos incluyen, y `disableRemoteAccess` prevalece sobre cualquier lista.
 Un lugar que no se puede leer no permite ningún tipo.
 Una conexión de un tipo que sale de la lista se cierra de inmediato.
+
+`this-computer-users` no resiste una redirección: si alguien pasa una conexión de otra computadora a través de la computadora administrada, esa otra computadora cuenta como otra cuenta de ella y puede recibir trabajo.
+Infinitary no puede distinguir los dos casos de forma fiable, así que, donde ninguna otra computadora deba ejecutar trabajo, deja fuera tanto `work-computers` como `this-computer-users`.
 
 Cada ejemplo incluye la lista: en el perfil de Mac, elimina `disableRemoteAccess` y las dos líneas del comentario que rodea la lista; en Windows, habilita **Allow only some kinds of remote access** y pon un tipo en cada línea; con archivos, elimina `disableRemoteAccess` de `managed-policy.json` y agrega `remote-access.json` a `managed-policy.d`.
 En Windows, poner esa directiva en **Deshabilitada**, o habilitarla sin ninguna línea, no limita nada, igual que **No configurada**; para no permitir ningún tipo allí, habilita **Turn off remote access** (`disableRemoteAccess`).

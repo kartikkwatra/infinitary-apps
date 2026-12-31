@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "files-command-looks-first",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Your first mate's computer checks where a crewmate runs before it shares files",
+      "body": "Before a crewmate on another computer lists or copies a file, the computer where your first mate lives asks that computer whether it runs on the same machine. A crewmate there as another user keeps to the files that user can read, outside your private folders. When the computer does not answer, nothing is read and the crewmate asks again.",
+      "noPicture": "No screen changes: the check shows only in what a crewmate's files command answers.",
+      "noDocsSite": "The page on your other computers already says which files a crewmate that runs as another user can copy; this changes how the app checks where one runs.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

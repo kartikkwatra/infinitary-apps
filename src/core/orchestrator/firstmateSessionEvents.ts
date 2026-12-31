@@ -12,7 +12,7 @@ import type { FirstmateContext } from "./firstmateContext";
 import { servedTurn } from "./firstmateLane";
 import type { FirstmateQuiet } from "./firstmateQuiet";
 import { type FirstmateSeat, formatFlagshipError } from "./firstmateSeat";
-import { type FirstmateTurn, turnFailureReason } from "./firstmateTurn";
+import { conversationSpent, type FirstmateTurn, turnFailureReason } from "./firstmateTurn";
 import { firstmateTimeLimitCut } from "./seat";
 import type { HeldRead } from "./turnSources";
 import type { TurnTimeLimit } from "./turnWakes";
@@ -215,6 +215,7 @@ export class FirstmateSessionEvents {
       // release the inbox batch it delivered.
       this.host.turn.failed = true;
       this.host.turn.contextOverflow = event.contextOverflow === true;
+      this.host.turn.replyRefused = event.replyRefused;
       this.limitCut = firstmateTimeLimitCut(event.error) ?? this.limitCut;
       if (event.cutOff && this.host.seat.boundAccountId) {
         this.host.options.noteCutOff?.(this.host.seat.boundAccountId, event.cutOff);
@@ -239,16 +240,14 @@ export class FirstmateSessionEvents {
       // A policy that withholds bypass holds every model of the client alike,
       // so its card's own words are the way out, never another model.
       const words = event.bypassWithheld ? undefined : turnRefusalWords(event.error, event);
-      this.host.turn.refusal = words
-        ? this.host.seat.refusals.met(words, event.refused !== undefined)
-        : undefined;
+      this.host.turn.refusal = words ? this.host.seat.refusals.met(words, event) : undefined;
       this.host.seat.noteRunaway(event.error);
       if (event.cutOff) this.host.turn.cutOff = event.cutOff;
       if (event.cutOff && this.host.seat.pausesOnCutOff()) {
         this.host.turn.pausing = pausing;
         if (this.host.turn.pausing) return;
       }
-      if (!this.host.turn.contextOverflow || this.host.contextRecoveryAttempted()) {
+      if (!conversationSpent(this.host.turn) || this.host.contextRecoveryAttempted()) {
         this.host.seat.raiseSessionFailureCard(event.error);
       }
     } else if (event.type === "turn_end" || event.type === "tool_end") {

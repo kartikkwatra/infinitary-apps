@@ -13,7 +13,7 @@ import { openWindow } from "./window";
  * (docs/card-overlay.md, "The panel"). The captain: "the chat thread on cards
  * don't show when i reply through the card in the overlay". The overlay's
  * narrow panel holds a card's thread in place, behind the card's `card` ·
- * `thread · N` control, which stayed on the card after a reply. Escape still
+ * `Thread\u2003N` control, which stayed on the card after a reply. Escape still
  * sends the overlay away with the card waiting, answering nothing.
  */
 
@@ -56,7 +56,9 @@ test("a reply in the overlay shows in the card's thread, and so does its answer"
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => bridge.requests("inf:cards:reply").length).toBe(1);
   await expect.poll(shownMessages).toEqual([expect.stringContaining(REPLY)]);
-  await expect.element(page.getByRole("button", { name: "thread · 1", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Thread\u20031", exact: true }))
+    .toBeVisible();
 
   // Section: Point at in the card's head shows the card first, whose body it points at (the
   // captain's ask, INF-9039, Point at in the head in every state), and turns on.
@@ -67,7 +69,7 @@ test("a reply in the overlay shows in the card's thread, and so does its answer"
   expect(inShown("[data-thread-segments]").getAttribute("data-thread-segments")).toBe("card");
   await userEvent.click(pointAt);
   await expect.element(pointAt).toHaveAttribute("aria-pressed", "false");
-  await userEvent.click(page.getByRole("button", { name: "thread · 1", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Thread\u20031", exact: true }));
   await expect.poll(shownMessages).toEqual([expect.stringContaining(REPLY)]);
 
   // Section: back on the card, the author's answer brings the thread into view again.

@@ -111,7 +111,7 @@ test("a note on selected words shows in the notes and lights its words", async (
   // The viewer's own note shows them the notes: beside the card on a desktop, in its body's place on a phone.
   await expect(shown.locator(".notes-column")).toBeVisible();
   if (phone(page))
-    await expect(shown.getByRole("button", { name: "Notes · 1" })).toHaveAttribute(
+    await expect(shown.getByRole("button", { name: "Notes\u20031" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -905,7 +905,7 @@ test("on a phone the card's head switches between the card and its notes", async
   await open(second, shared.url);
   await second.getByRole("textbox", { name: "Your note" }).fill("Which iPhones?");
   await second.getByRole("button", { name: "Post" }).click();
-  const notesSwitch = shown.getByRole("button", { name: "Notes · 1" });
+  const notesSwitch = shown.getByRole("button", { name: "Notes\u20031" });
   await expect(notesSwitch).toHaveAttribute("aria-pressed", "false");
   await expect(cardSwitch).toHaveAttribute("aria-pressed", "true");
   await expect(shown.locator(".card-body")).toBeVisible();
@@ -974,4 +974,18 @@ test("a question with too many options leaves the rest of the card voting", asyn
   await expect(frame.locator("[data-inf-vote-option]")).toHaveCount(64);
   await frame.locator('[data-inf-vote-option="o3"]').click();
   await expect(frame.locator("[data-inf-vote-mine]")).toHaveCount(2);
+});
+
+test("a question asked as a select inside a label shows only its buttons", async ({ page }) => {
+  const card = {
+    ...envelope(0),
+    html: `<label>Where does the list live? <select name="place"><option value="wiki">The wiki</option><option value="board">The team's board</option></select></label>`,
+  };
+  const shared = await share(card);
+  const frame = await open(page, shared.url);
+  await expect(frame.locator('[data-inf-vote-option="board"]')).toBeVisible();
+  // A picked option in a select that still showed would count no vote, so the buttons must be its only way in.
+  await expect(frame.locator('select[name="place"]')).toBeHidden();
+  await frame.locator('[data-inf-vote-option="board"]').click();
+  await expect(frame.locator("[data-inf-vote-mine]")).toHaveCount(1);
 });

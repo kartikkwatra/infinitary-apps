@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "كلمات عنك ستصبح علنية معه",
   "listingStripNote": "لا يُرسل شيء قبل نقرتك.",
   "listingStripNumber": "يمنح GitHub المستودع رقمًا عند إنشائه، ثم يذكر الإدراج هذا الرقم أيضًا.",
+  "listingStripPictures": "صورها في المجتمع، مرسومة من بيانات مختلقة",
   "listingStripPull": "{project}، عبر طلب سحب",
   "listingStripRemoved": "ملفات يحذفها هذا الإصدار",
   "listingStripRepository": "المستودع",

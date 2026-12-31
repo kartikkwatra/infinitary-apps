@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-answers-discord-issues",
+      "reason": "Internal: this repository's own issue intake answers an issue the maintainer's crew filed for a person on Discord as that person's, never as the maintainer's; no app behavior change."
+    }
+  ]
+}

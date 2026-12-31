@@ -86,6 +86,63 @@ describe("the in-app Linux update saves the crew's work before replacing the cop
   });
 });
 
+// Intent (#3530): an update never restarts the app while a dictation records
+// or its words are not yet safe. The system's password prompt and the
+// replacement take long enough to begin one, so the installer asks once more
+// between replacing the copy and starting the new one.
+describe("the in-app Linux update asks once more before it starts the new copy", () => {
+  /** pkexec that installs the package it is given. */
+  const installs = () =>
+    vi.fn(() => {
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+      });
+      setImmediate(() => {
+        child.stdout.end();
+        child.stderr.end();
+        setImmediate(() => child.emit("close", 0));
+      });
+      return child;
+    });
+
+  it.each(["appimage", "deb"] as const)(
+    "starts the new %s only once it may end this copy",
+    async (kind) => {
+      const f = installer(installs());
+      let goOn: () => void = () => undefined;
+      const beforeEnd = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            goOn = resolve;
+          }),
+      );
+      const installing = f.install(f.plan(kind), async () => {}, beforeEnd);
+      await vi.waitFor(() => expect(beforeEnd).toHaveBeenCalledTimes(1));
+      if (kind === "appimage") expect(readFileSync(f.target, "utf8")).toBe(NEW_BUILD);
+      else expect(f.spawnImpl).toHaveBeenCalledTimes(1);
+      expect(f.relaunch).not.toHaveBeenCalled();
+      goOn();
+      await installing;
+      expect(f.relaunch).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("keeps this copy running when it may not end it", async () => {
+    const f = installer();
+    await expect(
+      f.install(
+        f.plan("appimage"),
+        async () => {},
+        async () => {
+          throw new Error("Update later");
+        },
+      ),
+    ).rejects.toThrow("Update later");
+    expect(f.relaunch).not.toHaveBeenCalled();
+  });
+});
+
 // #708: on openSUSE the update notice named only the last line the installer
 // printed, and its command by hand named dnf, which openSUSE lacks.
 describe("an rpm update on openSUSE", () => {

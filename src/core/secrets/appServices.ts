@@ -146,19 +146,25 @@ export class SecretAppServices {
       const settled = owner.requests.settled(receipt.request);
       if (settled) resolve(settled);
       // Expiry is read lazily: reading the receipt once its time is up ends it.
-      const expires = owner.requests.pending(receipt.request)?.expires;
-      const timer =
-        expires === undefined
-          ? undefined
-          : setTimeout(
-              () => owner.requests.status(receipt.request),
-              Math.max(0, expires - this.host.now()) + 1,
-            );
-      timer?.unref?.();
+      // Its end moves on while the use waits on custody, so it is armed again until the use left.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const arm = (least: number) => {
+        const expires = owner.requests.pending(receipt.request)?.expires;
+        if (expires === undefined) return;
+        timer = setTimeout(
+          () => {
+            owner.requests.status(receipt.request);
+            arm(1_000);
+          },
+          Math.max(least, expires - this.host.now()) + 1,
+        );
+        timer.unref?.();
+      };
+      arm(0);
       try {
         final = await ended;
       } finally {
-        if (timer) clearTimeout(timer);
+        clearTimeout(timer);
         this.ending.delete(receipt.request);
       }
     }
@@ -166,7 +172,14 @@ export class SecretAppServices {
     await this.host.deciding.get(`use-${final.request}`);
     if (final.state === "unavailable")
       return { state: final.state, why: await whyOf(owner, owner.requests.gone(final.request)) };
-    if (final.state !== "completed") return { state: final.state };
+    // The facts of a use that ended waiting on a silent store never changed; the store just gave no answer.
+    if (final.state !== "completed")
+      return {
+        state: final.state,
+        ...(final.state === "invalidated" && owner.protected.silent()
+          ? { why: "silent" as const }
+          : {}),
+      };
     return { state: "completed", result: owner.protected.takeBrokerResult(final.request) };
   }
 
@@ -279,9 +292,11 @@ export class SecretAppServices {
   }
 }
 
-/** Why a use answered unavailable: a secret no longer kept, a lock read now, or anything else. */
+/** Why a use answered unavailable: a secret no longer kept, a store that gives no answer, a lock read now, or anything else. */
 async function whyOf(owner: Owner, gone: boolean): Promise<KeyUnavailable> {
   if (gone) return "gone";
+  // Asking the store again only spends its time limit once more.
+  if (owner.protected.silent()) return "silent";
   const status = await owner.protected.status().catch(() => "unavailable" as const);
   return status === "locked" ? "locked" : "unreadable";
 }

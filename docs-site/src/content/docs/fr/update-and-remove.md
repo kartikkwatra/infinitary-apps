@@ -6,6 +6,7 @@ description: Comment chaque type d’installation reçoit une nouvelle version s
 Infinitary recherche une nouvelle version stable toutes les quelques heures.
 La recherche ne télécharge rien, et rien ne s’installe tant que vous ne l’avez pas choisi.
 Une mise à jour garde votre travail enregistré.
+Une mise à jour que vous lancez dans Infinitary attend que le message ou la réponse que vous tapez ou dictez soit envoyé ou effacé.
 
 ## Quand une nouvelle version est disponible {#when-a-new-version-is-out}
 
@@ -66,6 +67,9 @@ Homebrew quitte Infinitary pendant qu’il le remplace, alors rouvrez Infinitary
   Il doit pouvoir modifier le dossier où se trouve l’AppImage.
 - **Arch, Omarchy et NixOS** se mettent à jour avec leur propre gestionnaire de paquets.
   L’avis affiche la commande, avec **Copier la commande** ; exécutez-la dans un terminal.
+  Sur NixOS, il n’en affiche une que pour une copie dans votre propre profil Nix.
+  Pour une copie que votre configuration Nix installe, il vous dit d’y remplacer la recette et de reconstruire ; rouvrez ensuite Infinitary.
+  [Le mettre à jour](/fr/a-computer-with-no-screen/#update-it) donne les étapes pour NixOS.
 
 Si l’installation ne peut pas aboutir, rien ne change et le travail de votre équipage continue.
 L’avis affiche alors une commande qui installe la même version à la main.

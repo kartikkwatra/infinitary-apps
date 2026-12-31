@@ -32,8 +32,8 @@ Phần dự án của mã, `WEB`, sáng hơn phần số, nên bạn nhận ra n
 Chỉ vào phần dự án, hoặc chuyển tới nó bằng Tab, để xem tên dự án, số tác vụ của dự án đang chờ bạn, đang làm hoặc đang nghỉ, và các kho lưu trữ của dự án khi nó có nhiều hơn một kho.
 Chỉ vào phần số để xem tóm tắt của tác vụ.
 Nhấp vào một trong hai phần, hoặc nhấn Enter trên phần đó, sẽ mở tác vụ.
-Mã tác vụ trong nội dung thẻ, trong chuỗi trao đổi của thẻ hoặc trong bảng Hoạt động cũng được chia như vậy, và các phần của nó hoạt động giống hệt.
-Thẻ do thuyền phó của bạn viết không ghi tác vụ nào ở dòng trên cùng. Thay vào đó, thẻ ghi các dự án của những tác vụ mà nó tác động hoặc nhắc đến, chẳng hạn `APP · WEB · first mate`, và một con số như `+1` cho các dự án sau hai dự án đầu.
+Mã tác vụ trong nội dung thẻ, trong chuỗi trao đổi của thẻ, trong lời của cuộc trò chuyện hoặc trong bảng Hoạt động cũng được chia như vậy, và các phần của nó hoạt động giống hệt.
+Thẻ do thuyền phó của bạn viết không ghi tác vụ nào ở dòng trên cùng. Thay vào đó, thẻ ghi các dự án của những tác vụ mà nó tác động hoặc nhắc đến, chẳng hạn `APP WEB first mate`, và một con số như `+1` cho các dự án sau hai dự án đầu.
 Chỉ vào một dự án, hoặc chuyển tới nó bằng Tab, để xem tóm tắt của dự án; nhấp vào nó sẽ mở tác vụ thuộc dự án đó.
 
 ## Danh sách {#the-list}
@@ -131,6 +131,15 @@ Khi lời bạn viết trong chuỗi trao đổi muốn xem lại một thẻ sa
 Thẻ rời khỏi Đang chờ bạn, và đúng lúc đó chính thẻ ấy tự quay lại cùng các lựa chọn của nó.
 Các lựa chọn của bạn và mọi thứ bạn đã gõ quay lại cùng thẻ.
 Nếu bạn đã xem thẻ, nó vẫn ở trước mặt bạn với dòng "Đã hoãn theo trả lời của bạn đến 16:30", hoặc điều sẽ đưa nó trở lại, và một nút **Đóng**.
+
+Khi người viết rút lại thẻ, hoặc công việc của thẻ kết thúc, trước khi bạn trả lời, những gì bạn đã chọn hoặc gõ trên thẻ vẫn còn, kể cả sau khi khởi động lại.
+Thẻ cho biết còn bao nhiêu lựa chọn chưa gửi và hiện **Gửi các câu trả lời của tôi** bên cạnh **Đóng**.
+**Gửi các câu trả lời của tôi** gửi chúng cho người viết trong một câu trả lời; **Đóng** xóa các lựa chọn chưa gửi và gửi những gì bạn đã gõ dưới dạng câu trả lời.
+Bạn có thể đặt thẻ như vậy sang một bên mà vẫn giữ những điều chưa gửi, và thẻ bạn đã đặt sang một bên từ trước vẫn nằm ở đó, được đánh dấu là đã kết thúc.
+
+Nếu người viết hỏi lại cùng câu hỏi với cùng các lựa chọn trên một thẻ mới khi thẻ đã kết thúc vẫn còn đó, thẻ mới bắt đầu với những gì bạn đã chọn trước đây.
+Thẻ cho biết có bao nhiêu lựa chọn được mang sang, và **Xóa** sẽ bỏ chúng đi.
+Người viết không được báo về việc này, và không có gì được gửi cho đến khi bạn nhấn một nút trên thẻ hoặc gửi câu trả lời.
 
 ## Chỉ vào một phần của thẻ {#pointing-at-part-of-a-card}
 
@@ -256,6 +265,8 @@ Khi đang dùng, hàng này cho biết thứ gì đang bật và đã bật bao 
 Khi không nhìn thấy hàng này, thanh trên cùng hiện thông tin đó, với một nút để dừng.
 
 Camera và micro tắt khi bạn chọn **Dừng**, khi bạn đóng thẻ, gác thẻ sang một bên hoặc chuyển sang thẻ khác, khi bạn mở Cài đặt, khi cửa sổ bị ẩn, và khi máy tính của bạn khóa hoặc ngủ.
+Trên iPhone, iPad hoặc điện thoại Android, chúng cũng tắt khi bạn rời ứng dụng, khóa điện thoại hoặc có cuộc gọi điện thoại đến.
+Trên điện thoại Android đang để im lặng hoặc rung, cuộc gọi điện thoại chỉ tắt chúng khi bạn trả lời.
 Chúng không bao giờ tự bật lại: lần sau, thẻ lại hỏi.
 Cuộc gọi với thuyền phó của bạn, hoặc đọc chính tả, lấy micro khỏi thẻ, và sau đó hàng này cho bạn bật lại.
 
@@ -267,7 +278,8 @@ Câu hỏi này cũng có thể hiện ra khi bạn cho phép một trang web d�
 Sự đồng ý đó áp dụng cho mọi chương trình Infinitary khởi chạy, nên Infinitary dừng chương trình của thủy thủ mở camera hoặc micro và nêu tên chương trình đó trong Hoạt động của tác vụ.
 Việc này diễn ra ngay sau khi chương trình mở thiết bị, không phải trước đó, và chỉ trên tài khoản quản trị viên.
 
-Thẻ trên điện thoại của bạn, thẻ trong trình duyệt, thẻ đã qua và thẻ được chia sẻ dưới dạng liên kết không dùng được cả hai.
+Lần đầu, điện thoại của bạn cũng hỏi xem Infinitary có được dùng chúng không.
+Thẻ trong trình duyệt, thẻ đã qua và thẻ được chia sẻ dưới dạng liên kết không dùng được cả hai.
 
 ## Chia sẻ thẻ {#sharing-a-card}
 
@@ -314,7 +326,8 @@ Nếu bản ghi đó đã bao phủ phiên bản đang đề xuất, **Rà soát
 **Các nút.**
 **Gộp pull request** gộp nó, **Rà soát kỹ** yêu cầu một lượt rà soát độc lập trước, và **Hủy bỏ** yêu cầu bạn xác nhận trước khi kết thúc tác vụ mà không gộp.
 Công việc của bạn vẫn được lưu.
-**Rà soát kỹ** cũng hiện trên một dự án tự gộp khi thủy thủ, theo một chỉ dẫn của bạn, để lần gộp này cho bạn quyết định.
+**Rà soát kỹ** cũng hiện trên một dự án tự gộp mỗi khi một lần gộp chờ bạn nhấp, chẳng hạn khi một chỉ dẫn của bạn để lần gộp đó cho bạn quyết định hoặc Infinitary không xác định được các chỉ dẫn của bạn nói gì về nó.
+Nếu sau đó Infinitary tự gộp thay đổi, các nút trên thẻ sẽ biến mất.
 Khi máy chủ dự án vẫn cần một người rà soát, nút ghi **Gộp ngay khi được phê duyệt**: lần nhấp của bạn được giữ lại, tác vụ chờ những người rà soát mà nó nêu tên, và thay đổi được gộp ngay khi họ phê duyệt. Nếu GitHub cho phép tài khoản đăng nhập của bạn gộp mà không cần rà soát, nút vẫn là **Gộp pull request**, dòng Phê duyệt cho biết tài khoản đăng nhập của bạn có thể gộp mà không cần rà soát, và lần nhấp của bạn gộp ngay lập tức.
 Khi việc gộp của một dự án cần rà soát, pull request của nó mở dưới dạng bản nháp, và nút ghi **Gửi đi rà soát**: lần nhấp của bạn đánh dấu nó sẵn sàng cho những người rà soát mà thẻ nêu tên, hoặc cho biết ai có thể phê duyệt khi máy chủ không yêu cầu ai cả, và thay đổi được gộp ngay khi được phê duyệt.
 Xem [Tác vụ đầu tiên của bạn](/vi/your-first-task/) để biết mỗi nút làm gì trong khi các kiểm tra đang chạy hoặc sau khi chúng thất bại.
@@ -323,6 +336,32 @@ Nếu pull request của tác vụ đã tồn tại dưới dạng bản nháp, 
 Ngay cả khi có thay đổi mới được đẩy lên, pull request này vẫn chờ bạn nhấn nút gộp cho phiên bản hiện tại.
 Nêu tên một người trong câu trả lời sẽ yêu cầu họ rà soát chứ không đánh dấu bản nháp là sẵn sàng.
 
+## Chọn kiểu cho phép {#choose-which-yes}
+
+Khi một yêu cầu có thể được cho phép trong những khoảng thời gian khác nhau, chẳng hạn chỉ lần này hoặc đến hết tác vụ, thẻ của nó có một nút **Cho phép** duy nhất với một mũi tên nhỏ.
+Mũi tên mở menu các lựa chọn, ngắn nhất trước, mỗi lựa chọn cho biết phạm vi và khi nào kết thúc.
+Lựa chọn của bạn đổi chữ trên nút và dòng phía trên các nút, và không chạy gì cho đến khi bạn nhấn nút.
+Lựa chọn chỉ có hiệu lực trên thẻ đó, và các cửa sổ khác của bạn cũng hiện nó.
+Nhấn Delete trên mũi tên để quay lại lựa chọn mà thẻ có lúc đến.
+Trong các ứng dụng cho iPhone, iPad và Android, mỗi lựa chọn là một nút riêng.
+
+## Chọn cài đặt khi duyệt một kế hoạch {#choose-settings-as-you-approve-a-plan}
+
+Khi kế hoạch liệt kê các tác vụ sẽ bắt đầu lúc được duyệt, nút chính của nó có một mũi tên nhỏ bên cạnh chữ, mở ra menu cài đặt cho các tác vụ đó.
+Menu bắt đầu ở **Cài đặt thường dùng**: nhấn nút mà không mở menu thì các tác vụ bắt đầu như mọi khi.
+
+- **Máy tính** chọn nơi chúng chạy, khi bạn có nhiều hơn một máy tính cho dự án.
+- **Bắt đầu** giữ chúng đến giờ bạn đặt, lần tới đồng hồ của bạn chỉ giờ đó. Tác vụ còn cần việc khác xong trước sẽ bắt đầu vào thời điểm muộn hơn trong hai.
+- **Mô hình** chọn mô hình chúng chạy.
+- **Mức ưu tiên** đặt chúng trước hoặc sau các tác vụ khác của bạn.
+- **Gộp** là **Tự động gộp**, khi các kiểm tra của tác vụ đạt, hoặc **Hỏi trước**, kể cả khi một quy tắc của bạn cho phép gộp.
+
+Những gì bạn chọn hiện trên một dòng phía trên các nút và không bắt đầu gì cho đến khi bạn nhấn nút.
+Lựa chọn chỉ áp dụng cho thẻ đó, và các cửa sổ khác của bạn cũng hiện nó.
+Những gì bạn viết cho một tác vụ được ưu tiên cho tác vụ đó.
+Chọn **Cài đặt thường dùng**, hoặc nhấn Delete trên mũi tên, để xóa mọi lựa chọn.
+Trong ứng dụng iPhone, iPad và Android, nút không có mũi tên và duyệt với cài đặt thường dùng.
+
 ## Phản biện một kế hoạch {#critique-a-plan}
 
 Thẻ kế hoạch đã sẵn sàng để duyệt có nút **Phản biện** bên trái nút chính.
@@ -330,7 +369,9 @@ Nhấn nút để một người đánh giá độc lập đọc kế hoạch tr
 Không gì được duyệt hay đóng.
 Thẻ rời khỏi chồng thẻ của bạn ngay và thẻ tiếp theo hiện lên; luồng của thẻ và bảng tin cho biết phản biện đã bắt đầu, và dòng của người lập kế hoạch cho biết mô hình nào đang đọc kế hoạch.
 Thẻ quay lại khi phản biện đã có và người lập kế hoạch đã trả lời nó, hoặc quay lại ngay nếu phản biện không chạy được; bạn vẫn có thể mở thẻ sớm từ dòng hoặc hồ sơ của tác vụ, từ tìm kiếm lệnh, từ điện thoại, trong cuộc gọi hoặc bằng cách nhờ thuyền phó, và duyệt.
-Một dòng phản biện ở cuối thẻ, ngay trên các nút, cho biết phản biện đang thế nào: nó đếm các phát hiện theo mức nghiêm trọng, và người lập kế hoạch sửa chính thẻ đó: đổi kế hoạch ở chỗ đồng ý, hỏi bạn ở chỗ chỉ lựa chọn của bạn mới quyết được, và gộp các phát hiện vào thẻ.
+Người lập kế hoạch sửa chính thẻ đó: đổi kế hoạch ở chỗ đồng ý, hỏi bạn ở chỗ chỉ lựa chọn của bạn mới quyết được, và gộp vào thẻ những gì đã làm với từng phát hiện.
+Khi đó thẻ mở đầu bằng những gì phản biện tìm thấy: bao nhiêu vấn đề nghiêm trọng và bao nhiêu vấn đề nên cân nhắc, mỗi vấn đề một câu, và kế hoạch đã được sửa từ đó hay chưa.
+Cách làm mà người phản biện đề xuất thay thế được thu gọn bên dưới, và tất cả ở lại trên mọi phiên bản sau của thẻ cho đến khi bạn nhấn Phản biện lần nữa.
 Sau khi kế hoạch thay đổi, nút đổi thành **Phản biện lại**.
 Tự động quyết định và vuốt không bao giờ nhấn nút này.
 
@@ -344,7 +385,9 @@ Khi một lần rà soát độc lập cần bạn lựa chọn, thẻ **Phát h
 Nhấn nút để một mô hình khác cân nhắc các phát hiện trước khi bạn trả lời: nó đọc thay đổi, thẻ, lời của bạn và các báo cáo, không bao giờ đọc cuộc trò chuyện của người rà soát hay người xây dựng, và cho biết với từng câu hỏi phát hiện có đúng không, nó sẽ chọn phương án nào và có thiếu phương án tốt hơn không.
 Không gì được trả lời hay đóng.
 Thẻ rời khỏi chồng thẻ của bạn và quay lại khi người rà soát đã trả lời phần tư vấn, hoặc quay lại ngay nếu tư vấn không chạy được; bạn có thể mở thẻ sớm bằng những cách giống như với kế hoạch đang vắng chờ phản biện.
-Người rà soát sửa chính thẻ đó: chuyển đề xuất, thêm phương án hoặc rút một phát hiện ở chỗ đồng ý, nói lý do ở chỗ không đồng ý, và gộp phần tư vấn vào thẻ.
+Người rà soát sửa chính thẻ đó: chuyển đề xuất, thêm phương án hoặc rút một phát hiện ở chỗ đồng ý và nói lý do ở chỗ không đồng ý.
+Khi đó thẻ mở đầu bằng điều người tư vấn đã nói: có đồng ý không, chọn phương án nào và vì sao, và người rà soát đã thay đổi gì.
+Lựa chọn của người tư vấn cũng được gắn nhãn trên phương án đó, còn những gì đã kiểm tra được thu gọn.
 Nếu phần rà soát đã đóng, thẻ hiện phần tư vấn đúng như đã nhận.
 Sau khi thẻ thay đổi, nút đổi thành **Tư vấn lại**.
 Tự động quyết định và vuốt không bao giờ nhấn nút này.

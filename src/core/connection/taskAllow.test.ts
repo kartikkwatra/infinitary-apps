@@ -12,6 +12,7 @@ import {
   creditsOfferCard,
   firstmateMoveBackCard,
   firstmatePauseCard,
+  firstmateQuietCard,
   hostCard,
 } from "../orchestrator/hostCards";
 import { integrationApprovalCard } from "../orchestrator/integrationApprovalCard";
@@ -554,6 +555,38 @@ it("sends the move-back card's Stay button only to views that read it", async ()
   at.events.emit("inf:cards", [card]);
   const oldPush = await old.push((push) => push.channel === "inf:cards");
   expect(ids((oldPush.payload as unknown[])[0])).toEqual(["move-flagship"]);
+  for (const view of [old, oldPhone, current]) await view.close();
+});
+
+// Intent: the approved plan gives the first mate's quiet card an Interrupt
+// button (`interrupt-first-mate.md`); an older desktop view reads host
+// operations strictly, so it gets the button without its effect and the
+// card is still read there.
+it("strips the quiet card's interrupt effect for desktop views without it while keeping the button", async () => {
+  const card = cardSchema.parse({
+    ...firstmateQuietCard("Your first mate has said nothing for 20 minutes.", "turn-1"),
+    createdAt: 1000,
+  });
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:cards:list") return [card];
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const grant = await at.join();
+  const old = await connectClient(grant, { protocolVersion: PROTOCOL_VERSION, changes: [] });
+  const oldPhone = await connectClient(grant, { system: { system: "ios" }, changes: [] });
+  const current = await connectClient(grant, {
+    protocolVersion: PROTOCOL_VERSION,
+    changes: ["interrupt-first-mate"],
+  });
+  const oldCard = (await old.invoke("inf:cards:list", []))[0] as {
+    actions: { id: string; effect?: unknown }[];
+  };
+  expect(oldCard.actions.map((action) => action.id)).toEqual(["interrupt-firstmate"]);
+  expect(oldCard.actions[0]?.effect).toBeUndefined();
+  expect((await oldPhone.invoke("inf:cards:list", []))[0]).toEqual(card);
+  expect((await current.invoke("inf:cards:list", []))[0]).toEqual(card);
   for (const view of [old, oldPhone, current]) await view.close();
 });
 

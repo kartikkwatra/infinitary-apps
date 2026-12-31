@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { entries } from "../scripts/entries";
+import { inSeatCommands } from "../src/core/axi/appToolWords";
 import { renderWake } from "../src/core/orchestrator/wakes";
 import { OLLAMA_MIN_CONTEXT } from "../src/core/pi/ollamaProfile";
 import { LOCAL_CONTEXT_RESERVE, localInputFits } from "../src/core/pi/ollamaStream";
@@ -368,10 +369,10 @@ describe("every rule the trim took out of one text is still served (contract v4.
     // The ledger's homes are what the model reads: the served prompt carries
     // the core, the authoring and card-reply texts, and every tool arrives with its words.
     const { systemPrompt, served } = await fixedContext();
-    expect(systemPrompt).toContain(FIRSTMATE_PROMPT_CORE);
-    expect(systemPrompt).toContain(FIRSTMATE_CARD_AUTHORING);
-    expect(systemPrompt).toContain(CARD_REPLY);
-    expect(systemPrompt).toContain(FIRSTMATE_HANDOFF);
+    expect(systemPrompt).toContain(inSeatCommands(FIRSTMATE_PROMPT_CORE));
+    expect(systemPrompt).toContain(inSeatCommands(FIRSTMATE_CARD_AUTHORING));
+    expect(systemPrompt).toContain(inSeatCommands(CARD_REPLY));
+    expect(systemPrompt).toContain(inSeatCommands(FIRSTMATE_HANDOFF));
     // The sequences home is the guide its index line names, read whole when it is needed.
     expect(systemPrompt).toMatch(/^- sequences \(/m);
     const tools = new Set(served.map((tool) => tool.name));

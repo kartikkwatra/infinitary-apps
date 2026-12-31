@@ -26,7 +26,9 @@ type Open = (input: HostBrowserOpen) => Promise<HostBrowserPage>;
  * Open a task browser in the first installed browser that can, else in the
  * built-in engine with the last reason one declined. With `installedOnly`
  * the built-in engine is never asked: the open fails with that reason
- * instead, `not-installed` when this computer tries no installed browser.
+ * instead, `not-installed` when this computer tries no installed browser. A
+ * browser that is not there never replaces an earlier one's reason, so a
+ * Chrome its organization's policy stops is named where there is no Edge.
  * Under it an installed browser missing an extension its policy forces
  * also ends the choice, so no later browser opens the page without that
  * extension (the captain's answer to INF-10824's review).
@@ -51,11 +53,13 @@ export async function openInEngine(
     } catch (error) {
       const why = engines.declined(error);
       if (!why) throw error;
-      declined = {
-        kind,
-        reason: why.reason,
-        ...(why.extension ? { extension: why.extension } : {}),
-      };
+      if (!declined || why.reason !== "not-installed") {
+        declined = {
+          kind,
+          reason: why.reason,
+          ...(why.extension ? { extension: why.extension } : {}),
+        };
+      }
       engines.log(`[task-browser] ${kind} declined (${why.reason}): ${String(error)}`);
       if (input.installedOnly && why.reason === "extension-missing") break;
     }

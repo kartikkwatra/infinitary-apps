@@ -1,0 +1,11 @@
+reviewed ar/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed de/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed es/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed fr/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed ja/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed ko/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed pt-br/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed ru/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed vi/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed zh-hans/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969
+reviewed zh-hant/integrations.md #a-server-that-asks-you-to-sign-in read=91aac89b6e178e49 lines=2a2658d6,87c6a969

@@ -37,7 +37,7 @@ import {
 } from "@shared/managedPolicy";
 import { z } from "zod";
 import { hostEnv } from "../hostEnv";
-import { hostPlatform } from "../platform";
+import { hostPlatform, WINDOWS_PROGRAM_DATA } from "../platform";
 import { windowsPowerShellEnv } from "../storage/ownerOnly";
 
 /**
@@ -78,9 +78,6 @@ export type PolicyPlaces = {
   /** The Windows policy key, under `SOFTWARE\Policies`, and the hives it is read in. */
   registry?: { key: string; hives: readonly PolicyHive[] };
 };
-
-/** Windows' own shared app data folder, where it is installed in the usual place. */
-const WINDOWS_PROGRAM_DATA = "C:\\ProgramData";
 
 /**
  * This account's name, for its own profile folder on a Mac; unknown where

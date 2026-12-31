@@ -9,7 +9,9 @@ export type StoppableProcess = { readonly pid?: number | undefined; kill(): bool
  * kill() calls Chromium's EnsureProcessTerminated on the main thread: it waits up to 2 s for the
  * helper to exit, then sends SIGKILL and waits in a blocking waitpid, so a helper stuck in a read
  * freezes the whole app. This sends SIGTERM and, if the helper is still running after the grace,
- * SIGKILL from a timer; Electron still reaps the helper and emits its exit event.
+ * SIGKILL from a timer; Electron still reaps the helper and emits its exit event. A grace of 0
+ * sends SIGKILL at once, for a helper that only reads and may be stopped as the app exits, when
+ * no timer runs again.
  */
 export function stopsWithoutWaiting<T extends StoppableProcess>(
   child: T,
@@ -20,6 +22,7 @@ export function stopsWithoutWaiting<T extends StoppableProcess>(
     const pid = child.pid;
     // No pid: not started yet or already exited, so Electron's kill() has no process to wait on.
     if (pid === undefined) return electronKill();
+    if (graceMs === 0) return signal(pid, "SIGKILL");
     if (!signal(pid, "SIGTERM")) return false;
     // Electron clears pid once the exit is handled, so a changed pid means this helper is gone
     // and the number may belong to another process.

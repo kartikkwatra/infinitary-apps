@@ -255,53 +255,58 @@ describe("a home run from source", () => {
  * for its update, so it takes no new work, and its row says so.
  */
 describe("a computer behind a change a turn needs", () => {
-  it("takes no new work while its hello lacks the project-address change, and takes work once it lists it", () => {
-    const { pairing, connection, computers } = homeAt("192.168.65.2", {
-      app: "0.8.4",
-      contract: PROTOCOL_VERSION,
-    });
-    const joined = pairing.claim(
-      {
-        code: parsePairingLink(pairing.invite({ kind: "mac" }).link).code,
-        kind: "mac",
-        name: "Mac mini",
-        user: { name: "sam", uid: 501 },
-      },
-      shown(createKeyIdentity("Mac mini"), "::ffff:192.168.65.9"),
-    );
-    if (!joined.ok) throw new Error(joined.reason);
-    const mini = joined.grant.deviceId;
-    const row = () => computers.list().find((device) => device.id === mini);
-    const older = CONTRACT_CHANGES.names.filter((name) => name !== "placed-project-address");
-    connection.tell({ deviceId: mini, contact: "in-reach" });
-    connection.tellVersion(mini, {
-      contract: PROTOCOL_VERSION,
-      app: "0.8.2",
-      takesWork: true,
-      changes: older,
-    });
-    expect(computers.takesNoWorkUntilUpdated(mini)).toBe(true);
-    expect(row()?.otherVersion).toMatchObject({ than: "older", takesWork: false });
+  // Intent: INF-15557's ask, every crewmate reaches the app's tools as commands: a computer whose
+  // version serves none takes no new work until it updates, as for the project's address.
+  it.each(["placed-project-address", "app-tool-commands"])(
+    "takes no new work while its hello lacks %s, and takes work once it lists it",
+    (change) => {
+      const { pairing, connection, computers } = homeAt("192.168.65.2", {
+        app: "0.8.4",
+        contract: PROTOCOL_VERSION,
+      });
+      const joined = pairing.claim(
+        {
+          code: parsePairingLink(pairing.invite({ kind: "mac" }).link).code,
+          kind: "mac",
+          name: "Mac mini",
+          user: { name: "sam", uid: 501 },
+        },
+        shown(createKeyIdentity("Mac mini"), "::ffff:192.168.65.9"),
+      );
+      if (!joined.ok) throw new Error(joined.reason);
+      const mini = joined.grant.deviceId;
+      const row = () => computers.list().find((device) => device.id === mini);
+      const older = CONTRACT_CHANGES.names.filter((name) => name !== change);
+      connection.tell({ deviceId: mini, contact: "in-reach" });
+      connection.tellVersion(mini, {
+        contract: PROTOCOL_VERSION,
+        app: "0.8.2",
+        takesWork: true,
+        changes: older,
+      });
+      expect(computers.takesNoWorkUntilUpdated(mini)).toBe(true);
+      expect(row()?.otherVersion).toMatchObject({ than: "older", takesWork: false });
 
-    connection.tellVersion(mini, {
-      contract: PROTOCOL_VERSION,
-      app: "0.8.3",
-      takesWork: true,
-      changes: CONTRACT_CHANGES.names,
-    });
-    expect(computers.takesNoWorkUntilUpdated(mini)).toBe(false);
-    expect(row()?.otherVersion).toMatchObject({ than: "older", takesWork: true });
+      connection.tellVersion(mini, {
+        contract: PROTOCOL_VERSION,
+        app: "0.8.3",
+        takesWork: true,
+        changes: CONTRACT_CHANGES.names,
+      });
+      expect(computers.takesNoWorkUntilUpdated(mini)).toBe(false);
+      expect(row()?.otherVersion).toMatchObject({ than: "older", takesWork: true });
 
-    // A newer major lists none of this major's changes, yet this Mac is the one behind.
-    const newerMajor = `${Number(PROTOCOL_VERSION.split(".")[0]) + 1}.0.0`;
-    connection.tellVersion(mini, {
-      contract: newerMajor,
-      app: "9.0.0",
-      takesWork: false,
-      changes: [],
-    });
-    expect(computers.takesNoWorkUntilUpdated(mini)).toBe(false);
-  });
+      // A newer major lists none of this major's changes, yet this Mac is the one behind.
+      const newerMajor = `${Number(PROTOCOL_VERSION.split(".")[0]) + 1}.0.0`;
+      connection.tellVersion(mini, {
+        contract: newerMajor,
+        app: "9.0.0",
+        takesWork: false,
+        changes: [],
+      });
+      expect(computers.takesNoWorkUntilUpdated(mini)).toBe(false);
+    },
+  );
 });
 
 /**
@@ -524,6 +529,18 @@ describe("a Mac whose window is connected and whose work is not in reach", () =>
     clock.advance(WORK_REACH_GRACE_MS);
     // A slow start may still come up, so time alone never blames Windows.
     expect(imac()?.workSetup).toEqual({ state: "blocked", reason: "not-running" });
+
+    computers.heardWorkSetup(deviceId, { state: "running" });
+    clock.advance(WORK_REACH_GRACE_MS);
+    expect(imac()?.workSetup).toEqual({ state: "blocked", reason: "not-reached" });
+  });
+
+  // A moved first mate's old home on Linux read its work as held by macOS's Local Network setting.
+  it("never says macOS holds a Linux computer's work on the local network", () => {
+    const { clock, connection, computers, pairing, deviceId, imac, listed } = joinedMac();
+    pairing.noteSystem(deviceId, { system: "linux" });
+    connection.tellView({ deviceId, contact: "in-reach" });
+    expect(listed()).not.toHaveProperty("heldOnLocalNetwork");
 
     computers.heardWorkSetup(deviceId, { state: "running" });
     clock.advance(WORK_REACH_GRACE_MS);

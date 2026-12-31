@@ -7,4 +7,6 @@ It scrolls with the rest of the foot in the card's one scroller (`card-scroll`).
 The body's page splits it off as the Mac does, and a second read-only web view draws it (`CardFactsStrip`).
 That view has no choices or live reads.
 It holds 48 dp until it has drawn, so its page lays out, and drops out if its page stops.
+A rewritten checks line draws the body and the line again (`CardFactsPlace`).
+The line's place stands at its last height until the new one draws, so the card keeps its scroll and an open question stays in view.
 `CardsMergeJourney` finds it as the card's lower web view with words, above the choices.

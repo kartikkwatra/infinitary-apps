@@ -2,7 +2,7 @@ import { cardAnswerLines } from "@shared/cardAnswerLines";
 import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import { anythingElseOf, type PastCard } from "@shared/cards";
 import { SETTLED_BY_REPLY_ACTION_ID } from "@shared/endedCard";
-import { cardChoiceQuestions } from "../pi/cardLint";
+import { cardChoiceQuestions, sameChoiceQuestion } from "../pi/cardLint";
 import { answersWithAuthorWordsMarked } from "./readerData";
 
 /** A refusal's words for a repeated question; a scripted stand-in recognizes them. */
@@ -42,8 +42,8 @@ export function answeredQuestionRefusal(
     .sort((a, b) => b.ending.at - a.ending.at);
   for (const question of asked) {
     const newest = settled.flatMap((past) => {
-      const match = cardChoiceQuestions(past.body).find(
-        (entry) => entry.name === question.name && sameValues(entry.values, question.values),
+      const match = cardChoiceQuestions(past.body).find((entry) =>
+        sameChoiceQuestion(entry, question),
       );
       return match &&
         (isCaptainDecline(past) ||
@@ -120,8 +120,4 @@ function settledBy(past: PastCard): boolean {
   if (past.ending.actionId === DECLINE_ACTION_ID) return true;
   const chosen = past.actions.find((action) => action.id === past.ending.actionId);
   return !chosen?.declines && !chosen?.until;
-}
-
-function sameValues(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
 }

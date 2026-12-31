@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "placement-reasons-in-your-language",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Each computer's reasons for not taking a task read in your language",
+      "body": "When no computer can take a task on Automatic for reasons other than room or its model, such as a missing program or a computer out of reach, its row in the Tasks panel, its line in Activity and the Computer choice row in its details now list each computer's reasons in the language you chose in Settings, and so does your phone. Each reason names its computer, so a computer with two reasons is named twice.",
+      "picture": {
+        "dark": "placement-reasons-in-your-language-dark.webp",
+        "light": "placement-reasons-in-your-language-light.webp",
+        "alt": "The Tasks panel in German: a queued task's row says, in German, that this computer lacks a required program, and since when"
+      },
+      "noDocsSite": "The docs site does not quote a task's wait, and Settings' Language section already says some parts still show English, which stays true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

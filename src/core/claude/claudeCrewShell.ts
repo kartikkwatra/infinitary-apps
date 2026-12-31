@@ -63,19 +63,30 @@ export function withCrewShell(
 
 // i18n-exempt: why a session did not open, said to the first mate
 const NO_WAY_IN =
-  "This task's commands run in a container, and Infinitary's shell program for the Claude client is not available here, so its session did not open.";
+  "This task's commands run in a container or virtual machine, and Infinitary's shell program for the Claude client is not available here, so its session did not open.";
 
-/** Refuses a container's task a client whose managed policy runs its commands through a program of its own. */
-export function refusePolicyPrefix(
-  shell: Pick<TaskShell, "path" | "enter"> | undefined,
-  policy: Pick<ClaudeModePolicy, "shellPrefix">,
+/**
+ * Refuses a container's task a client whose managed policy its calls would
+ * escape: one that runs every command through a program of its own, or, with
+ * the working copy inside, one that judges single calls, since the client
+ * skips its rules about a call the app's tools run and gives its hooks
+ * another tool's name for it.
+ */
+export function refusePolicyEscape(
+  shell: Pick<TaskShell, "path" | "enter" | "inside"> | undefined,
+  policy: Pick<ClaudeModePolicy, "shellPrefix" | "judgesCalls">,
 ): void {
   if (shell?.enter && policy.shellPrefix) throw new Error(POLICY_PREFIX);
+  if (shell?.inside && policy.judgesCalls) throw new Error(POLICY_JUDGES);
 }
 
 // i18n-exempt: why a session did not open, said to the first mate
 const POLICY_PREFIX =
-  "A Claude Code policy on this computer runs every command through its own program (CLAUDE_CODE_SHELL_PREFIX), so this task's commands could not enter its container. Start this task with another provider's model, or set its project to run in a working copy.";
+  "A Claude Code policy on this computer runs every command through its own program (CLAUDE_CODE_SHELL_PREFIX), so this task's commands could not enter its container or virtual machine. Start this task with another provider's model, or set its project to run in a working copy.";
+
+// i18n-exempt: why a session did not open, said to the first mate
+const POLICY_JUDGES =
+  "A Claude Code policy on this computer has rules, hooks or a sandbox for single file and command calls, and Claude's client skips some of them for calls that run inside this task's container or virtual machine and gives the hooks another tool's name. Start this task with another provider's model, or set its project to run in a working copy.";
 
 /** The shell the Claude client picks first for its commands, in its own order. */
 function crewClientShell(

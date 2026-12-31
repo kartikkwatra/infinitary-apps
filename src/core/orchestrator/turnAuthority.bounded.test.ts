@@ -1,6 +1,7 @@
 import type { ServedWakeOrigin } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import { fakeClockEachTest, setup, tick } from "../../../tests/helpers/firstmateHarness";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { ScheduleStore } from "../storage/scheduleStore";
@@ -70,7 +71,7 @@ function fixture() {
     seedTasks: [{ id: "t1", title: "Ship the tag", status: "idle", sessionFile: "/tmp/t1.jsonl" }],
   });
   const tool = (name: string) => {
-    const found = f.specs.at(-1)?.tools.find((entry) => entry.name === name);
+    const found = heldTools(f.specs.at(-1)).find((entry) => entry.name === name);
     if (!found) throw new Error(`Missing ${name}`);
     return found;
   };
@@ -271,6 +272,7 @@ describe("each source a turn holds keeps its own authority", () => {
         goal: "The release notes match each tag.",
         user_words: EARLIER,
         ask_id: f.tasks.capture.listAsks().find((entry) => entry.text === EARLIER)?.id,
+        kind: "fix",
       });
       f.session.emitTurnEnd("Filed it.");
       f.session.resolveNextPrompt();
@@ -302,6 +304,7 @@ describe("each source a turn holds keeps its own authority", () => {
         goal: "The stable tag is checked every day.",
         user_words: WORDS,
         ask_id: earlier,
+        kind: "fix",
       });
       f.session.emitTurnEnd("Filed it.");
       f.session.resolveNextPrompt();

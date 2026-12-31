@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "keyring-stall",
+      "kind": "fix",
+      "area": "settings",
+      "title": "A stalled Linux keyring no longer stops Secrets and GitHub",
+      "body": "When the keyring on a Linux computer stopped answering, every kept secret and GitHub sign-in waited until the keyring answered again. Now GitHub work goes on with the sign-in it already has while that has time, and each wait on the keyring ends and is tried again, so secrets pick up by themselves once the keyring answers. A feed line and Settings → Secrets say when the keyring is not answering.",
+      "noPicture": "The notice shows only while a Linux keyring gives no answer.",
+      "noDocsSite": "No page on the docs site describes a keyring that stops answering, and nothing a reader does changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

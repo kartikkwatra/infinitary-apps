@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { thisComputerSize } from "@core/browser/browserLimit";
 import { readPanelGraph } from "@core/personal/panelGraph";
 import { FRAME_PRIVATE_ATTRIBUTE } from "@shared/plugins/bridge";
 import {
@@ -11,8 +12,15 @@ import { FRAME_BRIDGE_SCRIPT, FRAME_BRIDGE_SHA256 } from "@shared/plugins/frameS
 import { MODULE_WEBRTC_GUARD } from "@shared/plugins/frameWebRtc";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { bytesHash, FrameMountRegistry, type PanelSources, scriptHash } from "./frameMounts";
+import {
+  bytesHash,
+  FrameMountRegistry,
+  PANEL_MOUNT_CAP,
+  type PanelSources,
+  scriptHash,
+} from "./frameMounts";
 import { answerFrameRequest } from "./frameProtocol";
+import { panelMountLimit } from "./panelMountLimit";
 
 /**
  * The frame realm's half in the shell (one plugin vehicle, Phase A item 4):
@@ -373,6 +381,23 @@ describe("a panel mount", () => {
     await expect(capped.mountPanel(builtinRequest)).resolves.toEqual({ refused: "too-many-open" });
     // Panels have a cap of their own: templates still mount.
     expect(() => capped.mount({ ...base, template: { html: "<p>x</p>" } })).not.toThrow();
+  });
+
+  // A default registry sizes its limit from the computer's memory
+  // (panelMountLimit), never below 32, so without an option set it holds
+  // more panels than the fixed sixteen the cap allowed before.
+  it("holds more than sixteen panel mounts on a default registry", async () => {
+    let n = 0;
+    const mounts = new FrameMountRegistry({ newId: () => `p${n++}`, panels: sources() });
+    expect(PANEL_MOUNT_CAP).toBeGreaterThan(16);
+    expect(PANEL_MOUNT_CAP).toBe(panelMountLimit(thisComputerSize()));
+    for (let i = 0; i < 20; i += 1) {
+      await expect(mounts.mountPanel(builtinRequest), `mount ${i + 1}`).resolves.toEqual({
+        mountId: `p${i}`,
+        url: `app-frame://panel-p${i}/`,
+      });
+    }
+    expect(mounts.size).toBe(20);
   });
 
   // INF-7113's approved plan, Part 2 (the captain picked "draw"): a window

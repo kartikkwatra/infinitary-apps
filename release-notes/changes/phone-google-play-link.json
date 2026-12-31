@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "phone-google-play-link",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Get Infinitary on an Android phone from the phone panel",
+      "body": "Infinitary for Android is now on Google Play. When you add a phone in Settings → Devices, the panel's first code now works for every phone: scan it with your phone's camera, and it opens the App Store on an iPhone or iPad and Google Play on an Android phone. The command that makes a link for a phone prints the same address.",
+      "picture": {
+        "dark": "phone-google-play-link-dark.webp",
+        "light": "phone-google-play-link-light.webp",
+        "alt": "The phone panel in Settings → Devices at its first step, Get the app, with one code to scan, for the App Store or Google Play, and an I have the app button"
+      },
+      "noDocsSite": "The iPhone and iPad page already says the panel's first code opens the App Store, which it still does on those, and no page covers Android phones yet.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

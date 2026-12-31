@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-files-on-demand",
+      "reason": "Repo rule: an install of this repository no longer writes the iPhone and Android apps' generated files; the phone build or check that needs them writes them first. The apps build from the same content, so nothing people see changes."
+    }
+  ]
+}

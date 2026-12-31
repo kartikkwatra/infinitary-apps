@@ -230,7 +230,7 @@ test("Critique's model menu: a pick sets the button and starts nothing, Auto and
     await expect.poll(() => modelOf(page, critic.id), { timeout: 30_000 }).toBe(PICK);
     await expect(shownCard(page, PLAN_CRITIQUE_CARD_TITLE)).toBeVisible({ timeout: 60_000 });
     await expect(
-      cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique]"),
+      cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique-block]"),
     ).toContainText(new RegExp(`${PICK}(?! Heavy| Mini)`), { timeout: 60_000 });
   });
 });

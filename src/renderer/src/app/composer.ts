@@ -18,7 +18,7 @@ import {
 import { RecognizerError } from "@shared/voiceRecognizer";
 import { isPreparing, MAIN_FILES_KEY, whenPrepared } from "../attachments/intake";
 import type { ImageAttachment } from "../design";
-import { changesOff, isView, messagesWhileReading } from "../devices/viewWords";
+import { changesOff, changesOffWords, isView, messagesWhileReading } from "../devices/viewWords";
 import { voiceController } from "../voice/voiceController";
 import { insertVoiceTranscript } from "../voice/voiceInput";
 import { messageProjectFilter } from "./projectFocus";
@@ -95,6 +95,8 @@ export type ComposerSlice = {
   kick: number;
   /** Monotonic counter; each sent turn plays the character's intake. */
   submitted: number;
+  /** Messages sent and not yet answered: a refusal puts one back in the box, or in the recall slot. */
+  sendingMessages: number;
   /**
    * A send pressed while the first read of the gate was out
    * (`firstRunUnread`): the words stay in the box, and the send goes once the
@@ -148,6 +150,10 @@ export type ComposerSlice = {
    * withdraws, stops or undoes it, and the round draws taken back.
    */
   takeBackLast: () => Promise<void>;
+  /** Ends the first mate's turn this window shows and puts the cursor in the message box; the draft stays. */
+  interruptFirstmate: () => Promise<void>;
+  /** Puts a message an interrupt set aside back to the first mate. */
+  tryAgain: (askId: string) => Promise<void>;
   /**
    * Puts words at the head of the Firstmate input and focuses it right after
    * them, for the captain to finish; what was already typed stays after them,
@@ -207,6 +213,11 @@ export function callRefusal(
   s: Pick<ShellState, "callsShown"> & Parameters<typeof mainMessageRefusal>[0],
 ): string | null {
   return s.callsShown ? mainMessageRefusal(s) : m.refuseCallsAreNotInThisBuild();
+}
+
+/** Why a call on another device cannot be ended from here now, or null: the first mate's computer is out of reach, or too far apart. */
+export function otherCallEndRefusal(s: Pick<ShellState, "thisMac">): string | null {
+  return isView(s.thisMac) && changesOff(s.thisMac) ? changesOffWords(s.thisMac) : null;
 }
 
 /**
@@ -309,6 +320,7 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
     replacing: null,
     kick: 0,
     submitted: 0,
+    sendingMessages: 0,
     sendWaiting: false,
     focusRequest: 0,
     focusCaret: null,
@@ -415,6 +427,21 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
         lastTurn: markedTakenBack(now.lastTurn, newest.askId),
         ...(now.replacing === newest.askId ? { replacing: null } : {}),
       }));
+    },
+    interruptFirstmate: async () => {
+      const s = get();
+      const turn = s.firstmateTurn;
+      if (!turn || changesOff(s.thisMac)) return;
+      if (s.view === "home") s.focusMainMessage();
+      if (turn.stopping) return;
+      // Its home tells every window that the turn is ending, this one too; out of reach, nothing changed.
+      await window.infinitary.conversation.interrupt(turn.id).catch(() => null);
+    },
+    tryAgain: async (askId) => {
+      if (changesOff(get().thisMac)) return;
+      const result = await window.infinitary.conversation.tryAgain(askId).catch(() => null);
+      // A message another window sent on already is drawn so here too.
+      if (result) await get().loadTriedAgain();
     },
     beginDraft: (text) =>
       set((s) => {
@@ -523,6 +550,7 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
           lastSent: sent,
           replacing: null,
           submitted: s.submitted + 1,
+          sendingMessages: s.sendingMessages + 1,
           focusRequest: s.focusRequest + 1,
         }));
         get().markFirstTurn();
@@ -553,8 +581,10 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
                 ...(replaces ? { replaces } : {}),
               }
             : text;
+        const answered = () => set((s) => ({ sendingMessages: s.sendingMessages - 1 }));
         return window.infinitary.conversation.send(turn).then(
           async () => {
+            answered();
             // The core answers once the message is saved, and its receipt
             // (`user_turn`) brought the message's id for Up. The last turn is
             // read again for a receipt not seen yet, and for a replacement,
@@ -592,6 +622,7 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
             } else {
               set({ composerNotice });
             }
+            answered();
           },
         );
       };

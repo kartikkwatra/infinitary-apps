@@ -10,6 +10,7 @@ import {
 import { WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { ANTIGRAVITY_ON_COMPUTERS, checkAntigravitySave } from "../antigravity/placedContract";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { ConversationNotOpenError } from "../connection/conversationNotOpen";
 import { revisionFor } from "../connection/projectFileCompatibility";
 import { HomeLinkStoppedError, HomeRefusalError } from "../devices/homeLink";
 import { type JobExit, jobRun } from "../jobs/jobManager";
@@ -440,10 +441,15 @@ export class SessionHost {
   private async act(held: Held, channel: WorkOrderChannel, request: unknown): Promise<unknown> {
     const [fields] = request as [{ orderId: string }];
     // Applied before: answered as it was, and nothing is done again.
-    // A pending temporary-folder removal is not final, so it is tried again.
+    // A removal that left something in place is not final, so it is tried again.
     if (channel !== "inf:session:open" && held.orders.has(fields.orderId)) {
-      const remembered = held.orders.get(fields.orderId) as { status?: string } | undefined;
-      if (!(channel === "inf:session:clean-temp" && remembered?.status === "pending")) {
+      const remembered = held.orders.get(fields.orderId) as
+        | { status?: string; mounts?: string }
+        | undefined;
+      if (
+        !(channel === "inf:session:clean-temp" && remembered?.status === "pending") &&
+        !(channel === "inf:session:clean-files" && remembered?.mounts)
+      ) {
         return remembered;
       }
       held.orders.delete(fields.orderId);
@@ -723,9 +729,14 @@ export class SessionHost {
    * anything else of the task: an order, an event or a flush for the home
    * writes it at once, and a stop here after the follower's last pass, so
    * nothing overtakes it.
+   *
+   * Once this computer is stopping, a turn that settles was cut by its save
+   * (`saveForHandOver`): Pi reads that cut as a failure and Claude as a plain
+   * end, so it is left to `close`, which ends it as interrupted and its home
+   * runs it again.
    */
   private endAfterCompletions(held: Held, end: () => void): Promise<void> {
-    if (held.interrupting) return Promise.resolve();
+    if (held.interrupting || this.stopped) return Promise.resolve();
     const following = held.following;
     if (!following) {
       end();
@@ -870,7 +881,7 @@ export class SessionHost {
   }
 
   private conversation(held: Held): ModelSession {
-    if (!held.session) throw new Error("No conversation is open for this task here.");
+    if (!held.session) throw new ConversationNotOpenError();
     return held.session;
   }
 
@@ -895,6 +906,7 @@ export class SessionHost {
       ...(held.account ? { accountId: held.account } : {}),
       ...(held.personal ? { personal: held.personal } : {}),
       ...(held.skippedProjectFiles ? { skippedProjectFiles: [...held.skippedProjectFiles] } : {}),
+      ...(held.runbookSkillsUnstaged ? { runbookSkillsUnstaged: held.runbookSkillsUnstaged } : {}),
     };
   }
 

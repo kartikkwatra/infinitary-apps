@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "activity-own-lines-in-your-language",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "More of Activity's own lines follow your language",
+      "body": "In Activity, the lines the app writes about a task now read in the app's language when it said them only in English before: whether a task carried on after the app reopened and why not, a computer coming back to the working copy it left, Merge anyway, the changes to a task's settings, a message that could not be delivered and a task's status updates. The iPhone and Android apps show them in their language too. Error messages and words people wrote stay as written.",
+      "noPicture": "Only the words of Activity lines change; no layout changes.",
+      "noDocsSite": "No docs site page lists the lines Activity writes about a task or says which language they are in.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

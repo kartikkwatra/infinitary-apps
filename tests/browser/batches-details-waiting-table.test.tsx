@@ -144,6 +144,9 @@ const words = (element: Element | null | undefined) => element?.textContent?.rep
 
 test("each waiting change's state and when it joins stand under their own headings, inside the card", () => {
   const host = draw(CARD_SIZES.wide);
+  // Six wait, so the last stands under Show 1 more.
+  const more = host.querySelector<HTMLButtonElement>('[data-batches-details-more^="more-line:"]');
+  flushSync(() => more?.click());
   const table = host.querySelector<HTMLTableElement>("[data-batches-details-line] table");
   const heads = [...(table?.tHead?.rows[0]?.cells ?? [])];
   expect(heads.map((head) => head.textContent)).toEqual(["Change", "State", "Joins"]);
@@ -227,25 +230,31 @@ test.each([CARD_SIZES.wide, CARD_DRAG_MIN])(
       ],
       leftOut: repo.leftOut.map((entry) => ({ ...entry, reason })),
     });
-    const tables = [...host.querySelectorAll("table")];
-    expect(tables).toHaveLength(2);
-    for (const table of tables) {
-      const row = table.tBodies[0]?.rows[0];
+    const waiting = host.querySelector("[data-batches-details-line] tbody tr");
+    const out = host.querySelector("[data-batches-details-left-out] li");
+    for (const row of [waiting, out]) {
       expect(row?.textContent).toContain(reason);
-      expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
+      expect(row?.scrollWidth).toBeLessThanOrEqual(row?.clientWidth ?? 0);
+      expect(row?.getBoundingClientRect().right).toBeLessThanOrEqual(
         host.getBoundingClientRect().right,
       );
-      expect(row?.cells[1]?.getBoundingClientRect().width).toBeGreaterThan(100);
+      const title = row?.querySelector(".fm-batches-details-title");
+      expect(title?.getBoundingClientRect().width).toBeGreaterThan(100);
     }
   },
 );
 
-test("at the narrowest a card is dragged, no column of the changes waiting or left out leaves the card", () => {
+test("at the narrowest a card is dragged, no part of the changes waiting or left out leaves the card", () => {
   const host = draw(CARD_DRAG_MIN);
-  const tables = [...host.querySelectorAll("table")];
-  expect(tables).toHaveLength(2);
-  for (const table of tables)
-    expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
+  const parts = [
+    ...host.querySelectorAll(
+      "[data-batches-details-line] td, [data-batches-details-left-out] li *",
+    ),
+  ];
+  // Five waiting rows of four cells each, and the left-out row's parts.
+  expect(parts.length).toBeGreaterThan(20);
+  for (const part of parts)
+    expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
       host.getBoundingClientRect().right,
     );
 });

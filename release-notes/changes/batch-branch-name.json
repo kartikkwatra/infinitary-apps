@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "batch-branch-name",
+      "kind": "feature",
+      "area": "projects",
+      "title": "Name your batches' branches",
+      "body": "Each batched project's page in Settings, Projects has a new field, Batch branch name. Type what the branch of each new batch should start with, such as acme/batch-, and the page shows the whole name the next batch gets. A batch already open keeps its branch. If a check starts only on infinitary-batch/ branches, add the new name to its rule first: on GitHub, a workflow that does not start or a check that is skipped on the first batch with the new name holds that batch, and the batch names it.",
+      "docsSite": [
+        "when-your-ci-takes-few-runs-at-once"
+      ],
+      "picture": {
+        "dark": "batch-branch-name-dark.webp",
+        "light": "batch-branch-name-light.webp",
+        "alt": "A project's Batch branch name field with acme/batch- typed in it and the branch the next batch would get."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Core } from "@core/index";
+import { appPathsFor } from "@core/paths";
 import { PluginRecords } from "@core/plugins/pluginRecords";
 import { PROJECT_RUNBOOK_CONSENT } from "@core/projectFiles/projectRunbooks";
 import { runbookConsentTitle } from "@core/runbooks/words";
@@ -12,6 +13,7 @@ import { seedTask } from "@core/tasks/seedTask";
 import { TaskService } from "@core/tasks/taskService";
 import type { AutomationSave } from "@shared/automation";
 import type { FmEvent } from "@shared/events";
+import type { Listing } from "@shared/listings";
 import { checkOwnTheme, type OwnThemeAsk } from "@shared/ownColorThemes";
 import type { WorkKind } from "@shared/routingPolicy";
 import { projectRunbookId } from "@shared/runbooks";
@@ -21,11 +23,13 @@ import {
   seedAccountRoot,
   seedAccountStore,
 } from "../e2e/accountFixtures";
+import { STUB_LOGIN, seedGitHubSignIn, startGitHubStub } from "../e2e/githubStub";
 import { redirectGitClones } from "../e2e/homeFixtures";
 import { AUTHOR, authorRepository, listing, standInIndex } from "../e2e/listedItems";
 import { seedHostedOrigins, seedProject } from "../e2e/projectSeed";
 import { seedQuotaFixture } from "../e2e/quotaFixtures";
 import { starterFor } from "../e2e/starters";
+import { findableListings } from "./findableListings";
 
 /**
  * INF-3563: what the phone check's computer holds for the phone's Settings
@@ -307,8 +311,8 @@ const allowanceDir = (root: string) => join(root, "allowance");
 
 /**
  * Before the computer starts: its accounts, their readings, its projects, its
- * recorded usage and a runbook added from Community. The answer ends what it
- * started and named in the environment.
+ * recorded usage, a runbook added from Community and the runbooks the person
+ * made. The answer ends what it started and named in the environment.
  */
 export async function seedPhoneSettings(
   root: string,
@@ -320,13 +324,19 @@ export async function seedPhoneSettings(
   // Read once the computer's allowance reader starts, in place of every provider's own address.
   process.env.INFINITARY_QUOTA_FIXTURE_DIR = seedAllowance(allowanceDir(root), now);
   seedWork(userData, now);
-  const list = await seedAddedRunbook(root, userData, now);
+  const made = await seedMadeRunbooks(userData);
+  const list = await seedAddedRunbook(root, userData, now, made.listings);
   seedOtherComputer(userData, now);
   return {
     close: async () => {
-      for (const name of ["INFINITARY_QUOTA_FIXTURE_DIR", ...Object.keys(list.env)])
+      for (const name of [
+        "INFINITARY_QUOTA_FIXTURE_DIR",
+        ...Object.keys(made.env),
+        ...Object.keys(list.env),
+      ])
         delete process.env[name];
       await list.close();
+      await made.close();
     },
   };
 }
@@ -340,7 +350,7 @@ export async function seedPhoneSettings(
  */
 export const PHONE_ADDED_RUNBOOK = "standup-notes";
 
-async function seedAddedRunbook(root: string, userData: string, now: number) {
+async function seedAddedRunbook(root: string, userData: string, now: number, made: Listing[]) {
   const id = PHONE_ADDED_RUNBOOK;
   const author = authorRepository();
   const kept = join(userData, "plugins", id);
@@ -352,7 +362,8 @@ async function seedAddedRunbook(root: string, userData: string, now: number) {
   );
   writeFileSync(join(author.local, id, "guide.md"), "Name each blocker first.\n");
   const newer = author.commit("Name blockers first");
-  const shared = shareItems(author);
+  // Enough more that Find offers one kind at a time and a kind has a second page, each listed before these.
+  const shared = [...shareItems(author), ...made, ...findableListings(36)];
   const listed = listing({
     id,
     kind: "runbook",
@@ -369,6 +380,24 @@ async function seedAddedRunbook(root: string, userData: string, now: number) {
     JSON.stringify({ readAt: now, index: { version: 1, listings: [listed, ...shared] } }),
   );
   const index = await standInIndex([listed, ...shared]);
+  const added = (total: number, month: number) => ({ total, month });
+  index.tell({
+    adds: {
+      [id]: added(140, 30),
+      [PHONE_SHARED.recap]: added(20, 10),
+      [PHONE_SHARED.clock]: added(1200, 90),
+      [PHONE_MADE.shared.id]: added(30, 10),
+    },
+    holds: {
+      [id]: { skills: 0, cardParts: 0, panels: 0 },
+      [PHONE_SHARED.recap]: { skills: 1, cardParts: 1, panels: 0 },
+    },
+  });
+  // The other panel of the same author's has no picture, as one shared before pictures has none.
+  const clock = shared.find((one) => one.id === PHONE_SHARED.clock) as Listing;
+  const picture = (theme: string) =>
+    readFileSync(join(process.cwd(), `tests/fixtures/panel-pictures/preview-${theme}.png`));
+  index.draw(clock, { dark: picture("dark"), light: picture("light") });
   redirectGitClones(root, [{ origin: author.address, local: author.local }]);
   const env = {
     INFINITARY_LISTINGS_URL: index.url,
@@ -408,6 +437,12 @@ export const PHONE_SHARED = {
 } as const;
 
 const RECAP_NAME = "Evening recap";
+/** The recap's one skill, whose line and text its page shows. */
+export const RECAP_SKILL = {
+  name: "write-recap",
+  line: "Write the evening note from the day's tasks.",
+  text: "List what moved today, then what waits for an answer.",
+} as const;
 
 /**
  * The items the phone's Community page adds (INF-17153's approved plan, part
@@ -427,9 +462,19 @@ function shareItems(author: ReturnType<typeof authorRepository>) {
       author: "Ana",
       version: "1.0.0",
       firstmate: "guide.md",
+      firstmateWhen: "When the day's tasks are done.",
+      skills: "skills",
+      parts: "parts",
     }),
   );
   writeFileSync(join(folder, "guide.md"), "Each evening, say what each task did today.\n");
+  mkdirSync(join(folder, "skills", RECAP_SKILL.name), { recursive: true });
+  writeFileSync(
+    join(folder, "skills", RECAP_SKILL.name, "SKILL.md"),
+    `---\nname: ${RECAP_SKILL.name}\ndescription: ${RECAP_SKILL.line}\n---\n\n${RECAP_SKILL.text}\n`,
+  );
+  mkdirSync(join(folder, "parts"));
+  writeFileSync(join(folder, "parts", "recap.html"), "<ul><li>What moved today</li></ul>\n");
   const at = (commit: string) => [{ version: "1.0.0", commit, listedOn: "2026-12-24" }];
   return [
     listing({
@@ -448,6 +493,65 @@ function shareItems(author: ReturnType<typeof authorRepository>) {
       versions: at("0".repeat(40)),
     }),
   ];
+}
+
+/**
+ * The runbooks the person made, by how each stands in the same list (the
+ * approved plan for Community's tabs: "each item you made and how it is
+ * shared"), read with a github.com sign-in a stand-in on this computer answers.
+ */
+export const PHONE_MADE = {
+  shared: { id: "release-checklist", name: "Release checklist" },
+  unshared: { id: "weekly-budget", name: "Weekly budget" },
+  takenBack: { id: "trip-planner", name: "Trip planner" },
+  gone: { id: "garden-log", name: "Garden log" },
+  harmful: { id: "inbox-sweeper", name: "Inbox sweeper" },
+} as const;
+
+async function seedMadeRunbooks(userData: string) {
+  for (const { id, name } of Object.values(PHONE_MADE)) {
+    const folder = join(appPathsFor(userData).personalWorkspaceDir, "runbooks", id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "runbook.json"),
+      JSON.stringify({
+        id,
+        name,
+        description: `Keeps the ${name.toLowerCase()} up to date.`,
+        author: "You",
+        version: "1.1.0",
+        crew: { file: "guide.md" },
+      }),
+    );
+    writeFileSync(join(folder, "guide.md"), `Keep the ${name.toLowerCase()} up to date.\n`);
+  }
+  const listings = (
+    [
+      ["shared", undefined],
+      ["takenBack", "author"],
+      ["gone", "gone"],
+      ["harmful", "harmful"],
+    ] as const
+  ).map(([which, reason]) => {
+    const { id, name } = PHONE_MADE[which];
+    return listing({
+      id,
+      name,
+      kind: "runbook",
+      description: `Keeps the ${name.toLowerCase()} up to date.`,
+      author: STUB_LOGIN,
+      repository: `https://github.com/${STUB_LOGIN}/${id}`,
+      versions: [
+        { version: "1.0.0", commit: "a".repeat(40), listedOn: "2026-12-10" },
+        { version: "1.1.0", commit: "b".repeat(40), listedOn: "2026-12-12" },
+      ],
+      ...(reason ? { withdrawn: { reason } } : {}),
+    });
+  });
+  seedGitHubSignIn(userData);
+  const github = await startGitHubStub();
+  Object.assign(process.env, github.env);
+  return { listings, env: github.env, close: github.close };
 }
 
 /** The computer that runs work beside the phone check's computer, by its id and name. */
@@ -677,6 +781,7 @@ export async function phoneSettingsState(core: Core, rules: Record<string, strin
   const books = await core.dispatch("inf:settings:runbooks:get", []);
   const cards = await core.dispatch("inf:cards:list", []);
   const shared = await core.dispatch("inf:settings:listings:get", [false]);
+  const made = await core.dispatch("inf:settings:listings:mine", []);
   return {
     rules: Object.fromEntries(
       Object.entries(rules).map(([name, id]) => [
@@ -712,6 +817,8 @@ export async function phoneSettingsState(core: Core, rules: Record<string, strin
       added: Object.fromEntries(
         Object.values(PHONE_SHARED).map((id) => [id, shared.added?.includes(id) ?? false]),
       ),
+      /** What the open share task of each runbook the person made was asked for. */
+      sharing: Object.fromEntries(made.map(({ id, open }) => [id, open ?? "none"])),
       /** How many cards ask to add the runbook a journey presses Add on. */
       asks: cards.filter((card) => card.title === runbookConsentTitle(RECAP_NAME)).length,
     },

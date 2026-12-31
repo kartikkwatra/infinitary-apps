@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-reviews-outside-pull-requests",
+      "reason": "Internal: a workflow of this repository reads outside pull requests and keeps what it would say as a run artifact, with posting off; nothing in the app changes."
+    }
+  ]
+}

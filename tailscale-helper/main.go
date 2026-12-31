@@ -121,6 +121,23 @@ func main() {
 				"keyPem":  string(keyPEM),
 			})
 
+		case "permission":
+			bridgeMu.Lock()
+			b := bridge
+			bridgeMu.Unlock()
+			if b == nil {
+				emit(map[string]any{"event": "permission", "id": cmd.ID, "error": "not started"})
+				continue
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			page, err := b.PermissionPage(ctx)
+			cancel()
+			if err != nil {
+				emit(map[string]any{"event": "permission", "id": cmd.ID, "error": err.Error()})
+				continue
+			}
+			emit(map[string]any{"event": "permission", "id": cmd.ID, "url": page})
+
 		case "logout":
 			bridgeMu.Lock()
 			b := bridge

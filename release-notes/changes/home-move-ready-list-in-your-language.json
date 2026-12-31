@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "home-move-ready-list-in-your-language",
+      "kind": "fix",
+      "area": "devices",
+      "title": "What moving your first mate needs first reads in your language",
+      "body": "In a language other than English, the list Infinitary shows before your first mate moves to another computer now reads in that language: why the move cannot start, such as a different version there or a started task that cannot move with it and why, and what will differ after the move, such as sign-ins, Secrets and changes that are not committed. Before, most of these lines were in English.",
+      "noPicture": "Every line keeps its place in the list; only its words change, in the other languages.",
+      "noDocsSite": "The page on moving your first mate does not list the lines this list can show, and what it says stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -114,7 +114,7 @@ function expectOneCentre(centres: Centres, where: string) {
       .toBeLessThanOrEqual(TOLERANCE);
 }
 
-type Piece = { name: string; selector: string; letters?: "x" | "H" };
+type Piece = { name: string; selector: string; letters?: "x" };
 
 /** The collapsed Activity header: its shown line's dot, words and age, and the chevron. */
 const ACTIVITY_HEADER: Piece[] = [
@@ -128,10 +128,10 @@ const ACTIVITY_HEADER: Piece[] = [
   { name: "age", selector: "[data-panel-summary]", letters: "x" },
 ];
 
-/** The collapsed Tasks header: its uppercase title, its counts and the chevron. */
+/** The collapsed Tasks header: its title, its counts and the chevron. */
 const TASKS_HEADER: Piece[] = [
   { name: "chevron", selector: "[data-panel-expand-chevron] svg" },
-  { name: "title", selector: ":scope > span:first-child", letters: "H" },
+  { name: "title", selector: ":scope > span:first-child", letters: "x" },
   { name: "summary", selector: "[data-side-panel-compact]", letters: "x" },
 ];
 

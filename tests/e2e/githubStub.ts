@@ -9,6 +9,9 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { presentationBodyLimit, presentationCommentLimit } from "../../src/core/forge/presentation";
+import { fileAnswer } from "./githubStubFiles";
+import { appLimits } from "./githubStubLimits";
+import { runningRuns } from "./githubStubRuns";
 import {
   type GitHubStub,
   STUB_REVIEW_REFUSAL,
@@ -132,18 +135,6 @@ export async function startGitHubStub(
   // The default branch's version follows its check files, as a commit id follows its tree, so
   // two stand-ins with different files never share the app's answer for one version.
   let checkFilesVersion = createHash("sha1").update("{}").digest("hex");
-  const fileAnswer = (text: string | undefined, path: string) =>
-    text === undefined
-      ? { status: 404, json: { message: "Not Found" } }
-      : {
-          status: 200,
-          json: {
-            type: "file",
-            path,
-            encoding: "base64",
-            content: Buffer.from(text).toString("base64"),
-          },
-        };
   const dispatches: StubDispatch[] = [];
   const cancelledRuns = new Set<number>();
   let anyPull: StubPull | null = null;
@@ -165,6 +156,7 @@ export async function startGitHubStub(
     { name: "linux-checks", status: "completed", conclusion: "success" },
   ];
   let evidenceHead: string | undefined;
+  const evidenceRuns = runningRuns();
   let workflowReadFailure: { status: number; message: string } | undefined;
   const pullReadFailures = new Map<number, { status: number; message: string }>();
   const pullReadHolds = new Map<number, { asked: number; released: Promise<void> }>();
@@ -206,6 +198,7 @@ export async function startGitHubStub(
   let projects = [{ fullName: "octo/meterlab", private: true, updatedAt: "2026-09-20T10:00:00Z" }];
   /** Further accounts (`addAccount`), by the token each one's sign-in carries. */
   const accounts = new Map<string, StubAccount>();
+  const limits = appLimits();
   const signedRequests: { request: string; token: string }[] = [];
   const listed = (list: { fullName: string; private?: boolean; updatedAt?: string }[]) =>
     list.map((project) => ({
@@ -418,6 +411,11 @@ export async function startGitHubStub(
         signedRequests.push({ request: `${method} ${url.pathname}`, token });
         /** The further account this request's sign-in is, if it is one. */
         const account = accounts.get(token);
+        const refused = limits.refusal(path, token);
+        if (refused) {
+          send(refused.status, { message: refused.message });
+          return;
+        }
         // INF-285 F4: native evidence uses the same local endpoint override as the API.
         if (webHost === "github.com" && method === "POST" && path === "/user-attachments/assets") {
           const projectId = Number(url.searchParams.get("repository_id"));
@@ -723,6 +721,7 @@ export async function startGitHubStub(
             conclusion: "failure",
             html_url: `https://${webHost}/${owner}/${name}/actions/runs/10`,
           };
+          if (evidenceRuns.answer(rest, run, send)) return;
           const job = {
             id: 20,
             run_id: 10,
@@ -1557,8 +1556,9 @@ export async function startGitHubStub(
     },
     reruns: () => [...reruns],
     cancelledCheckRuns: () => [...cancelledCheckRuns],
-    serveWorkflowEvidence: (headSha) => {
+    serveWorkflowEvidence: (headSha, running) => {
       evidenceHead = headSha;
+      evidenceRuns.set(running);
     },
     rejectSignIn: () => {
       rejected = true;
@@ -1606,6 +1606,7 @@ export async function startGitHubStub(
     addAccount: (next) => {
       accounts.set(next.token, { ...next, projects: [...next.projects] });
     },
+    limitApps: limits.set,
     signedRequests: () => signedRequests.map((entry) => ({ ...entry })),
     setOpenChanges: (next) => {
       openChanges = next;

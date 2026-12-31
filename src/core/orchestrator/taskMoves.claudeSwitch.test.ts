@@ -46,7 +46,7 @@ describe("the Claude switch card's Move", () => {
     // The captain's words that met the spent allowance, held to its reset.
     const held = inbox.enqueue(taskId, "Carry on with the login fix.");
     inbox.markDelivered([held]);
-    inbox.releaseAfterProviderFailure([held], { notBefore: Date.now() + 2 * 60 * 60 * 1000 });
+    inbox.holds.releaseAfterProviderFailure([held], { notBefore: Date.now() + 2 * 60 * 60 * 1000 });
     const before = tasks.get(taskId);
     supervisor.cards.hostCards.raiseHostCard(
       claudeSwitchCard({
@@ -107,7 +107,7 @@ describe("the Claude switch card's Move", () => {
     await endTurn(crewmate, taskId, "Waiting for the allowance.");
     const held = inbox.enqueue(taskId, "Carry on with the login fix.");
     inbox.markDelivered([held]);
-    inbox.releaseAfterProviderFailure([held], { notBefore: Date.now() + 2 * 60 * 60 * 1000 });
+    inbox.holds.releaseAfterProviderFailure([held], { notBefore: Date.now() + 2 * 60 * 60 * 1000 });
     const answer = await supervisor.moves.switchAccount(taskId, "acct_pro", {
       fromLabel: "alex@example.com",
     });
@@ -486,9 +486,9 @@ describe("the Claude switch card's Move", () => {
       const held = h.inbox.enqueue(taskId, "Run the release checklist.");
       for (let end = 0; end < 2; end += 1) {
         h.inbox.markDelivered([held]);
-        h.inbox.releaseCut([held], { unexpected: true });
+        h.inbox.holds.releaseCut([held], { unexpected: true });
       }
-      expect(h.inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(h.inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
       return { ...h, taskId, moved };
     }
 
@@ -505,7 +505,7 @@ describe("the Claude switch card's Move", () => {
       supervisor.cardActions.act("card-claude-switch-acct_max", "move");
       await vi.waitFor(() => expect(tasks.get(taskId)?.accountId).toBe("acct_pro"));
       await tick();
-      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
       expect(moved.promptCalls).toEqual([]);
     });
 
@@ -517,7 +517,7 @@ describe("the Claude switch card's Move", () => {
       expect(answer.ok).toBe(true);
       await vi.waitFor(() => expect(tasks.get(taskId)?.model).toBe("openai-codex/gpt-6.1-sol"));
       await tick();
-      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
       expect(moved.promptCalls).toEqual([]);
     });
   });

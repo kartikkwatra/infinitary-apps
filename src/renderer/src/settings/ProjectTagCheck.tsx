@@ -111,7 +111,7 @@ export function ProjectTagCheck({
             >
               <span
                 role="status"
-                style={{ ...QUIET, fontFamily: "var(--font-mono)", flex: 1, minWidth: 0 }}
+                style={{ ...QUIET, fontFamily: "var(--font-ui)", flex: 1, minWidth: 0 }}
               >
                 {m.settingsProjectsTagsCheckProgress({
                   done: String(running.done),

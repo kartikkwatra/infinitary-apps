@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { SECRET_ROWS_WORDS, SECRETS_WORDS, secretRowField } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { allowButton } from "./allowMenu";
 import { cardBody } from "./frames";
 import { resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
@@ -116,7 +117,7 @@ test("crew uses that wait together share one Secrets card, answered by keys and 
       await regionShot(shownEntry(page), test.info().outputPath("shared-card-ticked.png"));
       // ⌘J lands on the first row's box; Enter on a box goes on to the next
       // row's without changing it, and Space unticks it (docs/keyboard.md).
-      const once = shownEntry(page).getByRole("button", { name: SECRETS_WORDS.once, exact: true });
+      const once = await allowButton(shownEntry(page), "once");
       await focusOn(once);
       await pressWindowKey(app, "J", ["meta"]);
       await untilFocused(boxA);
@@ -126,7 +127,7 @@ test("crew uses that wait together share one Secrets card, answered by keys and 
       await expect(boxC).not.toBeChecked();
       await expect(boxA).toBeChecked();
       await regionShot(shownEntry(page), test.info().outputPath("shared-card-unticked.png"));
-      // Past the last row, Enter puts focus on the default button, Only this time.
+      // Past the last row, Enter puts focus on the Allow button, which names the picked yes.
       await page.keyboard.press("Enter");
       await expect(once).toBeFocused();
       await page.keyboard.press("Enter");

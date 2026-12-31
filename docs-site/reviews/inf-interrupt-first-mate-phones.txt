@@ -1,0 +1,11 @@
+reviewed ar/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed de/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed es/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed fr/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed ja/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed ko/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed pt-br/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed ru/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed vi/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed zh-hans/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087
+reviewed zh-hant/the-first-mate.md #interrupt-your-first-mate read=cb4ef06031111a82 lines=cbcdd087

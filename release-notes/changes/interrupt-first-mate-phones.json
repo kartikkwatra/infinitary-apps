@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "interrupt-first-mate-phones",
+      "kind": "feature",
+      "area": "message-box",
+      "title": "Interrupt your first mate from your phone or tablet",
+      "body": "While your first mate works, the message box in the iPhone, iPad and Android apps has an Interrupt button just before Call or Send. Your message then waits, marked Interrupted, with Try again beside it. After 3 minutes without a word, a line under the box says so. It works once your first mate's computer has this version.",
+      "picture": {
+        "dark": "interrupt-first-mate-phones-dark.webp",
+        "light": "interrupt-first-mate-phones-light.webp",
+        "alt": "The message box on a phone while the first mate works, with the square Interrupt button before the hide-keyboard and Call buttons"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

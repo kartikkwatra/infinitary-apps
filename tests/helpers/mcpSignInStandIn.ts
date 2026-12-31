@@ -61,6 +61,8 @@ export type SignInStandInOptions = {
    * finds it.
    */
   documentAt?: string;
+  /** Characters in each one-time code, as an identity service's that carries its answer inside the code (#2030). */
+  codeLength?: number;
 };
 
 type Client = { id: string; redirects: string[]; secret?: string; scopes?: readonly string[] };
@@ -263,7 +265,7 @@ export async function serveSignIn<Server extends SignedInServer>(
         else if (url.searchParams.get("answer") === "decline")
           back.searchParams.set("error", "access_denied");
         else {
-          const code = token();
+          const code = token().padEnd(options.codeLength ?? 0, "c");
           const resource = url.searchParams.get("resource");
           const scope = url.searchParams.get("scope");
           codes.set(code, {

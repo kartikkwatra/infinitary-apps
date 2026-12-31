@@ -1,8 +1,8 @@
 import type { Card } from "@shared/cards";
 import type { FeedLine } from "@shared/feed";
 import { macBookResourcesView } from "@shared/macBookResourceReading";
+import { panelComputerResources } from "@shared/panelResources";
 import type { QuotaSnapshotView } from "@shared/quota";
-import { panelComputerResources } from "@shared/resources";
 import type {
   ProjectView,
   TaskBoard,

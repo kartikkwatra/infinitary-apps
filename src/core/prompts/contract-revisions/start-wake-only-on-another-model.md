@@ -8,5 +8,5 @@ A start on the named model raises no wake.
 The `crew` rows of the context block gain `model`, the model each started task runs on, so the first mate reads it there without a turn of its own.
 The wake's words are unchanged, as are `queued-started` for work whose wait ended, `queued-start-failed` and `asked-start-waits`.
 
-Its homes: the wake (`src/core/orchestrator/starts.ts`, `namedModelDiffers` in `namedModel.ts`) and the context block's crew rows (`firstmateContext.ts`).
+Its homes: the wake (`src/core/orchestrator/queuedStarts.ts`, `namedModelDiffers` in `namedModel.ts`) and the context block's crew rows (`firstmateContext.ts`).
 The fixed context does not change.

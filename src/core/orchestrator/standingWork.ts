@@ -244,7 +244,10 @@ class Follow {
       const behind = place?.behind ? tasks.get(place.behind) : undefined;
       if (behind) next.push(behind);
       else if (place && !place.passedOver) lines.push({ kind: "batch", repoId: place.repoId });
-      next.push(...waits.unstartedWaits(record), ...waits.underwayWaits(record));
+      next.push(
+        ...waits.taskWaits.unstartedWaits(record),
+        ...waits.taskWaits.underwayWaits(record),
+      );
     } else
       next.push(...tasks.graph.waitingOn(record.id).filter((task) => !TaskService.isClosed(task)));
     if (held.decisionCardOpen) lines.push({ kind: "your-captain" });

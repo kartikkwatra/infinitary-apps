@@ -4,6 +4,7 @@ import type { ForgeKind } from "@shared/forge";
 import { changeRequestHost } from "@shared/forgeKinds";
 import type { ForgeProject } from "@shared/forges";
 import type { PresentationDestination } from "@shared/presentationDestination";
+import type { ProjectBlock } from "@shared/projectBlocks";
 import type { ForgeApi } from "./api";
 import type { ForgeAttachments } from "./attachments";
 import type { ForgeContributions } from "./contributions";
@@ -69,6 +70,11 @@ export type ForgeChange = {
   /** Where the person can open it; null where the host has no page for it. */
   url: string | null;
   branch: string;
+  /**
+   * The app's own batch, whose record names its branch: a project may name batch branches as it
+   * likes, so `branch` alone need not tell.
+   */
+  batch?: true;
   headSha: string;
   /** Source repository when the host reports it, including when the source is a fork. */
   headRepo?: string;
@@ -151,6 +157,13 @@ export type ForgeCheck = {
    * its jobs are the checks, so nothing re-runs it by its name.
    */
   summary?: boolean;
+  /**
+   * A row for a workflow the version is expected to run and has no run of
+   * (`awaitedWorkflows.ts`), or for a check skipped on a batch's newly named
+   * branch (`batches/workflows.ts`): the app's own marker, never a check that
+   * ran.
+   */
+  awaited?: true;
   ref?: string;
   /** A commit status's description, as the host keeps it; the batch check's words. */
   detail?: string;
@@ -343,6 +356,17 @@ export type ForgeSkipMerge =
 export type { ForgeProject } from "@shared/forges";
 
 /**
+ * What a host says of a sign-in and one project: it opens; an organization
+ * stops it, as the host names it; the host hides it, or has none by that
+ * name; or no answer says.
+ */
+export type ProjectReading =
+  | { reads: "opens" }
+  | { reads: "blocked"; block: ProjectBlock }
+  | { reads: "hidden" }
+  | { reads: "unknown" };
+
+/**
  * Why a forge call failed, as a typed fact rather than words to match:
  * `transient` is a network or host hiccup worth a quiet retry; `sign-in` is
  * the host refusing who the app is (a 401); `permission` is the host
@@ -374,7 +398,7 @@ export class ForgeError extends Error {
 }
 
 /**
- * GitHub answered a read with a redirect to a repository by its number,
+ * GitHub answered a read with a redirect to a repository by its id,
  * which is how it answers an address a repository moved or was renamed
  * from. The gateway follows no redirect; `path` is where it pointed,
  * relative to the API, for a caller that may read there itself.
@@ -417,7 +441,7 @@ export class ForgeWriteError extends ForgeError {
 
 /**
  * The host refused a call for its rate limit: the sign-in's hourly
- * allowance is spent (a 403 or 429 with no calls left), or GitHub's
+ * rate limit is reached (a 403 or 429 with no calls left), or GitHub's
  * secondary limit holds it (a 403 or 429 with calls left), with the time
  * the host said to call again: a wait on a fact the host gave, not a
  * verdict on what was asked. The host did nothing with the call. Its
@@ -494,7 +518,7 @@ export function allowanceResetOf(caught: unknown): number | undefined {
  */
 export const HOST_WAIT_FLOOR_MS = 60_000;
 /**
- * The longest wait a repeated refusal grows to: the hourly allowance's own
+ * The longest wait a repeated refusal grows to: the hourly rate limit's
  * window, so a host that answers again is read within the hour.
  */
 const HOST_WAIT_CAP_MS = 60 * 60_000;
@@ -627,6 +651,8 @@ export interface Forge {
   storyDestination?(): Promise<PresentationDestination>;
   /** The person's projects on this host, newest first. */
   listProjects(): Promise<ForgeProject[]>;
+  /** What the host says stops its sign-in from opening this project; absent where a host names nothing of the kind. */
+  projectAccess?(): Promise<ProjectReading>;
   /** Every project the sign-in lists, and whether that was all; absent where the host pages none. */
   listProjectsPaged?(): Promise<{ projects: ForgeProject[]; complete: boolean }>;
   /** One project by its exact owner/name, or null; absent where the host cannot look one up. */

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { thisComputerSize } from "@core/browser/browserLimit";
 import { PANEL_BYTES_CAP, PANEL_FILE_CAP } from "@core/personal/panelGraph";
 import type { PanelFiles, PanelFilesRequest, PanelLibrary } from "@shared/personal/panelFiles";
 import { frameCsp, panelFrameCsp } from "@shared/plugins/containment";
@@ -24,14 +25,15 @@ import {
   type FrameLibPins,
   frameLibUrl,
   isFrameLibPath,
+  panelCardViewModule,
 } from "@shared/plugins/frameLib";
 import {
   FRAME_VOTE_AUTHOR_SCRIPT,
   FRAME_VOTE_AUTHOR_SHA256,
 } from "@shared/plugins/frameVoteScript";
 import { guardScript } from "@shared/plugins/frameWebRtc";
-import { panelCardViewModule } from "@shared/plugins/panelCards";
 import { cardLibraryTexts } from "./cardLibraries";
+import { panelMountLimit } from "./panelMountLimit";
 
 /**
  * The live template mounts the shell serves (phase 1's frame vehicle,
@@ -68,10 +70,19 @@ import { cardLibraryTexts } from "./cardLibraries";
 
 /** Template documents this registry will hold at once before refusing the next. */
 export const FRAME_MOUNT_CAP = 32;
-/** Scripted card documents held at once; the stack shows one card at a time. */
+/**
+ * Scripted card documents held at once: a window's shown, leaving, prepared and
+ * parked ones, and the few pressed ones the stage keeps (`WAITING_LIMIT`,
+ * src/renderer/src/cards/stageSlots.ts), with room for the card overlay's.
+ */
 export const CARD_MOUNT_CAP = 8;
-/** Panel documents held at once: two rails of three, with room for a remount. */
-export const PANEL_MOUNT_CAP = 16;
+/**
+ * The panel mount limit a registry is given when it is given none: this
+ * computer's own, sized from its memory (`panelMountLimit`, panelMountLimit.ts),
+ * read once when the module first loads. The app passes the stand-in-aware
+ * limit explicitly (`app.ts`), as it does for task browsers.
+ */
+export const PANEL_MOUNT_CAP = panelMountLimit(thisComputerSize());
 export type ServedFrameDocument = {
   body: string;
   csp: string;

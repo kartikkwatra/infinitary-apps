@@ -90,7 +90,7 @@ describe("the GitHub gateway for an unsafe data reader", () => {
     ]);
   });
 
-  // INF-8685: GitHub names a listing's next page by the repository's number,
+  // INF-8685: GitHub names a listing's next page by the repository id,
   // a path a reader is refused, so an outside intake round's listing of its
   // own issues stopped after the first page.
   it("lets an unsafe data reader follow its own listing's nextPath to the last page", async () => {

@@ -3,8 +3,8 @@ import * as m from "@shared/i18n/messages.generated";
 import { claimedPort } from "../helpers/claimedPort";
 import { openDevices } from "./deviceFixtures";
 import { launchApp } from "./launch";
+import { linkHere } from "./pairedBrowser";
 import { promptInput } from "./prompt";
-import { pressKey } from "./windowKeys";
 
 /**
  * A page on a Home Screen (docs/browser-door.md, "On an iPhone or iPad"),
@@ -24,12 +24,7 @@ test("a page on a Home Screen pairs with a pasted link, and says when a link doe
   try {
     const { page } = launched;
     await openDevices(page);
-    const add = page.locator('[data-device-add="browser"]');
-    await add.scrollIntoViewIfNeeded();
-    await pressKey(add, "Enter");
-    const shown = page.locator("[data-browser-panel] [data-browser-link]").first();
-    await expect(shown).toHaveText(/\/pair#/);
-    const link = (await shown.textContent()) ?? "";
+    const link = await linkHere(launched.app, page);
 
     browser = await chromium.launch();
     const context = await browser.newContext();

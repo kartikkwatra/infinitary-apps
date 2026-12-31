@@ -5,12 +5,12 @@ import {
   asPathsRead,
   findPaths,
   findRuns,
-  ON_SCREEN_PATTERNS,
   onScreenDetails,
   PATH_PATTERNS,
   PrivateDetailFinder,
   RUN_PATTERNS,
 } from "./privateDetails";
+import { ON_SCREEN_PATTERNS } from "./screenPatterns";
 
 /** What a card's page finds in `text`, by the bridge's own script. */
 const inPage = new Function(`${FRAME_PRIVATE_FINDER} return privateDetails;`)() as (

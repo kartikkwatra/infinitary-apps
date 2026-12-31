@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { retoldInstructions } from "../prompts/liveVoiceCall";
 import { openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
-import { Calls } from "./calls";
+import { Calls, callCapabilities } from "./calls";
 import { callTraces } from "./callTrace";
 import { CARD_NOTE_CHARS } from "./cardNote";
 import type { LiveVoiceKeys } from "./liveVoiceKeys";
@@ -390,28 +390,39 @@ describe("a call's end in its trace", () => {
     });
   });
 
-  it("keeps the provider's refusal when a quiet call's session cannot open again", async () => {
-    const traced = tracedCalls(models);
-    const started = await traced.start({}, listener);
-    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
-    traced.audio(started.callId, piece(false));
-    await until(() => standIn.closes === 1, "the quiet session closed");
-    now += 5 * 60_000;
-    standIn.refuseWith = 429;
-    traced.audio(started.callId, piece(true));
-    await until(() => ended[0], "the call ending");
-    expect(ended[0]).toMatchObject({ ended: "failed" });
-    expect((await traceLines(dir)).slice(-2)).toEqual([
-      { ms: 0, event: "session", why: "speech", callMs: 300_000, fromAudioMs: 150 },
-      {
-        ms: 0,
-        event: "end",
-        why: "failed",
-        callMs: 300_000,
-        error: "unreachable limited: Unexpected server response: 429",
-      },
-    ]);
-  });
+  // INF-16949: a session refused for the account's limit ends the call as `limited`, to a window or
+  // phone that lists `call-end-limited`, and an older one hears `provider-closed` for the call that was on.
+  it.each([
+    [true, "limited"],
+    [false, "provider-closed"],
+  ] as const)(
+    "keeps the provider's refusal when a quiet call's session cannot open again, to a listener reading limits: %s",
+    async (limited, reason) => {
+      const traced = tracedCalls(models);
+      const started = await traced.start(
+        {},
+        { ...listener, ...callCapabilities(limited ? ["call-end-limited"] : []) },
+      );
+      if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+      traced.audio(started.callId, piece(false));
+      await until(() => standIn.closes === 1, "the quiet session closed");
+      now += 5 * 60_000;
+      standIn.refuseWith = 429;
+      traced.audio(started.callId, piece(true));
+      await until(() => ended[0], "the call ending");
+      expect(ended[0]).toMatchObject({ ended: reason });
+      expect((await traceLines(dir)).slice(-2)).toEqual([
+        { ms: 0, event: "session", why: "speech", callMs: 300_000, fromAudioMs: 150 },
+        {
+          ms: 0,
+          event: "end",
+          why: "limited",
+          callMs: 300_000,
+          error: "unreachable limited: Unexpected server response: 429",
+        },
+      ]);
+    },
+  );
 });
 
 describe("each voice's session limits", () => {

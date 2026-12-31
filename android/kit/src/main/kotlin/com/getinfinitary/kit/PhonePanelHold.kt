@@ -34,11 +34,11 @@ class PhonePanelHold {
     fun missReload() { missed = true; held = mutableListOf() }
 
     /**
-     * What its page is handed now, once: all it missed when it [hears] or [acts] out of sight, nothing otherwise. A
-     * reread waits for the computer to be in reach: the page lists its store once and an ask out of reach is refused.
+     * What its page is handed now, once: all it missed when it [hears] or [takesTurns], nothing otherwise. A reread waits
+     * for the computer to be in reach: the page lists its store once and an ask out of reach is refused.
      */
-    fun take(hears: Boolean, acts: Boolean, inReach: Boolean): Due {
-        if (!hears && !acts) return Due.Nothing
+    fun take(hears: Boolean, takesTurns: Boolean, inReach: Boolean): Due {
+        if (!hears && !takesTurns) return Due.Nothing
         if (missed) {
             if (!inReach) return Due.Nothing
             missed = false
@@ -54,16 +54,21 @@ class PhonePanelHold {
 
     companion object {
         /**
-         * The milliseconds between the turns in which pages that act out of sight ([PhonePanel.actsOutOfSight]) are handed
-         * what they missed: the iPhone's `turnSeconds`.
+         * The milliseconds between the turns in which pages out of view are handed what they missed: those that act there
+         * ([PhonePanel.actsOutOfSight]) and those whose folded header shows their words. The iPhone's `turnSeconds`.
          */
         const val TURN_MS = 15_000L
 
         /**
-         * Whether such a page is handed what it missed in this turn: one a minute, and every turn only while its own code
-         * keeps it off the column, where a person waits for it.
+         * Whether such a page is handed what it missed in this turn: one a minute, and every turn only where a person
+         * waits for it: its own code keeps it off the column, or it is folded there.
          */
-        fun handsOver(turn: Int, keepsItselfOff: Boolean): Boolean = keepsItselfOff || turn % 4 == 0
+        fun handsOver(turn: Int, keepsItselfOff: Boolean, sight: PhonePanelStops.Sight): Boolean =
+            keepsItselfOff || sight == PhonePanelStops.Sight.Header || turn % 4 == 0
+
+        /** Whether a page that does not hear each push is still handed them in turns. */
+        fun takesTurns(sight: PhonePanelStops.Sight, actsOutOfSight: Boolean): Boolean =
+            actsOutOfSight || sight == PhonePanelStops.Sight.Header
 
         /** Whether a page hears each push as it lands: in view, or until its own code first says whether it shows. */
         fun hears(sight: PhonePanelStops.Sight, said: Boolean): Boolean =

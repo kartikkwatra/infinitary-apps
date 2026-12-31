@@ -2,7 +2,7 @@ import { INTEGRATIONS_COMMAND } from "../../../src/core/integrations";
 import { WRITE_ANSWERED_LEAD } from "../../../src/core/orchestrator/deliveryWakes";
 import { browserShellMessages } from "../browserScript";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
-import { calledTool, providerMessages, sinceLastUser } from "../providerRequest";
+import { calledTool, providerMessages, providerToolCalls, sinceLastUser } from "../providerRequest";
 
 /**
  * A crewmate reads the captain's notes through an MCP server he added
@@ -19,6 +19,21 @@ export const MCP_NOTES_REASON = "Find the reminders you asked me to summarize.";
 export const MCP_NOTES_CHANGE_MARKER = "add my reminder through the Notes server";
 export const MCP_NOTES_REMINDER = "Return the library books by Friday";
 
+/**
+ * What a crewmate says once it has reported. On a loaded computer the report's
+ * command outlives the shell's wait, so the report lands between two turns, and
+ * the app takes the words that end the next one as the newer report. Those words
+ * therefore repeat what the server answered.
+ */
+function closing(tail: string): { text: string } {
+  const said = providerToolCalls(JSON.stringify({ messages: JSON.parse(tail) })).findLast(
+    (call) => call.name === "report",
+  )?.args.text;
+  return typeof said === "string" && said.startsWith(MCP_NOTES_REPORT_PREFIX)
+    ? { text: said }
+    : { text: "Waiting for the captain." };
+}
+
 export const mcpNotes: Scenario =
   () =>
   ({ body, isFirstmate, wantsStream }) => {
@@ -29,7 +44,7 @@ export const mcpNotes: Scenario =
     )
       return undefined;
     const current = sinceLastUser(body);
-    if (calledTool(current.tail, "report")) return { text: "Waiting for the captain." };
+    if (calledTool(current.tail, "report")) return closing(current.tail);
     if (
       current.user.includes(WRITE_ANSWERED_LEAD) ||
       current.user.startsWith("[fm-op] the captain's click on ask")
@@ -135,7 +150,7 @@ export const mcpNotesTwice: Scenario =
   ({ body, isFirstmate, wantsStream }) => {
     if (isFirstmate || !wantsStream || !body.includes(MCP_NOTES_TWICE_MARKER)) return undefined;
     const current = sinceLastUser(body);
-    if (calledTool(current.tail, "report")) return { text: "Waiting for the captain." };
+    if (calledTool(current.tail, "report")) return closing(current.tail);
     const addNote = (text: string): ScenarioAnswer => ({
       calls: [
         {
@@ -193,60 +208,90 @@ export const MCP_NOTES_THREE = [
   { text: "Pack the tent for the trip", reason: "Add the third reminder you asked for." },
 ] as const;
 
-export const mcpNotesThree: Scenario =
-  () =>
-  ({ body, isFirstmate, wantsStream }) => {
-    if (isFirstmate || !wantsStream || !body.includes(MCP_NOTES_THREE_MARKER)) return undefined;
-    const current = sinceLastUser(body);
-    if (calledTool(current.tail, "report")) return { text: "Waiting for the captain." };
-    if (current.user.includes(WRITE_ANSWERED_LEAD))
-      return {
-        calls: [{ name: "report", args: { text: `${MCP_NOTES_REPORT_PREFIX}${current.user}` } }],
-      };
-    // The same reading of the shell as the change above, over every call so far.
-    const shell = browserShellMessages(providerMessages(body));
-    if (shell.pending) return { text: "The integrations command is still running." };
-    const readings = shell.readings
-      .filter((message) => message.role === "tool")
-      .map((message) => message.text);
-    const answer = readings.at(-1) ?? "";
-    if (/^running: /m.test(answer) || /^code: BUSY$/m.test(answer))
-      return { calls: [{ name: "bash", args: { command: INTEGRATIONS_COMMAND } }] };
-    // Each kept call names its ask: the first raised the card, the others joined it.
-    const asks = [
-      ...new Set(
-        readings.flatMap((text) =>
-          [...text.matchAll(/\bask (ia[a-f0-9]+)/g)].map((match) => match[1]),
+export const mcpNotesThree: Scenario = crewmateCallsInTurn({
+  marker: MCP_NOTES_THREE_MARKER,
+  name: MCP_NOTES_NAME,
+  calls: MCP_NOTES_THREE.map(({ text, reason }) => ({
+    action: "add_note",
+    input: { text },
+    reason,
+  })),
+});
+
+/** One call a scripted caller makes of a stand-in server's action. */
+export type StandInCall = { action: string; input: Record<string, unknown>; reason: string };
+
+/**
+ * A crewmate whose brief carries `marker` makes `calls` on the server `name`
+ * one after another, each in its own shell once the one before it was kept,
+ * reports that it waits on the card the first raised, and reports what it
+ * hears of the captain's answer after the usual prefix.
+ */
+export function crewmateCallsInTurn({
+  marker,
+  name,
+  calls,
+}: {
+  marker: string;
+  name: string;
+  calls: readonly StandInCall[];
+}): Scenario {
+  return () =>
+    ({ body, isFirstmate, wantsStream }) => {
+      if (isFirstmate || !wantsStream || !body.includes(marker)) return undefined;
+      const current = sinceLastUser(body);
+      if (calledTool(current.tail, "report")) return closing(current.tail);
+      if (current.user.includes(WRITE_ANSWERED_LEAD))
+        return {
+          calls: [{ name: "report", args: { text: `${MCP_NOTES_REPORT_PREFIX}${current.user}` } }],
+        };
+      // The same reading of the shell as the change above, over every call so far.
+      const shell = browserShellMessages(providerMessages(body));
+      if (shell.pending) return { text: "The integrations command is still running." };
+      const readings = shell.readings
+        .filter((message) => message.role === "tool")
+        .map((message) => message.text);
+      const answer = readings.at(-1) ?? "";
+      if (/^running: /m.test(answer) || /^code: BUSY$/m.test(answer))
+        return { calls: [{ name: "bash", args: { command: INTEGRATIONS_COMMAND } }] };
+      // Each kept call names its ask: the first raised the card, the others joined it.
+      const asks = [
+        ...new Set(
+          readings.flatMap((text) =>
+            [...text.matchAll(/\bask (ia[a-f0-9]+)/g)].map((match) => match[1]),
+          ),
         ),
-      ),
-    ];
-    if (readings.length > 0 && !/\bask ia[a-f0-9]+/.test(answer))
-      return { calls: [{ name: "report", args: { text: `${MCP_NOTES_REPORT_PREFIX}${answer}` } }] };
-    const next = MCP_NOTES_THREE[asks.length];
-    if (next)
+      ];
+      if (readings.length > 0 && !/\bask ia[a-f0-9]+/.test(answer))
+        return {
+          calls: [{ name: "report", args: { text: `${MCP_NOTES_REPORT_PREFIX}${answer}` } }],
+        };
+      const next = calls[asks.length];
+      if (next)
+        return {
+          calls: [
+            {
+              name: "bash",
+              args: {
+                command: `${INTEGRATIONS_COMMAND} call '${name}' ${next.action} '${JSON.stringify(next.input)}' --reason '${next.reason}'`,
+              },
+            },
+          ],
+        };
       return {
         calls: [
           {
-            name: "bash",
+            name: "report",
             args: {
-              command: `${INTEGRATIONS_COMMAND} call ${MCP_NOTES_NAME} add_note '${JSON.stringify({ text: next.text })}' --reason '${next.reason}'`,
+              text: "The app is asking for these actions.",
+              summary: "The app is asking for these actions.",
+              waiting_on_captain: {
+                reason: "Choose whether the actions may run",
+                card_id: `integration-ask-${asks[0]}`,
+              },
             },
           },
         ],
       };
-    return {
-      calls: [
-        {
-          name: "report",
-          args: {
-            text: "The app is asking for these actions.",
-            summary: "The app is asking for these actions.",
-            waiting_on_captain: {
-              reason: "Choose whether the actions may run",
-              card_id: `integration-ask-${asks[0]}`,
-            },
-          },
-        },
-      ],
     };
-  };
+}

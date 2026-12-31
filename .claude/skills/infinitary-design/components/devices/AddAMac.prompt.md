@@ -105,7 +105,7 @@ Devices says where that connection stands (`DevicesTab.prompt.md`, "Reached over
 **Nearby.**
 While + A computer's address form is open, the computers on this network with Remote Login on stand under the field, so the captain can pick one instead of knowing its address (captain's pick on FI3-1361).
 This computer only listens for what Remote Login announces; it never tries the addresses around it.
-A micro label `ON THIS NETWORK` stands over one row per computer: its own name in `--text-sm --fg-1`, drawn as text, then the address it fills in, in mono `--text-xs --fg-3`, "sam@Sams-Mac-mini.local", with the person's own user name before the `@`.
+A micro label `On this network` stands over one row per computer: its own name in `--text-sm --fg-1`, drawn as text, then the address it fills in, in mono `--text-xs --fg-3`, "sam@Sams-Mac-mini.local", with the person's own user name before the `@`.
 A computer already on Your devices adds "on your list" on the right, in mono `--fg-3`; it can still be picked.
 This computer is never a row.
 A row's hover is `--bg-2` on `--radius-s`.

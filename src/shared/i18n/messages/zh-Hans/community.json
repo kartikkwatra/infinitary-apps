@@ -1,16 +1,25 @@
 {
   "communityAbout": "关于",
   "communityAdd": "添加",
+  "communityAddCount": {
+    "plural": "count",
+    "other": "添加 {count} 次"
+  },
   "communityAddNamed": "添加 {name}",
   "communityAdded": "已添加",
   "communityAddedNoPanels": "你还没有添加面板。",
   "communityAddedNoRunbooks": "你还没有添加操作手册。",
+  "communityAdds": "添加次数",
+  "communityAddsFew": "添加不到 10 次",
+  "communityAddsMonth": "{total} 次，其中最近 30 天 {month} 次",
   "communityAllFiles": "所有文件",
   "communityAllKinds": "全部",
   "communityAwayAdd": "{computer} 无法连接，现在无法添加任何内容。",
+  "communityAwayChange": "{computer} 无法连接，现在无法更改任何内容。",
+  "communityAwayOwn": "{computer} 无法连接。它恢复连接后，会显示你添加和制作的内容。",
   "communityAwayRead": "{computer} 无法连接。它恢复连接后，会显示大家分享的内容。",
   "communityBackTo": "返回{tab}",
-  "communityBy": "作者 {author} · v{version}",
+  "communityBy": "作者 {author}\u2003v{version}",
   "communityByAuthor": "作者 {author}",
   "communityCrewCare": "把关",
   "communityCrewChanges": "对 {files} 的更改所做的审查",
@@ -37,6 +46,7 @@
   "communityFind": "查找操作手册或面板",
   "communityGuideWhen": "大副何时使用",
   "communityInside": "包含内容",
+  "communityItemUpdateThere": "请更新 {computer} 上的 Infinitary，以查看包含的内容。",
   "communityLicense": "许可证",
   "communityMine": "我的",
   "communityMineFailed": "无法读取你制作的内容。",
@@ -46,11 +56,18 @@
   "communityMineNoRunbooks": "你还没有制作操作手册。可以请大副做一个。",
   "communityMineNotShared": "未分享。",
   "communityMineShared": "已分享，版本 {version}。",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "other": "已分享，版本 {version}，添加 {count} 次。"
+  },
+  "communityMineSharedFew": "已分享，版本 {version}，添加不到 10 次。",
   "communityMineSharing": "正在分享。公开任何内容之前，会有卡片先问你。",
   "communityMineSignedOut": "请在设置中登录 GitHub，以查看它是否已分享。",
   "communityMineTakenBack": "你已撤回。添加过它的人会保留自己的副本。",
   "communityMineTakingBack": "正在撤回。更改任何内容之前，会有卡片先问你。",
   "communityMoreBy": "{author} 的更多分享",
+  "communityMostAddedPanels": "添加最多的面板",
+  "communityMostAddedRunbooks": "添加最多的操作手册",
   "communityNewestPanels": "最新面板",
   "communityNewestRunbooks": "最新操作手册",
   "communityNoMatch": "没有与“{words}”匹配的分享内容。",
@@ -60,6 +77,11 @@
   "communityNoRunbooks": "还没有人分享操作手册。",
   "communityNotRead": "尚未读取。",
   "communityNothing": "无",
+  "communityOrder": "排序",
+  "communityOrderAdded": "添加最多",
+  "communityOrderBest": "最匹配",
+  "communityOrderNewest": "最新",
+  "communityOrderUpdated": "最近更新",
   "communityOtherFiles": "未以文本显示：{files}。",
   "communityOutOfReach": "无法访问列表。上次读取：{ago}。",
   "communityOutOfReachNever": "无法访问列表。请检查网络连接，然后重试。",
@@ -68,6 +90,10 @@
     "other": "{count} 个面板"
   },
   "communityPanels": "面板",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "other": "{count} 个面板，添加最多在前"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "other": "{count} 个面板，最匹配在前"
@@ -77,10 +103,16 @@
     "other": "{count} 个面板，最新在前"
   },
   "communityPanelsPlace": "分享的面板",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "other": "{count} 个面板，最近更新在前"
+  },
   "communityPartCount": {
     "plural": "count",
     "other": "{count} 个卡片部件"
   },
+  "communityPictureMadeUp": "虚构数据，由此面板绘制。",
+  "communityPictureOf": "{name} 的图片",
   "communityPlaceWords": "查找, 添加, 浏览, 其他人",
   "communityReading": "正在读取列表…",
   "communityReadingFiles": "正在读取文件…",
@@ -88,6 +120,10 @@
   "communityReportNamed": "举报 {name}",
   "communityRepository": "仓库",
   "communityRunbooks": "操作手册",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "other": "{count} 个操作手册，添加最多在前"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "other": "{count} 个操作手册，最匹配在前"
@@ -97,6 +133,10 @@
     "other": "{count} 个操作手册，最新在前"
   },
   "communityRunbooksPlace": "分享的操作手册",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "other": "{count} 个操作手册，最近更新在前"
+  },
   "communityShareNewVersion": "分享新版本",
   "communityShareNewVersionNamed": "分享 {name} 的新版本",
   "communityShared": "大家分享的操作手册和面板",
@@ -116,7 +156,6 @@
     "plural": "count",
     "other": "显示全部 {count} 个版本"
   },
-  "communityShowMore": "显示更多",
   "communityShowMoreCount": {
     "plural": "count",
     "other": "再显示 {count} 个"
@@ -134,6 +173,8 @@
   "communityTryAgain": "重试",
   "communityUnreadable": "此版本的 Infinitary 无法读取最新列表。请更新 Infinitary 后查看。",
   "communityUpdateThere": "请更新 {computer} 上的 Infinitary，以查看大家分享的内容。",
+  "communityUpdatedPanels": "最近更新的面板",
+  "communityUpdatedRunbooks": "最近更新的操作手册",
   "communityVersionShared": "{version}，{day}分享",
   "communityVersions": {
     "plural": "count",

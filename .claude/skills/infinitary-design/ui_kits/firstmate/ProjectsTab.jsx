@@ -6,7 +6,7 @@
 const NS=window.InfinitaryDesignSystem_94f559;
 const {Button,Input,Switch}=NS;
 const {GroupedPills}=window.GroupedPills;
-const label={fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)"};
+const label={fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)"};
 const intro={fontSize:"var(--text-sm)",color:"var(--fg-3)",margin:"6px 0 14px"};
 const box={background:"var(--bg-1)",border:"1px solid var(--line-1)",borderRadius:"var(--radius-m)"};
 const mono={fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"};
@@ -71,7 +71,7 @@ function ProjectLine({project,folder,onOpen}){
     <button type="button" data-project-line={p.id} onClick={onOpen} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,width:"100%",padding:"12px 18px",background:"transparent",border:"none",cursor:"pointer",textAlign:"left",color:"inherit",font:"inherit"}}>
       <span style={{display:"flex",alignItems:"baseline",gap:12,minWidth:0}}>
         <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-sm)",color:"var(--fg-1)",whiteSpace:"nowrap"}}>{p.name}</span>
-        {words.length>0&&<span style={{...mono,whiteSpace:"nowrap"}}>{words.join(" · ")}</span>}
+        {words.length>0&&<span style={{...mono,whiteSpace:"nowrap"}}>{words.join(" ")}</span>}
         {!p.personal&&!inFolder(p,folder)&&<span style={{...mono,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0}}>{p.path}</span>}
       </span>
       <span style={{display:"inline-flex",color:"var(--fg-3)",flexShrink:0}}>{chevron}</span>
@@ -108,7 +108,7 @@ function ProjectPage({project,onBack,onPatch,onRemove}){
     <span ref={back} style={{display:"inline-block",marginLeft:-12,marginBottom:8}}><Button variant="ghost" size="sm" icon={backChevron} onClick={onBack}>Projects</Button></span>
     <div style={{display:"flex",alignItems:"baseline",gap:12,marginBottom:14}}>
       <h2 style={{margin:0,fontSize:"var(--text-md)",fontWeight:500,fontFamily:"var(--font-mono)",color:"var(--fg-1)"}}>{p.name}</h2>
-      {!p.personal&&<span style={mono}>{p.key} · 1 repository</span>}
+      {!p.personal&&<span style={mono}>{p.key} 1 repository</span>}
     </div>
     {p.personal?<div style={{...box,padding:"0 18px"}}>{changes}</div>:<>
       <div style={groupLabel}>Project</div>
@@ -176,7 +176,7 @@ function AddProjectRow({folder,signedIn,onAdd}){
           <p style={{...formLabel,margin:"0 0 8px"}}>Your GitHub repos</p>
           <Input aria-label="Find a repo" placeholder="Find a repo" value={search} onChange={(e)=>setSearch(e.target.value)}/>
           {REPOS.filter(r=>r.name.includes(search.toLowerCase())).map(r=><div key={r.name} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid var(--line-1)"}}>
-            <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-sm)",color:"var(--fg-1)"}}>{r.name}{r.private&&<span style={{fontFamily:"var(--font-ui)",color:"var(--fg-3)"}}> · private</span>}</span>
+            <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-sm)",color:"var(--fg-1)"}}>{r.name}{r.private&&<span style={{fontFamily:"var(--font-ui)",color:"var(--fg-3)"}}> private</span>}</span>
             {added.has(r.name)?<span style={quiet}>added</span>:<Button variant="secondary" size="sm" onClick={()=>clone(r.name)}>Add</Button>}
           </div>)}
         </div>}

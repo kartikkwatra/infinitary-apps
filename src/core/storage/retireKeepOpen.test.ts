@@ -160,7 +160,7 @@ describe("migration 73 retires saved keep-open choices", () => {
     expect(new CardStore(after).history("open")).toEqual(history);
     expect(new CardStore(after).observations("open")).toEqual(observations);
     const queue = new InboxStore(after);
-    queue.resetInFlight();
+    queue.holds.resetInFlight();
     expect([...queue.pending("firstmate"), ...queue.pending("task:crew")].map(renderWake)).toEqual(
       expected,
     );

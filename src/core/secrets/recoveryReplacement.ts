@@ -117,7 +117,10 @@ export async function replaceSecretHome(
           ? await ready.journal.snapshot()
           : await openRecoveryHistory(dir, custody, now);
     if (typeof history === "string") return history;
-    stage = await stageRecovery(dir, contents, history, now(), standby?.devices);
+    // A takeover seals again to the locks its file carried; a restore or a
+    // new start here keeps the ones this home's Secrets hold now.
+    const locks = standby ? standby.locks : (ready?.authority.authority.standbyLocks ?? []);
+    stage = await stageRecovery(dir, contents, history, now(), standby?.devices, locks);
     if (window && !window.active()) return "refused";
     const result = await stage.commit(custody, expected);
     if (result === "committed" || result === "unknown") host.retire();

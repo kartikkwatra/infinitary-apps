@@ -39,7 +39,7 @@ patchedDependencies:
   electron-vite@5.0.0: 60e136d369686e9fbedf28afd014aeee35f6fbf0f78f7d0c277bfb63d93ecb7c
   playwright-core@1.62.1: ecb4d51a25f82c23efc7e0d905040d0df6fae451292dd3b1861b7c9220dba02b
   playwright@1.62.1: 7f360a5b1d7c7d8bb4aefd732854d6f19380938c10a9d8078609e6ee6827a9dc
-  vitest@4.1.12: 4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63
+  vitest@4.1.12: 67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede
 
 importers:
 
@@ -213,7 +213,7 @@ importers:
         version: 7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+        version: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
 
   scripts/x-release-text:
     dependencies:
@@ -5839,7 +5839,7 @@ snapshots:
       '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
       playwright: 1.62.1(patch_hash=7f360a5b1d7c7d8bb4aefd732854d6f19380938c10a9d8078609e6ee6827a9dc)
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -5855,7 +5855,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
       ws: 8.23.0
     transitivePeerDependencies:
       - bufferutil
@@ -5875,7 +5875,7 @@ snapshots:
       obug: 2.1.4
       std-env: 4.2.0
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
     optionalDependencies:
       '@vitest/browser': 4.1.12(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))(vitest@4.1.12)
 
@@ -8638,7 +8638,7 @@ snapshots:
       jiti: 2.7.0
       yaml: 2.9.0
 
-  vitest@4.1.12(patch_hash=4f3e2df2b8aa5fbc3e0bbbf05f9979213f9084675eb97c54a5bdd4a5504b9a63)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)):
+  vitest@4.1.12(patch_hash=67db8b408ccf80b9dfbcdd3590526256e0d4befc8dd2230bebef822c0e1e5ede)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))

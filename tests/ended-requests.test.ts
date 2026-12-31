@@ -13,7 +13,7 @@ import {
 import { combine } from "../src/core/batches/combine";
 import type { BatchChange } from "../src/shared/batches";
 import { AT, run as git, host, write } from "./helpers/combineHost";
-import { githubScript, loadYamlFile, root } from "./helpers/releaseWorkflows";
+import { firstTry, githubScript, loadYamlFile, root } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -466,7 +466,9 @@ describe("ended-requests.yml", () => {
     expect(Object.keys(workflow.jobs)).toEqual(["end"]);
     expect(job["runs-on"]).toBe("ubuntu-24.04");
     expect(job.permissions).toEqual({ contents: "read", actions: "write" });
-    const checkouts = job.steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(job.steps).filter((step) =>
+      step.uses?.startsWith("actions/checkout@"),
+    );
     expect(checkouts.map((step) => step.with)).toEqual([
       {
         "persist-credentials": false,
@@ -474,6 +476,6 @@ describe("ended-requests.yml", () => {
         "sparse-checkout-cone-mode": false,
       },
     ]);
-    expect(job.steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(job.steps).filter((step) => step.run)).toEqual([]);
   });
 });

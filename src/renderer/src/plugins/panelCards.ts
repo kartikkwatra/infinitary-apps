@@ -9,7 +9,7 @@ import {
   panelCardEmitSchema,
   panelCardIdSchema,
   panelCardKeptSchema,
-} from "@shared/plugins/panelCards";
+} from "@shared/plugins/panelCardEmit";
 import { type PanelCardEntry, panelCardEntryId, shownEntry } from "../app/stack";
 import { useShellStore } from "../app/store";
 import { windowGesture } from "./frames/frameActivation";

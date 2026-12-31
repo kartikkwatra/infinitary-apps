@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { type CpuInfo, cpus } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
-import type { DiskObservation, DiskReceipt } from "@shared/diskResources";
+import type {
+  DiskObservation,
+  DiskReceipt,
+  DiskTaskSpace,
+  DiskTasksRequest,
+} from "@shared/diskResources";
 import {
   type FseventsdReading,
   type MachineShare,
@@ -32,6 +37,7 @@ import {
   processResources,
 } from "./processResources";
 import { processRoots } from "./processRoots";
+import { clearableFolders, readTaskSpace } from "./taskSpace";
 import { folderOwners, prefixesOf, readWorkingFolders } from "./workingFolders";
 
 export type CpuWindow = { epoch: string; start: number; end: number };
@@ -195,6 +201,29 @@ export class ResourceSampler {
       return { processes, owners };
     });
     return { epoch: this.epoch, sequence, disk };
+  }
+
+  private taskSpace?: { key: string; result: Promise<DiskTaskSpace[] | null> };
+
+  /**
+   * The open tasks whose own files hold the most of the volumes named (./taskSpace.ts). Askers of
+   * the same volumes share one measurement, since each reads every open task's folders.
+   */
+  readTaskSpace({ epoch, volumes }: DiskTasksRequest): Promise<DiskTaskSpace[] | null> {
+    const start = this.options.disk?.discovery?.ownSpace;
+    if (!start || !this.disk || epoch !== this.epoch) return Promise.resolve(null);
+    const key = volumes.toSorted((a, b) => a - b).join();
+    if (this.taskSpace?.key === key) return this.taskSpace.result;
+    const workArea = this.options.disk?.roots.find(({ location }) => location.kind === "work-area");
+    const result = readTaskSpace(
+      start,
+      clearableFolders(this.diskTasks(), workArea?.path),
+      this.disk.devicesOf(volumes),
+    ).finally(() => {
+      if (this.taskSpace?.result === result) this.taskSpace = undefined;
+    });
+    this.taskSpace = { key, result };
+    return result;
   }
 
   /**

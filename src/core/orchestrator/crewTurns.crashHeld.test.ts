@@ -108,7 +108,7 @@ describe("a crewmate turn the app stops under twice", () => {
     expect(supervisor.hostOps.runTaskOp(taskId, "continue-task")).toBe(m.taskMoveCrashHeld());
     await settle();
     expect(crewmate.promptCalls).toHaveLength(prompts);
-    expect(new InboxStore(db).stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(new InboxStore(db).holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     await supervisor.disposeAll();
   });
 
@@ -122,7 +122,7 @@ describe("a crewmate turn the app stops under twice", () => {
       await supervisor.watch.sweepInbox(clock.now);
       await settle();
     }
-    expect(new InboxStore(db).stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(new InboxStore(db).holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
     await settle();
     const prompts = crewmate.promptCalls.length;
@@ -137,7 +137,7 @@ describe("a crewmate turn the app stops under twice", () => {
       data: { said: { m: "taskRecordLeftBacklogHeldFirstmate" } },
     });
     expect(crewmate.promptCalls).toHaveLength(prompts);
-    expect(new InboxStore(db).stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(new InboxStore(db).holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     await supervisor.disposeAll();
   });
 
@@ -166,7 +166,7 @@ describe("a crewmate turn the app stops under twice", () => {
       },
     });
     expect(crewmate.promptCalls).toHaveLength(prompts);
-    expect(new InboxStore(db).stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(new InboxStore(db).holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     await supervisor.disposeAll();
   });
 
@@ -182,7 +182,7 @@ describe("a crewmate turn the app stops under twice", () => {
         `${RESTART_REPLAY_NOTE}\n\nrun the release checklist`,
       );
     }
-    expect(new InboxStore(db).stuck(taskId)).toBeUndefined();
+    expect(new InboxStore(db).holds.stuck(taskId)).toBeUndefined();
     expect(crashHeld(wakes)).toEqual([]);
     await supervisor.disposeAll();
   });
@@ -205,7 +205,7 @@ describe("a crewmate turn the app stops under twice", () => {
     await settle();
     expect(crewmate.promptCalls.at(-1)).toBe(`${RESTART_REPLAY_NOTE}\n\nrun the release checklist`);
     await cutThere(crewmate, taskId, true);
-    expect(new InboxStore(db).stuck(taskId)).toBeUndefined();
+    expect(new InboxStore(db).holds.stuck(taskId)).toBeUndefined();
     expect(crashHeld(wakes)).toEqual([]);
     await supervisor.disposeAll();
   });
@@ -236,7 +236,7 @@ describe("a crewmate turn the app stops under twice", () => {
         },
       );
       wakes = told(running);
-      inbox.resetInFlight([], { unexpected: true });
+      inbox.holds.resetInFlight([], { unexpected: true });
       running.turns.tellCrashHolds();
       passGrace();
       await running.watch.sweepInbox(clock.now);
@@ -272,7 +272,7 @@ describe("a crewmate turn the app stops under twice", () => {
     await settle();
     expect(bootCrewmate.promptCalls).toEqual([]);
     expect(new InboxStore(db).allFor(taskId)).toHaveLength(2);
-    expect(new InboxStore(db).stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(new InboxStore(db).holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     // Each boot's ask names the same hold, which the first mate's lane keeps once.
     const onces = crashHeld(wakes).map((wake) => wake.once);
     expect(onces[0]).toMatch(/^crash-held:\d+$/);

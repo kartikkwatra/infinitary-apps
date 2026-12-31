@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { AccountSpend } from "@shared/quota";
 import { createContext, useContext } from "react";
@@ -37,10 +38,10 @@ export function SpendLine({
   );
   return (
     <span className={className} data-account-spend={accountId}>
-      {parts.join(" · ")}
+      {parts.join(FACT_GAP)}
       {onAddPrices && unpricedModels?.length ? (
         <>
-          {" · "}
+          {FACT_GAP}
           <button type="button" className="fm-custom-link fm-spend-link" onClick={onAddPrices}>
             {m.settingsSpendAddPrices()}
           </button>

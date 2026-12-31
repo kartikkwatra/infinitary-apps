@@ -1,9 +1,9 @@
 import { existsSync, realpathSync } from "node:fs";
-import { BATCH_BRANCH_PREFIX } from "@shared/batches";
+import { BATCH_BRANCH_PREFIX, batchBranchName } from "@shared/batchBranchName";
 import { type SaidPart, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { defaultBranchName, isAncestor, resolveCommit } from "./changeReading";
-import { git, withWorktreeFiles } from "./git";
+import { configMatching, git, withWorktreeFiles } from "./git";
 
 /**
  * A task's branch (docs/architecture.md, "A task's branch"): how a new one
@@ -26,6 +26,9 @@ export const TASK_BRANCH_PREFIX = "fm/task-";
 
 /** The per-branch git setting that names the task a branch belongs to. */
 const MARK = "infinitaryTask";
+
+/** Every task's mark, as a pattern for `configMatching`. */
+export const TASK_MARKS = `^branch\\..*\\.${MARK.toLowerCase()}$`;
 
 /**
  * The branch a working copy is made on when no name reaches it: a computer
@@ -70,7 +73,7 @@ export function branchSlug(text: string): string {
  * Why git would refuse `name` as a branch, in words, or undefined when it
  * takes it: the rules of `git check-ref-format --branch`.
  */
-function gitRefusal(name: string): string | undefined {
+export function gitRefusal(name: string): string | undefined {
   if (!name) return "is empty";
   if (name === "HEAD") return "is HEAD";
   if (name.startsWith("-")) return "starts with a hyphen";
@@ -89,16 +92,25 @@ function gitRefusal(name: string): string | undefined {
 
 /**
  * Filing checks Git syntax and reserves `fm/task-` names, `infinitary-batch`
- * and its descendants. Ownership and collisions need the destination at start.
+ * and its descendants, and the same under the project's own batch branch name.
+ * Ownership and collisions need the destination at start.
  */
-export function branchNameRefusal(name: string): string | undefined {
+export function branchNameRefusal(
+  name: string,
+  project?: { batchBranch?: string },
+): string | undefined {
   const refused = gitRefusal(name);
   if (refused) return `The branch name "${name}" ${refused}; git takes no such branch name.`;
   if (name.startsWith(TASK_BRANCH_PREFIX))
     // i18n-exempt: the agent receives this refusal when filing a branch or declaring a rebuild.
     return `The branch name "${name}" starts with ${TASK_BRANCH_PREFIX}, which the app keeps for existing tasks.`;
-  if (name === BATCH_BRANCH_PREFIX.slice(0, -1) || name.startsWith(BATCH_BRANCH_PREFIX))
-    return `The branch name "${name}" starts with ${BATCH_BRANCH_PREFIX}, which the app keeps for its batches.`;
+  for (const batches of [BATCH_BRANCH_PREFIX, batchBranchName(project ?? {})]) {
+    if (name.startsWith(batches))
+      return `The branch name "${name}" starts with ${batches}, which the app keeps for its batches.`;
+    if (batches.startsWith(`${name}/`))
+      // i18n-exempt: the agent receives this refusal when filing a branch or declaring a rebuild.
+      return `The branch name "${name}" would keep Git from making the ${batches} branches the app keeps for its batches.`;
+  }
   return undefined;
 }
 
@@ -344,14 +356,14 @@ export async function markTaskBranch(
   taskId: string,
 ): Promise<void> {
   // Several tasks arriving at one home at once mark their branches together (#1587).
-  await withWorktreeFiles(repoDir, () =>
+  await withWorktreeFiles(repoDir, "mark-task-branch", () =>
     git(repoDir, ["config", `branch.${branch}.${MARK}`, taskId]),
   );
 }
 
 /** Takes the task's mark off `branch`, which stays as an ordinary branch (`adoptTaskBranch`). */
 export async function unmarkTaskBranch(repoDir: string, branch: string): Promise<void> {
-  await withWorktreeFiles(repoDir, () =>
+  await withWorktreeFiles(repoDir, "unmark-task-branch", () =>
     git(repoDir, ["config", "--unset-all", `branch.${branch}.${MARK}`]),
   );
 }
@@ -361,21 +373,20 @@ export async function unmarkTaskBranch(repoDir: string, branch: string): Promise
  * each marked branch, and each `fm/task-<id>` branch by its name. A mark
  * whose branch is gone is not one. Empty when the folder is no repository.
  */
-export async function taskBranches(
-  repoDir: string,
-  signal?: AbortSignal,
-): Promise<{ branch: string; taskId: string }[]> {
-  let heads: string;
-  try {
-    heads = await git(
-      repoDir,
-      ["for-each-ref", "--format=%(refname)", "refs/heads"],
-      signal ? { signal } : {},
-    );
-  } catch (error) {
-    if (signal) throw error;
-    return [];
-  }
+export async function taskBranches(repoDir: string): Promise<{ branch: string; taskId: string }[]> {
+  const heads = await headsIn(repoDir).catch(() => undefined);
+  if (heads === undefined) return [];
+  const settings = await configMatching(repoDir, TASK_MARKS).catch(() => new Map());
+  return taskBranchesAmong(heads, settings);
+}
+
+const headsIn = (repoDir: string, limitMs?: number): Promise<string> =>
+  git(repoDir, ["for-each-ref", "--format=%(refname)", "refs/heads"], limitMs ? { limitMs } : {});
+
+function taskBranchesAmong(
+  heads: string,
+  settings: ReadonlyMap<string, readonly string[]>,
+): { branch: string; taskId: string }[] {
   const found = new Map<string, string>();
   const existing = new Set<string>();
   for (const ref of heads.split("\n")) {
@@ -385,8 +396,13 @@ export async function taskBranches(
     if (branch.startsWith(TASK_BRANCH_PREFIX))
       found.set(branch, branch.slice(TASK_BRANCH_PREFIX.length));
   }
-  for (const [branch, taskId] of await marks(repoDir, signal))
-    if (existing.has(branch)) found.set(branch, taskId);
+  const suffix = `.${MARK.toLowerCase()}`;
+  for (const [key, values] of settings) {
+    if (!key.startsWith("branch.") || !key.endsWith(suffix)) continue;
+    const branch = key.slice("branch.".length, -suffix.length);
+    const taskId = values.findLast(Boolean);
+    if (taskId && existing.has(branch)) found.set(branch, taskId);
+  }
   return [...found].map(([branch, taskId]) => ({ branch, taskId }));
 }
 
@@ -400,33 +416,24 @@ export async function taskOfBranch(repoDir: string, branch: string): Promise<str
 }
 
 /** The branch the repository holds for a task: its marked branch, or `fm/task-<id>`. */
-export async function branchOfTask(
-  repoDir: string,
-  taskId: string,
-  signal?: AbortSignal,
-): Promise<string> {
-  const found = (await taskBranches(repoDir, signal)).find((entry) => entry.taskId === taskId);
-  return found?.branch ?? defaultTaskBranch(taskId);
+export async function branchOfTask(repoDir: string, taskId: string): Promise<string> {
+  return (await markedTaskBranch(repoDir, taskId)) ?? defaultTaskBranch(taskId);
 }
 
-async function marks(repoDir: string, signal?: AbortSignal): Promise<Map<string, string>> {
-  const out = await git(
-    repoDir,
-    ["config", "--null", "--get-regexp", `^branch\\..*\\.${MARK.toLowerCase()}$`],
-    { trim: false, ...(signal ? { signal } : {}) },
-  ).catch((error: unknown) => {
-    if (signal && (error as { code?: number }).code !== 1) throw error;
-    return "";
-  });
-  const found = new Map<string, string>();
-  const suffix = `.${MARK.toLowerCase()}`;
-  for (const entry of out.split("\0")) {
-    const newline = entry.indexOf("\n");
-    if (newline < 0) continue;
-    const key = entry.slice(0, newline);
-    const value = entry.slice(newline + 1);
-    if (!key.startsWith("branch.") || !key.endsWith(suffix) || !value) continue;
-    found.set(key.slice("branch.".length, -suffix.length), value);
-  }
-  return found;
+/**
+ * `branchOfTask` for a caller that reads `TASK_MARKS` among settings of its
+ * own, so one git reads them all. A git that fails fails this, where
+ * `branchOfTask` takes it for no mark.
+ */
+export async function branchOfTaskFrom(
+  repoDir: string,
+  taskId: string,
+  settings: Promise<ReadonlyMap<string, readonly string[]>>,
+  limitMs: number,
+): Promise<string> {
+  const [heads, read] = await Promise.all([headsIn(repoDir, limitMs), settings]);
+  return (
+    taskBranchesAmong(heads, read).find((entry) => entry.taskId === taskId)?.branch ??
+    defaultTaskBranch(taskId)
+  );
 }

@@ -26,9 +26,9 @@ test("a still press or Enter on a pair opens the viewer on After, and the line's
     document.querySelector("[data-picture-viewer] [data-picture-count]")?.textContent ?? null;
 
   await commands.clickInFrame(BODY, STAGE(0), { x: 0.5, y: 0.5 });
-  await expect.poll(viewerCount).toBe("2 / 6 · After");
+  await expect.poll(viewerCount).toBe("2 / 6\u2003After");
   await userEvent.keyboard("{ArrowLeft}");
-  await expect.poll(viewerCount).toBe("1 / 6 · Before");
+  await expect.poll(viewerCount).toBe("1 / 6\u2003Before");
   await userEvent.keyboard("{Escape}");
   await expect.poll(viewerCount).toBeNull();
 
@@ -36,7 +36,7 @@ test("a still press or Enter on a pair opens the viewer on After, and the line's
     document.querySelectorAll<HTMLElement>(".inf-compare-stage")[1]?.focus(),
   );
   await userEvent.keyboard("{Home}{ArrowRight}{Shift>}{ArrowRight}{/Shift}{Enter}");
-  await expect.poll(viewerCount).toBe("4 / 6 · After");
+  await expect.poll(viewerCount).toBe("4 / 6\u2003After");
   // Only the lone Shift reached the window's keys.
   expect(bridge.requests("inf:keyboard:offer").map((request) => request[0].key)).toEqual(["Shift"]);
   expect([...new Set(bridge.unanswered)]).toEqual([]);

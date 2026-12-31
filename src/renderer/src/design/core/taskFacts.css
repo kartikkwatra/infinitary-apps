@@ -1,6 +1,6 @@
 /* The shared task facts (FI3-565 piece 2): the crew summary's rows, read the
    same way wherever a task's facts are shown. Each fact is a row with its
-   uppercase micro label in a side column, then the fact strip under a
+   label in a side column, then the fact strip under a
    hairline - the merge card's own shape (FI3-1159). The task record draws
    that strip in its own slot just above the action bar. The surface sets
    the width and decides whether a long line ends in an ellipsis or wraps. */
@@ -118,8 +118,8 @@
 }
 /* The record's own cells that read dim mono (INF-2261): Use, and a run in the load line. */
 .fm-task-facts .cell.dim .value {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
   white-space: normal;
   overflow-wrap: anywhere;
@@ -217,10 +217,8 @@
   align-items: center;
   gap: var(--space-1);
 }
-.fm-task-facts .cell .age::before {
-  content: "·";
-  margin-inline-end: var(--space-1);
-  font-family: var(--font-ui);
+.fm-task-facts .cell .age {
+  margin-inline-start: var(--space-2);
 }
 /* A crewmate's words read in their own direction (INF-17855): in Arabic an
    English line keeps its first word and ends in its full stop or ellipsis, as
@@ -265,7 +263,7 @@
   box-shadow: var(--focus-ring);
 }
 /* The task's own browser (docs/task-browser.md): its site, who drives it or
-   what stopped it, and Open, parted by dots like the delivery line. */
+   what stopped it, and Open, parted by space like the delivery line. */
 .fm-task-facts .browser {
   margin-top: 6px;
 }
@@ -273,12 +271,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.fm-task-facts .browser-line > * + *::before {
-  content: "·";
-  margin: 0 var(--space-2);
-  color: var(--fg-3);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
+.fm-task-facts .browser-line > * + * {
+  margin-inline-start: var(--space-3);
 }
 .fm-task-facts .browser-line .site {
   font-family: var(--font-mono);
@@ -318,12 +312,8 @@
 .fm-task-facts .pull-request-line + .pull-request-line {
   margin-top: 4px;
 }
-.fm-task-facts .pull-request-line > * + *::before {
-  content: "·";
-  margin: 0 var(--space-2);
-  color: var(--fg-3);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
+.fm-task-facts .pull-request-line > * + * {
+  margin-inline-start: var(--space-3);
 }
 .fm-task-facts .pull-request-line .number {
   font-family: var(--font-mono);
@@ -334,10 +324,8 @@
 }
 .fm-task-facts .label,
 .fm-task-facts[data-held-label]::before {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: 1;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
 }
 .fm-task-facts .cell .label {
@@ -374,19 +362,15 @@
   font-size: var(--text-xs);
   color: var(--fg-3);
 }
+/* With the row's own gap, the --space-3 between facts on the other lines. */
+.fm-task-facts .plan .count:has(+ .current) {
+  margin-inline-end: var(--space-1);
+}
 .fm-task-facts .plan .current {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The dot after the count, not before the item: the item's words may read the
-   other way from the app's language, and a dot of their own would go with them. */
-.fm-task-facts .plan .count:has(+ .current)::after {
-  content: "·";
-  margin-inline-start: var(--space-2);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
 }
 .fm-task-facts .plan-dots {
   display: flex;
@@ -621,10 +605,7 @@
   background: transparent;
 }
 .fm-task-facts .why-step {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-task-facts .why-value {

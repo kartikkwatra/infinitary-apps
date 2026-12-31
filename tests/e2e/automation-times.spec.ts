@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { automationDateWords, automationWhenWords } from "@shared/automationWords";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -81,7 +82,7 @@ test("an automation saved by keys runs at each of its times a day", async () => 
     m.settingsAutomationPreviewNext({
       dates: nextThree(from)
         .map((at) => automationDateWords(at))
-        .join(" · "),
+        .join(FACT_GAP),
     }),
   );
   expect(previews).toContain(await caption.textContent());

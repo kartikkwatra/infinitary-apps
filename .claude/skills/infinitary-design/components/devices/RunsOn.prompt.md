@@ -11,7 +11,7 @@ Automatic's description is "Choose a compatible computer with room for each new 
 A started task stays there."
 Automatic uses the same select, Tab reach, arrow keys and focus ring; there is no extra command or task editor.
 Open, it lists "Automatic", "This computer", then the group "Your computers" with each computer by name, then the group "As another user" with "Running as Builder".
-An option for a device that cannot take work now names why after a middle dot: "MacBook Air · no sign-ins yet", "Mac mini · out of reach" ("Mac mini · connecting" while its connection is being made, "Mac mini · updating" while Infinitary there is updated; Subscriptions' device sign-ins and the device forge rows say it the same way).
+An option for a device that cannot take work now names why after the space between facts: "MacBook Air no sign-ins yet", "Mac mini out of reach" ("Mac mini connecting" while its connection is being made, "Mac mini updating" while Infinitary there is updated; Subscriptions' device sign-ins and the device forge rows say it the same way).
 A project with no origin is offered every computer too: its history is sent there from this computer, and its tasks' work merges back here.
 On a computer that controls the first mate, "this computer" in both names the first mate's computer.
 The personal workspace stays on this computer too, locked like its other rows.
@@ -39,9 +39,9 @@ The task's record shows it read-only in Details (`../cards/TaskRecord.prompt.md`
 
 **A card from there.**
 A card from a task that runs elsewhere is the same card.
-Its head names where it runs right after its meta line, "Fix the footer · on Mac mini", however long the task's title: the title gives way, the place never does (`../cards/ResponseCard.prompt.md`).
+Its head names where it runs right after its meta line, "Fix the footer on Mac mini", however long the task's title: the title gives way, the place never does (`../cards/ResponseCard.prompt.md`).
 The facts strip at its foot names no computer, since the head already does.
-The crewmate's summary carries the same fact, "website · on Mac mini", and its task record names the computer in Details' Runs on; its Tasks row names no computer.
+The crewmate's summary carries the same fact, "website on Mac mini", and its task record names the computer in Details' Runs on; its Tasks row names no computer.
 Pull requests are still opened, checked and merged from this computer.
 
 **Out of reach and waiting.**

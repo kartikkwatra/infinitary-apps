@@ -70,6 +70,34 @@ describe("separate merge consent after a review-only handoff", () => {
     expect(expired.actions).toEqual([]);
     expect(expired.body).toContain(m.draftOnlyOfferEnded());
   });
+  // INF-21966's approved plan, part filed-list: the card lists what its change left open,
+  // whichever way the captain may send the change on.
+  it("lists the tasks filed for what the change left open", () => {
+    const row =
+      '<div class="inf-followups" data-followups><div data-followup="backlog"><span>SCR-2</span><span>Free the needle</span></div></div>';
+    const card: Card = {
+      id: "review",
+      taskId: TASK,
+      title: "Meter change",
+      body: "<p>Meter change</p>",
+      meta: "",
+      author: "crewmate",
+      status: "ready",
+      priority: 30,
+      createdAt: 100,
+      actions: [{ id: "send", label: "Send for review only", sendDraft: "offered" }],
+    };
+    const read = (rows: string | undefined) => ({
+      facts: () => undefined,
+      othersOpen: () => false,
+      sendOnlyRound: () => "offered",
+      followups: () => rows,
+    });
+    const listed = settleCardFacts(card, read(row));
+    expect(listed.body).toBe(`<p>Meter change</p>${row}`);
+    expect(listed.actions).toEqual(card.actions);
+    expect(settleCardFacts(listed, read(undefined)).body).toBe("<p>Meter change</p>");
+  });
   it("tells the author that a review-only press did not approve merging", () => {
     const words = renderWake({
       facts: {

@@ -55,6 +55,7 @@ En la pestaña de esa computadora en **Configuración → Inteligencia**, pulsa 
 Cada cuenta guarda su inicio de sesión en una carpeta propia ahí, así el inicio de sesión de Claude que usa una terminal ahí se queda como está.
 Para agregar otra suscripción de Claude ahí, pulsa **Agregar otra cuenta de Claude** e inicia sesión de la misma manera.
 El trabajo que se ejecuta en esa computadora usa sus propias cuentas de Claude: primero la cuenta marcada con **Preferir para el trabajo de la tripulación**, luego la que tenga más asignación por gastar.
+También allí, una cuenta preferida a la que le queda un 10 % o menos cede el paso a otra con más.
 El trabajo allí usa solo las cuentas de allí cuyo **Usar en** incluye su proyecto.
 Cuando una cuenta de allí se queda sin cuota a mitad de una tarea, las tareas que tiene pasan solas, entre turnos, a otra cuenta de Claude de allí con cuota restante que su proyecto puede usar, y el trabajo sigue en ese ordenador.
 **Desconectar** cierra la sesión de la carpeta de esa cuenta ahí.
@@ -169,6 +170,7 @@ Abre el menú de una cuenta, los tres puntos de su fila, para estas opciones.
 Sus ajustes van primero, cada uno con un interruptor que muestra si está activado; al elegir uno se activa o desactiva y el menú sigue abierto.
 
 - **Preferir para el trabajo de la tripulación** hace que tu tripulación use primero esta cuenta.
+  Cuando le queda un 10 % o menos y otra de las cuentas de tu tripulación con ese proveedor tiene más, el trabajo nuevo de la tripulación usa la otra, y Actividad lo dice una vez.
   Un ✱ la marca.
 - **En pausa** detiene todo el trabajo en esta cuenta mientras su interruptor está activado.
 - **Usar en** fija qué proyectos pueden usar esta cuenta: **Todos los proyectos**, la opción predeterminada, o **Proyectos elegidos**, que marcas en una lista que se abre bajo la fila.
@@ -182,6 +184,8 @@ Cuando ninguna cuenta puede ejecutar un proyecto, su trabajo espera, y una líne
 
 Cuando tienes dos o más cuentas del proveedor que usa tu primer oficial, Configuración te deja elegir en cuál responde tu primer oficial.
 Una etiqueta **primer oficial** marca esa cuenta.
+El trabajo de la tripulación usa esa cuenta en último lugar.
+El trabajo nuevo de la tripulación solo la toma cuando ninguna otra cuenta de ese proveedor puede hacerlo, o mientras a todas las demás que pueden les queda un 10 % o menos y a ella más de un 15 %.
 
 ## Modelos nuevos {#new-models}
 
@@ -198,6 +202,10 @@ En una cuenta de Claude, dice la versión de Claude Code que respondió.
 En cualquier cuenta, nombra cada modelo nuevo en el tablero de modelos y dónde está, o dice que no hay modelos nuevos.
 Una cuenta con sesión iniciada en otra de tus computadoras que ejecuta trabajo ofrece la misma opción bajo el nombre de esa computadora, y la comprobación se hace en esa computadora.
 Si el Infinitary de esa computadora es más antiguo, la opción dice que primero actualices Infinitary allí.
+
+En cuanto cambias tú mismo el nivel de un modelo en **Modelos**, un modelo en **Sin usar** nunca se elige por sí solo.
+Cuando no hay ningún modelo de tus niveles disponible, porque sus cuentas están en pausa, desconectadas o con la sesión cerrada, el trabajo de la tripulación y las revisiones esperan e indican el motivo hasta que uno vuelva, y las preguntas de decisión de Infinitary quedan sin respuesta.
+Un modelo que nombras para una tarea sigue funcionando.
 
 ## Velocidad de la tripulación {#crew-speed}
 
@@ -264,7 +272,7 @@ Cuando lo hayas cambiado en opencode.ai, pulsa **Actualizar** en Ajustes → **I
 
 ChatGPT puede dar restablecimientos guardados a una cuenta de Codex.
 Cada uno renueva una asignación antes de que se renueve por sí sola.
-La fila de la cuenta dice cuántos tiene y dónde usar uno, como «1 restablecimiento guardado · úsalo en chatgpt.com».
+La fila de la cuenta dice cuántos tiene y dónde usar uno, como «1 restablecimiento guardado úsalo en chatgpt.com».
 
 Mientras se puede usar uno ahora, el menú de la cuenta tiene **Usar un restablecimiento guardado**.
 La tarjeta que dice que una asignación se agotó también lo dice, con el mismo botón y un enlace a la página de uso en chatgpt.com.
@@ -311,8 +319,8 @@ Si no encaja ningún **Perfil de razonamiento**, deja **Detectar al comprobar** 
 Guardar conserva un ajuste tras observar un cambio en el razonamiento y comprobar los niveles disponibles o, para los niveles que indica tu servidor, cuando el servidor los acepta, como se explica abajo. Puede enviar hasta cuatro solicitudes breves de detección por modelo, que un servidor de pago puede cobrar.
 Si encuentra un ajuste, la línea muestra **Sigue tu nivel de razonamiento** o **Razonamiento activo en todos los niveles** si el servidor solo tiene un interruptor.
 Si la lista de modelos de tu servidor indica los niveles de razonamiento de un modelo, su línea muestra **El servidor indica** y esos niveles, y Guardar prueba exactamente esos, **Muy alto** y **Máximo** incluidos, con dos solicitudes breves cada uno. El modelo ofrece después solo los niveles indicados que el servidor aceptó; un nivel rechazado aparece en la línea tras **No se ofrece: el servidor rechazó**.
-Si ninguna respuesta muestra que el ajuste cambia el razonamiento del modelo, como en un servidor que lo oculta, el modelo ofrece igualmente los niveles indicados que el servidor aceptó, y su línea muestra **Nivel enviado · el razonamiento no se muestra**.
-Elige **El del modelo · no se envía nada** para saltar la detección. Si lo eliges o no se encuentra ningún ajuste, Infinitary no envía ninguno.
+Si ninguna respuesta muestra que el ajuste cambia el razonamiento del modelo, como en un servidor que lo oculta, el modelo ofrece igualmente los niveles indicados que el servidor aceptó, y su línea muestra **Nivel enviado, el razonamiento no se muestra**.
+Elige **El del modelo, no se envía nada** para saltar la detección. Si lo eliges o no se encuentra ningún ajuste, Infinitary no envía ninguno.
 El tablero **Modelos** muestra entonces su razonamiento como **El del modelo**: el modelo razona, o no, según decida su servidor.
 Si **Guardar** ve que el modelo razona de todos modos, su línea muestra **Razona por su cuenta**.
 Si tu servidor rechaza la configuración que envía el **Perfil de razonamiento** de un modelo pero responde sin ella, **Guardar** lo indica bajo el razonamiento de ese modelo y mantiene el perfil que elegiste.

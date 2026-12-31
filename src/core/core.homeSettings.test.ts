@@ -45,6 +45,7 @@ describe("a paired window controls the first mate's settings after a safe-mode b
       unitsDir: join(homeDir, "units"),
       launcher: { executable: "/Applications/Infinitary.app/Contents/MacOS/Infinitary", args: [] },
       env: {},
+      proxy: {},
       launchctl: async () => {
         throw new Error("Changing the entry must not start the command.");
       },

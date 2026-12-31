@@ -3,6 +3,7 @@ import { isRepairAssessment } from "@shared/checkRepair";
 import { CONNECTION_MAX_FRAME_BYTES } from "@shared/connection";
 import type { ResponseRequest } from "@shared/crewResponses";
 import { HERE } from "@shared/deviceNames";
+import { formatDurationShort } from "@shared/durationWords";
 import type { CrewCounts } from "@shared/events";
 import { forgePlace } from "@shared/forge";
 import { holdNames, overrideSpan, standingOverride } from "@shared/holds";
@@ -12,7 +13,6 @@ import type { LocalYesRefusalShape } from "@shared/localYes";
 import type { SpentHold } from "@shared/modelSwitch";
 import { isHostAssessment, isPlanCritique } from "@shared/planCritique";
 import type { RoundLines } from "@shared/provenance";
-import { formatDurationShort } from "@shared/quotaSignals";
 import {
   autonomyForRecord,
   deliveryForRecord,
@@ -31,8 +31,9 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import { INBOX_ATTEMPT_MAX, INBOX_PENDING_LIMIT, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
-import { crewFilingStateOf, hasStartQueueWait, queueWaitOf } from "../tasks/queueWait";
+import { hasStartQueueWait } from "../tasks/queueWait";
 import { servedHoldWords } from "../tasks/servedHold";
+import { startQueueWait } from "../tasks/startQueueWait";
 import { liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { crewTally } from "../tasks/workPresentation";
@@ -49,6 +50,7 @@ import type { AccountServeability } from "./idleLadder";
 import { blockedText, gateText } from "./intake";
 import type { PersonalBriefFacts } from "./intentBrief";
 import { crewJob } from "./jobWakes";
+import { type NewerMessages, newerMessagesOf } from "./keepsOpen";
 import { coveringApproval, keptMergeRestsNow } from "./mergeAuthorization";
 import { foldPriorityNotices, isPriorityNotice, withoutOlderNotices } from "./priorityNotice";
 import { candidateFrameBytes, overFrame, type Remark } from "./promptContext";
@@ -263,7 +265,12 @@ export class CrewFacts {
   private readonly lineSince = new Map<string, { hold: string; since: number }>();
   private readonly sendBounds = new Map<string, number>();
 
-  constructor(private readonly core: CrewCore) {}
+  /** The messages that keep an answered task open, for its cards. */
+  readonly newerMessages: NewerMessages;
+
+  constructor(private readonly core: CrewCore) {
+    this.newerMessages = newerMessagesOf(core);
+  }
 
   deliverableRows(taskId: string, now: number, through = Number.POSITIVE_INFINITY): InboxRow[] {
     // Beside the backlog's hold: a resting builder's notices go to its timeline, never to a turn.
@@ -1016,19 +1023,7 @@ export class CrewFacts {
       const queueWait =
         starting || !hasStartQueueWait(record)
           ? undefined
-          : inLanguage(SOURCE_LANGUAGE, () =>
-              queueWaitOf(
-                record,
-                start?.queueWaits ?? [],
-                this.core.options.tasks.graph.linksTo(record.id),
-                this.core.options.tasks.graph.children(record.id),
-                this.core.options.tasks.graph.awaitsFirstmateGo(record),
-                this.core.options.tasks.graph.awaitingTag(record),
-                crewFilingStateOf(record, this.core.options.tasks.crewFilingOrigin(record.id), () =>
-                  this.core.options.tasks.starts.stoppedByCaptain(record),
-                ),
-              ),
-            );
+          : inLanguage(SOURCE_LANGUAGE, () => startQueueWait(this.core.options.tasks, record));
       // A stop its crew declared (#357) names who, why and until, and what a start rests on.
       const stop = this.core.options.tasks.starts.crewStopOf(record);
       const dependency = start?.blockers.length ? blockedText(start.blockers) : undefined;

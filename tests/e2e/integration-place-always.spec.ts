@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, expectYeses, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { type GitHubStub, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -67,8 +68,9 @@ test("Always allow here on GitHub lets any task change that project, and Remove 
   const { app, page } = launched;
   const evidenceDir = process.env.INFINITARY_TASK_EVIDENCE_DIR;
   if (evidenceDir) await resizeWindow(app, page, { width: 1280, height: 900 });
-  const changeTitle = INTEGRATION_ASK_WORDS.changeTitle("GitHub");
-  const removalTitle = INTEGRATION_ASK_WORDS.removalTitle("GitHub");
+  const changeTitle = askTitle.change(GITHUB_ALWAYS_MARKER, "octo/meterlab");
+  const otherTitle = askTitle.change(GITHUB_LATER_MARKER, "octo/meterbox");
+  const removalTitle = askTitle.removal(GITHUB_LATER_MARKER, "octo/meterlab");
 
   await brief(page, GITHUB_ALWAYS_MARKER);
   const card = await approval(page, changeTitle);
@@ -79,10 +81,7 @@ test("Always allow here on GitHub lets any task change that project, and Remove 
     await regionShot(card, join(evidenceDir, "change-card-always-after.png"));
     await heroShot(app, page, { region: card, name: "integration-always-allow-here" });
   }
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_ASK_WORDS.alwaysHere, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "place");
   await expect
     .poll(() => github?.requests() ?? [], { timeout: 60_000 })
     .toContain(sent(GITHUB_ALWAYS_CALLS[0]));
@@ -90,9 +89,9 @@ test("Always allow here on GitHub lets any task change that project, and Remove 
   // Another task: its change in the same project runs with no card; one in
   // another project asks, and the captain turns it down.
   await brief(page, GITHUB_LATER_MARKER);
-  const other = await approval(page, changeTitle);
+  const other = await approval(page, otherTitle);
   expect(github.requests()).toContain(sent(GITHUB_LATER_CALLS[0]));
-  await expect(cardBody(page, changeTitle).locator("[data-inf-ask-facts]")).toContainText(
+  await expect(cardBody(page, otherTitle).locator("[data-inf-ask-facts]")).toContainText(
     "octo/meterbox",
   );
   await pressKey(
@@ -101,12 +100,9 @@ test("Always allow here on GitHub lets any task change that project, and Remove 
   );
   // A removal in the kept project asks, and its card offers no lasting yes.
   const removal = await approval(page, removalTitle);
-  await expect(removal.getByRole("button", { name: /^Always allow/ })).toHaveCount(0);
+  await expectYeses(removal, ["once", "task"]);
   if (evidenceDir) await regionShot(removal, join(evidenceDir, "removal-card-always-after.png"));
-  await pressKey(
-    removal.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task, exact: true }),
-    "Enter",
-  );
+  await pressAllow(removal, "task");
   await expect
     .poll(() => github?.requests() ?? [], { timeout: 60_000 })
     .toContain(sent(GITHUB_LATER_CALLS[2]));

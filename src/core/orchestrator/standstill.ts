@@ -75,10 +75,13 @@ export function lastRealStep({ tasks, usage }: StepHost, record: TaskRecord): Re
   const take = (what: StepName, at: number | null | undefined) => {
     if (at != null && at > step.at) step = { what, at };
   };
-  for (const [kind, at] of tasks.turns.latestSteps(record.id)) take(KIND_STEPS[kind]!, at);
+  const steps = tasks.turns.latestSteps(record.id);
+  for (const [kind, at] of steps) take(KIND_STEPS[kind]!, at);
   // i18n-exempt: served to the first mate in English
   const facts: [StepName, number | null | undefined][] = [
-    ["started", tasks.starts.goAt(record.id)],
+    // A start tried again and again without beginning work is one step, its first try: the
+    // newest try would set the clock back each minute a start is retried.
+    ["started", tasks.starts.firstTryAt(record.id, steps.get("dispatched"))],
     ["start failed", savedStartNotice(record.startNotice)?.at],
     ["checks started", record.delivery?.ciStartedAt],
     ["checks finished", record.delivery?.ciFinishedAt],

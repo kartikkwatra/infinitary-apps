@@ -116,6 +116,19 @@ En un campo de una línea, presiona Enter.
 En un cuadro de varias líneas, Enter añade una línea, y ⌘Enter (Ctrl+Enter en Linux y Windows) envía.
 Si un panel creado antes no envía así, pide a tu primer oficial que lo actualice.
 
+## Deja que tu tripulación use un panel {#let-your-crew-use-a-panel}
+
+Un panel que pediste puede ofrecer algunas de sus acciones a tu primer oficial, a tu tripulación y a tus automatizaciones, como agregar una comida al plan de la semana.
+Pídelo con tus propias palabras, como «Deja que la tripulación agregue comidas a mi panel de comidas».
+Solo pueden usar las acciones que ofrece el panel.
+El panel hace cada cambio por sí mismo, así que muestra el nuevo estado enseguida.
+
+Cada acción te pregunta en una tarjeta antes de ejecutarse, hasta que eliges **Permitir siempre** para ella.
+Para ver o cambiar lo que puede hacer cada una, abre **Configuración**, luego **Integraciones**, y abre la fila del panel.
+
+Mientras el panel está desactivado, en pausa, detenido o en plena modificación, no se ejecuta nada, y tu primer oficial recibe el motivo.
+Un panel que agregaste desde otro lugar no puede ofrecer acciones.
+
 ## Agregar un panel desde tu propia carpeta {#add-a-panel-from-your-own-folder}
 
 Puedes agregar un panel cuyos archivos están en una carpeta de la computadora donde trabaja tu primer oficial, como uno que escribiste tú.

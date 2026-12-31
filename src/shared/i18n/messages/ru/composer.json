@@ -5,7 +5,7 @@
   "composerFolderNotProject": "Эту папку не удалось добавить как проект.",
   "composerFolderProject": "Эта папка уже есть среди ваших проектов.",
   "composerHintFeedback": "{command}: рассказать создателю Infinitary о проблеме или идее",
-  "composerHintReplaces": "заменяет ·",
+  "composerHintReplaces": "заменяет",
   "composerHintSendsAsNew": "отправляет как новое",
   "composerLines": {
     "plural": "count",

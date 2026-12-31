@@ -237,7 +237,7 @@ test("a crewmate asks the captain to sign in, and he takes its browser, signs in
         await showCard(page, MOCK_HANDOFF_CARD_TITLE);
         await expect(strip).toHaveAttribute("data-attachment-handoff", "waiting");
         await expect(strip.locator("[data-attachment-line]")).toContainText(
-          `${site} · ${DRIVER_WORDS.waiting}`,
+          `${site}\u2003${DRIVER_WORDS.waiting}`,
         );
         await shoot(page.locator(SHOWN_ENTRY), "card-request-dark.png");
         if (evidence) {
@@ -261,7 +261,7 @@ test("a crewmate asks the captain to sign in, and he takes its browser, signs in
       await taskFact(recordCard(page), "browser").locator("[data-browser-open]").click();
       await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "waiting");
       await expect(view(page, task.id).locator("[data-browser-did]")).toHaveText(
-        `· ${MOCK_HANDOFF_REASON}`,
+        MOCK_HANDOFF_REASON,
       );
       await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(0);
       await shoot(view(page, task.id), "view-paused-dark.png");
@@ -489,12 +489,10 @@ test("a crewmate asks the captain to sign in, and he takes its browser, signs in
       await expect(status.getByRole("button", { name: TAKE_CONTROL_LABEL })).toHaveAccessibleName(
         new RegExp(`^${VIEW_DRIVER_WORDS.crewmate}\\. `, "i"),
       );
-      await expect(view(page, task.id).locator("[data-browser-did]")).toHaveText(
-        `· ${FRESH_LOOK_WORDS}`,
-      );
+      await expect(view(page, task.id).locator("[data-browser-did]")).toHaveText(FRESH_LOOK_WORDS);
       // The page keeps what he signed in to until it stops, and says so.
       await expect(view(page, task.id).locator("[data-browser-sign-ins]")).toHaveText(
-        `· ${RETURNED_CAPTION}`,
+        RETURNED_CAPTION,
       );
       await shoot(view(page, task.id), "view-returned-dark.png");
       ready = true;

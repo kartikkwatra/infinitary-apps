@@ -95,7 +95,7 @@ private fun SamplePanel(home: PhoneHome, session: PhoneSession) {
         Column(Modifier.weight(1f)) {
             Text(PhoneMessages.`phoneSampleComputer`(), style = PhoneFonts.headline, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("home-name"))
-            Text(PhoneMessages.`phoneSampleReach`(), style = PhoneFonts.micro, color = palette.secondary)
+            Text(PhoneMessages.`phoneSampleReach`(), style = PhoneFonts.caption, color = palette.secondary)
         }
         Box(Modifier.focusRequester(leave)) {
             PhoneButton(PhoneMessages.`phoneSampleLeave`(), tag = "computer-leave-sample", onClick = home::leaveSample)
@@ -162,11 +162,11 @@ internal fun ComputerPanel(home: PhoneHome, session: PhoneSession, onClose: () -
                         Spacer(Modifier.size(6.dp))
                         Text(
                             reachWords(reach, overTailscale),
-                            style = PhoneFonts.micro, color = palette.text,
+                            style = PhoneFonts.caption, color = palette.text,
                         )
                         Spacer(Modifier.size(PhoneTheme.space2))
                         reached?.let {
-                            Text(it, style = PhoneFonts.micro, color = palette.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(it, style = PhoneFonts.mono, color = palette.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("reached-address"))
                         }
                     }

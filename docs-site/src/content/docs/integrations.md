@@ -19,6 +19,7 @@ The tab has two lists.
 **Where your projects live** has one group for each of your computers, your first mate's computer first.
 Each group shows that computer's sign-ins to GitHub, GitLab, GitHub Enterprise or Bitbucket, and under each sign-in, **Commits as**: the name and email new task commits carry there.
 **Connections** has everything else your first mate and crew reach, from every computer.
+A panel you asked for that offers actions to your crew has a row there too (see [Panels](/panels/#let-your-crew-use-a-panel)).
 
 Each row is one connection.
 It shows the connection's name, who it is signed in as or where it runs, and how many of its actions are on.
@@ -43,6 +44,7 @@ See [Projects](/projects/#your-github-gitlab-or-bitbucket-sign-in) for how Infin
 
 - **GitHub**: you enter a code on GitHub's page in your browser.
   If GitHub CLI is on the computer where your first mate lives and your organization blocks apps like Infinitary, **Use GitHub CLI** uses the sign-in GitHub CLI already holds.
+  See [An organization that blocks Infinitary](/projects/#an-organization-that-blocks-infinitary) for what you see then, and the other way on.
 - **GitLab**: you sign in in your browser or paste a key, on gitlab.com or on your own GitLab server.
 - **GitHub Enterprise**: you make a key on your own server and paste it here.
 - **Bitbucket**: you make an API token on your Atlassian account and paste it here, for bitbucket.org.
@@ -59,6 +61,7 @@ See [Your other computers](/your-other-computers/).
 Signing out of GitHub stops private clones and pull requests until you sign in again.
 
 To add another account on the same host, press **GitHub** again, or the host's button, and sign in on its page as the other account.
+On another computer that runs work for you, press **GitHub** in that computer's own group once it is signed in, and sign in as the other account.
 Each account is a row of its own, named by its login, with its own **Commits as** and its own rules and approvals.
 Each project uses one of them; see [Projects](/projects/#several-accounts-on-one-host).
 Removing an account that projects use lists them first: move them to another account, or leave their tasks waiting until that account signs in again.
@@ -132,6 +135,9 @@ Google asks you itself before your first mate or crew reads or changes what othe
 So Google's reads and changes start at **Google asks**: Infinitary does not ask, and Google's question is the only one.
 Labels, drafts and changes to your own events, docs and sheets then go with no question.
 Sending a message still starts at **Asks you**, so Infinitary asks before each send.
+After your yes, Infinitary saves the message as a draft, reads back what Gmail kept, and sends that draft only if its reader gets the words you approved.
+A website's name goes out as a link with those same words, and a click on it opens a Google notice page first, which leads to the address: Gmail's server for AI agents puts that page behind every link, and the approval card says so.
+If Gmail changed anything else, nothing is sent: the task says which words changed and where the draft is, and you correct it in Gmail and send it from there.
 Set any action to **Asks you** to have Infinitary ask before it too; **Allow for this task** then covers one doc or one sheet.
 
 When Google asks, Infinitary shows the question on a card that names Gmail, Calendar, Drive, Docs or Sheets as asking, with the reason your first mate or crewmate gave, and each of Google's choices as its own button, in Google's words.
@@ -217,6 +223,8 @@ A blocked tool stays listed among its server's actions, marked **Blocked by your
 Some servers at an address ask for a sign-in, not a key.
 For these, **Connect** opens the server's sign-in page in your browser.
 The form says to finish signing in there and names the page's address, with **Open the page again** and **Cancel**.
+When you control Infinitary from another computer or a web browser, the form also has a field for an address.
+If your browser ends on a page that did not finish the sign-in, copy that page's address and paste it there.
 Once you finish in your browser, the new row opens on the server's actions.
 If you cancel, Infinitary keeps no row and no key.
 A sign-in that does not come back within 15 minutes ends by itself, and the form says it timed out.
@@ -229,6 +237,8 @@ Infinitary keeps the sign-in in [Secrets](/secrets/) and renews it by itself.
 When the service ends it, the row says **needs a sign-in again**, with **Sign in again** on the row and in its menu.
 Signing in again keeps each action's switch, and sets every action back to **Asks you**.
 Removing the server forgets the sign-in, and ends it at the service where the service allows that.
+The service may still list Infinitary among its connected apps after you remove the server or sign in again, since each sign-in adds Infinitary there once.
+Settings then says where to clear it, such as **Settings**, **Notion MCP**, **Manage workspace clients** in Notion.
 
 #### Slack
 
@@ -297,6 +307,8 @@ Its invite asks for no moderation, role, channel or server settings, so your fir
 
 Your first mate and crew reach these Discord actions: listing the servers and the channels the bot can see, reading messages, a message by its link, threads, pins and a member, searching a server's messages, and saving an attachment as a file, which read; posting a message, a reply or a message in your own direct messages, and starting a thread, which send; and adding a reaction, editing the bot's own message and deleting it, which change.
 **Allow for this task** and **Always allow here** on a post cover that one channel, so posting in another channel still asks you.
+The card and Settings name that channel and its server, and for a thread the channel it is in; when Discord does not give the name, they show the channel's ID.
+When your crew writes in a post of a forum, the card can ask for the whole forum instead: it names the forum, and your yes then covers every post in that forum and nothing outside it.
 Deleting a message asks you every time.
 A post pings only the members it names, and never @everyone, @here or a role.
 Your direct messages are the application owner's; when a Discord team owns the application, the row asks which member is you.
@@ -349,6 +361,7 @@ A server with many actions starts with its groups folded under **Find an action*
 When your first mate or a crewmate uses an action that asks you, Infinitary puts up its own approval card.
 The card shows exactly what would run, and the reason it was given.
 A crewmate's change on GitHub, GitLab or Bitbucket that waits for you comes on the same card, under the same choices, whichever way the crewmate made it.
+The choices that allow share one **Allow** button, whose arrow opens them ([Choose which yes](/cards-and-decisions/#choose-which-yes)).
 
 - **Always allow here**, on an add, change or send in one place, runs it, and your first mate, any crewmate and your panels then run the same action in that place without asking, until you remove it in Settings.
   On GitHub, GitLab and Bitbucket the place is one project: deleting anything and changing the project itself still ask, and their cards offer no **Always allow**. A change in another project asks too, and its card offers that project as its own place. Outside a project, the place is the same kind of request to that address, such as creating any repository.
@@ -362,12 +375,15 @@ A crewmate's change on GitHub, GitLab or Bitbucket that waits for you comes on t
 Your **Crew actions** setting comes first. Under **Ask first**, each add, change or send a crewmate asks for waits for you, even where you chose **Always allow** before, and its card offers only **Only this time** and **Not now**; its reads run as before. Under **Automatic review**, the reviewer checks each add, change or send first, and one it stops waits for you on the card.
 A crewmate's read or change on GitHub, GitLab or Bitbucket asks only when its own command there would: what that command does without asking, such as starting its own project's checks, brings up no card in any mode.
 
-When a crewmate asks several times on one connection, the asks share one card, a row each with a ticked **Allow** box.
+When your first mate, a crewmate or a panel asks several times on one connection, its asks share one card, a row each with a ticked **Allow** box.
+One press runs every ticked row, oldest first.
+Another ask joins the card while it waits, and what you unticked or opened stays that way.
+Long text shows its first two lines; press **Show all** on it to read the rest.
 Untick a row, and it never runs.
 Putting the card aside leaves its asks waiting.
 
 A crewmate that knows what its job needs can ask once, before it starts.
-Its card, **Allow this task to use GitHub?**, lists each place the job needs on a ticked line, such as any add or change in one project, with deletions marked.
+Its card, **Let “Label old issues” use GitHub?**, lists each place the job needs on a ticked line, such as any add or change in one project, with deletions marked.
 Untick a line you do not want, then choose **Allow for this task**: nothing runs on the click, and the crewmate's later requests inside the ticked lines run without asking while its task, or a task that takes over its work, is open.
 Anything else still asks.
 
@@ -416,7 +432,7 @@ An open row lists these marked **tells**.
 - GitHub, GitLab, Bitbucket, Google and an MCP server's read-only tools: **Its answer changes**, for a read you name, such as a GitHub path.
 - X: **Someone mentions you**, from anyone or from one X handle you name.
 - Slack: **Someone replies in a thread**, in a thread you name by its link; **A message is posted in a conversation**, in one you name by its ID or link; and **Someone mentions you**, anywhere or in one conversation, a direct message to you counting as a mention.
-- Discord: **A message is posted in a channel or thread**, in one you name by its ID or link; **A thread or forum post opens**, in a text, announcement or forum channel you name; **Someone mentions you or the bot**, anywhere the bot reads or in one server, a reply to one of the bot's messages counting as a mention; and **You message the bot directly**.
+- Discord: **A message is posted in a channel, thread or forum**, in one you name by its ID or link, a forum covering every message in its posts; **A thread or forum post opens**, in a text, announcement or forum channel you name; **Someone mentions you or the bot**, anywhere the bot reads or in one server, a reply to one of the bot's messages counting as a mention; and **You message the bot directly**.
 
 A Slack automation looks every two minutes for a thread or a conversation and every five for mentions, and is never set off by your own messages, which your first mate's and crew's posts are too.
 For a thread or a conversation you can also name one person, so that only their messages set it off.

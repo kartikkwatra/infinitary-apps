@@ -5,7 +5,13 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { commitMessage } from "../scripts/batch-regenerate.ts";
 import { signedInstallerChanges } from "../scripts/desktop-build.ts";
-import { stableReleases } from "../scripts/docs-site-whats-new.ts";
+import {
+  alphasOutsideStable,
+  ledgerEntries,
+  notInStable,
+  releaseReader,
+  stableReleases,
+} from "../scripts/docs-site-whats-new.ts";
 import { stableChanges } from "../scripts/release-card.ts";
 import { run } from "../scripts/release-notes";
 import { webpBytes } from "./helpers/images";
@@ -982,6 +988,44 @@ describe("published manifests", () => {
     // The three stables without a committed record each walk their own history once.
     expect(reads.filter((command) => command.startsWith("rev-list "))).toHaveLength(3);
     expect(reads.filter((command, place) => reads.indexOf(command) !== place)).toEqual([]);
+  });
+
+  // INF-17074's approved plan, part docs-not-in-stable: a docs page names the first alpha of a change no
+  // stable holds, read from tags. 0.8.22 was promoted from an alpha older than 0.8.22-alpha.272, so an alpha
+  // numbered below a stable can hold what that stable does not.
+  it("finds each change's first alpha from the tags, one numbered below the newest stable included", () => {
+    const f = new Fixture();
+    const change = (id: string) => ({
+      [`release-notes/changes/${id}.json`]: note(id, `Title of ${id}`, {
+        noDocsSite: undefined,
+        docsSite: ["settings"],
+      }),
+    });
+    const promoted = f.commit("feat: one", change("in-stable"));
+    f.tag("0.8.22-alpha.268");
+    f.commit("feat: two", change("after-the-promoted-alpha"));
+    f.tag("0.8.22-alpha.272");
+    f.git("tag", "v0.8.22", promoted);
+    f.commit("feat: three", change("next-alpha"));
+    f.tag("0.8.23-alpha.275");
+    f.tag("0.8.23-alpha.276");
+    f.commit("feat: four", change("merged-only"));
+    const reader = releaseReader(f.dir);
+    const stables = stableReleases(f.dir, reader).map(({ release }) => release);
+    const alphas = alphasOutsideStable(reader);
+    expect(alphas.map(({ version }) => version).toSorted()).toEqual([
+      "0.8.22-alpha.272",
+      "0.8.23-alpha.275",
+      "0.8.23-alpha.276",
+    ]);
+    mkdirSync(join(f.dir, "release-notes/history"), { recursive: true });
+    expect(notInStable(ledgerEntries(f.dir).values(), stables, alphas)).toEqual({
+      settings: [
+        { title: "Title of merged-only", alpha: null },
+        { title: "Title of next-alpha", alpha: "0.8.23-alpha.275" },
+        { title: "Title of after-the-promoted-alpha", alpha: "0.8.22-alpha.272" },
+      ],
+    });
   });
 });
 

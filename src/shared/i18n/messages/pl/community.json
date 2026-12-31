@@ -1,16 +1,28 @@
 {
   "communityAbout": "Informacje",
   "communityAdd": "Dodaj",
+  "communityAddCount": {
+    "plural": "count",
+    "one": "Dodano {count} raz",
+    "few": "Dodano {count} razy",
+    "many": "Dodano {count} razy",
+    "other": "Dodano {count} raza"
+  },
   "communityAddNamed": "Dodaj {name}",
   "communityAdded": "Dodano",
   "communityAddedNoPanels": "Nie masz jeszcze dodanych paneli.",
   "communityAddedNoRunbooks": "Nie masz jeszcze dodanych procedur.",
+  "communityAdds": "Dodano",
+  "communityAddsFew": "Dodano mniej niż 10 razy",
+  "communityAddsMonth": "{total}, w tym {month} w ciągu ostatnich 30 dni",
   "communityAllFiles": "Wszystkie pliki",
   "communityAllKinds": "Wszystko",
   "communityAwayAdd": "Komputer {computer} jest poza zasięgiem, więc teraz nie można niczego dodać.",
+  "communityAwayChange": "Komputer {computer} jest poza zasięgiem, więc teraz nie można niczego zmienić.",
+  "communityAwayOwn": "Komputer {computer} jest poza zasięgiem. To, co masz dodane i utworzone, pojawi się, gdy wróci.",
   "communityAwayRead": "Komputer {computer} jest poza zasięgiem. To, co udostępniają inni, pojawi się, gdy wróci.",
   "communityBackTo": "Wróć do: {tab}",
-  "communityBy": "od {author} · v{version}",
+  "communityBy": "od {author}\u2003v{version}",
   "communityByAuthor": "od {author}",
   "communityCrewCare": "Staranność",
   "communityCrewChanges": "Recenzje zmiany w {files}",
@@ -40,6 +52,7 @@
   "communityFind": "Znajdź procedurę lub panel",
   "communityGuideWhen": "Pierwszy oficer używa jej, gdy",
   "communityInside": "Co zawiera",
+  "communityItemUpdateThere": "Zaktualizuj Infinitary na komputerze {computer}, aby zobaczyć, co zawiera.",
   "communityLicense": "Licencja",
   "communityMine": "Moje",
   "communityMineFailed": "Nie udało się odczytać tego, co masz utworzone.",
@@ -49,11 +62,21 @@
   "communityMineNoRunbooks": "Nie masz jeszcze własnych procedur. Poproś pierwszego oficera, aby jakąś utworzył.",
   "communityMineNotShared": "Nieudostępnione.",
   "communityMineShared": "Udostępniono jako wersję {version}.",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "one": "Udostępniono jako wersję {version}, dodano {count} raz.",
+    "few": "Udostępniono jako wersję {version}, dodano {count} razy.",
+    "many": "Udostępniono jako wersję {version}, dodano {count} razy.",
+    "other": "Udostępniono jako wersję {version}, dodano {count} raza."
+  },
+  "communityMineSharedFew": "Udostępniono jako wersję {version}, dodano mniej niż 10 razy.",
   "communityMineSharing": "Trwa udostępnianie. Zanim cokolwiek będzie publiczne, zapyta cię karta.",
   "communityMineSignedOut": "Zaloguj się do GitHuba w Ustawieniach, aby zobaczyć, czy jest udostępnione.",
   "communityMineTakenBack": "Wycofano na twoje polecenie. Kto to dodał, zachowuje swoją kopię.",
   "communityMineTakingBack": "Trwa wycofywanie. Zanim cokolwiek się zmieni, zapyta cię karta.",
   "communityMoreBy": "Więcej od {author}",
+  "communityMostAddedPanels": "Najczęściej dodawane panele",
+  "communityMostAddedRunbooks": "Najczęściej dodawane procedury",
   "communityNewestPanels": "Najnowsze panele",
   "communityNewestRunbooks": "Najnowsze procedury",
   "communityNoMatch": "Nic z udostępnionych nie pasuje do „{words}”.",
@@ -63,6 +86,11 @@
   "communityNoRunbooks": "Nie udostępniono jeszcze żadnych procedur.",
   "communityNotRead": "Jeszcze nie odczytano.",
   "communityNothing": "Nic",
+  "communityOrder": "Kolejność",
+  "communityOrderAdded": "Najczęściej dodawane",
+  "communityOrderBest": "Najlepiej pasujące",
+  "communityOrderNewest": "Najnowsze",
+  "communityOrderUpdated": "Ostatnio zaktualizowane",
   "communityOtherFiles": "Niepokazywane jako tekst: {files}.",
   "communityOutOfReach": "Nie można połączyć się z listą. Ostatni odczyt: {ago}.",
   "communityOutOfReachNever": "Nie można połączyć się z listą. Sprawdź połączenie z internetem i spróbuj ponownie.",
@@ -74,6 +102,13 @@
     "other": "{count} panelu"
   },
   "communityPanels": "Panele",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "one": "{count} panel, od najczęściej dodawanych",
+    "few": "{count} panele, od najczęściej dodawanych",
+    "many": "{count} paneli, od najczęściej dodawanych",
+    "other": "{count} panelu, od najczęściej dodawanych"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "one": "{count} panel, od najlepiej pasujących",
@@ -89,6 +124,13 @@
     "other": "{count} panelu, od najnowszych"
   },
   "communityPanelsPlace": "Udostępnione panele",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "one": "{count} panel, od ostatnio zaktualizowanych",
+    "few": "{count} panele, od ostatnio zaktualizowanych",
+    "many": "{count} paneli, od ostatnio zaktualizowanych",
+    "other": "{count} panelu, od ostatnio zaktualizowanych"
+  },
   "communityPartCount": {
     "plural": "count",
     "one": "{count} część karty",
@@ -96,6 +138,8 @@
     "many": "{count} części kart",
     "other": "{count} części karty"
   },
+  "communityPictureMadeUp": "Zmyślone dane, tak jak rysuje je ten panel.",
+  "communityPictureOf": "Obraz: {name}",
   "communityPlaceWords": "znajdź, dodaj, przeglądaj, inni",
   "communityReading": "Odczytywanie listy…",
   "communityReadingFiles": "Odczytywanie plików…",
@@ -103,6 +147,13 @@
   "communityReportNamed": "Zgłoś {name}",
   "communityRepository": "Repozytorium",
   "communityRunbooks": "Procedury",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "one": "{count} procedura, od najczęściej dodawanych",
+    "few": "{count} procedury, od najczęściej dodawanych",
+    "many": "{count} procedur, od najczęściej dodawanych",
+    "other": "{count} procedury, od najczęściej dodawanych"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "one": "{count} procedura, od najlepiej pasujących",
@@ -118,6 +169,13 @@
     "other": "{count} procedury, od najnowszych"
   },
   "communityRunbooksPlace": "Udostępnione procedury",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "one": "{count} procedura, od ostatnio zaktualizowanych",
+    "few": "{count} procedury, od ostatnio zaktualizowanych",
+    "many": "{count} procedur, od ostatnio zaktualizowanych",
+    "other": "{count} procedury, od ostatnio zaktualizowanych"
+  },
   "communityShareNewVersion": "Udostępnij nową wersję",
   "communityShareNewVersionNamed": "Udostępnij nową wersję: {name}",
   "communityShared": "Procedury i panele udostępniane przez innych",
@@ -149,7 +207,6 @@
     "many": "Pokaż wszystkie wersje ({count})",
     "other": "Pokaż wszystkie wersje ({count})"
   },
-  "communityShowMore": "Pokaż więcej",
   "communityShowMoreCount": {
     "plural": "count",
     "one": "Pokaż jeszcze {count}",
@@ -173,6 +230,8 @@
   "communityTryAgain": "Spróbuj ponownie",
   "communityUnreadable": "Ta wersja Infinitary nie może odczytać najnowszej listy. Zaktualizuj Infinitary, aby ją zobaczyć.",
   "communityUpdateThere": "Zaktualizuj Infinitary na komputerze {computer}, aby zobaczyć, co udostępniają inni.",
+  "communityUpdatedPanels": "Ostatnio zaktualizowane panele",
+  "communityUpdatedRunbooks": "Ostatnio zaktualizowane procedury",
   "communityVersionShared": "{version}, udostępniono {day}",
   "communityVersions": {
     "plural": "count",

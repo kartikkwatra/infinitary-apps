@@ -63,3 +63,27 @@ test("a build without calls offers only Remove for a Gemini key kept on an alpha
     mount.remove();
   }
 });
+
+// The same way out for the OpenAI key Live voice now keeps "as Google's Gemini key dialog does".
+test("a build without calls offers Remove for a kept OpenAI key too", async () => {
+  const bridge = fakeBridge(freshHome());
+  bridge.answer("inf:settings:live-voice", { ...REMOVED, openAiKey: "kept" });
+  bridge.answer("inf:live-voice:openai-key:remove", { ...REMOVED, openAiKey: "none" });
+  Object.defineProperty(window, "infinitary", { value: bridge.api, configurable: true });
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  const root = createRoot(mount);
+  try {
+    useShellStore.setState({ callsShown: false });
+    flushSync(() => root.render(<LiveVoiceGroup />));
+    (await shown('[data-live-voice-source="openai"] [aria-haspopup="menu"]')).click();
+    const remove = await shown("[data-menu-item]");
+    expect(remove.textContent).toBe(m.settingsLiveVoiceRemoveOpenaiKey());
+    expect(document.querySelectorAll("[data-menu-item], [data-live-voice-source]")).toHaveLength(2);
+    remove.click();
+    await expect.poll(() => document.querySelector('[data-slot-group="live-voice"]')).toBeNull();
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});

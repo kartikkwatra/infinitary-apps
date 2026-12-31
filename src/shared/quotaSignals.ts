@@ -396,8 +396,7 @@ export function compareSpendRank(a: SpendRank, b: SpendRank): number {
 /**
  * The near-floor boundary of crew routing (INF-1714, the captain's choice of
  * 10%): a known allowance at or below it ranks after every allowance above
- * it, whatever its score. It matches the meter's danger boundary; it is not
- * the first mate's 15% reserve.
+ * it, whatever its score. It matches the meter's danger boundary.
  */
 export const CREW_NEAR_FLOOR_PERCENT = 10;
 
@@ -490,15 +489,4 @@ export function compareBandRank(a: BandRank, b: BandRank): number {
   if (typeof a.spendPriority === "number") return -1;
   if (typeof b.spendPriority === "number") return 1;
   return 0;
-}
-
-/** "3h 20m", "5d 19h", "40m" - the human form of a runway or reset horizon. */
-export function formatDurationShort(ms: number): string {
-  const totalMinutes = Math.max(0, Math.round(ms / 60_000));
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const minutes = totalMinutes % 60;
-  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-  return `${minutes}m`;
 }

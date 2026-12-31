@@ -1,6 +1,7 @@
 import { inLanguage } from "@shared/i18n/current";
 import { loadLanguage } from "@shared/i18n/load";
-import { computerResourcesSchema, panelComputerResources } from "@shared/resources";
+import { panelComputerResources } from "@shared/panelResources";
+import { computerResourcesSchema } from "@shared/resources";
 import { expect, it } from "vitest";
 import { ComputerResources } from "./computerResources";
 import { DISK_NAME_FOR_MOUNT } from "./diskVolumeProbe";

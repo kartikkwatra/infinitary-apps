@@ -4,7 +4,10 @@ import { CallNotice } from "../app/CallNotice";
 import { ComposerNotice } from "../app/ComposerNotice";
 import { mainInputHeld } from "../app/composer";
 import { inputPlaceholder, useReturnToMessageKey } from "../app/HomePrompt";
+import { interruptFromField, useMessageBoxInterrupt } from "../app/interrupt";
 import { LastTurnRound, UNRECORDED } from "../app/LastTurn";
+import { pressedAway } from "../app/pressLedger";
+import { QuietNotice } from "../app/QuietNotice";
 import { useShellStore } from "../app/store";
 import { newestTurn } from "../app/strip";
 import { useMessageBoxCall } from "../app/useCallFace";
@@ -63,6 +66,7 @@ export function OverlayMessage({ alone }: { alone: boolean }) {
   const returnToMessageKey = useReturnToMessageKey(focused, held);
   const round = roundAfter(sentAt, lastTurnSeq, lastTurn);
   const call = useMessageBoxCall();
+  const interrupt = useMessageBoxInterrupt();
   const onCall = useAnyCallOn();
   const turns = useCallTurns();
   const turnsLeaving = useEndedTurns((s) => s.leaving);
@@ -101,13 +105,16 @@ export function OverlayMessage({ alone }: { alone: boolean }) {
   }, [focusRequest, focusCaret]);
 
   // Alone, the box is what the key opened: it takes the keys' focus, its words' caret at their end.
+  // Not while the last card's press is under way: the panel leaves once it is made, and keys
+  // meant for the app behind would be words that hold it up.
+  const takesKeys = useShellStore((s) => alone && pressedAway(s.presses).length === 0);
   useEffect(() => {
-    if (!alone) return;
+    if (!takesKeys) return;
     const input = inputRef.current;
     if (!input) return;
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-  }, [alone]);
+  }, [takesKeys]);
 
   // The box's whole height and its gap, which the card's cap gives up and the
   // card, pager and box are centred with (overlay.css).
@@ -142,6 +149,7 @@ export function OverlayMessage({ alone }: { alone: boolean }) {
       data-overlay-message-alone={alone ? "" : undefined}
       // Esc on a replacing draft only drops the mark and keeps the words, as in the window.
       onKeyDownCapture={(event) => {
+        if (inputRef.current && interruptFromField(event, inputRef.current)) return;
         if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
         if (event.target !== inputRef.current) return;
         if (!useShellStore.getState().dropReplacing()) return;
@@ -186,8 +194,10 @@ export function OverlayMessage({ alone }: { alone: boolean }) {
           transcribing: false,
           returnToMessageKey,
           onCall,
+          interrupt: interrupt !== undefined,
         })}
         call={call}
+        interrupt={interrupt}
         onFocusChange={setFocused}
         attachments={attachments}
         onAttach={attachImages}
@@ -210,6 +220,7 @@ export function OverlayMessage({ alone }: { alone: boolean }) {
       />
       <ComposerNotice width="100%" />
       <CallNotice width="100%" leavesFocusTo={() => inputRef.current} />
+      <QuietNotice width="100%" leavesFocusTo={() => inputRef.current} />
     </div>
   );
 }

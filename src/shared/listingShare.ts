@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Listing, listingSchema } from "./listings";
+import { type Listing, listedAddsSchema, listingSchema } from "./listings";
 
 /**
  * Sharing a panel or runbook of the person's own from the app
@@ -59,6 +59,8 @@ export const mineItemSchema = shareItemSchema.extend({
   stands: z.enum(MINE_STANDS),
   /** The newest version listed as theirs. */
   version: z.string().optional(),
+  /** How many times a shared one was added; absent when the totals were never read. */
+  adds: listedAddsSchema.optional(),
   /** What the item's open share task was asked for. */
   open: z.enum(SHARE_ASKS).optional(),
 });

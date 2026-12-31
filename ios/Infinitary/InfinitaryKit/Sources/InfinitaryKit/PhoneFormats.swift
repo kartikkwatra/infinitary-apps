@@ -29,7 +29,7 @@ public enum PhoneFormats {
         return hours < 24 ? PhoneMessages.phoneFormatHours(hours: whole(hours, locale: locale)) : PhoneMessages.phoneFormatDays(days: whole(hours / 24, locale: locale))
     }
 
-    /// Whole minutes as 2d 3h, 1h 35m or 4m (`formatDurationShort`, src/shared/quotaSignals.ts).
+    /// Whole minutes as 2d 3h, 1h 35m or 4m (`formatDurationShort`, src/shared/durationWords.ts).
     public static func durationShort(_ ms: Double, locale: Locale = locale) -> String {
         let total = max(0, Int((ms / 60_000).rounded(.toNearestOrAwayFromZero)))
         let days = total / (60 * 24), hours = (total % (60 * 24)) / 60, minutes = total % 60
@@ -55,6 +55,14 @@ public enum PhoneFormats {
             return "\(items.dropLast().joined(separator: ", ")) \(or ? "or" : "and") \(last)" // i18n-exempt: English's own list form, as formatList writes it
         }
         return items.formatted(.list(type: or ? .or : .and, width: .standard).locale(locale))
+    }
+
+    /// The names as a sentence says them (`fewNames`, src/shared/namedList.ts; docs/named-lists.md): `a, b and c`, or
+    /// `a, b, c and 32 more` past `PhoneContract.namesInSentence`.
+    public static func fewNames(_ names: [String], locale: Locale = locale) -> String {
+        let more = names.count - PhoneContract.namesInSentence
+        guard more > 0 else { return list(names, locale: locale) }
+        return list(names.prefix(PhoneContract.namesInSentence) + [PhoneMessages.uiNamesMore(count: more)], locale: locale)
     }
 
     public static func time(_ date: Date, locale: Locale = locale) -> String {

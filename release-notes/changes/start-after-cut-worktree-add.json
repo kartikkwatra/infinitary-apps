@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "start-after-cut-worktree-add",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task whose start a quit cut short gets a whole working copy",
+      "body": "When the app quit while a task's working copy was still being made, on a computer where copies are not cloned, the next start could hand the crewmate a copy with files missing and every file looking changed. The next start now finishes that copy first. A copy that holds any change, file or commit of its own is left exactly as it is and the start says so.",
+      "noPicture": "No screen changes: the task starts with a whole working copy where it used to get a broken one.",
+      "noDocsSite": "The docs site does not describe how a task's working copy is made or recovered.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

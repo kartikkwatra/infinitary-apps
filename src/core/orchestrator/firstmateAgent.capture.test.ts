@@ -65,6 +65,7 @@ describe("FirstmateAgent capture", () => {
       parent: "panel",
       at_time: new Date(Date.now() + 60_000).toISOString(),
       ask_id: "",
+      shape: { kind: "fix" },
     });
     const measurement = tasks.list().find((task) => task.title === "Measure visible-app latency");
     expect(measurement).toBeDefined();
@@ -72,6 +73,7 @@ describe("FirstmateAgent capture", () => {
       title: 'Restyle the "You asked" line',
       goal: "Prototype several treatments for the captain to choose.",
       user_words: prototypeWords,
+      kind: "fix",
     });
     const prototype = tasks.list().find((task) => task.title === 'Restyle the "You asked" line');
     expect(prototype).toBeDefined();
@@ -139,6 +141,7 @@ describe("FirstmateAgent capture", () => {
       title: "Check package versions",
       goal: "Every package is on its newest version.",
       user_words: "check every package for a newer version",
+      kind: "fix",
     });
     const filed = tasks.list().find((task) => task.title === "Check package versions");
     expect(tasks.capture.originAbout(filed?.id ?? "")).toMatchObject({
@@ -184,6 +187,7 @@ describe("FirstmateAgent capture", () => {
         title: "Speed up the slow journeys",
         goal: "Both journeys run in their usual time.",
         user_words: "Two journeys are slow.",
+        kind: "fix",
       }),
     ).rejects.toThrow(`one of ${tasks.get("audit")?.key}, r-queue`);
     expect(tasks.list().some((task) => task.title === "Speed up the slow journeys")).toBe(false);
@@ -193,6 +197,7 @@ describe("FirstmateAgent capture", () => {
         goal: "Nothing.",
         user_words: "review the queue",
         origin: "r-unknown",
+        kind: "fix",
       }),
     ).rejects.toThrow(
       'origin "r-unknown" names no automation run, card choice or crewmate report this turn has read.',
@@ -203,6 +208,7 @@ describe("FirstmateAgent capture", () => {
       goal: "The cause of each slow journey is known.",
       user_words: "Two journeys are slow.",
       origin: audit?.key,
+      kind: "fix",
     });
     const named = tasks.list().find((task) => task.title === "Read the slow journeys' logs");
     expect(tasks.capture.originAbout(named?.id ?? "")).toEqual({
@@ -272,6 +278,7 @@ describe("FirstmateAgent capture", () => {
       goal: "Relaunch, typing and memory are fixed, then the private sitting runs again.",
       parent: "group",
       basis: "sitting",
+      kind: "fix",
     };
     await expect(
       createTask?.execute("unknown", { ...fixes, origin: "card-other" }),
@@ -289,6 +296,7 @@ describe("FirstmateAgent capture", () => {
       title: "Pin the second workstream",
       goal: "The second workstream has its own parent.",
       parent: "group",
+      kind: "implement",
     });
     const part = tasks.list().find((task) => task.title === "Pin the second workstream");
     expect(tasks.capture.originAbout(part?.id ?? "")).toMatchObject({ text: groupWords });
@@ -338,6 +346,7 @@ describe("FirstmateAgent capture", () => {
       goal: "Frictions from the past day are on one card.",
       user_words: "run the Nightly session audit",
       origin: "r-audit",
+      kind: "fix",
     });
     const audit = tasks.list().find((task) => task.title === "Audit the last day's sessions");
     expect(tasks.capture.automationStart(audit?.id ?? "")).toMatchObject({ ruleId: "r-audit" });
@@ -389,7 +398,11 @@ describe("FirstmateAgent capture", () => {
     await drained(session, 1);
     expect(session.prompts[0]).toContain(`[user]\n${parkedWords}`);
     const spawn = toolsOf(specs).get("spawn_crewmate");
-    const later = { ...round, at_time: new Date(Date.now() + 60_000).toISOString() };
+    const later = {
+      ...round,
+      at_time: new Date(Date.now() + 60_000).toISOString(),
+      shape: { kind: "chore" },
+    };
     await expect(spawn?.execute("unnamed", later)).rejects.toThrow(
       /message b23eddbc and an automation's run: name the one this work answers, the message with ask_id or the run with origin, one of 91e2cfe0#1277 \("Outside intake"\)/,
     );
@@ -416,7 +429,7 @@ describe("FirstmateAgent capture", () => {
     await drained(session, 1);
     await toolsOf(specs)
       .get("create_task")
-      ?.execute("named", { ...round, origin: "91e2cfe0#1277" });
+      ?.execute("named", { ...round, origin: "91e2cfe0#1277", kind: "fix" });
     const filed = tasks.list().find((task) => task.title === round.title);
     expect(filed).toBeDefined();
     const caused = () =>
@@ -425,7 +438,12 @@ describe("FirstmateAgent capture", () => {
     expect(agent.takeBack("b23eddbc")).toEqual({ outcome: "stopping" });
     const started = await toolsOf(specs)
       .get("spawn_crewmate")
-      ?.execute("started", { ...round, title: "Second intake round", origin: "91e2cfe0" });
+      ?.execute("started", {
+        ...round,
+        title: "Second intake round",
+        origin: "91e2cfe0",
+        shape: { kind: "fix" },
+      });
     expect(started?.content[0]?.text).not.toContain("took back");
     const second = tasks.list().find((task) => task.title === "Second intake round");
     expect(second).toBeDefined();
@@ -469,6 +487,7 @@ describe("FirstmateAgent capture", () => {
       title: "Show when a card's pictures did not change",
       goal: "A revised card never pairs a fixed claim with an unchanged picture.",
       user_words: words,
+      kind: "fix",
     });
     const filed = tasks.list().find((task) => task.title.startsWith("Show when a card"));
     expect(tasks.capture.originAbout(filed?.id ?? "")).toEqual({
@@ -534,12 +553,16 @@ describe("FirstmateAgent capture", () => {
     session.resolveNextPrompt();
     await drained(session, 2);
     expect(session.prompts[1]).toContain(words);
-    await toolsOf(specs).get("spawn_crewmate")?.execute("plan", {
-      title: "Plan a more prominent entry point to Wrapped",
-      goal: "A plan for an entry point to Wrapped people find without opening Usage.",
-      user_words: words,
-      origin: card.id,
-    });
+    await toolsOf(specs)
+      .get("spawn_crewmate")
+      ?.execute("plan", {
+        title: "Plan a more prominent entry point to Wrapped",
+        goal: "A plan for an entry point to Wrapped people find without opening Usage.",
+        user_words: words,
+        origin: card.id,
+        constraints: [{ kind: "read-only" }],
+        shape: { kind: "plan" },
+      });
     const started = tasks.list().find((task) => task.title.startsWith("Plan a more prominent"));
     expect(tasks.capture.savedOrigin(started?.id ?? "")).toEqual({
       kind: "chose",
@@ -909,6 +932,7 @@ describe("FirstmateAgent capture", () => {
       title: "Fix the dialog",
       goal: "The dialog in the picture is fixed.",
       user_words: "fix this dialog",
+      shape: { kind: "fix" },
     });
     const taskId = started?.content[0]?.text?.match(/task (\w{8})/)?.[1] ?? "";
     // The brief goes out with the message's pictures, before the message attaches.
@@ -932,6 +956,7 @@ describe("FirstmateAgent capture", () => {
       goal: "Make the flaky test deterministic.",
       user_words: "queue up the flaky test fix for later",
       at_time: new Date(Date.now() + 60_000).toISOString(),
+      shape: { kind: "fix" },
     });
     const taskId = queued?.content[0]?.text?.match(/Queued task (\w+)/)?.[1] ?? "";
     expect(tasks.get(taskId)?.kind).toBe("work");
@@ -1381,6 +1406,7 @@ describe("FirstmateAgent capture", () => {
         title: "Plan issue #287",
         goal: "Plan the Decision cards setting.",
         user_words: "actually i'd like to plan this one",
+        kind: "fix",
       }),
     ).rejects.toThrow(new RegExp(`${steered?.id}.*${reporterKey}`));
     expect(tasks.list().some((task) => task.title === "Plan issue #287")).toBe(false);
@@ -1390,6 +1416,7 @@ describe("FirstmateAgent capture", () => {
       title: "Plan issue #287",
       goal: "Plan the Decision cards setting.",
       user_words: "actually i'd like to plan this one",
+      kind: "fix",
     });
     const planned = tasks.list().find((task) => task.title === "Plan issue #287");
     expect(planned).toBeDefined();
@@ -1401,6 +1428,7 @@ describe("FirstmateAgent capture", () => {
       title: "Follow up on calm default",
       goal: "Check the default setting.",
       user_words: "Ready to merge.",
+      kind: "fix",
     });
     const followUp = tasks.list().find((task) => task.title === "Follow up on calm default");
     expect(followUp).toBeDefined();

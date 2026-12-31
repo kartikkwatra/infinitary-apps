@@ -3,10 +3,21 @@ import { renderIntegrationReply } from "../../../src/core/axi/integrationCommand
 import { INTEGRATIONS_COMMAND } from "../../../src/core/integrations";
 import { SYNC_CAP_MS } from "../../../src/core/jobs/jobManager";
 import { renderWake } from "../../../src/core/orchestrator/wakes";
+import { backgroundJobReceipt } from "../../../src/core/pi/bashWords";
 import { frameServedInput } from "../../../src/shared/servedFrame";
 import { SAMPLE_NOTES } from "../../helpers/mcpStandIn";
+import { appCommandLine } from "../../helpers/scriptedCalls";
 import type { ScenarioAnswer } from "../mockProvider";
-import { MCP_NOTES_PROMPT_MARKER, MCP_NOTES_REPORT_PREFIX, mcpNotes } from "./mcpNotes";
+import { asScripted } from "../scriptedView";
+import {
+  MCP_NOTES_PROMPT_MARKER,
+  MCP_NOTES_REPORT_PREFIX,
+  MCP_NOTES_THREE_MARKER,
+  MCP_NOTES_TWICE_MARKER,
+  mcpNotes,
+  mcpNotesThree,
+  mcpNotesTwice,
+} from "./mcpNotes";
 
 /**
  * INF-1124: replay the two real slow replies from the failed main/alpha runs
@@ -110,7 +121,72 @@ for (const slow of ["shell job", "kept integration answer"] as const) {
     expect(commands.slice(1)).toEqual(
       slow === "shell job" ? [] : [INTEGRATIONS_COMMAND, INTEGRATIONS_COMMAND],
     );
+    const reported = last.calls[0].args.text;
     result("Reported.");
-    expect(next()).toEqual({ text: "Waiting for the captain." });
+    expect(next()).toEqual({ text: reported });
   });
 }
+
+/**
+ * A loaded Mac run of `integrations-mcp.spec.ts` lost the crewmate's report of
+ * the captain's answer: the report's command ran 6 seconds, past the shell's
+ * wait, and the script's next words, "Waiting for the captain.", became the
+ * task's newer report. The same order of messages, at the stand-in's boundary.
+ */
+for (const { name, scenario, brief } of [
+  { name: "one note", scenario: mcpNotes, brief: MCP_NOTES_PROMPT_MARKER },
+  { name: "two notes", scenario: mcpNotesTwice, brief: MCP_NOTES_TWICE_MARKER },
+  { name: "three notes", scenario: mcpNotesThree, brief: MCP_NOTES_THREE_MARKER },
+])
+  test(`the crewmate of ${name} ends on what the server answered when its report became a background job`, () => {
+    const heard = `${MCP_NOTES_REPORT_PREFIX}Added note 5.`;
+    const command = appCommandLine({ name: "report", args: { text: heard } }, false);
+    const body = asScripted(
+      JSON.stringify({
+        messages: [
+          { role: "user", content: brief },
+          {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              {
+                id: "call_e4d438bb-10_1",
+                type: "function",
+                function: { name: "bash", arguments: JSON.stringify({ command }) },
+              },
+            ],
+          },
+          {
+            role: "tool",
+            tool_call_id: "call_e4d438bb-10_1",
+            content: backgroundJobReceipt("77fcda01"),
+          },
+          {
+            role: "user",
+            content: renderWake({
+              facts: {
+                kind: "job-exit",
+                to: "crewmate",
+                jobId: "77fcda01",
+                command: command ?? "",
+                exitCode: 0,
+                durationMs: 6000,
+                tail: 'result: "Reported. It goes on your task\'s record when this turn ends."',
+              },
+            }),
+          },
+        ],
+      }),
+    );
+    expect(
+      scenario()({
+        body,
+        isFirstmate: false,
+        wantsStream: true,
+        latestUserTail: body,
+        hasToolResults: true,
+        anthropicMessages: false,
+        port: 0,
+      }),
+    ).toEqual({ text: heard });
+  });

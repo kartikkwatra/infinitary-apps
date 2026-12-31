@@ -1,9 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  type AppToolWordsMode,
-  renderAppToolMentions,
-  withAppToolWords,
-} from "../axi/appToolWords";
+import { renderAppToolMentions } from "../axi/appToolWords";
 import {
   buildCrewmateSystemPrompt,
   type CrewmateBackend,
@@ -66,7 +62,6 @@ const WRITING = [
 ];
 
 const BACKENDS: (CrewmateBackend | undefined)[] = [undefined, "pi", "claude", "antigravity"];
-const WORDS: AppToolWordsMode[] = ["tools", "commands"];
 const PROCEDURES: (CrewmateProcedureFacts | undefined)[] = [
   undefined,
   ...(["direct-pr", "queue-pr", "local-only", "none"] as const).flatMap((delivery) =>
@@ -108,34 +103,31 @@ it("names a guide or carries its whole text in every setup, never both and never
   for (const backend of BACKENDS)
     for (const procedure of PROCEDURES)
       for (const cardFiles of [true, false])
-        for (const words of WORDS)
-          for (const opens of [true, false])
-            for (const runbooks of [undefined, `# A runbook\n\n${careRadarGuide.trim()}\n\nEnd.`]) {
-              cases++;
-              // The served runbooks reach the prompt with their tools already named (`Runbooks.crew`).
-              const prompt = withAppToolWords(words, () =>
-                promptOf({
-                  backend,
-                  procedure,
-                  cardFiles,
-                  opens,
-                  ...(runbooks ? { runbooks: renderAppToolMentions(runbooks) } : {}),
-                }),
-              );
-              for (const rule of WRITING)
-                expect(prompt.split(rule).length - 1, `${rule} opens=${opens}`).toBe(1);
-              for (const name of CREW_GUIDE_NAMES) {
-                // A task under no care level reads no radar section, unless a served runbook holds one.
-                if (name === "risk-radar" && procedure?.rigor === "none" && !runbooks) continue;
-                const at = `${name} ${JSON.stringify({ backend, procedure, cardFiles, words, opens, runbooks: !!runbooks })}`;
-                const named = prompt.includes(`infinitary-task-axi guide ${name}\``);
-                const carried = RULES[name].filter((rule) => prompt.includes(rule));
-                expect(named, at).toBe(opens);
-                expect(carried, at).toEqual(opens ? [] : RULES[name]);
-              }
+        for (const opens of [true, false])
+          for (const runbooks of [undefined, `# A runbook\n\n${careRadarGuide.trim()}\n\nEnd.`]) {
+            cases++;
+            // The served runbooks reach the prompt with their tools already named (`Runbooks.crew`).
+            const prompt = promptOf({
+              backend,
+              procedure,
+              cardFiles,
+              opens,
+              ...(runbooks ? { runbooks: renderAppToolMentions(runbooks) } : {}),
+            });
+            for (const rule of WRITING)
+              expect(prompt.split(rule).length - 1, `${rule} opens=${opens}`).toBe(1);
+            for (const name of CREW_GUIDE_NAMES) {
+              // A task under no care level reads no radar section, unless a served runbook holds one.
+              if (name === "risk-radar" && procedure?.rigor === "none" && !runbooks) continue;
+              const at = `${name} ${JSON.stringify({ backend, procedure, cardFiles, opens, runbooks: !!runbooks })}`;
+              const named = prompt.includes(`infinitary-task-axi guide ${name}\``);
+              const carried = RULES[name].filter((rule) => prompt.includes(rule));
+              expect(named, at).toBe(opens);
+              expect(carried, at).toEqual(opens ? [] : RULES[name]);
             }
-  // 4 runtimes, 17 procedures, and 2 each of card files, words, guides and runbooks.
-  expect(cases).toBe(4 * 17 * 2 * 2 * 2 * 2);
+          }
+  // 4 runtimes, 17 procedures, and 2 each of card files, guides and runbooks.
+  expect(cases).toBe(4 * 17 * 2 * 2 * 2);
 });
 
 it("answers each guide with its rules and the task's own folders", () => {

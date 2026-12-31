@@ -1,11 +1,18 @@
 import { formatList, formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
 import { wordedLine } from "./i18n/said";
-import { recordBarOf } from "./recordBar";
+import { fewSentences, type NamedLine, namedLine, namesLeftOut } from "./namedList";
+import { recordBarOf } from "./recordBarRule";
 import { PRESSING_STATUS, type TaskStatus, taskStatusOf } from "./taskPresentation";
 import type { TaskDetail, TaskView } from "./tasks";
-import { recordAttentionWaits, taskWaitText, waitStopsOf } from "./taskWaits";
-import { atProviderWords } from "./workPosture";
+import {
+  recordAttentionWaits,
+  type TaskWait,
+  taskWaitRow,
+  taskWaitText,
+  waitStopsOf,
+} from "./taskWaits";
+import { atProviderWords } from "./workPostureWords";
 
 /**
  * The sentence the task record leads its Info tab with when something is
@@ -22,6 +29,8 @@ export type RecordAttention = {
   urgent: boolean;
   /** A failure or an interruption: the danger fill. */
   danger: boolean;
+  /** Each list the sentence cut, whole and one a row (docs/named-lists.md). */
+  rows?: readonly string[];
 };
 
 type AttentionDetail = Pick<
@@ -55,6 +64,7 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
   let guidance = "";
   let urgent = false;
   let danger = false;
+  let rows: readonly string[] | undefined;
   const parent = partsAttentionOf(task);
   // A lane held after the app stopped under its turn twice was left interrupted
   // by the second stop, and the hold is the fact that says why (docs/inbox.md).
@@ -73,7 +83,7 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
     guidance = task.hold?.text ?? "";
     urgent = task.flags.blocked;
   } else if (live && task.blockedBy.length > 0) {
-    title = m.taskWaitOn({ on: task.blockedBy.join(", ") });
+    ({ text: title, rows } = namedLine(task.blockedBy, (on) => m.taskWaitOn({ on })));
     guidance = m.recordAttentionBlockedGuidance();
     urgent = true;
   } else if (live && task.waitingCardId) {
@@ -120,20 +130,66 @@ export function recordAttentionOf(task: AttentionDetail, now: number): RecordAtt
   }
   const waits = recordAttentionWaits(task);
   if (waits.length) {
-    // A lone task wait names where its line stops, as its tile does (INF-5578).
-    const stops = waitStopsOf(task);
-    const words = waits
-      .map((wait) =>
-        taskWaitText(wait, now, true, undefined, stops?.wait === wait ? stops.line : undefined),
-      )
-      .join("; ");
-    if (danger) guidance = `${guidance} ${words}`;
+    const line = waitsLine(waits, waitStopsOf(task), now);
+    rows = line.rows;
+    if (danger) guidance = `${guidance} ${line.text}`;
     else {
-      title = words;
+      title = line.text;
       if (waits.some((wait) => wait.kind === "start")) guidance = m.recordAttentionStartTime();
     }
   }
-  return title ? { title, guidance, urgent, danger } : null;
+  return title ? { title, guidance, urgent, danger, ...(rows ? { rows } : {}) } : null;
+}
+
+const WAITS_JOIN = "; ";
+
+/**
+ * The waits as one sentence. Up to three are each told whole. Past that the
+ * tasks waited on are named together, and each other wait keeps its own words
+ * while there are three or fewer of them, so an allowance or a start time is
+ * never lost among tasks. The rows hold only a list the sentence cut, so
+ * their count is the names shown plus the number the sentence says.
+ */
+function waitsLine(
+  waits: readonly TaskWait[],
+  stops: ReturnType<typeof waitStopsOf>,
+  now: number,
+): NamedLine {
+  if (namesLeftOut(waits.map((wait) => wait.id)) === 0)
+    // A lone task wait names where its line stops, as its tile does (INF-5578).
+    return {
+      text: waits
+        .map((wait) =>
+          taskWaitText(wait, now, true, undefined, stops?.wait === wait ? stops.line : undefined),
+        )
+        .join(WAITS_JOIN),
+    };
+  const tasks = waits.filter((wait) => wait.kind === "dependency");
+  const others = waits.filter((wait) => wait.kind !== "dependency");
+  const lines = [
+    ...(tasks.length > 0
+      ? [
+          namedLine(
+            tasks.map((wait) => wait.label),
+            (on) => m.taskWaitOn({ on }),
+            tasks.map((wait) => taskWaitRow(wait, now)),
+          ),
+        ]
+      : []),
+    ...(others.length > 0
+      ? [
+          fewSentences(
+            others.map((wait) => taskWaitText(wait, now)),
+            WAITS_JOIN,
+          ),
+        ]
+      : []),
+  ];
+  const rows = lines.flatMap((line) => line.rows ?? []);
+  return {
+    text: lines.map((line) => line.text).join(WAITS_JOIN),
+    ...(rows.length > 0 ? { rows } : {}),
+  };
 }
 
 const LAST_PART: Partial<Record<TaskStatus, (key: string) => string>> = {

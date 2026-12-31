@@ -150,12 +150,12 @@ internal fun ThreadCue(messages: List<JsonElement>, working: Boolean, unread: In
             .padding(horizontal = PhoneTheme.space4),
         horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(PhoneCardWords.threadWho[who] ?: who, style = PhoneFonts.mono, color = whoColor(who))
+        Text(PhoneCardWords.threadWho[who] ?: who, style = PhoneFonts.caption, color = whoColor(who))
         Text(
             PhoneSentLine.cue(last), style = PhoneFonts.caption.ownDirectionFromLeading(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (who == "host") palette.muted else palette.secondary, modifier = Modifier.weight(1f),
         )
-        Text(state, style = PhoneFonts.mono, color = if (unread > 0 && !working) palette.accent else palette.small)
+        Text(state, style = PhoneFonts.caption, color = if (unread > 0 && !working) palette.accent else palette.small)
         if (working) CircularProgressIndicator(Modifier.size(12.dp), color = palette.muted, strokeWidth = 1.5.dp)
         Box {
             RowChevron(14.dp)
@@ -182,7 +182,7 @@ internal fun WorkingCue(onOpen: () -> Unit) {
             .padding(horizontal = PhoneTheme.space4),
         horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(PhoneCardWords.threadWorking, style = PhoneFonts.mono, color = palette.small)
+        Text(PhoneCardWords.threadWorking, style = PhoneFonts.caption, color = palette.small)
         CircularProgressIndicator(Modifier.size(12.dp), color = palette.muted, strokeWidth = 1.5.dp)
         Spacer(Modifier.weight(1f))
         RowChevron(14.dp)
@@ -212,6 +212,8 @@ internal fun CardBack(
     typing: Boolean,
     onReturn: () -> Unit,
     onAside: () -> Unit,
+    /** What the minus says it does, as the face's does. */
+    asideLabel: String,
     onNote: (suspend (JsonElement) -> CardBody.NoteReveal)?,
     modifier: Modifier,
     /** The card the back turns from, which Report beside the size names. */
@@ -252,14 +254,14 @@ internal fun CardBack(
                     Text(PhoneCardWords.threadCard, style = PhoneFonts.callout, color = palette.secondary)
                 }
                 Spacer(Modifier.weight(1f))
-                Text(PhoneCardWords.threadCount(messages.size).uppercase(), style = PhoneFonts.micro, color = palette.small,
+                Text(PhoneCardWords.threadCount(messages.size), style = PhoneFonts.caption, color = palette.small,
                     modifier = Modifier.testTag("thread-count"))
                 CardSizeButton()
                 card?.let { CardReportButton(session, it) }
                 // A tap the back's scroll or the row took still puts the card aside, as on the face (`tapThroughScroll`).
                 IconButton(onClick = onAside, enabled = asideEnabled, modifier = Modifier.size(48.dp)
                     .tapThroughScroll(enabled = asideEnabled, onTap = onAside).testTag("card-aside")
-                    .semantics { contentDescription = PhoneMessages.`phoneRecordCardAside`() }) {
+                    .semantics { contentDescription = asideLabel }) {
                     Icon(PhoneIcons.minus, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
                 }
             }
@@ -391,14 +393,14 @@ private fun ThreadScroller(
             }
             if (working) {
                 Row(Modifier.testTag("thread-working"), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-                    Text(PhoneCardWords.threadWorking, style = PhoneFonts.mono, color = palette.secondary)
+                    Text(PhoneCardWords.threadWorking, style = PhoneFonts.caption, color = palette.secondary)
                     CircularProgressIndicator(Modifier.size(12.dp), color = palette.secondary, strokeWidth = 1.5.dp)
                 }
             }
         }
         if (!follows) {
             val counted = unread > 0
-            val words = PhoneCardWords.threadJump(unread).uppercase()
+            val words = PhoneCardWords.threadJump(unread)
             Box(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = PhoneTheme.space2).heightIn(min = 48.dp)
                     .clip(CircleShape).testTag("thread-jump")
@@ -417,7 +419,7 @@ private fun ThreadScroller(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    words, style = PhoneFonts.micro,
+                    words, style = PhoneFonts.caption,
                     color = if (counted) palette.accent else palette.secondary,
                     modifier = Modifier.background(palette.surface, CircleShape)
                         .then(if (counted) Modifier.background(palette.accentDim, CircleShape) else Modifier)
@@ -435,7 +437,7 @@ private fun ThreadScroller(
  * time will be (INF-2553).
  */
 @Composable
-private fun ThreadLine(session: PhoneSession, message: JsonElement, onNote: (suspend (JsonElement) -> CardBody.NoteReveal)?) {
+internal fun ThreadLine(session: PhoneSession, message: JsonElement, onNote: (suspend (JsonElement) -> CardBody.NoteReveal)?) {
     val palette = LocalPalette.current
     if (message["text"].text == null) return
     val who = message["who"].text ?: "host"
@@ -447,9 +449,9 @@ private fun ThreadLine(session: PhoneSession, message: JsonElement, onNote: (sus
     val sites by session.privateSites.collectAsState()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-            Text(PhoneCardWords.threadWho[who] ?: who, style = PhoneFonts.mono, color = whoColor(who), modifier = Modifier.alignByBaseline())
+            Text(PhoneCardWords.threadWho[who] ?: who, style = PhoneFonts.caption, color = whoColor(who), modifier = Modifier.alignByBaseline())
             if (message["sending"].flag) {
-                Text(PhoneMessages.`phoneCommonSendingEllipsis`(), style = PhoneFonts.micro, color = palette.small,
+                Text(PhoneMessages.`phoneCommonSendingEllipsis`(), style = PhoneFonts.caption, color = palette.small,
                     modifier = Modifier.alignByBaseline().testTag("thread-sending"))
             } else message["at"].numeric?.let {
                 Text(PhoneFormats.time(it), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.alignByBaseline())
@@ -466,7 +468,7 @@ private fun ThreadLine(session: PhoneSession, message: JsonElement, onNote: (sus
             host = who == "host", label = message["contributor"]["label"].text, clarification = message["clarification"].flag,
         )
         if (contributor.isNotEmpty()) {
-            Text(contributor, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.small, modifier = Modifier.testTag("thread-contributor"))
+            Text(contributor, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.small, modifier = Modifier.testTag("thread-contributor"))
         }
         val rows = if (who == "captain") PhoneThreadSettings.rows(message["answers"].list) else emptyList()
         if (rows.isNotEmpty()) ThreadSettings(rows)
@@ -501,7 +503,7 @@ private fun ThreadSettings(rows: List<PhoneThreadSettings.Row>) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { open = !open }.testTag("thread-settings-toggle"),
             horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(PhoneCardWords.settingsCount(rows.size), style = PhoneFonts.mono, color = palette.secondary, modifier = Modifier.weight(1f))
+            Text(PhoneCardWords.settingsCount(rows.size), style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.weight(1f))
             Text(if (open) "▾" else "▸", style = PhoneFonts.mono, color = palette.secondary)
         }
         if (open) Column(Modifier.fillMaxWidth().testTag("thread-settings-rows"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -511,7 +513,7 @@ private fun ThreadSettings(rows: List<PhoneThreadSettings.Row>) {
                     val end = said.indexOf(row.key) + row.key.length
                     withStyle(SpanStyle(color = palette.secondary)) { append(said.take(end)) }
                     append(said.drop(end))
-                }, style = PhoneFonts.mono, color = palette.text)
+                }, style = PhoneFonts.caption, color = palette.text)
             }
         }
     }

@@ -34,9 +34,9 @@ afterEach(() => {
 });
 
 function Row() {
-  const [use, changeUse] = useState("0.01 processors · 51 MB · 1 process");
+  const [use, changeUse] = useState("0.01 processors\u200351 MB\u20031 process");
   setUse = changeUse;
-  const rest = useRestLabel("Estimate · Every part included · App limit", { fact: true });
+  const rest = useRestLabel("Estimate\u2003Every part included\u2003App limit", { fact: true });
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 16, width: 480, padding: 24 }}>
       <span
@@ -69,7 +69,9 @@ async function focusSpend(value: HTMLElement) {
   await userEvent.hover(elsewhere);
   await userEvent.tab();
   expect(document.activeElement).toBe(value);
-  await expect.poll(() => label()?.textContent).toBe("Estimate · Every part included · App limit");
+  await expect
+    .poll(() => label()?.textContent)
+    .toBe("Estimate\u2003Every part included\u2003App limit");
 }
 
 const spend = () => document.querySelector<HTMLElement>("[data-spend]");
@@ -103,14 +105,16 @@ test("the label beside a value follows it when a refresh beside it moves it to t
   expect(misplaced()).toBe(0);
 
   flushSync(() =>
-    setUse?.("0,01 процессора · 51,2 МБ в памяти · 1 процесс · 0,01 процессора · 51,2 МБ"),
+    setUse?.(
+      "0,01 процессора\u200351,2 МБ в памяти\u20031 процесс\u20030,01 процессора\u200351,2 МБ",
+    ),
   );
   const after = value.getBoundingClientRect();
   expect(after.top).toBeGreaterThan(before.bottom);
   expect(Math.abs(after.left - before.left)).toBeGreaterThan(100);
 
   await expect.poll(misplaced).toBe(0);
-  expect(label()?.textContent).toBe("Estimate · Every part included · App limit");
+  expect(label()?.textContent).toBe("Estimate\u2003Every part included\u2003App limit");
 });
 
 test("the label beside a value follows it when the page scrolls under it", async () => {

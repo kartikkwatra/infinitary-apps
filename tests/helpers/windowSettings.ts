@@ -20,6 +20,24 @@ export type WindowSettings = {
 
 /** The add-window-target review requires the named window, not the core, to own the choices it answers with. */
 export function playSettingsWindow(core: Core, deviceId: string, own: WindowSettings) {
+  // An edit made after a read lands as that read is answered. Once the answer is sent, the
+  // core may already have moved on, so a later edit would land on a request it was not meant for.
+  const readAppearance = () => {
+    const read = own.appearance;
+    if (own.editsAfterRead) {
+      own.appearance = own.editsAfterRead(read);
+      delete own.editsAfterRead;
+    }
+    return read;
+  };
+  const readLayout = () => {
+    const read = own.layout;
+    if (read && own.layoutEditsAfterRead) {
+      own.layout = own.layoutEditsAfterRead(read);
+      delete own.layoutEditsAfterRead;
+    }
+    return read;
+  };
   return vi
     .spyOn(core.services.workDevices, "liveToView")
     .mockImplementation((to, channel, payload, change, one) => {
@@ -46,12 +64,12 @@ export function playSettingsWindow(core: Core, deviceId: string, own: WindowSett
           }
           if (asked === "inf:voice:status") return { modelReady: false, firstUse: true };
           if (asked === "inf:voice:ensure-model") return { ok: true };
-          if (asked === "inf:settings:appearance:get") return own.appearance;
+          if (asked === "inf:settings:appearance:get") return readAppearance();
           if (asked === "inf:settings:appearance:set") {
             own.appearance = args[0] as Appearance;
             return own.appearance;
           }
-          if (asked === "inf:settings:layout:get" && own.layout) return own.layout;
+          if (asked === "inf:settings:layout:get" && own.layout) return readLayout();
           if (asked === "inf:settings:layout:set") {
             own.layout = args[0] as Layout;
             return own.layout;
@@ -77,17 +95,7 @@ export function playSettingsWindow(core: Core, deviceId: string, own: WindowSett
         },
         (id, answer) =>
           core.dispatch("inf:view:answer", [id, answer], { kind: "captain", view: deviceId }),
-      ).then(() => {
-        // A local edit must land after the first read but before the first mate's write.
-        if (own.editsAfterRead) {
-          own.appearance = own.editsAfterRead(own.appearance);
-          own.editsAfterRead = undefined;
-        }
-        if (own.layoutEditsAfterRead && own.layout) {
-          own.layout = own.layoutEditsAfterRead(own.layout);
-          own.layoutEditsAfterRead = undefined;
-        }
-      });
+      );
       return true;
     });
 }

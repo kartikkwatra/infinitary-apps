@@ -1,16 +1,21 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ChangePresentationDraft } from "@shared/changePresentation";
+import { RISK_DIMENSIONS } from "@shared/risk";
 import { describe, expect, it, vi } from "vitest";
+import { homeWorkspace } from "../../../tests/helpers/placedHome";
 import { commit, listed, model, placedWorldHooks, world } from "../../../tests/helpers/placedWorld";
 import { CONTRACT_CHANGES, ComputerBehindError } from "../connection/contractChanges";
+import { stageChangePresentation } from "../pi/changePresentation";
 import { git } from "../workspace/git";
-import { keptRefFor } from "../workspace/workspaceService";
+import { keptRefFor, SEEDED_REF, WorkspaceService } from "../workspace/workspaceService";
 
 /**
  * A task of a project with no origin, kept on the home alone, that runs on
  * a computer that runs work (`tests/helpers/placedWorld.ts`;
  * docs/helper.md, "Its working copies"): its history crosses there from the
  * home, and its branch and kept work come back to the project's folder here.
+ * And a task with no project, which starts there from the home's own workspace.
  */
 
 // Integration budget (docs/test-cohorts.md, "Budgets"): real git on the
@@ -128,5 +133,81 @@ describe("a task of a project with no origin on a computer that runs work", () =
     );
     expect(at.ordered.filter((channel) => channel.startsWith("inf:working-copy:"))).toEqual([]);
     expect(at.holds()).toEqual({ tasks: [], workingCopies: [] });
+  });
+});
+
+const STORY: ChangePresentationDraft = {
+  title: "docs: the list",
+  why: ["The shopping list was missing."],
+  whatChanged: ["The list is there."],
+  before: ["There was no list."],
+  after: ["The list names milk."],
+  noPicture: "A text file has no screen.",
+  checked: [{ check: "Read the list", result: "It names milk." }],
+  verification: [],
+  risk: Object.fromEntries(
+    RISK_DIMENSIONS.map((dimension) => [dimension, { level: "low", why: "One new text file." }]),
+  ) as ChangePresentationDraft["risk"],
+  unfinished: [],
+};
+
+describe("a task with no project on a computer that runs work", () => {
+  // #3354: the review failed with "no merge base" before anyone read the change, since the workspace
+  // that computer made for itself shares no history with the home's. Nor could its working copy be
+  // made there, as no project was ever cloned on that computer.
+  it("starts the review of a task with no project on another computer, listing and diffing that task's own changes alone", async () => {
+    const at = await world();
+    const home = at.home();
+    const own = await new WorkspaceService(
+      {
+        worktreesDir: join(at.dataDir, "worktrees"),
+        worktreeTrashDir: join(at.dataDir, "worktree-trash"),
+        worktreePoolDir: join(at.dataDir, "worktree-pool"),
+        defaultWorkspaceDir: join(at.dataDir, "default-workspace"),
+      },
+      { pool: false },
+    ).ensureDefaultRepo();
+    // Made at another time than the home's, as on any real computer.
+    await git(own, ["commit", "--quiet", "--amend", "--no-edit"], {
+      env: { GIT_COMMITTER_DATE: "2026-01-02T03:04:05Z" },
+    });
+    const here = await homeWorkspace(home.paths).ensureDefaultRepo();
+    writeFileSync(join(here, "notes.md"), "the home's notes\n");
+    const sent = await commit(here, "docs: the home's notes");
+
+    model([{ text: "Started on the list." }]);
+    await at.start("t-list", "Write the list.");
+    await expect.poll(() => home.tasks.get("t-list")?.activity).toBe("idle");
+    const work = at.folders("t-list").work;
+    expect(await git(work, ["rev-parse", "HEAD"])).toBe(sent);
+    writeFileSync(join(work, "list.md"), "- milk\n");
+    const tip = await commit(work, "docs: the list");
+
+    model([{ text: "Reading the list." }]);
+    const handle = await home.supervisor.intake.commission({
+      title: "Review",
+      intent: { goal: "Review the list.", userWords: "write the list" },
+      shape: { review_of: "t-list" },
+    });
+    await handle.started;
+    const failed = home.wakes.flatMap((wake) =>
+      wake.facts?.kind === "queued-start-failed" ? [wake.facts.error] : [],
+    );
+    expect(failed).toEqual([]);
+    const review = home.tasks.get(handle.taskId);
+    expect(review).toMatchObject({ status: "active", delivery: { headSha: tip } });
+    expect(review?.prompt).toContain('- "list.md"');
+    expect(review?.prompt).not.toContain('- "notes.md"');
+    expect(review?.prompt).not.toContain("where the project lives now");
+    // The diff the brief tells the reviewer to read works in the reviewer's own copy.
+    const range = `${SEEDED_REF}...${tip}`;
+    expect(review?.prompt).toContain(`git diff ${range}`);
+    const reviewWork = at.folders(handle.taskId).work;
+    expect(await git(reviewWork, ["diff", "--name-only", range])).toBe("list.md");
+
+    // The merge card's story, staged where the crewmate works, starts there too.
+    const dir = join(at.folders("t-list").evidence, "cards");
+    const staged = await stageChangePresentation(STORY, { taskId: "t-list", worktree: work, dir });
+    expect(staged).toMatchObject({ base: sent, head: tip });
   });
 });

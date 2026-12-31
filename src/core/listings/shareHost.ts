@@ -21,6 +21,7 @@ export function homeShareHost(parts: {
   accountForge: HomeForges["accountForge"];
   githubGateway: Pick<GithubGatewayService, "keepShare" | "shareOf" | "finishShare">;
   held: DraftHost["held"];
+  drawPreview: ShareHost["drawPreview"];
   now: () => number;
 }): ShareHost {
   const { paths, githubGateway } = parts;
@@ -28,6 +29,7 @@ export function homeShareHost(parts: {
     registry: releaseSource.repository,
     builtinRunbooksDir: parts.builtinRunbooksDir,
     held: parts.held,
+    drawPreview: parts.drawPreview,
     now: parts.now,
     github: () => {
       const api = parts.forgeSignIns.isSignedIn(GITHUB_COM)

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { CARD_REPLY_MAX_CHARS } from "./cards";
 import { CONNECTION_MAX_FRAME_BYTES } from "./connection";
-import { HERE } from "./deviceNames";
+import { HERE, hereWords } from "./deviceNames";
+import { FACT_GAP } from "./factGap.ts";
 import * as m from "./i18n/messages.generated.ts";
 
 /**
@@ -223,41 +224,34 @@ export type TaskBrowserReach = z.infer<typeof taskBrowserReachSchema>;
 export const TASK_BROWSER_ASK_ANSWERS = ["allow", "not-now", "show"] as const;
 export type TaskBrowserAskAnswer = (typeof TASK_BROWSER_ASK_ANSWERS)[number];
 
-export const ALLOW_ONCE_LABEL = "Allow once";
-export const NOT_NOW_LABEL = "Not now";
-export const SHOW_CHROME_WINDOW_LABEL = "Show Chrome window";
-export const USE_PASSKEY_LABEL = "Use passkey";
-/** What the view says when the captain's answer could not reach the browser. */
-export const ASK_FAILED_WORDS = "The page did not take that answer.";
+// These labels keep the language they were worded in at load, so the window words its own from the catalog as it draws.
+export const ALLOW_ONCE_LABEL = m.cardBrowserAllowOnce();
+export const NOT_NOW_LABEL = m.cardBrowserNotNow();
 
-const ASK_THINGS: Record<Exclude<TaskBrowserAskKind, "passkey">, string> = {
-  camera: "your camera",
-  microphone: "your microphone",
-  "camera-microphone": "your camera and microphone",
-  notifications: "send you notifications",
-  clipboard: "read your clipboard",
+const ASK_WORDS: Record<
+  Exclude<TaskBrowserAskKind, "passkey">,
+  (words: { site: string }) => string
+> = {
+  camera: m.cardBrowserAskCamera,
+  microphone: m.cardBrowserAskMicrophone,
+  "camera-microphone": m.cardBrowserAskCameraMicrophone,
+  notifications: m.cardBrowserAskNotifications,
+  clipboard: m.cardBrowserAskClipboard,
 };
 
 /** The line a page's ask shows beside the page, above its buttons. */
 export function askWords(ask: Pick<TaskBrowserAsk, "kind" | "site" | "allowed">): string {
-  if (ask.kind === "passkey") {
-    return ask.allowed
-      ? `${ask.site} asks for a passkey. Chrome shows its prompt in its own window.`
-      : `${ask.site} asks for a passkey. Using it brings Chrome's window onto your screen.`;
-  }
-  const thing = ASK_THINGS[ask.kind];
-  return ask.kind === "notifications" || ask.kind === "clipboard"
-    ? `${ask.site} asks to ${thing}.`
-    : `${ask.site} asks to use ${thing}.`;
+  const { site } = ask;
+  if (ask.kind !== "passkey") return ASK_WORDS[ask.kind]({ site });
+  return ask.allowed ? m.cardBrowserAskPasskeyShown({ site }) : m.cardBrowserAskPasskey({ site });
 }
 
 /** The line a passkey request the browser said no to shows, while its site is on the page. */
 export function toldWords(told: TaskBrowserTold): string {
-  const why =
-    told.where === "engine"
-      ? "This browser has no passkeys"
-      : "Chrome shows a passkey only on the computer it runs on";
-  return `${told.site} asked for a passkey. ${why}, so it told the site none is available. Look on the page for a password or a code.`;
+  const { site } = told;
+  return told.where === "engine"
+    ? m.cardBrowserToldEngine({ site })
+    : m.cardBrowserToldElsewhere({ site });
 }
 
 /**
@@ -290,6 +284,12 @@ export const taskBrowserFactSchema = z.discriminatedUnion("state", [
     request: taskBrowserRequestSchema.optional(),
     /** The captain has handed it back: it may hold what he signed in to, until it stops. */
     returned: z.literal(true).optional(),
+    /**
+     * Which of the captain's holds of this browser it is, from 1, while he
+     * holds it (`numbered-browser-holds`): a phone he confirmed one hold on
+     * asks again for the next (docs/task-browser.md, "From a phone").
+     */
+    hold: z.number().int().min(1).optional(),
     /**
      * Started by the captain's own click on a page from the task's project
      * (docs/task-browser.md, "A page from the project"): his alone, so the
@@ -749,18 +749,17 @@ export const VIEW_DRIVER_WORDS: Record<TaskBrowserDriver, string> = {
   get waiting() {
     return m.taskBrowserDriverWaiting();
   },
-  taking: "finishing the crewmate's current action…",
+  get taking() {
+    return m.cardBrowserTaking();
+  },
   get captain() {
     return m.taskBrowserDriverCaptain();
   },
 };
 
-export const TAKE_CONTROL_LABEL = "Take control";
-export const RETURN_CONTROL_LABEL = "Return control";
-/** The control on a browser the captain's own click opened: there is no crewmate to hand it to. */
-export const CLOSE_PAGE_LABEL = "Close page";
-export const RETURN_CONTROL_NOTICE =
-  "Returning control lets the crewmate read and use this browser, including signed-in pages.";
+export const TAKE_CONTROL_LABEL = m.cardBrowserTakeControl();
+export const RETURN_CONTROL_LABEL = m.cardBrowserReturnControl();
+export const RETURN_CONTROL_NOTICE = m.cardBrowserReturnNotice();
 /**
  * The computer the browser's words name: where the first mate lives (this
  * computer, or that computer by its name on a computer that controls it),
@@ -770,13 +769,13 @@ export type FirstMatePlace = { readonly this: string };
 /** The Electron partition that is a computer's kept profile for the built-in engine (docs/task-browser.md, "Signed-in sites"). */
 export const KEPT_PARTITION = "persist:task-browser-kept";
 /** The return question's legend: the sign-in stays on the computer, and later tasks follow the rule picked. */
-export function signInRuleLegend(site: string, place: FirstMatePlace = HERE): string {
-  return `Your ${site} sign-in stays on ${place.this}. Later tasks:`;
+export function signInRuleLegend(site: string, place: FirstMatePlace = hereWords()): string {
+  return m.cardBrowserRuleLegend({ site, place: place.this });
 }
 /** The rule that asks the captain on a card each time a task needs the site. */
-export const ASK_EACH_TIME_LABEL = "Ask me each time";
+export const ASK_EACH_TIME_LABEL = m.cardBrowserRuleAsk();
 /** The rule that lets later tasks use the site's sign-in without asking. */
-export const USE_WITHOUT_ASKING_LABEL = "Use it without asking";
+export const USE_WITHOUT_ASKING_LABEL = m.cardBrowserRuleAutomatic();
 /** Settings' name for a site's rule. */
 export const SIGN_IN_RULE_LABEL = "Later tasks";
 export const AUTOMATIC_SIGN_IN_NOTICE =
@@ -829,27 +828,27 @@ export const STOP_LINE_WORDS: Record<TaskBrowserStop, string> = {
  * captain signed in to for a sign-in request stays in that computer's kept
  * profile ("Signed-in sites"); nothing else does.
  */
-const STOPPED_KEPT_WORDS =
-  "What you signed in to for a sign-in request stays; nothing else was kept.";
+const stoppedKeptWords = (): string => m.cardBrowserStoppedKept();
 
 /** The view's sentence for a stopped browser, and the line under it. */
 export const STOP_VIEW_WORDS: Record<TaskBrowserStop, { lead: string; detail: string }> = {
-  captain: { lead: "You stopped this browser.", detail: STOPPED_KEPT_WORDS },
-  crewmate: {
-    lead: "The crewmate closed this browser.",
-    detail: STOPPED_KEPT_WORDS,
+  get captain() {
+    return { lead: m.cardBrowserStoppedCaptain(), detail: stoppedKeptWords() };
   },
-  idle: {
-    lead: "This browser stopped after 30 minutes unused.",
-    detail: STOPPED_KEPT_WORDS,
+  get crewmate() {
+    return { lead: m.cardBrowserStoppedCrewmate(), detail: stoppedKeptWords() };
   },
-  gone: {
-    lead: "This browser's page stopped working.",
-    detail: STOPPED_KEPT_WORDS,
+  get idle() {
+    return { lead: m.cardBrowserStoppedIdle(), detail: stoppedKeptWords() };
   },
-  "task-closed": {
-    lead: "This browser was stopped when the task closed.",
-    detail: "Its pictures are in the task's record.",
+  get gone() {
+    return { lead: m.cardBrowserStoppedGone(), detail: stoppedKeptWords() };
+  },
+  get "task-closed"() {
+    return {
+      lead: m.cardBrowserStoppedTaskClosed(),
+      detail: m.cardBrowserStoppedTaskClosedDetail(),
+    };
   },
 };
 
@@ -864,7 +863,7 @@ export function stopViewWords(fact: Extract<TaskBrowserFact, { state: "stopped" 
   detail: string;
 } {
   return fact.quit
-    ? { lead: m.cardBrowserQuitLead(), detail: STOPPED_KEPT_WORDS }
+    ? { lead: m.cardBrowserQuitLead(), detail: stoppedKeptWords() }
     : STOP_VIEW_WORDS[fact.stopped];
 }
 
@@ -1014,10 +1013,12 @@ export const STALE_ATTACHMENT_LINE = m.taskBrowserStaleAttachment();
 
 /** The view's line under its row when a card opened it on a browser that is no longer the task's. */
 export const STALE_ATTACHMENT_WORDS: Record<Exclude<AttachmentStanding, "same">, string> = {
-  replaced:
-    "This card's browser has stopped, so this is the task's newer one, which kept nothing from it.",
-  restarted:
-    "This card's browser stopped when Infinitary quit; only what you signed in to for a sign-in request stays.",
+  get replaced() {
+    return m.cardBrowserStaleReplaced();
+  },
+  get restarted() {
+    return m.cardBrowserStaleRestarted();
+  },
 };
 
 /** Whether Open again is offered: never once the task has closed. */
@@ -1026,15 +1027,15 @@ export function canOpenAgain(fact: TaskBrowserFact): boolean {
 }
 
 /** The foot line's caption: what this browser holds of the captain's own. */
-export const SIGN_IN_CAPTION = "temporary · none of your sign-ins";
+export const SIGN_IN_CAPTION = "temporary, none of your sign-ins";
 /** The caption while the captain drives: what returning control shares. */
-export const CAPTAIN_CAPTION = "temporary · returning control shares this page";
+export const CAPTAIN_CAPTION = "temporary, returning control shares this page";
 /** The same with the page ticked to be hidden, which returning control then does not share. */
 const CAPTAIN_HIDES_CAPTION = "temporary";
 /** The caption on a browser his own click opened: no crewmate ever reads it. */
-export const OWN_CAPTION = "temporary · the crewmate never sees this page";
+export const OWN_CAPTION = "temporary, the crewmate never sees this page";
 /** The caption once he handed it back: what it holds of his, and for how long. */
-export const RETURNED_CAPTION = "temporary · keeps what you signed in to until it stops";
+export const RETURNED_CAPTION = "temporary, keeps what you signed in to until it stops";
 /** The caption while the captain holds it in the kept profile: what they sign in to stays. */
 export function keptCaptainCaption(place: FirstMatePlace = HERE): string {
   return `what you sign in to here stays on ${place.this}`;
@@ -1047,7 +1048,7 @@ export function keptReturnedCaption(place: FirstMatePlace = HERE): string {
 export function savedCaption(sites: readonly string[], place: FirstMatePlace = HERE): string {
   const named =
     sites.length > 1 ? `${sites.slice(0, -1).join(", ")} and ${sites.at(-1)}` : (sites[0] ?? "");
-  return `signed in on ${named} · kept on ${place.this}`;
+  return `signed in on ${named}, kept on ${place.this}`;
 }
 
 /**
@@ -1083,7 +1084,6 @@ export function signInCaption(
   if (fact.kept) return keptReturnedCaption(place);
   return fact.returned ? RETURNED_CAPTION : SIGN_IN_CAPTION;
 }
-export const OPEN_AGAIN_LABEL = "Open again";
 /** Report a problem's start in the Firstmate input, which the captain finishes. */
 export const REPORT_PROBLEM_DRAFT = "This task's browser has a problem: ";
 
@@ -1100,7 +1100,7 @@ export const ACTIVITY_TAB_LABEL = m.taskTabActivity();
  * page is a localhost port.
  */
 export function browserTabLabel(title: string | undefined): string {
-  return title ? `Browser · ${title}` : "Browser";
+  return title ? `Browser${FACT_GAP}${title}` : "Browser";
 }
 
 /**

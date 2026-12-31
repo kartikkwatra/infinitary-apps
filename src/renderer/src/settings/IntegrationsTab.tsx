@@ -15,7 +15,6 @@ import {
   type IntegrationKind,
   type IntegrationMcpAdd,
   type IntegrationPlacesView,
-  type IntegrationRule,
   type IntegrationSettingsPatch,
   type IntegrationSignInConsent,
   type IntegrationsView,
@@ -40,11 +39,26 @@ import { AccountRemoval, projectsUsing } from "./AccountRemoval";
 import { CommitsAs } from "./CommitsAs";
 import { ComputerGroup } from "./ComputerGroup";
 import { landOnForge } from "./forgeLanding";
-import { IntegrationActions, pressKey } from "./IntegrationActions";
+import { IntegrationActions } from "./IntegrationActions";
 import { InboxDeleteRow, InboxSection } from "./IntegrationInbox";
 import { IntegrationKeys } from "./IntegrationKeys";
 import { IntegrationRow, type IntegrationRowPlace } from "./IntegrationRow";
 import { IntegrationNoticeAside, ReturnPaste } from "./IntegrationSignInAsides";
+import {
+  drawEnabled,
+  drawForgotten,
+  drawGroupRule,
+  drawNotNow,
+  drawPaused,
+  drawRemoved,
+  drawRule,
+  drawUseOn,
+  drawYou,
+  INBOX_AT,
+  INBOX_LINK_AT,
+  rowErrors,
+  useIntegrationAsks,
+} from "./integrationPresses";
 import { splitIntegrations } from "./integrationSplit";
 import "./integrations.css";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
@@ -62,10 +76,13 @@ import {
 } from "./GoogleRowAsides";
 import { McpAddForm, type McpFormWait, McpSignInWait, takeMcpFormAttempt } from "./McpAddForm";
 import { McpCommandEditor } from "./McpCommandEditor";
+import { type McpLeftover, mcpLeftover, mcpLeftoverWords } from "./mcpLeftover";
 import { OutsideDataRow } from "./OutsideDataRow";
 import { PrivateSitesSection } from "./PrivateSitesSection";
 import { SlackSetup } from "./SlackSetup";
 import { LABEL_GAP, ROW_GAP, SECTION_GAP, SectionLabel, SettingError } from "./settingRows";
+import { allSaid, rowAt, type SettingDraw } from "./settingSave";
+import { useSettingSave } from "./useSettingSave";
 import { XSetup } from "./XSetup";
 import "../accounts/connectChips.css";
 import "./forges.css";
@@ -114,14 +131,36 @@ const EMPTY: IntegrationsView = { integrations: [], addable: [] };
 const NO_FORGES: ForgesView = { signIns: [], hosts: [], flow: null, ended: null };
 
 const NO_PLACES: IntegrationPlacesView = { places: [], tasks: [] };
-const NO_PRESSES: ReadonlyMap<string, IntegrationRule> = new Map();
+/** What belongs to no row, whose refusal stands at the top. */
+const SECTION = "";
+/** The rows read again behind a press, which no control shows. */
+const READ_AT = "read";
+/** The two presses on an MCP server's sign-in waiting for the browser. */
+const PAGE_AGAIN_AT = "sign-in-page";
+const PAGE_CANCEL_AT = "sign-in-cancel";
+
+const keyPress = (slot: string, saving: boolean) => `${saving ? "key" : "key-remove"} ${slot}`;
 
 /** `googleOnly` draws Google's rows, chip and asides alone, as the phone layout's Integrations does. */
 export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean } = {}) {
   const thisMac = useShellStore((s) => s.thisMac);
-  const [view, setView] = useState<IntegrationsView>(EMPTY);
+  const saved = useSettingSave<IntegrationsView>(() => window.infinitary.integrations.list());
+  const { apply, refresh, save, orSay } = saved;
+  const writing = useRef(false);
+  writing.current = saved.saving;
+  // A view answered outside the writer is not taken while a press is out, so the rows are read once that one ends.
+  const take = useCallback(
+    (next: IntegrationsView) => {
+      if (writing.current)
+        void save(() => window.infinitary.integrations.list(), undefined, READ_AT);
+      else apply(next);
+    },
+    [apply, save],
+  );
   const [forges, setForges] = useState<ForgesView>(NO_FORGES);
   const [loaded, setLoaded] = useState(false);
+  const view = (loaded && saved.value) || EMPTY;
+  const homeView = saved.saved ?? EMPTY;
   const [open, setOpen] = useState<string | null>(null);
   /**
    * The row whose Use on picker is open (docs/integrations.md, "Use on"),
@@ -156,6 +195,8 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   const [discordRemoved, setDiscordRemoved] = useState(false);
   /** An X row was removed here: X keeps the app's access until the person removes it there. */
   const [xRemoved, setXRemoved] = useState(false);
+  /** A web MCP server just removed or signed in again here, whose service may still list Infinitary. */
+  const [leftover, setLeftover] = useState<McpLeftover | null>(null);
   /**
    * Where an MCP server's sign-in waits for the browser: the form that
    * connected, by its key and the server's name, or the row signing in
@@ -164,7 +205,11 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   const [mcpWait, setMcpWait] = useState<McpFormWait | string | null>(null);
   const mcpWaitNow = useRef(mcpWait);
   mcpWaitNow.current = mcpWait;
-  const [error, setError] = useState<string | null>(null);
+  const asks = useIntegrationAsks();
+  const { ask, say } = asks;
+  const asking = (at: string) => asks.working.includes(at);
+  const error = asks.errors[SECTION];
+  const setError = useCallback((words: string | null) => say(SECTION, words), [say]);
   /** The kind whose sign-in waits for the person's browser. */
   const [browser, setBrowser] = useState<IntegrationKind | null>(null);
   const browserRun = useRef(0);
@@ -193,46 +238,34 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   const ids = useId();
   // Always allow here's places and open tasks' yeses, read again after every change of the
   // connections, since a rule change, Off or a replaced connection ends places.
-  const [places, setPlaces] = useState<IntegrationPlacesView>(NO_PLACES);
-  // The rule each pressed button shows until the core answers its newest press, and that press's number.
-  const [pressed, setPressed] = useState(NO_PRESSES);
-  const presses = useRef(new Map<string, number>());
-  const connections = view.integrations;
+  const savedPlaces = useSettingSave<IntegrationPlacesView>(() =>
+    window.infinitary.integrations.places(),
+  );
+  const { apply: applyPlaces, refresh: refreshPlaces } = savedPlaces;
+  const places = savedPlaces.value ?? NO_PLACES;
+  const connections = homeView.integrations;
   useEffect(() => {
     if (!loaded) return;
-    if (!connections.length) {
-      setPlaces(NO_PLACES);
-      return;
-    }
-    let live = true;
-    window.infinitary.integrations
-      .places()
-      .then((next) => live && setPlaces(next))
-      // An older home has no such request; its Settings then lists no places, as it keeps none.
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [connections, loaded]);
+    if (!connections.length) applyPlaces(NO_PLACES);
+    // An older home has no such request; its Settings then lists no places, as it keeps none.
+    else void refreshPlaces();
+  }, [connections, loaded, applyPlaces, refreshPlaces]);
 
   useEffect(() => {
     let live = true;
-    void Promise.all([window.infinitary.integrations.list(), window.infinitary.forges.list()]).then(
-      ([next, nextForges]) => {
-        if (!live) return;
-        setView(next);
-        setForges(nextForges);
-        setLoaded(true);
-      },
-    );
-    const offIntegrations = window.infinitary.integrations.onChange(setView);
+    void Promise.all([refresh(true), window.infinitary.forges.list()]).then(([, nextForges]) => {
+      if (!live) return;
+      setForges(nextForges);
+      setLoaded(true);
+    });
+    const offIntegrations = window.infinitary.integrations.onChange(apply);
     const offForges = window.infinitary.forges.onChange(setForges);
     return () => {
       live = false;
       offIntegrations();
       offForges();
     };
-  }, []);
+  }, [apply, refresh]);
 
   useEffect(
     () =>
@@ -257,7 +290,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   );
 
   // Read again as rows come and go: a kind's own label shows only while a row fences under it (X's).
-  const rowIds = view.integrations.map((row) => row.id).join(" ");
+  const rowIds = connections.map((row) => row.id).join(" ");
   useEffect(() => {
     let live = true;
     void rowIds;
@@ -273,14 +306,17 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   }, [rowIds]);
 
   // A row's own account signs in again under its own key; Add GitHub signs in another.
-  const signIn = useCallback((target: string = INTEGRATIONS_SIGN_IN_HOST) => {
-    setError(null);
-    setStarting(true);
-    void window.infinitary.forges
-      .signIn(target)
-      .catch(() => undefined)
-      .finally(() => setStarting(false));
-  }, []);
+  const signIn = useCallback(
+    (target: string = INTEGRATIONS_SIGN_IN_HOST) => {
+      setError(null);
+      setStarting(true);
+      void window.infinitary.forges
+        .signIn(target)
+        .catch(() => undefined)
+        .finally(() => setStarting(false));
+    },
+    [setError],
+  );
 
   // A sign-in in the browser: a second one ends the first, whose answer is
   // then nobody's, and so does Cancel.
@@ -295,7 +331,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
         .then(({ id, view: next }) => {
           if (browserRun.current !== run) return;
           setBrowser(null);
-          setView(next);
+          take(next);
           setEditing(null);
           setOpen(id);
           setAskUseOn(id);
@@ -306,7 +342,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
           setError(caught instanceof Error ? caught.message : String(caught));
         });
     },
-    [aimedGoogle],
+    [aimedGoogle, take, setError],
   );
   // A kind with a notice shows it first (INF-949): its page opens only on
   // the notice's accept, and Cancel, or leaving the tab, asks nothing.
@@ -324,7 +360,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
           document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setNotice(kind);
     },
-    [signInInBrowser],
+    [signInInBrowser, setError],
   );
   const acceptNotice = (kind: IntegrationKind) => {
     setNotice(null);
@@ -353,7 +389,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
     noticeFrom.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSetup(true);
-  }, []);
+  }, [setError]);
   const beginSignIn = useCallback(
     (kind: IntegrationKind, at?: GoogleAt) => {
       if (kind === "google" && at) aimGoogle(at);
@@ -372,7 +408,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
     noticeFrom.current?.focus();
   };
   const setupKept = (next: IntegrationsView) => {
-    setView(next);
+    take(next);
     setSetup(false);
     startBrowserSignIn("google", true);
   };
@@ -383,27 +419,30 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
   const cancelBrowser = () => {
     browserRun.current++;
     setBrowser(null);
-    void window.infinitary.integrations.cancelSignIn().then(setView);
+    void window.infinitary.integrations.cancelSignIn().then(take);
   };
-  const openMcpForm = useCallback((preset: { server: IntegrationMcpAdd; go: boolean } | null) => {
-    setError(null);
-    // The form it replaces may still wait on its own sign-in, whose page
-    // names another server: the new form offers Connect rather than the old
-    // server's wait (INF-8837), and that attempt alone ends, never one
-    // another window or a retry started since. An older home names no
-    // attempt, so its sign-in goes on until the person ends it. A blank form
-    // names no server yet, so the wait goes on until the person picks one.
-    if (typeof mcpWaitNow.current === "object") setMcpWait(null);
-    const attempt = preset ? takeMcpFormAttempt() : undefined;
-    if (attempt)
-      void window.infinitary.integrations.cancelSignIn({ attempt }).then(setView, () => undefined);
-    mcpForm.current++;
-    setMcpPreset(preset);
-    setSlackSetup(null);
-    setXSetup(null);
-    setDiscordSetup(null);
-    setAdding(true);
-  }, []);
+  const openMcpForm = useCallback(
+    (preset: { server: IntegrationMcpAdd; go: boolean } | null) => {
+      setError(null);
+      // The form it replaces may still wait on its own sign-in, whose page
+      // names another server: the new form offers Connect rather than the old
+      // server's wait (INF-8837), and that attempt alone ends, never one
+      // another window or a retry started since. An older home names no
+      // attempt, so its sign-in goes on until the person ends it. A blank form
+      // names no server yet, so the wait goes on until the person picks one.
+      if (typeof mcpWaitNow.current === "object") setMcpWait(null);
+      const attempt = preset ? takeMcpFormAttempt() : undefined;
+      if (attempt)
+        void window.infinitary.integrations.cancelSignIn({ attempt }).then(take, () => undefined);
+      mcpForm.current++;
+      setMcpPreset(preset);
+      setSlackSetup(null);
+      setXSetup(null);
+      setDiscordSetup(null);
+      setAdding(true);
+    },
+    [take, setError],
+  );
   // Slack's setup opens in the form's place, with the form's own wait.
   const openSlackSetup = useCallback(
     (asked: { name?: string }) => {
@@ -424,28 +463,52 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
     setDiscordSetup({});
   }, [openMcpForm]);
   // A signed-out MCP server signs in again in the browser; its row waits meanwhile.
-  const mcpSignInAgain = (id: string) => {
-    setError(null);
+  const mcpSignInAgain = (integration: IntegrationView) => {
+    const { id } = integration;
+    // Read before the sign-in: a row's first sign-in leaves no earlier entry behind.
+    const left = mcpLeftover(integration, "signed-in-again");
     setMcpWait(id);
-    window.infinitary.integrations
-      .signInAgain(id)
-      .then(setView)
-      .catch((caught: unknown) =>
-        setError(caught instanceof Error ? caught.message : String(caught)),
-      )
-      .finally(() => setMcpWait((current) => (current === id ? null : current)));
+    void ask(rowAt(id, "sign-in"), () =>
+      window.infinitary.integrations.signInAgain(id).then((next) => {
+        take(next);
+        if (left) setLeftover(left);
+      }),
+    ).finally(() => setMcpWait((current) => (current === id ? null : current)));
   };
   // Read at render, so a form's own callbacks keep its key after it is replaced.
   const mcpFormKey = mcpForm.current;
   // The panel acts on the attempt it shows; an older home names none.
   const shown = view.signingIn;
   const shownAttempt = shown?.attempt ? { attempt: shown.attempt } : undefined;
+  // On a computer that controls a first mate, a return this computer could
+  // not hand over is pasted instead (docs/view.md, "A sign-in that returns to
+  // the first mate's computer").
+  const returning =
+    isView(thisMac) && thisMac.signInReturn ? { mac: thisMac, ...thisMac.signInReturn } : null;
+  const pageAt = (press: string) => `${press} ${shown?.attempt ?? ""}`;
   const mcpSignInWait = mcpWait !== null && shown && (
-    <McpSignInWait
-      signingIn={shown}
-      onAgain={() => change(() => window.infinitary.integrations.openSignInPage(shownAttempt))}
-      onCancel={() => void window.infinitary.integrations.cancelSignIn(shownAttempt).then(setView)}
-    />
+    <>
+      <McpSignInWait
+        signingIn={shown}
+        paste={returning && <ReturnPaste key={returning.id} {...returning} name={shown.name} />}
+        working={
+          asking(pageAt(PAGE_CANCEL_AT)) ? "cancel" : asking(pageAt(PAGE_AGAIN_AT)) ? "again" : null
+        }
+        onAgain={() =>
+          void ask(pageAt(PAGE_AGAIN_AT), () =>
+            window.infinitary.integrations.openSignInPage(shownAttempt).then(take),
+          )
+        }
+        onCancel={() =>
+          void ask(pageAt(PAGE_CANCEL_AT), () =>
+            window.infinitary.integrations.cancelSignIn(shownAttempt).then(take),
+          )
+        }
+      />
+      <SettingError
+        error={allSaid(asks.errors[pageAt(PAGE_AGAIN_AT)], asks.errors[pageAt(PAGE_CANCEL_AT)])}
+      />
+    </>
   );
   // A form's wait shows only its own attempt's page.
   const formWait =
@@ -569,77 +632,53 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
     if (kind) beginSignIn(kind, kind === "google" && first ? googleRowAt(first.id) : GOOGLE_ADD);
   }, [pending, loaded, signIn, view, forges, beginSignIn, googleRowAt]);
 
-  // The inbox has nothing to wait for: it is on when the answer comes back.
-  const turnOnInbox = () => {
-    setError(null);
-    window.infinitary.integrations
-      .signIn("inbox")
-      .then(({ view: next }) => setView(next))
-      .catch((caught: unknown) =>
-        setError(caught instanceof Error ? caught.message : String(caught)),
-      );
-  };
-  const change = (run: () => Promise<IntegrationsView>) => {
-    setError(null);
-    run()
-      .then(setView)
-      .catch((caught: unknown) =>
-        setError(caught instanceof Error ? caught.message : String(caught)),
-      );
-  };
-  const configure = (id: string, patch: IntegrationSettingsPatch) =>
-    change(() => window.infinitary.integrations.configure(id, patch));
-  // A rule press shows at once: the core builds every connection's whole view for
-  // each change, which on a server of hundreds of actions takes a moment.
-  const pressRule = (integration: IntegrationView, action: string, allowed: boolean) => {
-    const key = pressKey(integration.id, action);
-    const press = (presses.current.get(key) ?? 0) + 1;
-    presses.current.set(key, press);
-    setPressed((now) => new Map(now).set(key, allowed ? "allow" : "ask"));
-    // Only the newest press of a button hands it back to the view's rule, so an
-    // earlier answer never flips it back while a later press is on its way.
-    const settled = () => {
-      if (presses.current.get(key) !== press) return;
-      presses.current.delete(key);
-      setPressed((now) => {
-        const next = new Map(now);
-        next.delete(key);
-        return next;
-      });
-    };
-    setError(null);
-    window.infinitary.integrations
-      .rule(integration.id, action, allowed, integration.runsRevision)
-      .then((next) => {
-        setView(next);
-        settled();
-      })
-      .catch((caught: unknown) => {
-        settled();
-        setError(caught instanceof Error ? caught.message : String(caught));
-      });
-  };
+  // Only the home can add the inbox, which is on when the answer comes back.
+  const turnOnInbox = () =>
+    void save(
+      async () => (await window.infinitary.integrations.signIn("inbox")).view,
+      undefined,
+      INBOX_AT,
+    );
+  const configure = (
+    id: string,
+    patch: IntegrationSettingsPatch,
+    draw: SettingDraw<IntegrationsView>,
+    at: string,
+  ) => save(() => window.infinitary.integrations.configure(id, patch), draw, at);
+  const pause = (id: string, paused: boolean, at = rowAt(id, "pause")) =>
+    void configure(id, { paused }, drawPaused(id, paused), at);
   // One return check, for the Google row whose step was pressed last.
   const googleRow = googleRows.find((row) => row.id === returnRow) ?? googleRows[0];
   const googleState = googleRow && googleClientState(googleRow.client, googleRow.health);
   const googleReturn = useGoogleReturnCheck(googleState, async () => {
-    if (googleRow) setView(await window.infinitary.integrations.check(googleRow.id));
+    if (googleRow) take(await window.infinitary.integrations.check(googleRow.id));
   });
-  const answerOther = (add: boolean) =>
-    change(async () => {
-      const { id, view: next } = await window.infinitary.integrations.answerOtherAccount(
-        "google",
-        add,
-      );
+  // Whether the other account can be added is the home's to say; letting it go is drawn at once.
+  const answerOther = (row: string, add: boolean) => {
+    const answer = () => window.infinitary.integrations.answerOtherAccount("google", add);
+    if (!add) {
+      void save(async () => (await answer()).view, drawNotNow, rowAt(row, "other"));
+      return;
+    }
+    void ask(rowAt(row, "other"), async () => {
+      const { id, view: next } = await answer();
       if (id) setOpen(id);
-      return next;
+      take(next);
     });
-  const remove = (integration: IntegrationView) => {
+  };
+  const remove = async (integration: IntegrationView) => {
     setRemoving(null);
+    const made = await save(
+      () => window.infinitary.integrations.remove(integration.id),
+      drawRemoved(integration.id),
+      rowAt(integration.id, "remove"),
+    );
+    if (!made) return;
     if (integration.kind === "mcp" && integration.runs && isXAddress(integration.runs))
       setXRemoved(true);
     if (integration.kind === "discord") setDiscordRemoved(true);
-    change(() => window.infinitary.integrations.remove(integration.id));
+    const left = mcpLeftover(integration, "removed");
+    if (left) setLeftover(left);
   };
 
   const github = forges.signIns.find((row) => row.host === INTEGRATIONS_SIGN_IN_HOST);
@@ -654,13 +693,6 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
       githubCli={forges.githubCli === true}
     />
   );
-  // On a computer that controls a first mate, a return this computer could
-  // not catch is pasted instead (docs/view.md, "A sign-in that returns to the
-  // first mate's computer").
-  const uncaught =
-    isView(thisMac) && thisMac.signInReturn && !thisMac.signInReturn.caught
-      ? { mac: thisMac, id: thisMac.signInReturn.id }
-      : null;
   const browserAside = browser && (
     <div className="fm-connect-aside fm-forges-aside" data-integration-signing-in={browser}>
       <div style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
@@ -674,13 +706,8 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
           {m.integrationsGoogleSignInHint()}
         </div>
       )}
-      {uncaught && (
-        <ReturnPaste
-          key={uncaught.id}
-          mac={uncaught.mac}
-          id={uncaught.id}
-          name={INTEGRATION_KIND_NAMES[browser]}
-        />
+      {returning && !returning.caught && (
+        <ReturnPaste key={returning.id} {...returning} name={INTEGRATION_KIND_NAMES[browser]} />
       )}
       <div className="fm-forges-aside-actions">
         <Button variant="secondary" size="sm" onClick={() => signInAgain(browser)}>
@@ -723,6 +750,14 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
     : m.placeOnThisComputer();
   const hostNames = [...new Set(codeHosts.map((integration) => integration.name))];
   const githubAddable = view.addable.find((entry) => entry.kind === "github");
+  /** A host's open sign-in names no account, so of its rows one draws it: the one to sign in again, else the last. */
+  const drawsSignIn = (integration: IntegrationView) => {
+    const onHost = codeHosts.filter(
+      (row) => row.kind === integration.kind && row.host === integration.host,
+    );
+    const drawn = onHost.find((row) => row.health === "needs_reauth") ?? onHost.at(-1);
+    return drawn?.id === integration.id;
+  };
 
   const connectionBlock = (integration: IntegrationView, place: IntegrationRowPlace) => {
     const client =
@@ -775,6 +810,12 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
                 ? mcpWait === integration.id
                 : browser === integration.kind && googleHere(integration.kind, integration.id)
           }
+          working={
+            asking(rowAt(integration.id, "check")) ||
+            asking(rowAt(integration.id, "remove")) ||
+            // Until its page is known, the wait under the row has nothing to show yet.
+            (mcpWait === integration.id && !shown)
+          }
           onToggle={() => {
             setEditing(null);
             setOpen((current) => (current === integration.id ? null : integration.id));
@@ -791,7 +832,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
             integration.kind === "github"
               ? () => signIn(forge?.key ?? INTEGRATIONS_SIGN_IN_HOST)
               : integration.kind === "mcp"
-                ? () => mcpSignInAgain(integration.id)
+                ? () => mcpSignInAgain(integration)
                 : integration.kind === "discord"
                   ? // A bot signs in again with a new token, pasted in the field under its row.
                     () =>
@@ -808,8 +849,12 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
                           integration.kind === "google" ? googleRowAt(integration.id) : undefined,
                         )
           }
-          onCheck={() => change(() => window.infinitary.integrations.check(integration.id))}
-          onPause={(paused) => configure(integration.id, { paused })}
+          onCheck={() =>
+            void ask(rowAt(integration.id, "check"), () =>
+              window.infinitary.integrations.check(integration.id).then(take),
+            )
+          }
+          onPause={(paused) => pause(integration.id, paused)}
           onRemove={() => {
             // Removing a Google account deletes the Google content read through every one, so
             // with another Google row standing the remove waits for its confirm.
@@ -819,19 +864,14 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
             }
             // One of several code-host accounts that projects use asks first where they go.
             if (forge && onHost.length > 1 && forge.projects > 0) {
-              void window.infinitary.repos
-                .list()
-                .then((repos) => {
-                  const using = projectsUsing(forge, repos);
-                  if (using.length === 0) remove(integration);
-                  else setForgeRemoving({ id: integration.id, account: forge, projects: using });
-                })
-                .catch((caught: unknown) =>
-                  setError(caught instanceof Error ? caught.message : String(caught)),
-                );
+              void ask(rowAt(integration.id, "remove"), async () => {
+                const using = projectsUsing(forge, await window.infinitary.repos.list());
+                if (using.length === 0) void remove(integration);
+                else setForgeRemoving({ id: integration.id, account: forge, projects: using });
+              });
               return;
             }
-            remove(integration);
+            void remove(integration);
           }}
           useOn={
             integration.takesUseOn
@@ -842,6 +882,9 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
               : undefined
           }
         />
+        {rowErrors(integration.id, saved.errors, savedPlaces.errors, asks.errors).map((words) => (
+          <SettingError key={words} error={words} />
+        ))}
         {useOnOpen === integration.id && integration.takesUseOn && (
           <UseOnPanel
             account={integration.name}
@@ -849,10 +892,11 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
             offer={{
               projects: choicesForUseOn(useOnProjects, integration.useOn),
               // The write's own refusal rejects, so the picker stays open with its words.
-              onSave: (projects) =>
-                window.infinitary.integrations
-                  .configure(integration.id, { useOn: projects })
-                  .then(setView),
+              onSave: (projects) => {
+                const at = `use-on:${integration.id}`;
+                const draw = drawUseOn(integration.id, projects);
+                return orSay(configure(integration.id, { useOn: projects }, draw, at), at);
+              },
             }}
             onClose={() => setUseOnOpen(null)}
           />
@@ -867,13 +911,28 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
             projects={forgeRemoving.projects}
             onDone={() => {
               setForgeRemoving(null);
-              remove(integration);
+              void remove(integration);
             }}
             onCancel={() => setForgeRemoving(null)}
           />
         )}
         {integration.kind === "discord" && (
-          <DiscordRowDetail integration={integration} onView={setView} />
+          <DiscordRowDetail
+            integration={integration}
+            onView={take}
+            onYou={(member) => {
+              const at = `you:${integration.id}`;
+              const request = { ask: "you" as const, id: integration.id, member };
+              return orSay(
+                save(
+                  async () => (await window.infinitary.integrations.discord(request)).view,
+                  drawYou(integration.id, member),
+                  at,
+                ),
+                at,
+              );
+            }}
+          />
         )}
         {integration.outOfCredits && (
           <p className="fm-integrations-renamed" data-integration-out-of-credits={integration.id}>
@@ -920,12 +979,17 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
         {removing === integration.id && (
           <GoogleRemoveConfirm
             integration={integration}
-            onRemove={() => remove(integration)}
+            onRemove={() => void remove(integration)}
             onCancel={() => setRemoving(null)}
           />
         )}
         {other && (
-          <GoogleOtherAccount integration={integration} other={other} onAnswer={answerOther} />
+          <GoogleOtherAccount
+            integration={integration}
+            other={other}
+            adding={asking(rowAt(integration.id, "other"))}
+            onAnswer={(add) => answerOther(integration.id, add)}
+          />
         )}
         {open === integration.id &&
           editing?.id === integration.id &&
@@ -943,7 +1007,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
                   runs,
                   expected,
                 });
-                if (!next.refreshPending) setView(next);
+                if (!next.refreshPending) take(next);
                 setError(next.refreshPending ? m.integrationsMcpEditRefreshPending() : null);
               }}
             />
@@ -952,30 +1016,47 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
           <IntegrationActions
             integration={integration}
             places={places}
-            onForget={(action, scope) => {
-              setError(null);
-              window.infinitary.integrations
-                .forgetPlace(integration.id, action, scope)
-                .then(setPlaces)
-                .catch((caught: unknown) =>
-                  setError(caught instanceof Error ? caught.message : String(caught)),
-                );
-            }}
-            pressed={pressed}
-            onRule={(name, allowed) => pressRule(integration, name, allowed)}
-            onAction={(name, enabled) =>
-              configure(integration.id, { actions: { [name]: enabled } })
+            onForget={(action, scope) =>
+              void savedPlaces.save(
+                () => window.infinitary.integrations.forgetPlace(integration.id, action, scope),
+                drawForgotten(integration.id, action, scope),
+                rowAt(integration.id, `forget/${action}/${scope}`),
+              )
             }
-            onGroupRule={(effect, allowed) => {
-              setError(null);
-              return window.infinitary.integrations
-                .groupRule(integration.id, effect, allowed, integration.runsRevision)
-                .then(setView)
-                .catch((caught: unknown) => {
-                  setError(caught instanceof Error ? caught.message : String(caught));
-                  throw caught;
-                });
-            }}
+            onRule={(name, allowed) =>
+              void save(
+                () =>
+                  window.infinitary.integrations.rule(
+                    integration.id,
+                    name,
+                    allowed,
+                    integration.runsRevision,
+                  ),
+                drawRule(integration.id, name, allowed),
+                rowAt(integration.id, `rule/${name}`),
+              )
+            }
+            onAction={(name, enabled) =>
+              void configure(
+                integration.id,
+                { actions: { [name]: enabled } },
+                drawEnabled(integration.id, name, enabled),
+                rowAt(integration.id, `on/${name}`),
+              )
+            }
+            onGroupRule={(effect, allowed) =>
+              void save(
+                () =>
+                  window.infinitary.integrations.groupRule(
+                    integration.id,
+                    effect,
+                    allowed,
+                    integration.runsRevision,
+                  ),
+                drawGroupRule(integration.id, effect, allowed),
+                rowAt(integration.id, `group/${effect}`),
+              )
+            }
           />
         )}
         {open === integration.id && forge?.way === "cli" && (
@@ -996,14 +1077,18 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
         {open === integration.id && integration.secrets && (
           <IntegrationKeys
             integration={integration}
+            working={(slot, saving) => asking(rowAt(integration.id, keyPress(slot, saving)))}
+            // Never through the rows' ordered writer: a typed key is sent at the press, not kept waiting.
             onSave={(slot, value) =>
-              change(() => window.infinitary.integrations.secret(integration.id, slot, value))
+              void ask(rowAt(integration.id, keyPress(slot, value !== null)), () =>
+                window.infinitary.integrations.secret(integration.id, slot, value).then(take),
+              )
             }
           />
         )}
         {forge && <CommitsAs connection={forge} hostName={integration.name} where={homeWhere} />}
-        {integration.host && hostSignIn.asideFor(integration.host)}
-        {integration.kind === "github" && aside}
+        {integration.host && drawsSignIn(integration) && hostSignIn.asideFor(integration.host)}
+        {integration.kind === "github" && drawsSignIn(integration) && aside}
         {integration.kind === "google" && googleAt.place === integration.id && setupAside}
         {notice === integration.kind && googleHere(notice, integration.id) && noticeAside}
         {browser === integration.kind && googleHere(browser, integration.id) && browserAside}
@@ -1192,6 +1277,15 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
             </Button>
           </p>
         )}
+        {leftover && (
+          <p
+            className="fm-integrations-renamed"
+            role="status"
+            data-integration-mcp-leftover={leftover.after}
+          >
+            {mcpLeftoverWords(leftover)}
+          </p>
+        )}
         {connectionsFootOpen && (
           <div className="fm-forges-add">
             {(connectionKinds.length > 0 || discordAddable) && (
@@ -1329,10 +1423,10 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
                 key={mcpForm.current}
                 connected={view.integrations.find((row) => row.id === discordSetup.connected)}
                 onAdded={(id, next) => {
-                  setView(next);
+                  take(next);
                   setDiscordSetup({ connected: id });
                 }}
-                onView={setView}
+                onView={take}
                 onDone={() => {
                   const connected = discordSetup.connected;
                   setAdding(false);
@@ -1364,12 +1458,17 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
         inbox={inbox}
         rules={inboxRules}
         loaded={loaded}
+        turning={saved.working?.includes(INBOX_AT) === true}
+        linking={saved.working?.includes(INBOX_LINK_AT) === true}
+        error={allSaid(saved.errors?.[INBOX_AT], saved.errors?.[INBOX_LINK_AT])}
         onTurn={(on) => {
           // The switch is the inbox's pause once it is kept (INF-1567).
-          if (inbox) configure(inbox.id, { paused: !on });
+          if (inbox) pause(inbox.id, !on, INBOX_AT);
           else if (on) turnOnInbox();
         }}
-        onLink={() => change(() => window.infinitary.integrations.linkInbox())}
+        onLink={() =>
+          void save(() => window.infinitary.integrations.linkInbox(), undefined, INBOX_LINK_AT)
+        }
       />
       {/* What task browsers may reach beyond public websites (docs/task-browser.md). */}
       <PrivateSitesSection />
@@ -1386,9 +1485,7 @@ export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean }
           )}
           {inbox && (
             <InboxDeleteRow
-              onDelete={() =>
-                window.infinitary.integrations.remove(inbox.id).then((next) => setView(next))
-              }
+              onDelete={() => window.infinitary.integrations.remove(inbox.id).then(take)}
             />
           )}
         </div>

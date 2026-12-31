@@ -10,6 +10,7 @@ import {
 } from "@shared/decisionUses";
 import { describe, expect, it, vi } from "vitest";
 import { CLASSIFIER_MAX_OUTPUT_TOKENS } from "../orchestrator/seat";
+import type { SlottedRef } from "../routing/routingEngine";
 import type { SessionSpec } from "../session/session";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { UsageStore } from "../storage/usageStore";
@@ -143,6 +144,7 @@ describe("a reasoned question on a Pi-served model", () => {
       availableModels: () => [{ provider: "xai", id: "grok-cheap", slot: "low" }],
       quotaModels: () => undefined,
       selectAccount: () => "acct_a",
+      managed: () => true,
       flagshipAccountId: () => null,
       runtimeFor: async () => ({}) as never,
       sessions: {
@@ -650,6 +652,7 @@ it("does not move an unavailable named custom decision connection to another acc
     availableModels: () => [{ provider: "xai", id: "grok-4.7", slot: "low" }],
     quotaModels: () => undefined,
     selectAccount,
+    managed: () => true,
     flagshipAccountId: () => null,
     runtimeFor,
     offering: () => "fm-custom-0123456789abcdef/operator-model",
@@ -707,6 +710,7 @@ describe("an adapted question's requests in the usage ledger", () => {
       availableModels: () => [{ provider: "xai", id: "grok-cheap", slot: "low" }],
       quotaModels: () => undefined,
       selectAccount: () => "acct_a",
+      managed: () => true,
       flagshipAccountId: () => null,
       runtimeFor: async () => ({}) as never,
       sessions: {
@@ -837,14 +841,20 @@ describe("what a pinned offering comes to", () => {
     },
   };
 
-  function adapterServing(named: { provider: string; id: string }[]): AdaptedDecisionModel {
+  function adapterServing(
+    named: { provider: string; id: string }[],
+    // The slotted pool the walk reads: only the cheap model has a level.
+    placed: SlottedRef[] = [{ provider: "xai", id: "grok-cheap", slot: "low" }],
+    levelsWait = false,
+  ): AdaptedDecisionModel {
     return new AdaptedDecisionModel({
       homeDir: "/synthetic",
-      // The slotted pool the walk reads: only the cheap model has a level.
-      availableModels: () => [{ provider: "xai", id: "grok-cheap", slot: "low" }],
+      availableModels: () => placed,
       namedModels: () => named,
+      levelsWait: () => levelsWait,
       quotaModels: () => undefined,
       selectAccount: () => "acct_a",
+      managed: () => true,
       flagshipAccountId: () => null,
       runtimeFor: async () => {
         throw new Error("Must not bind an account to read a state");
@@ -875,18 +885,29 @@ describe("what a pinned offering comes to", () => {
     expect(adapter.pinState("anthropic-claude/claude-haiku-4-5")).toBe("fallback");
   });
 
-  it("reaches the view only while a specific model is pinned", async () => {
-    const pinState = vi.fn((offering: string) =>
-      offering === "xai/grok-unslotted" ? ("ready" as const) : ("fallback" as const),
-    );
+  // The captain: with none of a person's placed models available, decision questions wait and say why.
+  it("is held while the person's own levels wait, on Automatic or for a pin that is gone", () => {
+    const adapter = adapterServing([{ provider: "xai", id: "grok-unslotted" }], [], true);
+    expect(adapter.pinState("auto")).toBe("held");
+    expect(adapter.pinState("xai/retired-model")).toBe("held");
+    expect(adapter.pinState("xai/grok-unslotted")).toBe("ready");
+    // Nothing signed in is not that wait: nobody set the levels, so none is named.
+    expect(adapterServing([], []).pinState("auto")).toBe("fallback");
+  });
+
+  it("reaches the view while a specific model is pinned, and on Automatic only while held", async () => {
+    let onAuto: "fallback" | "held" = "held";
+    const pinState = (offering: string) =>
+      offering === "auto" ? onAuto : offering === "xai/grok-unslotted" ? "ready" : "fallback";
     const settings = settingsPort(DEFAULT_DECISIONS);
     const service = new DecisionModels({
       settings,
       adapted: answering("adapted", false, "left"),
       pinState,
     });
+    expect(service.view().pinned).toBe("held");
+    onAuto = "fallback";
     expect(service.view()).not.toHaveProperty("pinned");
-    expect(pinState).not.toHaveBeenCalled();
 
     const pin = (offering: string) =>
       service.setSettings({ ...DEFAULT_DECISIONS, answerer: { kind: "adapted", offering } });

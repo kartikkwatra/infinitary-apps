@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-press-counts-as-the-persons",
+      "reason": "Test-only: a press an end-to-end journey plays inside a card's page now counts as the person's own, as a real press does, so a journey can read back the setting it pressed from the card's unsent draft; the app is unchanged."
+    }
+  ]
+}

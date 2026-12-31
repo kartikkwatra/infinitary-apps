@@ -22,7 +22,7 @@ extension PhoneJourney {
         let files = try XCTUnwrap(fixture["files"] as? [[String: String]])
         XCTAssertEqual(files.count, 5)
         let digests = try XCTUnwrap(fixture["sha256"] as? [String])
-        let lines = files.map { "\($0["name"] ?? "") · \($0["size"] ?? "")" }
+        let lines = files.map { "\($0["name"] ?? "")\u{2003}\($0["size"] ?? "")" }
         let rows = app.otherElements.matching(identifier: "card-file-row")
         let rowLines = { rows.staticTexts.matching(identifier: "card-file-line").allElementsBoundByIndex.map(\.label) }
         let toggle = app.buttons["card-files-toggle"]
@@ -32,7 +32,7 @@ extension PhoneJourney {
         // Folded: the first three in the crewmate's order, then the count of the other two.
         XCTAssertEqual(rows.count, 3, app.debugDescription)
         XCTAssertEqual(rowLines(), Array(lines.prefix(3)))
-        XCTAssertTrue(app.staticTexts["card-files-count"].label.hasPrefix("2 more files · "), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["card-files-count"].label.hasPrefix("2 more files\u{2003}"), app.debugDescription)
         XCTAssertEqual(toggle.label, "Show all")
         XCTAssertFalse(app.buttons["Save all"].exists, "The phone offers no Save all")
         // Both appearances: the release note's hero pair is cut from them.

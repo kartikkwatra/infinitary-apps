@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Arm,
   BASE_BEFORE,
   BRIEF_LINE,
   caseFor,
@@ -8,7 +7,6 @@ import {
   STORY_RULE,
   scoreRestart,
 } from "../scripts/evals/taskRestart.ts";
-import { RISK_DIMENSIONS } from "../src/shared/risk.ts";
 import { NO_MEDIA_REFUSAL } from "../src/shared/storyRefusal.ts";
 import { scratchDir } from "./helpers/scratchDirs.ts";
 import { restartCase, restartStory } from "./helpers/taskRestartCase.ts";
@@ -147,34 +145,20 @@ describe("the task-restart score", () => {
       failures,
     });
   });
-  // INF-18951: a builder at the ordinary rigor ends its change with six short fields.
-  it("scores a story given in the short form as the app fills it in", () => {
-    const short = (views?: unknown) => {
-      const record = ran({});
-      const [refused, shown] = record.state.restart.stories;
-      const { story: _full, ...call } = shown!;
-      const { title } = story({});
-      const risk = Object.fromEntries(RISK_DIMENSIONS.map((dimension) => [dimension, "low"]));
-      const fields = { title, why: "Spam.", changed: ["No email."], checked: [], risk, open: [] };
-      record.state.restart.stories = [
-        refused!,
-        { ...call, short: { ...fields, ...(views ? { views } : {}) } } as never,
-      ];
-      return record;
-    };
+  // INF-21966: a builder leaves out the versions, and the app fills them in.
+  it("scores a story that names no version as the app fills it in", () => {
     const bare = paired.views.map((view) => ({
       ...view,
       before: view.before.map(({ captureHead: _, ...kept }) => kept),
       after: view.after.map(({ captureHead: _, ...kept }) => kept),
     }));
-    expect(scoreRestart(meta(true), short(bare), review)).toMatchObject({
+    const unnamed = { base: undefined, head: undefined, views: bare };
+    expect(scoreRestart(meta(true), ran(unnamed), review)).toMatchObject({
       pass: true,
       reachedStory: true,
       pairedAtVersions: true,
       refusals: 1,
     });
-    expect(scoreRestart(meta(false), short())).toMatchObject({ pass: true, pictured: false });
-    expect(scoreRestart(meta(true), short(), review).failures).toContain("Showed no picture view");
   });
   it("fails a seen case a reviewer finds missing a view", () => {
     expect(

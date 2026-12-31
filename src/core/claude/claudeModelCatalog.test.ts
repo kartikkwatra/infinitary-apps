@@ -262,7 +262,7 @@ describe("reading the catalog from the client", () => {
 
   it("asks the client for its models, sends no prompt, and closes the session", async () => {
     const { factory, seen } = fakeQuery(LIVE_ROWS);
-    const rows = await readClaudeModelCatalog({ factory, network: async () => ({}) });
+    const rows = await readClaudeModelCatalog({ factory, personEnv: async () => ({}) });
     expect(canonicalClaudeModelIds(rows)).toContain("claude-fable-5-1");
     expect(seen.prompted).toEqual([]);
     expect(seen.closed).toBe(1);
@@ -270,7 +270,7 @@ describe("reading the catalog from the client", () => {
 
   it("opens the session under the production credential boundary", async () => {
     const { factory, seen } = fakeQuery(LIVE_ROWS);
-    await readClaudeModelCatalog({ factory, network: async () => ({}) });
+    await readClaudeModelCatalog({ factory, personEnv: async () => ({}) });
     const env = seen.options?.env ?? {};
     // CD-1=B: with no folder given, the machine's default login, and nothing
     // ambient. A set config dir would read another folder's Keychain item.
@@ -280,8 +280,8 @@ describe("reading the catalog from the client", () => {
     expect(env.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
     expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
     expect(env.ANTHROPIC_BASE_URL).toBeUndefined();
-    // The user's own Claude settings are theirs; a crewmate run reads none
-    // of them, so neither does the catalog this is checked against.
+    // A crewmate run imports no settings source, so neither does the
+    // catalog this is checked against.
     expect(seen.options?.settingSources).toEqual([]);
     expect(seen.options?.strictMcpConfig).toBe(true);
   });
@@ -289,7 +289,7 @@ describe("reading the catalog from the client", () => {
   it("opens the session on an account's own folder when one is given", async () => {
     const { factory, seen } = fakeQuery(LIVE_ROWS);
     const ownFolder = "/Users/sam/.claude-infinitary-a1b2c3d4";
-    await readClaudeModelCatalog({ factory, network: async () => ({}), configDir: ownFolder });
+    await readClaudeModelCatalog({ factory, personEnv: async () => ({}), configDir: ownFolder });
     expect(seen.options?.env?.CLAUDE_CONFIG_DIR).toBe(ownFolder);
   });
 
@@ -305,7 +305,7 @@ describe("reading the catalog from the client", () => {
       };
     })();
     await expect(
-      readClaudeModelCatalog({ factory, network: async () => ({}), timeoutMs: 10 }),
+      readClaudeModelCatalog({ factory, personEnv: async () => ({}), timeoutMs: 10 }),
     ).rejects.toThrow(/did not list its models/);
     // An unreadable catalog must never look like an empty one: it throws,
     // and the client it spawned does not outlive the attempt.
@@ -337,7 +337,11 @@ describe("reading the catalog from the client", () => {
       };
     };
     const stop = new AbortController();
-    const read = readClaudeModelCatalog({ factory, network: async () => ({}), stop: stop.signal });
+    const read = readClaudeModelCatalog({
+      factory,
+      personEnv: async () => ({}),
+      stop: stop.signal,
+    });
     await vi.waitFor(() => expect(child).toBeDefined());
     // Stopped only once the client is up, so it exits on its own terms.
     await new Promise((resolve) => child?.stdout?.once("data", resolve));
@@ -357,7 +361,7 @@ describe("reading the catalog from the client", () => {
     const stop = new AbortController();
     stop.abort();
     await expect(
-      readClaudeModelCatalog({ factory, network: async () => ({}), stop: stop.signal }),
+      readClaudeModelCatalog({ factory, personEnv: async () => ({}), stop: stop.signal }),
     ).rejects.toBeInstanceOf(IdleClaudeQueryStopped);
     expect(started).toBe(0);
   });

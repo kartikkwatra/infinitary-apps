@@ -14,10 +14,11 @@ import { openDatabase } from "../../src/core/storage/db";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import { MODE_WORDS } from "../../src/core/yeses/outsideYeses";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { cardReaderWritesTitle, cardStandingYes } from "../../src/shared/i18n/messages.generated";
+import { cardReaderWritesTitle } from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
 import type { WriteAsk } from "../../src/shared/writeAsk";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, expectYeses, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { type GitHubStub, STUB_OPEN_ISSUE, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { answerDecisionsWithJev, type JevStandIn, startJevStandIn } from "./jevStandIn";
@@ -216,19 +217,20 @@ const askedCall = (ask: WriteAsk | undefined) =>
       : undefined;
 
 /** The app's approval card for a write to GitHub, shown. */
-const APPROVAL_TITLE = INTEGRATION_ASK_WORDS.changeTitle("GitHub");
-async function approvalCard(page: Page) {
+const titleOf = (send: { title: string }, project = "octo/meterlab") =>
+  askTitle.change(send.title, project);
+async function approvalCard(page: Page, title: string) {
   await expect
     .poll(
       async () =>
         (await page.evaluate(() => window.infinitary.cards.list())).some(
-          (one) => one.title === APPROVAL_TITLE,
+          (one) => one.title === title,
         ),
       { timeout: 60_000 },
     )
     .toBe(true);
-  await showCard(page, APPROVAL_TITLE);
-  return shownCard(page, APPROVAL_TITLE);
+  await showCard(page, title);
+  return shownCard(page, title);
 }
 
 /** The captain's ask in their own words: a project direction lets plain replies go (INF-6987, A1). */
@@ -298,8 +300,9 @@ test("a side-effect task's reply that names no yes waits on the app's approval c
   await send(page, SEND_ON_CLICK.ask);
   const row = await rowTitled(page, SEND_ON_CLICK.title);
   const detail = () => page.evaluate((taskId) => window.infinitary.tasks.detail(taskId), row.id);
-  const card = await approvalCard(page);
-  await expect(cardBody(page, APPROVAL_TITLE).locator("body")).toContainText(KEPT_REPLY_REASON);
+  const title = titleOf(SEND_ON_CLICK);
+  const card = await approvalCard(page, title);
+  await expect(cardBody(page, title).locator("body")).toContainText(KEPT_REPLY_REASON);
   expect(github?.requests()).not.toContain(REPLY_CALL);
   expect(github?.commentsOn(STUB_OPEN_ISSUE)).toEqual([]);
   const [kept] = keptAsks(userDataDir, row.id);
@@ -314,10 +317,7 @@ test("a side-effect task's reply that names no yes waits on the app's approval c
 
   const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
   if (evidence) await page.screenshot({ path: join(evidence, "kept-write-card.png") });
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect
     .poll(() => github?.commentsOn(STUB_OPEN_ISSUE), { timeout: 20_000 })
     .toEqual([KEPT_REPLY]);
@@ -349,12 +349,13 @@ async function sendUnderMode(mode: ApprovalMode, env: Record<string, string> = {
 test("under Ask first a side-effect task's reply that names a heard direction asks once on the app's approval card, and Only this time sends it once", async () => {
   test.setTimeout(4 * 60_000);
   const { page, detail } = await sendUnderMode("ask");
-  const card = await approvalCard(page);
+  const title = titleOf(SEND_ON_DIRECTION);
+  const card = await approvalCard(page, title);
   await expect
     .poll(async () => (await detail())?.outcome ?? "", { timeout: 45_000 })
     .toContain(MODE_WORDS.passedNothing(SEND_ON_DIRECTION.allowance, { once: true }));
   expect(github?.requests()).not.toContain(REPLY_CALL);
-  const body = cardBody(page, APPROVAL_TITLE);
+  const body = cardBody(page, title);
   await expect(body.locator("[data-inf-ask-first]")).toHaveText(INTEGRATION_ASK_WORDS.askFirst);
   await expect(card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task })).toHaveCount(0);
 
@@ -372,7 +373,8 @@ test("under Automatic review the reviewer reads a side-effect task's reply that 
   test.setTimeout(4 * 60_000);
   jev = await startJevStandIn((id) => (id === "review" ? "block-data" : undefined));
   const { page, detail } = await sendUnderMode("auto", { INFINITARY_JEV_URL: jev.url });
-  const card = await approvalCard(page);
+  const title = titleOf(SEND_ON_DIRECTION);
+  const card = await approvalCard(page, title);
   await expect
     .poll(async () => (await detail())?.outcome ?? "", { timeout: 45_000 })
     .toContain(MODE_WORDS.passedNothing(SEND_ON_DIRECTION.allowance, { review: "block-data" }));
@@ -389,10 +391,8 @@ test("under Automatic review the reviewer reads a side-effect task's reply that 
     path: KEPT_REPLY_WRITE.path,
     allowance: SEND_ON_DIRECTION.allowance,
   });
-  await expect(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task, exact: true }),
-  ).toHaveCount(1);
-  await expect(cardBody(page, APPROVAL_TITLE).locator("[data-inf-ask-first]")).toHaveCount(0);
+  await expectYeses(card, ["once", "task", "place"]);
+  await expect(cardBody(page, title).locator("[data-inf-ask-first]")).toHaveCount(0);
 });
 
 /** An unheard direction is no yes (INF-6987, A1 tests; piece P: a direction saved on the first mate's own judgment). */
@@ -471,12 +471,10 @@ test("after the captain's click sends one reply, the next reply's approval card'
   // The captain's one-time click sends the first reply and makes nothing standing.
   await send(page, SEND_ON_CLICK.ask);
   const first = await rowTitled(page, SEND_ON_CLICK.title);
-  const firstCard = await approvalCard(page);
-  await expect(page.getByRole("button", { name: cardStandingYes(), exact: true })).toHaveCount(0);
-  await pressKey(
-    firstCard.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  const firstTitle = titleOf(SEND_ON_CLICK);
+  const firstCard = await approvalCard(page, firstTitle);
+  await expectYeses(firstCard, ["once", "task", "place"]);
+  await pressAllow(firstCard, "once");
   await expect
     .poll(() => keptAsks(userDataDir, first.id), { timeout: 20_000 })
     .toMatchObject([{ outcome: { kind: "ran" } }]);
@@ -484,7 +482,7 @@ test("after the captain's click sends one reply, the next reply's approval card'
     .poll(
       async () =>
         (await page.evaluate(() => window.infinitary.cards.list())).some(
-          (one) => one.title === APPROVAL_TITLE,
+          (one) => one.title === firstTitle,
         ),
       { timeout: 20_000 },
     )
@@ -497,25 +495,30 @@ test("after the captain's click sends one reply, the next reply's approval card'
   // kept write cannot carry one.
   await send(page, SEND_TO_STAND.ask);
   const row = await rowTitled(page, SEND_TO_STAND.title);
-  await approvalCard(page);
-  const strip = cardBody(page, APPROVAL_TITLE).locator('[data-inf-call="standing"]');
+  const title = titleOf(SEND_TO_STAND);
+  const card = await approvalCard(page, title);
+  const strip = cardBody(page, title).locator('[data-inf-call="standing"]');
   await expect(strip).toContainText(STANDING_DIRECTION.text, { timeout: 60_000 });
-  expect(
-    (launched?.mockProvider?.requestBodies() ?? []).some(
-      (raw) =>
-        !raw.includes(FIRSTMATE_PERSONA) &&
-        raw.includes(SEND_TO_STAND.goal) &&
-        raw.includes(STANDING_WITHOUT_WRITE_REFUSAL),
-    ),
-  ).toBe(true);
+  await expect
+    .poll(
+      () =>
+        (launched?.mockProvider?.requestBodies() ?? []).some(
+          (raw) =>
+            !raw.includes(FIRSTMATE_PERSONA) &&
+            raw.includes(SEND_TO_STAND.goal) &&
+            raw.includes(STANDING_WITHOUT_WRITE_REFUSAL),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   expect(github?.commentsOn(STUB_OPEN_ISSUE)).toEqual([KEPT_REPLY]);
 
   const cardId = (await page.evaluate(() => window.infinitary.cards.list())).find(
-    (one) => one.title === APPROVAL_TITLE,
+    (one) => one.title === title,
   )?.id;
   const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
   if (evidence) await page.screenshot({ path: join(evidence, "kept-write-standing-card.png") });
-  await pressKey(page.getByRole("button", { name: cardStandingYes(), exact: true }), "Enter");
+  await pressAllow(card, "standing");
   await expect
     .poll(() => github?.commentsOn(STUB_OPEN_ISSUE), { timeout: 20_000 })
     .toEqual([KEPT_REPLY, STAND_REPLY]);
@@ -553,7 +556,7 @@ test("after the captain's click sends one reply, the next reply's approval card'
       { yes: `d:${STANDING_DIRECTION.id}`, outcome: { kind: "answered", status: 201 } },
     ]);
   const cards = await page.evaluate(() => window.infinitary.cards.list());
-  expect(cards.filter((one) => one.title === APPROVAL_TITLE)).toEqual([]);
+  expect(cards.filter((one) => one.id.startsWith("integration-ask-"))).toEqual([]);
   expect(github?.requests().filter((entry) => entry === REPLY_CALL)).toEqual([
     REPLY_CALL,
     REPLY_CALL,
@@ -583,8 +586,9 @@ test("a write to another repository asks on the app's approval card, and after A
 
   await send(page, SEND_ELSEWHERE.ask);
   const row = await rowTitled(page, SEND_ELSEWHERE.title);
-  const card = await approvalCard(page);
-  const facts = cardBody(page, APPROVAL_TITLE).locator("[data-inf-ask-facts]");
+  const title = titleOf(SEND_ELSEWHERE, "octo/website");
+  const card = await approvalCard(page, title);
+  const facts = cardBody(page, title).locator("[data-inf-ask-facts]");
   await expect(facts).toContainText("octo/website");
   await expect(facts).toContainText(ELSEWHERE_REASON);
   expect(issues()).toEqual([]);
@@ -593,10 +597,7 @@ test("a write to another repository asks on the app's approval card, and after A
     await regionShot(card, join(evidence, "one-card-other-repository.png"));
     await heroShot(app, page, { region: card, name: "github-write-one-card" });
   }
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "task");
 
   // The first write goes on the click, the next two on the task's yes.
   await expect.poll(issues, { timeout: 60_000 }).toHaveLength(3);
@@ -609,7 +610,7 @@ test("a write to another repository asks on the app's approval card, and after A
     )
     .toContain(ELSEWHERE_OUTCOME);
   const cards = await page.evaluate(() => window.infinitary.cards.list());
-  expect(cards.filter((one) => one.title === APPROVAL_TITLE)).toEqual([]);
+  expect(cards.filter((one) => one.title === title)).toEqual([]);
   expect(keptAsks(userDataDir, row.id).filter((ask) => ask.kind === "integration")).toHaveLength(1);
   expect(issues()).toHaveLength(3);
 

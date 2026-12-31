@@ -1,5 +1,7 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { sentenceCase } from "@shared/sentenceCase";
 import type React from "react";
 import { useRestLabel } from "../core/restLabel";
 import type { QuotaPace } from "./QuotaMeter";
@@ -42,7 +44,7 @@ export function quotaMeterName(label: string, percentRemaining?: number, resetTe
     typeof percentRemaining === "number"
       ? m.uiQuotaMeterNameLeft({ label, percent: formatNumber(Math.round(percentRemaining)) })
       : m.uiQuotaMeterNameNotRead({ label });
-  return [left, resetText].filter(Boolean).join(" · ");
+  return [left, resetText].filter(Boolean).join(FACT_GAP);
 }
 
 export function QuotaMicroMeter({
@@ -63,7 +65,9 @@ export function QuotaMicroMeter({
   // The reset time is a fact the row has no room for: the meter is a Tab
   // stop of its own that shows it on rest, as the pointer's rest does
   // (docs/keyboard.md, "Facts shown on rest").
-  const rest = useRestLabel(resetText ? `${label} · ${resetText}` : undefined, { fact: true });
+  const rest = useRestLabel(resetText ? `${label}${FACT_GAP}${resetText}` : undefined, {
+    fact: true,
+  });
   return (
     <span
       data-testid="quota-micro-meter"
@@ -86,13 +90,11 @@ export function QuotaMicroMeter({
       <span
         style={{
           fontSize: "var(--text-xs)",
-          letterSpacing: "var(--tracking-label)",
-          textTransform: "uppercase",
           color: "var(--fg-3)",
           whiteSpace: "nowrap",
         }}
       >
-        {label}
+        {sentenceCase(label)}
       </span>
       <span
         style={{

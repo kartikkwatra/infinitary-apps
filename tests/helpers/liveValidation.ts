@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { decideValidation, recordValidation } from "../../src/core/tasks/liveValidation";
+import type { TaskService } from "../../src/core/tasks/taskService";
 import {
   type LiveValidation,
   type ValidationScenario,
@@ -246,4 +247,83 @@ export function environmentWriteApproved(head: string, at = 1): LiveValidation {
     head,
     at,
   });
+}
+
+/** The public row a story gives the scenario `acceptedReading` records. */
+export const ACCEPTED_ROW = {
+  id: "read-meter",
+  scenario: "Read the meter",
+  evidence: "It read 10 units.",
+};
+
+/** A live reading of the meter, planned, run and accepted by a reviewer at the change's head. */
+export function acceptedReading(tasks: TaskService, taskId: string, head: string): void {
+  const text = ACCEPTED_ROW.evidence;
+  const reading = {
+    id: "reading",
+    description: "What the meter read",
+    digest: createHash("sha256").update(text).digest("hex"),
+    bytes: Buffer.byteLength(text),
+    file: "reading.txt",
+    text,
+  };
+  const record = (
+    value: Parameters<typeof tasks.delivery.recordLiveValidation>[1],
+    context: Partial<Parameters<typeof tasks.delivery.recordLiveValidation>[2]> = {},
+  ) => tasks.delivery.recordLiveValidation(taskId, value, { head, ...context });
+  record({
+    kind: "plan",
+    previousRevision: 0,
+    reason: "The meter's reading is what people see.",
+    scenarios: [
+      {
+        id: ACCEPTED_ROW.id,
+        source: "Fix the meter reading",
+        importance: "required",
+        action: "Read the meter after using 10 units",
+        expected: "It reads 10 units.",
+        adverse: "It reads 12 units.",
+        environment: "The meter module",
+        signal: "The reading",
+        boundary: "The meter's own reading",
+      },
+    ],
+  });
+  record({
+    kind: "run",
+    id: "reading-1",
+    head,
+    scenarioRevision: 1,
+    completion: "complete",
+    verdict: "go",
+    reason: "The meter reads what was used.",
+    observations: [
+      {
+        scenario: ACCEPTED_ROW.id,
+        result: "pass",
+        live: true,
+        actual: text,
+        evidence: [reading.id],
+        standIns: [],
+        unproven: [],
+        attempted: [],
+      },
+    ],
+    evidence: [reading],
+  });
+  record(
+    {
+      kind: "review",
+      head,
+      revision: 1,
+      code: "clear",
+      coverage: "complete",
+      coverageReason: "The one scenario reads the meter.",
+      effects: [],
+      omitted: [],
+      verdict: "go",
+      reason: "The reading matches what was used.",
+    },
+    { reviewer: "reviewer", assignment: { head, revision: 1, scenarioRevision: 1, effects: [] } },
+  );
 }

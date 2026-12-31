@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-rerun-order",
+      "reason": "Internal: the GitHub workflow that starts a reviewed outside pull request's checks reruns a failed one in turn with the new ones, by when its review passed it, instead of after all of them. What may run is unchanged, and nothing a person using the app sees changes."
+    }
+  ]
+}

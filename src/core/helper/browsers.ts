@@ -24,6 +24,7 @@ import { AxiChannel, type TaskShell } from "../axi/channel";
 import { type ComputerSize, taskBrowserLimit, thisComputerSize } from "../browser/browserLimit";
 import { browserPolicyResult } from "../browser/browserPolicy";
 import type { GuardLookup } from "../browser/connectionGuard";
+import { HomeAnswers } from "../browser/homeAnswers";
 import { keptPagesIn } from "../browser/keptPages";
 import { type BrowserWatchWants, type PagePicture, PLAIN_WATCH } from "../browser/pagePictures";
 import { PageStarts } from "../browser/pageStarts";
@@ -186,6 +187,7 @@ export class ComputerBrowsers {
   private closed = false;
   private homeKeyRead = false;
   private homeKeyHeld: HomeKey | undefined;
+  private readonly homeKeyAnswers = new HomeAnswers();
   private readonly unsubscribePolicy: (() => void) | undefined;
   private readonly unsubscribeShell: (() => void) | undefined;
   readonly browsers: TaskBrowsers;
@@ -354,16 +356,25 @@ export class ComputerBrowsers {
       this.keepHomeKey({ installedOnly: false, rules: null });
       return false;
     }
-    const said = await this.options
-      .tell("inf:work:browser-policy", [{ task }])
-      .then((answer) => workRequests["inf:work:browser-policy"].response.parse(answer))
-      .catch(() => undefined);
-    if (!said) return undefined;
-    const rules = listsChange(changes, HOME_BROWSER_RULES)
-      ? (said.rules ?? UNKNOWN_HOME_BROWSER_RULES)
-      : null;
-    this.keepHomeKey({ installedOnly: said.installedOnly, rules });
-    return said.installedOnly;
+    try {
+      await this.homeKeyAnswers.newest(
+        task,
+        async () =>
+          workRequests["inf:work:browser-policy"].response.parse(
+            await this.options.tell("inf:work:browser-policy", [{ task }]),
+          ),
+        (said) =>
+          this.keepHomeKey({
+            installedOnly: said.installedOnly,
+            rules: listsChange(changes, HOME_BROWSER_RULES)
+              ? (said.rules ?? UNKNOWN_HOME_BROWSER_RULES)
+              : null,
+          }),
+      );
+    } catch {
+      return undefined;
+    }
+    return this.homeKey()?.installedOnly;
   }
 
   /**
@@ -380,11 +391,15 @@ export class ComputerBrowsers {
   }
 
   /**
-   * The home's policy changed: asked again for an open task, so its browser
-   * keys hold here without waiting for the next browser to open.
+   * The home's policy changed: asked again for an open task, or else for the
+   * one last asked for, whose browser may be starting on the answer before the
+   * change, so its browser keys hold here without waiting for the next open.
    */
   private async homePolicyChanged(): Promise<void> {
-    const task = [...this.known].find((each) => this.browsers.fact(each)?.state === "open");
+    this.homeKeyAnswers.changed();
+    const task =
+      [...this.known].find((each) => this.browsers.fact(each)?.state === "open") ??
+      this.homeKeyAnswers.askedFor;
     if (task === undefined) return;
     if ((await this.askHome(task)) !== undefined) this.policyChanged();
   }

@@ -24,6 +24,11 @@ Oldest at the top, the newest at the foot, the body scrolled to the foot on open
 - **The first mate's words.**
   Unboxed on the left beside its 14 px mark in `--accent`, `--text-base` in `--fg-1`, line breaks kept, at most 92% of the width; `--danger` for a problem.
   While it works on the newest message the mark turns `--hot` and spins as the strip's does, and "Working…" in `--fg-3` stands in for a reply not yet given.
+- **Task keys in the words.**
+  In Everything, a word that is exactly a recorded task's key is a two-part link in the prose look (core "Task keys") in the first mate's lines, a crewmate's answers, the captain's bubbles and an edited message's earlier words; a key-shaped word naming no task stays text.
+  In Cards the "You replied …" line links its keys in the quiet look.
+  A card tile keeps its key as text, since the tile is one control.
+  A key's summary sits outside the conversation's column, level with the key, and a click or Enter opens the task's record in front of the conversation; Esc or Hide returns to the same place.
 - **A card tile.**
   Before each act on a card: a button with a 1 px `--line-1` border, `--radius-m`, `--bg-2` fill (`--bg-3` and `--line-2` on hover), padding `--space-2` by `--space-3`, the card's kind chip, its title cut with an ellipsis, and its task's key in mono `--fg-3`.
   A press of a card's button follows as the captain's bubble, "Chose “Approve and build”"; a line typed under it follows as their bubble, then the author's first answer: the first mate beside its mark, a crewmate after a mono "Crewmate" label.

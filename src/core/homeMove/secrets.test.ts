@@ -35,7 +35,6 @@ import {
   SEALED_HERE_FILE,
   sealedFor,
   writeSealedSecrets,
-  writeStandbyLocks,
 } from "../standby/sealedSecrets";
 import { StandbySecrets, type StandbySecretsOptions } from "../standby/secrets";
 import { STANDBY_WORDS } from "../standby/words";
@@ -220,16 +219,13 @@ function takingOver(
 // answers its lock's ML-KEM half, and its entry is hybrid.
 describe("the post-quantum half in a move", () => {
   it("asks the same one confirmation, seals the destination's entry hybrid, and the new home opens it", async () => {
-    const { oldSecrets, old, lock, to, outgoing, progress } = await secretsMove(
-      {},
-      undefined,
-      true,
-    );
+    const { oldSecrets, lock, to, outgoing, progress } = await secretsMove({}, undefined, true);
     const studio = makeLock();
     const studioHalf = makeHalf();
-    writeStandbyLocks(old.userData, {
-      locks: [{ device: "studio", key: studio.publicKey, pq: studioHalf?.publicKey, at: 1 }],
-    });
+    // A copy's lock lives in the old home's Secrets, never only in the record's file.
+    await oldSecrets.settings.saveStandbyLocks([
+      { device: "studio", key: studio.publicKey, pq: studioHalf?.publicKey, at: 1 },
+    ]);
     const asked = oldSecrets.confirmation.reasons.length;
     expect((await outgoing.start("mini")).ok).toBe(true);
     expect(await finished(progress)).toMatchObject({ stage: "moved" });
@@ -555,9 +551,9 @@ describe("Secrets crossing in a move", () => {
     const home = standbys(newSecrets);
     await home.adopt();
     // The new home keeps a copy on another computer: it seals its own file for it.
-    writeStandbyLocks(to.homeData, {
-      locks: [{ device: "studio", key: makeLock().publicKey, at: 1 }],
-    });
+    await newSecrets.settings.saveStandbyLocks([
+      { device: "studio", key: makeLock().publicKey, at: 1 },
+    ]);
     await home.seal();
     expect(readSealedSecrets(to.homeData)?.keys.map((each) => each.device)).toEqual(["studio"]);
     home.dispose();
@@ -580,11 +576,12 @@ describe("Secrets crossing in a move", () => {
       const custody = disposableCustody();
       const standbys = (secrets: ReturnType<typeof secretsAt>) =>
         takingOver(to.homeData, secrets, lock, { listed: () => ["studio"] });
-      const home = standbys(secretsAt(join(to.homeData, "secrets"), custody));
+      const first = secretsAt(join(to.homeData, "secrets"), custody);
+      const home = standbys(first);
       await home.adopt();
-      writeStandbyLocks(to.homeData, {
-        locks: [{ device: "studio", key: makeLock().publicKey, at: 1 }],
-      });
+      await first.settings.saveStandbyLocks([
+        { device: "studio", key: makeLock().publicKey, at: 1 },
+      ]);
       await home.seal();
       home.dispose();
       // A version before the marker sealed this file: it left no marker beside it.
@@ -715,9 +712,9 @@ describe("approving devices crossing in a move", () => {
       SECRET_DEVICE_WORDS.confirm,
     );
     const studio = makeLock();
-    writeStandbyLocks(old.userData, {
-      locks: [{ device: "studio", key: studio.publicKey, at: 1 }],
-    });
+    await oldSecrets.settings.saveStandbyLocks([
+      { device: "studio", key: studio.publicKey, at: 1 },
+    ]);
 
     expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
       HOME_MOVE_WORDS.secretsMove("Mac mini", false, "here"),

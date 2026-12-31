@@ -198,7 +198,7 @@ export type WatchedReading =
       problem: string;
       signIn?: boolean;
       /**
-       * The host's allowance is spent and comes back at this time (epoch
+       * The host's rate limit resets at this time (epoch
        * ms): the watch keeps standing, past its own bound too, and reads
        * again then (INF-2149).
        */
@@ -312,7 +312,7 @@ export class CheckWatcher {
   private readonly reading = new Map<string, object>();
   /**
    * When a pass last read a task without recording a reading: a failed
-   * read, an allowance wait or a merge confirmation alone backs off here,
+   * read, a rate limit wait or a merge confirmation alone backs off here,
    * and a restart may try again on its first tick. A pass whose read
    * recorded a reading drops its mark, so that reading's own time is the
    * one clock the quiet refresh counts from.
@@ -516,7 +516,7 @@ export class CheckWatcher {
       try {
         if (await this.host.reconcileMerged(record.id)) return;
       } catch (caught) {
-        // A spent allowance: every read waits for the host's reset (INF-2149).
+        // A rate limit refusal defers reads until the host's reset (INF-2149).
         const resetAt = allowanceResetOf(caught);
         if (resetAt === undefined) throw caught;
         this.waitForAllowance(record.id, resetAt, now);
@@ -533,7 +533,7 @@ export class CheckWatcher {
       });
       return;
     }
-    // A comment reading that fails, a spent allowance included, waits for a later pass.
+    // A comment reading that fails, a rate limit refusal included, waits for a later pass.
     if (after.delivery?.prNumber !== undefined)
       await this.host.readComments?.(record.id).catch((caught: unknown) => {
         console.warn("[crew] could not read a pull request's comments:", caught);
@@ -982,7 +982,7 @@ export class CheckWatcher {
   }
 
   /**
-   * The host's allowance is spent until `resetAt`: a standing watch keeps
+   * The host's rate limit resets at `resetAt`: a standing watch keeps
    * standing and its next read waits for the reset; a quiet refresh waits
    * the same. Nothing wakes the crewmate for a wait (INF-2149).
    */

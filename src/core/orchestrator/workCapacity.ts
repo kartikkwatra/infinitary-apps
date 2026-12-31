@@ -1,7 +1,7 @@
 import { waitsInQueue } from "@shared/checkSnapshot";
+import { formatDurationShort } from "@shared/durationWords";
 import type { LoadRun } from "@shared/load";
 import type { QuotaProviderView } from "@shared/quota";
-import { formatDurationShort } from "@shared/quotaSignals";
 import type { AllowanceAt } from "../quota/allowanceAt";
 import { effectiveFromProvider, limitingResetOf, modelGroupRooms } from "../quota/catalog";
 import type { TaskRecord } from "../storage/taskRecords";

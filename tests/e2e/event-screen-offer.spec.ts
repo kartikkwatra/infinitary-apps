@@ -9,7 +9,14 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { heroShot, regionShot } from "./pictures";
 import { settingsSection } from "./settings";
 import { expectNoCard, shownCard, stageAtRest } from "./stack";
-import { focusOn, pressKey, runFromSearch, typeInto, untilFocused } from "./windowKeys";
+import {
+  focusOn,
+  pressKey,
+  runFromSearch,
+  typeInto,
+  typeToOption,
+  untilFocused,
+} from "./windowKeys";
 
 /**
  * INF-4667 finding 1: a watch with an Only if condition woke the first mate
@@ -69,7 +76,7 @@ test("a watch with an Only if offers the event screen, and Turn on switches it o
   await focusOn(name);
   await typeInto(name, "Microsoft account email");
   const when = sheet.locator("#automation-when");
-  await pressKey(when, "w");
+  await typeToOption(when, "event");
   await expect(sheet.locator("[data-automation-event]")).toHaveValue(
     `stand-in/${STAND_IN_EVENT.name}`,
   );

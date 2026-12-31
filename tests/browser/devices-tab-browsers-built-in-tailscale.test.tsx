@@ -1,7 +1,7 @@
 import * as m from "@shared/i18n/messages.generated";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { CHROME, CODE, invite, openedBrowsers, view } from "./browsersTab";
+import { CHROME, CODE, invite, linkShown, openedBrowsers, view } from "./browsersTab";
 import { shown, unansweredOf } from "./devicesTab";
 
 /**
@@ -21,16 +21,13 @@ test("an open link moves to the built-in device's name, and a browser's row name
   bridge.answer("inf:browsers:invite", invite(false));
   await userEvent.click(devices.querySelector('[data-device-add="browser"]') as HTMLElement);
   await shown("[data-browser-panel]");
-  const links = () =>
-    [...document.querySelectorAll("[data-browser-panel] [data-browser-link]")].map(
-      (each) => each.textContent,
-    );
-  await expect.poll(links).toEqual([invite(false).here]);
+  const links = () => linkShown().links;
+  expect(links()).toEqual([]);
 
   bridge.answer("inf:browsers:stop", { ok: true });
   bridge.answer("inf:browsers:invite", invite(true));
   bridge.push("inf:browsers", view({ tailscale: app }));
-  await expect.poll(links).toEqual([invite(true).here, invite(true).tailscale]);
+  await expect.poll(links).toEqual([invite(true).tailscale]);
 
   const moved = `https://${BUILT_IN}/pair#${CODE}`;
   bridge.answer("inf:browsers:invite", { ...invite(true), tailscale: moved });
@@ -41,7 +38,7 @@ test("an open link moves to the built-in device's name, and a browser's row name
       tailscale: { state: "ready", name: BUILT_IN },
     }),
   );
-  await expect.poll(links).toEqual([invite(true).here, moved]);
+  await expect.poll(links).toEqual([moved]);
   expect((await shown(`[data-browser-row="${CHROME.id}"]`)).textContent).toContain(
     m.devicesBrowserConnectedTailscale({ name: "alex-ipad" }),
   );

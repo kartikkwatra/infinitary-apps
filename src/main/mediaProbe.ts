@@ -35,7 +35,7 @@ import {
  * way in a page that holds only a muted player: it must load, read a length
  * and seek to its start, middle and end with sound ready at each.
  *
- * Probes run one at a time, recordings and fonts alike, each in a window of
+ * Probes run one at a time, recordings, fonts and shared links' previews alike, each in a window of
  * its own that is destroyed when it ends, however it ends.
  *
  * The process must have registered the frame scheme's privileges before
@@ -47,6 +47,8 @@ import {
 
 const PARTITION = "fm-media-probe";
 const HOST = "probe";
+/** Where a probe's page and its files are, as a page's CSP names it. */
+export const PROBE_ORIGIN = `${APP_FRAME_SCHEME}://${HOST}`;
 
 /** The probe's windows, which are never the app's (`appWindows`). */
 const probeWindows = new WeakSet<BrowserWindow>();
@@ -321,6 +323,32 @@ function queued<T>(probe: () => Promise<T>): Promise<T> {
   const run = queue.then(probe);
   queue = run.catch(() => undefined);
   return run;
+}
+
+/**
+ * One page of the app's own run over `files` in a window of the same kind, in its turn among the probes: what the
+ * page's script answered, or why it could not within `deadlineMs`. A shared link's preview is drawn this way
+ * (`./linkPreview/draw.ts`).
+ */
+export function runInProbeWindow<T extends { ok: boolean }>(options: {
+  files: readonly ProbeFile[];
+  page: ProbePage;
+  script: (urls: string[]) => string;
+  late: string;
+  deadlineMs: number;
+}): Promise<T | Failed> {
+  return queued(
+    async () =>
+      (
+        await probeOnce<T>(
+          options.files,
+          options.page,
+          options.script,
+          options.late,
+          options.deadlineMs,
+        )
+      ).answer,
+  );
 }
 
 /** The host's `MediaProbe`: one recording or sound clip at a time, each in a window of its own. */

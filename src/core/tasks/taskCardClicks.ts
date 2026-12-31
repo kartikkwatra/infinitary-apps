@@ -1,6 +1,6 @@
-import type { TaskLifecycleOp } from "@shared/cards";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { DROP_BEFORE_START } from "@shared/recordDrop";
+import type { TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import { QUEUE_POLICY } from "@shared/taskQueue";
 import { type MarkedThrough, markedThroughOf } from "@shared/through";
 import type { TaskEvent, TaskEventStore } from "../storage/taskEventStore";

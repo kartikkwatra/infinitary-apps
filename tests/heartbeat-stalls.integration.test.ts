@@ -8,6 +8,7 @@ import {
   scoreStalls,
 } from "../scripts/evals/heartbeatStallScore";
 import { frozenToday, servedGuide, stallHost } from "../scripts/evals/heartbeatStalls";
+import { inSeatCommands } from "../src/core/axi/appToolWords";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // The captain: "how can we treat that task as not progressing, and let first mate figure out this
@@ -31,7 +32,7 @@ it("serves today's kept beat and guide to one arm and this checkout's to the oth
         .find((tool) => tool.name === "app_state")!
         .run({ read: "firstmate.guide", args: { name: "heartbeat" } });
       const { value } = JSON.parse(guide.text) as { value: { text: string } };
-      expect(value.text.trim()).toBe(arm === "today" ? kept.guide : servedGuide());
+      expect(value.text.trim()).toBe(inSeatCommands(arm === "today" ? kept.guide : servedGuide()));
     } finally {
       await host.close();
     }

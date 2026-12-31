@@ -12,6 +12,7 @@ import {
   secretRefSchema,
 } from "../../src/shared/secrets";
 import { ASK_EACH_TIME_LABEL, USE_WITHOUT_ASKING_LABEL } from "../../src/shared/taskBrowser";
+import { pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { launchApp } from "./launch";
 import { minimumWindowSize, overflows, resizeWindow } from "./layout";
@@ -448,10 +449,7 @@ for (const theme of ["dark", "light"] as const) {
       // Always allow runs the shown use and sets every secret it names to
       // Always allowed after the computer's one confirmation (INF-15946's
       // plan, part 1), saving no exact-run decision.
-      await pressKey(
-        card.getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
-        "Enter",
-      );
+      await pressAllow(card, "always");
       await expect
         .poll(() =>
           app.evaluate(

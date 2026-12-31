@@ -1,7 +1,15 @@
-import { CARD_QUESTION_LABEL_MAX, CARD_QUESTIONS_MAX_BYTES, CARD_WRITTEN_MAX } from "../cards";
+import {
+  CARD_ANSWER_NAME_MAX,
+  CARD_MAX_ANSWERS,
+  CARD_QUESTION_LABEL_MAX,
+  CARD_QUESTIONS_MAX_BYTES,
+  CARD_WRITTEN_MAX,
+  LAST_QUESTION_ANSWER,
+  OPENED_TEXT_ANSWER,
+} from "../cardAnswers";
 import { OWN_SPELLING, SPELLINGS } from "../codeNames";
 import { TYPING_CONTROL_SELECTOR } from "../keyboardOffer";
-import { KNOWLEDGE_ID_IN_TEXT } from "../knowledge";
+import { KNOWLEDGE_ID_IN_TEXT } from "../knowledgeReadArgs";
 import { COMPOSER_COUNT_FROM } from "../limitBand";
 import {
   FRAME_LINK_HREF_MAX,
@@ -90,8 +98,9 @@ import { READ_VALUE_DECODER } from "./readTransfer";
  *   `inf-expanded` event (docs/card-authoring.md, "A part full screen").
  * - `inf.stage(name, value, apply?)` - a JSON snapshot staged under a name
  *   beside the body's own form (inline decisions, contract 4.22). It joins
- *   the form's answers, the card's unsent draft included, and is submitted
- *   only with them. `apply(value)` sets the preview's own controls to a
+ *   the form's answers and is submitted only with them; the card's unsent
+ *   draft takes it once the captain moves it, never as the page staged it
+ *   by itself. `apply(value)` sets the preview's own controls to a
  *   snapshot, as the captain would; the bridge calls it for another
  *   window's setting and one restored at the body's birth, and sends only
  *   what the preview stages back, so a preview that gave none, or whose
@@ -230,6 +239,10 @@ import { READ_VALUE_DECODER } from "./readTransfer";
 export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   var VERSION = ${FRAME_BRIDGE_VERSION};
   var LABEL_MAX = ${CARD_QUESTION_LABEL_MAX};
+  var ANSWERS_MAX = ${CARD_MAX_ANSWERS};
+  var NAME_MAX = ${CARD_ANSWER_NAME_MAX};
+  var OPENED = ${JSON.stringify(OPENED_TEXT_ANSWER)};
+  var LAST_QUESTION = ${JSON.stringify(LAST_QUESTION_ANSWER)};
   var QUESTIONS_MAX_BYTES = ${CARD_QUESTIONS_MAX_BYTES};
   var WRITTEN_MAX = ${CARD_WRITTEN_MAX};
   var WRITTEN_COUNT_FROM = ${Math.ceil(COMPOSER_COUNT_FROM * CARD_WRITTEN_MAX)};
@@ -254,7 +267,7 @@ ${FRAME_SCROLL_BAR_SCRIPT}
   var documentId = Date.now().toString(36) + Math.random().toString(36).slice(2);
   var capped = new WeakSet();
   var theme = document.documentElement.getAttribute("data-theme") || "dark";
-  var form = { on: false, locked: false, fill: null, filling: false, applying: false, staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
+  var form = { on: false, locked: false, fill: null, late: [], filling: false, applying: false, acted: false, settings: new Map(), staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, opened: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
   var KEY_IN_TEXT = new RegExp(${JSON.stringify(`${TASK_KEY_IN_TEXT}|${KNOWLEDGE_ID_IN_TEXT}`)}, "g");
   var UNLINKED = "a, button, summary, input, select, option, textarea, script, style, svg, [role=button], [data-inf-action], [data-inf-draft], [contenteditable]";
   var ADDRESS_IN_TEXT = new RegExp(${JSON.stringify(URL_IN_TEXT)}, "gi");
@@ -477,6 +490,8 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
     if (!data || data.fm !== VERSION || typeof data.type !== "string") return;
     if (data.type === "initialize") {
       if (data.document !== documentId) return;
+      // A host says what this document may use before it initializes it.
+      capture.tell();
       var born = document.readyState === "loading"
         ? new Promise(function (resolve) { document.addEventListener("DOMContentLoaded", resolve, { once: true }); })
         : Promise.resolve();
@@ -541,8 +556,11 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startForm);
       else startForm();
     } else if (data.type === "fill") {
-      // Another window's change to the draft: applied to the body on screen.
-      if (form.on && !form.locked && Array.isArray(data.answers)) fillForm(data.answers, true);
+      // Another window's change to the draft: applied to the body on screen,
+      // and to one whose form has not started, such as a held page, as it starts.
+      if (form.locked || !Array.isArray(data.answers)) return;
+      if (form.on) fillForm(data.answers, true);
+      else form.late = form.late.concat(data.answers);
     } else if (data.type === "tasks") {
       var known = {};
       var any = false;
@@ -580,6 +598,7 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       caps.expand = data.expand === true;
       caps.sound = data.sound === true;
       caps.capture = data.capture === true;
+      if (data.captureSound === true && capture.asksForSound) capture.asksForSound();
       addresses.on = data.addresses === true;
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tagPictures, { once: true });
       else tagPictures();
@@ -588,6 +607,8 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       var back = expandable()[data.index];
       var detail;
       try { detail = back && JSON.parse(data.state); } catch (e) { return; }
+      // What the captain moved in the part's full-screen copy is theirs here too.
+      form.acted = true;
       if (back) back.dispatchEvent(new CustomEvent("inf-expanded", { detail: detail }));
     } else if (data.type === "focus") {
       returnFocus();
@@ -1123,8 +1144,10 @@ ${FRAME_KEYBOARD_SCRIPT}
     var stampOf = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp").get;
     var wallClock = Date.now;
     var clock = performance.now.bind(performance);
-    // With the wall-clock time of the event, which a busy frame says late.
-    function tell(word, event) { apply(say, presses.port1, [[word, wallClock() - (clock() - apply(stampOf, event, []))]]); }
+    var queue = window.queueMicrotask;
+    var scripted = false;
+    // With the wall-clock time of the event, which a busy frame says late, and whether a script brought it about.
+    function tell(word, event, byScript) { apply(say, presses.port1, [[word, wallClock() - (clock() - apply(stampOf, event, [])), byScript === true]]); }
     presses.port1.onmessage = function (event) { tell("said", event); };
     window.addEventListener("pointerdown", function (event) { if (event.isTrusted) tell("press", event); }, true);
     window.addEventListener("keydown", function (event) { if (!event.isTrusted) return; if (apply(keyOf, event, []) !== "Tab") tell("key", event); else {
@@ -1132,8 +1155,11 @@ ${FRAME_KEYBOARD_SCRIPT}
       later(function () { if (event.defaultPrevented) tell("kept", event); });
     } }, true);
     window.addEventListener("focusin", function (event) { if (event.isTrusted) tell("kept", event); }, true);
+    // A microtask runs between two listeners only when no script is running, so one still waiting at the second listener
+    // means a script moved this focus and the captain did not.
+    window.addEventListener("focus", function () { scripted = true; apply(queue, window, [function () { scripted = false; }]); }, true);
     ["focus", "blur"].forEach(function (type) {
-      window.addEventListener(type, function (event) { if (event.isTrusted && apply(targetOf, event, []) === window) tell(type, event); }, true);
+      window.addEventListener(type, function (event) { if (event.isTrusted && apply(targetOf, event, []) === window) tell(type, event, scripted); }, true);
     });
     parent.postMessage({ fm: VERSION, document: documentId, type: "ready", reuseReads: true }, "*", [presses.port2]);
   })();
@@ -1144,4 +1170,4 @@ ${FRAME_KEYBOARD_SCRIPT}
  * to the script moves it: re-pin it in the same change, or
  * frameBridgeHash.test.ts fails and every frame's CSP blocks the script.
  */
-export const FRAME_BRIDGE_SHA256 = "sha256-AuWcy/0sfQie5v5Q4aMzc6NHRgw0O3LD52UIzEnnyUY=";
+export const FRAME_BRIDGE_SHA256 = "sha256-51B2MS8rCKO3VFj1BUX8P6Z6OdRGd5mErNhUOvFhgfo=";

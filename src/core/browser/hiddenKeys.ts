@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { FACT_GAP } from "@shared/factGap";
 import { cutText } from "@shared/textCut";
 import { KEY_HIDDEN } from "../keyFormats";
 import type { BoundPage, TaskPageKeys } from "../secrets/bringSource";
@@ -329,7 +330,7 @@ export class HiddenKeys {
         site,
         ...(frame && frame !== site ? { frame } : {}),
         title: clipped(flat(titleOf(browser, entry)), TITLE_SHOWN),
-        beside: clipped([...pieces, flat(piece.key.line)].join(" · "), BESIDE_SHOWN),
+        beside: clipped([...pieces, flat(piece.key.line)].join(FACT_GAP), BESIDE_SHOWN),
       },
     };
   }

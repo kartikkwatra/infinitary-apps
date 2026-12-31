@@ -74,7 +74,7 @@ object PhoneFormats {
         return if (hours < 24) PhoneMessages.phoneFormatHours(hours = whole(hours)) else PhoneMessages.phoneFormatDays(days = whole(hours / 24))
     }
 
-    /** Whole minutes as 2d 3h, 1h 35m or 4m (`formatDurationShort`, src/shared/quotaSignals.ts). */
+    /** Whole minutes as 2d 3h, 1h 35m or 4m (`formatDurationShort`, src/shared/durationWords.ts). */
     fun durationShort(ms: Double): String {
         // Half a minute rounds away from zero, as Swift's `.toNearestOrAwayFromZero` and JavaScript's Math.round agree on.
         val total = max(0L, (ms / 60_000).let { if (it >= 0) floor(it + 0.5) else -floor(-it + 0.5) }.toLong())
@@ -100,6 +100,15 @@ object PhoneFormats {
      * written them, and the app language's own form otherwise, which the words' source owns; `or` joins choices: `a, b or c`.
      */
     fun list(items: List<String>, or: Boolean = false): String = PhoneWords.list(items, or)
+
+    /**
+     * The names as a sentence says them (`fewNames`, src/shared/namedList.ts; docs/named-lists.md): `a, b and c`, or
+     * `a, b, c and 32 more` past `PhoneContract.namesInSentence`.
+     */
+    fun fewNames(names: List<String>): String {
+        val more = names.size - PhoneContract.namesInSentence
+        return if (more <= 0) list(names) else list(names.take(PhoneContract.namesInSentence) + PhoneMessages.uiNamesMore(count = more))
+    }
 
     /** The time of day: `3:12 PM`. */
     fun time(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =

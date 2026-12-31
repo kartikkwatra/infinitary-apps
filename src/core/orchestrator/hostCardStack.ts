@@ -200,12 +200,12 @@ export class HostCardStack {
   }
 
   /**
-   * The Firstmate's own quiet card (P4 extension): informational only,
-   * since it holds no control that interrupts the turn. A later
-   * escalation may re-raise over a dismissed one.
+   * The Firstmate's own quiet card (P4 extension): Interrupt on it
+   * ends the turn `turnId` names. A later escalation may re-raise over a
+   * dismissed one.
    */
-  addFirstmateQuietCard(body: string): void {
-    this.put({ ...firstmateQuietCard(body), createdAt: this.host.now() });
+  addFirstmateQuietCard(body: string, turnId?: string): void {
+    this.put({ ...firstmateQuietCard(body, turnId), createdAt: this.host.now() });
   }
 
   /** Activity resumed or the turn ended: the quiet question answered itself. */

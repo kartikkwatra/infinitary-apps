@@ -28,8 +28,14 @@ const MODEL = "operator-model";
 /** The person's price for the model, in US dollars per million tokens. */
 const PRICED = { input: 3, output: 15 };
 
-/** A home with one checked connection whose model has `cost`, or no price with null. */
-async function home(cost: { input?: number; output?: number } | null = PRICED) {
+/**
+ * A home with one checked connection whose model has `cost`, or no price with null. `more` are
+ * further models of it, with the same price.
+ */
+async function home(
+  cost: { input?: number; output?: number } | null = PRICED,
+  more: readonly string[] = [],
+) {
   const api = await fixture();
   const world = vault();
   const db = freshDatabase();
@@ -56,9 +62,11 @@ async function home(cost: { input?: number; output?: number } | null = PRICED) {
   const draft = world.vault.customPrepare({
     ...base,
     label: "Team gateway",
-    models: base.models.map((model) => ({ ...model, ...(cost ? { cost } : {}) })),
+    models: base.models
+      .flatMap((model) => [model, ...more.map((id) => ({ ...model, id }))])
+      .map((model) => ({ ...model, ...(cost ? { cost } : {}) })),
   });
-  await world.vault.customCheck(draft.draftId ?? "", MODEL);
+  for (const model of [MODEL, ...more]) await world.vault.customCheck(draft.draftId ?? "", model);
   const account = await world.vault.customSave(draft.draftId ?? "", false);
   return {
     vault: world.vault,
@@ -166,6 +174,16 @@ describe("a spending budget on a custom connection", () => {
       run.homeQuota.setBudget(run.account.id, { usd: 10, period: "week" }),
     ).rejects.toThrow(MODEL);
     expect(run.vault.budget(run.account.id)).toBeUndefined();
+  });
+
+  // The approved ask keeps text served to a model whole: this refusal is what the first mate's
+  // budget action answers, and it opens no rows (docs/named-lists.md, "What a model reads").
+  it("names every model without a price in its refusal, however many there are", async () => {
+    const more = ["maple-1", "maple-2", "maple-3", "maple-4"];
+    const run = await home(null, more);
+    await expect(
+      run.homeQuota.setBudget(run.account.id, { usd: 10, period: "week" }),
+    ).rejects.toThrow([MODEL, ...more].join(", "));
   });
 
   it("refuses a budget on a connection whose models are all Free", async () => {

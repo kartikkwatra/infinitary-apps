@@ -21,11 +21,17 @@ Do not use a read to change anything; a change goes through its owner, usually a
 
 ## Owner and entry points
 
-- The catalog: `readCatalog`, `READ_NAMES`, `ReadEntry`, `ReadInvalidation` and `ReadGrant` in [`../src/shared/reads.ts`](../src/shared/reads.ts), beside the protocol and never in a plugin-only namespace.
+- The catalog:
+  `readCatalog`,
+  `READ_NAMES`,
+  `ReadEntry` and `ReadInvalidation` in [`../src/shared/reads.ts`](../src/shared/reads.ts),
+  and `ReadGrant` in [`../src/shared/plugins/frameReads.ts`](../src/shared/plugins/frameReads.ts),
+  beside the protocol and never in a plugin-only namespace.
 - The executor: `ReadExecutor` in [`../src/renderer/src/plugins/reads/executor.ts`](../src/renderer/src/plugins/reads/executor.ts), with the app's one instance from `appReadExecutor()` in [`../src/renderer/src/plugins/reads/appExecutor.ts`](../src/renderer/src/plugins/reads/appExecutor.ts) and `resyncReads()` in [`../src/renderer/src/plugins/reads/resync.ts`](../src/renderer/src/plugins/reads/resync.ts).
 - The published views: `PUBLISHED_VIEWS`, `registerViewFunctions`, `dropViews`, `createViews` and `migratePublishedViews` in [`../src/core/storage/views.ts`](../src/core/storage/views.ts); the version numbers `SQL_VIEWS_MAJOR` and `SQL_VIEWS_MINOR` in [`../src/shared/sql.ts`](../src/shared/sql.ts).
 - The query engine: `SqlService` in [`../src/core/sql/sqlService.ts`](../src/core/sql/sqlService.ts) over [`../src/core/sql/sqlEngine.ts`](../src/core/sql/sqlEngine.ts), behind the `sql` catalog entry over `inf:sql:query`.
-- The panel allowlist: `PANEL_READ_NAMES` and `undeclaredReadMessage` in [`../src/shared/personal/manifest.ts`](../src/shared/personal/manifest.ts).
+- The panel allowlist:
+  `PANEL_READ_NAMES` in [`../src/shared/personal/panelReadNames.ts`](../src/shared/personal/panelReadNames.ts) and `undeclaredReadMessage` in [`../src/shared/personal/manifest.ts`](../src/shared/personal/manifest.ts).
 
 One writer each: `src/core/storage/views.ts` over view SQL.
 No other file writes a view's SQL, and a plugin's query reaches those names and nothing else.
@@ -40,7 +46,7 @@ a push whose payload may move the held value (`pushesWhen`),
 a push whose payload is the value (`valueFromPush`),
 a push carrying a change folded onto the held value (`deltaFromPush`),
 a presentation overlay (`presentation`),
-or a poll (`pollMs`);
+or a poll (`pollMs`, which `pollWhileSeen` rests while the window cannot be seen and runs at once when it can again);
 `sameValue` keeps a re-run that says the same thing from being delivered twice.
 `ReadExecutor.subscribe(name, args, listener, grant)` validates the name and args synchronously, reads, and re-reads on each declared invalidation, coalescing bursts to one read per `COALESCE_MS` with exactly one follow-up for an invalidation that lands mid-read.
 A predicate is asked of the value held (`events`,

@@ -22,12 +22,18 @@ export {
 // rows read as the app's own: the task status mark and its words, the
 // shared grouping the Tasks panel and the task board name their lanes by,
 // the keyboard's focus ring, and the in-place reveal of a group opening.
+// How a list of a project's checks reads: the red ones apart by how they ended, and the one line
+// that names the check that failed first (docs/forge.md, "The Batches panel").
+export { type RedChecks, redChecks } from "@shared/checkNames";
 export {
   DEPENDENCY_VISUAL,
   type ListEdge,
   type ListTask,
   listEdges,
 } from "@shared/dependencyVisual";
+// The space between two facts in one line of text, in place of a dot.
+export { FACT_GAP } from "@shared/factGap";
+export { fewNames, type NamedLine, namedLine, namedLinesText } from "@shared/namedList";
 export {
   countsAsWorking,
   NOW_GROUP_LABELS,
@@ -45,12 +51,15 @@ export {
   workingLightOf,
   workingRestOf,
 } from "@shared/nowPanel";
+// What Start now asks on a task that waits for a computer with room.
+export { startAnywayAsk } from "@shared/recordBar";
 export {
   DROP_TASK_LABEL,
   DROP_WORDS,
   dropConfirmLead,
   dropOpenCardsLine,
   dropPartsLine,
+  dropQuestionOf,
   dropReviewKeys,
   dropUnderwayLine,
   dropWaitingLine,
@@ -120,14 +129,32 @@ export { TaskStatusMark } from "./core/TaskStatusMark";
 // The many-line field a panel sends from with ⌘Enter, Input's sibling (#429).
 export { TextArea, type TextAreaProps } from "./core/TextArea";
 export { useMinute } from "./core/useMinute";
+export { WorkingMark } from "./core/WorkingMark";
 export { focusWithRing } from "./focus";
 export { usePopoverPresence } from "./motion";
+export {
+  CheckList,
+  ChecksCounts,
+  ChecksLead,
+  checksCount,
+  checksCountList,
+} from "./panel/CheckList";
 export { Disclosure, type DisclosureProps } from "./panel/Disclosure";
 export { Empty, type EmptyProps } from "./panel/Empty";
 export { FeedLine, type FeedLineProps, type FeedLineTone } from "./panel/FeedLine";
+export { Fold, type FoldProps } from "./panel/Fold";
 export { MicroLabel, type MicroLabelProps } from "./panel/MicroLabel";
+export {
+  NamedLines,
+  type NamedLinesProps,
+  NameRows,
+  type NameRowsProps,
+  NamesFold,
+  type NamesFoldProps,
+} from "./panel/NamedLines";
 export { PanelExpandChevron } from "./panel/PanelExpandChevron";
 export { Row, type RowProps } from "./panel/Row";
+export { ShowMore, type ShowMoreProps } from "./panel/ShowMore";
 // A task key as a link, the app's own way (FI3-1271): a panel that reads
 // `tasks.board` and `tasks.search` links the keys its words write, and
 // resting on one or clicking it points at that task (`point`).

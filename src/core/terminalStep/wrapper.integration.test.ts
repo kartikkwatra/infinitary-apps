@@ -316,4 +316,28 @@ describe.runIf(process.platform === "win32")("a terminal step's PowerShell wrapp
       expect(readFileSync(join(root, "output"), "utf8"), label).toBe(`${text}\n`);
     }
   });
+
+  it("ends without running the command when it cannot write its pid", () => {
+    const root = scratchDir("infinitary-terminal-step-");
+    const gone = join(root, "gone");
+    const marker = join(root, "ran");
+    const wrapper = join(root, "step.ps1");
+    writeFileSync(
+      wrapper,
+      powershellWrapper({
+        dir: gone,
+        command: `Set-Content -LiteralPath ${powershellQuote(marker)} -Value ran`,
+        words: WORDS,
+      }),
+    );
+    const result = spawnSync(
+      "powershell.exe",
+      ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", wrapper],
+      { input: "\r\n", env: hostEnv(), encoding: "utf8", timeout: 15_000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(existsSync(marker)).toBe(false);
+    expect(result.stdout).not.toContain(WORDS.press);
+  });
 });

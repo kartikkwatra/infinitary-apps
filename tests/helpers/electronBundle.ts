@@ -2,6 +2,8 @@ import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, delimiter, join, resolve } from "node:path";
 import { build } from "vite";
+import { contractChangeFiles } from "../../src/core/connection/contractChanges";
+import { contractRevisionFiles } from "../../src/core/prompts/contractVersion";
 import { scratchDir } from "./scratchDirs";
 
 const root = resolve(__dirname, "../..");
@@ -45,6 +47,12 @@ export async function bundleForElectron(
     configFile: false,
     logLevel: "silent",
     root,
+    // Baked in as electron.vite.config.ts does: the bundle has no source
+    // folder beside it to list.
+    define: {
+      __FM_CONTRACT_REVISIONS__: JSON.stringify(contractRevisionFiles()),
+      __INF_CONTRACT_CHANGES__: JSON.stringify(contractChangeFiles()),
+    },
     resolve: {
       alias: { "@core": resolve(root, "src/core"), "@shared": resolve(root, "src/shared") },
     },

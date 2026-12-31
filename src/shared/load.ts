@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { HERE } from "./deviceNames.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { sentRunWords } from "./sentRun.ts";
 import { staySchema } from "./workStay.ts";
 
 /** INF-1621: the caller declares a hold, never an estimate made by the app. */
@@ -464,10 +466,10 @@ export function loadRunWords(run: LoadRun, label: string): string {
     processors: run.demand.cpu,
     memory: gigabytes(run.demand.memoryBytes),
   });
-  if (run.state === "running") return `${loadRunPlace(run, label)} · ${demand}`;
+  if (run.state === "running") return `${loadRunPlace(run, label)}${FACT_GAP}${demand}`;
   if (run.onGithub) {
     const { word, minutes } = sentRunWords(run.onGithub.computer, run.onGithub.sinceMs);
-    return `${word} · ${minutes}`;
+    return `${word}${FACT_GAP}${minutes}`;
   }
   const reason =
     run.diskFreeBytes !== undefined
@@ -485,25 +487,9 @@ export function loadRunWords(run: LoadRun, label: string): string {
   const waited = run.ageMs === undefined ? undefined : loadWaitedWords(run.ageMs);
   // The rebuild, not the task's own priority, is what ranks such a run.
   const priority = run.rebuild ? m.uiTaskResourceRunRebuild() : loadPriorityWords(run.priority);
-  return [loadRunPlace(run, label), priority, waited, reason, demand].filter(Boolean).join(" · ");
-}
-
-/** Where a waiting run was sent, and for how long: GitHub, or one of the person's own computers. */
-export function sentRunWords(
-  computer: string | undefined,
-  sinceMs: number,
-): { word: string; minutes: string } {
-  const minutes = formatNumber(Math.max(0, Math.floor(sinceMs / 60_000)));
-  if (computer === undefined)
-    return {
-      word: m.taskStatusRunningOnGithub(),
-      minutes: m.taskStatusGithubMinutes({ minutes }),
-    };
-  const isolated = `\u2068${computer}\u2069`;
-  return {
-    word: m.uiTaskResourceRunRunning({ computer: isolated }),
-    minutes: m.taskStatusComputerMinutes({ minutes, computer: isolated }),
-  };
+  return [loadRunPlace(run, label), priority, waited, reason, demand]
+    .filter(Boolean)
+    .join(FACT_GAP);
 }
 
 /** Where a run is, which leads its line, as `loadRunWords` takes the computer. */

@@ -341,6 +341,23 @@ describe("INF-11899 part G: one gap is asked on one card at a time", () => {
       },
     });
 
+  it("refuses the first mate's revision that drops an unanswered gap, and the card's click still records it", async () => {
+    // Outside request #3225: a card revised without its request kept buttons the app refused.
+    const h = await gapsRecorded();
+    const cardId = firstmateCard(h);
+    expect(() =>
+      h.supervisor.addFirstmateCard({
+        id: cardId,
+        title: "Proceed without these checks, now?",
+        body: "<p>Nothing else changed.</p>",
+        actions: [ACCEPT, HOLD],
+      }),
+    ).toThrow(`still asks the captain about gap request ${GAP_IDS[0]}`);
+    h.supervisor.cardActions.act(cardId, ACCEPT.id, "chrome", tickedClick([GAP_IDS[0] as string]));
+    await tick();
+    expect(h.stateOf(GAP_IDS[0] as string)).toBe("approved");
+  });
+
   it("refuses the first mate's card for a gap the builder's card is asking, and that card's click still records it", async () => {
     // INF-10458: the builder's gap card was up when the first mate asked about the same checks.
     const h = await gapsRecorded();

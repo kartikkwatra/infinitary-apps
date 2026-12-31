@@ -59,6 +59,7 @@ const WORK = {
   title: "Check the Linux installer",
   goal: "The installer finishes on a Linux computer with an Arm chip.",
   user_words: "check the installer on the Linux box, it needs docker",
+  constraints: [{ kind: "read-only" }],
 };
 const NEEDS = { systems: ["linux"], chips: ["arm64"], tools: ["docker"], profile: "heavy" };
 

@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useEffect, useRef } from "react";
@@ -12,6 +13,7 @@ import {
   homeNoticeParts,
   homeUpdateView,
 } from "../settings/homeUpdateWords";
+import { WorkingButton } from "../settings/PressedButton";
 import {
   askHomeUpdate,
   checkHomeUpdate,
@@ -156,7 +158,7 @@ export function HomeUpdateIndicator({ mac }: { mac: ViewMac }) {
         >
           {homeWaits && (
             <>
-              <MicroLabel>{`${name} · ${homeChannelName(update.channel)}`}</MicroLabel>
+              <MicroLabel>{`${name}${FACT_GAP}${homeChannelName(update.channel)}`}</MicroLabel>
               <div
                 role="status"
                 style={{
@@ -192,17 +194,17 @@ export function HomeUpdateIndicator({ mac }: { mac: ViewMac }) {
                   </Button>
                 )}
                 {view.primary && (
-                  <Button
+                  <WorkingButton
                     variant={view.primary.action === "later" ? "secondary" : "primary"}
                     size="sm"
-                    onClick={() =>
+                    onPress={() =>
                       view.primary?.action === "later"
-                        ? void window.infinitary.update.home.later().then(heardHomeUpdate)
+                        ? window.infinitary.update.home.later().then(heardHomeUpdate)
                         : toRow()
                     }
                   >
                     {view.primary.label}
-                  </Button>
+                  </WorkingButton>
                 )}
               </div>
             </>

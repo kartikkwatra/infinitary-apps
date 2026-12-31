@@ -16,6 +16,23 @@ export function motionEase(el: Element): string {
 }
 
 /**
+ * Grows `el` from the centre of `trigger` for as long as `growth` runs. The
+ * move is lifted while `el` is measured: its scale would otherwise shift the
+ * place read.
+ */
+function growFrom(el: HTMLElement, trigger: HTMLElement | null, growth: Animation | null): void {
+  const move = growth?.effect;
+  if (!trigger || !(move instanceof KeyframeEffect) || growth?.playState === "finished") return;
+  move.target = null;
+  const box = el.getBoundingClientRect();
+  move.target = el;
+  const from = trigger.getBoundingClientRect();
+  const x = from.left + from.width / 2 - box.left;
+  const y = from.top + from.height / 2 - box.top;
+  el.style.transformOrigin = `${Math.round(x)}px ${Math.round(y)}px`;
+}
+
+/**
  * A popover's presence (design skill, Motion: popovers grow from their
  * button): the update panel, the Reduced motion panel and every row menu.
  * `open` is the caller's own state, which changes at once; this says whether
@@ -25,7 +42,8 @@ export function motionEase(el: Element): string {
  * `--dur-popover-out`, then removes it; reopening in the meantime, up to the
  * render that removes it, takes it back where it stands. Reduced motion makes
  * both a cut. It checks after every render, since a caller may draw the panel
- * a render after it opens.
+ * a render after it opens, and may place it a render after that: a growing
+ * panel takes its growing point again each time.
  */
 export function usePopoverPresence(
   open: boolean,
@@ -35,6 +53,7 @@ export function usePopoverPresence(
   const [drawn, setDrawn] = useState(open);
   if (open && !drawn) setDrawn(true);
   const shown = useRef(false);
+  const growth = useRef<Animation | null>(null);
   const exit = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     const el = panel.current;
@@ -54,25 +73,20 @@ export function usePopoverPresence(
         el.removeAttribute("aria-hidden");
         el.style.pointerEvents = "";
       }
-      if (shown.current) return;
-      shown.current = true;
-      const duration = motionToken(el, "--dur-quick");
-      if (duration <= 0) return;
-      const box = el.getBoundingClientRect();
-      const from = trigger.current?.getBoundingClientRect();
-      if (from) {
-        const x = from.left + from.width / 2 - box.left;
-        const y = from.top + from.height / 2 - box.top;
-        el.style.transformOrigin = `${Math.round(x)}px ${Math.round(y)}px`;
+      if (!shown.current) {
+        shown.current = true;
+        const duration = motionToken(el, "--dur-quick");
+        if (duration <= 0) return;
+        const scale = motionToken(el, "--scale-pop") || 1;
+        growth.current = el.animate(
+          [
+            { opacity: 0, transform: `scale(${scale})` },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration, easing: motionEase(el) },
+        );
       }
-      const scale = motionToken(el, "--scale-pop") || 1;
-      el.animate(
-        [
-          { opacity: 0, transform: `scale(${scale})` },
-          { opacity: 1, transform: "none" },
-        ],
-        { duration, easing: motionEase(el) },
-      );
+      growFrom(el, trigger.current, growth.current);
       return;
     }
     if (!shown.current || exit.current) return;

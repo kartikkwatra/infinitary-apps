@@ -71,11 +71,12 @@ permissions:
   contents: read
   actions: read
 
-# A git fetch that stops receiving data never fails on its own, so the
-# checkout's tries never start and the job ends at its time limit. git gives
-# up when its downloads average under 1000 bytes a second for 60 seconds; a
-# healthy fetch from GitHub starts its pack within a second and moves
-# megabytes a second.
+# A git fetch that stops receiving data never fails on its own. git gives up
+# when its downloads average under 1000 bytes a second for 60 seconds, so the
+# checkout's own next try starts; a healthy fetch from GitHub starts its pack
+# within a second and moves megabytes a second. A connection still being set
+# up and a trickle over that rate pass this limit, so each checkout has a time
+# limit of its own too.
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
@@ -100,19 +101,68 @@ jobs:
   regenerate:
     name: ${{ format('{0} · Regenerate the phone files', inputs.trigger) }}
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     outputs:
       changed: ${{ steps.regenerate.outputs.changed }}
     steps:
       # The review fingerprints' generator reads each changed text as it was
       # where the batch left main, so this checkout keeps the history, and
       # downloads an older file's contents only when a step reads it.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &regenerate-checkout
           ref: ${{ inputs.head }}
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *regenerate-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -123,17 +173,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
-          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       # The migration order is written and checked against main's newest
       # (docs/testing.md, "The migration order"). The token rides this fetch
       # alone, never the saved config. No depth limit: a shallow fetch cuts the
       # history at main, and the review fingerprints' generator would then find
       # no version where the batch left it.
-      - name: Fetch main for the migration order
-        env:
+      - id: main-fetch
+        name: Fetch main for the migration order
+        continue-on-error: true
+        timeout-minutes: 5
+        env: &main-fetch-env
           TOKEN: ${{ github.token }}
-        run: |
+        run: &main-fetch |
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
           echo "::add-mask::$auth"
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
@@ -143,6 +195,16 @@ jobs:
             sleep $((try * 10))
           done
           echo "RELEASED_MIGRATIONS_AT=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.main-fetch.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Fetch main for the migration order again
+        if: ${{ !cancelled() && steps.main-fetch.outcome == 'failure' }}
+        timeout-minutes: 5
+        env: *main-fetch-env
+        run: *main-fetch
       - id: regenerate
         run: node scripts/batch-regenerate.ts --out "$RUNNER_TEMP/regenerated"
       - name: Check that no migration on main moves
@@ -180,9 +242,22 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &push-regenerated-checkout
           ref: ${{ inputs.head }}
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *push-regenerated-checkout
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: regenerated-phone-files
@@ -280,8 +355,11 @@ jobs:
       lanes: ${{ steps.read.outputs.lanes }}
       replaced: ${{ steps.read.outputs.replaced }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &read-mac-retry-checkout
           ref: ${{ inputs.head }}
           persist-credentials: false
           sparse-checkout: |
@@ -292,6 +370,16 @@ jobs:
             scripts/github-patience.mjs
             scripts/unplaced-jobs.mjs
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *read-mac-retry-checkout
       # Each read waits out a server error or a lost connection, as the
       # failures job's do: this job's own failed check holds the batch, and a
       # 502 on the run's jobs once held one with no Mac lane left unplaced
@@ -369,11 +457,24 @@ jobs:
     name: ${{ format('{0} · Release notes and phone contract flag', inputs.trigger) }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 10
+        with: &notes-checkout
           ref: ${{ inputs.head }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 10
+        with: *notes-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -399,12 +500,25 @@ jobs:
       # Every commit and tree but only the batch version's file contents: the
       # read compares trees by name, and a full-history checkout cost about two
       # minutes before it.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &windows-paths-checkout
           ref: ${{ inputs.head }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *windows-paths-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -441,12 +555,25 @@ jobs:
     steps:
       # Every commit and tree but only the file contents a read asks for, as
       # windows-paths fetches.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &desktop-paths-checkout
           ref: ${{ inputs.head }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *desktop-paths-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -466,12 +593,25 @@ jobs:
     outputs:
       android: ${{ steps.read.outputs.android }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &android-paths-checkout
           ref: ${{ inputs.head }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *android-paths-checkout
       # The read writes both versions' phone files to compare them, which needs the generators' packages.
       - uses: ./.github/actions/phone-files
         with:
@@ -519,17 +659,38 @@ jobs:
       running: ${{ steps.watch.outputs.running }}
       attempt: ${{ steps.watch.outputs.attempt }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &watch-checkout
           ref: ${{ inputs.head }}
-          sparse-checkout: scripts/batch-stop.mjs
+          sparse-checkout: |
+            scripts/batch-stop.mjs
+            scripts/github-patience.mjs
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *watch-checkout
+      # It reads a rerun's jobs, which GitHub refuses a hundred at a time, in
+      # shorter pages. It waits out no other refusal: it reads the run again
+      # half a minute later anyway, and a wait on one failed confirm's log
+      # would keep it from seeing the code checks fail.
       - id: watch
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           script: |
             const {pathToFileURL} = require('node:url');
             core.setOutput('attempt', process.env.GITHUB_RUN_ATTEMPT);
+            const {readJobsInShorterPages} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/github-patience.mjs`).href);
+            readJobsInShorterPages(github, {log: core.info});
             const {watch} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/batch-stop.mjs`).href);
             await watch({github, context, core});
 
@@ -623,8 +784,11 @@ jobs:
       files: ${{ steps.read.outputs.files }}
       grouped: ${{ steps.read.outputs.grouped }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &failures-checkout
           ref: ${{ inputs.head }}
           # The failure reader, the job names it reads the run by, and the
           # patience its reads wait out GitHub not answering with.
@@ -634,6 +798,16 @@ jobs:
             scripts/batch-stop.mjs
             scripts/github-patience.mjs
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *failures-checkout
       # Each read waits out a server error or a lost connection, as each Linux
       # test group's confirm does (verify.yml's linux-tests-confirm), so one
       # slow answer from GitHub does not hold a batch whose tests passed.
@@ -666,20 +840,46 @@ jobs:
     runs-on: ${{ matrix.platform == 'mac' && (contains(needs.failures.outputs.jobs, 'Desktop journeys (Mac; group 13/13)') && (fromJSON(vars.MAC_QUEUES || '{}').release_split || fromJSON(vars.MAC_QUEUES || '{}').split || vars.MAC_RUNNER || 'macos-15') || 'macos-15') || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
-      - name: Checkout the keep-awake action
+      - id: awake-checkout
+        name: Checkout the keep-awake action
         if: matrix.platform == 'mac'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &confirm-later-awake-checkout
           ref: ${{ inputs.head }}
           sparse-checkout: .github/actions/keep-mac-awake
           fetch-depth: 1
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.awake-checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Checkout the keep-awake action again
+        if: ${{ !cancelled() && steps.awake-checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *confirm-later-awake-checkout
       - name: Keep the Mac awake
         if: matrix.platform == 'mac'
         uses: ./.github/actions/keep-mac-awake
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &confirm-later-checkout
           ref: ${{ inputs.head }}
           path: Application Support/firstmate
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *confirm-later-checkout
       # The watch needs the matrix size before releasing a still-running Windows check.
       - name: "Confirm failed files (matrix size: ${{ strategy.job-total }})"
         uses: ./Application Support/firstmate/.github/actions/batch-confirm
@@ -730,8 +930,11 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &mac-retry-proof-checkout
           ref: ${{ inputs.head }}
           persist-credentials: false
           sparse-checkout: |
@@ -742,6 +945,16 @@ jobs:
             scripts/github-patience.mjs
             scripts/unplaced-jobs.mjs
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *mac-retry-proof-checkout
       # Its reads wait out GitHub not answering too: a failed proof holds a
       # batch whose retry and verdict passed.
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b

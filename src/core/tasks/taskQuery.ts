@@ -3,8 +3,9 @@ import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import type { LiveValidation } from "@shared/liveValidation";
 import type { PlanPart } from "@shared/planParts";
-import { type CaptainAction, stepWayBackWords } from "@shared/requiredActions";
+import type { CaptainAction } from "@shared/requiredActions";
 import { foldForSearch } from "@shared/searchText";
+import { stepWayBackWords } from "@shared/stepWaits";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { taskChangeOf } from "@shared/taskFacts";
 import type { TaskListRowKey } from "@shared/taskListRow";
@@ -12,6 +13,7 @@ import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { TaskTime, TaskTimeSpan } from "@shared/taskTime";
 import { attachmentPath } from "../attachments";
 import { readerSavedAnswer, servedTaskTitle } from "../orchestrator/readerData";
+import type { BatchLine } from "../prompts/batchLines";
 import type { CardResolution } from "../storage/cardStore";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
@@ -24,10 +26,10 @@ import { atOneMoment, inTurns, type TurnOptions } from "../turnParts";
 import type { TagReader } from "../workspace/tagReader";
 import { type AgentTimelineReader, agentTimeline, agentTimelineParts } from "./agentTimeline";
 import { alreadyAllowed } from "./alreadyAllowed";
-import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { askHoldsReaderWords } from "./readerAskLines";
 import type { ReportEntry } from "./reportEntry";
 import { servedHoldWords } from "./servedHold";
+import { startQueueWait } from "./startQueueWait";
 import { stepWayBack } from "./stepWaits";
 import { askingDecision, gateFacts, liveGate } from "./taskHolds";
 import { TaskService } from "./taskService";
@@ -100,6 +102,11 @@ export type TaskQueryInput = {
    * project's folder instead of searching the disk for it.
    */
   projects?: boolean;
+  /**
+   * What the Batches panel shows instead of tasks (docs/forge.md, "The
+   * Batches panel"), for `project` or what names `key`'s task alone.
+   */
+  batches?: boolean;
   /**
    * With `key`: a regular expression `first_tag` counts only matching tag
    * names under, such as one product's tags in a project tagging several.
@@ -178,6 +185,8 @@ export type TaskQueryReach = {
   step?: <T>(run: () => T) => T;
   /** A review window's token use from the usage ledger (`windowUsage.ts`). */
   windowUsage?: (input: WindowUsageInput) => Promise<WindowUsage>;
+  /** What the Batches panel shows, line by line (`readBatches`). */
+  batches?: (ask: { project?: string; key?: string }) => Promise<BatchLine[]>;
 };
 
 /** Closing metadata keeps distinct bodies; a body equal to the newest card is not repeated. */
@@ -542,6 +551,14 @@ export async function queryTasksAsync(
   ...args: Parameters<typeof queryTasks>
 ): Promise<ReturnType<typeof queryTasks>> {
   const [tasks, input, repoName, , , reach] = args;
+  if (input.batches) {
+    const { project, key } = input;
+    const lines = await reach?.batches?.({
+      ...(project ? { project } : {}),
+      ...(key ? { key } : {}),
+    });
+    return { rows: [], total: 0, ...(lines ? { batches: lines } : {}) };
+  }
   const window = windowOf(input);
   if (window) return windowPage(tasks, input, window, repoName, reach);
   const result = await (reach?.step
@@ -914,6 +931,8 @@ export type TaskQueryResult = {
   rows: TaskQueryRow[];
   total: number;
   projects?: TaskQueryProject[];
+  /** What `batches` asked for, a line per fact. */
+  batches?: BatchLine[];
   order?: string[];
   /** A review window's first page (`TaskQueryInput.since`). */
   summary?: TaskWindowSummary;
@@ -1025,19 +1044,7 @@ function toRow(
   const gate = liveGate(record);
   const waiting =
     (record.status === "open" && record.kind === "work" && !tasks.starts.startAttemptOf(record.id)
-      ? inLanguage(SOURCE_LANGUAGE, () =>
-          queueWaitOf(
-            record,
-            tasks.graph.requestedStartHolds(record, "tool").queueWaits,
-            tasks.graph.linksTo(record.id),
-            children,
-            tasks.graph.awaitsFirstmateGo(record),
-            tasks.graph.awaitingTag(record),
-            crewFilingStateOf(record, tasks.crewFilingOrigin(record.id), () =>
-              tasks.starts.stoppedByCaptain(record),
-            ),
-          ),
-        )?.line
+      ? inLanguage(SOURCE_LANGUAGE, () => startQueueWait(tasks, record))?.line
       : undefined) ??
     (gate
       ? gateFacts(gate).decision !== null

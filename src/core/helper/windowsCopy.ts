@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { BuildFlavor } from "@shared/userDataFolders";
-import { powerShellWord } from "../devices/joinCommand";
+import { powerShellWord } from "../devices/powerShellWord";
 import { hostEnv } from "../hostEnv";
 import {
   type AccessRun,

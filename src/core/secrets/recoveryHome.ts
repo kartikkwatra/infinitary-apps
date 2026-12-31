@@ -214,10 +214,11 @@ export async function openSecretHome(
     identity(current) === expectedRoot &&
     (current.kind === "recovered" ? current.envelope.generation : undefined) === generation;
   const custody: SecretCustody = {
-    async read(slot): Promise<CustodyRead> {
+    silent: () => native.silent?.() ?? false,
+    async read(slot, leave): Promise<CustodyRead> {
       let read: CustodyRead | undefined;
       try {
-        read = await native.read("root");
+        read = await native.read("root", leave);
         if (read.kind !== "value") return read;
         const current = layout(read.bytes);
         // A different home never lends its root or head to this old directory.
@@ -232,7 +233,7 @@ export async function openSecretHome(
           };
         }
         return current.kind === "legacy" || slot !== "authority-head"
-          ? await native.read(slot)
+          ? await native.read(slot, leave)
           : {
               kind: "value",
               bytes: Buffer.from(canonical(current.envelope.head)),

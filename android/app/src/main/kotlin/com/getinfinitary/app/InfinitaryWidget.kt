@@ -54,6 +54,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneGlance
 import com.getinfinitary.kit.PhoneGlanceLink
@@ -170,7 +171,7 @@ class GlanceColors(colors: PhoneGlance.Colors?) {
 private class GlanceFacts(val glance: PhoneGlance, val computer: PhoneGlance.Computer, now: Double, val roomy: Boolean) {
     val time: String = PhoneFormats.since(glance.at, now)
     /** The large widget's corner: the computer's name and the time. */
-    val place: String = if (computer.name.isEmpty()) time else "${computer.name} · $time"
+    val place: String = if (computer.name.isEmpty()) time else "${computer.name}${FACT_GAP}$time"
     /** Cards are listed while any task waits or any card is open, such as a first mate's note that waits with no task. */
     val waiting: Boolean = glance.waiting > 0 || glance.cards.isNotEmpty()
     /** The headline is the Filter's total of tasks waiting on you, never the cards listed: one task can wait with several cards. */
@@ -388,7 +389,7 @@ private fun asked(card: PhoneGlance.Card): String {
         PhoneGlance.Ask.Decision -> PhoneMessages.`phoneRecordCardDecision`()
         PhoneGlance.Ask.Note -> PhoneMessages.`phoneRecordCardNote`()
     }
-    return listOfNotNull(card.key, ask, card.project).joinToString(" · ")
+    return listOfNotNull(card.key, ask, card.project).joinToString(FACT_GAP)
 }
 
 @Composable

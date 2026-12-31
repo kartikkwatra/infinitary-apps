@@ -25,17 +25,19 @@ describe("InboxStore's crash breaker", () => {
     inbox.markDelivered([id]);
 
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
-    expect(inbox.stuck("task-1")).toBeUndefined();
+    inbox.holds.resetInFlight([], { unexpected: true });
+    expect(inbox.holds.stuck("task-1")).toBeUndefined();
     clock.now += INBOX_GRACE_MS;
     expect(inbox.pending("task-1", clock.now).map((row) => row.id)).toEqual([id]);
 
     inbox.markDelivered([id]);
     clock.now += 60_000;
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
-    expect(inbox.stuck("task-1")).toEqual({ since: clock.now, refusals: 0, crashes: 2 });
-    expect(inbox.crashHolds()).toEqual([{ recipient: "task-1", since: clock.now, crashes: 2 }]);
+    inbox.holds.resetInFlight([], { unexpected: true });
+    expect(inbox.holds.stuck("task-1")).toEqual({ since: clock.now, refusals: 0, crashes: 2 });
+    expect(inbox.holds.crashHolds()).toEqual([
+      { recipient: "task-1", since: clock.now, crashes: 2 },
+    ]);
     clock.now += INBOX_GRACE_MS;
     // Kept, never attempted.
     expect(inbox.pending("task-1", clock.now)).toEqual([]);
@@ -48,14 +50,14 @@ describe("InboxStore's crash breaker", () => {
     const first = inbox.enqueue("task-1", "Run the release checklist");
     inbox.markDelivered([first]);
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
+    inbox.holds.resetInFlight([], { unexpected: true });
     const steer = inbox.enqueue("task-1", "Also tag the release");
     clock.now += INBOX_GRACE_MS;
     // The replayed turn carries both rows, and the app stops under it again.
     inbox.markDelivered([first, steer]);
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
-    expect(inbox.stuck("task-1")?.crashes).toBe(2);
+    inbox.holds.resetInFlight([], { unexpected: true });
+    expect(inbox.holds.stuck("task-1")?.crashes).toBe(2);
   });
 
   it("starts the count again after a quit, or after a turn that ended", () => {
@@ -64,26 +66,26 @@ describe("InboxStore's crash breaker", () => {
     const quit = inbox.enqueue("task-1", "Run the release checklist");
     inbox.markDelivered([quit]);
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
+    inbox.holds.resetInFlight([], { unexpected: true });
     inbox.markDelivered([quit]);
     // A quit between: the run of unexpected ends is broken.
     inbox = launch();
-    inbox.resetInFlight();
+    inbox.holds.resetInFlight();
     inbox.markDelivered([quit]);
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
-    expect(inbox.stuck("task-1")).toBeUndefined();
+    inbox.holds.resetInFlight([], { unexpected: true });
+    expect(inbox.holds.stuck("task-1")).toBeUndefined();
 
     const answered = inbox.enqueue("task-2", "Update the changelog");
     inbox.markDelivered([answered]);
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
+    inbox.holds.resetInFlight([], { unexpected: true });
     // A turn on the lane ended with the app still up.
-    inbox.answered("task-2");
+    inbox.holds.answered("task-2");
     inbox.markDelivered([answered]);
     inbox = launch();
-    inbox.resetInFlight([], { unexpected: true });
-    expect(inbox.stuck("task-2")).toBeUndefined();
+    inbox.holds.resetInFlight([], { unexpected: true });
+    expect(inbox.holds.stuck("task-2")).toBeUndefined();
   });
 
   it("holds only the lane whose turn ran, never the first mate's, and leaves a lane on another computer in flight", () => {
@@ -98,13 +100,13 @@ describe("InboxStore's crash breaker", () => {
     for (let end = 0; end < 2; end += 1) {
       inbox.markDelivered([running, firstmate]);
       inbox = launch();
-      inbox.resetInFlight(["task-3"], { unexpected: true });
+      inbox.holds.resetInFlight(["task-3"], { unexpected: true });
     }
-    expect(inbox.crashHolds().map((hold) => hold.recipient)).toEqual(["task-1"]);
-    expect(inbox.stuck("task-2")).toBeUndefined();
-    expect(inbox.stuck("task-3")).toBeUndefined();
+    expect(inbox.holds.crashHolds().map((hold) => hold.recipient)).toEqual(["task-1"]);
+    expect(inbox.holds.stuck("task-2")).toBeUndefined();
+    expect(inbox.holds.stuck("task-3")).toBeUndefined();
     expect(inbox.inFlight("task-3").map((row) => row.id)).toEqual([there]);
-    expect(inbox.stuck(FIRSTMATE_RECIPIENT)).toBeUndefined();
+    expect(inbox.holds.stuck(FIRSTMATE_RECIPIENT)).toBeUndefined();
     expect(inbox.allFor("task-2").map((row) => row.id)).toEqual([waiting]);
   });
 
@@ -113,18 +115,18 @@ describe("InboxStore's crash breaker", () => {
     const inbox = launch();
     const crashed = inbox.enqueue("task-1", "Run the release checklist");
     inbox.markDelivered([crashed]);
-    expect(inbox.releaseCut([crashed], { unexpected: true })).toEqual({ held: false });
+    expect(inbox.holds.releaseCut([crashed], { unexpected: true })).toEqual({ held: false });
     inbox.markDelivered([crashed]);
-    expect(inbox.releaseCut([crashed], { unexpected: true })).toEqual({ held: true });
-    expect(inbox.stuck("task-1")?.crashes).toBe(2);
+    expect(inbox.holds.releaseCut([crashed], { unexpected: true })).toEqual({ held: true });
+    expect(inbox.holds.stuck("task-1")?.crashes).toBe(2);
 
     // An older computer says nothing, which reads as a stop.
     const stopped = inbox.enqueue("task-2", "Update the changelog");
     for (let end = 0; end < 3; end += 1) {
       inbox.markDelivered([stopped]);
-      expect(inbox.releaseCut([stopped])).toEqual({ held: false });
+      expect(inbox.holds.releaseCut([stopped])).toEqual({ held: false });
     }
-    expect(inbox.stuck("task-2")).toBeUndefined();
+    expect(inbox.holds.stuck("task-2")).toBeUndefined();
   });
 
   it("lets a held lane go when the first mate answers, its count started again", () => {
@@ -133,16 +135,16 @@ describe("InboxStore's crash breaker", () => {
     const id = inbox.enqueue("task-1", "Run the release checklist");
     for (let end = 0; end < 2; end += 1) {
       inbox.markDelivered([id]);
-      inbox.releaseCut([id], { unexpected: true });
+      inbox.holds.releaseCut([id], { unexpected: true });
     }
-    expect(inbox.unstick("task-1")).toBe(true);
-    expect(inbox.stuck("task-1")).toBeUndefined();
-    expect(inbox.crashHolds()).toEqual([]);
+    expect(inbox.holds.unstick("task-1")).toBe(true);
+    expect(inbox.holds.stuck("task-1")).toBeUndefined();
+    expect(inbox.holds.crashHolds()).toEqual([]);
     clock.now += INBOX_GRACE_MS;
     expect(inbox.pending("task-1", clock.now).map((row) => row.id)).toEqual([id]);
     // The count stays until a turn ends: one more unexpected end before then holds it again.
     inbox.markDelivered([id]);
-    expect(inbox.releaseCut([id], { unexpected: true })).toEqual({ held: true });
+    expect(inbox.holds.releaseCut([id], { unexpected: true })).toEqual({ held: true });
   });
 
   // INF-9997's review: a move the host made by itself answers nothing about the
@@ -153,11 +155,11 @@ describe("InboxStore's crash breaker", () => {
     const id = inbox.enqueue("task-1", "Run the release checklist");
     for (let end = 0; end < 2; end += 1) {
       inbox.markDelivered([id]);
-      inbox.releaseCut([id], { unexpected: true });
+      inbox.holds.releaseCut([id], { unexpected: true });
     }
-    inbox.movedProvider("task-1", { keepCrashHold: true });
-    expect(inbox.stuck("task-1")?.crashes).toBe(2);
-    inbox.movedProvider("task-1");
-    expect(inbox.stuck("task-1")).toBeUndefined();
+    inbox.holds.movedProvider("task-1", { keepCrashHold: true });
+    expect(inbox.holds.stuck("task-1")?.crashes).toBe(2);
+    inbox.holds.movedProvider("task-1");
+    expect(inbox.holds.stuck("task-1")).toBeUndefined();
   });
 });

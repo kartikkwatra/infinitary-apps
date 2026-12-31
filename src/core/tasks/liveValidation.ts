@@ -32,6 +32,7 @@ import {
   validationScenarioSchema,
   validationStateRevision,
   verdictContradiction,
+  waitingCheckQuestion,
   yesListsCheck,
 } from "@shared/liveValidation";
 import { findingsBlock } from "@shared/rigor";
@@ -185,6 +186,8 @@ export function recordValidation(
     decision?: { offer: string; lifecycle?: string };
     /** Current directions, standing override and kept yeses for this task. */
     allowances?: readonly (ValidationAllowance & Pick<CaptainAllowance, "words">)[];
+    /** Whether a card on the stack still asks what a decision was bound to; absent, a bound question counts as waiting. */
+    asks?: Parameters<typeof waitingCheckQuestion>[2];
     /** The task's project and branch now, which a publication approval is tied to. */
     publication?: BranchPublication;
   },
@@ -431,11 +434,8 @@ export function recordValidation(
           fail(
             "A diagnostic gathers evidence for a finding and never publishes the change. Ask for prerequisite publication without diagnosticFor.",
           );
-        if (!holdsOpen(currentReview(state, context.head), request.diagnosticFor))
-          // i18n-exempt: served only to the crewmate as its report tool's refusal
-          fail(
-            `diagnosticFor names a finding that blocks in the review of this version and its current evidence; that review holds no such finding ${request.diagnosticFor}.`,
-          );
+        const refusal = diagnosticRefusal(state, context.head, request.diagnosticFor);
+        if (refusal) fail(refusal);
       }
       if (request.kind === "effect" && unresolvedWrite(state, request))
         fail(
@@ -485,18 +485,31 @@ export function recordValidation(
         // new card; the crewmate judged it covers these resources and cost,
         // and the approval rests on that yes while it is kept.
         if (yes) {
+          // Outside request #3225: a direction the captain gave before they were
+          // asked about this check is not their answer to that question,
+          // whenever it was saved and whatever rests on it.
+          const waiting =
+            yes.heardAt === undefined
+              ? undefined
+              : waitingCheckQuestion(state, scenario, context.asks ?? (() => true));
+          const answeredAt = yes.heardAt ?? yes.at;
+          if (waiting && answeredAt <= waiting.at)
+            // i18n-exempt: served only to the crewmate as its report tool's refusal
+            fail(
+              `The check ${scenario.id} is already asked as request ${waiting.request} on card ${waiting.card}, which still waits for the captain's click, and ${yes.card} rests on words heard before that question went up, so it is not their answer. Leave the check to their click on that card; only a direction heard from the captain after it went up can approve the check meanwhile.`,
+            );
           const approval: ValidationPermission = {
             request,
             scenario,
             state: "approved",
             at: context.at,
-            answer: { at: yes.at, action: "kept-yes", label: yes.words },
+            answer: { at: answeredAt, action: "kept-yes", label: yes.words },
             yes: yes.card,
             allowanceSnapshot,
           };
           if (yes.checks && !yesListsCheck(yes.checks, scenario))
             fail(unlistedCheck(yes.card, yes.checks, scenario));
-          if (newerNo(state, approval, yes.at))
+          if (newerNo(state, approval, answeredAt))
             fail(
               `The captain declined this check after that yes; ask again through ${appTool("emit_card")}.validation_request.`,
             );
@@ -606,7 +619,15 @@ export function recordValidation(
         fail(
           "Current consent already covers this reviewed action. Start the exact action without a card.",
         );
-      permission.decision = { card: input.card, action: input.action, ...context.decision };
+      permission.decision = {
+        card: input.card,
+        action: input.action,
+        ...context.decision,
+        at:
+          permission.decision?.card === input.card
+            ? (permission.decision.at ?? permission.at)
+            : context.at,
+      };
       break;
     }
     case "effect-state": {
@@ -1071,6 +1092,44 @@ export function validationCodeClearance(
 ): ValidationReview | undefined {
   const review = currentReview(state, head);
   return review?.code === "clear" ? review : undefined;
+}
+
+/**
+ * INF-19971: why a diagnostic for `finding` cannot be asked at `head`, or
+ * undefined when it can. It reads the newest review of this version whatever
+ * plan or evidence it read, so a plan revision the same review asked for,
+ * recorded before the request, leaves its other findings open to a
+ * diagnostic. Asking starts nothing: the effect still starts only once a
+ * review of the current plan and evidence clears it
+ * (`validationEffectClearance`).
+ */
+function diagnosticRefusal(
+  state: LiveValidation | undefined,
+  head: string,
+  finding: string,
+): string | undefined {
+  // i18n-exempt: served only to the crewmate as its report tool's refusal
+  const rule = "diagnosticFor names a finding that blocks in the newest review of this version";
+  const review = state?.reviews.findLast((item) => item.head === head);
+  if (!review) {
+    const earlier = state?.reviews.findLast((item) => holdsOpen(item, finding));
+    if (earlier)
+      // i18n-exempt: served only to the crewmate as its report tool's refusal
+      return `${rule}; ${finding} blocks in the review of ${earlier.head.slice(0, 11)}, and no review has read this version ${head.slice(0, 11)} yet. Ask once a review of this version keeps the finding.`;
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${rule}; no review has read this version ${head.slice(0, 11)} yet.`;
+  }
+  if (holdsOpen(review, finding)) return undefined;
+  const findings = review.findings ?? [];
+  if (findings.some((item) => item.id === finding))
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${rule}; that review keeps ${finding} as a note that blocks nothing, so it needs no diagnostic.`;
+  if (review.code === "clear")
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${rule}; that review cleared the code and holds no finding ${finding}.`;
+  const open = findings.filter((item) => findingsBlock([item])).map((item) => item.id);
+  // i18n-exempt: served only to the crewmate as its report tool's refusal
+  return `${rule}; that review holds no such finding ${finding}. The findings that block there are ${open.join(", ") || "none"}.`;
 }
 
 /** Whether a review holds this finding as one that blocks. */

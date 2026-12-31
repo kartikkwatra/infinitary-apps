@@ -84,7 +84,7 @@ class Facts(private val screen: () -> String) {
 object CardNodes {
     private const val MOST_DEPTH = 120
     private const val MOST_SCROLLS = 16
-    private val CARD_PAGE: Pattern = Pattern.compile("card-card-.+")
+    private val CARD_PAGE: Pattern = Pattern.compile("card-(card|integration-ask)-.+")
     /** How far past the card's edge a revealed target comes to rest, so its whole frame shows. */
     private const val REVEAL_PAD = 24
     /** The finger's place inside the card's left edge, in the card's padding beside the body. */
@@ -147,7 +147,7 @@ object CardNodes {
      * Whether the shown card's column, the widest scroll view on the row, offers a scroll toward its foot (`forward`) or
      * its top: Compose offers each scroll action only while the column has room left that way. A swipe that starts with
      * the column already at that end stretches it instead, and the swipe back that follows is spent releasing the
-     * stretch, so the card does not move and a reveal reads it as stuck at that end too (INF-16235, CardsMergeJourney).
+     * stretch, so the card does not move and a reveal reads it as stuck at that end too (INF-16235, CardPagesJourney).
      */
     fun canScroll(instrumentation: Instrumentation, forward: Boolean): Boolean {
         val automation = automation(instrumentation)
@@ -267,7 +267,7 @@ object CardNodes {
      * Scrolls the shown card, the widest card scroller on the row, to its top, and answers whether it moved. A card back on
      * the stage under the opening it had keeps the place it was read at (docs/android.md, "Home"), which can leave its
      * title above the card's view. The scroller is found by its own name, not through its page as `scroller` does: a
-     * page is named by its card's id, and only the first mate's and a crewmate's card ids match `CARD_PAGE`.
+     * page is named by its card's id, and only the first mate's, a crewmate's and an approval's card ids match `CARD_PAGE`.
      */
     fun toTop(device: UiDevice): Boolean {
         var moved = false

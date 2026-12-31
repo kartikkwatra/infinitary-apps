@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "quick-check-starts-at-once",
+      "reason": "Internal: this repository lists its quick pre-push check so the load wrapper starts it with no hold; nothing a person using the app sees changes."
+    }
+  ]
+}

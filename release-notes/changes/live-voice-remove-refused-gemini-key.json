@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "live-voice-remove-refused-gemini-key",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Remove a Gemini key Google refused from Live voice",
+      "body": "When Google refuses the Gemini key you added for Live voice, Google's row in Settings → Intelligence → Live voice now has the same menu as a working key, with Replace the Gemini key and Remove the Gemini key. Before, it offered only Replace, so the key could not be removed from that row, where Secrets' Manage sends you.",
+      "noPicture": "The row looks as before apart from the menu button beside its state, a small addition a release review photographs if it ranks this.",
+      "noDocsSite": "The docs site's Live voice section describes what each provider needs and never the key's menu, so nothing there changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

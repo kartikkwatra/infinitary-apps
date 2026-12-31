@@ -7,14 +7,17 @@ It only reads: nothing writes onto another computer beyond the copy it sets asid
 The captain chose its reach and its consent on INF-2468.
 It reaches files that computer's user can read outside protected places.
 Inside the app's data and work folders only declared working data is readable.
-A computer that runs as another macOS user on the home's own Mac reaches the home's files only as that user, outside the captain's private folders (below, "Another user on this Mac").
+A computer that runs as another macOS user on the home's own Mac reaches the home's files only as that user,
+outside the captain's private folders,
+and no other computer's files (below,
+"Another user on this Mac").
 A copy needs no click: each one adds one line to its task's record.
 
 ## The command
 
 `infinitary-files-axi` (`src/core/axi/fileCommands.ts`) is a task command (`docs/axi-commands.md`, "The files command").
 
-- The bare command names each computer, with its role, whether it is in reach, and which one this task runs on.
+- The bare command names each computer, with its role, whether it is in reach or closed to this task, and which one this task runs on.
 - `ls <computer>:<folder>` lists one folder, each name with its kind, size and when it changed; closed places show as `protected`.
 - `get <computer>:<path>` copies one file into the task's hand-over folder, checks it by its sha256, and prints its path there, where it came from, its size and its sha256.
 
@@ -116,11 +119,16 @@ Every refusal says what to do, never an error code, and nothing is set aside for
 
 ## Another user on this Mac
 
-A computer that runs work as another macOS user on the home's own Mac (`DevicePairing.onThisMac`: as it joined, or for one listed before the list kept that, from where its connection dials from now) reaches the home's files only as that user, as the words for adding that user say: like every user on the Mac, it reads the captain's home folder outside private folders such as Desktop and Documents (`docs/devices.md`, "Asking the first mate" and "Threats and what meets them").
+A computer that runs work as another macOS user on the home's own Mac (`docs/files/another-user.md`,
+"How the home knows") reaches the home's files only as that user,
+as the words for adding that user say:
+like every user on the Mac,
+it reads the captain's home folder outside private folders such as Desktop and Documents (`docs/devices.md`,
+"Asking the first mate" and "Threats and what meets them").
 So a home file one of its tasks lists or copies is read on that computer, by its own `FileReach`, which runs as that user: the home asks it the same orders it asks any computer that runs work, with `~` named as the captain's home folder, and that user's own permissions decide what it reaches.
 The home refuses it, before asking and again on the path as that user resolved it, anything in the captain's Desktop, Documents, Library and `~/.ssh`, whatever their permissions and by whatever name (`privateFolders`), and the home's closed places (`FileReach.closedToAnotherUser`); a listing shows them as `protected`.
 The copy then travels as any other does, and its record line names the home.
-Every other computer, and every task on the home or on another Mac, keeps the full reach the captain chose.
+Every other computer is closed to such a task (`docs/files/another-user.md`), and every task on the home or on another Mac keeps the full reach the captain chose.
 
 ## The record
 

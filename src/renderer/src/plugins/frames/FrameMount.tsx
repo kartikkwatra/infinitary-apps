@@ -1,4 +1,4 @@
-import { windowFrameText } from "@shared/browserFrames";
+import { windowFrameMessage, windowFrameText } from "@shared/browserFrames";
 import { saysSwipes } from "@shared/browserSwipes";
 import * as m from "@shared/i18n/messages.generated";
 import type { FrameEntryRef, HostMessage } from "@shared/plugins/bridge";
@@ -28,10 +28,12 @@ import { onResync } from "../reads/resync";
 import { cardBinaryBytes } from "./cardBinary";
 import { pressPageForSound } from "./frameActivation";
 import { FrameController, type FrameMountSpec } from "./frameController";
-import { trackFrame } from "./frameFocus";
+import { focusFrame, focusIsIn, trackFrame } from "./frameFocus";
 import { expectPresses, hearPresses, holdsAdmittedFocus } from "./framePress";
 import { frameStylesheet, panelStylesheet } from "./frameStylesheet";
+import { type FramePage, PAGE_SETTLE_MOST_MS, PageSettling } from "./pageSettling";
 import { postToFrame } from "./postToFrame";
+import { ServedDocuments } from "./servedDocuments";
 
 /**
  * A template mounted in the frame vehicle (docs/ui-plugins.md, phase 1):
@@ -159,6 +161,13 @@ export type FrameMountProps = MountSource & {
    * a panel the captain has pressed in before. From the frame's next document on.
    */
   soundHandedDown?: boolean;
+  /**
+   * Names what the mount draws, so its own newer document can take its place
+   * with nothing blank between: the document on screen stays until the newer
+   * one has drawn (`ServedPage`). Absent, or under another name, a new
+   * document starts from an empty place.
+   */
+  keepsPage?: string;
 };
 
 export function useFrameController(
@@ -170,6 +179,8 @@ export function useFrameController(
    * tells a watchdog-armed controller to expect a document's birth.
    */
   documentKey?: string,
+  /** The mount's current page, for a caller that waits for it to settle. */
+  pageRef?: React.RefObject<FramePage | null>,
 ): React.RefObject<FrameController | null> {
   const controllerRef = useRef<FrameController | null>(null);
   const specRef = useRef(spec);
@@ -186,12 +197,17 @@ export function useFrameController(
       if (reportFrame) reportFrameTyping(reportFrame, undefined);
       reportFrame = null;
     };
+    const settling = new PageSettling(
+      () => controller.heard(),
+      () => frameRef.current,
+    );
     const port = {
       post: (message: HostMessage, transfer: Transferable[] = []) => {
+        settling.toPage(message);
         postToFrame(frameRef.current?.contentWindow, message, transfer);
       },
     };
-    const controller = new FrameController(
+    const controller: FrameController = new FrameController(
       {
         ...specRef.current,
         onKey: (press) => {
@@ -234,13 +250,13 @@ export function useFrameController(
           }
         },
         onAction: (id, value) =>
-          specRef.current.onAction(id, value, frameRef.current?.getBoundingClientRect()),
-        onResize: (height) => specRef.current.onResize?.(height),
+          specRef.current.onAction(id, value, frameRef.current?.getBoundingClientRect(), settling),
+        onResize: (height, initialized) => specRef.current.onResize?.(height, initialized),
         onDrawn: (height, width, held) => specRef.current.onDrawn?.(height, width, held),
         onReady: () => specRef.current.onReady?.(),
         onBorn: () => specRef.current.onBorn?.(),
         onInteraction: () => specRef.current.onInteraction?.(),
-        onPressed: () => specRef.current.onPressed?.(),
+        onPressed: () => specRef.current.onPressed?.(frameRef.current),
         onLiveChange: () => specRef.current.onLiveChange?.(),
         onLink: (href) => specRef.current.onLink?.(href),
         onDraft: (text, starter) => specRef.current.onDraft?.(text, starter),
@@ -316,6 +332,7 @@ export function useFrameController(
     // Born with the window's choice on personal details, so its first theme carries it.
     controller.setPrivacy(framePrivacy());
     controllerRef.current = controller;
+    if (pageRef) pageRef.current = settling;
     const listener = (event: MessageEvent) => {
       const frame = frameRef.current;
       if (!frame || event.source !== frame.contentWindow) return;
@@ -324,6 +341,7 @@ export function useFrameController(
         return;
       }
       if (event.ports[0]) hearPresses(frame, event.ports[0]);
+      settling.fromPage(windowFrameMessage(event.data));
       controller.receive(event.data);
     };
     window.addEventListener("message", listener);
@@ -332,11 +350,13 @@ export function useFrameController(
       untrack();
       window.removeEventListener("message", listener);
       specRef.current.onEnd?.(controller.liveReads());
+      settling.end();
       controller.dispose();
       forgetTyping();
       controllerRef.current = null;
+      if (pageRef) pageRef.current = null;
     };
-  }, [frameRef]);
+  }, [frameRef, pageRef]);
 
   // Compared by content: the host hands a fresh list on every render.
   const revisionOffer = spec.revision?.offerId;
@@ -454,6 +474,37 @@ export function useFrameController(
   return controllerRef;
 }
 
+/** A served document and its place in the mount. */
+type ServedPage = {
+  mount: Mount;
+  /** `keepsPage` as the document was mounted. */
+  keptAs: string | undefined;
+  /** The box the document it replaces had, which it lays out in before it shows. */
+  box?: { width: number; height: number };
+};
+
+/**
+ * The documents a mount holds: the one on screen, and at most one newer that
+ * draws out of sight until it can take its place.
+ */
+type ServedPages = {
+  shown: ServedPage | null;
+  next: ServedPage | null;
+  /** A newer document is asked for and not served yet. */
+  asked?: true;
+  /**
+   * The view state both pages keep from the next one's birth until it is
+   * shown. A press handed down as view state (`asks`) must be acted on once,
+   * by the page that stays, and counts as the captain's only once that page
+   * has the focus the old one held.
+   */
+  held?: { state: unknown };
+  /** The page now shown takes the focus the one it replaced held. */
+  takesFocus?: boolean;
+};
+
+const NO_PAGES: ServedPages = { shown: null, next: null };
+
 export function FrameMount({
   title,
   template,
@@ -467,17 +518,13 @@ export function FrameMount({
   onDrawn,
   reveal: revealRequested,
   soundHandedDown = false,
+  keepsPage,
 }: FrameMountProps) {
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  const [frameName] = useState(() => crypto.randomUUID());
   const [reveal] = useState(() => revealRequested ?? hasShellPainted());
-  const [mount, setMount] = useState<Mount | null>(null);
-  const mountRef = useRef<Mount | null>(null);
-  mountRef.current = mount;
+  const [pages, setPages] = useState<ServedPages>(NO_PAGES);
   const [failure, setFailure] = useState<MountFailure | null>(null);
   const [height, setHeight] = useState(minAutoHeight);
-  const [scrolls, setScrolls] = useState(false);
-  const [drawnDocument, setDrawnDocument] = useState<string | null>(null);
+  const shownFrame = useRef<HTMLIFrameElement | null>(null);
   // A watchdog-armed mount that stopped answering, and the retry that
   // remounts it: a fresh document, from the same source. The first stop
   // after each start remounts on its own; a second shows Retry (INF-936).
@@ -488,17 +535,31 @@ export function FrameMount({
   const [wedged, setWedged] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const reloadedRef = useRef(false);
-  const [steadyDocument, setSteadyDocument] = useState<string | null>(null);
   const onMountErrorRef = useRef(onMountError);
   onMountErrorRef.current = onMountError;
   // Read as a document is mounted: the captain's first press in a panel never remounts it.
   const soundRef = useRef(soundHandedDown);
   soundRef.current = soundHandedDown;
+  const keepsRef = useRef(keepsPage);
+  keepsRef.current = keepsPage;
   // A panel source is compared by content: its owner hands a fresh object
   // on every render, and a remount rebuilds the whole document.
   const panelKey = panel ? JSON.stringify(panel) : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by content above
   const panelSource = useMemo(() => panel, [panelKey]);
+
+  const [served] = useState(
+    () =>
+      new ServedDocuments((mountId) => {
+        void window.infinitary.plugins.unmountFrame(mountId).catch(() => {});
+      }),
+  );
+  useEffect(() => {
+    served.committed(
+      [pages.shown, pages.next].flatMap((page) => (page ? [page.mount.mountId] : [])),
+    );
+  }, [served, pages]);
+  useEffect(() => () => served.endAll(), [served]);
 
   // One mount per template: the theme at mount time seeds the served
   // document, and every later theme is pushed over the bridge rather than
@@ -509,8 +570,12 @@ export function FrameMount({
   // biome-ignore lint/correctness/useExhaustiveDependencies: theme is pushed, not re-mounted; attempt is the retry
   useEffect(() => {
     let active = true;
-    let mounted: Mount | null = null;
-    setMount(null);
+    const keptAs = keepsRef.current;
+    setPages(({ shown }) =>
+      shown !== null && keptAs !== undefined && shown.keptAs === keptAs
+        ? { shown, next: null, asked: true }
+        : NO_PAGES,
+    );
     setFailure(null);
     setWedged(false);
     const request = panelSource
@@ -528,35 +593,40 @@ export function FrameMount({
           style: `${frameStylesheet()}\n${fontFrameStyle()}\n${themeFrameStyle(theme)}`,
           template: template as FrameTemplate,
         };
+    const fail = (refused: MountFailure) => {
+      if (!active) return;
+      setPages(NO_PAGES);
+      setFailure(refused);
+      onMountErrorRef.current?.();
+    };
     void window.infinitary.plugins
       .mountFrame(request)
-      .then((result) => {
-        if ("refused" in result) {
-          if (active) {
-            setFailure(result.refused);
-            onMountErrorRef.current?.();
-          }
+      .then((mount) => {
+        if ("refused" in mount) {
+          fail(mount.refused);
           return;
         }
         if (!active) {
-          void window.infinitary.plugins.unmountFrame(result.mountId).catch(() => {});
+          void window.infinitary.plugins.unmountFrame(mount.mountId).catch(() => {});
           return;
         }
-        mounted = result;
-        setMount(result);
+        served.add(mount.mountId);
+        const old = shownFrame.current;
+        const box = old ? { width: old.offsetWidth, height: old.offsetHeight } : undefined;
+        setPages(({ shown }) =>
+          shown === null
+            ? { shown: { mount, keptAs }, next: null }
+            : { shown, next: { mount, keptAs, ...(box ? { box } : {}) } },
+        );
       })
       .catch((caught: unknown) => {
         // The rejection's text is the transport's and the main process's
         // English: the log keeps it, and the panel's place says one line.
         console.warn(`"${title}" could not be mounted:`, caught);
-        if (active) {
-          setFailure("unexpected");
-          onMountErrorRef.current?.();
-        }
+        fail("unexpected");
       });
     return () => {
       active = false;
-      if (mounted) void window.infinitary.plugins.unmountFrame(mounted.mountId).catch(() => {});
     };
   }, [title, template, panelSource, layout, attempt, fontsDrawn]);
 
@@ -568,59 +638,35 @@ export function FrameMount({
     [failure],
   );
 
-  useFrameController(
-    frameRef,
-    {
-      ...spec,
-      ...(soundHandedDown ? { onReady: pressPageForSound } : {}),
-      onDrawn: (height, width, held) => {
-        if (mount) setDrawnDocument(mount.mountId);
-        spec.onDrawn?.(height, width, held);
-      },
-      onResize: (reported) => {
-        // The document viewport is pixel-rounded. Auto-height panel documents
-        // leave scrolling to their host; round up so the full fractional
-        // content also fits that viewport without clipping its bottom edge.
-        setHeight(Math.min(maxAutoHeight, Math.max(minAutoHeight, Math.ceil(reported))));
-        spec.onResize?.(reported);
-      },
-      onScrollsItself: setScrolls,
-      ...(spec.onUnresponsive
-        ? {
-            onSteady: () => {
-              reloadedRef.current = false;
-              if (mount) setSteadyDocument(mount.mountId);
-              spec.onSteady?.();
-            },
-            onUnresponsive: () => {
-              // Removing the iframe detaches the wedged document; the browser
-              // reaps its dedicated process, and the served document goes too.
-              const wedgedMount = mountRef.current;
-              if (wedgedMount) {
-                void window.infinitary.plugins.unmountFrame(wedgedMount.mountId).catch(() => {});
-              }
-              if (!reloadedRef.current) {
-                reloadedRef.current = true;
-                setAttempt((n) => n + 1);
-                return;
-              }
-              setWedged(true);
-              spec.onUnresponsive?.();
-            },
-          }
-        : {}),
-    },
-    theme,
-    mount?.url,
-  );
+  const onUnresponsive = (page: ServedPage) => {
+    // Removing the iframe detaches the wedged document; the browser reaps its
+    // dedicated process, and the served document goes too. A page that
+    // stopped is never kept on screen for the one that replaces it, since
+    // its script may still be running away.
+    if (page === pages.shown && pages.next !== null) {
+      setPages(({ next }) => ({ shown: next, next: null }));
+      return;
+    }
+    if (!reloadedRef.current) {
+      reloadedRef.current = true;
+      setPages(({ shown }) => ({ shown: shown === page ? null : shown, next: null }));
+      setAttempt((n) => n + 1);
+      return;
+    }
+    setPages(NO_PAGES);
+    setWedged(true);
+    spec.onUnresponsive?.();
+  };
 
-  const onDrawnRef = useRef(onDrawn);
-  onDrawnRef.current = onDrawn;
-  const drawn = mount !== null && drawnDocument === mount.mountId;
-  const steady = mount !== null && steadyDocument === mount.mountId;
-  useEffect(() => {
-    if (drawn) onDrawnRef.current?.();
-  }, [drawn]);
+  /** The next page has drawn: it takes the shown one's place, and the focus that page held. */
+  const swap = async (page: ServedPage) => {
+    const takesFocus = await focusIsIn(shownFrame.current);
+    setPages((now) => (now.next === page ? { shown: page, next: null, takesFocus } : now));
+  };
+  // A layout effect, so focus is there before the press that waited in `held` is pushed.
+  useLayoutEffect(() => {
+    if (pages.takesFocus) focusFrame(shownFrame.current);
+  }, [pages]);
 
   if (wedged) {
     // The card's stopped state, for a panel (design skill Panel.prompt.md).
@@ -674,10 +720,191 @@ export function FrameMount({
       </div>
     );
   }
-  if (!mount)
+  const { shown, next, asked, held } = pages;
+  if (!shown)
     return (
       <div data-frame-mount-pending="" style={{ height: layout === "fill" ? "100%" : height }} />
     );
+  // The shown page comes first and each keeps its key, so the swap removes one
+  // iframe and never moves the other: an iframe moved in the document loads anew.
+  return [shown, next].flatMap((page) => {
+    if (page === null) return [];
+    const waits = page === next;
+    return [
+      <MountedPage
+        key={page.mount.mountId}
+        page={page}
+        waits={waits}
+        renewing={asked === true || next !== null}
+        frame={waits ? undefined : shownFrame}
+        title={title}
+        spec={held ? { ...spec, state: held.state } : spec}
+        theme={theme}
+        layout={layout}
+        startHeight={height}
+        minAutoHeight={minAutoHeight}
+        maxAutoHeight={maxAutoHeight}
+        reveal={reveal && page.box === undefined}
+        soundHandedDown={soundHandedDown}
+        onHeight={setHeight}
+        onBorn={() => {
+          if (waits) {
+            const { state } = spec;
+            setPages((now) => (now.next === page ? { ...now, held: { state } } : now));
+          }
+          spec.onBorn?.();
+        }}
+        onDrawn={onDrawn}
+        onSteady={() => {
+          reloadedRef.current = false;
+          spec.onSteady?.();
+        }}
+        onUnresponsive={() => onUnresponsive(page)}
+        onSwap={() => void swap(page)}
+      />,
+    ];
+  });
+}
+
+/**
+ * One served document in its iframe, with its own controller: on screen, or
+ * (`waits`) out of sight over the window's corner, where it lays out at the
+ * size it will have until it has drawn what it first asked for. It has
+ * `PAGE_SETTLE_MOST_MS` for that, then shows as it is.
+ */
+function MountedPage({
+  page: { mount, box },
+  waits,
+  renewing,
+  frame: shownRef,
+  title,
+  spec,
+  theme,
+  layout,
+  startHeight,
+  minAutoHeight,
+  maxAutoHeight,
+  reveal,
+  soundHandedDown,
+  onHeight,
+  onBorn,
+  onDrawn,
+  onSteady,
+  onUnresponsive,
+  onSwap,
+}: {
+  page: ServedPage;
+  waits: boolean;
+  /** A newer page is on its way, which a picture of the panel waits for (panelCapture.ts). */
+  renewing: boolean;
+  /** Set to the iframe while it is the one on screen. */
+  frame: React.RefObject<HTMLIFrameElement | null> | undefined;
+  title: string;
+  spec: FrameMountSpec;
+  theme: FrameTheme;
+  layout: "fill" | "auto";
+  startHeight: number;
+  minAutoHeight: number;
+  maxAutoHeight: number;
+  reveal: boolean;
+  soundHandedDown: boolean;
+  onHeight: (height: number) => void;
+  onBorn: () => void;
+  onDrawn: (() => void) | undefined;
+  onSteady: () => void;
+  onUnresponsive: () => void;
+  onSwap: () => void;
+}) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const pageRef = useRef<FramePage | null>(null);
+  const [frameName] = useState(() => crypto.randomUUID());
+  const [height, setHeight] = useState(startHeight);
+  const [scrolls, setScrolls] = useState(false);
+  const [born, setBorn] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [steady, setSteady] = useState(false);
+
+  useFrameController(
+    frameRef,
+    {
+      ...spec,
+      ...(soundHandedDown ? { onReady: pressPageForSound } : {}),
+      onBorn: () => {
+        setBorn(true);
+        onBorn();
+      },
+      // Only the page on screen says what its panel's page held as it ended.
+      onEnd: waits ? undefined : spec.onEnd,
+      onDrawn: (height, width, held) => {
+        setDrawn(true);
+        spec.onDrawn?.(height, width, held);
+      },
+      onResize: (reported, initialized) => {
+        // The document viewport is pixel-rounded. Auto-height panel documents
+        // leave scrolling to their host; round up so the full fractional
+        // content also fits that viewport without clipping its bottom edge.
+        setHeight(Math.min(maxAutoHeight, Math.max(minAutoHeight, Math.ceil(reported))));
+        setEmpty(initialized && reported === 0);
+        spec.onResize?.(reported, initialized);
+      },
+      onScrollsItself: setScrolls,
+      ...(spec.onUnresponsive
+        ? {
+            onSteady: () => {
+              setSteady(true);
+              onSteady();
+            },
+            onUnresponsive,
+          }
+        : {}),
+    },
+    theme,
+    mount.url,
+    pageRef,
+  );
+
+  useLayoutEffect(() => {
+    if (shownRef) shownRef.current = frameRef.current;
+    return () => {
+      if (shownRef) shownRef.current = null;
+    };
+  }, [shownRef]);
+  useLayoutEffect(() => {
+    if (!waits) onHeight(height);
+  }, [waits, height, onHeight]);
+
+  const onDrawnRef = useRef(onDrawn);
+  onDrawnRef.current = onDrawn;
+  useEffect(() => {
+    if (drawn && !waits) onDrawnRef.current?.();
+  }, [drawn, waits]);
+
+  useEffect(() => {
+    if (!waits || !born) return;
+    let watching = true;
+    void pageRef.current?.settled().then((done) => {
+      if (watching && done) setSettled(true);
+    });
+    return () => {
+      watching = false;
+    };
+  }, [waits, born]);
+  const onSwapRef = useRef(onSwap);
+  onSwapRef.current = onSwap;
+  useEffect(() => {
+    if (!waits || !settled) return;
+    // A folded or hidden panel lays nothing out, so its page never says it drew.
+    const laidOut = (frameRef.current?.getClientRects().length ?? 0) > 0;
+    if (drawn || empty || !laidOut) onSwapRef.current();
+  }, [waits, settled, drawn, empty]);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => onSwapRef.current(), PAGE_SETTLE_MOST_MS);
+    return () => clearTimeout(timer);
+  }, [waits]);
+
   return (
     <iframe
       ref={frameRef}
@@ -686,7 +913,10 @@ export function FrameMount({
       sandbox={FRAME_SANDBOX}
       allow={soundHandedDown ? FRAME_ALLOW_WITH_SOUND : FRAME_ALLOW}
       src={windowFrameText(mount.url)}
+      inert={waits}
       data-frame-mount={mount.mountId}
+      data-frame-waits={waits ? "" : undefined}
+      data-frame-renewing={renewing ? "" : undefined}
       data-frame-drawn={drawn ? "" : undefined}
       data-frame-scrolls={scrolls ? "" : undefined}
       data-frame-steady={steady ? "" : undefined}
@@ -698,6 +928,17 @@ export function FrameMount({
         display: "block",
         background: "transparent",
         opacity: reveal && !drawn ? 0 : undefined,
+        ...(waits
+          ? {
+              position: "fixed",
+              insetBlockStart: 0,
+              insetInlineStart: 0,
+              width: box?.width,
+              height: layout === "fill" ? box?.height : height,
+              opacity: 0,
+              pointerEvents: "none",
+            }
+          : {}),
       }}
     />
   );

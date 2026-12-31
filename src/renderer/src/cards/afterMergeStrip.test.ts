@@ -22,6 +22,20 @@ describe("afterMergeStrip", () => {
     expect(lines[0]).toContain(uses);
   });
 
+  // The ask: a long wait names a few and a count, and opens to one per row (docs/named-lists.md).
+  it("names three of a long wait and counts the rest, with a fold holding a row per key", () => {
+    const title = "Turn on the new checkout";
+    const strip = (waitsFor: string[]) => afterMergeStrip([], [{ title, waitsFor }]);
+    const few = strip(["WEB-1", "WEB-2", "WEB-3"]);
+    expect(few).toContain("WEB-1, WEB-2 and WEB-3");
+    expect(few).not.toContain("<details");
+    const keys = ["WEB-1", "WEB-2", "WEB-3", "WEB-4", "WEB-5"];
+    const long = strip(keys);
+    expect(long).toContain("WEB-1, WEB-2, WEB-3 and 2 more");
+    const fold = long.match(/<details data-inf-after-merge-names="">.*<\/details>/)?.[0] ?? "";
+    expect([...fold.matchAll(/<li>(.*?)<\/li>/g)].map((row) => row[1])).toEqual(keys);
+  });
+
   // INF-7250 finding 3, which the captain chose to start: a plan card lists the steps
   // only the captain can do, which wait for the plan's approval, not a merge.
   it("leads a card that merges nothing with steps only the captain can do, never after merging", () => {

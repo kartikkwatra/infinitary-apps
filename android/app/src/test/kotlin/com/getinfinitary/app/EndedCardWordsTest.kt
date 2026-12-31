@@ -37,11 +37,29 @@ class EndedCardWordsTest {
             """"ended":{"by":"firstmate","at":1793000003000,"reason":"The crewmate answered it under its own card",""" +
                 """"line":"Your first mate ended this card: The crewmate answered it under its own card. Nothing on it waits on you.",""" +
                 """"said":{"m":"cardEndedLineFirstmateReason","a":{"reason":"The crewmate answered it under its own card"}}},""" +
-                """"noteDone":{"label":"Close","restWords":"Close · nothing on it waits on you","closesTask":false,""" +
+                """"noteDone":{"label":"Close","restWords":"Close\u2003nothing on it waits on you","closesTask":false,""" +
                 """"said":{"label":{"m":"cardEndedClose"},"restWords":{"m":"cardEndedCloseRest"}}}""",
         )
         assertEquals("Votre second a terminé cette carte : The crewmate answered it under its own card. Rien n’y attend plus de vous.", ended.endedLine)
         assertEquals("Fermer", ended.noteDoneLabel)
+    }
+
+    /** INF-18590: a question its task's close took down, the first mate's sentence after the line, as `taskEndedLineOf` saves it. */
+    @Test fun aLineForATaskThatEndedReadsFromItsFact() {
+        val ended = card(
+            """"ended":{"by":"host","at":1793000003000,"line":"INF-12 was dropped before you answered, so nothing here was done. Your first mate: “You no longer want it.”",""" +
+                """"said":{"m":"cardEndedTaskSentence","a":{"line":{"m":"cardEndedTaskDropped","a":{"task":"INF-12"}},"sentence":"You no longer want it."}}}""",
+        )
+        assertEquals("INF-12 a été écartée avant votre réponse, donc rien n’a été fait ici. Votre second : « You no longer want it. »", ended.endedLine)
+    }
+
+    /** Any other crew card the close took down, kept for what the captain never sent on it, as `taskClosedLineOf` saves it. */
+    @Test fun aLineForACardThatAskedNothingReadsFromItsFact() {
+        val ended = card(
+            """"ended":{"by":"host","at":1793000003000,"line":"This card ended when INF-12 closed. Nothing on it waits on you.",""" +
+                """"said":{"m":"cardEndedWithTask","a":{"task":"INF-12"}}}""",
+        )
+        assertEquals("Cette carte a pris fin quand INF-12 a été fermée. Rien n’y attend plus de vous.", ended.endedLine)
     }
 
     @Test fun aCardEndedBeforeItsLinesFactReadsItsSavedLine() {

@@ -1,4 +1,5 @@
 import type { ProtocolState } from "./pageProtocol";
+import { pointerArrives } from "./pointerArrival";
 import type { SessionSend } from "./taskBrowserFrames";
 import type { ProtocolSend } from "./wheelScroll";
 
@@ -8,8 +9,9 @@ import type { ProtocolSend } from "./wheelScroll";
  * browser's own screenshot takes it, scaled as it is drawn: the page sees no
  * resize and no other pixel ratio. While it runs the browser holds the
  * page's layout and puts back at its end the one it found, so a resize sent
- * meanwhile would be lost, and most presses are too, on the page as in a
- * frame. So a still and each of these wait for one another.
+ * meanwhile would be lost, and a press goes by the page as the still draws it,
+ * to a wrong place or to a frame from another site (`./pointerArrival.ts`).
+ * So a still and each of these wait for one another.
  */
 
 /** The watched page's pictures: sharp enough to read, small enough to stream. */
@@ -18,6 +20,8 @@ export const WATCH_QUALITY = 80;
 const STILL_SCALE = 2;
 /** How long a resize, an input or a crewmate's picture waits for a still, and a still for the stream after it: each takes well under this unless the page is stopped. */
 const STILL_WAIT_MS = 1_000;
+/** How long after a still the browser may yet send the pointer by the page as the still drew it: 25 ms at most where it was measured, on busy Macs too. */
+const STRAYS_MS = 500;
 /** How long a still keeps the page's stream stopped. Longer than an input waits: a stream started beside a slow still would catch it. */
 const STREAM_HELD_MS = 5_000;
 
@@ -62,27 +66,60 @@ export function isInput(method: string): boolean {
   return method.startsWith("Input."); // i18n-exempt: the protocol's own name for its inputs
 }
 
+/** The pointer's events that act on what is under it; a plain move only shows where it is. */
+const POINTER_ACTS = ["mousePressed", "mouseReleased", "mouseWheel"];
+
+/**
+ * For how long yet the browser may send this input by the layout a still left
+ * it. Only a page with frames from other sites has another document to send
+ * it to.
+ */
+function strayFor(state: ProtocolState, params: Record<string, unknown> | undefined): number {
+  if (!state.strayUntil || !POINTER_ACTS.includes(String(params?.type))) return 0;
+  return state.frames.sessions().length > 0 ? Math.max(0, state.strayUntil - Date.now()) : 0;
+}
+
 /**
  * The page's protocol with every input kept from a still, the captain's and
- * the crewmate's. Inputs go in the order they came: while one waits, a later
- * one waits behind it, so a release never overtakes its press.
+ * the crewmate's, and each press, release and wheel soon after one held until
+ * the pointer arrives where it goes. Inputs go in the order they came: while
+ * one waits, a later one waits behind it, so a release never overtakes its
+ * press.
  */
 export function inputsBesideStill(send: SessionSend, state: ProtocolState): SessionSend {
   let last: Promise<void> | undefined;
+  /** The mouse buttons held once every input sent has arrived. */
+  let held: string[] = [];
   return async <T = Record<string, unknown>>(
     method: string,
     params?: Record<string, unknown>,
     sessionId?: string,
   ): Promise<T> => {
     if (!isInput(method)) return send<T>(method, params, sessionId);
+    const go = (): Promise<T> => {
+      if (params?.type === "mousePressed") held = [...held, String(params.button)];
+      if (params?.type === "mouseReleased") held = held.filter((each) => each !== params.button);
+      return send<T>(method, params, sessionId);
+    };
     const before = last ?? stillDone(state);
-    if (before) {
-      const turn = before.then(() => undefined);
-      last = turn;
-      await turn;
+    if (!before && !strayFor(state, params)) return holdingStill(state, go);
+    let sent = (): void => undefined;
+    const turn = new Promise<void>((resolve) => {
+      sent = resolve;
+    });
+    last = turn;
+    await before;
+    return holdingStill(state, async () => {
+      const forMs = strayFor(state, params);
+      if (forMs) {
+        const point = { x: Number(params?.x), y: Number(params?.y) };
+        await pointerArrives(send, state.frames, point, held, forMs);
+      }
+      const answer = go();
       if (last === turn) last = undefined;
-    }
-    return holdingStill(state, () => send<T>(method, params, sessionId));
+      sent();
+      return answer;
+    });
   };
 }
 
@@ -104,6 +141,8 @@ export async function takeStill(
   state.still = new Promise((resolve) => {
     done = resolve;
   });
+  // For an input that stopped waiting for this still while it ran on.
+  state.strayUntil = Date.now() + STILL_WAIT_MS + STRAYS_MS;
   const size = state.size;
   // The stream would catch the page drawn at the still's scale, and nothing on
   // that frame tells: the browser gives it the size the page has once the frame
@@ -137,9 +176,11 @@ export async function takeStill(
     const beside = state.besideStill.size > 0;
     if (beside) await Promise.all(state.besideStill);
     if (beside || state.size !== size) await after.layOut().catch(() => undefined);
-    // Until the page is drawn at its own scale again, the browser still loses
-    // inputs, and a stream's first frame is one scaled down from the still.
+    // Until the page is drawn at its own scale again, a stream's first frame
+    // is one scaled down from the still.
     await after.drawn();
+    // The page drew its frames, and the browser may put them together later.
+    state.strayUntil = Date.now() + STRAYS_MS;
     state.still = undefined;
     done();
     clearTimeout(release);

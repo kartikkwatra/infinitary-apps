@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AskingTask } from "@shared/allowMenu";
 import type { Card } from "@shared/cards";
 import type { RestartLock } from "@shared/channels/secrets";
 import { HOME } from "@shared/deviceNames";
@@ -47,7 +48,7 @@ import { approvalCode, type ChallengeNonce, type RemoteDecision } from "./approv
 import { type HiddenEntryInput, SecretAppServices } from "./appServices";
 import type { SecretAskAnswer, SecretAskEnded, SecretAskInput } from "./asks";
 import { SecretAsks } from "./askToKeep";
-import { namedSecrets } from "./authority";
+import { namedSecrets, type StandbyLockEntry } from "./authority";
 import { SecretAuthorityChanges } from "./authorityChanges";
 import type { BrokeredUse, SecretBroker } from "./brokers";
 import { copyView, type SecretClipboard } from "./clipboard";
@@ -160,6 +161,8 @@ export type SecretsSettingsOptions = {
   started?: (task: string, request: string, consent?: SecretUseConsent) => void;
   /** A task's title, so the approval card says which task asks and the page which task last used a secret. */
   taskTitle?: (task: string) => string | undefined;
+  /** The same task as a card's title and its Task row name it. */
+  askingTask?: (task: string) => AskingTask | undefined;
   /** Where the asks waiting for the captain are kept across a restart (`SecretAskBook`); none keeps them in memory. */
   asksFile?: string;
   /**
@@ -549,7 +552,16 @@ export class SecretsSettings {
     );
   }
 
-  async view(): Promise<SecretsView> {
+  view(): Promise<SecretsView> {
+    return this.draw(false);
+  }
+
+  /**
+   * `gaveNoAnswer` draws again from a silence the last drawing waited for: asking
+   * the store again after each change would hold the page for as long as uses
+   * keep ending, and never say that the store is silent.
+   */
+  private async draw(gaveNoAnswer: boolean): Promise<SecretsView> {
     const owner = await this.ready().catch(() => undefined);
     // An entry a sweep is forgetting is not shown as left over.
     await this.appServices.sweeping;
@@ -573,9 +585,19 @@ export class SecretsSettings {
     if (!owner) return empty;
     const authority = owner.protected.authority();
     const metadata = await owner.protected.metadata();
-    const availability = await owner.protected.status();
+    const availability =
+      gaveNoAnswer && owner.protected.silent() ? "unavailable" : await owner.protected.status();
+    const there = this.options.homeName?.() ?? HOME.the;
+    // What an Allow said of a silent store is over once the store answers.
+    if (
+      !owner.protected.silent() &&
+      this.message === m.secretsApprovalUnanswered({ computer: there })
+    )
+      this.message = null;
     // What the store lacks before Secrets can keep anything (`ProtectedSecrets.setup`).
-    const setup = await owner.protected.setup(availability);
+    // A store that gives no answer is asked nothing more: each question would hold the page for its time limit.
+    const unanswered = availability === "unavailable" && owner.protected.silent();
+    const setup = unanswered ? undefined : await owner.protected.setup(availability);
     const allows = await secretAllowsWhere(owner.protected);
     // Only the crew-off notice on a package install names its way out by it.
     const desktop =
@@ -593,6 +615,7 @@ export class SecretsSettings {
     const copyLocked = await lockedCopy(this.options, seal);
     const snapshot: SecretsView = {
       ...empty,
+      message: this.message,
       availability,
       home: authority?.home ?? null,
       recoveryAvailable: this.recovery.available(owner.protected),
@@ -669,13 +692,15 @@ export class SecretsSettings {
       ...(owner.protected.needsRestart() ? { restart: true as const } : {}),
       ...(seal ? { seal } : {}),
       ...(copyLocked ? { copyLocked: true as const } : {}),
-      ...((await keyringPasswordHere(this.options, availability, setup, copyLocked))
+      ...(unanswered ? { unanswered: true as const } : {}),
+      ...(!unanswered && (await keyringPasswordHere(this.options, availability, setup, copyLocked))
         ? { keyringPassword: true }
         : {}),
     };
     // Recovery can replace the owner; other changes can invalidate its snapshot
     // while native status or metadata is being read.
-    return this.owner === owner && this.viewEpoch === epoch ? snapshot : this.view();
+    if (this.owner !== owner) return this.view();
+    return this.viewEpoch === epoch ? snapshot : this.draw(unanswered);
   }
 
   /**
@@ -1117,8 +1142,16 @@ export class SecretsSettings {
     return this.recovery.sealedState();
   }
 
-  sealForStandbys<T>(seal: (files: RecoveryFiles, home: string) => T) {
+  sealForStandbys<T>(seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T) {
     return this.recovery.sealForStandbys(seal);
+  }
+
+  standbyLocks(): Promise<StandbyLockEntry[] | "unset" | undefined> {
+    return this.recovery.standbyLocks();
+  }
+
+  saveStandbyLocks(locks: readonly StandbyLockEntry[]): Promise<boolean> {
+    return this.recovery.saveStandbyLocks(locks);
   }
 
   moveOwner(): Promise<import("./protected").MoveOwner | undefined> {
@@ -1291,10 +1324,10 @@ export class SecretsSettings {
         ),
       list: async () => (await this.ready())?.protected.list() ?? [],
       // The crew's pre-check: the same checks a request meets, with no card or record.
-      check: async (input: UseCheckInput): Promise<UseCheck> => {
+      check: async (input: UseCheckInput, _asker, leave): Promise<UseCheck> => {
         const owner = await this.ready();
         if (!owner) return { problem: "unavailable" };
-        return owner.requests.check(structuredClone(input), { task: context.task });
+        return owner.requests.check(structuredClone(input), { task: context.task }, leave);
       },
       inject: async (input: Injection) => {
         const copied = structuredClone(input);

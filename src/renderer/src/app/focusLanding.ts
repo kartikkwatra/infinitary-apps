@@ -4,6 +4,7 @@ import { isCardOverlayPage } from "../overlay/overlayPage";
 import { phoneLayoutNow } from "../phone/phoneLayout";
 import { available, type Landing } from "./focusRecovery";
 import { typingTarget } from "./notTypingKeys";
+import { pressedAway } from "./pressLedger";
 import { enterCard } from "./regions";
 import { useShellStore } from "./store";
 
@@ -96,8 +97,9 @@ export function typingWhereFocusRested(): boolean {
 
 export function landLostFocus(): void {
   // In the card overlay's page focus lands on the shown card, typing or
-  // not; once no card is left it lands in the overlay's message box, which
-  // keeps the panel up while it holds words (docs/card-overlay.md).
+  // not; once no card is left and none waits on its press, it lands in the
+  // overlay's message box, which keeps the panel up while it holds words
+  // (docs/card-overlay.md).
   const overlay = isCardOverlayPage();
   // By its name, never its label, which reads in the app's language.
   const prompt = document.querySelector<HTMLElement>('[name="task-prompt"]');
@@ -121,9 +123,11 @@ export function landLostFocus(): void {
     enterCard(card);
     return;
   }
-  // The shown card is drawn but not ready: hold focus on the stage, out of
-  // every field, and land on the card when it is (`waiting`).
-  if (card && area) {
+  // The shown card is drawn but not ready, or the overlay's last card waits on
+  // its press, which may bring it back: hold focus on the stage, out of every
+  // field, and land when that is over (`waiting`).
+  const pressed = overlay && pressedAway(useShellStore.getState().presses).length > 0;
+  if ((card || pressed) && area) {
     if (document.activeElement !== area) area.focus({ preventScroll: true });
     waitingForCard = true;
     return;

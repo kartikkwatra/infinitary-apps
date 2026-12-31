@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { collectorTlsFixture } from "../../../tests/helpers/collectorTlsFixture";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { writeTailscaleStandIn } from "../../../tests/helpers/tailscaleStandIn";
+import {
+  type StandInTailscaleConfig,
+  writeTailscaleStandIn,
+} from "../../../tests/helpers/tailscaleStandIn";
 import { type BrowserDoor, startBrowserDoor } from "../connection/browserDoor";
 import { TailscaleService } from "../tailscale/tailscaleService";
 import { builtInCertificate } from "./builtInTailscale";
@@ -28,7 +31,7 @@ afterEach(async () => {
 });
 
 /** The home's own wiring of the three (`src/main/homeConnection.ts`), with the stand-in program as the device. */
-async function opened() {
+async function opened(network: Partial<StandInTailscaleConfig> = {}) {
   const root = scratchDir("built-in-door-");
   mkdirSync(join(root, "renderer"));
   writeFileSync(
@@ -45,6 +48,7 @@ async function opened() {
       certDomains: [NAME],
       certificate: { cert: tls.serverCert, key: tls.serverKey },
       listenMap: { "443": `127.0.0.1:${devicePort}` },
+      ...network,
     }),
     listenPort: 47_623,
     computerName: () => "Studio",
@@ -129,6 +133,22 @@ describe.skipIf(process.platform === "win32")("the door at the built-in Tailscal
     await device.setEnabled(true);
     await expect.poll(() => home.tailscale()).toEqual({ state: "ready", name: NAME });
     expect(await page()).toBe(200);
+  });
+
+  // The person's ask to be just given an address (docs/browser-door.md, "The steps to an address").
+  it("names Tailscale's page that allows an address, and hears once it is allowed", async () => {
+    const allow = "https://login.tailscale.com/f/serve?node=nQ8vJ2kL4mCNTRL";
+    const allowed = join(scratchDir("built-in-allowed-"), "allowed");
+    const { home, device } = await opened({
+      httpsEnabled: false,
+      permissionPage: allow,
+      httpsTriggerFile: allowed,
+    });
+    await device.setEnabled(true);
+    await expect.poll(() => home.tailscale()).toEqual({ state: "no-certificates" });
+    expect(await home.tailscalePermissionPage()).toBe(allow);
+    writeFileSync(allowed, "");
+    await expect.poll(() => home.tailscale()).toEqual({ state: "ask", name: NAME });
   });
 });
 

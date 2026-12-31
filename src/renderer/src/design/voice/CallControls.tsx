@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAnimationLoop } from "../../character/motion";
 import { prefersReducedMotion } from "../../character/reducedMotion";
 import { readCallLevels } from "../../voice/callLevels";
+import { fixedKeys } from "../core/fixedKeys";
 import { IconButton } from "../core/IconButton";
 import { useOverflowTitle } from "../core/overflowTitle";
 import { type LeavesFocusTo, useLeavesFocusTo } from "../focus";
@@ -66,6 +67,16 @@ export type CallFace = {
   onMute: () => void;
   endKeys?: ControlKeys;
   muteKeys?: ControlKeys;
+};
+
+/** A call on another of the captain's devices, as its controls draw it. */
+export type OtherCallFace = {
+  /** Which device it is on, such as "Studio is on a call". */
+  words: string;
+  onEnd: () => void;
+  /** Why End cannot reach the first mate's computer now, or null. */
+  endOff: string | null;
+  endKeys?: ControlKeys;
 };
 
 const CALL_BUTTON = 26;
@@ -147,10 +158,53 @@ export function CallButton({
   );
 }
 
-function EndButton({ call, size }: { call: CallFace; size: number }) {
+/**
+ * Interrupts the first mate's turn, from the message box, just before Call or
+ * Submit. Neutral, since what it ends can be tried again; the call goes on.
+ */
+export function InterruptButton({
+  onInterrupt,
+  stopping,
+  leavesFocusTo,
+}: {
+  onInterrupt: () => void;
+  /** Pressed already, and the turn has not ended yet. */
+  stopping: boolean;
+  leavesFocusTo?: LeavesFocusTo;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLeavesFocusTo(ref, leavesFocusTo);
+  return (
+    <span ref={ref} style={{ display: "flex", flexShrink: 0 }}>
+      <IconButton
+        label={stopping ? m.shellInterrupting() : m.commandFirstmateInterrupt()}
+        {...(stopping ? {} : fixedKeys("Interrupt" /* i18n-exempt: key name */))}
+        off={stopping}
+        data-interrupt-firstmate=""
+        onClick={onInterrupt}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
+        </svg>
+      </IconButton>
+    </span>
+  );
+}
+
+function EndButton({
+  call,
+  size,
+  off = null,
+}: {
+  call: Pick<CallFace, "onEnd" | "endKeys">;
+  size: number;
+  off?: string | null;
+}) {
   return (
     <IconButton
       label={m.uiCallEnd()}
+      restWords={off ?? undefined}
+      off={off !== null}
       tone="danger"
       size={size}
       data-call-end=""
@@ -333,7 +387,7 @@ function CallWave({ working }: { working: boolean }) {
   );
 }
 
-/** The words that stand in the voice level's place: connecting, or muted and how to speak again. */
+/** The words that stand in the voice level's place: connecting, muted and how to speak again, or another device's call. */
 function RowWords({ words }: { words: string }) {
   const fit = useOverflowTitle(words);
   return (
@@ -380,6 +434,60 @@ export function CallRow({
       </div>
       <Elapsed since={call.liveAt} data-call-timer="" />
       <MuteButton call={call} size={CALL_BUTTON} />
+    </div>
+  );
+}
+
+/**
+ * The row the message box grows by while a call is on another device: End and
+ * which device it is on. That call's microphone, time and Mute are that
+ * device's own.
+ */
+export function OtherCallRow({
+  call,
+  leavesFocusTo,
+}: {
+  call: OtherCallFace;
+  leavesFocusTo?: LeavesFocusTo;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLeavesFocusTo(ref, leavesFocusTo);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the call's control in the message box, not a form's fields
+    <div ref={ref} className="call-row" role="group" aria-label={call.words} data-other-call="row">
+      <EndButton call={call} size={CALL_BUTTON} off={call.endOff} />
+      <div className="call-level">
+        <RowWords words={call.words} />
+      </div>
+    </div>
+  );
+}
+
+/** That row's words and End in the top bar, while a view covers the message box. */
+export function OtherCallChip({
+  call,
+  style,
+  leavesFocusTo,
+}: {
+  call: OtherCallFace;
+  style?: React.CSSProperties;
+  leavesFocusTo?: LeavesFocusTo;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLeavesFocusTo(ref, leavesFocusTo);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the call's control in the top bar, not a form's fields
+    <div
+      ref={ref}
+      className="call-chip"
+      role="group"
+      aria-label={call.words}
+      data-other-call="chip"
+      style={style}
+    >
+      <span className="call-dot" aria-hidden="true" />
+      <RowWords words={call.words} />
+      <EndButton call={call} size={CHIP_BUTTON} off={call.endOff} />
     </div>
   );
 }

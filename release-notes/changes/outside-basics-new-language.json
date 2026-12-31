@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-basics-new-language",
+      "reason": "Internal: what this repository's script for missing basics asks of an outside pull request that adds a language; nothing in the app changes."
+    }
+  ]
+}

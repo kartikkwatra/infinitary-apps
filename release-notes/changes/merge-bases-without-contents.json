@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "merge-bases-without-contents",
+      "reason": "Repo checks only: the branch check's Release notes and Languages on main steps read a branch whose version shares several merge bases with main, instead of failing when git asks the remote for a file version it made itself; no app behavior changes."
+    }
+  ]
+}

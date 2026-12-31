@@ -12,8 +12,8 @@ import {
   type JsonSchema,
 } from "./appToolCommands";
 import { isBridgedAppTool } from "./appToolRegistry";
-import { appCommandsNote } from "./appToolSwitch";
 import { parseAxiArguments, runTaskAxiCli } from "./cli";
+import { appCommandsNote } from "./servedAppCommands";
 
 /**
  * Intent: INF-13056's approved plan, part `forgiving-calls`, after principles
@@ -177,6 +177,23 @@ describe("a refused call", () => {
     });
     expect(owner.exitCode).toBe(1);
     expect(owner.out.help).toBeUndefined();
+  });
+
+  // INF-18531's approved plan, part read-together: the existing command takes several run ids.
+  it("sends a repeated --run-id as one read of several runs, and a single one as a number", async () => {
+    const several = await run("infinitary-forge-axi", [
+      "workflow",
+      "--run-id",
+      "51849533596",
+      "--run-id",
+      "51849533001",
+    ]);
+    const one = await run("infinitary-forge-axi", ["workflow", "--run-id", "51849533596"]);
+    expect([several.exitCode, one.exitCode]).toEqual([0, 0]);
+    expect([...several.calls, ...one.calls]).toEqual([
+      { tool: "read_workflow", params: { runId: [51849533596, 51849533001] } },
+      { tool: "read_workflow", params: { runId: 51849533596 } },
+    ]);
   });
 
   it("quotes at most the first 80 characters of an argument", async () => {

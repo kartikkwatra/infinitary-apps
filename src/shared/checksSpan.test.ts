@@ -106,7 +106,7 @@ describe("the checks cell's time", () => {
   it("puts the start and the last reading on rest, either part only where it is known", () => {
     const span = checksSpanOf({ ci: "pending", ciStartedAt: started });
     expect(checksRestWords(span, read)).toMatch(
-      /^Started \d{1,2}:\d{2}\S* ?\S* · read \d{1,2}:\d{2}/,
+      /^Started \d{1,2}:\d{2}\S* ?\S*\sread \d{1,2}:\d{2}/,
     );
     expect(checksRestWords(null, read)).toMatch(/^Read \d{1,2}:\d{2}/);
     expect(checksRestWords(null, null)).toBe("");
@@ -146,18 +146,18 @@ describe("the checks cell's time as facts", () => {
     const span = checksSpanOf({ ci: "green", ciStartedAt: started, ciFinishedAt: finished });
     const counts = saidPart("taskChecksPassedCount", { count: 3 });
     expect(englishOf(checksRestSaid(span, read, read, counts))).toBe(
-      `3 passed in 3m · started ${clock(started)} · read ${clock(read)}`,
+      `3 passed in 3m\u2003started ${clock(started)}\u2003read ${clock(read)}`,
     );
     expect(englishOf(checksRestSaid(span, read, read))).toBe(
-      `started ${clock(started)} · read ${clock(read)}`,
+      `started ${clock(started)}\u2003read ${clock(read)}`,
     );
     expect(englishOf(checksRestSaid(null, read, read, counts))).toBe(
-      `3 passed · read ${clock(read)}`,
+      `3 passed\u2003read ${clock(read)}`,
     );
     expect(englishOf(checksRestSaid(null, read, read))).toBe(`read ${clock(read)}`);
     setCurrentLanguage("de");
     expect(wordSaid(checksRestSaid(span, read, read, counts))).toBe(
-      `3 erfolgreich in 3 Min. · gestartet ${clock(started)} · gelesen ${clock(read)}`,
+      `3 erfolgreich in 3 Min.\u2003gestartet ${clock(started)}\u2003gelesen ${clock(read)}`,
     );
   });
 });

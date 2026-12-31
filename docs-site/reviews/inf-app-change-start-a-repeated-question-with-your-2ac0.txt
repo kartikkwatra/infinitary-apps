@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed de/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed es/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed fr/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed ja/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed ko/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed pt-br/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed ru/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed vi/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed zh-hans/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16
+reviewed zh-hant/cards-and-decisions.md #the-reply-field-and-the-thread read=5dcf7662dff99da9 lines=13be742a,0d7aa9f1,9fae3d91,b07a54a5,5a31ac38,9b7e9125,2bb3de16

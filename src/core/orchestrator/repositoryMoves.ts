@@ -196,6 +196,9 @@ export class RepositoryMoves {
           branch: record.branch || defaultTaskBranch(record.id),
           repoDir: record.repoDir,
         });
+        if (retired.outcome === "kept" && retired.mounts)
+          // i18n-exempt: a tool answer served to the first mate, not shown to a person
+          return `its working copy could not be removed (${retired.reason}), so it keeps its repository; try the move again.`;
         if (retired.outcome === "kept")
           // i18n-exempt: a tool answer served to the first mate, not shown to a person
           return `its working copy could not be saved before removal (${retired.reason}), so it keeps its repository; try the move again.`;

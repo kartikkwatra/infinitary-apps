@@ -1,5 +1,5 @@
 import { CARD_REPLY_MAX_CHARS } from "@shared/cards";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setup } from "../../../tests/helpers/cardServiceHarness";
 import type { EmittedCardInput } from "../session/tools";

@@ -33,6 +33,9 @@ export type Issue = {
   comments: Comment[];
   pull?: boolean;
   mentions?: Mention[];
+  /** The account that filed it and its words, where a test turns on them. */
+  author?: string;
+  body?: string;
 };
 
 /** GitHub's issue API for issue 412, in memory; `before` runs just before each write lands. */
@@ -73,8 +76,9 @@ export function fakeGitHub(
     repository_url: "https://api.github.com/repos/infinitary-labs/infinitary-apps",
     created_at: iso(FILED),
     comments: issue.comments.length,
-    user: { login: "octo-reporter", type: "User" },
+    user: { login: issue.author ?? "octo-reporter", type: "User" },
     author_association: "NONE",
+    body: issue.body,
     labels: [...issue.labels].map((name) => ({ name })),
     ...(issue.pull ? { pull_request: { url: "https://api.github.com/pulls/412" } } : {}),
   });
@@ -215,25 +219,27 @@ export const digestOf = (kind: Kind) => ({
 export type Gh = ReturnType<typeof fakeGitHub>["gh"];
 export const readItems = (gh: Gh) => fetchItems(gh as unknown as GitHubReader, [412]);
 
-/** The gate's decisions on what the agents answered to `read`, the issue as they saw it. */
+/** The gate's decisions on what the agents answered to `read`, the issue as they saw it; `said` is the draft's words in place of the kind's own. */
 export async function gated(
   kind: Kind,
   gh: Gh,
   read?: Awaited<ReturnType<typeof readItems>>,
   answers: ReturnType<typeof judgedAs> = judgedAs(kind),
+  said: string = KINDS[kind].text,
 ) {
-  const { text, disposition, offer, odd } = KINDS[kind];
+  const { disposition, offer, odd } = KINDS[kind];
+  const digest = dateDigest({ items: [digestOf(kind)] }, read ?? (await readItems(gh)));
   const claim = { text: "the list filters by project", restsOn: "file", ref: "docs/tasks.md" };
   const decisions: Decided[] = gateBatch({
     batch: [412],
-    digest: dateDigest({ items: [digestOf(kind)] }, read ?? (await readItems(gh))),
+    digest,
     drafts: {
       drafts: [
         {
           number: 412,
           kind: "issue",
-          author: "octo-reporter",
-          body: text,
+          author: digest.items[0]!.author,
+          body: said,
           noMark: disposition === null,
           disposition,
           offer,

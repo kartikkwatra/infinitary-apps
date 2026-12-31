@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "removed-private-site-stays-blocked",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A private site you remove stays blocked on your other computers",
+      "body": "When you remove a site from Private sites in Settings, task browsers on a computer that runs work stay blocked from it even when an older copy of the list arrives late over a slow connection. Your organization's browser rules hold there in the same way.",
+      "noPicture": "The fix is a site that stays blocked in a rare order of messages between two computers, which no screen shows.",
+      "noDocsSite": "The crew's browser page already says the Private sites list applies on all your computers, and this fix makes that hold in one more case.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

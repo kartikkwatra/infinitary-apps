@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import { placementNamedModelWait } from "@shared/placement";
 import type { ComputerForges } from "@shared/signIns";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
@@ -332,6 +333,7 @@ describe("a task's own Runs on", () => {
     seedTask(home.tasks, { id: "t-here", title: "header", status: "queued", repoId: repo.id });
     expect(home.supervisor.placement.runsOnFact(recordOf(home, "t-here"))).toEqual({
       label: "This computer",
+      labelSaid: said("recordRunsOnThisComputer"),
       source: "project",
     });
     await home.supervisor.starts.dispatchQueuedTask("t-here");
@@ -560,6 +562,7 @@ describe("a task's own Runs on", () => {
     });
     expect(home.supervisor.placement.runsOnFact(recordOf(home, "t-own-part"))).toEqual({
       label: "This computer",
+      labelSaid: said("recordRunsOnThisComputer"),
       source: "task",
     });
 
@@ -692,11 +695,11 @@ describe("a task's own Runs on", () => {
     seedTask(home.tasks, { id: "t-loose", title: "loose", status: "queued" });
     expect(refusal("t-loose")).toBeUndefined();
     expect(refusal("t-loose", "a-mac-that-only-controls")).toBe(
-      "No computer that runs work has that deviceId. Look with app_state.",
+      "No computer that runs work has that deviceId. Look with infinitary-app-axi state.",
     );
     seedTask(home.tasks, { id: "t-fine", title: "fine", status: "queued", repoId: repo.id });
     expect(refusal("t-fine", "a-mac-that-only-controls")).toBe(
-      "No computer that runs work has that deviceId. Look with app_state.",
+      "No computer that runs work has that deviceId. Look with infinitary-app-axi state.",
     );
     expect(refusal("t-fine")).toBeUndefined();
     expect(refusal("t-fine", "this-mac")).toBeUndefined();

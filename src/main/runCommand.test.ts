@@ -1370,4 +1370,35 @@ describe("following the installed app", () => {
     vi.advanceTimersByTime(180_000);
     expect(updated).toHaveBeenCalledTimes(1);
   });
+
+  // INF-20987: once the installed program is another file than the one running, the running
+  // one gives way, exactly once, and never while the installed one is there or out of place.
+  it("gives way once, at the first reading of another program, over every order of 6 readings", () => {
+    vi.useFakeTimers();
+    const kinds = ["running", "new", null] as const;
+    let cases = 0;
+    for (let order = 0; order < kinds.length ** 6; order += 1) {
+      const readings = Array.from(
+        { length: 6 },
+        (_, at) => kinds[Math.floor(order / kinds.length ** at) % kinds.length] ?? null,
+      );
+      let read = 0;
+      const gaveWayAt: number[] = [];
+      const stop = followInstalledProgram({
+        path: "/Applications/Infinitary.app/Contents/MacOS/Infinitary",
+        running: "running",
+        every: 1_000,
+        forMs: 5_000,
+        identity: () => readings[read++] ?? null,
+        updated: () => gaveWayAt.push(read),
+      });
+      vi.advanceTimersByTime(10_000);
+      stop();
+      // Five readings fit in the 5 s it follows; the sixth is past them.
+      const first = readings.slice(0, 5).indexOf("new");
+      expect(gaveWayAt, JSON.stringify(readings)).toEqual(first < 0 ? [] : [first + 1]);
+      cases += 1;
+    }
+    expect(cases).toBe(729);
+  });
 });

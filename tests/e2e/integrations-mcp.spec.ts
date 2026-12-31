@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import { WRITE_ANSWERED_LEAD } from "../../src/core/orchestrator/deliveryWakes";
 import { ACTIONS } from "../../src/shared/actions";
 import { formatNumber } from "../../src/shared/i18n/format";
@@ -13,7 +14,6 @@ import {
   INTEGRATIONS_BROWSER_SIGN_IN_WORDS,
   INTEGRATIONS_MCP_WORDS,
   INTEGRATIONS_WORDS,
-  integrationApprovalsTitle,
   integrationApprovalTitle,
   MCP_RUNS_MAX,
   mcpOwnAppReturn,
@@ -24,6 +24,7 @@ import { serveSignInNotes } from "../helpers/mcpSignInStandIn";
 import { addedNote, NOTES_ADD_TOOL, NOTES_LIST_TITLE, SAMPLE_NOTES } from "../helpers/mcpStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
 import { serveSlack } from "../helpers/slackStandIn";
+import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { handoverCard, leaveSettings, offeredCard } from "./handoverCards";
 import { askFirstmate } from "./lastTurn";
@@ -176,7 +177,9 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
     await pressKey(runsField, "Enter");
 
     const row = tab.locator('[data-integration-row="mcp-notes"]');
-    await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+    await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+      timeout: 30_000,
+    });
     await expect(form).toHaveCount(0);
     await expect(tab.locator('[data-integration-toggle="mcp-notes"]')).toHaveAttribute(
       "aria-expanded",
@@ -190,7 +193,7 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
       actions.locator(`[data-integration-action="${NOTES_ADD_TOOL}"] [data-integration-rule]`),
     ).toHaveText(INTEGRATION_RULE_WORDS.ask);
     await expect(actions.locator('[data-integration-event="resource_changed"]')).toContainText(
-      INTEGRATIONS_MCP_WORDS.events,
+      sentenceCase(INTEGRATIONS_MCP_WORDS.events),
     );
     // The row's line never draws the command; the open row draws it whole under its actions.
     await expect(row).not.toContainText(runs);
@@ -245,7 +248,7 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
     await input.click();
     await input.fill(`${SPAWN_PROMPT_MARKER} ${title}`);
     await input.press("Enter");
-    const approvalTitle = integrationApprovalTitle(NOTES_LIST_TITLE, MCP_NOTES_NAME);
+    const approvalTitle = askTitle.action(title, NOTES_LIST_TITLE, MCP_NOTES_NAME);
     const approval = await approvalFor(approvalTitle);
     await expect(cardBody(page, approvalTitle).locator("body")).toContainText(MCP_NOTES_REASON);
     const evidenceDir = process.env.INFINITARY_TASK_EVIDENCE_DIR;
@@ -257,10 +260,7 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
       await regionShot(approval, join(evidenceDir, "read-approval-after.png"));
       await heroShot(app, page, { region: approval, name: "integration-action-approval" });
     }
-    await pressKey(
-      approval.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.always, exact: true }),
-      "Enter",
-    );
+    await pressAllow(approval, "always");
 
     const outcome = async (): Promise<string> =>
       page.evaluate(async (wanted) => {
@@ -280,7 +280,7 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
     ).toBe("allow");
     await input.fill(`${SPAWN_PROMPT_MARKER} ${MCP_NOTES_CHANGE_MARKER}`);
     await input.press("Enter");
-    const outwardTitle = integrationApprovalTitle(NOTES_ADD_TOOL, MCP_NOTES_NAME);
+    const outwardTitle = askTitle.action(MCP_NOTES_CHANGE_MARKER, NOTES_ADD_TOOL, MCP_NOTES_NAME);
     let outward = await approvalFor(outwardTitle);
     // A refusal runs nothing and does not turn this action into Always allowed.
     await pressKey(
@@ -314,10 +314,7 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
       if (await maximize.count()) await pressKey(maximize, "Enter");
       await regionShot(outward, join(evidenceDir, "outward-approval-after.png"));
     }
-    await pressKey(
-      outward.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-      "Enter",
-    );
+    await pressAllow(outward, "once");
     await expect
       .poll(async () => JSON.parse(readFileSync(notes, "utf8")).notes)
       .toContain(MCP_NOTES_REMINDER);
@@ -379,10 +376,7 @@ test("the first mate's own change on an MCP server waits for the app's card, the
     INTEGRATION_APPROVAL_WORDS.once,
   );
   expect(JSON.parse(readFileSync(notes, "utf8")).notes).not.toContain(MCP_NOTES_FIRSTMATE_REMINDER);
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect
     .poll(async () => JSON.parse(readFileSync(notes, "utf8")).notes)
     .toContain(MCP_NOTES_FIRSTMATE_REMINDER);
@@ -415,7 +409,7 @@ test("a crewmate's change allowed for the rest of its task runs its next call wi
   await input.click();
   await input.fill(`${SPAWN_PROMPT_MARKER} ${MCP_NOTES_TWICE_MARKER}`);
   await input.press("Enter");
-  const title = integrationApprovalTitle(NOTES_ADD_TOOL, MCP_NOTES_NAME);
+  const title = askTitle.action(MCP_NOTES_TWICE_MARKER, NOTES_ADD_TOOL, MCP_NOTES_NAME);
   const card = await approval(page, title);
   // An MCP server's action is covered whole (src/core/integrations/scopes.ts).
   await expect(
@@ -444,10 +438,7 @@ test("a crewmate's change allowed for the rest of its task runs its next call wi
     await regionShot(card, join(evidenceDir, "task-allow-approval-after.png"));
     await heroShot(app, page, { region: card, name: "integration-allow-for-task" });
   }
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.task, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "task");
 
   await expect
     .poll(async () => JSON.parse(readFileSync(notes, "utf8")).notes, { timeout: 60_000 })
@@ -492,7 +483,7 @@ test("a crewmate's asks to one connection fold into one card, and a row unticked
   await input.click();
   await input.fill(`${SPAWN_PROMPT_MARKER} ${MCP_NOTES_THREE_MARKER}`);
   await input.press("Enter");
-  const title = integrationApprovalsTitle(MCP_NOTES_THREE.length, MCP_NOTES_NAME);
+  const title = askTitle.actions(MCP_NOTES_THREE_MARKER, MCP_NOTES_THREE.length, MCP_NOTES_NAME);
   const card = await approval(page, title);
   const frame = cardBody(page, title);
   const rows = frame.locator("[data-inf-ask-row]");
@@ -528,13 +519,7 @@ test("a crewmate's asks to one connection fold into one card, and a row unticked
     await regionShot(card, join(evidenceDir, "fold-approval-after.png"));
     await heroShot(app, page, { region: card, name: "integration-fold-asks" });
   }
-  await pressKey(
-    card.getByRole("button", {
-      name: INTEGRATION_APPROVAL_WORDS.once,
-      exact: true,
-    }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
 
   await expect
     .poll(async () => JSON.parse(readFileSync(notes, "utf8")).notes, { timeout: 60_000 })
@@ -569,7 +554,8 @@ test("a crewmate's asks to one connection fold into one card, and a row unticked
  *   the page's address, with Open the page again taking the keyboard; that
  *   button opens the same page again, and once the browser comes back the
  *   row opens on the server's tools, its lasting key in Secrets and in no
- *   file.
+ *   file. Sign in again from the row's menu, and then Remove, each leave a
+ *   note saying where the service may still list Infinitary (INF-6515).
  * - Data: the stand-in notes server behind its sign-in
  *   (`tests/helpers/mcpSignInStandIn.ts`), both on this computer.
  * - Completion signal: the row's tools, and the stand-in's record of one
@@ -638,7 +624,9 @@ test("an MCP server that asks for a sign-in signs in from Settings by keys", asy
         m.integrationsSignInPageSignedIn({ name: MCP_NOTES_NAME }),
       );
       const row = tab.locator('[data-integration-row="mcp-notes"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       await expect(tab.locator("[data-integration-mcp-signing-in]")).toHaveCount(0);
       const actions = tab.locator('[data-integration-actions="mcp-notes"]');
       await expect(
@@ -655,6 +643,41 @@ test("an MCP server that asks for a sign-in signs in from Settings by keys", asy
         .join("\n");
       for (const key of [...stand.lasting, ...stand.access]) expect(written).not.toContain(key);
       expect(JSON.stringify(view)).not.toContain([...stand.lasting][0]);
+    });
+
+    // Each sign-in registers Infinitary anew, and the service may go on listing the earlier
+    // registration (INF-6515): the note names where the person clears it.
+    const tab = settingsSection(page, "integrations");
+    const row = tab.locator('[data-integration-row="mcp-notes"]');
+    const label = m.settingsIntegrationsActionsLabel({ name: MCP_NOTES_NAME });
+    const menuItem = async (name: string) => {
+      await pressKey(row.getByRole("button", { name: label }), "Enter");
+      await pressKey(
+        page.getByRole("menu", { name: label }).getByRole("menuitem", { name }),
+        "Enter",
+      );
+    };
+    const note = tab.locator("[data-integration-mcp-leftover]");
+
+    await test.step("Sign in again says the service may list Infinitary once for each sign-in", async () => {
+      await expect(note).toHaveCount(0);
+      await menuItem(m.settingsIntegrationsSignInAgain());
+      await expect.poll(async () => (await opened()).length, { timeout: 30_000 }).toBe(3);
+      await stand.browse((await opened())[2] ?? "");
+      await expect(note).toHaveAttribute("data-integration-mcp-leftover", "signed-in-again", {
+        timeout: 30_000,
+      });
+      await expect(note).toHaveText(
+        m.integrationsMcpLeftoverSignedInAgain({ name: MCP_NOTES_NAME }),
+      );
+      expect(stand.clients.size).toBe(2);
+    });
+
+    await test.step("Remove says where to remove Infinitary at the service", async () => {
+      await menuItem(INTEGRATIONS_MCP_WORDS.remove);
+      await expect(row).toHaveCount(0);
+      await expect(note).toHaveAttribute("data-integration-mcp-leftover", "removed");
+      await expect(note).toHaveText(m.integrationsMcpLeftoverRemoved({ name: MCP_NOTES_NAME }));
     });
   } finally {
     await launched?.close();
@@ -775,7 +798,9 @@ test("an MCP server that needs an app of your own signs in with its ID and secre
 
     await test.step("the row opens, the secret in no file or view", async () => {
       const row = tab.locator('[data-integration-row="mcp-notes"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       expect([...stand.clients.keys()]).toEqual([appId]);
       expect(stand.lasting.size).toBe(1);
       expect(stand.tokenHosts).toEqual([tokenHost]);
@@ -900,7 +925,9 @@ test("Slack connects through the team's own app from its setup by keys, and the 
 
     await test.step("the row keeps Slack's address with Slack's effects, the secret in no file or view", async () => {
       const row = tab.locator('[data-integration-row="mcp-slack"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       expect([...slack.clients.keys()]).toEqual([appId]);
       expect(slack.lasting.size).toBe(1);
       const view = await page.evaluate(() => window.infinitary.integrations.list());

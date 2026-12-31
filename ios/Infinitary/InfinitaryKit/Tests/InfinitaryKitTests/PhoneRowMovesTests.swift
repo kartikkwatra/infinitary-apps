@@ -156,6 +156,21 @@ struct PhoneRowMovesTests {
         }
     }
 
+    /// INF-18586: a shortage a newer Mac names has no words here, so the phone offers no Start now it could not ask about,
+    /// and the row still reads.
+    @Test func aShortageThePhoneCannotWordOffersNoStartNow() throws {
+        let text = try #require(String(data: fixtureData(), encoding: .utf8))
+        let known = try JSONDecoder().decode(Fixture.self, from: Data(text.utf8))
+        let newer = try JSONDecoder().decode(Fixture.self, from: Data(text.replacing(#/"short": ?"critical"/#, with: #""short":"disk""#).utf8))
+        let name = "queued, waiting for room: critical"
+        let before = try #require(known.readings.first { $0.name == name }).row
+        let row = try #require(newer.readings.first { $0.name == name }).row
+        #expect(before.queueWait?.startNow?.short == .critical)
+        #expect(row.queueWait?.line == before.queueWait?.line, "The wait still reads")
+        #expect(row.queueWait?.startNow == nil)
+        #expect(PhoneRecord.bar(row)?.next == nil, "The record offers no Start now")
+    }
+
     @Test func dropTaskAsksInTheRecordsWords() throws {
         let recorded = try fixture()
         #expect(recorded.drops.count > 4)

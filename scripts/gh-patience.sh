@@ -15,6 +15,8 @@
 #   release_assets <repo> <tag>
 #       the names of a release's files, one a line. Returns 1 only when
 #       GitHub says there is no such release, and 2 when it said neither.
+#   tag_named <repo> <tag>
+#       the tag's full name, with the same returns for a tag.
 #   held_release upload|download <repo> <tag> <gh arguments>
 #       the same for a release already read or made.
 #
@@ -79,18 +81,23 @@ patient_gh() {
   [[ -z "$out" ]] || printf '%s\n' "$out"
 }
 
-# It asks the API rather than `gh release view`, which also looks for a draft
-# and answers "release not found" when GitHub refused the read of the
-# published release but found no draft (gh 2.96). A server error says nothing
-# about the release, so the read is sent again.
-release_assets() {
+# A server error says nothing about what was asked for, so the read is sent again.
+read_or_missing() {
   local pause=30
-  until patient_gh api "repos/$1/releases/tags/$2" --jq '.assets[].name'; do
+  until patient_gh api "$@"; do
     [[ "$GH_SAID" != *"(HTTP 404)"* ]] || return 1
     [[ "$GH_SAID" =~ HTTP\ 5[0-9][0-9] ]] && wait_for_github "$pause" || return 2
     pause=$((pause * 2))
   done
 }
+
+# It asks the API rather than `gh release view`, which also looks for a draft
+# and answers "release not found" when GitHub refused the read of the
+# published release but found no draft (gh 2.96).
+release_assets() { read_or_missing "repos/$1/releases/tags/$2" --jq '.assets[].name'; }
+
+# The ref itself, since commits/<tag> also answers for a branch of that name.
+tag_named() { read_or_missing "repos/$1/git/ref/tags/$2" --jq .ref; }
 
 # gh reads the release before it uploads or downloads, through the lookup
 # above, so its "release not found" may be a refusal: the release is read

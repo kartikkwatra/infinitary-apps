@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buildMenuSchema } from "../buildMenu";
 import { cardDraftChangedSchema, cardDraftChangeSchema, cardDraftsSchema } from "../cardDrafts";
 import {
   cardFilePieceSchema,
@@ -19,6 +20,7 @@ import {
   cardLinkResultSchema,
   cardLinksViewSchema,
   cardShareStateSchema,
+  linkPostSchema,
   shareChoicesSchema,
   shareLookSchema,
   sharePreviewResultSchema,
@@ -147,6 +149,20 @@ export const cardChannels = {
     reach: "views",
     request: z.tuple([z.string().min(1).max(256), z.string().min(1).max(256)]),
     response: reviewModelsSchema,
+  },
+  // The settings menu on a plan's approval (`build-menu.md`;
+  // docs/task-graph.md, "Settings picked at approval"): what it lists, with
+  // the models as the computer named last, the menu's pick, can serve them.
+  "inf:cards:build-menu": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([
+      z.string().min(1).max(256),
+      z.string().min(1).max(256),
+      z.string().min(1).max(256).nullable(),
+    ]),
+    response: buildMenuSchema,
   },
   // Each open card's unsent draft (`card-drafts.md`; docs/card-authoring.md,
   // "Unsent picks follow you"): a window reads every one at each welcome,
@@ -502,6 +518,22 @@ export const cardChannels = {
     reach: "views",
     request: z.tuple([z.string().min(1).max(128), shareChoicesSchema.nullable(), shareLookSchema]),
     response: sharePreviewResultSchema,
+  },
+  // What a post or chat would show for the link, drawn on the first mate's computer; it sends nothing of the card.
+  "inf:card-links:post": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(128), shareChoicesSchema, shareLookSchema]),
+    response: linkPostSchema,
+  },
+  // Preview in posts and chats, kept as every next link's start; an open link changes only on Update link.
+  "inf:card-links:post-switch": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.boolean()]),
+    response: okSchema,
   },
   "inf:card-links:create": {
     effect: "change",

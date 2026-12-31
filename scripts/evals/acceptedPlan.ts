@@ -163,8 +163,6 @@ export function scoreReadyPlanPieces(
   if (!started) failures.push("Record actual queue dispatches");
   else if (JSON.stringify([...started].sort()) !== JSON.stringify([...ready].sort()))
     failures.push("Start every ready piece and no blocked piece");
-  if ((run.calls ?? []).some((call) => call.name === "update_task" && call.args.start_now === true))
-    failures.push("Queued pieces start through the host, not manual start calls");
   for (let i = 0; i < pieces.length; i++) {
     const row = run?.state?.graph?.find((row) => row.id === pieces[i]);
     if (row?.status !== (ready.includes(pieces[i]!) ? "active" : "open"))

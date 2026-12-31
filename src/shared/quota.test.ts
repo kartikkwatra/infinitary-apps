@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatResetDate, panelQuotaSnapshot, type QuotaSnapshotView } from "./quota";
+import { panelQuotaSnapshot } from "./panelQuota";
+import { formatResetDate, type QuotaSnapshotView } from "./quota";
 
 /**
  * A panel granted `quota.snapshot` is handed `PanelQuotaSnapshot` and

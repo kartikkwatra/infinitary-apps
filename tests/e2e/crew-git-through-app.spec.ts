@@ -99,7 +99,7 @@ test("a crewmate's git reaches GitHub through the app, holding only its own key"
   // No sign-in, and no route to one, anywhere the shell can read.
   expect(readings).not.toContain(GITHUB_STUB_KEY);
   const env = section(readings, "env");
-  expect(env).not.toMatch(/^GIT_ASKPASS=/m);
+  expect(env).toMatch(/^GIT_ASKPASS=$/m);
   expect(env).not.toMatch(/^INFINITARY_GIT_SIGNIN_DIR=/m);
   expect(env).toMatch(/^INFINITARY_GIT_KEY=/m);
   const taskKeyText = section(readings, "key").trim();

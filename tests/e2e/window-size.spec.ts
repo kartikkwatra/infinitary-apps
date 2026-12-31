@@ -1150,8 +1150,8 @@ test("a rail keeps its body open when the other rail's headers partly gather int
   // Stopping the side panels' fold-and-reopen loop must not take away a body
   // that still fits above the main message.
   const userDataDir = scratchDir("infinitary-gathered-foot-");
-  // The app holds at most 16 panel frames, and a panel reopening over that
-  // cap shows its refusal instead of its body.
+  // These seeds stay well under the window's panel mount limit, so the
+  // panel reopening here shows its body instead of a mount refusal.
   seedHeaderStack(userDataDir, "left", 5, "top");
   seedHeaderStack(userDataDir, "left", 7);
   seedHeaderStack(userDataDir, "right", 1);

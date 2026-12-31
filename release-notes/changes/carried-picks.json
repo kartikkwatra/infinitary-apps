@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "carried-picks",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A question asked again starts with your earlier picks",
+      "body": "When a card ended before you answered and its author then asked the same question on a new card, you had to pick everything again. The new card now starts with the picks you left on the ended one, says how many were brought over, and has a Clear button, also ⌥⌘Z, that takes them off. It works on your computers and on iPhone, iPad and Android.",
+      "picture": {
+        "dark": "carried-picks-dark.webp",
+        "light": "carried-picks-light.webp",
+        "alt": "A new card with two picks already made, the line 2 picks brought over from the card that ended, and a Clear button beside it"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

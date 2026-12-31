@@ -121,26 +121,23 @@ export function voiceHoldOf(
   fromPhone = false,
 ): VoiceHold | undefined {
   if (clickOnlyForVoice(action, holds.skippingReviews, answers)) return "click";
-  if (fromPhone && leftToTheComputer(action)) return "click";
+  if (fromPhone && (takesTaskBrowser(action) || leftToTheComputer(action))) return "click";
   return heldForVoice(action, holds) ? "yes" : undefined;
 }
 
 /**
  * A button a phone's own tap leaves to the first mate's computer, so a call
  * from a phone leaves it there too (docs/live-voice.md, "From a phone"):
- * Settings and the other doors that open on the computer, a task's browser
- * the captain takes over there, and a Secrets decision, which asks for the
- * computer's own confirmation. A phone's tap sends a few Secrets choices
- * that hand nothing out, such as a bring's Don't bring; the voice leaves
- * those to the tap as well.
+ * Settings and the other doors that open on the computer, and a Secrets
+ * decision, which asks for the computer's own confirmation. A phone's tap
+ * sends a few Secrets choices that hand nothing out, such as a bring's Don't
+ * bring; the voice leaves those to the tap as well. A task's browser is not
+ * one: the phone takes it over, but only by a tap, since the phone checks it
+ * is the captain first.
  */
 export function leftToTheComputer(action: Pick<CardAction, "effect">): boolean {
   const effect = action.effect;
-  return (
-    opensSettings(action) ||
-    takesTaskBrowser(action) ||
-    (effect?.kind === "host" && effect.op === "secrets-decision")
-  );
+  return opensSettings(action) || (effect?.kind === "host" && effect.op === "secrets-decision");
 }
 
 function refused(refusal: string): VoiceCardActResult {

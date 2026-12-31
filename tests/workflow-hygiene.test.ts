@@ -19,6 +19,7 @@ type Step = {
   id?: string;
   if?: string;
   "continue-on-error"?: boolean | string;
+  "timeout-minutes"?: number;
   "working-directory"?: string;
   env?: Record<string, string>;
   run?: string;
@@ -30,6 +31,7 @@ type Job = {
   steps?: Step[];
   uses?: string;
   permissions?: Permissions;
+  "timeout-minutes"?: number | string;
   defaults?: { run?: { "working-directory"?: string } };
 };
 type Workflow = { permissions?: Permissions; jobs: Record<string, Job> };
@@ -355,6 +357,7 @@ describe("every workflow", () => {
       "linux-packages.yml:build",
       "linux-packages.yml:build-arm64",
       "mac-installer.yml:build",
+      "mac-installer.yml:build-again",
       "release.yml:release",
       "windows.yml:build",
     ]);
@@ -464,31 +467,40 @@ describe("every workflow", () => {
   // Release run 43797927228 lost seven of its eight Linux package checks at
   // actions/checkout: GitHub answered "Repository not found." to every job's
   // token for about three minutes, past the action's own three tries in about
-  // 40 seconds, and a failed main check is never run again. So every checkout
-  // in a workflow that main's check or a release reaches may fail, the next
-  // step waits until GitHub takes the token again, and the same checkout runs
-  // once more (docs/testing.md, "GitHub refusing a job's token";
+  // 40 seconds. Runs 52223405021 and 52406961668 lost a job each to a fetch
+  // that hung until the job's own time limit, git's low speed limit set in
+  // both. So every checkout ends at a limit of its own and may fail, the next
+  // step waits until GitHub takes the token, and the same checkout runs once
+  // more (docs/testing.md, "A checkout GitHub refuses or leaves hanging";
   // tests/checkout-patience.test.ts runs the wait against a stand-in).
-  it("waits out GitHub refusing the job's token at every checkout of main's check and a release", () => {
-    const reached = mainAndReleaseReach();
+  it("bounds every checkout, waits for GitHub, then checks out once more", () => {
     const wait = load("main.yml").jobs.sort?.steps?.find(
       (step) => step.name === "Wait until GitHub takes the job's token",
     )?.run;
     expect(wait).toContain("info/refs?service=git-upload-pack");
     const patient: string[] = [];
-    for (const file of reached) {
+    for (const file of workflows) {
       for (const [id, job] of Object.entries(load(file).jobs)) {
         const steps = job.steps ?? [];
+        let longest = 0;
         for (let at = 0; at < steps.length; at++) {
           const step = steps[at];
-          // A checkout is actions/checkout or a plain git step that makes the
-          // job's own folder a repository (release.yml's narrowed checkouts);
-          // one fetching a version into a folder of its own is no checkout.
-          const plain = /\bgit init (-q|--quiet) \.\n/.test(step?.run ?? "");
+          // A checkout is actions/checkout, a plain git step that makes the
+          // job's own folder a repository (release.yml's narrowed checkouts),
+          // or a fetch a step tries in a loop of its own.
+          const plain =
+            /\bgit init (-q|--quiet) \.\n/.test(step?.run ?? "") ||
+            /\bfor try in [\d ]+; do\n[^\n]*\bgit\b[^\n]* fetch\b/.test(step?.run ?? "");
           if (!step || !(step.uses?.startsWith("actions/checkout@") || plain)) continue;
           const where = `${file}:${id} step ${at + 1}`;
           expect(step.id, `${where} names its checkout`).toMatch(/^[a-z-]+$/);
           expect(step["continue-on-error"], `${where} may fail`).toBe(true);
+          // Main's whole history with every file takes up to about five
+          // minutes, and every other checkout about two.
+          const whole = step.with?.["fetch-depth"] === 0 && step.with.filter === undefined;
+          const limit = step["timeout-minutes"] ?? Number.POSITIVE_INFINITY;
+          expect(limit, `${where} ends a fetch that hangs`).toBeLessThanOrEqual(whole ? 10 : 5);
+          longest = Math.max(longest, limit);
           const failed = `\${{ !cancelled() && steps.${step.id}.outcome == 'failure' }}`;
           const [waits, again] = [steps[at + 1], steps[at + 2]];
           expect(waits, `${where} waits for the token next`).toMatchObject({
@@ -503,21 +515,35 @@ describe("every workflow", () => {
             expect(waits?.["working-directory"], where).toBe("${{ runner.temp }}");
           expect(again, `${where} checks out once more after the wait`).toMatchObject({
             if: failed,
+            "timeout-minutes": limit,
             ...(plain ? { run: step.run } : { uses: step.uses }),
           });
-          expect(again?.with, `${where} checks out the same again`).toEqual(step.with);
-          expect(again?.env, `${where} checks out the same again`).toEqual(step.env);
+          for (const same of ["with", "env", "working-directory"] as const)
+            expect(again?.[same], `${where} checks out the same again`).toEqual(step[same]);
           expect(again?.["continue-on-error"], `${where} fails the job the second time`).toBe(
             undefined,
           );
           patient.push(`${file}:${id}`);
           at += 2;
         }
+        // A job has room for a hung checkout, the wait's ten minutes and the
+        // second checkout, with five more for its own work. A limit chosen by
+        // the run's inputs is held at its shortest.
+        const limits = [...String(job["timeout-minutes"] ?? "").matchAll(/(?:^|[&|] )(\d+)/g)];
+        for (const [, minutes] of longest > 0 ? limits : [])
+          expect(
+            Number(minutes),
+            `${file}:${id} has room for its second checkout`,
+          ).toBeGreaterThanOrEqual(2 * longest + 15);
       }
     }
-    // The jobs refused in that run, main's check, and the signing job.
+    // The jobs refused or left hanging in those runs, main's check, the
+    // branch check and the signing job.
     expect(patient).toEqual(
       expect.arrayContaining([
+        "android.yml:journeys",
+        "ci.yml:code-checks",
+        "docs-site.yml:build-and-check",
         "linux-packages.yml:check",
         "main.yml:sort",
         "verify.yml:lane",

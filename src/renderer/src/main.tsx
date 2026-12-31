@@ -13,6 +13,7 @@ import { startPrivateOnScreen } from "./app/privateOnScreen";
 import { useShellStore } from "./app/store";
 import { followUnsentWords } from "./app/unsentWords";
 import { CallChipPage, isCallChipPage } from "./call/CallChipPage";
+import { followWindowParked } from "./character/parkedWindow";
 import { registerDesignFixtures } from "./design/fixtures";
 import { OverlayRoot } from "./overlay/OverlayRoot";
 import { isCardOverlayPage } from "./overlay/overlayPage";
@@ -54,6 +55,8 @@ const chip = isCallChipPage();
 if (!overlay && !chip) startWindow();
 
 function startWindow(): void {
+  // The figures stop while the window is parked past a display's edge (character/motion.ts).
+  followWindowParked();
   // The core's snapshot mounts the captain's own panels and the ones he
   // added through the same host, each drawn in a frame of its own.
   // The app's own panels that wait on a gate - Knowledge, in an alpha or

@@ -4,6 +4,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { describe, expect, it } from "vitest";
 import tokyoClock from "../../../tests/fixtures/personal-skills/tokyo-clock/manifest.json";
 import { harness } from "../../../tests/helpers/pluginInstallerHarness";
+import { checkoutScratchDir } from "../../../tests/helpers/scratchDirs";
 import { consentCardId } from "./pluginInstaller";
 
 /**
@@ -15,7 +16,9 @@ import { consentCardId } from "./pluginInstaller";
  */
 describe.runIf(process.platform === "win32")("a panel from a person's own Windows folder", () => {
   it("is added with no maker, from a card naming the whole folder", async () => {
-    const h = await harness();
+    // The personal workspace starts as a real git repository, whose commit can
+    // wait seconds on the temp folder's disk (docs/testing/flush-heavy-tests.md).
+    const h = await harness({ scratch: checkoutScratchDir });
     try {
       const folder = h.plugin("my-clock", {
         "manifest.json": JSON.stringify(tokyoClock),

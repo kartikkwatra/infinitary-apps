@@ -2,6 +2,7 @@ import { windowFrameText } from "@shared/browserFrames";
 import { type DrawnMark, keyStep, middleBox, movedBox, sizedBox } from "@shared/cardNoteMarks";
 import type { NotePlace } from "@shared/cardNotes";
 import { isDrawingSource } from "@shared/cardPictures";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
@@ -18,9 +19,9 @@ import {
   HEADING_STYLE,
   META_STYLE,
   NO_DRAG,
-  reducedMotion,
   tabRing,
   useViewerFade,
+  useViewerKeys,
   VIEWER_ICON,
   ViewerShell,
 } from "./ViewerShell";
@@ -515,12 +516,8 @@ export function PictureViewer({
 
   // The keys, while it is open. Captured at the window so they reach the
   // viewer wherever focus stands and never the stack's paging or the
-  // shell's own Escape underneath. The listener stays put while the viewer
-  // is open and reads the newest handler: a listener swapped while a key is
-  // being dispatched, as an earlier window listener's state change can make
-  // React do, never hears that key.
-  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
-  keyHandler.current = (event: KeyboardEvent) => {
+  // shell's own Escape underneath.
+  useViewerKeys(leaving, (event: KeyboardEvent) => {
     // The picture's menu takes the keys while it is open: its Esc closes it alone.
     if (menuAt) return;
     // A dialog of its own over the viewer, the note popover, keeps its keys.
@@ -616,13 +613,7 @@ export function PictureViewer({
     if (!handled) return;
     event.preventDefault();
     event.stopPropagation();
-  };
-  useEffect(() => {
-    if (leaving) return;
-    const onKey = (event: KeyboardEvent) => keyHandler.current(event);
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [leaving]);
+  });
 
   // A queued mark opened from its note is written again where it is drawn, once it is drawn.
   const again = point?.again;
@@ -678,7 +669,7 @@ export function PictureViewer({
   ) : pictures.length > 1 ? (
     <>
       <span dir="ltr">{`${index + 1} / ${pictures.length}`}</span>
-      {picture.where ? ` · ${picture.where}` : ""}
+      {picture.where ? `${FACT_GAP}${picture.where}` : ""}
     </>
   ) : (
     dims
@@ -1198,8 +1189,8 @@ export function PictureViewer({
           hidden={demo !== undefined && !said}
           data-picture-hint=""
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             minHeight: "1lh",
           }}

@@ -88,6 +88,8 @@ export const FRAME_KEYBOARD_SCRIPT = `  // The keyboard rests on a key as the po
     if (visual.on) { visualMove(key); return; }
     var target = document.activeElement || document.body;
     if (!target) return;
+    // The captain's own key, which the events made for it here do not say.
+    form.acted = true;
     var init = { key: key, code: key, bubbles: true, cancelable: true, composed: true };
     var unused = target.dispatchEvent(new KeyboardEvent("keydown", init));
     target.dispatchEvent(new KeyboardEvent("keyup", init));

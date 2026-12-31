@@ -92,7 +92,7 @@
   "panelCommandRecording": "Hay una grabación en curso",
   "panelCouldNotOpen": "No se pudo abrir este panel. {failure}",
   "panelExpand": "Expandir {title}",
-  "panelExpandFolded": "Expandir {title} · plegado por falta de espacio",
+  "panelExpandFolded": "Expandir {title}, plegado por falta de espacio",
   "panelFailingAsk": "Preguntar al primer oficial",
   "panelFailingAsked": "Preguntado",
   "panelFailingClears": "Lo vuelve a intentar por sí solo, y esto desaparece con la primera lectura que funcione.",

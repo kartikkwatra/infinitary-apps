@@ -19,6 +19,10 @@ export type WatchedJob = {
   started: string;
   completed: string | null;
   failedStep?: string;
+  /** Steps GraphQL says a job holds, past those it answered. */
+  steps?: number;
+  /** A check another tool added to the run's suite, which GraphQL lists and which is no job. */
+  notAJob?: true;
 };
 
 export type WatchedRunFixture = {
@@ -38,16 +42,25 @@ export type WatchedRunFixture = {
   started: string;
   updated: string;
   jobs: WatchedJob[];
+  /** Jobs of the attempt before a rerun, which GitHub still answers by their own number. */
+  earlier?: WatchedJob[];
   /** The open pull request GitHub links the run to; none for a pushed branch's own run. */
   pull?: number;
   /** GraphQL answers null for it, as for an item it left out. */
   leftOut?: true;
   /** GraphQL says it holds this many checks, past the page it answered. */
   total?: number;
+  /** The checks of all its attempts; a rerun lists every job again unless this says otherwise. */
+  every?: number;
+  /** GraphQL answers it as this other run's number. */
+  answeredAs?: number;
 };
 
 export const OWNER = "acme";
 export const PROJECT = "meter";
+/** Where GitHub's signed redirect leads a log's reader; its reads count toward no limit. */
+const STORAGE = "productionresultssa4.blob.core.windows.net";
+const FAILED_CHECKS = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
 /** The start of every fixture run: when run 51849533596 of the project was created. */
 export const CREATED = "2026-12-25T21:00:47Z";
 
@@ -100,8 +113,15 @@ export function watchedGitHub(
   /** Every request, and whether GitHub counts it: a 304 is free, and GraphQL has its own limit. */
   const requests: { method: string; path: string; counted: boolean; body: string }[] = [];
   /** Without `limits` no answer names a limit. */
-  const control: { refuse: Refuse; statuses: Record<string, object[]>; limits?: GitHubLimits } = {
+  const control: {
+    refuse: Refuse;
+    statuses: Record<string, object[]>;
+    limits?: GitHubLimits;
+    /** A job's stored log, by its storage path. */
+    log: (path: string) => string;
+  } = {
     refuse: () => undefined,
+    log: (path) => `2026-12-25T21:00:50Z log of job ${path.slice(1)}`,
     statuses: {},
   };
   const repository = { id: 1, full_name: `${owner}/${PROJECT}` };
@@ -129,6 +149,12 @@ export function watchedGitHub(
     mergeable_state: "clean",
   });
 
+  const stepsOf = (job: WatchedJob) => [
+    { name: "Set up job", status: "completed", conclusion: "success", number: 1 },
+    ...(job.failedStep
+      ? [{ name: job.failedStep, status: "completed", conclusion: "failure", number: 2 }]
+      : []),
+  ];
   const restJob = (run: WatchedRunFixture, job: WatchedJob) => ({
     id: job.id,
     run_id: run.id,
@@ -138,9 +164,11 @@ export function watchedGitHub(
     status: job.status,
     conclusion: job.conclusion,
     runner_id: 7,
-    steps: job.failedStep
-      ? [{ name: job.failedStep, number: 1, status: "completed", conclusion: "failure" }]
-      : [],
+    steps: stepsOf(job).map((step) => ({
+      ...step,
+      started_at: job.started,
+      completed_at: job.completed,
+    })),
   });
   const restRun = (run: WatchedRunFixture) => ({
     id: run.id,
@@ -170,8 +198,22 @@ export function watchedGitHub(
       const run = runs().find((item) => item.id === Number(one[1]));
       if (!run) return undefined;
       return one[2]
-        ? { total_count: run.jobs.length, jobs: run.jobs.map((job) => restJob(run, job)) }
+        ? {
+            total_count: run.jobs.filter((job) => !job.notAJob).length,
+            jobs: run.jobs.filter((job) => !job.notAJob).map((job) => restJob(run, job)),
+          }
         : restRun(run);
+    }
+    const single = /^\/actions\/jobs\/(\d+)$/.exec(at);
+    if (single) {
+      for (const run of runs())
+        for (const job of run.jobs)
+          if (job.id === Number(single[1]) && !job.notAJob) return restJob(run, job);
+      for (const run of runs())
+        for (const job of run.earlier ?? [])
+          if (job.id === Number(single[1]))
+            return restJob({ ...run, attempt: run.attempt - 1 }, job);
+      return undefined;
     }
     if (at === "/actions/runs") {
       const head = url.searchParams.get("head_sha");
@@ -221,10 +263,23 @@ export function watchedGitHub(
   }
 
   const upper = (word: string | null) => word?.toUpperCase() ?? null;
-  const checkRuns = (run: WatchedRunFixture) => ({
-    totalCount: run.total ?? run.jobs.length,
-    nodes: run.jobs.map((job) => ({
+  const checksOf = (jobs: readonly WatchedJob[], total = jobs.length) => ({
+    totalCount: total,
+    nodes: jobs.map((job) => ({
       databaseId: job.id,
+      externalId: job.notAJob
+        ? "coverage"
+        : `aaaaaaaa-0000-4000-8000-${String(job.id).padStart(12, "0")}`,
+      steps: {
+        totalCount: job.steps ?? stepsOf(job).length,
+        nodes: stepsOf(job).map((step) => ({
+          ...step,
+          status: upper(step.status),
+          conclusion: upper(step.conclusion),
+          startedAt: job.started,
+          completedAt: job.completed,
+        })),
+      },
       name: job.name,
       status: upper(job.status),
       conclusion: upper(job.conclusion),
@@ -236,15 +291,27 @@ export function watchedGitHub(
     status: upper(run.status),
     conclusion: upper(run.conclusion),
     updatedAt: run.updated,
-    checkRuns: checkRuns(run),
+    checkRuns: checksOf(run.jobs, run.total),
+    every: { totalCount: run.every ?? run.jobs.length * run.attempt },
+    failed: checksOf(
+      run.jobs.filter((job) => FAILED_CHECKS.has(upper(job.conclusion) ?? "")).slice(0, 10),
+      run.jobs.filter((job) => FAILED_CHECKS.has(upper(job.conclusion) ?? "")).length,
+    ),
   });
 
   function graphql(query: string, cost: number): unknown {
     const items: Record<string, unknown> = {};
-    for (const [, alias, id] of query.matchAll(/(i\d+): resource\(url: "[^"]*\/runs\/(\d+)"/g)) {
+    for (const [, alias, id] of query.matchAll(
+      /(i\d+|run): resource\(url: "[^"]*\/runs\/(\d+)"/g,
+    )) {
       const run = runs().find((item) => item.id === Number(id) && !item.leftOut);
       items[alias as string] = run
-        ? { databaseId: run.id, runAttempt: run.attempt, checkSuite: state(run) }
+        ? {
+            databaseId: run.answeredAs ?? run.id,
+            runAttempt: run.attempt,
+            updatedAt: run.updated,
+            checkSuite: state(run),
+          }
         : null;
     }
     for (const [, alias, sha] of query.matchAll(/(i\d+): object\(oid: "([0-9a-f]+)"/g)) {
@@ -297,10 +364,19 @@ export function watchedGitHub(
     const path = `${url.pathname}${url.search}`;
     const method = init?.method ?? "GET";
     const body = String(init?.body ?? "");
-    const request = { method, path, counted: method === "GET", body };
+    const request = { method, path, counted: method === "GET" && url.host !== STORAGE, body };
     requests.push(request);
     const refused = await control.refuse(method, path, body);
     if (refused) return refused;
+    if (url.host === STORAGE) return new Response(control.log(url.pathname));
+    const log = /^.*\/actions\/jobs\/(\d+)\/logs$/.exec(path);
+    if (log)
+      return new Response(null, {
+        status: 302,
+        headers: { location: `https://${STORAGE}/${log[1]}` },
+      });
+    if (method === "POST" && path.startsWith(`${REPO}/actions/`))
+      return new Response(null, { status: 204 });
     const query = path === "/graphql" ? (JSON.parse(body) as { query: string }).query : undefined;
     const cost = query === undefined ? 1 : (control.limits?.points(query) ?? 1);
     const hour = query === undefined ? control.limits?.rest : control.limits?.graphql;

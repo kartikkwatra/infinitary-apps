@@ -33,8 +33,9 @@ struct PhoneChromeSignals: ViewModifier {
                 context.panelsReadable = readable
                 context.panelsChrome { $0.show() }
             }
-            // A live call's row in the box and its chip under the bar say the call is on, so a call holds them (docs/live-voice.md).
-            .onChange(of: session.call.on, initial: true) { _, on in both { $0.pin(.call, on) } }
+            // A call's row in the box and its chip under the bar say the call is on, so a call holds them, one on another
+            // device too (docs/live-voice.md).
+            .onChange(of: session.call.onAnywhere, initial: true) { _, on in both { $0.pin(.call, on) } }
             // Keyboard focus moving to a control, a hidden one included, brings the chrome back before its ring draws.
             .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { _ in both { $0.show() } }
             .onChange(of: reduceMotion, initial: true) { _, reduce in context.reduceMotion = reduce }

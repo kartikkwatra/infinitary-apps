@@ -1,5 +1,6 @@
-import { previewRefusals } from "../../../scripts/registry/inside.mjs";
+import { missingPreviews, previewRefusals } from "../../../scripts/registry/inside.mjs";
 import { readFiles } from "../../../scripts/registry/rules.mjs";
+import { appTool } from "../axi/appToolWords";
 import { guardMatches, type HeldIdentifier } from "../feedback/guard";
 import {
   checkListing,
@@ -77,12 +78,26 @@ export async function checkShare(
   const readable = readFiles(files);
   if ("why" in readable) refusals.push({ why: readable.why });
   if (verdict.pass && verdict.kind === "panel")
-    refusals.push(...previewRefusals(files).map((why) => ({ why })));
+    refusals.push(...missingPictures(files), ...previewRefusals(files).map((why) => ({ why })));
   const found = await personalDetails(files, options);
   refusals.push(...found.refusals);
   if (!verdict.pass || refusals.length > 0) return { pass: false, refusals };
   const { kind, id, version } = verdict;
   return { pass: true, kind, id, version, files, meantPublic: found.meantPublic };
+}
+
+/** What stops a panel, or a new version of one, that lacks a picture of itself. */
+function missingPictures(files: SharedTree): ListingRefusal[] {
+  const missing = missingPreviews(files);
+  if (missing.length === 0) return [];
+  return [
+    {
+      // i18n-exempt: served to the crewmate as what stops the share
+      why: `the panel has no ${missing.join(" and no ")}, and a panel is shared only with both its pictures.`,
+      // i18n-exempt: served to the crewmate as what stops the share
+      fix: `Draw both from made-up answers with ${appTool("capture_panel")} --folder <this folder> --samples <file>, as the share-item skill's "Draw a panel's pictures" says. When the panel cannot be drawn, share nothing and say why on your card.`,
+    },
+  ];
 }
 
 async function personalDetails(

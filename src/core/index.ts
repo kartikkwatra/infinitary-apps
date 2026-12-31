@@ -30,11 +30,13 @@ import { restClock } from "./restClock";
 import { createServices } from "./services";
 import { SIGN_IN_RETURN, SIGN_IN_RETURN_WORDS, SignInReturns } from "./signInReturns";
 import { dropLeftCopy } from "./standby/leftCopy";
+import { forgetKeptLeftOut, keptLeftOutToTell } from "./standby/takeOverKept";
 import { type Standbys, standbyCopies } from "./standby/wiring";
 import { giveCacheBackAtRest } from "./storage/cacheAtRest";
 import { foldLogOffThread } from "./storage/logFold";
 import { schedulePendingQueryIndexes } from "./storage/queryIndexes";
 import { recordStartAtLogin } from "./storage/startAtLoginRecord";
+import { scheduleTaskEventSets } from "./storage/taskEventSets";
 import { scheduleTaskSearchIndex } from "./storage/taskSearchIndex";
 import { withinQuit } from "./usageReport/usageConnection";
 import { homeViewWindows } from "./viewWindows";
@@ -288,6 +290,20 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
     services.broadcastEvent({ type: "firstmate_note", ...saidLine(moved(computer)) });
     forgetMoved(host.app.userDataDir);
   }
+  // Said once, on the first start after a takeover from an old home that kept no way back.
+  // Read beside the start, never awaited in it, so the start's later steps keep their
+  // order against an early quit.
+  if (!paused)
+    void keptLeftOutToTell(host.app.userDataDir)
+      .then(async (leftOut) => {
+        if (!leftOut) return;
+        services.broadcastEvent({ type: "firstmate_note", ...saidLine(leftOut) });
+        await forgetKeptLeftOut(host.app.userDataDir);
+      })
+      .catch((error: unknown) =>
+        // i18n-exempt: a line of the app's own log, never shown
+        console.warn(`[core] could not tell the kept jobs left out: ${String(error)}`),
+      );
   // The connection file (docs/custom-api.md, "Connection file").
   const customApiFile = followCustomApiFile(services.settings, services.vault, () => {
     services.slots.reconcile();
@@ -431,6 +447,20 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
           : {}),
         log: (line) => console.info(line),
       });
+  // The timeline's compaction and outside sets fill a slice at a time after
+  // the start, their pages read first in the record process (taskEventSets.ts).
+  const cancelEventSets = paused
+    ? () => {}
+    : scheduleTaskEventSets({
+        db: services.recordDatabase,
+        ...(services.recordReader.available
+          ? {
+              warm: (afterRowid, limit) =>
+                services.recordReader.warmTable("task_events", afterRowid, limit),
+            }
+          : {}),
+        log: (line) => console.info(line),
+      });
   // The record's word index fills and catches up in small steps after the
   // core starts, written in the record process where there is one
   // (docs/task-record.md, "Searching the record by its words").
@@ -456,7 +486,9 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // A quit is asked for here: whatever this stop cuts is a quit's cut,
       // even when the shell's limit ends the process before it finishes.
       services.runNote.end();
+      services.stopContainerAsks();
       cancelDeferredIndexes();
+      cancelEventSets();
       cancelSearchIndex();
       stopCacheRest();
       const logFolded = stopLogFold();

@@ -204,6 +204,7 @@ describe("a task's short title", () => {
       short_title: "Meter unit",
       goal: "The meter's label names its unit.",
       user_words: "the meter's label should say its unit",
+      shape: { kind: "fix" },
     } as never);
     const spawned = tasks.list().find((row) => row.title === "Name the meter's unit in its label");
     expect(spawned?.shortTitle).toBe("Meter unit");

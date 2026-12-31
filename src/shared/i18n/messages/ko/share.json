@@ -50,7 +50,7 @@
   "shareNotesShow": "메모 보기, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "other": "메모 · {count}"
+    "other": "메모\u2003{count}"
   },
   "shareOpenLink": "열기",
   "sharePausedHeading": "이 페이지는 일시 중지됐어요",

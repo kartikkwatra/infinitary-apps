@@ -636,7 +636,7 @@ describe("a crew filing's wait in the tasks reader (#690)", () => {
       priority: 1,
     });
     tasks.graph.link("filed", "origin", "discovered-from", "crewmate");
-    const waiting = () => query({ text: "Keep the search" }).rows[0]?.waiting?.split(" · ")[0];
+    const waiting = () => query({ text: "Keep the search" }).rows[0]?.waiting?.split("\u2003")[0];
     expect(waiting()).toBe("Your first mate has not looked at it yet");
     tasks.updateFields("filed", { verdict: "Leave planned: it waits for your call." }, "firstmate");
     expect(waiting()).toBe("Waits for your Start");

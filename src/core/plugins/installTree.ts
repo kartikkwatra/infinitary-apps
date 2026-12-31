@@ -4,11 +4,10 @@ import { join, relative } from "node:path";
 import type { PersonalManifest } from "@shared/personal/contracts";
 import {
   manifestCapabilities,
-  PERSONAL_ID_MAX_LENGTH,
-  PERSONAL_ID_PATTERN,
   PLUGIN_HOST_SUPPORT,
   personalManifestSchema,
 } from "@shared/personal/manifest";
+import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "@shared/personal/storeRequest";
 import { type PluginCapabilities, unservableGrants } from "@shared/plugins/manifest";
 import { panelCardsProblem } from "@shared/plugins/panelCards";
 import { type RunbookManifest, runbookPanelId } from "@shared/runbooks";
@@ -302,6 +301,21 @@ export async function checkPluginTree(
           : "it ships server code (server.ts), and a panel added from elsewhere may not run code of its own in the app.",
       file: PERSONAL_ENTRY_FILES.server,
       fix: "Take server.ts out and read through the manifest's reads, sql or integrations instead.",
+    };
+  }
+  if (manifest.offers?.length) {
+    return {
+      // i18n-exempt: a refusal served to the agent and shown in the developer-only Observe view, which stays English
+      refusal: `its manifest.json offers actions to the crew ("offers"), and only one of your own panels may, since ${
+        options.inProject
+          ? "a panel from a project's folder"
+          : options.inRunbook
+            ? "a panel inside a runbook"
+            : "a panel added from elsewhere"
+      } may not run code of its own in the app.`,
+      file: MANIFEST,
+      // i18n-exempt: a fix served to the agent and shown in the developer-only Observe view, which stays English
+      fix: 'Take "offers" out of manifest.json.',
     };
   }
   if (!(await isFile(join(dir, PERSONAL_ENTRY_FILES.panel)))) {

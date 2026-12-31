@@ -1,9 +1,10 @@
 import { generateKeyPairSync } from "node:crypto";
 import { statSync } from "node:fs";
 import { join } from "node:path";
+import { BROWSER_LINK_MS } from "@shared/browsers";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { BROWSER_LINK_MS, BrowserPairing } from "./browserPairing";
+import { BrowserPairing } from "./browserPairing";
 
 /**
  * The browsers a first mate keeps, from the approved plan for opening it in a

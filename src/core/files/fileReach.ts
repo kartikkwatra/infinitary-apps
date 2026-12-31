@@ -23,6 +23,7 @@ import { bundleFolder, lookFolder } from "./folderBundle";
 import {
   changedRefusal,
   FileRefusal,
+  noFileWords,
   reasonOf,
   type SetAsideAnswer,
   type SetAsideChildMessage,
@@ -399,8 +400,7 @@ export class FileReach {
         : path.startsWith("~/")
           ? join(this.options.home, path.slice(2))
           : path;
-    if (!isAbsolute(named))
-      throw new FileRefusal(`Name ${path} by its full path, or from the home folder as ~/...`);
+    if (!isAbsolute(named)) throw new FileRefusal(noFileWords.notFull(path));
     return named;
   }
 

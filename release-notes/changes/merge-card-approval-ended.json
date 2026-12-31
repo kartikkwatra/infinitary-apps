@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-approval-ended",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card gets its buttons back when the app may no longer merge it",
+      "body": "When the app had taken a merge on itself and then lost the right to it, for example because you added a direction against it or set the task to ask first, its card kept saying \"Merges on its own\" with no button until a new card came. The card now gets Merge and Discard back, reads its checks again, ends with one quiet line saying why the app's approval ended, and comes to your stack. A newer version of the change still gets a new card.",
+      "picture": {
+        "dark": "merge-card-approval-ended-dark.webp",
+        "light": "merge-card-approval-ended-light.webp",
+        "alt": "A merge card for a meter fix with Merge when checks pass and Discard buttons; its last line says the app's approval of this merge ended because the task no longer merges on its own."
+      },
+      "noDocsSite": "No page describes what a merge card shows after the app's own approval of it ends.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

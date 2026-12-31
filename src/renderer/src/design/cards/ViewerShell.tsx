@@ -55,6 +55,24 @@ export function tabRing(event: KeyboardEvent, dialog: HTMLElement | null): boole
 }
 
 /**
+ * A full-window viewer's keys, heard at the window's capture phase so they never reach what is under
+ * it, until the viewer starts leaving. The one listener stays put while the viewer is open and calls
+ * the newest `onKey`: a listener swapped while a key is being dispatched, as an earlier window
+ * listener's state change can make React do, never hears that key, and an Esc would go on to close
+ * what is under the viewer.
+ */
+export function useViewerKeys(leaving: boolean, onKey: (event: KeyboardEvent) => void): void {
+  const latest = useRef(onKey);
+  latest.current = onKey;
+  useEffect(() => {
+    if (leaving) return;
+    const hear = (event: KeyboardEvent) => latest.current(event);
+    window.addEventListener("keydown", hear, true);
+    return () => window.removeEventListener("keydown", hear, true);
+  }, [leaving]);
+}
+
+/**
  * The viewer's fade. `open` shows it on the frame after its first paint at
  * opacity 0, so the fade runs; under reduced motion the first paint is
  * already the whole viewer. `close` fades it out, timed from the transition
@@ -119,8 +137,8 @@ export const HEADING_STYLE: React.CSSProperties = {
 };
 
 export const META_STYLE: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontSize: "var(--text-xs)",
+  fontFamily: "var(--font-ui)",
+  fontSize: "var(--text-sm)",
   color: "var(--fg-3)",
   whiteSpace: "nowrap",
 };

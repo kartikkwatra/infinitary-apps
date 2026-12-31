@@ -10,6 +10,8 @@ Veja o que espera por você no widget da tela inicial. Pressione e segure o íco
 
 O seu trabalho continua seu. As suas mensagens e respostas vão só para o seu próprio computador, por uma conexão criptografada que confia apenas na chave do seu computador. Para que os cartões do seu computador cheguem com o app fechado, o celular também se registra no relé de notificações do Infinitary, que repassa cartões lacrados que não consegue ler. Ele não envia nada a provedores de IA, não precisa de conta e não mostra anúncios.
 
+Alguns cartões podem usar sua câmera ou seu microfone enquanto estão abertos, como um pequeno jogo que segue seus movimentos. Você permite no cartão a cada vez, o app mostra enquanto está ligado, e nada do que o cartão vê ou ouve é enviado até você pressionar algo nele.
+
 Para começar: instale o Infinitary no seu computador Mac, Windows ou Linux pelo getinfinitary.com, abra Ajustes, Dispositivos, Um celular, e leia o código com este app.
 
 Ainda sem computador? Toque em Conhecer um exemplo para experimentar o app com trabalho inventado.

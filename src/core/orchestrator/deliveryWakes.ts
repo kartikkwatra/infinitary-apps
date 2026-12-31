@@ -13,9 +13,9 @@ import type {
   FirstmateAfterMergeStep,
   RaisedRequiredAction,
 } from "@shared/afterMerge";
+import { formatDurationShort } from "@shared/durationWords";
 import { INTEGRATION_APPROVAL_WORDS } from "@shared/integrations";
-import { formatDurationShort } from "@shared/quotaSignals";
-import { appTool, seatTool, seatWords } from "../axi/appToolWords";
+import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
 import { behindNotePlain, type LineBehind } from "../batches/lineBehind";
 import { INTEGRATIONS_COMMAND } from "../integrations/commandWords";
 import type { SecretAskEnded } from "../secrets/asks";
@@ -1378,6 +1378,8 @@ export type WriteAnswered = {
   allowed?: string;
   /** An unsafe data reader's web page (`WebReadAsk`), opened with web_read rather than sent. */
   web?: true;
+  /** `refused`: the app took the ask off the captain's card before anyone chose, since its connection was removed or replaced. */
+  withdrawn?: true;
   /**
    * The same click's outcomes on the other asks its card listed, and on
    * the waiting asks its allowance ran (INF-2993 piece 2): one click
@@ -1430,7 +1432,7 @@ export function afterMergeWords(
             (step) =>
               `${step.key ? `${step.key} ` : ""}"${step.title}": ${step.goal}${step.why ? ` (why: ${step.why})` : ""}`,
           )
-          .join("; ")}. For each: ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`
+          .join("; ")}. For each: ${inSeatCommands(FIRSTMATE_TASK_CLOSE_WORDS)}`
       : "",
     // i18n-exempt: served to the first mate's model, stays English
     raised.length
@@ -1502,7 +1504,10 @@ function writeAnsweredWords(facts: Omit<WriteAnswered, "kind" | "also">): string
           ? `[fm-op] ${WRITE_ANSWERED_LEAD} ${facts.ask} (${facts.call}) to ${facts.place}, once, and what came of it is unknown${because(facts.why)} It is never sent again; read ${facts.place} to see what happened before you do anything that depends on it.`
           : facts.confirming
             ? `[fm-op] the captain's click on ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} sent nothing yet${because(facts.why)} Do not call it again.`
-            : `[fm-op] the captain's click on ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} sent nothing${because(facts.why)}${facts.build ? pickWords(facts) : ""} ${facts.build ? (facts.choice ? BUILD_ROW_PICKED : buildRowAskAgain()) : facts.to === "firstmate" ? "To ask again, call the integration again with a reason." : facts.finish ? SHARE_ASK_AGAIN : `To ask again, make a new write with ${appTool("github_write")} or call the integration again.`}`
+            : facts.withdrawn
+              ? // i18n-exempt: a wake served to the asker's model
+                `[fm-op] the app took ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} off the captain's card before anyone chose, and sent nothing${because(facts.why)} ${facts.to === "firstmate" ? "To ask again, call the integration again with a reason." : "To ask again, call the integration again."}`
+              : `[fm-op] the captain's click on ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} sent nothing${because(facts.why)}${facts.build ? pickWords(facts) : ""} ${facts.build ? (facts.choice ? BUILD_ROW_PICKED : buildRowAskAgain()) : facts.to === "firstmate" ? "To ask again, call the integration again with a reason." : facts.finish ? SHARE_ASK_AGAIN : `To ask again, make a new write with ${appTool("github_write")} or call the integration again.`}`
   }${allowed}`;
 }
 

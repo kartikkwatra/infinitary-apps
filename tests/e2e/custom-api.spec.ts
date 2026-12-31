@@ -40,6 +40,7 @@ import {
 } from "./modelsBoard";
 import { regionShot } from "./pictures";
 import { PASTE_PICTURE_PNG_BASE64, pastePictures, promptInput } from "./prompt";
+import { asAppCalls } from "./providerRequest";
 import { pressRow, recordFrame, showRecordTab } from "./rails";
 import { showCard } from "./stack";
 import { focusOn, pressKey, typeInto } from "./windowKeys";
@@ -421,17 +422,26 @@ for (const protocol of ["openai-completions", "openai-responses"] as const) {
       .poll(() =>
         api?.requests.some(({ body }) => {
           const messages = (body.input ?? body.messages ?? []) as Record<string, unknown>[];
+          const spawns = (call: { name: string; arguments: string }) =>
+            asAppCalls({ name: call.name, args: JSON.parse(call.arguments) }).some(
+              ({ name }) => name === "spawn_crewmate",
+            );
           const id =
             protocol === "openai-responses"
               ? messages.find(
-                  (item) => item.type === "function_call" && item.name === "spawn_crewmate",
+                  (item) =>
+                    item.type === "function_call" &&
+                    spawns(item as { name: string; arguments: string }),
                 )?.call_id
               : messages
                   .flatMap(
                     (item) =>
-                      (item.tool_calls ?? []) as { id: string; function: { name: string } }[],
+                      (item.tool_calls ?? []) as {
+                        id: string;
+                        function: { name: string; arguments: string };
+                      }[],
                   )
-                  .find((call) => call.function.name === "spawn_crewmate")?.id;
+                  .find((call) => spawns(call.function))?.id;
           return Boolean(
             id &&
               messages.some(

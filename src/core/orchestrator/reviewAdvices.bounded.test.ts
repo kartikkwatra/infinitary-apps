@@ -2,8 +2,8 @@
  * The rule the approved plan sets for Advise on a Review finding card: the
  * press "closes, approves and files nothing", and the card it sends away is
  * back once nothing holds it. A bounded check on the real path: every
- * sequence of three steps - an Advise press, the advisor's advised or blocked
- * verdict, the advisor stopped, the reviewer revising its card, a reviewer
+ * sequence of three steps - an Advise press, the adviser's advised or blocked
+ * verdict, the adviser stopped, the reviewer revising its card, a reviewer
  * turn ending, the review closing as passed, the captain bringing the card
  * forward, the background-job bound passing - runs through the real
  * `CardActions.act`, card emit, advice start, settle, close-out, task close

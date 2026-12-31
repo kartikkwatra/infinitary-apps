@@ -150,7 +150,7 @@ describe("a computer's own account that used up its allowance", () => {
     expect(world.raised).toHaveLength(1);
     const [card] = world.raised;
     expect(card?.id).toBe("card-credits-offer-mini-acct-codex");
-    expect(card?.title).toMatch(/^Codex · Work on Mac mini has used up its allowance until /);
+    expect(card?.title).toMatch(/^Codex\sWork on Mac mini has used up its allowance until /);
     expect(card?.body).toContain("Crew work on Mac mini drops to a weaker model");
     expect(card?.actions?.[0]?.effect).toEqual({
       kind: "host",
@@ -286,7 +286,7 @@ describe("a computer's own account that used up its allowance", () => {
     world.cards.readThere("mini");
     expect(world.notes).toHaveLength(1);
     expect(world.notes[0]).toMatch(
-      /^Codex · Work on Mac mini is spending credits now: its allowance is used up until /,
+      /^Codex\sWork on Mac mini is spending credits now: its allowance is used up until /,
     );
   });
 });

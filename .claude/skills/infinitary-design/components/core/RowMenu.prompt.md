@@ -37,6 +37,8 @@ A pick in the submenu runs and closes both panels; a pick of the item already ch
 The keyboard: the up and down arrows walk a panel, the arrow toward the end of the line (or `Enter` or `Space`) opens a submenu with focus on its first item, the other arrow closes it with focus back on its item, and `Esc` closes both panels with focus back on the trigger.
 A menu with submenus opens under a trigger of words (the Model value with a chevron), left-aligned with it, flipped above where it would run past the window's bottom edge; focus lands on the group holding the current choice.
 One level deep only: a submenu's items never open another.
+Where a group's current choice is worth reading before it opens, the item shows it in its `trailing`, before the caret.
+A submenu may end in one short row of its own under its items (`foot`), such as "At", a time field and Set: its controls carry `MENU_FIELD`, so the up and down arrows reach them, a field keeps its own keys, and nothing is picked until its button or `Enter`.
 In the app this is `MenuCascade` (`src/renderer/src/design/core/MenuCascade.tsx`), sharing the panel and items with the kebab's (`MenuPanel.tsx`; an item's `submenu` and `expanded`).
 
 **A right-click opening.**

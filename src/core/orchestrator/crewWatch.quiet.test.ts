@@ -9,6 +9,7 @@
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { typedWords } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -25,6 +26,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
 import { pngImage } from "../../../tests/helpers/images";
+import { FolderHoldsMount } from "../folderMounts";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { THREAD_STEER_PREAMBLE } from "./captainWakes";
@@ -547,12 +549,68 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     expect(tasks.get("unlanded")?.workspaceState).toBe("removed");
     expect(tasks.get("kept")?.workspaceState).toBe("present");
     expect(workspace.removeTaskWorktree).toHaveBeenCalledTimes(2);
-    // The boot line is the surfacing; no per-task feed line on top of it.
-    expect(tasks.timeline("kept").some((event) => event.data?.kept)).toBe(false);
+    // The boot line is the surfacing; the task's own line stays off the feed.
+    // Its record still says why the copy stays, since the close that left it
+    // answered before the save (docs/task-record.md, "After the close answers").
+    expect(tasks.timeline("kept").filter((event) => event.data?.kept)).toMatchObject([
+      { feed: false, data: { reason: "fatal: bad object HEAD" } },
+    ]);
     expect(events).toContainEqual({
       type: "firstmate_note",
       text: '1 closed task keeps its working copy because its work could not be saved first: "Kept".',
     });
+  });
+
+  // INF-21923: a copy its mounts keep says that, never that its work could not be saved.
+  it("boot reconciliation says of a copy something is, or may be, mounted in only that, each reason once on its record or, with none, in the feed", async () => {
+    const { supervisor, tasks, workspace, events, paths } = setup(fakeCrewmate());
+    seedTask(tasks, { id: "held", title: "Held", status: "cancelled", worktreeDir: "/work/held" });
+    vi.mocked(workspace.listWorktreeDirs).mockReturnValue(["ghost", "hidden"]);
+    const ghost = join(paths.worktreesDir, "ghost");
+    const hidden = join(paths.worktreesDir, "hidden");
+    vi.mocked(workspace.workspaceAt).mockImplementation(async (name) =>
+      name === "ghost"
+        ? {
+            taskId: name,
+            cwd: ghost,
+            branch: "fm/task-ghost",
+            repoDir: paths.defaultWorkspaceDir,
+          }
+        : null,
+    );
+    let mounts: UnremovedMounts = "mounted";
+    // A disk mounted on the copy itself hides the checkout, so it reads as no copy at all.
+    vi.mocked(workspace.removeEmptyWorktreeDir).mockImplementation(async () => {
+      throw new FolderHoldsMount(mounts, hidden);
+    });
+    vi.mocked(workspace.retireTaskWorktree).mockImplementation(async (ws) => ({
+      outcome: "kept",
+      reason: new FolderHoldsMount(mounts, ws.cwd).message,
+      mounts,
+    }));
+
+    await supervisor.watch.reconcileFleetHygiene();
+    await supervisor.watch.reconcileFleetHygiene();
+    mounts = "unknown";
+    await supervisor.watch.reconcileFleetHygiene();
+
+    expect(tasks.get("held")?.workspaceState).toBe("present");
+    expect(
+      tasks
+        .timeline("held")
+        .filter((event) => event.feed && event.text.startsWith("working copy"))
+        .map((event) => event.text),
+    ).toEqual([
+      "working copy kept: a disk or folder is still mounted there",
+      "working copy kept: the app could not tell whether a disk or folder is mounted there",
+    ]);
+    const orphans = [ghost, hidden].map(
+      (folder) =>
+        `${folder} stays where it is, because a disk or folder may still be mounted in it.`,
+    );
+    expect(
+      events.flatMap((event) => (event.type === "firstmate_note" ? [event.text] : [])),
+    ).toEqual([...orphans, ...orphans, ...orphans]);
   });
 
   it("boot reconciliation retires a worktree directory no record explains, and never one a live row owns", async () => {

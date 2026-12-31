@@ -52,7 +52,7 @@ case "${1:-}" in
     tar -xf "$2/source.tar" || exit 1
     # The archive holds no git, which tells the written phone files from the committed ones.
     git init --quiet &&
-      INFINITARY_PHONE_FILES=skip pnpm install --frozen-lockfile &&
+      pnpm install --frozen-lockfile &&
       node scripts/phone-files.ts
     ;;
   gate)

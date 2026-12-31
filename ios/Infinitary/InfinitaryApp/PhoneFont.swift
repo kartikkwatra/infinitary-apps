@@ -1,4 +1,3 @@
-import InfinitaryKit
 import SwiftUI
 
 /// Native Dynamic Type roles, using the design skill's vendored typefaces.
@@ -20,12 +19,4 @@ enum PhoneFont {
     static let label = Font.custom("SpaceGrotesk-Light", size: 11, relativeTo: .caption2).weight(.regular)
     /// INF-10660's Swipe to decide bookmark: a fixed 20 points, since its tab keeps one 50-point height at every text size.
     static let bookmark = Font.custom("SpaceGrotesk-Light", fixedSize: 20).weight(.semibold)
-
-    /// The letter spacing of an uppercase label: 1 point in a language written with capitals, and none in Chinese,
-    /// Japanese, Korean or Arabic, whose letters have no case and whose Arabic letters join (the phone's languages, piece 4).
-    static let labelTracking: CGFloat = {
-        let full = Locale.Language(identifier: PhoneWords.language).maximalIdentifier
-        let script = Locale.Language(identifier: full).script?.identifier
-        return ["Latn", "Cyrl", "Grek"].contains(script ?? "Latn") ? 1 : 0 // i18n-exempt: Unicode script codes, never shown
-    }()
 }

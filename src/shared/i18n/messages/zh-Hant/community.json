@@ -1,16 +1,25 @@
 {
   "communityAbout": "關於",
   "communityAdd": "新增",
+  "communityAddCount": {
+    "plural": "count",
+    "other": "新增 {count} 次"
+  },
   "communityAddNamed": "新增 {name}",
   "communityAdded": "已新增",
   "communityAddedNoPanels": "你還沒有加入面板。",
   "communityAddedNoRunbooks": "你還沒有加入作業手冊。",
+  "communityAdds": "新增次數",
+  "communityAddsFew": "新增不到 10 次",
+  "communityAddsMonth": "{total} 次，其中最近 30 天 {month} 次",
   "communityAllFiles": "所有檔案",
   "communityAllKinds": "全部",
   "communityAwayAdd": "無法連上 {computer}，現在無法新增任何內容。",
+  "communityAwayChange": "無法連上 {computer}，現在無法變更任何內容。",
+  "communityAwayOwn": "無法連上 {computer}。它恢復連線後，會顯示你加入和製作的內容。",
   "communityAwayRead": "無法連上 {computer}。它恢復連線後，會顯示大家分享的內容。",
   "communityBackTo": "返回{tab}",
-  "communityBy": "作者 {author} · v{version}",
+  "communityBy": "作者 {author}\u2003v{version}",
   "communityByAuthor": "作者 {author}",
   "communityCrewCare": "謹慎度",
   "communityCrewChanges": "對 {files} 的更改所做的審查",
@@ -37,6 +46,7 @@
   "communityFind": "尋找作業手冊或面板",
   "communityGuideWhen": "大副何時使用",
   "communityInside": "包含內容",
+  "communityItemUpdateThere": "請更新 {computer} 上的 Infinitary，以檢視包含的內容。",
   "communityLicense": "授權條款",
   "communityMine": "我的",
   "communityMineFailed": "無法讀取你製作的內容。",
@@ -46,11 +56,18 @@
   "communityMineNoRunbooks": "你還沒有製作作業手冊。可以請大副做一個。",
   "communityMineNotShared": "未分享。",
   "communityMineShared": "已分享，版本 {version}。",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "other": "已分享，版本 {version}，新增 {count} 次。"
+  },
+  "communityMineSharedFew": "已分享，版本 {version}，新增不到 10 次。",
   "communityMineSharing": "正在分享。公開任何內容之前，會有卡片先問你。",
   "communityMineSignedOut": "請在設定中登入 GitHub，以查看它是否已分享。",
   "communityMineTakenBack": "你已撤回。加入過它的人會保留自己的副本。",
   "communityMineTakingBack": "正在撤回。變更任何內容之前，會有卡片先問你。",
   "communityMoreBy": "{author} 的更多分享",
+  "communityMostAddedPanels": "新增最多的面板",
+  "communityMostAddedRunbooks": "新增最多的作業手冊",
   "communityNewestPanels": "最新面板",
   "communityNewestRunbooks": "最新作業手冊",
   "communityNoMatch": "沒有符合「{words}」的分享內容。",
@@ -60,6 +77,11 @@
   "communityNoRunbooks": "還沒有人分享作業手冊。",
   "communityNotRead": "尚未讀取。",
   "communityNothing": "無",
+  "communityOrder": "排序",
+  "communityOrderAdded": "新增最多",
+  "communityOrderBest": "最符合",
+  "communityOrderNewest": "最新",
+  "communityOrderUpdated": "最近更新",
   "communityOtherFiles": "未以文字顯示：{files}。",
   "communityOutOfReach": "無法存取清單。上次讀取：{ago}。",
   "communityOutOfReachNever": "無法存取清單。請檢查網路連線，然後再試一次。",
@@ -68,6 +90,10 @@
     "other": "{count} 個面板"
   },
   "communityPanels": "面板",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "other": "{count} 個面板，新增最多在前"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "other": "{count} 個面板，最符合在前"
@@ -77,10 +103,16 @@
     "other": "{count} 個面板，最新在前"
   },
   "communityPanelsPlace": "分享的面板",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "other": "{count} 個面板，最近更新在前"
+  },
   "communityPartCount": {
     "plural": "count",
     "other": "{count} 個卡片元件"
   },
+  "communityPictureMadeUp": "虛構資料，由此面板繪製。",
+  "communityPictureOf": "{name} 的圖片",
   "communityPlaceWords": "尋找, 新增, 瀏覽, 其他人",
   "communityReading": "正在讀取清單…",
   "communityReadingFiles": "正在讀取檔案…",
@@ -88,6 +120,10 @@
   "communityReportNamed": "檢舉 {name}",
   "communityRepository": "存放庫",
   "communityRunbooks": "作業手冊",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "other": "{count} 個作業手冊，新增最多在前"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "other": "{count} 個作業手冊，最符合在前"
@@ -97,6 +133,10 @@
     "other": "{count} 個作業手冊，最新在前"
   },
   "communityRunbooksPlace": "分享的作業手冊",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "other": "{count} 個作業手冊，最近更新在前"
+  },
   "communityShareNewVersion": "分享新版本",
   "communityShareNewVersionNamed": "分享 {name} 的新版本",
   "communityShared": "大家分享的作業手冊和面板",
@@ -116,7 +156,6 @@
     "plural": "count",
     "other": "顯示全部 {count} 個版本"
   },
-  "communityShowMore": "顯示更多",
   "communityShowMoreCount": {
     "plural": "count",
     "other": "再顯示 {count} 個"
@@ -134,6 +173,8 @@
   "communityTryAgain": "再試一次",
   "communityUnreadable": "此版本的 Infinitary 無法讀取最新清單。請更新 Infinitary 後檢視。",
   "communityUpdateThere": "請更新 {computer} 上的 Infinitary，以檢視大家分享的內容。",
+  "communityUpdatedPanels": "最近更新的面板",
+  "communityUpdatedRunbooks": "最近更新的作業手冊",
   "communityVersionShared": "{version}，{day}分享",
   "communityVersions": {
     "plural": "count",

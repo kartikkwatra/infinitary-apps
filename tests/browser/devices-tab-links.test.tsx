@@ -105,7 +105,7 @@ test("the link panel makes, copies, stops, joins and expires one link at a time"
     expect(panel.getAttribute("data-panel-holds")).toBe("link");
     expect(panel.querySelector("[data-device-link]")?.textContent).toBe(linkOf(1));
     expect(panel.textContent).toContain(PANEL_WORDS.link.label);
-    expect(panel.textContent).toMatch(/works once · (?:30:00|29:\d\d) left/);
+    expect(panel.textContent).toMatch(/works once\u2003(?:30:00|29:\d\d) left/);
   }
 
   // Section: Copy writes the link, reads Copied, and reads Copy link again.
@@ -134,8 +134,8 @@ test("the link panel makes, copies, stops, joins and expires one link at a time"
 
   // Section: with no phone listed, + A phone opens at getting the app (INF-7401's
   // approved plan, piece 6, the captain's pick of two steps): it closes the
-  // link it replaces and makes none of its own, and its code opens the App
-  // Store listing; I have the app makes the phone's link.
+  // link it replaces and makes none of its own, and its code gets the app;
+  // I have the app makes the phone's link.
   {
     const made = bridge.requests("inf:devices:invite").length;
     await userEvent.click(devices.querySelector('[data-device-add="phone"]') as HTMLElement);

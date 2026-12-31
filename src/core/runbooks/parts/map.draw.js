@@ -327,7 +327,7 @@
     for (const p of scene.querySelectorAll(".edges path"))
       if (p._n) p.classList.toggle("lit", p._n === sel);
     const said = hot
-      ? `${hot.a.label} → ${hot.b.label}${hot.label ? `: ${hot.label}` : ""} · ${DID["+-~".indexOf(hot.st)]}`
+      ? `${hot.a.label} → ${hot.b.label}${hot.label ? `: ${hot.label}` : ""}\u2003${DID["+-~".indexOf(hot.st)]}`
       : words(sel);
     liveEl.textContent = said;
     openBtn.hidden = !(sel && opens(sel));
@@ -341,31 +341,31 @@
   const files = (k) => `${fmt(k)} file${k === 1 ? "" : "s"}`;
   const sizeWords = (x) =>
     x && x.files !== undefined
-      ? ` · ${files(x.files)}${x.lines !== undefined ? ` · ${fmt(x.lines)} lines` : ""}`
+      ? `\u2003${files(x.files)}${x.lines !== undefined ? `\u2003${fmt(x.lines)} lines` : ""}`
       : "";
   const chWords = (c) =>
     cmp >= 0 && c && c[0] + c[1] + c[2]
-      ? ` · ${files(c[0])} added, ${fmt(c[1])} removed, ${fmt(c[2])} changed`
+      ? `\u2003${files(c[0])} added, ${fmt(c[1])} removed, ${fmt(c[2])} changed`
       : "";
   const machWords = (m) => {
     if (cmp < 0 || !m.known || !m.cs) return "";
     const part = (c, one, many) =>
       DID.map((w, j) => c[j] && `${fmt(c[j])} ${c[j] === 1 ? one : many} ${w}`).filter(Boolean);
     const all = [...part(m.cs[0], "state", "states"), ...part(m.cs[1], "move", "moves")];
-    return ` · ${all.length ? all.join(", ") : "unchanged"}`;
+    return `\u2003${all.length ? all.join(", ") : "unchanged"}`;
   };
   function words(n) {
-    const busy = V.busy ? " · strongest links shown, click a box for all of them" : "";
+    const busy = V.busy ? "\u2003strongest links shown, click a box for all of them" : "";
     // the place's own words: the trail names it and the counts at the end of the row say what changed
     if (!n) {
       const r = V.ref;
       if (r.kind === "mach") {
         const by = [...new Set(r.tr.map((t) => t[3]).filter(Boolean))];
-        return `${r.states.length} states, ${r.tr.length} moves${r.about ? ` · ${r.about}` : ""}${by.length ? ` · moved by ${by.join(", ")}` : ""}`;
+        return `${r.states.length} states, ${r.tr.length} moves${r.about ? `\u2003${r.about}` : ""}${by.length ? `\u2003moved by ${by.join(", ")}` : ""}`;
       }
       if (r.kind === "grp") {
         const ks = kidsOfGroup(r);
-        return `${r.why ? `${r.why} · ` : ""}${ks.length === 1 ? "1 part" : `${ks.length} parts`}${sizeWords(total(ks))}${busy}`;
+        return `${r.why ? `${r.why}\u2003` : ""}${ks.length === 1 ? "1 part" : `${ks.length} parts`}${sizeWords(total(ks))}${busy}`;
       }
       if (r.kind === "part") return `${r.path}${r.about ? `: ${r.about}` : ""}${sizeWords(r)}`;
       const ps = r.parts;
@@ -382,25 +382,25 @@
       t += `: ${uses.length === 1 ? "1 way out" : `${uses.length} ways out`}, ${used.length === 1 ? "1 way in" : `${used.length} ways in`}`;
     else if (n.kind === "mach") t += `: ${r.states.join(", ")}${machWords(r)}`;
     else if (r && r.kind === "grp")
-      t += `: ${r.why ? `${r.why} · ` : ""}${kidsOfGroup(r)
+      t += `: ${r.why ? `${r.why}\u2003` : ""}${kidsOfGroup(r)
         .map((P) => P.name)
         .join(", ")}${chWords(groupCh(r))}`;
     else if (r && (r.kind === "part" || r.kind === "out"))
-      t += `${r.about ? `: ${r.about}` : ""}${r.kind === "part" ? `${sizeWords(r)}${r.gone ? " · removed" : chWords(r.ch)}` : r.st === "+" ? " · added" : r.st === "-" ? " · removed" : ""}`;
-    if (n.mach && n.mach.length) t += ` · holds ${n.mach.map((m) => m.name).join(", ")}`;
+      t += `${r.about ? `: ${r.about}` : ""}${r.kind === "part" ? `${sizeWords(r)}${r.gone ? "\u2003removed" : chWords(r.ch)}` : r.st === "+" ? "\u2003added" : r.st === "-" ? "\u2003removed" : ""}`;
+    if (n.mach && n.mach.length) t += `\u2003holds ${n.mach.map((m) => m.name).join(", ")}`;
     for (const e of V.edges)
       if (e.mv && (e.a === n || e.b === n))
         for (const [m, ix] of e.mv)
-          t += ` · ${e.a.label} moves ${m.name}: ${ix.map((i) => m.tr[i][2]).join(", ")}`;
+          t += `\u2003${e.a.label} moves ${m.name}: ${ix.map((i) => m.tr[i][2]).join(", ")}`;
     if (n.kind !== "state" && n.kind !== "file") {
       const whys = [
         ...uses.map((e) => e.n === 1 && e.why && `uses ${e.b.label} for ${e.why}`),
         ...used.map((e) => e.n === 1 && e.why && `${e.a.label} uses it for ${e.why}`),
       ].filter(Boolean);
       if (uses.length || used.length)
-        t += ` · uses ${uses.length}, used by ${used.length} here${whys.length ? ` (${whys.slice(0, 4).join("; ")})` : ""}`;
+        t += `\u2003uses ${uses.length}, used by ${used.length} here${whys.length ? ` (${whys.slice(0, 4).join("; ")})` : ""}`;
     }
-    if (opens(n)) t += " · Enter to go in";
+    if (opens(n)) t += "\u2003Enter to go in";
     return t;
   }
   const nameOf = (r) => (r.kind === "lvl" ? (r.part ? r.part.name : r.name) : r.name);
@@ -444,7 +444,7 @@
     }
     mk(
       "p",
-      `${CMP[cmp].label}: ${files(t[0])} added, ${fmt(t[1])} removed, ${fmt(t[2])} changed · ${fmt(la)} lines added, ${fmt(ld)} removed`,
+      `${CMP[cmp].label}: ${files(t[0])} added, ${fmt(t[1])} removed, ${fmt(t[2])} changed\u2003${fmt(la)} lines added, ${fmt(ld)} removed`,
       chgEl,
     );
     const cols = mk("div", "", chgEl);
@@ -504,7 +504,7 @@
     for (const it of items) c[it.s]++;
     c.forEach((x, i) => {
       if (!x) return;
-      if (posEl.childNodes.length) posEl.append(" · ");
+      if (posEl.childNodes.length) posEl.append("\u2003");
       mk("b", `${fmt(x)} ${DID[i]}`, posEl).className = `s${i}`;
     });
   }

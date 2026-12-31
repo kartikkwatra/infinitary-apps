@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { formatDurationShort } from "@shared/quotaSignals";
+import { formatDurationShort } from "@shared/durationWords";
 import { BATCH_TURN_WORDS, type TurnBehind } from "./words";
 
 /**
@@ -64,8 +64,6 @@ type Run = {
   since: number;
   /** An effect was sent, and what it answered is not on the record yet. */
   holds: boolean;
-  /** How many pieces of work asked to keep the turn throughout (`keepTurn`). */
-  keeps: number;
   /** How many times this run asked for each kept answer. */
   asked: Map<string, number>;
   /** Its turn started over: nothing of this run goes on. */
@@ -171,18 +169,6 @@ function keptAnswers({ line, turn }: Run): Map<string, unknown[]> | undefined {
   return turn.kept?.answers;
 }
 
-/** Work a turn cannot start over from in the middle: its reads keep the turn. */
-export async function keepTurn<T>(work: () => Promise<T>): Promise<T> {
-  const run = inRun.getStore();
-  if (!run) return work();
-  run.keeps += 1;
-  try {
-    return await work();
-  } finally {
-    run.keeps -= 1;
-  }
-}
-
 async function stepAside<T>(
   read: () => Promise<T>,
   key: (() => string) | undefined,
@@ -196,7 +182,7 @@ async function stepAside<T>(
   const { line, turn } = run;
   if (git && line.aside) await line.aside.git;
   const answers = keptAnswers(run);
-  if (!answers || run.holds || run.keeps > 0) return outsideTurn(read);
+  if (!answers || run.holds) return outsideTurn(read);
 
   const asked = key?.();
   if (asked !== undefined) {
@@ -474,7 +460,6 @@ export class BatchTurns {
       line,
       since: this.options.now(),
       holds: false,
-      keeps: 0,
       asked: new Map(),
       over: false,
     };

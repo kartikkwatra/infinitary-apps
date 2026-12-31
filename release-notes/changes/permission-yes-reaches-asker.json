@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "permission-yes-reaches-asker",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Your answer to a permission reaches the crewmate that asked",
+      "body": "When a task that only answers, or a review, asked your permission to run something, your yes or no could close the task or go to the crewmate whose work was being reviewed, so the crewmate that asked never heard it. Your answer now goes back to the crewmate that asked, which carries on with its task.",
+      "noPicture": "The card looks the same; only which crewmate hears your choice changed.",
+      "noDocsSite": "No docs site page says which crewmate hears your answer to a permission.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

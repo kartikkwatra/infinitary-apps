@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "Những từ về bạn sẽ được công khai cùng",
   "listingStripNote": "Không có gì được gửi trước khi bạn nhấn.",
   "listingStripNumber": "GitHub cấp số cho kho khi tạo, và mục đăng sau đó cũng ghi số ấy.",
+  "listingStripPictures": "Hình của bảng trong Cộng đồng, vẽ từ dữ liệu bịa ra",
   "listingStripPull": "{project}, qua một pull request",
   "listingStripRemoved": "Các tệp phiên bản này bỏ ra",
   "listingStripRepository": "Kho",

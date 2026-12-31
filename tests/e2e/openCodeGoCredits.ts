@@ -22,7 +22,7 @@ import { starterFor } from "./starters";
  */
 
 export const OPENCODE_GO_ACCOUNT = "acct_opencode_go";
-export const OPENCODE_GO_NAME = "OpenCode Go · Personal";
+export const OPENCODE_GO_NAME = "OpenCode Go\u2003Personal";
 const OPENROUTER_ACCOUNT = "acct_openrouter_fallback";
 /** The model hard tasks start on with OpenCode Go. */
 const HIGH_MODEL = starterFor(OPENCODE_GO_PROVIDER_ID, "high");

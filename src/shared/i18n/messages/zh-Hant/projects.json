@@ -5,6 +5,8 @@
     "plural": "count",
     "other": "{project} 中的 {count} 個任務現在改為在本機建置，不建立 pull request。"
   },
+  "projectsFirstCommitNotSigned": "已新增 {name}，但你的 git 會簽署提交，卻無法簽署專案的第一個提交，因此應用程式以 Infinitary 的名義寫入了未簽署的提交。請在下一次提交前解鎖或修復你的簽署金鑰。",
+  "projectsFirstCommitSigningUnanswered": "已新增 {name}，但你的 git 會簽署提交，而你的簽署程式沒有在 {seconds} 秒內回應，因此應用程式以 Infinitary 的名義寫入了未簽署的專案第一個提交。請在下一次提交前解鎖它。",
   "projectsFolderCopyStranded": "{copy} 的工作副本屬於一個已不在 {folder} 的專案資料夾，因此保持原樣。如果資料夾已移動，請在「設定 → 專案」輸入它的新位置。",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -108,7 +110,7 @@
   "projectsSetupWorkLead": "按下「開始」會將 {name} 新增到你的專案，並由船員開始這項工作。在你按下「開始」之前，不會變更任何內容。",
   "projectsSetupWorkLeadInto": "按下「開始」會將存放庫 {name} 新增到 {project}（代號 {key}），並由船員開始這項工作。在你按下「開始」之前，不會變更任何內容。",
   "projectsSetupWorkStart": "開始",
-  "projectsSetupWorkSuggested": "建議設定 · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "建議設定\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "在 {name} 的複製本中{work}？",
   "projectsSetupWorkTitleFolder": "在 {name} 中{work}？",
   "projectsSetupWorkTitleNew": "在新專案中{work}？",

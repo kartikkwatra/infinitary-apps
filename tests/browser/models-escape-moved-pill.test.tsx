@@ -94,11 +94,7 @@ test("Escape in a model's levels goes back to its pill, in its new lane once a l
   await expect
     .poll(() => document.querySelector(`[data-slot-group="premium"] [aria-label="${TERRA}"]`))
     .not.toBeNull();
-  await expect.poll(() => document.querySelector("fieldset[aria-busy='true']")).toBeNull();
-  // The section disables its controls while a save runs, and Chromium can
-  // blur the focused level then; this test is about Escape from the levels,
-  // so focus is put back on the level once the save has ended.
-  (premium.element() as HTMLElement).focus();
+  await expect.element(premium).toHaveFocus();
 
   await userEvent.keyboard("{Escape}");
   await expect.element(panel).not.toBeInTheDocument();

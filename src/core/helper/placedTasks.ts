@@ -125,6 +125,13 @@ const datedLineSchema = z.object({ seq: z.number().int(), at: z.number() });
 
 const EMPTY_STATE: PlacedTaskState = { turn: 0, seq: 0, kept: 0, closed: false };
 
+/** The state a rewrite of the outbox carries as its first line (`OutboxWriter`). */
+const checkpointLineSchema = z.object({ state: taskStateSchema });
+
+/** Above zero when `a` was saved after `b`: in a later stay, or in one stay with more events or more of them kept. */
+const savedAfter = (a: PlacedTaskState, b: PlacedTaskState) =>
+  (a.stay ?? 0) - (b.stay ?? 0) || a.seq - b.seq || a.kept - b.kept;
+
 const orderLineSchema = z.object({ orderId: z.string(), answer: z.unknown() });
 
 /**
@@ -162,6 +169,13 @@ const PLACED_KEPT_PARTS: ReadonlySet<string> = new Set([
 
 /** One Secrets receipt as a task here keeps it: the route's closed receipt shape, so no value fits. */
 export type KeptSecretReceipt = z.infer<typeof placedSecretReceiptSchema>;
+
+// The library fact is a row of its own in `secret-receipts.json`: an older
+// build's strict schema skips a whole row for one unknown key, so inside the
+// receipt it would lose that build the receipt itself.
+const libraryHintSchema = placedSecretReceiptSchema
+  .pick({ request: true, libraryNotLoaded: true })
+  .required();
 
 /** Waits for a step's deletes, and fails as the first that refused, which the home reads. */
 async function deleted(deletes: Promise<unknown[]>[]): Promise<void> {
@@ -415,9 +429,10 @@ export class PlacedTasks {
     const root = this.folders(task).root;
     await removeStaging(this.folders(task).sessions);
     if (keep) {
-      const names = await leftoverNames(root, PLACED_KEPT_PARTS);
-      if (names.length === 0) return { removedFiles: [], bytes: 0, keptFiles: [], keptBytes: 0 };
-      return this.kept.keepLeftovers(task, root, names, keep);
+      const { names, ...stays } = await leftoverNames(root, PLACED_KEPT_PARTS);
+      if (names.length === 0)
+        return { removedFiles: [], bytes: 0, keptFiles: [], keptBytes: 0, ...stays };
+      return { ...(await this.kept.keepLeftovers(task, root, names, keep)), ...stays };
     }
     const deletes: Promise<unknown[]>[] = [];
     const result = await removeTaskLeftovers(root, this.trashDir, task, PLACED_KEPT_PARTS, (dir) =>
@@ -445,9 +460,13 @@ export class PlacedTasks {
    * a run killed between the two leaves a `state.json` older than its
    * outbox: every event past it is counted here, or the next run would end a
    * turn a second time, or give a prompt a turn number the home has had.
+   * After a power loss `state.json` can also be older than a trim of the
+   * outbox, or empty: the state the trim's rewrite carries is read then.
    */
   recovered(task: string): { state: PlacedTaskState; outbox: PlacedEventRecord[] } {
-    const saved = this.state(task);
+    const file = this.state(task);
+    const checkpoint = this.checkpoint(task);
+    const saved = checkpoint && savedAfter(checkpoint, file) > 0 ? checkpoint : file;
     const outbox = this.outbox(task, saved.kept);
     const state = { ...saved, seq: Math.max(saved.seq, saved.kept) };
     for (const { seq, event } of outbox) {
@@ -498,6 +517,16 @@ export class PlacedTasks {
     if (!this.known) return;
     (state.closed ? this.known.open : this.known.closed).delete(task);
     (state.closed ? this.known.closed : this.known.open).add(task);
+  }
+
+  /** The state the outbox's newest rewrite carries, if one did. */
+  private checkpoint(task: string): PlacedTaskState | undefined {
+    return this.log(task, "outbox.jsonl")
+      .read((value) => {
+        const line = checkpointLineSchema.safeParse(value);
+        return line.success ? line.data.state : undefined;
+      })
+      .at(-1);
   }
 
   /**
@@ -850,9 +879,18 @@ export class PlacedTasks {
       return [];
     }
     if (!Array.isArray(raw)) return [];
+    const hinted = new Set(
+      raw.flatMap((row) => {
+        const hint = libraryHintSchema.safeParse(row);
+        return hint.success ? [hint.data.request] : [];
+      }),
+    );
     return raw.flatMap((row) => {
       const receipt = placedSecretReceiptSchema.safeParse(row);
-      return receipt.success ? [receipt.data] : [];
+      if (!receipt.success) return [];
+      return hinted.has(receipt.data.request)
+        ? [{ ...receipt.data, libraryNotLoaded: true as const }]
+        : [receipt.data];
     });
   }
 
@@ -861,7 +899,12 @@ export class PlacedTasks {
     const { root } = this.folders(task);
     if (!existsSync(root)) return;
     const file = join(root, "secret-receipts.json");
-    const rows = receipts.map((receipt) => placedSecretReceiptSchema.parse(receipt));
+    const rows = receipts.flatMap((kept) => {
+      const { libraryNotLoaded, ...receipt } = placedSecretReceiptSchema.parse(kept);
+      return libraryNotLoaded
+        ? [receipt, { request: receipt.request, libraryNotLoaded }]
+        : [receipt];
+    });
     const temporary = `${file}.next`;
     writeFileSync(temporary, `${JSON.stringify(rows)}\n`, { mode: 0o600 });
     renameSync(temporary, file);

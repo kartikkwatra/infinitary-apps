@@ -334,7 +334,7 @@ describe("migration 74 (a turn a quit or crash cut)", () => {
     const inbox = new InboxStore(upgraded);
     expect(inbox.inFlight("t1")).toEqual([expect.objectContaining({ id, attempts: 1, cuts: 0 })]);
     // The boot reset of this build gives that attempt back and counts the cut.
-    expect(inbox.resetInFlight()).toBe(1);
+    expect(inbox.holds.resetInFlight()).toBe(1);
     expect(inbox.allFor("t1")).toEqual([expect.objectContaining({ id, attempts: 0, cuts: 1 })]);
 
     upgraded.exec(REVERSE_MIGRATION_74);

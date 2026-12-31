@@ -1,6 +1,7 @@
 import { checkTimes, ForgeError } from "../../forge";
 import {
   type ForgeWorkflows,
+  mayBeReplaced,
   REPLACEMENT_PAGE,
   replacementOf,
   WORKFLOW_ARTIFACT_MAX_BYTES,
@@ -54,6 +55,12 @@ type JobJson = {
   allow_failure?: boolean;
 };
 
+/** The sources of a pipeline someone asked for, from the page, the API, a trigger token or chat. */
+const BY_HAND = new Set(["web", "api", "trigger", "chat"]);
+
+/** A merge request's own refs: its head, its merged result, its merge train. */
+export const MERGE_REQUEST_REF = /^refs\/merge-requests\/(\d+)\/(head|merge|train)$/;
+
 /** GitLab's statuses that are a pipeline's or job's last word. */
 const FINISHED = new Set(["success", "failed", "canceled", "skipped"]);
 
@@ -61,6 +68,7 @@ export class GitLabWorkflows implements ForgeWorkflows {
   constructor(
     private readonly client: GitLabClient,
     private readonly projectPath: () => string,
+    private readonly defaultBranch: () => Promise<string>,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -73,6 +81,8 @@ export class GitLabWorkflows implements ForgeWorkflows {
     const { ref, source } = cancelled;
     // One parent starts several child pipelines on one ref, and none replaces another.
     if (!ref || !source || source === "parent_pipeline") return undefined;
+    const byHand = BY_HAND.has(source);
+    if (!(await mayBeReplaced({ branch: ref, byHand }, this.defaultBranch))) return undefined;
     const read = await this.client.get<PipelineJson[] | null>(
       `${this.projectPath()}/pipelines?ref=${encodeURIComponent(ref)}&source=${encodeURIComponent(source)}&order_by=id&sort=desc&per_page=${REPLACEMENT_PAGE}`,
     );
@@ -181,6 +191,11 @@ export class GitLabWorkflows implements ForgeWorkflows {
   }
 }
 
+function requestOf(ref: string | null | undefined): { request?: number } {
+  const number = ref ? MERGE_REQUEST_REF.exec(ref)?.[1] : undefined;
+  return number ? { request: Number(number) } : {};
+}
+
 function runOf(pipeline: PipelineJson): WorkflowRun {
   const finished = FINISHED.has(pipeline.status);
   return {
@@ -188,6 +203,7 @@ function runOf(pipeline: PipelineJson): WorkflowRun {
     name: pipeline.name || `pipeline #${pipeline.id}`,
     headSha: pipeline.sha,
     branch: pipeline.ref ?? null,
+    ...requestOf(pipeline.ref),
     attempt: 1,
     status: pipeline.status,
     conclusion: finished ? pipeline.status : null,

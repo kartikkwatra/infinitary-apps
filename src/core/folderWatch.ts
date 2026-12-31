@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { statSync, watch } from "node:fs";
+import { lstat, statSync, watch } from "node:fs";
+import { basename, join } from "node:path";
 import { hostEnv } from "./hostEnv";
 import { loadBinProgram } from "./loadBin";
 
@@ -85,6 +86,7 @@ class ProgramWatcher extends EventEmitter implements FolderWatcher {
   /** Its next `s` follows a start in which changes went unheard. */
   missed = false;
   private own: FolderWatcher | null = null;
+  private closed = false;
 
   constructor(
     readonly dir: string,
@@ -96,6 +98,7 @@ class ProgramWatcher extends EventEmitter implements FolderWatcher {
   }
 
   close(): void {
+    this.closed = true;
     this.end();
     this.own?.close();
   }
@@ -107,7 +110,20 @@ class ProgramWatcher extends EventEmitter implements FolderWatcher {
 
   watchHere(): void {
     try {
-      this.own = watch(this.dir, { ...this.options, persistent: false }, this.changed);
+      const own = basename(this.dir);
+      this.own = watch(this.dir, { ...this.options, persistent: false }, (event, name) => {
+        if (name !== own) {
+          this.changed(event, name);
+          return;
+        }
+        // `fs.watch` names a change of the watched folder itself by the folder's
+        // own name, such as a Mac's late word of its creation, and the program
+        // never tells one. A child of that name is told while it is there; only
+        // its removal goes unheard.
+        lstat(join(this.dir, name), (error) => {
+          if (!error && !this.closed) this.changed(event, name);
+        });
+      });
       this.own.on("error", (error) => this.emit("error", error));
       this.changed("rename", null);
     } catch (error) {

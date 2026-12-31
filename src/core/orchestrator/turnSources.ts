@@ -49,6 +49,8 @@ export type ActionAuthority = {
   typed: boolean;
   spoken?: true;
   asked: readonly string[];
+  /** When the earliest of the messages whose words it carries was sent. */
+  askedAt?: number;
   clicks: readonly ChoseOrigin[];
 };
 
@@ -63,7 +65,11 @@ export const NO_AUTHORITY: ActionAuthority = {
 };
 
 /** The captain's messages: full authority, with their words, `spoken` when any came from a call. */
-export function messageAuthority(words: readonly string[], spoken = false): ActionAuthority {
+export function messageAuthority(
+  words: readonly string[],
+  spoken = false,
+  askedAt?: number,
+): ActionAuthority {
   return {
     origin: "captain-turn",
     canCreate: true,
@@ -71,6 +77,7 @@ export function messageAuthority(words: readonly string[], spoken = false): Acti
     typed: true,
     ...(spoken ? { spoken: true as const } : {}),
     asked: words,
+    ...(askedAt === undefined ? {} : { askedAt }),
     clicks: [],
   };
 }

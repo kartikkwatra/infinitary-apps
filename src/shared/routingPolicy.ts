@@ -108,6 +108,26 @@ export function assignedToFirstmate(
 export const deliverableSchema = z.enum(["answer", "change", "operation"]);
 export type Deliverable = z.infer<typeof deliverableSchema>;
 
+/**
+ * Whether a task only answers, so its writes ask the captain. A reading the
+ * host starts - a review, a plan critique, review advice, a repair
+ * assessment - says so by its kind alone, which only the host sets: an
+ * `answer` deliverable on its record would give it an answer task's brief
+ * and let a choice on its finding card close it.
+ *
+ * So does a record of an answer kind that delivers a change, which the kind
+ * reader or an older version sorted with no read-only mark: the kind must
+ * not decide its deliverable (`deliverableFor`), but a wrong ask here costs
+ * one click and a wrong silence posts what nobody approved. An operation's
+ * effect is what it was filed for, whatever its kind.
+ */
+export function onlyAnswers(
+  shape: { kind?: string; deliverable?: string } | null | undefined,
+): boolean {
+  if (shape?.deliverable === "answer" || shape?.kind === "review") return true;
+  return shape?.deliverable !== "operation" && isAnswerKind(shape?.kind);
+}
+
 /** The kinds a classifier may actually assert; `unclear` is its abstention. */
 export const CLASSIFIABLE_KINDS = [
   "plan",
@@ -133,7 +153,7 @@ export const KINDS_BY_DELIVERABLE = {
   operation: [],
 } as const satisfies Record<Deliverable, ReadonlyArray<(typeof CLASSIFIABLE_KINDS)[number]>>;
 
-export function isAnswerKind(kind: WorkKind | undefined): boolean {
+export function isAnswerKind(kind: string | undefined): boolean {
   return (KINDS_BY_DELIVERABLE.answer as ReadonlyArray<string>).includes(kind ?? "");
 }
 
@@ -262,6 +282,12 @@ export const workShapeSchema = z.object({
    */
   runs_on_ask: z.string().optional(),
   placement_requirements: placementRequirementsSchema.optional(),
+  /**
+   * The time the approval's button set for a part that also waits for an
+   * outside event (docs/task-graph.md, "Settings picked at approval"): one
+   * gate holds one wait, so the event's lift puts this one in its place.
+   */
+  start_after: z.number().optional(),
   /** Host-owned acceptance of the existing fallback while an Automatic start waits. */
   placement_fallback_accepted: z.boolean().optional(),
   /**
@@ -606,6 +632,7 @@ export const CAPTAIN_OWNED_SHAPE_FIELDS = [
   "side_effect",
   "side_effect_moment",
   "side_effect_tag",
+  "start_after",
   "branch",
   "into",
   "program",

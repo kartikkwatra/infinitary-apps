@@ -90,7 +90,9 @@ describe("open_work card", () => {
       label: "Open Devices",
       effect: { kind: "open", target: "devices" },
     });
-    expect(card.markup).toBe("left out; open_work with card and markup true reads it");
+    expect(card.markup).toBe(
+      "left out; infinitary-task-axi open-work with card and markup true reads it",
+    );
     expect(card).not.toHaveProperty("messages");
     expect(await read({ markup: true })).toBe(BODY);
   });

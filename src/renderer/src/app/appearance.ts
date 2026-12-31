@@ -26,6 +26,7 @@ import { LIST_LEAST, sideBySide, stackOf } from "./stack";
 import { moveTo } from "./stackActions";
 import { columnChange } from "./stage/viewColumns";
 import type { ShellGet, ShellSet, ShellState } from "./store";
+import { paintWash } from "./windowSolid";
 
 /** One appearance choice, named as the control that writes it. */
 export type AppearanceChoice = keyof Appearance;
@@ -249,7 +250,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
       if (Object.keys(change).length > 0) set(change);
       if (!state.saving && state.value) {
         const { washStrength } = get();
-        document.documentElement.style.setProperty("--wash-strength", `${washStrength}%`);
+        paintWash(washStrength);
       }
     },
   );
@@ -382,7 +383,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     },
     setWashStrength: (washStrength) => {
       set({ washStrength });
-      document.documentElement.style.setProperty("--wash-strength", `${washStrength}%`);
+      paintWash(washStrength);
       saveAppearance("washStrength", { washStrength });
     },
     // Off is the look an older build reads as the switch off (`crewLabelsOf`).

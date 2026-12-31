@@ -62,6 +62,7 @@ import SwiftUI
             PhoneFilterCommands()
             PhoneReportCommands()
             PhoneShareCommands()
+            CardCaptureCommands()
         }
     }
 }
@@ -394,6 +395,7 @@ struct PhoneView: View {
             .environment(\.phoneOpenSettings) { place in openSettings(.place(place)) }
             .environment(\.phoneOpenComputer) { openSettings(.computer) }
             .environment(\.phoneOpenFilter) { filtering = true }
+            .environment(\.phoneCloseSheets) { settings = nil; filtering = false }
             .environment(\.phoneSentSession, session)
             .environment(\.phoneGlanceOpening, model.glanceOpening)
             .environment(\.phonePushAsking, pushes?.asking == true)

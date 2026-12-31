@@ -183,6 +183,9 @@ Cộng đồng có bốn thẻ mục và mở ở thẻ mục bạn dùng gần 
 - **Tìm** liệt kê các quy trình và bảng mà mọi người chia sẻ.
   Thẻ mục mở ra với những mục mới nhất của mỗi loại, và **Hiện tất cả** mở toàn bộ danh sách quy trình hoặc bảng.
   Gõ vào **Tìm quy trình hoặc bảng** để tìm trong cả hai danh sách, mục khớp nhất đứng trước.
+  **Thứ tự** đưa lên đầu các mục mới nhất, được thêm nhiều nhất hoặc mới cập nhật.
+  Mỗi mục, ở đây, trên trang của nó và trong **Của tôi**, cho biết đã được thêm bao nhiêu lần, hoặc là dưới 10 lần.
+  Mỗi bảng hiện bằng một hình ảnh của chính nó, do Infinitary vẽ từ dữ liệu bịa ra khi bảng được chia sẻ.
   Nhấn một mục để mở trang của nó, nơi cho biết bên trong có gì theo chính các tệp của nó: khi nào và ai dùng quy trình, các kỹ năng và mọi tệp, hoặc bảng đọc, dùng và thay đổi những gì.
   Trang còn có các phiên bản, giấy phép, kho mã, **Báo cáo** và các mục khác của cùng người đó; nút quay lại hoặc Esc đưa bạn về đúng chỗ trong danh sách.
   **Thêm** mở cùng một thẻ như khi bạn nhờ thuyền phó, và không có gì được thêm cho đến khi bạn nhấn **Thêm** trên thẻ đó.

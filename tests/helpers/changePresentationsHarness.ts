@@ -110,7 +110,7 @@ export async function arrange(options: { shape?: WorkShape } = {}) {
     label: () => "#1",
     url: (value) => value.url,
   };
-  const draft: ChangePresentationDraft = {
+  const draft: ChangePresentationDraft & Required<Pick<ChangePresentationDraft, "views">> = {
     title: "feat: share the change story",
     base: HEAD,
     head: HEAD,

@@ -115,7 +115,7 @@ test("a group's one press sets its actions, a later action press reads Mixed, an
     await expectRules([...names("create"), ...names("update")], INTEGRATION_RULE_WORDS.allow);
     await expectRules(names("delete"), INTEGRATION_RULE_WORDS.ask);
     await expect(tab.locator("[data-integration-action-destructive]")).toHaveCount(56);
-    await expect(groupLines("changes").then((lines) => lines.length)).resolves.toBe(1);
+    await expect.poll(async () => (await groupLines("changes")).length).toBe(1);
   });
 
   await test.step("one action set afterwards keeps its rule, and the line reads Mixed", async () => {

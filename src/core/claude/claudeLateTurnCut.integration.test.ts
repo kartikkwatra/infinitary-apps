@@ -30,6 +30,7 @@ import {
   claudeLogin,
   setupWithFlagship,
 } from "../../../tests/helpers/firstmateFlagship";
+import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import { CUT_RECOVERY } from "../orchestrator/contextRecovery";
 import { firstmateUsage } from "../orchestrator/firstmateUsage";
 import type { ModelSession, SessionEvent, SessionResume } from "../session/session";
@@ -89,8 +90,8 @@ const works: Reply = (request, res) => {
   } else {
     writeAnthropicToolUse(res, 0, {
       id: `toolu_${request.n}`,
-      name: "mcp__infinitary__crew_status",
-      args: {},
+      name: `mcp__infinitary__${SEAT_COMMAND_TOOL_NAME}`,
+      args: { command: "infinitary-crew-axi status" },
     });
     finishAnthropicStream(res, "tool_use", 7);
   }
@@ -198,7 +199,7 @@ describe("a late first mate turn on the real Claude client", () => {
     for (let said = 2; said <= 16; said += 2) expect(words).toContain(`Said in request ${said}.`);
     const states = [...words.matchAll(/\\nstate (\d)\\n/g)].map(([, turn]) => turn);
     expect(states).toEqual(["6", "7", "8", "9"]);
-    expect(words.split("You ran `crew_status`")).toHaveLength(6);
+    expect(words.split("You ran `infinitary-crew-axi status`")).toHaveLength(6);
     expect(words.split(LONG)).toHaveLength(4);
     expect(cuts(events)).toEqual([{ type: "late_cut", outcome: "answered" }]);
     expect(failures(events)).toEqual([]);
@@ -268,7 +269,7 @@ describe("a late first mate turn on the real Claude client", () => {
     const { session, events, from, files, hashes } = await cutAfterEight(b);
     const copy = session.sessionId;
     api.answer((request, res) =>
-      read(request).includes("You ran `crew_status`")
+      read(request).includes("You ran `infinitary-crew-axi status`")
         ? writeAnthropicError(res, 400, {
             type: "invalid_request_error",
             message: "messages.3.content.0: Invalid `signature` in `thinking` block",
@@ -374,7 +375,7 @@ describe("a late first mate turn on the real Claude client", () => {
     quietFor(59 * 60_000);
     const whole = await says("Fifty-nine minutes on.");
     expect(t.settings.getFirstmateClaudeSession()).toBe(from);
-    expect(read(whole)).not.toContain("You ran `crew_status`");
+    expect(read(whole)).not.toContain("You ran `infinitary-crew-axi status`");
 
     await transcriptWhole(b, from);
     const file = clientFile(b, from);
@@ -383,7 +384,7 @@ describe("a late first mate turn on the real Claude client", () => {
     const cut = await says("An hour on.");
     expect(t.settings.getFirstmateClaudeSession()).not.toBe(from);
     expect((size(whole) - size(cut)) / 2.4).toBeGreaterThan(20_000);
-    expect(read(cut)).toContain("You ran `crew_status`");
+    expect(read(cut)).toContain("You ran `infinitary-crew-axi status`");
     expect(read(cut)).toContain("Captain's words in turn 1.");
     // One whole state, compact, with the words that say why, at the end.
     expect(read(cut).split(CUT_RECOVERY.slice(0, 80))).toHaveLength(2);

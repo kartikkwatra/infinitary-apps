@@ -19,7 +19,7 @@ export function RecordCost({ cost }: { cost: TaskCostView }) {
         role="img"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: The complete read-only fact must be reachable by keyboard, like the record's ages.
         tabIndex={0}
-        aria-label={`${words.amount} · ${words.detail}`}
+        aria-label={`${words.amount}, ${words.detail}`}
         {...rest}
         style={{ fontFamily: "var(--font-mono)", borderRadius: "var(--radius-s)" }}
       >

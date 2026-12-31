@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "two-reports-one-turn",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's full report stays when it sends a correction",
+      "body": "When a crewmate reported its findings and then sent a short correction before it stopped, the task kept only the correction as its result, so work built on that task could miss the findings. The task's result now holds both, in the order they were sent, with the correction's one-line summary as its headline.",
+      "noPicture": "No screen changes: the task's result holds both reports' words.",
+      "noDocsSite": "No page describes how a crewmate's reports in one turn become the task's result.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "browser-sign-in-policy",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Task browsers open pages under a company's Chrome sign-in policy",
+      "body": "When a company's Chrome or Edge policy turns off Basic sign-in over plain http, a task's browser opens pages again instead of failing every one. If the policy leaves the browser no way to connect, the task uses the next browser that can, and when your company allows only an installed one, you and your crewmate are told which policy is in the way.",
+      "noPicture": "The browser view keeps its layout; only the words of one refusal are new.",
+      "noDocsSite": "No page covers a company's Chrome policy on sign-ins.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

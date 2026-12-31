@@ -16,8 +16,8 @@ export const voiceViewSchema = z.enum(["list", "stack", "conversation"]);
 
 /**
  * Where a live voice model comes from: a Grok subscription sign-in, a Gemini
- * key kept in Secrets, an Amazon Bedrock account's AWS profile, a connection
- * to OpenAI with a key, or an OpenRouter account. An older app knows only the
+ * or OpenAI key kept in Secrets, an Amazon Bedrock account's AWS profile, a
+ * connection to OpenAI with a key, or an OpenRouter account. An older app knows only the
  * first two (`src/shared/contract-changes/live-voice-sources.md`).
  */
 export const LIVE_VOICE_SOURCES = ["xai", "gemini", "openai", "bedrock", "openrouter"] as const;
@@ -54,6 +54,14 @@ export const OPENAI_VOICE_MODELS = [
   { model: "gpt-realtime-2.1", name: "GPT-Realtime-2.1" },
 ] as const;
 export const OPENROUTER_GROK_VOICE_MODEL = "x-ai/grok-voice";
+
+/**
+ * Whether a model ID names one of OpenAI's live voice families, whatever its
+ * version: none answers a chat request, so a custom API form says where to
+ * set one up instead.
+ */
+export const isOpenAiLiveVoice = (model: string): boolean =>
+  /(^|\/)gpt-(live|realtime)(-|$)/i.test(model.trim());
 
 /** OpenAI's own API address, the one a connection's key must be saved for to reach its voices. */
 export const OPENAI_VOICE_ADDRESS = "https://api.openai.com/v1";
@@ -150,7 +158,7 @@ export const LIVE_VOICE_LIST_LOCKS = [
  * - `paused`: its sign-in or connection is turned off;
  * - `signed-out`: its sign-in is known to be signed out;
  * - `no-key`: no Gemini key kept for Live voice, or an OpenAI connection with none;
- * - `key-rejected`: Google refused the kept key;
+ * - `key-rejected`: Google or OpenAI refused the kept key;
  * - `no-storage`: this computer cannot keep a key;
  * - `other-plan`: a Codex subscription, which OpenAI's voices do not take;
  * - `no-profile`: an Amazon Bedrock sign-in with a key and no AWS profile;
@@ -213,7 +221,7 @@ export const liveVoiceCatalogSchema = z.discriminatedUnion("state", [
 ]);
 export type LiveVoiceCatalog = z.infer<typeof liveVoiceCatalogSchema>;
 
-/** Where the Gemini key stands: none kept, kept, or refused by Google. */
+/** Where a provider's key kept for Live voice stands: none kept, kept, or refused by the provider. */
 export const liveVoiceKeyStateSchema = z.enum(["none", "kept", "rejected", "unavailable"]);
 export type LiveVoiceKeyState = z.infer<typeof liveVoiceKeyStateSchema>;
 
@@ -328,6 +336,12 @@ export const liveVoiceViewSchema = z.strictObject({
   state: liveVoicePickStateSchema,
   models: z.array(liveVoiceModelSchema),
   geminiKey: liveVoiceKeyStateSchema,
+  /**
+   * The OpenAI key kept for Live voice. A home from before it sends none, and
+   * a view then adds an OpenAI key as a connection
+   * (`src/shared/contract-changes/live-voice-openai-key.md`).
+   */
+  openAiKey: liveVoiceKeyStateSchema.optional(),
   approvals: liveVoiceSettingsSchema.shape.approvals,
   approvalVersion: z.number().int().positive(),
   /** The newest pick's test call, until the next write. */
@@ -442,7 +456,12 @@ export function liveVoiceCheckLine(
 export const callStateSchema = z.enum(["connecting", "live", "ended"]);
 export type CallState = z.infer<typeof callStateSchema>;
 
-/** Why a call ended or could not start. */
+/**
+ * Why a call ended or could not start. `limited` is the voice model's account
+ * reaching its credit or quota limit, before or during the call, which the
+ * home names only to a listener that lists `call-end-limited`; any other
+ * hears `failed` or `provider-closed` for it, as before.
+ */
 export const callEndSchema = z.enum([
   "hung-up",
   "no-model",
@@ -451,6 +470,7 @@ export const callEndSchema = z.enum([
   "failed",
   "provider-closed",
   "listener-gone",
+  "limited",
 ]);
 export type CallEnd = z.infer<typeof callEndSchema>;
 
@@ -464,6 +484,25 @@ export const callStartedSchema = z.discriminatedUnion("started", [
   z.strictObject({ started: z.literal(false), reason: callEndSchema }),
 ]);
 export type CallStarted = z.infer<typeof callStartedSchema>;
+
+/**
+ * The one call the first mate's computer holds, as every window and phone
+ * that controls it is told (docs/live-voice/a-call-on-another-device.md):
+ * the device whose microphone is open, or null while no call is on, and how
+ * the last one ended, which reaches a device whose own word of that end was
+ * lost.
+ */
+export const callNowSchema = z.object({
+  call: z
+    .object({
+      callId: z.string().min(1).max(64),
+      /** The device's name as Settings lists it; absent when none could be read. */
+      device: z.string().min(1).max(200).optional(),
+    })
+    .nullable(),
+  ended: z.object({ callId: z.string().min(1).max(64), reason: callEndSchema }).optional(),
+});
+export type CallNow = z.infer<typeof callNowSchema>;
 
 /** At most a second of 16 kHz 16-bit mono speech per piece, as base64. */
 export const CALL_AUDIO_IN_RATE = 16_000;
@@ -677,6 +716,13 @@ export const VOICE_MOVE_PLACES = ["aside", "held-back"] as const;
 export type VoiceMovePlace = (typeof VOICE_MOVE_PLACES)[number];
 
 /**
+ * What became of the phrase a section was shown with: lit in it, not found
+ * there, or in it on a page that cannot light words, as an old Android's.
+ */
+export const SECTION_WORDS_SHOWN = ["lit", "missing", "unlit"] as const;
+export type SectionWordsShown = (typeof SECTION_WORDS_SHOWN)[number];
+
+/**
  * What a window's run of a voice move came to: it ran, with the card in
  * front once it had and where that card came from, or the window refused it
  * in its own words.
@@ -688,8 +734,7 @@ export const callMovedSchema = z.discriminatedUnion("ran", [
     from: z.enum(VOICE_MOVE_PLACES).optional(),
     view: voiceViewSchema.optional(),
     column: voiceViewSchema.optional(),
-    /** Whether the phrase a section was shown with was lit in it, or was not found there. */
-    words: z.enum(["lit", "missing"]).optional(),
+    words: z.enum(SECTION_WORDS_SHOWN).optional(),
   }),
   z.strictObject({ ran: z.literal(false), refusal: z.string().min(1).max(300) }),
 ]);

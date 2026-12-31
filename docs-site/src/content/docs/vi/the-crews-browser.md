@@ -154,7 +154,7 @@ Một quy tắc áp dụng cho các tác vụ thuộc mọi dự án trên máy 
 Một trình duyệt dùng một trang đã đăng nhập chỉ mở trang đó và các trang đăng nhập mà nó đã đi qua; mọi trang khác mở ở trạng thái chưa đăng nhập.
 Một tác vụ giữ các trang đã đăng nhập mà nó được dùng khi trình duyệt của nó tự dừng hoặc ứng dụng khởi động lại, cho đến khi bạn nhấn **Dừng trình duyệt** hoặc tác vụ đóng.
 Khi bạn đăng nhập vì bất kỳ lý do nào khác, chẳng hạn sau khi tự nhấn **Tiếp quản**, việc đăng nhập thường chỉ kéo dài cho đến khi trình duyệt đó dừng.
-Dòng dưới trang cho biết trường hợp nào, chẳng hạn “tạm thời · giữ những gì bạn đã đăng nhập cho đến khi trình duyệt dừng”.
+Dòng dưới trang cho biết trường hợp nào, chẳng hạn “tạm thời giữ những gì bạn đã đăng nhập cho đến khi trình duyệt dừng”.
 
 Mỗi máy tính giữ các đăng nhập riêng, và không đăng nhập nào được sao chép sang máy tính khác hay vào một tệp.
 Chúng nằm trong hồ sơ trình duyệt của máy tính đó, không nằm trong kho lưu trữ được bảo vệ, nên chúng an toàn đúng bằng mức an toàn của tài khoản đăng nhập và ổ đĩa của chính máy tính đó.
@@ -216,3 +216,23 @@ Bạn theo dõi và tiếp quản nó từ bất kỳ cửa sổ nào, như vớ
 Máy tính đó giữ các trang đã đăng nhập riêng, và danh sách [trang riêng tư](#private-sites) cũng áp dụng ở đó.
 Một trang ở đó yêu cầu một tệp khi bạn đang điều khiển sẽ chờ thủy thủ, vì trình chọn tệp của Infinitary không đến được máy tính đó.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
+
+## Từ điện thoại hoặc máy tính bảng của bạn {#from-your-phone-or-tablet}
+
+Các ứng dụng Infinitary cho iPhone, iPad và Android cũng hiện trình duyệt của tác vụ, nên bạn có thể đăng nhập một trang khi chỉ có điện thoại bên mình.
+Nhấn nút của thẻ yêu cầu, chẳng hạn “Mở trình duyệt và đăng nhập”, hoặc **Mở trình duyệt** trên một thẻ, hoặc chọn **Trình duyệt** trong hồ sơ của tác vụ.
+
+Mỗi lần bạn tiếp quản, điện thoại sẽ hỏi Face ID, vân tay hoặc mật mã của bạn trước.
+Nếu bạn đã tiếp quản trên màn hình khác, điện thoại sẽ hiện trang và hỏi một lần trước khi bạn có thể dùng trang ở đó.
+Sau đó trang được dàn lại cho vừa điện thoại:
+
+- chạm để nhấn, kéo bằng một ngón tay để cuộn, và chụm hoặc mở hai ngón tay để thu phóng hình;
+- chạm vào một ô để nhập, bằng bàn phím và mật khẩu đã lưu của điện thoại;
+- giữ một ngón tay trên trang để sao chép và dán.
+
+**Trả lại quyền điều khiển** hỏi các tác vụ sau được làm gì, như trên máy tính, rồi thủy thủ làm tiếp.
+
+Nếu bạn rời ứng dụng, bạn vẫn giữ quyền điều khiển, và cửa sổ nào của bạn cũng có thể trả lại.
+Trình chuyển ứng dụng không hiện trang đó, và điện thoại không lưu hình của trang hay những gì bạn nhập.
+Để dùng mã khóa hoặc đưa tệp cho trang, hãy tiếp quản từ một máy tính.
+Nếu trang cũng cho đăng nhập bằng mã ngắn, thủy thủ có thể đề nghị cách đó trên thẻ của mình.

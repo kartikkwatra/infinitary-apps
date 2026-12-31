@@ -51,9 +51,11 @@ import type { PiModelRef, SlottedRef } from "./routingEngine";
  *   catalog silently and is never evidence that a model left. An arrival
  *   also carries the board's "new" mark, saved, for `NEW_MARK_MS` or until
  *   the user changes its levels.
- * - THE FALLBACK. If nothing anywhere is slotted, routing does not stop:
- *   it applies the starter map virtually, then every listed model at
- *   medium. A shortlist is a preference, never a way to brick the app.
+ * - THE FALLBACK. Until the person changes a level themselves, routing does
+ *   not stop when nothing in a level is available: it applies the starter
+ *   map virtually, then every listed model at medium. Once they have
+ *   (`ModelSlotsState.own`), it picks only what their levels hold, and work
+ *   waits while none of that is available.
  *
  * Off is not a sign-out: an unslotted model is still available, and an
  * explicit pin still reaches it (naming a model is its own placement).
@@ -150,7 +152,18 @@ function rowLabel(
   return catalogLabel ?? model.name ?? model.id;
 }
 
-export type RoutingRung = "placed" | "starter" | "listed" | "signed-in";
+/** `waiting`: the person's own levels hold nothing available, and nothing stands in for them. */
+export type RoutingRung = "placed" | "waiting" | "starter" | "listed" | "signed-in";
+
+type RoutableLevels = {
+  models: SlottedRef[];
+  note: string;
+  placed?: true;
+  /** The person set the levels themselves (`ModelSlotsState.own`), so nothing outside them stands in. */
+  own?: true;
+  /** What routing stands on: the person's placed models, a wait for one, or the fallback rung. */
+  rung: RoutingRung;
+};
 
 export class ModelSlots {
   private readonly now: () => number;
@@ -210,11 +223,13 @@ export class ModelSlots {
    * provider that runs crewmates only (Antigravity) keeps its starter rows,
    * and over the whole pool those rows alone would hide every other
    * subscription from the first mate, such as an OpenRouter key with none.
+   * The fallback stands in here whoever set the levels: a first mate with no
+   * model could not say why the crew waits.
    */
-  firstmateRoutable(available: PiModelRef[]): ReturnType<ModelSlots["routable"]> {
-    return this.routable(
-      available.filter((model) => providerServesRole(model.provider, "firstmate")),
-    );
+  firstmateRoutable(available: PiModelRef[]): RoutableLevels {
+    const serving = available.filter((model) => providerServesRole(model.provider, "firstmate"));
+    const levels = this.ladder(serving);
+    return levels.rung === "waiting" ? this.fallback(serving) : levels;
   }
 
   /**
@@ -223,23 +238,51 @@ export class ModelSlots {
    * carries the slot routing will walk. `placed` is set only when the slots
    * are the person's own record, never a rung of the fallback: only models a
    * person placed take turns (INF-3782).
+   *
+   * `leftOut` is what else those sign-ins serve but Use on keeps from the
+   * work: the rung is chosen with those models in, so leaving out every
+   * placed one never brings in a model placed at no level, and they are
+   * answered apart, never among `models`.
    */
-  routable(available: PiModelRef[]): {
-    models: SlottedRef[];
-    note: string;
-    placed?: true;
-    /** What routing stands on: the person's placed models, or the fallback rung when none is available. */
-    rung: RoutingRung;
-  } {
+  routable(
+    available: PiModelRef[],
+    leftOut: readonly PiModelRef[] = [],
+  ): RoutableLevels & { leftOut?: SlottedRef[] } {
+    if (leftOut.length === 0) return this.ladder(available);
+    const levels = this.ladder([...available, ...leftOut]);
+    const usable = new Set(available.map(offeringKey));
+    const [models, out]: [SlottedRef[], SlottedRef[]] = [[], []];
+    for (const model of levels.models) (usable.has(offeringKey(model)) ? models : out).push(model);
+    return { ...levels, models, leftOut: out };
+  }
+
+  private ladder(available: PiModelRef[]): RoutableLevels {
     const assigned = this.slottedOf(available);
+    const own = this.read().own ? { own: true as const } : {};
     if (assigned.length > 0) {
       return {
         models: assigned,
         placed: true,
+        ...own,
         rung: "placed",
         note: `${assigned.length} of ${available.length} available models have a slot`,
       };
     }
+    if (own.own) {
+      return {
+        models: [],
+        placed: true,
+        ...own,
+        rung: "waiting",
+        // i18n-exempt: a routing reason, kept on the routing record
+        note: "no model in the person's own levels is available; waiting for one",
+      };
+    }
+    return this.fallback(available);
+  }
+
+  /** The rungs that stand in for levels nobody set: the starter map, the listed models, then every signed-in one. */
+  private fallback(available: PiModelRef[]): RoutableLevels {
     const approved = new Set(allStarterKeys());
     const defaults = available.flatMap((model) => {
       const key = offeringKey(model);
@@ -435,6 +478,7 @@ export class ModelSlots {
       : current.filter((existing) => existing !== slot);
     if (next.length > 0) state.assignments[key] = next;
     else delete state.assignments[key];
+    if (next.length !== current.length) state.own = true;
     // The person has placed it themselves: it is no longer news.
     dropMark(state, key);
     this.write(state);
@@ -545,7 +589,8 @@ export class ModelSlots {
 
   /**
    * Rewrites currently available offerings to the starter map (or off).
-   * `seen` and pins are untouched. Scoped to one provider, or all.
+   * `seen` and pins are untouched. Scoped to one provider, or all, which
+   * takes back that the levels are the person's own.
    */
   reset(providerId?: string): void {
     const state = this.read();
@@ -556,6 +601,7 @@ export class ModelSlots {
       if (seed.length > 0) state.assignments[key] = [...seed];
       else delete state.assignments[key];
     }
+    if (!providerId) delete state.own;
     this.write(state);
   }
 
@@ -672,7 +718,7 @@ export class ModelSlots {
     return {
       models: rows.filter((row) => listed.has(offeringKey(row))),
       byName: rows.filter((row) => !listed.has(offeringKey(row))),
-      usingDefaults: this.assignedInPool().size === 0,
+      usingDefaults: !state.own && this.assignedInPool().size === 0,
     };
   }
 

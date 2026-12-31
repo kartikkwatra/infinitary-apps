@@ -204,7 +204,7 @@ describe("one task's facts on the crew summary and the task record", () => {
     expect(rowsAt).toBeGreaterThan(-1);
     expect(stripAt).toBeGreaterThan(rowsAt);
     expect(Object.fromEntries(shown)).toMatchObject({
-      status: "Idle · Waiting for checks",
+      status: "Idle\u2003Waiting for checks",
       task: "Speed up the first paint",
       now: "Opened pull request #57.",
       plan: "1 of 3Cut the first request5m",
@@ -212,7 +212,7 @@ describe("one task's facts on the crew summary and the task record", () => {
       change: "#57",
       checks: "running for 15m",
       priority: "High",
-      review: "passed · risk low",
+      review: "passed, risk low",
     });
     // Every strip cell has its micro label over its value, as the merge card's do.
     // The Info tab's row (INF-2261) keeps the preview's shape: the model carries
@@ -297,7 +297,7 @@ describe("one task's facts on the crew summary and the task record", () => {
     expect(summary).not.toContain("skipped");
     expect(summary).not.toContain("next read");
     expect(Object.fromEntries(factsOf(record)).checks).toContain(
-      "1 skipped · 1 passed · 2 running",
+      "1 skipped\u20031 passed\u20032 running",
     );
     expect(Object.fromEntries(factsOf(record)).checks).toContain("next read");
   });
@@ -417,7 +417,7 @@ describe("one task's facts on the crew summary and the task record", () => {
         },
       });
       expect(textOf(onRecord("de", read("0b91d32")))).toBe(
-        "1 übersprungen · 2 erfolgreich in 14 Min.",
+        "1 übersprungen\u20032 erfolgreich in 14 Min.",
       );
       expect(textOf(onSummary("de", read("0b91d32")))).toBe("erfolgreich in 14 Min.");
       const older = read("a0cf68a");
@@ -429,13 +429,13 @@ describe("one task's facts on the crew summary and the task record", () => {
       const rest = (delivery: Record<string, unknown>) =>
         onRecord("de", delivery).attribs?.["aria-label"];
       expect(rest({ ...running, ciAt: now })).toMatch(
-        /^laufend seit 15 Min\. · Gestartet \d{1,2}:\d{2} · gelesen \d{1,2}:\d{2}$/,
+        /^laufend seit 15 Min\., Gestartet \d{1,2}:\d{2}\u2003gelesen \d{1,2}:\d{2}$/,
       );
       expect(rest({ ...running, ciAt: undefined })).toMatch(
-        /^laufend seit 15 Min\. · Gestartet \d{1,2}:\d{2}$/,
+        /^laufend seit 15 Min\., Gestartet \d{1,2}:\d{2}$/,
       );
       expect(rest({ ci: "pending", ciStartedAt: undefined, ciAt: now })).toMatch(
-        /^laufend · Gelesen \d{1,2}:\d{2}$/,
+        /^laufend, Gelesen \d{1,2}:\d{2}$/,
       );
     });
 

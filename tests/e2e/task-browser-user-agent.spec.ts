@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import type { CrewmateBrowser, TaskBrowsers } from "../../src/core/browser/taskBrowsers";
 import { findChrome } from "../../src/main/host/chrome/findChrome";
 import { ENGINE_SWITCH } from "../../src/main/host/engineChoice";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
@@ -75,6 +76,7 @@ test("sites and their popups see Chrome from the first request without replaying
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

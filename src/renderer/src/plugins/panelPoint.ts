@@ -6,7 +6,7 @@ import {
   PANEL_OPEN_SETTINGS_ACTION,
   panelDraftSchema,
 } from "@shared/plugins/panelActionIds";
-import { settingsShowSchema } from "@shared/showActions";
+import { settingsShowSchema } from "@shared/settingsShow";
 import { useMemo } from "react";
 import { z } from "zod";
 import { mainMessageRefusal } from "../app/composer";

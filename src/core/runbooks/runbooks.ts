@@ -46,6 +46,7 @@ import { type FolderWatcher, watchFolder } from "../folderWatch";
 import type { ProjectRunbooks } from "../projectFiles/projectRunbooks";
 import { skillFolders } from "../session/projectResources";
 import type { SettingsStore } from "../storage/settingsStore";
+import { watchTree } from "../treeWatch";
 import { readRunbookPiece, runbookFiles } from "./browse";
 import { type CardSectionDefinition, readCardSections } from "./cardSections";
 import { type ReaderOfferDefinition, readReaderOffers } from "./readerOffers";
@@ -381,10 +382,11 @@ export class Runbooks {
     const installed = this.installed();
     const key = installed.join("\0");
     if (kept && this.scanned?.installed === key) return this.scanned.scan;
-    const watched = this.watchPersonal();
-    const scan = this.scanFolders(installed);
     const root = this.personalRoot;
-    if (root && this.personalWatch && existsSync(root) !== (this.personalWatch.on === "folder")) {
+    const present = root !== undefined && existsSync(root);
+    const watched = this.watchPersonal(present);
+    const scan = this.scanFolders(installed);
+    if (root && this.personalWatch && present !== (this.personalWatch.on === "folder")) {
       // The folder was made or removed since its watch began: the next read watches it the other way.
       this.personalWatch.watcher.close();
       this.personalWatch = undefined;
@@ -394,8 +396,8 @@ export class Runbooks {
     if (watched) this.scanned = { installed: key, scan };
     return scan;
   }
-  /** Whether a change to the personal folder will drop the kept scan. */
-  private watchPersonal(): boolean {
+  /** Whether a change to the personal folder will drop the kept scan; `present` is whether that folder is there. */
+  private watchPersonal(present: boolean): boolean {
     const root = this.personalRoot;
     if (!root) return true;
     if (this.personalWatch) return true;
@@ -406,17 +408,19 @@ export class Runbooks {
     };
     // A watch starts listening a moment after it returns; an edit in that moment
     // is missed until the next fresh read, such as Settings' list or a crew session's sections.
-    try {
-      const watcher = watchFolder(root, { recursive: true }, () => {
-        this.scanned = undefined;
-      });
-      watcher.on("error", dropped);
-      watcher.unref();
-      this.personalWatch = { watcher, on: "folder" };
-      return true;
-    } catch {
-      // No personal folder yet: its parent hears it made, and the folder's own watch follows at the next read.
-    }
+    // Asked before the watch, since a watch on its own thread says a missing folder only later.
+    if (present)
+      try {
+        const watcher = watchTree(root, () => {
+          this.scanned = undefined;
+        });
+        watcher.on("error", dropped);
+        watcher.unref();
+        this.personalWatch = { watcher, on: "folder" };
+        return true;
+      } catch {
+        // Gone since it was asked: its parent hears it made again, and the folder's own watch follows at the next read.
+      }
     try {
       // Any event: macOS can report a child's making under the watched folder's own name.
       const watcher = watchFolder(dirname(root), {}, () => {

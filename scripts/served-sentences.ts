@@ -3,14 +3,12 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  rmSync,
   symlinkSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withCommandScratch } from "./command-scratch.ts";
 import { BUDGET_TEST_NAME, BUDGET_TESTS } from "./prompt-budget.ts";
 
 /**
@@ -314,8 +312,7 @@ function readServed(tree: string, scratch: string): ServedSet {
 
 /** A version's served text, read from an unpacked copy of it beside this working copy's packages. */
 function servedAt(rev: string): ServedSet {
-  const scratch = mkdtempSync(join(tmpdir(), "served-sentences-"));
-  try {
+  return withCommandScratch("servedsentences", (scratch) => {
     const tree = join(scratch, "tree");
     mkdirSync(tree);
     const archive = spawnSync(
@@ -338,18 +335,11 @@ function servedAt(rev: string): ServedSet {
     if (existsSync(join(tree, "scripts", "generate-messages.ts")))
       run("node", ["scripts/generate-messages.ts", "--compiled"], tree);
     return readServed(tree, scratch);
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
+  });
 }
 
 function servedInWorkingCopy(): ServedSet {
-  const scratch = mkdtempSync(join(tmpdir(), "served-sentences-"));
-  try {
-    return readServed(ROOT, scratch);
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
+  return withCommandScratch("servedsentences", (scratch) => readServed(ROOT, scratch));
 }
 
 function option(args: string[], name: string): string | undefined {

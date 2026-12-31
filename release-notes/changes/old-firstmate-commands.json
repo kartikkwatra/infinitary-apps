@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "old-firstmate-commands",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Learn what replaces your kunchenguid/firstmate commands",
+      "body": "Infinitary does not run the kunchenguid/firstmate commands, such as /bearings or /ahoy. If you send one out of habit, your first mate says how to do the same here, and the docs list all seven. A move also groups projects by the GitHub organization that keeps Infinitary out, so it asks you once for each organization.",
+      "noPicture": "The answer is ordinary words from the first mate, with no screen of its own.",
+      "docsSite": ["from-firstmate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

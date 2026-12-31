@@ -1,7 +1,9 @@
-import { type Card, mergeEffectOf, TASK_LIFECYCLE_OPS, type TaskLifecycleOp } from "./cards";
+import { mergeEffectOf } from "./cardActionEffects";
+import type { Card } from "./cards";
 import * as m from "./i18n/messages.generated.ts";
-import { type RecordBarInput, recordBarOf } from "./recordBar";
-import { isUnstartedWork, type TaskView } from "./tasks";
+import { isUnstartedWork, type RecordBarInput, recordBarOf } from "./recordBarRule";
+import { TASK_LIFECYCLE_OPS, type TaskLifecycleOp } from "./taskLifecycleOps";
+import type { TaskView } from "./tasks";
 
 /**
  * Which lifecycle moves a task allows now, and why not (FI3-1014 piece 4;
@@ -39,6 +41,7 @@ export function taskMovesOf(task: TaskMovesInput): TaskMoves | undefined {
       "dismiss-question": no("This is not a question."),
       "start-task": captainOwns,
       "start-again": captainOwns,
+      "start-anyway": captainOwns,
       "stop-task": captainOwns,
       "continue-task": captainOwns,
       "drop-task": no("Ask your first mate to cancel this action with a reason."),
@@ -140,6 +143,7 @@ export function taskMovesOf(task: TaskMovesInput): TaskMoves | undefined {
       bar?.next === "start-again"
         ? OK
         : no("Only dropped work without a replacement or parts starts again."),
+    "start-anyway": bar?.next === "start-anyway" ? OK : no(m.taskMoveNoRoomWait()),
     "stop-task": stop,
     "continue-task": resume,
     "drop-task": drop,

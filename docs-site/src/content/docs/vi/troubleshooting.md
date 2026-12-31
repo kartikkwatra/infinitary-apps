@@ -70,6 +70,10 @@ Những chữ khác trên một tác vụ cho biết điều gì đang giữ nó
 - “Đang chờ vì một tác vụ khác đang làm việc”: máy Mac đó còn ít bộ nhớ và mỗi lần chỉ bắt đầu một tác vụ, nên tác vụ này sẽ tự bắt đầu khi tác vụ đang làm việc ở đó tạm dừng hoặc hoàn tất.
 - “Đang chờ” kèm một điều gì đó bên ngoài ứng dụng, chẳng hạn bản phát hành của một dự án khác: một phần của kế hoạch đã duyệt sẽ bắt đầu khi điều đó đến.
 
+Một tác vụ trong hàng đợi chỉ chờ vì không máy tính nào còn đủ bộ nhớ hoặc bộ xử lý trống sẽ có **Bắt đầu ngay** trong menu và trong hồ sơ tác vụ.
+Ứng dụng hỏi một lần, nêu tên máy tính và thứ máy đang thiếu, rồi vẫn bắt đầu tác vụ ở đó.
+Bạn cũng có thể bảo thuyền phó của mình cứ bắt đầu tác vụ đó.
+
 ## Các kiểm tra thất bại trên một pull request {#the-checks-failed-on-a-pull-request}
 
 Khi các kiểm tra thất bại, thủy thủ đã tạo pull request sẽ sửa chúng và mang đến một phiên bản mới.
@@ -161,6 +165,16 @@ Infinitary chỉ thấy những câu hỏi này trên tài khoản quản trị 
 Nếu chưa có, Infinitary sẽ báo “Claude Code chưa được cài trên máy tính này. Hãy cài đặt để dùng Claude tại đây.”
 Nếu bản của bạn quá cũ, ứng dụng nêu phiên bản cần có và bảo bạn chạy `claude update`.
 Trên máy tính khác, Claude Code tự đăng nhập tại máy đó: hãy đăng nhập vào Claude Code tại đó một lần, và Infinitary sẽ dùng thông tin đăng nhập đó.
+
+## Lệnh không truy cập được mạng qua proxy của bạn {#commands-cannot-reach-the-network-through-your-proxy}
+
+Infinitary dùng proxy có sẵn khi nó được khởi chạy, chẳng hạn khi bạn mở nó từ một terminal đã đặt `HTTPS_PROXY`.
+Khi đó, thuyền phó và các lệnh mà thủy thủ chạy nhận được `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` và `NO_PROXY`, còn các địa chỉ trên cùng máy tính được truy cập không qua proxy.
+Các yêu cầu của chính Infinitary chỉ đi qua proxy này khi bạn cũng đặt `NODE_USE_ENV_PROXY=1`.
+Để thêm, đổi hoặc bỏ proxy, hãy nhấn **Dừng** trong Cài đặt → **Chung**, thoát Infinitary, rồi khởi chạy lại với proxy bạn muốn, hoặc không có proxy.
+**Khởi chạy khi đăng nhập** dùng proxy của lần gần nhất bạn tự khởi chạy ứng dụng, nếu có.
+Máy tính khác chạy công việc dùng proxy đã được đặt trên máy đó khi nó tham gia.
+Các lệnh chạy trong container và trình duyệt của thủy thủ đoàn không dùng proxy này.
 
 ## Vẫn chưa giải quyết được {#still-stuck}
 

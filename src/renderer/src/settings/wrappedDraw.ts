@@ -1,6 +1,7 @@
 import { formatNumber } from "@shared/i18n/format";
 import { textDirection } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
+import { sentenceCase } from "@shared/sentenceCase";
 import type { UsageWrapped } from "@shared/usageWrapped";
 import {
   drawnDays,
@@ -130,7 +131,7 @@ class Painter {
   private font(size: number, style: TextStyle): void {
     const family = style.mono ? this.scene.fonts.mono : this.scene.fonts.ui;
     this.c.font = `${style.weight ?? 500} ${size}px ${family}`;
-    // Mono labels are tracked open, display words a little tight, as in the preview.
+    // Mono words are tracked open, display words a little tight, as in the preview.
     this.c.letterSpacing = `${(style.mono ? 0.06 : -0.02) * size}px`;
   }
 
@@ -153,15 +154,9 @@ class Painter {
     return this.c.measureText(words).width;
   }
 
-  /** A mono micro label, upper-cased in the language. */
+  /** A small label, in sentence case. */
   label(words: string, x: number, y: number, color: string, fit: number, align?: CanvasTextAlign) {
-    return this.text(words.toLocaleUpperCase(this.scene.lang), x, y, {
-      size: 34,
-      fit,
-      color,
-      mono: true,
-      align,
-    });
+    return this.text(sentenceCase(words), x, y, { size: 34, fit, color, align });
   }
 
   /**
@@ -530,11 +525,10 @@ function ring(paint: Painter) {
     paint.text(lead.label, cx, cy + 100, { size: 40, fit: 380, color: p.muted, align: "center" });
     paint.place(0, lead.number, cx - 200, cy - 116, 400, 244);
   }
-  paint.text(m.wrappedOneLinePerDay().toLocaleUpperCase(scene.lang), cx, 1062, {
+  paint.text(sentenceCase(m.wrappedOneLinePerDay()), cx, 1062, {
     size: 28,
     fit: 900,
     color: p.muted,
-    mono: true,
     align: "center",
   });
   paint.three(rest, 1, 1176, true);

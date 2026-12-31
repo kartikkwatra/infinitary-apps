@@ -123,7 +123,7 @@ describe("selectAccount (the per-account selection policy)", () => {
         candidate({ accountId: "flag", label: "Personal", effectivePercentRemaining: 95 }),
         candidate({ accountId: "b", label: "Work #2", effectivePercentRemaining: 30 }),
       ],
-      protect: { accountId: "flag", floorPercent: 15 },
+      protect: { accountId: "flag" },
     });
     expect(decision.accountId).toBe("b");
     expect(decision.reasons.join(" ")).toContain("skipped Personal: reserved for the first mate");
@@ -135,7 +135,7 @@ describe("selectAccount (the per-account selection policy)", () => {
       candidates: [
         candidate({ accountId: "flag", label: "Personal", effectivePercentRemaining: 12 }),
       ],
-      protect: { accountId: "flag", floorPercent: 15 },
+      protect: { accountId: "flag" },
     });
     expect(decision.accountId).toBe("flag");
     expect(decision.reasons.join(" ")).toContain("only candidate");
@@ -247,14 +247,54 @@ describe("selectAccount - crew allowance bands (INF-1714)", () => {
     expect(decision.candidates.every((fact) => fact.band === undefined)).toBe(true);
   });
 
-  it("keeps the pin over the bands", () => {
+  // Above the floor alone: a nearly spent pin gives way (`preferredGivesWay.bounded.test.ts`).
+  it("keeps a pin above the floor over an account in a better band", () => {
+    const lasting = candidate({
+      accountId: "personal",
+      effectivePercentRemaining: 95,
+      spendPriority: 0.5,
+      lastsThroughReset: true,
+    });
     const decision = selectAccount({
       providerId: "openai-codex",
-      candidates: [nearFloor, roomy],
-      pinnedAccountId: "personal",
+      candidates: [lasting, roomy],
+      pinnedAccountId: "work",
       bands: true,
     });
-    expect(decision.accountId).toBe("personal");
+    expect(decision.accountId).toBe("work");
+    expect(decision.candidates.map((fact) => [fact.accountId, fact.band])).toEqual([
+      ["personal", "room"],
+      ["work", "conserve"],
+    ]);
+  });
+});
+
+// #921's approved plan: crew work shares the first mate's account above 15%
+// while every other account has 10% or less. One on credits has spent its
+// included allowance; `preferredGivesWay.bounded.test.ts` holds the rest.
+describe("selectAccount shares the first mate's account beside one on credits", () => {
+  it("counts an account on credits as one with 10% or less left", () => {
+    const decision = selectAccount({
+      providerId: "anthropic-claude",
+      candidates: [
+        candidate({
+          accountId: "low",
+          effectivePercentRemaining: 5,
+          spendPriority: -1.5,
+          lastsThroughReset: false,
+        }),
+        candidate({ accountId: "credits", effectivePercentRemaining: 0, onCredits: true }),
+        candidate({
+          accountId: "firstmate",
+          effectivePercentRemaining: 94,
+          spendPriority: 2.2,
+          lastsThroughReset: true,
+        }),
+      ],
+      bands: true,
+      protect: { accountId: "firstmate" },
+    });
+    expect(decision.accountId).toBe("firstmate");
   });
 });
 

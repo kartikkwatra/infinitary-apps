@@ -1,8 +1,9 @@
-import { type Card, isReadyDecision, mergeHeldOn } from "@shared/cards";
+import { isReadyDecision, mergeHeldOn } from "@shared/cardStanding";
+import type { Card } from "@shared/cards";
 import type { Slot } from "@shared/modelSlots";
-import { waitsOnCaptain } from "@shared/nowPanel";
 import { captainActionResult } from "@shared/requiredActions";
 import { assignedToFirstmate } from "@shared/routingPolicy";
+import { waitsOnCaptain } from "@shared/stepWaits";
 import type { ProjectTagView } from "@shared/tags";
 import { cardMerges, taskMovesOf } from "@shared/taskMoves";
 import type {
@@ -68,7 +69,12 @@ export type Graph = {
   blockersOf: Lookup<readonly (TaskRecord | ClosedBlocker)[]>;
   blockingOf: Lookup<readonly TaskRecord[]>;
   children: ReadonlyMap<string, PartCounts>;
-  /** Each task's first crewmate-filed discovered-from edge. */
+  /**
+   * The edge that says which task each row was found on: a crewmate's own
+   * filing first, else the first mate's link written as the row was filed
+   * (`TaskGraph.linkFound`). A link added to a task that already existed is
+   * later than the task and is never one.
+   */
   filedFrom: Lookup<TaskLink | undefined>;
   decisionCards: Map<string, Card>;
   openCardIds: Set<string>;
@@ -208,10 +214,17 @@ export function graphOf(
     blockingOf: { get: (id) => index.blockedBy(id) },
     children,
     filedFrom: {
-      get: (id) =>
-        index
-          .linksOutOf(id)
-          .find((link) => link.type === "discovered-from" && link.actor === "crewmate"),
+      get: (id) => {
+        const found = index.linksOutOf(id).filter((link) => link.type === "discovered-from");
+        const filedAt = byId.get(id)?.createdAt;
+        return (
+          found.find((link) => link.actor === "crewmate") ??
+          found.find(
+            (link) =>
+              link.actor === "firstmate" && filedAt !== undefined && link.createdAt <= filedAt,
+          )
+        );
+      },
     },
     decisionCards,
     durableDecisions,
@@ -601,7 +614,7 @@ export function waitChainIn(
   });
 }
 
-export function reviewBuilderOf(record: TaskRecord): string | null {
+export function reviewBuilderOf(record: Pick<TaskRecord, "shape" | "parentId">): string | null {
   return record.shape?.kind === "review" && record.shape.kind_source === "host:review"
     ? record.parentId
     : null;
@@ -624,17 +637,21 @@ export function replaced(record: TaskRecord): boolean {
 /** A crewmate-authored discovered-from edge, and the origin it names. */
 export function crewFilingOrigin(record: TaskRecord, graph: Graph): TaskRecord | undefined {
   const link = graph.filedFrom.get(record.id);
-  return link ? graph.byId.get(link.toId) : undefined;
+  return link?.actor === "crewmate" ? graph.byId.get(link.toId) : undefined;
 }
 
 function filingMarks(
   record: TaskRecord,
   graph: Graph,
-): { foundOn: string; filingNew: boolean } | undefined {
-  const origin = crewFilingOrigin(record, graph);
+): { foundOn: string; filingNew?: boolean } | undefined {
+  const link = graph.filedFrom.get(record.id);
+  const origin = link && graph.byId.get(link.toId);
   if (!origin) return undefined;
+  const foundOn = origin.key || origin.id;
+  // The new mark is a crew filing's alone: the first mate read what it files.
+  if (link.actor !== "crewmate") return { foundOn };
   return {
-    foundOn: origin.key || origin.id,
+    foundOn,
     filingNew: record.captainOpenedAt == null && !TaskService.isClosed(record),
   };
 }

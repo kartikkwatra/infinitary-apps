@@ -17,7 +17,7 @@ public struct PhoneTaskFacts: Sendable {
         /// When the one task it stands idle on was recorded.
         public let since: Double?
         public let waitsOn: [String]?
-        public var label: String { reason.isEmpty ? word : "\(word) · \(reason)" }
+        public var label: String { reason.isEmpty ? word : "\(word)\(PhoneWords.factGap)\(reason)" }
     }
     public struct Now: Equatable, Sendable { public let text: String; public let at: Double }
     public struct Change: Equatable, Sendable {
@@ -106,7 +106,7 @@ public struct PhoneTaskFacts: Sendable {
          "unobserved": PhoneMessages.phoneTaskFactsPostureUnobserved()]
     }
     /// The words of a wait only someone outside, or the captain's own put-off, ends; they outrank the
-    /// reason's words, in the order the Mac's `workPostureLabel` (src/shared/workPosture.ts) reads them.
+    /// reason's words, in the order the Mac's `workPostureLabel` (src/shared/workPostureWords.ts) reads them.
     static func restWords(_ posture: PhoneTask.WorkPosture) -> String? {
         if let critique = posture.critique {
             return critique.model.map { PhoneMessages.taskPostureCritique(model: $0) } ?? PhoneMessages.taskPostureCritiqueStarting()
@@ -133,11 +133,14 @@ public struct PhoneTaskFacts: Sendable {
         ["retrying": PhoneMessages.phoneTaskFactsProviderRetrying(), "stuck": PhoneMessages.phoneTaskFactsProviderStuck()]
     }
 
-    /// The Mac's `formatDurationShort` (src/shared/quotaSignals.ts): whole minutes as 2d 3h, 1h 35m or 4m.
+    /// The Mac's `formatDurationShort` (src/shared/durationWords.ts): whole minutes as 2d 3h, 1h 35m or 4m.
     static func durationShort(_ ms: Double) -> String { PhoneFormats.durationShort(ms) }
 
-    /// `followParts` false reads a parent's own status, as its record's bar does (`recordBarOf`).
-    public static func status(_ task: PhoneTask, now: Double = Date().timeIntervalSince1970 * 1000, followParts: Bool = true) -> Status {
+    /// `followParts` false reads a parent's own status, as its record's bar does (`recordBarOf`). `namesWaitEnd` names
+    /// where a started task's wait on other work stops, as the Mac's reading does (`waitChainWords`): Your asks' rows
+    /// draw it, and the Tasks list, the summary and the record name only the task waited on.
+    public static func status(_ task: PhoneTask, now: Double = Date().timeIntervalSince1970 * 1000, followParts: Bool = true,
+                              namesWaitEnd: Bool = false) -> Status {
         func reading(_ mark: String, _ reason: String, outOfReach: Bool = false, wait: String? = nil,
                      since: Double? = nil, waitsOn: [String]? = nil) -> Status {
             let word = statusWords[mark] ?? mark
@@ -197,7 +200,10 @@ public struct PhoneTaskFacts: Sendable {
         let waits = task.blockedBy
         let dependency = task.workPosture?.reason == "dependency" && !waits.isEmpty
         let running = task.activity == "running" || task.activity == "starting"
-        let reason = dependency ? dependencyWaitWords(waits)
+        let chain = namesWaitEnd && (dependency ? waits.count == 1 && waits[0] == task.waitChain?.on
+            : task.workPosture?.reason == "inactive" && task.workPosture?.atProvider == nil && task.workPosture?.crashHeld != true)
+            ? task.waitChain : nil
+        let reason = chain.map { waitChainWords($0, now: now) } ?? (dependency ? dependencyWaitWords(waits)
             : task.workPosture.map { posture in
                 restWords(posture) ?? (posture.reason == "checks" && posture.batch != nil ? PhoneMessages.phoneTaskFactsWaitingBatchCheck()
                     : posture.atProvider.flatMap { atProviderWords[$0] }
@@ -205,7 +211,7 @@ public struct PhoneTaskFacts: Sendable {
                     ?? postureWords[posture.reason] ?? "")
             }
             ?? (running ? PhoneMessages.phoneTaskFactsStatusWorking() : task.activity == "interrupted" ? PhoneMessages.phoneTaskFactsWorkInterrupted()
-                : PhoneMessages.phoneTaskFactsPostureInactive())
+                : PhoneMessages.phoneTaskFactsPostureInactive()))
         if task.workPosture?.state == "active" || (task.workPosture == nil && running) {
             if away != nil { return awayReading("working", nil) }
             let wait = task.workPosture?.state == "active" ? task.workPosture?.reason : nil
@@ -217,6 +223,21 @@ public struct PhoneTaskFacts: Sendable {
         if !dependency { return reading("idle", reason) }
         let since = waits.count == 1 ? task.blockedSince?[waits[0]] : nil
         return reading("idle", reason, since: since, waitsOn: waits)
+    }
+
+    /// Where a started task's wait stops: the task it waits on, the last task in that line when it is another, and that
+    /// task's hold.
+    static func waitChainWords(_ chain: PhoneTask.WaitChain, now: Double) -> String {
+        let on = chain.on
+        if chain.update == true {
+            return chain.end.map { PhoneMessages.taskWaitChainUpdate(end: $0, on: on) } ?? PhoneMessages.taskWaitOnUpdate(on: on)
+        }
+        if let until = chain.until {
+            let time = PhoneFormats.since(Date(timeIntervalSince1970: until / 1000), now: Date(timeIntervalSince1970: now / 1000))
+            return chain.end.map { PhoneMessages.taskWaitChainUntil(end: $0, on: on, time: time) }
+                ?? PhoneMessages.taskWaitOnUntil(on: on, time: time)
+        }
+        return chain.end.map { PhoneMessages.taskWaitChainVia(end: $0, on: on) } ?? PhoneMessages.taskWaitOn(on: on)
     }
 
     public static func dependencyWaitWords(_ blockedBy: [String]) -> String {
@@ -361,7 +382,7 @@ public struct PhoneTaskFacts: Sendable {
         // A reading of one check names its state alone.
         let words = ((waiting ? [PhoneMessages.taskChecksWaitingForBatch()] : []) + order.map { kind in
             reading.items.count == 1 ? kinds[kind]!.one() : kinds[kind]!.counted(counts[kind]!)
-        }).joined(separator: " · ") + (incomplete ? " · \(unknownWords)" : "")
+        }).joined(separator: PhoneWords.factGap) + (incomplete ? "\(PhoneWords.factGap)\(unknownWords)" : "")
         if reading.items.contains(where: { redStates.contains($0.state) }) {
             return CheckSummary(overall: "red", words: words, dot: "failed", problem: reading.problem)
         }
@@ -540,7 +561,7 @@ public struct PhoneTaskFacts: Sendable {
     }
 }
 
-/// Whether an open step asks the captain now, as the Mac's `stepAsksCaptain` reads it (src/shared/requiredActions.ts).
+/// Whether an open step asks the captain now, as the Mac's `stepAsksCaptain` reads it (src/shared/stepWaits.ts).
 func stepAsksCaptain(_ required: PhoneTask.RequiredAction) -> Bool {
     required.state != "blocked"
 }
@@ -553,7 +574,7 @@ func stepStatusWords(_ required: PhoneTask.RequiredAction) -> String {
     return ""
 }
 
-/// What brings a step's card up, as the Mac's `stepWayBackWords` reads it (src/shared/requiredActions.ts).
+/// What brings a step's card up, as the Mac's `stepWayBackWords` reads it (src/shared/stepWaits.ts).
 func stepWayBackWords(_ wayBack: PhoneTask.WayBack) -> String? {
     switch wayBack.kind {
     case "event": return PhoneMessages.taskStatusStepBackOnEvent(event: wayBack.event ?? "")

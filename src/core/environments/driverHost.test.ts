@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +34,7 @@ if (face === "exec") {
 }
 const facts = {
   protocolVersion: "0.1", driver: { name: "script", version: "1" },
-  platforms: [{ os: "linux", arch: "arm64" }], isolation: "vm",
+  platforms: [{ os: "linux", arch: "arm64" }], isolation: "vm", provider: null,
   capabilities: { base: ["image"], exec: { liveInput: true }, workspace: ["inside"],
     egress: ["none"], lease: "none", paid: false, setup: false, disk: false, methods: [] },
 };
@@ -82,6 +83,23 @@ describe("the driver host with a driver of its own process", () => {
       ended,
     ]);
     expect([out, errors, end]).toEqual(["a value", "oops", { code: 7, signal: null }]);
+  });
+
+  // INF-18983: a protected run's yes is read again in the same turn its command starts in.
+  it("reads variables given as a function as the command starts, and starts nothing when it throws", async () => {
+    const ran = join(folder, "ran");
+    const touch = [
+      process.execPath,
+      "-e",
+      `require("fs").writeFileSync(${JSON.stringify(ran)}, process.env.TOKEN)`,
+    ];
+    const withdrawn = () => {
+      throw new Error("withdrawn");
+    };
+    await expect(host.exec("a", touch, withdrawn)).rejects.toThrow("withdrawn");
+    expect(existsSync(ran)).toBe(false);
+    await (await host.exec("a", touch, () => ({ TOKEN: "a value" }))).ended;
+    expect(readFileSync(ran, "utf8")).toBe("a value");
   });
 
   it("tells a command that lost its environment from one that failed", async () => {

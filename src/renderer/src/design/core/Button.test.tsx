@@ -32,7 +32,7 @@ describe("a button marked off", () => {
   });
 
   it("keeps an icon button off as a stop too, its label naming why", () => {
-    const label = `Back · ${VIEW_DRIVER_WORDS.crewmate}`;
+    const label = `Back\u2003${VIEW_DRIVER_WORDS.crewmate}`;
     const html = renderToStaticMarkup(
       <IconButton label={label} off>
         ‹

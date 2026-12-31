@@ -8,12 +8,13 @@ import { servedNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { said, saidMark } from "@shared/i18n/said";
 import type { WriteAsk } from "@shared/writeAsk";
-import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
+import { appTool } from "../axi/appToolWords";
 import { clean, KnowledgeRefusal, MAX } from "../knowledge/access";
 import { stoppedCall } from "../policy/actionGateService";
 import { CardRefusedError, type DeclaredCardInput, type EmittedAction } from "../session/tools";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
+import { reviewBuilderOf } from "../tasks/taskView";
 import { escapeCardText } from "./cardText";
 import { allowsStrip, gateStrip } from "./requestStrips";
 
@@ -150,6 +151,22 @@ export function yesSaid(
 }
 
 /**
+ * A review's card keeps no yes (#2277): the yes would stand on the review's
+ * own task, which the reviewed work never reads, so its builder would ask the
+ * captain again. A stopped call's yes (`gate`) is the review's own call and
+ * stays.
+ */
+export function reviewYesRefusal(
+  input: Pick<DeclaredCardInput, "allows">,
+  record: Pick<TaskRecord, "shape" | "parentId"> | undefined,
+): void {
+  if (!input.allows || input.allows.gate?.trim() || !record || !reviewBuilderOf(record)) return;
+  // i18n-exempt: a refusal served to the reviewer, never shown to a person
+  const why = `a review's card keeps no yes: allows would keep it on this review alone, and the crewmate who built the reviewed work never sees it. For a live check, take the question off this card and record the missing check as an auto-fix finding on ${appTool("report")}.validation with kind review; the builder plans it and asks the captain once on its own check card. For any other question, show the card without allows; the app sends the captain's choice to the builder.`;
+  throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
+}
+
+/**
  * The stopped call a card's `allows.gate` names (docs/action-gate.md, "The
  * captain's yes"): the task's newest stop of that key the captain's yes can
  * lift. A key the gate never stopped on the task is refused, so a yes
@@ -218,12 +235,8 @@ export const STANDING_YES_ACTION_ID = "inf-standing-yes";
 
 /** Why `standing` is refused on a card that sends no kept write. */
 // i18n-exempt: a refusal served to the crewmate, never shown to a person
-export function standingWithoutWrite(mode?: AppToolWordsMode): string {
-  // i18n-exempt: served to the crewmate, never shown to a person
-  return `standing rides only a card that asks to send a write ${appTool("github_write", mode)} kept.`;
-}
-
-export const STANDING_WITHOUT_WRITE = standingWithoutWrite("tools");
+// i18n-exempt: served to the crewmate, never shown to a person
+export const STANDING_WITHOUT_WRITE = `standing rides only a card that asks to send a write ${appTool("github_write")} kept.`;
 
 /**
  * Refuses `standing` unless the card sends one kept write where the task's own
@@ -237,7 +250,7 @@ export function standingRefusal(
 ): void {
   // i18n-exempt: refusals served to the crewmate, never shown to a person
   const why = !ask
-    ? standingWithoutWrite()
+    ? STANDING_WITHOUT_WRITE
     : ask.kind === "integration" ||
         ask.kind === "web" ||
         ask.kind === "build" ||

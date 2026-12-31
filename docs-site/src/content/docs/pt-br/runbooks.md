@@ -67,6 +67,7 @@ Sete começam desativados até você ativá-los: **Batched pull requests**, **Pu
   Veja [Um passo que espera o trabalho](/pt-br/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Heartbeat**: quando um trabalho iniciado não avança de verdade por 2 horas, ou depois de um longo período de calma, seu imediato olha o que o está segurando, faz ele avançar ou pergunta a você uma vez.
   Ele olha de novo cada vez que essa espera dobra, e nunca traz de volta um trabalho que você adiou, a menos que algo nele tenha mudado.
+  Quando algo fora do controle da sua tripulação, como um serviço que recusa todos os pedidos, bloqueia um trabalho em andamento por mais de um dia, ele diz a você uma vez o que o bloqueia, há quanto tempo, e quais são as alternativas e o custo de cada uma.
   Ele traz uma automação que você pode pausar em Ajustes → **Automação**, e desativar o manual a remove.
 - **Self-improvement**: revisões de como foi o seu trabalho que propõem mudanças na sua configuração, cada uma em um cartão em que você escolhe o que acontece com cada achado.
   Ele traz uma revisão semanal da tripulação nas manhãs de segunda-feira, e um cartão de planejamento em que o seu imediato oferece a cada projeto de código seu uma revisão de desenvolvimento, uma revisão de arquitetura e uma manutenção do backlog, cada uma em um dia útil próprio.
@@ -84,10 +85,11 @@ Sete começam desativados até você ativá-los: **Batched pull requests**, **Pu
   Ela leva fatos sobre o app e o seu sistema, nunca seus nomes, caminhos ou projetos.
 - **Compartilhar**: pressione **Compartilhar** em um painel ou manual que você fez, ou peça ao seu imediato, e um tripulante o prepara para qualquer pessoa adicionar.
   Um cartão mostra cada arquivo e a ficha como ficarão públicos, e nada é enviado antes de você pressionar **Compartilhar publicamente**.
+  Um painel só é compartilhado com duas imagens dele, escura e clara, que o Infinitary desenha com dados inventados; quando não consegue desenhá-las, o cartão diz por quê e nada é compartilhado.
 - **Advanced architecture**: mapeia as partes de um projeto e como elas se conectam, e mostra o que uma mudança mexe nesse mapa.
   É um experimento.
 - **Formal verification**: quando uma mudança cria ou altera uma regra que precisa valer em todos os casos, como quem pode fazer o quê ou em que ordem as coisas podem acontecer, um tripulante verifica essa regra no código real do seu projeto, com o método mais forte que servir: uma prova, uma verificação de cada ordem de eventos ou de cada caso até um limite, ou então em muitos casos gerados, e o cartão de merge dele nomeia a regra, como ela foi verificada e o que ficou sem verificar.
-  O cartão mostra isso em um bloco chamado Formal verification que lista cada regra em uma linha que começa, em inglês, por como ela foi verificada, como Property test · 2,000 cases tried, e só escreve Proof para uma prova de verdade; tocar na linha mostra o que a verificação encontrou, cada ponto sem verificar tem sua própria linha Not checked, e o rodapé do cartão conta as regras verificadas.
+  O cartão mostra isso em um bloco chamado Formal verification que lista cada regra em uma linha que começa, em inglês, por como ela foi verificada, como Property test 2,000 cases tried, e só escreve Proof para uma prova de verdade; tocar na linha mostra o que a verificação encontrou, cada ponto sem verificar tem sua própria linha Not checked, e o rodapé do cartão conta as regras verificadas.
   Uma mudança sem uma regra assim custa só uma linha no relatório.
   É um experimento.
 

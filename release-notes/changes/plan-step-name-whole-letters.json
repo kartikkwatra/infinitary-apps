@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "plan-step-name-whole-letters",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On the iPhone, a crewmate's current step stays readable at the largest text sizes",
+      "body": "A crewmate's summary names the step it is on beside the plan's count. At the largest text sizes the iPhone app had room for only part of a letter there, so the step's name could look like a different letter. When the name cannot show at least its first few letters beside the count, it now moves to a line of its own under the count.",
+      "picture": {
+        "dark": "plan-step-name-whole-letters-dark.webp",
+        "light": "plan-step-name-whole-letters-light.webp",
+        "alt": "The Progress line of a crewmate's summary at a large text size: 1 of 10 on the first line, and the step, Read the work, shortened with an ellipsis on the line under it, with its age at the end."
+      },
+      "noDocsSite": "The docs site does not describe how a crewmate's summary lays out its Progress line at large text sizes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

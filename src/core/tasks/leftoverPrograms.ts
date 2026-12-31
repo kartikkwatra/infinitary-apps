@@ -16,7 +16,7 @@ import {
   type TaskStop,
 } from "@shared/leftoverPrograms";
 import { crewGroupsSettled, sliceOwners } from "../crewGroups";
-import { hostEnv } from "../hostEnv";
+import { gitCleanupKey, hostEnv, takeGitCreated } from "../hostEnv";
 import { windowsBash } from "../pi/windowsBash";
 import { type DiskPauses, diskPausesAt } from "../placed/diskPauses";
 import { endHolder, findFolderHolders, type HolderOptions } from "../placed/folderHolders";
@@ -26,8 +26,9 @@ import { removeUnlocking } from "../removePastRefusals";
 import type { TaskRecord } from "../storage/taskRecords";
 import { type KeptJob, type KeptJobs, keptJobsAt } from "./keptJobs";
 import { keepLeftovers, LeftBehindHere, type LeftBehindOptions } from "./leftBehind";
+import { dropStopsLeftWith, readStopsLeftWith } from "./stopsLeftWith";
 import { closedGroupPrograms, type GroupSweep, taskGroupPrograms } from "./taskGroupPrograms";
-import { handOverStops, takeKeeps, takeStops } from "./taskStops";
+import { handOverStops, stampGitBranches, takeKeeps, takeStops } from "./taskStops";
 import { TEMP_DIR_NAME } from "./taskTemp";
 import { endWindowsTree } from "./windowsTree";
 
@@ -47,10 +48,19 @@ import { endWindowsTree } from "./windowsTree";
 /** How long one registered stop may run before it is ended and counted as not finished. */
 export const STOP_TIME_MS = 60_000;
 
+/** How long a stop's git key outlives the stop's own time, for a push still being answered at the kill. */
+const KEY_MARGIN_MS = 10_000;
+
 /** A task's container as its close finds it: `enter` runs a command inside, while it is there to run one. */
 export type ClosingEnvironment = { name: string; enter?: string; close: () => Promise<void> };
 
 export type LeftoverSweep = {
+  /**
+   * The task whose close this is: its stops may delete the branches it
+   * created through this computer's git endpoint. Absent, they get no key
+   * that pushes.
+   */
+  taskId?: string;
   /** The task's own folder, which keeps its stops. */
   taskFolder: string;
   /** The folders whose holders are its leftovers: its working copy and temporary folder. */
@@ -91,6 +101,13 @@ export function runStop(
   enter?: string,
 ): Promise<StopOutcome> {
   const cwd = stop.cwd && existsSync(stop.cwd) ? stop.cwd : fallbackCwd;
+  // The task's own key opens nothing once it closed, and the key every other
+  // child carries only fetches: a stop gets a key that deletes only the
+  // branches its task created, closed when the stop ends.
+  const key =
+    stop.git && !enter
+      ? gitCleanupKey(stop.git.task, stop.git.branches, timeMs + KEY_MARGIN_MS)
+      : undefined;
   const windows = hostPlatform() === "win32";
   const ownGroup = !windows;
   const bash = windows ? windowsBash() : undefined;
@@ -100,7 +117,14 @@ export function runStop(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(outcome);
+      // A push the endpoint refused fails the stop even when its command
+      // went on to exit cleanly, as one ending in `|| true` does.
+      const refused = key?.done() ?? [];
+      resolve(
+        outcome.outcome === "ran" && refused.length > 0
+          ? { label: stop.label, outcome: "failed" }
+          : outcome,
+      );
     };
     let child: ReturnType<typeof spawn>;
     try {
@@ -108,12 +132,13 @@ export function runStop(
       child = spawn(shell ?? stop.command, shell ? ["-c", stop.command] : [], {
         shell: !shell,
         cwd: existsSync(cwd) ? cwd : undefined,
-        env: hostEnv(),
+        env: hostEnv(key?.env),
         stdio: "ignore",
         detached: ownGroup,
         windowsHide: true,
       });
     } catch {
+      key?.done();
       resolve({ label: stop.label, outcome: "failed" });
       return;
     }
@@ -181,6 +206,9 @@ export async function sweepLeftovers(input: LeftoverSweep): Promise<LeftoversRep
     await environment
       .close()
       .catch(() => inside.push({ label: environment.name, outcome: "failed" }));
+  // Its record closed before this sweep, so its key already opens nothing;
+  // its stops carry the branches it created on, wherever they run next.
+  if (input.taskId) stampGitBranches(input.taskFolder, input.taskId, takeGitCreated(input.taskId));
   // A task carried on hands its stops and keeps to the task that goes on, and runs none.
   const handed = input.handTo
     ? handOverStops(input.taskFolder, input.handTo.folder)
@@ -369,6 +397,7 @@ export function placedLeftovers(
     const folders = tasks.folders(task);
     const environment = await environments?.closing(task);
     return sweepLeftovers({
+      taskId: task,
       taskFolder: folders.root,
       ...(environment ? { environment } : {}),
       ...(timing.pauses
@@ -451,7 +480,11 @@ export function noteLeftovers(
   if (!reportsAnything(report)) return;
   const kept = leftoversKept(report);
   tasks.note(taskId, leftoversLineSaid(report) ?? leftoversLine(report), {
-    news: kept.stops.length > 0 || kept.programs.length > 0,
+    // A stop that ran nowhere is news too: what it stops may still run there.
+    news:
+      kept.stops.length > 0 ||
+      kept.programs.length > 0 ||
+      (report.leftWith ?? []).some((home) => home.stops.length > 0),
     data: {
       [LEFTOVERS_DATA_KEY]: report,
       leftoversComputerId: computerId,
@@ -643,6 +676,7 @@ export class LeftoverPrograms {
       ? undefined
       : await this.options.environments?.closing(taskId);
     const report = await sweepLeftovers({
+      taskId,
       taskFolder,
       ...(environment ? { environment } : {}),
       ...(this.options.pauses
@@ -662,15 +696,42 @@ export class LeftoverPrograms {
       ...(this.options.stopTimeMs !== undefined ? { stopTimeMs: this.options.stopTimeMs } : {}),
       ...(this.options.graceMs !== undefined ? { graceMs: this.options.graceMs } : {}),
     });
-    noteLeftovers(tasks, taskId, report);
+    // What the task registered on a home this one took over from runs only
+    // there: the line names it, and each keep is that computer's job, which
+    // this close decides as it decides one the task left on a computer it
+    // moved off (docs/leftover-programs.md, "A takeover").
+    const leftWith = await readStopsLeftWith(taskFolder);
+    noteLeftovers(
+      tasks,
+      taskId,
+      leftWith.length
+        ? {
+            ...report,
+            leftWith: leftWith.map((home) => ({
+              name: home.name,
+              stops: home.stops,
+              keeps: home.keeps.map((keep) => keep.label),
+            })),
+          }
+        : report,
+    );
     // The line already names each kept job, so a record that cannot be written loses no word of it.
     try {
       this.keptJobs.record(report.kept ?? [], { computer: null, task: taskId, key: record.key });
+      for (const home of leftWith)
+        if (home.computer)
+          this.keptJobs.record(home.keeps, {
+            computer: home.computer,
+            task: taskId,
+            key: record.key,
+            untilClose: true,
+          });
     } catch (caught) {
       this.options.log?.(
         `could not record the kept jobs of ${taskId}: ${caught instanceof Error ? caught.message : String(caught)}`,
       );
     }
+    if (leftWith.length) await dropStopsLeftWith(taskFolder);
     await this.decideKept(taskId);
   }
 

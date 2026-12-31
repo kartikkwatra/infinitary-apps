@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "claude-tools-inside",
+      "reason": "Internal: a Claude crewmate's file and command tools can work in a container with no folder shared, which virtual machines and cloud sandboxes will need. Every container app offered today shares folders, so no task uses this container mode yet."
+    }
+  ]
+}

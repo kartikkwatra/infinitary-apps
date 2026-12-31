@@ -274,7 +274,10 @@ test("a copy's window takes over once the home is gone, bringing in the newer co
     await regionShot(offer, test.info().outputPath("take-over-offer.png"));
     const takeOver = offer.getByRole("button", { name: m.settingsTakeOverButton(), exact: true });
     await pressKey(takeOver, "Enter");
-    await expect(offer).toContainText(m.settingsTakeOverAsk());
+    // The question names what this system's own confirmation asks (docs/devices.md, "Taking over").
+    await expect(offer).toContainText(
+      process.platform === "linux" ? m.settingsTakeOverAskLinux() : m.settingsTakeOverAsk(),
+    );
     await regionShot(offer, test.info().outputPath("take-over-ask.png"));
     const closed = ended(studioWindow);
     await pressKey(takeOver, "Enter");

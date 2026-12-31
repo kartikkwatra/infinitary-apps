@@ -1,3 +1,4 @@
+import { BUILD_PRIORITY_NUMBERS, type PressedBuildSettings } from "@shared/buildSettings";
 import type { CardAnswer } from "@shared/cards";
 import {
   isAnswerPart,
@@ -15,6 +16,7 @@ import type { RepoView } from "@shared/repos";
 import type { RequiredAction } from "@shared/requiredActions";
 import { KINDS_BY_DELIVERABLE } from "@shared/routingPolicy";
 import { tagExpressionRefusal } from "@shared/tagExpression";
+import { type EffectiveTaskPolicies, effectiveTaskPolicies } from "@shared/taskPolicies";
 import { zodRefusal } from "@shared/zodRefusal";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -73,6 +75,24 @@ export function partRepoId(
   planRepo: string | undefined,
 ): string | undefined {
   return part.repo ? resolveRepo(repos, part.repo)?.id : planRepo;
+}
+
+/**
+ * The policies a part's work is filed under, none where it merges nothing:
+ * an answer, or work in the personal workspace. The plan card's strip, the
+ * approval's menu and start_plan all read whether a part merges here.
+ */
+export function partPolicies(
+  repos: Repos,
+  part: Pick<PlanPart, "repo" | "kind">,
+  planRepo: string | undefined,
+): EffectiveTaskPolicies | null {
+  if (isAnswerPart(part)) return null;
+  const repoId = partRepoId(repos, part, planRepo);
+  return effectiveTaskPolicies(
+    { kind: "work", status: "open", shape: {} },
+    repoId ? repos.get(repoId) : undefined,
+  );
 }
 
 /**
@@ -374,7 +394,8 @@ export function resolvePlan(
         change.goal ||
         change.repo ||
         change.kind ||
-        change.needs)
+        change.needs ||
+        BUILD_CHANGES.some((setting) => change[setting] !== undefined))
     )
       // i18n-exempt: served only to the model that declared or files the chain
       return {
@@ -476,6 +497,85 @@ export function resolvePlan(
   };
 }
 
+/** The settings a change gives one build over what the approval's button set (`PlanChange`). */
+const BUILD_CHANGES = [
+  "runs_on",
+  "start_at",
+  "override_model_id",
+  "priority",
+  "autonomy",
+] as const satisfies readonly (keyof PlanChange)[];
+
+/** One build's settings as filed; what is absent stays as an approval with nothing picked leaves it. */
+export type FiledSettings = {
+  computer?: string;
+  startAt?: number;
+  model?: string;
+  priority?: number;
+  autonomy?: boolean;
+};
+
+/**
+ * What a part is filed with (docs/task-graph.md, "Settings picked at
+ * approval"): what the approval's button set on every build, and over it
+ * the words sent about this one. A part that merges nothing (`partPolicies`)
+ * takes no merging.
+ */
+export function settingsOfPart(
+  part: Pick<PlanPart, "id">,
+  merges: boolean,
+  pressed: PressedBuildSettings | undefined,
+  changes: readonly PlanChange[],
+): FiledSettings {
+  const said = changes.filter((change) => change.id === part.id);
+  const over = <T>(
+    words: (change: PlanChange) => T | null | undefined,
+    button: T | undefined,
+  ): T | undefined =>
+    said.reduce<T | undefined>((value, change) => {
+      const named = words(change);
+      return named === undefined ? value : (named ?? undefined);
+    }, button);
+  const settings: FiledSettings = {
+    computer: over((change) => change.runs_on, pressed?.computer),
+    startAt: over(
+      (change) => (change.start_at ? Date.parse(change.start_at) : change.start_at),
+      pressed?.startAt,
+    ) as number | undefined,
+    model: over((change) => change.override_model_id, pressed?.model),
+    priority: over(
+      (change) => change.priority,
+      pressed?.priority && BUILD_PRIORITY_NUMBERS[pressed.priority],
+    ),
+    autonomy: merges
+      ? over<boolean>(
+          (change) => change.autonomy,
+          pressed?.merging === undefined ? undefined : pressed.merging === "own",
+        )
+      : undefined,
+  };
+  return Object.fromEntries(
+    Object.entries(settings).filter(([, value]) => value !== undefined),
+  ) as FiledSettings;
+}
+
+/**
+ * Whether the approval that filed this work kept its merges for the
+ * captain's click, with nothing said since: a standing direction then never
+ * sets it to merge on its own.
+ */
+export function pressAsksFirst(
+  tasks: Pick<TaskService, "get">,
+  record: Pick<TaskRecord, "id" | "shape">,
+): boolean {
+  const { shape } = record;
+  if (shape?.autonomy_ask !== false || shape.policies?.autonomy !== undefined) return false;
+  const filed = shape.basis
+    ? tasks.get(shape.basis)?.delivery?.requiredActionOffer?.chain?.filed
+    : undefined;
+  return filed?.settings?.merging === "asks" && Object.values(filed.tasks).includes(record.id);
+}
+
 /** The parts in an order where each part's part needs come first; planChainRefusal keeps cycles out. */
 export function partsInOrder(parts: readonly PlanPart[]): PlanPart[] {
   const byId = new Map(parts.map((part) => [part.id, part]));
@@ -521,9 +621,15 @@ export type PlanPartFiling = {
   repoId?: string;
   parent?: string;
   blockedBy: string[];
-  /** A part that waits for an outside event is filed gated until the event's rule names it. */
+  /**
+   * A part that waits for an outside event is filed gated until the event's
+   * rule names it, and one with a start time until that time.
+   */
   gate?: TaskGate;
+  /** The start time of a part whose gate holds its outside event (`WorkShape.start_after`). */
+  startAfter?: number;
   startPolicy: "when-ready";
+  priority?: number;
   shape: {
     basis: string;
     kind: PlanPartKind;
@@ -532,6 +638,9 @@ export type PlanPartFiling = {
     side_effect?: true;
     side_effect_moment?: "tag";
     side_effect_tag?: string;
+    runs_on_ask?: string;
+    override_model_id?: string;
+    autonomy_ask?: boolean;
   };
 };
 
@@ -553,6 +662,8 @@ export type StartedPlan = {
    */
   unneeded: string[];
   careful: string[];
+  /** What the approval's button set on every build, absent while nothing was picked. */
+  settings?: PressedBuildSettings;
   /** Each unstarted task whose wait on the plan moved to the filed parts, in the same write. */
   carried: { waiter: TaskRecord; to: TaskRecord[] }[];
   /** True when an earlier call filed them and this one filed nothing. */
@@ -563,6 +674,12 @@ export type StartPlanDeps = {
   tasks: TaskService;
   repos: Repos;
   events?: Deps["events"];
+  /** The id of the computer a part's settings name, or why the part cannot run there. */
+  computer(
+    handle: string,
+    repoId: string | undefined,
+    named: string,
+  ): { id: string } | { refused: string };
   /** Files one part inside start_plan's write, with no feed line or sweep of its own. */
   file(input: PlanPartFiling): TaskRecord;
 };
@@ -572,7 +689,9 @@ export type StartPlanDeps = {
  * one write. Each part waits on exactly what it needs: its part and task
  * needs as blocked_by (merged ones, and an approved one in another
  * project, in needs_merge), and each step it needs as a link
- * from the step's task. A refusal rolls the whole write back. The plan
+ * from the step's task. Each part is filed with its settings already on it
+ * (`settingsOfPart`), so none can start before they are. A refusal rolls the
+ * whole write back. The plan
  * keeps what it filed, so a second call answers the same tasks.
  */
 export function startPlan(
@@ -582,6 +701,8 @@ export function startPlan(
     changes: readonly PlanChange[];
     careful?: readonly string[];
     answers: readonly CardAnswer[];
+    /** What the approval's press set for every build (`CardResolution.buildSettings`). */
+    settings?: PressedBuildSettings;
   },
 ): StartedPlan | { refused: string } {
   const { tasks } = deps;
@@ -598,6 +719,18 @@ export function startPlan(
   if (chain.filed) return { ...summary(tasks, chain, chain.filed, [], [], true), carried: [] };
   const resolved = resolvePlan(chain, offer.actions, input.changes, input.answers);
   if ("refused" in resolved) return resolved;
+  const merges = (part: PlanPart) =>
+    partPolicies(deps.repos, part, plan.repoId ?? undefined) !== null;
+  const unmerged = resolved.parts.find(
+    (part) =>
+      !merges(part) &&
+      input.changes.some((change) => change.id === part.id && change.autonomy !== undefined),
+  );
+  if (unmerged)
+    // i18n-exempt: served only to the model that declared or files the chain
+    return {
+      refused: `changes sets autonomy on part ${unmerged.id}, which merges nothing; leave it out.`,
+    };
   const refusal = planChainRefusal(
     deps,
     planId,
@@ -673,6 +806,21 @@ export function startPlan(
           const clears = (need: PlanNeed) =>
             waitsForMerge(need) ? "merged" : answered.has(need.on) ? "answered" : "approved";
           const merged = own.filter(waitsForMerge).map(keyOf);
+          const settings = settingsOfPart(part, merges(part), input.settings, input.changes);
+          const computer =
+            settings.computer === undefined
+              ? undefined
+              : // i18n-exempt: served only to the model that declared or files the chain
+                deps.computer(`Part ${part.id}`, repoId, settings.computer);
+          if (computer && "refused" in computer)
+            // i18n-exempt: served only to the model that declared or files the chain
+            throw new TaskGraphRefusal(
+              `${computer.refused} ${input.settings?.computer === settings.computer ? "The captain picked that computer on the card's button. Ask them where this part runs, then" : "To file it,"} give changes for ${part.id} with runs_on set to a computer it can run on, or null for as usual.`,
+            );
+          const startAt =
+            settings.startAt !== undefined && settings.startAt > Date.now()
+              ? settings.startAt
+              : undefined;
           const named = [
             ...part.needs.map((need) =>
               // i18n-exempt: served only to the model that declared or files the chain
@@ -695,7 +843,7 @@ export function startPlan(
                 {
                   kind: "free",
                   // i18n-exempt: served only to the model that declared or files the chain
-                  text: `Part ${part.id} of ${plan.key}'s approved plan, filed as approved. It needs: ${named.length ? named.join(", ") : "nothing, so it starts at approval"}.`,
+                  text: `Part ${part.id} of ${plan.key}'s approved plan, filed as approved. It needs: ${named.length ? named.join(", ") : `nothing, so it starts at ${startAt === undefined ? "approval" : "its start time"}`}.`,
                 },
               ],
             },
@@ -704,15 +852,24 @@ export function startPlan(
             blockedBy: ids,
             // The event's rule is made once the write commits, and names itself in the gate's ref then.
             ...(part.waits_for
-              ? { gate: { kind: "at-time" as const, reason: part.waits_for.why } }
-              : {}),
+              ? {
+                  gate: { kind: "at-time" as const, reason: part.waits_for.why },
+                  ...(startAt === undefined ? {} : { startAfter: startAt }),
+                }
+              : startAt === undefined
+                ? {}
+                : { gate: { kind: "at-time" as const, until: startAt } }),
             startPolicy: "when-ready",
+            ...(settings.priority === undefined ? {} : { priority: settings.priority }),
             shape: {
               basis: planId,
               // A part saved before kinds were asked for builds.
               kind: part.kind ?? "implement",
               ...(merged.length ? { needs_merge: merged } : {}),
               ...(part.moment === "tag" ? sideEffectTagShape(part) : {}),
+              ...(computer ? { runs_on_ask: computer.id } : {}),
+              ...(settings.model ? { override_model_id: settings.model } : {}),
+              ...(settings.autonomy === undefined ? {} : { autonomy_ask: settings.autonomy }),
             },
           });
           filed.set(part.id, record);
@@ -730,6 +887,7 @@ export function startPlan(
           tasks: {},
           changes: [...input.changes],
           parts: resolved.parts,
+          ...(input.settings ? { settings: input.settings } : {}),
         };
         tasks.delivery.declareRequiredActions(
           planId,
@@ -858,5 +1016,12 @@ function summary(
   const unneeded = chain.parts.length
     ? filed.flatMap((entry) => (entry.kind === "step" && !needed.has(entry.id) ? [entry.id] : []))
     : [];
-  return { filed, left, unneeded, careful, again };
+  return {
+    filed,
+    left,
+    unneeded,
+    careful,
+    ...(record.settings ? { settings: record.settings } : {}),
+    again,
+  };
 }

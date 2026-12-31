@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-rerun-job-list-pages",
+      "reason": "CI workflow work only: the merge batch's steps that list their run's jobs read on in shorter pages when GitHub refuses a hundred at a time, as it does once a failed job has run again. Nothing in the app changes."
+    }
+  ]
+}

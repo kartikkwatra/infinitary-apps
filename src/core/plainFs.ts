@@ -29,6 +29,7 @@ export const {
   rename,
   rm,
   rmdir,
+  stat,
   utimes,
   writeFile,
 } = plain.promises;

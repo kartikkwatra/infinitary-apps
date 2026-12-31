@@ -1,0 +1,6 @@
+# The folder a Windows home leaves for a computer that runs work to list
+# (docs/files/another-user.md, "How the home knows"): only a real Windows
+# gives it the rights every account of the PC reads it by. It leaves one
+# folder at a time in the PC's shared app data folder and removes it.
+name: Leave a folder every account of a Windows PC can read
+test: src/core/files/sameDisk.windows.integration.test.ts

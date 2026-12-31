@@ -12,7 +12,7 @@ The release `main` stands on is `STABLE_VERSION` in `.github/workflows/android-p
 `git log --no-merges v<that version>..main` lists every commit this page answers for.
 This repository does not hold upstream's newer release tags, so fetch the one you need first:
 
-    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.23
+    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.24
 
 ## Cards and the window
 
@@ -62,7 +62,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 ### Our build number in Settings
 
-- **What:** Settings, General, Version shows four numbers, such as 0.8.23.1, the last being our build of that release.
+- **What:** Settings, General, Version shows four numbers, such as 0.8.24.1, the last being our build of that release.
 - **Why:** upstream's version alone does not say which of our builds runs.
 - **How:** the build stamps `infinitaryPatchedBuild` into the package, and the window adds it to the name it shows (`src/core/releaseNotes/shown.ts`).
   The app's own version keeps three numbers, because the update check, release notes and paired computers cannot read four.

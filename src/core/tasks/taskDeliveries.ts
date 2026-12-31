@@ -28,14 +28,15 @@ import {
   type RequiredActionText,
   requiredActionSchema,
   type StepReceipt,
-  stepWayBackSaid,
 } from "@shared/requiredActions";
+import { stepWayBackSaid } from "@shared/stepWaits";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import {
   type IntegrationAllowance,
   NEVER_SENT_AGAIN,
   refuseWaiting,
+  replacesCallRefusal,
   replacesRefusal,
   type WriteAsk,
   type WriteAskOutcome,
@@ -70,6 +71,7 @@ import { AfterMergeSteps } from "./afterMergeSteps";
 import { decideValidation, recordValidation } from "./liveValidation";
 import { captainMergeCard, clickedShownRevision } from "./mergeClick";
 import { moveOwnBranch, type OwnBranchMove } from "./ownBranchMove";
+import { ownRunsWith } from "./ownRuns";
 import { isWorkWait } from "./sideEffectMoment";
 import { keptStepTag, stepWaits, stepWayBack } from "./stepWaits";
 import { deliveryRetiredAtOrigin } from "./taskDeliveryRetire";
@@ -319,7 +321,21 @@ export class TaskDeliveries {
     ];
     if (elsewhere.some((field) => Object.hasOwn(facts, field)))
       throw new Error("Change evidence cannot write permissions, turn declarations or history.");
-    this.writer.writeDeliveryRecords(id, facts, event);
+    this.writer.writeDeliveryRecords(id, { ...this.ownRunsOf(id, facts), ...facts }, event);
+  }
+
+  /** The runs a write of watches makes the task's own: a watch goes as its run ends, the list stays. */
+  private ownRunsOf(id: string, { runWatches }: ChangeEvidenceUpdate): { ownRuns?: number[] } {
+    if (!runWatches) return {};
+    const { delivery } = this.writer.mustGet(id);
+    // Those before the write too: an older version saved its watches without this list.
+    const watched = [...(delivery?.runWatches ?? []), ...runWatches];
+    return {
+      ownRuns: ownRunsWith(
+        delivery,
+        watched.map((watch) => watch.runId),
+      ),
+    };
   }
 
   /**
@@ -610,8 +626,8 @@ export class TaskDeliveries {
   }
 
   /**
-   * Keep a write the crewmate asked to send (FI3-1571 piece 4), or a reword
-   * in the place of the waiting write it `replaces` (`withWriteAsk`). A
+   * Keep a write the crewmate asked to send (FI3-1571 piece 4), or a changed
+   * one in the place of the waiting ask it `replaces` (`withWriteAsk`). A
    * closed task keeps none.
    */
   keepWriteAsk(id: string, ask: WriteAsk, replaces?: string): void {
@@ -622,8 +638,11 @@ export class TaskDeliveries {
         throw new TaskGraphRefusal(`Refused: ${keyOrId(record)} is closed.`);
       }
       const writeAsks = withWriteAsk(record.delivery?.writeAsks ?? [], ask, replaces);
-      // i18n-exempt: served to the crewmate as a tool answer
-      if (!writeAsks) throw new TaskGraphRefusal(`Refused: ${replacesRefusal(replaces ?? "")}`);
+      if (!writeAsks) {
+        const why = ask.kind === "integration" ? replacesCallRefusal : replacesRefusal;
+        // i18n-exempt: served to the crewmate as a tool answer
+        throw new TaskGraphRefusal(`Refused: ${why(replaces ?? "")}`);
+      }
       this.writer.patch(id, {
         delivery: this.writer.mergeDelivery(record, { writeAsks }),
         updatedAt: at,
@@ -659,9 +678,10 @@ export class TaskDeliveries {
    * transaction it checks the task is open and the ask was never taken, and
    * marks it taken before anything is sent, so a second click, a restart or
    * a revised card never sends it again. The refusal says why, in the
-   * host's words.
+   * host's words. `press` names the first ask of the press on an approval
+   * card that takes it (`WriteAsk.untold`).
    */
-  takeWriteAsk(id: string, askId: string): { ask: WriteAsk } | { refused: string } {
+  takeWriteAsk(id: string, askId: string, press?: string): { ask: WriteAsk } | { refused: string } {
     const at = this.writer.now();
     let result: { ask: WriteAsk } | { refused: string } = { refused: "" };
     const run = this.writer.write(() => {
@@ -680,7 +700,7 @@ export class TaskDeliveries {
         result = { refused: `ask ${askId} was already sent once and is ${NEVER_SENT_AGAIN}.` };
         return;
       }
-      const taken = { ...ask, sentAt: at };
+      const taken = { ...ask, sentAt: at, ...(press === undefined ? {} : { untold: press }) };
       this.writer.patch(id, {
         delivery: this.writer.mergeDelivery(record, {
           writeAsks: asks.map((kept) => (kept.id === askId ? taken : kept)),
@@ -851,14 +871,39 @@ export class TaskDeliveries {
     return refused;
   }
 
+  /** The asker of a press on an approval card was told what came of it (`WriteAsk.untold`). */
+  pressTold(id: string, press: string): void {
+    const run = this.writer.write(() => {
+      const record = this.writer.store.get(id);
+      const asks = record?.delivery?.writeAsks;
+      if (!record || !asks?.some((kept) => kept.untold === press)) return;
+      const writeAsks = asks.map((kept) => {
+        if (kept.untold !== press) return kept;
+        const { untold: _untold, ...told } = kept;
+        return told;
+      });
+      this.writer.patch(id, {
+        delivery: this.writer.mergeDelivery(record, { writeAsks }),
+        updatedAt: this.writer.now(),
+      });
+    });
+    run();
+  }
+
+  /** The tasks, closed ones included, holding a press whose asker was not told yet. */
+  withUntoldPresses(): TaskRecord[] {
+    const { store } = this.writer;
+    return store.delivery.untoldPressTaskIds().flatMap((id) => store.get(id) ?? []);
+  }
+
   /** What came of a taken write: the host's answer, unknown or nothing sent, and a turn-down (`withWriteAskOutcome`). */
-  recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome): void {
+  recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome, given?: "once"): void {
     const at = this.writer.now();
     const run = this.writer.write(() => {
       const record = this.writer.store.get(id);
       const asks = record?.delivery?.writeAsks;
       if (!record || !asks?.some((kept) => kept.id === askId)) return;
-      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at);
+      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at, given);
       this.writer.patch(id, { delivery: this.writer.mergeDelivery(record, kept), updatedAt: at });
     });
     run();
@@ -1462,9 +1507,10 @@ export class TaskDeliveries {
     this.writer.writeDeliveryRecords(id, {
       captainAction: { ...action, state: "deferred", ...to },
     });
-    // The captain's Not now: the timeline says what brings the card back, or
-    // that nothing is set to (docs/required-actions.md, "A step's way back").
-    // Every path a Not now takes reaches here, so only the first one notes it.
+    // The captain's Not now, the only caller that gives no state: the timeline
+    // says what brings the card back, or that nothing is set to
+    // (docs/required-actions.md, "A step's way back"). Every path a Not now
+    // takes reaches here, so only the first one notes it.
     if (!to && action.state !== "deferred") {
       const back = stepWayBackSaid(stepWayBack(this.tasks.graph, this.tasks.get(id)));
       this.tasks.note(

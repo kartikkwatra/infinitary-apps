@@ -17,6 +17,10 @@ import { type PushRights, pushVerdicts, type RepositoryFacts } from "./refRule";
  *    the refs its one operation names.
  * 4. A push moves nothing unless every ref it names may move, multi-ref and
  *    atomic pushes alike, and each refused ref carries words.
+ * 5. A stop a closed task left may only delete branches that task created,
+ *    never create or update one, and never touch the default or a working
+ *    branch, a tag or a ref outside `refs/heads/` (docs/leftover-programs.md,
+ *    "At the close").
  */
 
 const ZERO = "0".repeat(40);
@@ -56,6 +60,11 @@ const RIGHTS: { name: string; rights: PushRights }[] = [
     rights: { kind: "app", refs: new Set(["refs/heads/main"]) },
   },
   { name: "the app's push of what git chooses", rights: { kind: "app", refs: "any" } },
+  // A closed task that created a branch named like the default and working ones too.
+  {
+    name: "a closed task's stop",
+    rights: { kind: "cleanup", created: new Set(["inf/made-here", "main", "release"]) },
+  },
 ];
 const REPOS: { name: string; facts: RepositoryFacts }[] = [
   {
@@ -74,6 +83,12 @@ function mayMoveAlone(command: RefCommand, rights: PushRights, repo: RepositoryF
   if (repo.defaultBranch === null) return false;
   const branch = command.ref.slice("refs/heads/".length);
   if (branch === repo.defaultBranch || repo.workingBranches.has(branch)) return false;
+  if (rights.kind === "cleanup")
+    return (
+      command.new === ZERO &&
+      command.old !== ZERO &&
+      ["inf/made-here", "main", "release"].includes(branch)
+    );
   const creating = command.old === ZERO && command.new !== ZERO;
   return branch === "inf/recorded" || branch === "inf/made-here" || creating;
 }

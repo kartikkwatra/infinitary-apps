@@ -39,7 +39,7 @@ describe("CardService", () => {
       shape: { kind: "review", kind_source: "host:review", basis: "builder" },
     });
     seedTask(tasks, { id: "other", title: "Other work", status: "idle" });
-    let verdict = "findings abc1234 · risk low";
+    let verdict = "findings abc1234, risk low";
     const cards = make(() => `${SETTLE_FACTS_OPEN}${verdict}</div>`);
     for (const input of [
       { reviewTaskId: "missing", taskId: "builder" },
@@ -56,7 +56,7 @@ describe("CardService", () => {
     // INF-2714: the first mate's card heads itself first mate, on a task too.
     expect(cardStore.get(id)).toMatchObject({ reviewTaskId: "review", meta: "firstmate" });
     expect(cards.get(id)?.body).toContain(verdict);
-    verdict = "findings def5678 · risk medium";
+    verdict = "findings def5678, risk medium";
     cards.refreshSettleFacts();
     expect(cards.get(id)?.body).toContain(verdict);
     expect(cards.get(id)?.body).not.toContain("abc1234");

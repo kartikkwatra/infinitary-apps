@@ -1,5 +1,5 @@
 import type { FramePrivacy } from "@shared/plugins/bridge";
-import type { OnScreenKind } from "@shared/privateDetails";
+import type { OnScreenKind } from "@shared/screenPatterns";
 import { useMemo, useSyncExternalStore } from "react";
 import { privateAnyShown, privateHiddenCount, subscribePrivate } from "./privateOnScreen";
 import { PRIVATE_WORDS } from "./privateWords";

@@ -94,6 +94,7 @@ async function run(c: Case): Promise<string[]> {
     ...(c.merging === "words-on" ? { autonomy_ask: true } : {}),
     ...(c.merging === "words-off" ? { autonomy_ask: false } : {}),
     ...(c.work === "folder" ? { in_folder: true } : {}),
+    ...(c.work === "answer" || c.work === "folder" ? {} : { kind: "fix" }),
   };
   const params = {
     title: TITLE,

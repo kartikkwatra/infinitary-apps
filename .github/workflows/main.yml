@@ -121,13 +121,14 @@ jobs:
       startup: ${{ steps.sort.outputs.startup }}
     steps:
       # GitHub can refuse a job's token for minutes, past actions/checkout's
-      # own three tries in about 40 seconds, so every checkout of main's check
-      # and of a release may fail: the step after it waits until GitHub takes
-      # the token again, and the same checkout runs once more
-      # (docs/testing.md, "GitHub refusing a job's token").
+      # own three tries in about 40 seconds, and can leave a fetch hanging, so
+      # every checkout has a time limit and may fail: the step after it waits
+      # until GitHub takes the token, and the same checkout runs once more
+      # (docs/testing.md, "A checkout GitHub refuses or leaves hanging").
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &sort-checkout
           # The sort, its reader of a batch pull request's own run, the job
           # names' reader, the reader of which jobs main's full check runs,
@@ -146,10 +147,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -171,6 +183,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *sort-checkout
       - id: sort
         name: Compare the push with its batch

@@ -10,6 +10,8 @@ Widget na ploše ukáže, co na vás čeká. Podržením ikony aplikace můžete
 
 Vaše práce zůstává vaše. Vaše zprávy a odpovědi jdou jen do vašeho vlastního počítače, přes šifrované spojení, které důvěřuje jen klíči vašeho počítače. Aby k vám karty z počítače docházely i při zavřené aplikaci, telefon se také zaregistruje u přenosové služby Infinitary pro upozornění, která předává zapečetěné karty, aniž by je mohla přečíst. Aplikace nic neposílá poskytovatelům AI, nepotřebuje žádný účet a nezobrazuje reklamy.
 
+Některé karty mohou používat vaši kameru nebo mikrofon, dokud jsou otevřené, třeba malá hra, která sleduje vaše pohyby. Pokaždé to na kartě povolujete vy, aplikace to ukazuje po celou dobu, kdy je to zapnuté, a nic z toho, co karta vidí nebo slyší, se neodešle, dokud v ní něco nestisknete.
+
 Jak začít: nainstalujte Infinitary z webu getinfinitary.com na svůj počítač Mac, s Windows nebo s Linuxem, pak otevřete Nastavení, Zařízení, „Telefon“ a naskenujte kód touto aplikací.
 
 Ještě nemáte počítač? Klepněte na „Prohlédnout si ukázku“ a vyzkoušejte aplikaci na smyšlené práci.

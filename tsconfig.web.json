@@ -63,6 +63,8 @@
     "tests/fixtures/phone-panels/**/*.tsx",
     "tests/fixtures/personal-skills/**/*.ts",
     "tests/fixtures/personal-skills/**/*.tsx",
+    "tests/fixtures/personal-offers/**/*.ts",
+    "tests/fixtures/personal-offers/**/*.tsx",
     "tests/fixtures/frame-realm/**/*.tsx",
     // The browser layer's tests draw the window in a page (docs/testing.md,
     // "The browser layer"); their Node side is under tests/helpers/.
@@ -76,8 +78,12 @@
     "tests/helpers/cardDraftStandIn.ts",
     "tests/helpers/loadClock.ts",
     "tests/helpers/architectureMap.ts",
+    // The held promise the window's solid switch test settles step by step.
+    "tests/helpers/deferred.ts",
     // A small library and engine a card names, which the frame controller's test asks for.
     "tests/helpers/cardLibraryFixture.ts",
+    // The phone's generated files, whose contract the reads test compares with what each read hears.
+    "tests/helpers/phoneFiles.ts",
     // The seeded generator a panel's property test draws its cases from.
     "tests/helpers/seededRandom.ts",
     // The seeded themes and looks the theme rules draw their cases from.
@@ -87,6 +93,7 @@
     // The window API and the shell's installed keys, which the browser layer
     // runs in its page as the preload and main run them.
     "src/preload/api.ts",
+    "src/preload/changeDoor.ts",
     "src/preload/pushHub.ts",
     "src/preload/readableRequest.ts",
     // The rules a window over a connection keeps, which the browser door's page keeps too.
@@ -101,6 +108,7 @@
     // The panel picture document, which the browser layer draws to read the
     // colors each picture takes (tests/browser/panel-capture-colors.test.ts).
     "src/main/host/panelCaptureDocument.ts",
+    "src/main/host/panelCaptureScripts.ts",
     // The main process's draft relay, which the window's bounded check runs beside the window's own side
     // (src/renderer/src/app/lendDraft.interleavings.bounded.test.ts).
     "src/main/overlayDraft.ts",

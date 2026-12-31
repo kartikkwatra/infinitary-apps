@@ -26,6 +26,8 @@ export type AccountRecord = {
   /**
    * The login its store last named (`CredentialStamp.login`), for a backend
    * that can say: a different one later is a changed login (`onLoginChange`).
+   * Never a plain id: a Claude login's digest, or a Codex account's hash
+   * (`codexLoginHash`). A join compares it to fold two rows for one account.
    */
   login?: string;
   /**

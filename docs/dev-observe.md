@@ -285,9 +285,8 @@ The renderer must not be handed raw key material "to be careful with".
 ## Visual system
 
 Use the design skill.
-Tokens only (`--bg-*`, `--fg-*`, `--accent`, `--danger`, `--font-mono`, `--text-xs` labels with `--tracking-label`).
+Tokens only (`--bg-*`, `--fg-*`, `--accent`, `--danger`, `--font-mono`, `--text-sm` labels in sentence case).
 Sentence case.
-Uppercase micro-labels (`MAIN`, `CREW`, `REVIEW`, `STREAMING`).
 The retired supervision session has no presentation here or in the product UI.
 Mono for ids, models, tokens, clocks.
 No emoji.

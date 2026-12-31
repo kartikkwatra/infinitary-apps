@@ -31,6 +31,9 @@ struct PhoneTasks: View {
     @State private var selected: PhoneTask?
     /// The folding groups, Backlog and Done, the captain opened; the Mac's other groups always show their rows.
     @State private var expanded: Set<PhoneTaskList.Section> = []
+    /// Your asks: whether the switch is on it, and the asks whose done work is open.
+    @State private var asksPicked = false
+    @State private var asksOpen: Set<String> = []
     /// INF-2928 piece 3: a move from a row's long press that asks once before it runs, as the Mac's board asks.
     @State private var asking: RowAsk?
     /// The Backlog row a swipe holds open on its Start, and how far a swipe under way has moved a row.
@@ -52,16 +55,26 @@ struct PhoneTasks: View {
     private var placed: PhoneTask? { inPlace ? selected : nil }
     @State private var kept = PhoneTasksKept()
 
+    /// A computer without the read shows Tasks, whatever the switch was on.
+    private var asksShown: Bool { asksPicked && session.asks.offered }
+
     /// The list as it reads now, built once per drawing while it shows, and the last one kept while it is hidden.
     private func reading() -> PhoneTasksKept.Reading {
         if !shown, let last = kept.last { return last }
-        let reading = PhoneTasksKept.Reading(
-            list: PhoneTaskList(board: session.board, cards: session.cards, query: query, tag: tag, earlier: earlier,
-                                project: session.projectFocus),
-            asideLine: asideLine)
+        let list = PhoneTaskList(board: session.board, cards: session.cards, query: query, tag: tag, earlier: earlier,
+                                 project: session.projectFocus)
+        let reading = PhoneTasksKept.Reading(list: list, asks: asksShown ? askList(list) : nil, asideLine: asideLine)
         kept.last = reading
         PhoneTasksKept.built(shown: shown, seq: reading.list.board?.seq)
         return reading
+    }
+
+    /// Your asks under the same words, tag and project as the list. A board read again after a reconnect leaves its closed
+    /// rows out at first, so the last whole reading stays until they are in, rather than asks short of their done work.
+    private func askList(_ list: PhoneTaskList) -> PhoneAskList? {
+        guard let read = session.asks.answer, let board = list.board else { return nil }
+        if board.closedLeftOut != nil { return kept.last?.asks }
+        return PhoneAskList(read: read, board: board, query: query, tag: list.tag, project: session.projectFocus, open: asksOpen)
     }
 
     // INF-589 item 9: search waits above the list until it is pulled down, as the Mac's sits behind its icon.
@@ -126,29 +139,34 @@ struct PhoneTasks: View {
                     if !list.tagChips.isEmpty { tagRow(list) }
                 }
                 if let problem = problem ?? reading.asideLine ?? sideNotice { Text(problem).foregroundStyle(PhoneTheme.warning).accessibilityIdentifier("tasks-problem") }
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    // INF-3750: In reach comes before the board's first read, so an empty list says nothing until it is read.
-                    if list.isEmpty, !query.isEmpty || list.board != nil {
-                        Text(query.isEmpty && list.tag == nil ? PhoneMessages.phoneTasksEmpty() : PhoneMessages.phoneTasksNoMatch()).foregroundStyle(PhoneTheme.secondary)
-                    }
-                    // INF-2928 piece 1: only the groups with rows show, as on the Mac, and a search opens every one.
-                    ForEach(listItems(list)) { item in
-                        switch item {
-                        case .header(let part):
-                            groupHeader(part, open: !part.section.folds || searching || expanded.contains(part.section))
-                                .padding(.top, part.id == list.parts.first?.id ? 0 : PhoneTheme.space2)
-                        case .task(let row, let part):
-                            // A rest sub-line rides in the item of the row that starts its run, so the item list needs no case for it.
-                            VStack(alignment: .leading, spacing: 0) {
-                                if let rest = part.restStart(of: row) { restSubline(rest) }
-                                taskRow(row, in: part, list: list, last: part.aside.isEmpty && row.id == part.rows.last?.id)
-                            }
-                        case .aside(let card, let last):
-                            // A card put aside with no task is a row of its own under Waiting on you.
-                            asideRow(card, last: last)
+                if asksShown {
+                    PhoneAskRows(list: reading.asks, narrowed: searching, titleLines: titleLines,
+                                 toggle: { asksOpen.formSymmetricDifference([$0]) }, open: openRecord)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        // INF-3750: In reach comes before the board's first read, so an empty list says nothing until it is read.
+                        if list.isEmpty, !query.isEmpty || list.board != nil {
+                            Text(query.isEmpty && list.tag == nil ? PhoneMessages.phoneTasksEmpty() : PhoneMessages.phoneTasksNoMatch()).foregroundStyle(PhoneTheme.secondary)
                         }
-                    }
-                }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
+                        // INF-2928 piece 1: only the groups with rows show, as on the Mac, and a search opens every one.
+                        ForEach(listItems(list)) { item in
+                            switch item {
+                            case .header(let part):
+                                groupHeader(part, open: !part.section.folds || searching || expanded.contains(part.section))
+                                    .padding(.top, part.id == list.parts.first?.id ? 0 : PhoneTheme.space2)
+                            case .task(let row, let part):
+                                // A rest sub-line rides in the item of the row that starts its run, so the item list needs no case for it.
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if let rest = part.restStart(of: row) { restSubline(rest) }
+                                    taskRow(row, in: part, list: list, last: part.aside.isEmpty && row.id == part.rows.last?.id)
+                                }
+                            case .aside(let card, let last):
+                                // A card put aside with no task is a row of its own under Waiting on you.
+                                asideRow(card, last: last)
+                            }
+                        }
+                    }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
                 // The reading column the list sits in, for the journeys to find Tasks by when no group has rows.
                 .accessibilityElement(children: .contain).accessibilityIdentifier("tasks-column")
@@ -173,6 +191,9 @@ struct PhoneTasks: View {
         // While a record covers the list in the panel's place, the key finds nothing it can show, so it rests.
         .background { Button(PhoneMessages.phoneTasksFind()) { openSearch() }.keyboardShortcut("f", modifiers: [.command, .shift]).disabled(placed != nil).hidden() }
         .accessibilityIdentifier("tasks-list")
+        .onChange(of: asksShown) { position.scrollTo(edge: .top) }
+        .modifier(PhoneTasksSwitch(offered: session.asks.offered, asks: $asksPicked))
+        .task(id: shown && asksShown) { if shown && asksShown { await session.asks.follow(session) } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty && tag == nil { closeSearch() } }
         .onDisappear { if query.isEmpty && tag == nil { searchOpen = false } }
         // Once a read board's row no longer offers the pressed tag (removed on the Mac, or a second project has tags), the
@@ -193,9 +214,9 @@ struct PhoneTasks: View {
                 } catch { if !Task.isCancelled { problem = error.localizedDescription } }
             }
         }
-        // INF-3764: Done opened or a search reads the closed rows the first board read left out. Only a list on screen
-        // asks, and only it reads the board for it (INF-2764).
-        .onChange(of: shown && (searching || expanded.contains(.group(.landed))) && session.board?.closedLeftOut != nil,
+        // INF-3764: Done opened, a search or Your asks reads the closed rows the first board read left out. Only a list
+        // on screen asks, and only it reads the board for it (INF-2764).
+        .onChange(of: shown && (searching || asksShown || expanded.contains(.group(.landed))) && session.board?.closedLeftOut != nil,
                   initial: true) { _, wants in if wants { session.readClosedRows() } }
         // INF-1524: a task key pressed on a card opens that task's record here. A key the board read without its closed
         // rows does not list may be work closed this week: those are read, and the key opens once they arrive.
@@ -208,6 +229,7 @@ struct PhoneTasks: View {
             messageContext.openTask = nil
             messageContext.taskID = task.id; selected = task
         }
+        .onChange(of: messageContext.homeCleared) { _, cleared in if !inPlace || cleared.forCard { selected = nil } }
         // INF-3830 piece 3: a panel's tap on a task opens it as a row's tap does (`openTask`), or straight to its record
         // (`openRecord`); closed work the board left out is read first, as for a card's task key. A point that comes
         // before the board is read, as a widget's tap on a cold launch or on another computer does, waits for it. It also
@@ -299,7 +321,7 @@ struct PhoneTasks: View {
                         HStack(spacing: 6) {
                             Text(chip.name)
                             if let count = chip.count { Text(count, format: .number).foregroundStyle(PhoneTheme.muted) }
-                        }.font(PhoneFont.mono).foregroundStyle(pressed ? PhoneTheme.text : PhoneTheme.secondary)
+                        }.font(PhoneFont.caption).foregroundStyle(pressed ? PhoneTheme.text : PhoneTheme.secondary)
                             .padding(.horizontal, PhoneTheme.space3).frame(minHeight: 32)
                             .background(pressed ? PhoneTheme.raised : .clear, in: Capsule())
                             .overlay(Capsule().strokeBorder(PhoneTheme.line))
@@ -327,18 +349,20 @@ struct PhoneTasks: View {
         withAnimation(.snappy) { searchOpen = false }
     }
 
-    // The Mac's micro label: uppercase, tracked, tertiary. Only a folding group is a button, and only it shows its count,
+    // The Mac's small heading: sentence case, tertiary. Only a folding group is a button, and only it shows its count,
     // with Backlog's new filings and failed starts after it (the Mac's `Group`).
     @ViewBuilder private func groupHeader(_ part: PhoneTaskList.Part, open: Bool) -> some View {
-        let title = Text(part.section.title).font(Self.label).textCase(.uppercase).tracking(PhoneFont.labelTracking)
+        let title = Text(part.section.title).font(Self.label)
         if part.section.folds {
             Button {
                 if !expanded.insert(part.section).inserted { expanded.remove(part.section) }
             } label: {
                 HStack(spacing: PhoneTheme.space2) {
                     title
-                    Text("\(part.count)\(part.section == .group(.backlog) && part.failed > 0 ? PhoneTaskRowWords.failedCount(part.failed) : "")\(part.new > 0 ? PhoneTaskRowWords.newCount(part.new) : "")")
-                        .font(PhoneFont.micro).lineLimit(1)
+                    Text([String(part.count),
+                          part.section == .group(.backlog) && part.failed > 0 ? PhoneTaskRowWords.failedCount(part.failed) : nil,
+                          part.new > 0 ? PhoneTaskRowWords.newCount(part.new) : nil].compactMap { $0 }.joined(separator: PhoneWords.factGap))
+                        .font(PhoneFont.caption).lineLimit(1)
                     Spacer()
                     Image(systemName: open ? "chevron.down" : "chevron.forward")
                         .font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary).accessibilityHidden(true)
@@ -353,9 +377,9 @@ struct PhoneTasks: View {
         }
     }
 
-    /// The Mac's rest sub-line under Working (`RestSubline`): small, tracked and tertiary, above the trees that rest that way.
+    /// The Mac's rest sub-line under Working (`RestSubline`): small and tertiary, above the trees that rest that way.
     private func restSubline(_ rest: PhoneTaskList.Rest) -> some View {
-        Text(rest.title).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.muted)
+        Text(rest.title).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, PhoneTheme.space2).padding(.bottom, 2)
             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("subline-\(rest.rawValue)")
     }
@@ -381,7 +405,7 @@ struct PhoneTasks: View {
         // Where a search's words matched a row of Earlier, as the Mac's row says under its title.
         let match = part.section == .earlier ? PhoneTaskList.matchLine(task) : nil
         // The spoken label still names the project and where the task runs; the row shows neither.
-        let ends = [list.projectName(of: task), task.place?.wordedWhere ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let ends = [list.projectName(of: task), task.place?.wordedWhere ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
         // What the Mac's row shows at rest. INF-2928 piece 3: a Backlog row's Start, which a swipe shows, says why under the
         // row when it cannot start. A pinned backlog task keeps it, as on the Mac (INF-3127).
         let controls = PhoneRowMoves.rowControls(task, home: part.home(of: task))
@@ -406,17 +430,17 @@ struct PhoneTasks: View {
                         title.lineLimit(titleLines(task)).layoutPriority(1)
                         Spacer(minLength: PhoneTheme.space2)
                         if trailing.outOfReach {
-                            Text(trailing.reach).font(PhoneFont.mono)
+                            Text(trailing.reach).font(PhoneFont.caption)
                                 .foregroundStyle(trailing.connecting ? PhoneTheme.muted : PhoneTheme.warning).fixedSize()
                         }
                     }
                     if let wait {
-                        Text(wait).font(PhoneFont.mono).foregroundStyle(PhoneTheme.secondary)
+                        Text(wait).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let match {
                         // The snippet keeps its own direction beside words in another, as the Mac's `bdi` does.
-                        Text("\(match.place) · \u{2068}\(match.snippet)\u{2069}").font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
+                        Text("\(match.place)\(PhoneWords.factGap)\u{2068}\(match.snippet)\u{2069}").font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                             .lineLimit(1).truncationMode(.tail)
                     }
                 }
@@ -530,7 +554,7 @@ struct PhoneTasks: View {
     /// The ask's own button: Start through the start the record draws at the tap, any other move as the Mac sends it,
     /// with the review Drop task asked about.
     private func confirm(_ ask: RowAsk) {
-        if ask.op == "start-task" { start(ask.task, move: ask.op); return }
+        if ask.op == "start-task" || ask.op == "start-anyway" { start(ask.task, move: ask.op); return }
         var args: [Any] = [ask.task.id, ask.op]
         if let review = ask.review { args.append(review) }
         run(ask.task, args: args)
@@ -662,7 +686,7 @@ struct PhoneTasks: View {
     private static let markWidth: CGFloat = 12
     /// How wide a Backlog row's Start shows once a swipe holds it open: room for Try again.
     private static let startWidth: CGFloat = 104
-    private static let label = Font.custom("SpaceGrotesk-Light", size: 11, relativeTo: .caption2).weight(.medium)
+    private static let label = PhoneFont.caption.weight(.medium)
 
     /// A move from a row's long press that asks once: the Mac's sentence, its button, and Drop task's review.
     struct RowAsk: Identifiable {
@@ -732,6 +756,7 @@ private struct PhoneRowSwipe: UIGestureRecognizerRepresentable {
 @MainActor final class PhoneTasksKept {
     struct Reading {
         let list: PhoneTaskList
+        let asks: PhoneAskList?
         let asideLine: String?
     }
     var last: Reading?

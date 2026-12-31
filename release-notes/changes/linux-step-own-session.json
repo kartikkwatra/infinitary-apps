@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "linux-step-own-session",
+      "reason": "Internal: on GitHub's hosted Linux machines each check step that runs tests runs in a session of its own with a time limit near its work, so a test that signals its own process group fails its step with a log instead of taking the machine; nothing a person sees changes."
+    }
+  ]
+}

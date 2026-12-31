@@ -46,6 +46,8 @@ While a card moves, from the touch that takes it until the next card is in place
 - The page after it is made once the deck has lain still for 450 ms,
   in two frames,
   its body last (`DeckBuilt`);
+  the right arrow's page, when it is another card's, follows it the same way,
+  on a phone with room for a neighbour's body;
   until then its edge is drawn.
   A throw that comes sooner makes the page at its touch.
 
@@ -65,6 +67,14 @@ nothing drawn by a finger's step past the decide line,
 and no card change applied while the card moves;
 and in every order of three swipes,
 swipes as a card arrives and Undos the choice goes to the card that was swiped.
+On a stack of new and read cards it checks that the page made at rest is the new card that comes up,
+twice in a row and after a card was read elsewhere,
+that the right arrow's page is made before it is pressed,
+that a phone short of memory makes no page for it,
+that a new card arriving on a read stack makes only its own page,
+that the card a turn left keeps its page for the turn back,
+that a turn right after a landing still leaves the next page ready,
+and that a card whose sighting the computer refused does not come up again.
 `PhonePushHoldTest` runs every order of up to six steps through the hold.
 `PhoneGlanceSavesTest` runs every order of up to four changes to the widget's record against the record the same changes made at once would leave.
 The timed run on request is the `cardArrives`,

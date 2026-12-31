@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { methodSections, METHOD_PATH, noResultReason, readResult } from "../shadow/agent.mjs";
+import { LINK } from "../shadow/digest.mjs";
 import { tokenShapes } from "../shadow/token-shape.mjs";
 import { folderProblem } from "./rerun.mjs";
 import { carriedForms, carries, redact, touchesOf } from "./touches.mjs";
@@ -125,7 +126,6 @@ export function agentEnv({ token, home, temp, path, proxy = null, baseUrl = null
 }
 
 const LINE = 300;
-const LINK = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]/i;
 const oneLine = (value, field, max = LINE) => {
   if (typeof value !== "string" || !value.trim()) throw new Error(`${field} is not text`);
   if (value.length > max || /[\r\n]/.test(value)) throw new Error(`${field} is not one line of ${max} characters`);

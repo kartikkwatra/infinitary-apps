@@ -18,7 +18,7 @@ const SHOWN: PanelSummaryLine = {
   tone: "info",
 };
 /** The collapse's own line, which replaces it. */
-const COLLAPSED: PanelSummaryLine = { line: "Captain · activity collapsed", tone: "info" };
+const COLLAPSED: PanelSummaryLine = { line: "Captain\u2003activity collapsed", tone: "info" };
 
 /** The collapsed header as the rail draws it: the line, then the chevron that expands it. */
 function Header({ line }: { line: PanelSummaryLine }) {

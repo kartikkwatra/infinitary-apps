@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "served-commands-eval-integration",
+      "reason": "Test cohort only: the served commands evaluation test, which builds real git projects, runs as an integration test at the run's own priority with a measured time limit; nothing in the app changes."
+    }
+  ]
+}

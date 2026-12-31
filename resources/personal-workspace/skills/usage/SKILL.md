@@ -130,7 +130,7 @@ doing, and the tokens as the trailing datum in mono with their unit.
 | anything else | `idle` |
 
 ```tsx
-<MicroLabel count={formatTokens(total)}>Tokens · last hour</MicroLabel>
+<MicroLabel count={formatTokens(total)}>Tokens, last hour</MicroLabel>
 <Row title={row.title} tone={toneOf(row.activity)} trailing={`${formatTokens(tokens)} tokens`} />
 ```
 

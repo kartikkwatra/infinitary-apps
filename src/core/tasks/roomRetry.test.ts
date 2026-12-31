@@ -175,7 +175,7 @@ describe("a failed start's wait line", () => {
     const f = fixture();
     try {
       f.failed("play");
-      expect(f.protocol.detail("play").queueWait?.line.split(" · ")[0]).toBe(
+      expect(f.protocol.detail("play").queueWait?.line.split("\u2003")[0]).toBe(
         `Could not start. ${NO_SUBSCRIPTION} It starts again by itself once a subscription there has room.`,
       );
       // The record's notice reads the same typed room (`recordStartOf`).
@@ -184,7 +184,7 @@ describe("a failed start's wait line", () => {
         retries: true,
       });
       f.failed("other", null);
-      expect(f.protocol.detail("other").queueWait?.line.split(" · ")[0]).toBe(
+      expect(f.protocol.detail("other").queueWait?.line.split("\u2003")[0]).toBe(
         `Could not start. ${NO_SUBSCRIPTION}`,
       );
       expect(f.protocol.detail("other").startNotice).toEqual({ reason: NO_SUBSCRIPTION });
@@ -199,7 +199,7 @@ describe("a failed start's wait line", () => {
     try {
       f.failed("stopped");
       f.tasks.starts.declareCaptainStop("stopped", "firstmate");
-      expect(f.protocol.detail("stopped").queueWait?.line.split(" · ")[0]).toBe(
+      expect(f.protocol.detail("stopped").queueWait?.line.split("\u2003")[0]).toBe(
         `Could not start. ${NO_SUBSCRIPTION}`,
       );
       expect(f.protocol.detail("stopped").startNotice).toEqual({ reason: NO_SUBSCRIPTION });

@@ -1,5 +1,4 @@
 import {
-  type BatchChange,
   type BatchMember,
   type BatchRecord,
   creditTrailer,
@@ -30,7 +29,6 @@ import {
   withdraw,
 } from "./line";
 import { stackReady } from "./stackPractice";
-import { keepTurn } from "./turns";
 import { BATCH_WORDS } from "./words";
 
 /**
@@ -47,12 +45,7 @@ export type MergeOwner = {
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   label: (repo: RepoView, open: OpenBatch) => string;
   atBatchAddress: (repo: RepoView, open: OpenBatch) => boolean;
-  recombine: (
-    repo: RepoView,
-    record: BatchRecord,
-    join: "none" | "line",
-    options?: { holdBack: readonly BatchChange[] },
-  ) => Promise<BatchRecord>;
+  recombine: (repo: RepoView, record: BatchRecord, join: "none") => Promise<BatchRecord>;
   withCurrentApprovals: (repo: RepoView, record: BatchRecord) => BatchRecord;
   title: (members: readonly BatchMember[]) => string;
   settleTold: (record: BatchRecord, branch: string) => void;
@@ -149,33 +142,29 @@ export class BatchMerges {
    * finish, and a host whose merge names no version would merge whatever its
    * branch holds then, so no new version goes on its pull request. The pull
    * request is closed first and read again; once it reads closed, it is kept
-   * as closed, its branch goes and its changes combine with the line on a
-   * new branch and pull request, or alone while new batches are paused. A close the host refused or did not take keeps
+   * as closed, its branch goes, and the same save marks its changes as going up
+   * again (`BatchRecord.goesUp`): a turn that can start over combines them with
+   * the line on a new branch and pull request, or alone while new batches are
+   * paused (`Batches.goUp`). A close the host refused or did not take keeps
    * the wait and answers so; a merge that finished meanwhile is recorded as
-   * merged. Answers the refusal, or nothing once the new batch is combined.
+   * merged. Answers the refusal, or nothing once the batch is closed.
    */
   async replaceWaited(repo: RepoView, record: BatchRecord): Promise<string | Said | undefined> {
     const open = record.open as OpenBatch;
-    const closed = await this.closeAndReadBack(repo, record, (at) => reopened(record, at));
+    const closed = await this.closeAndReadBack(repo, record, (at) => ({
+      ...reopened(record, at),
+      goesUp: {
+        join: "line",
+        branch: open.branch,
+        members: open.members.map((member) => member.taskId),
+      },
+    }));
     if (closed === "ended") return BATCH_WORDS.ended;
     if (closed === "still-open")
       return BATCH_WORDS.stillOpen(
         this.host.label(repo, open),
         this.host.options.forgeFor(repo).place,
       );
-    // While the captain paused new batches, only the waited batch's own changes go up again. The
-    // rest are named to the combine, never saved out of the line: whoever reads the record
-    // meanwhile, a story confirmed for one of them included, still finds them waiting.
-    // Nor does the record say this batch goes up again now, so the combine keeps the turn: a
-    // pass that started over would leave its changes to the gap between batches, or the pause.
-    await keepTurn(() =>
-      this.host.recombine(
-        repo,
-        closed,
-        "line",
-        closed.paused ? { holdBack: record.line } : undefined,
-      ),
-    );
     return undefined;
   }
 

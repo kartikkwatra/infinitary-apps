@@ -1,3 +1,5 @@
+import type { AllowKind } from "@shared/allowMenu";
+import type { StoredBuildSettings } from "@shared/buildSettings";
 import {
   type CardDraft,
   type CardDraftChange,
@@ -5,7 +7,7 @@ import {
   emptyDraft,
 } from "@shared/cardDrafts";
 import type { CardNote } from "@shared/cardNotes";
-import { CARD_REPLY_MAX_CHARS } from "@shared/cards";
+import { answersWith, CARD_REPLY_MAX_CHARS, questionAnswers } from "@shared/cards";
 import type { FrameAnswer, FrameAnswers } from "@shared/plugins/bridge";
 import type { StoredReviewModelPick } from "@shared/reviewModelPick";
 
@@ -14,9 +16,8 @@ import type { StoredReviewModelPick } from "@shared/reviewModelPick";
  * each open card's draft, which the first mate's computer keeps for every
  * window that shows the card. The window reads every draft at each welcome,
  * sends what the captain changed here - the body's answers by question, the
- * card field's words, its queued notes and the review button's model pick -
- * and takes what another window
- * changed from the `inf:cards:draft` live frame.
+ * card field's words, its queued notes and the review button's model pick and
+ * the Allow button's yes - and takes what another window changed from the `inf:cards:draft` live frame.
  *
  * A change goes up once the captain pauses (`DRAFT_QUIET_MS`), so words
  * typed into a field never go up keystroke by keystroke, and one request per
@@ -41,8 +42,11 @@ export const DRAFT_QUIET_MS = 400;
 const WORDS = "words";
 const NOTES = "notes";
 const REVIEW_MODEL = "reviewModel";
+const BUILD_SETTINGS = "buildSettings";
+const ALLOW = "allow";
+const OWN_PARTS: ReadonlySet<string> = new Set([WORDS, NOTES, REVIEW_MODEL, BUILD_SETTINGS, ALLOW]);
 const answerPart = (name: string) => `answer:${name}`;
-const isAnswerPart = (part: string) => part !== WORDS && part !== NOTES && part !== REVIEW_MODEL;
+const isAnswerPart = (part: string) => !OWN_PARTS.has(part);
 
 type Parts = Map<string, unknown>;
 
@@ -53,18 +57,31 @@ export type DraftParts = {
   notes?: CardNote[];
   /** Null takes the button back to Auto. */
   reviewModel?: StoredReviewModelPick | null;
+  /** Null takes the approval back to the usual settings. */
+  buildSettings?: StoredBuildSettings | null;
+  /** Null takes the Allow button back to its start. */
+  allow?: AllowKind | null;
 };
 
 /**
  * This window's own state of a card: what it holds, each null where it
- * holds nothing. The review model pick is undefined in a window whose home
- * reads no pick, which then neither sends one nor counts one as changed.
+ * holds nothing. The review model pick and the approval's settings are each
+ * undefined in a window whose home reads no such pick, which then neither
+ * sends one nor counts one as changed.
  */
 export type DraftLocal = {
   answers: readonly FrameAnswer[] | null;
+  /** The preview settings among `answers` the card's page set itself, by name (`FrameAnswers.pageSet`). */
+  pageSet?: readonly string[] | undefined;
   words: string | null;
   notes: readonly CardNote[] | null;
   reviewModel?: StoredReviewModelPick | null;
+  buildSettings?: StoredBuildSettings | null;
+  /**
+   * The Allow button's yes. No home that reads no such pick sends a card to
+   * pick one on, so it is never held back.
+   */
+  allow: AllowKind | null;
 };
 
 /**
@@ -83,6 +100,12 @@ export type DraftDeps = {
    * does not hold, which sends nothing until it does.
    */
   lifecycle: (cardId: string) => string | null | undefined;
+  /** Whether the card ended and the first mate's computer still lists it. */
+  ended: (cardId: string) => boolean;
+  /** An ended card's picks not sent, as the first mate's computer counts them; undefined for an open one's draft. */
+  unsentPicks: (cardId: string, picks: number | undefined) => void;
+  /** The questions holding a pick brought over from an ended card, as the first mate's computer names them. */
+  broughtOver: (cardId: string, names: readonly string[]) => void;
   /** Shows another window's change here; its write may reach `changed` before it returns. */
   apply: (cardId: string, parts: DraftParts) => void;
   send: (cardId: string, change: CardDraftChange) => Promise<CardDraftChanged>;
@@ -111,6 +134,8 @@ function partsOfDraft(draft: CardDraft): Parts {
   parts.set(WORDS, draft.words);
   parts.set(NOTES, draft.notes);
   parts.set(REVIEW_MODEL, draft.reviewModel ?? null);
+  parts.set(BUILD_SETTINGS, draft.buildSettings ?? null);
+  parts.set(ALLOW, draft.allow ?? null);
   return parts;
 }
 
@@ -121,6 +146,8 @@ function draftParts(parts: Parts): DraftParts {
     if (part === WORDS) named.words = value as string;
     else if (part === NOTES) named.notes = value as CardNote[];
     else if (part === REVIEW_MODEL) named.reviewModel = value as StoredReviewModelPick | null;
+    else if (part === BUILD_SETTINGS) named.buildSettings = value as StoredBuildSettings | null;
+    else if (part === ALLOW) named.allow = value as AllowKind | null;
     else answers.push(value as FrameAnswer);
   }
   if (answers.length > 0) named.answers = answers;
@@ -130,6 +157,9 @@ function draftParts(parts: Parts): DraftParts {
 /** An answer worth a draft where the draft holds none for its question: the captain's own. */
 const ownAnswer = (answer: FrameAnswer) =>
   !answer.skipped && (answer.changed || answer.written !== undefined);
+
+/** The parts a card's page set itself, never the captain's own change. */
+const pageSetParts = (local: DraftLocal) => new Set((local.pageSet ?? []).map(answerPart));
 
 /** Whether an answer holds a pick: a skip's Default is the card's, never one. */
 const hasPick = (answer: FrameAnswer) =>
@@ -211,14 +241,27 @@ export class DraftSync {
       const read = byCard.get(cardId);
       // A card with no draft has an empty one of its current opening.
       if (read && !this.current(read)) continue;
-      const draft = read ?? emptyDraft(cardId);
       const saved = first ? this.saved(cardId) : null;
+      // A home that keeps no ended card's draft reads none, and one that does reads what the
+      // captain left there: none read says nothing of what this window shows, so it stays.
+      if (!read && this.deps.ended(cardId)) {
+        const marked = this.dirtyOf(cardId);
+        // What was typed as the card ended and had yet to go goes to the ended card's draft.
+        for (const [part, revision] of Object.entries(saved?.parts ?? {}))
+          if (!marked.has(part)) marked.set(part, revision);
+        this.flush(cardId);
+        continue;
+      }
+      const draft = read ?? emptyDraft(cardId);
       if (saved) {
         const marked = this.dirtyOf(cardId);
-        // A part this window kept as unsent is the captain's own change.
+        const byPage = pageSetParts(this.deps.local(cardId));
+        // A part this window kept as unsent is the captain's own change, though
+        // the page a restart opened shows it as set from what was saved.
         for (const [part, value] of this.localParts(cardId, true))
           if (
             !marked.has(part) &&
+            (!byPage.has(part) || saved.parts[part] !== undefined) &&
             this.differs(part, value, partsOfDraft(draft), saved.parts[part] !== undefined)
           )
             marked.set(part, saved.parts[part] ?? saved.revision);
@@ -242,7 +285,10 @@ export class DraftSync {
   /**
    * This window's state of a card changed: each part that now differs from
    * the draft - as it will stand once the request in flight is kept - waits
-   * to go, and one that came back to it goes nowhere.
+   * to go, and one that came back to it goes nowhere. A setting the card's
+   * page set itself never waits to go: a page that opens with an older draft,
+   * or before its draft is read, shows its own value, which would replace
+   * another window's newer one.
    */
   changed(cardId: string, before: DraftLocal, after: DraftLocal): void {
     const was = this.partsOf(before, false);
@@ -250,6 +296,8 @@ export class DraftSync {
     const expected = this.heardParts(cardId);
     for (const [part, value] of this.flying.get(cardId)?.parts ?? []) expected.set(part, value);
     const marked = this.dirtyOf(cardId);
+    const byPage = pageSetParts(after);
+    const byPageNow: string[] = [];
     let moved = false;
     const placed = this.applying === cardId ? undefined : this.placed.get(cardId);
     for (const [part, value] of now) {
@@ -262,6 +310,11 @@ export class DraftSync {
       }
       if (canonical(before) === canonical(value)) continue;
       moved = true;
+      if (byPage.has(part)) {
+        marked.delete(part);
+        byPageNow.push(part);
+        continue;
+      }
       // The body's first reading has no answer before it, so an authored default is never a pick.
       if (
         isAnswerPart(part) &&
@@ -277,7 +330,7 @@ export class DraftSync {
     }
     if (placed?.size === 0) this.placed.delete(cardId);
     if (!moved) return;
-    this.persist(cardId);
+    this.persist(cardId, byPageNow);
     this.schedule(cardId);
   }
 
@@ -309,6 +362,11 @@ export class DraftSync {
     }
     // A request that comes back can send the card's next group.
     while (this.flying.size > 0) await Promise.all([...this.flying.values()].map((f) => f.done));
+  }
+
+  /** Whether `settle` has nothing to wait for. */
+  get settled(): boolean {
+    return this.timers.size === 0 && this.flying.size === 0;
   }
 
   private schedule(cardId: string): void {
@@ -368,10 +426,17 @@ export class DraftSync {
     for (const part of sent.keys()) marked.delete(part);
     const flight: Flying = { parts: sent, bases, done: Promise.resolve() };
     this.flying.set(cardId, flight);
-    // A change that did not go waits out of reach, against the revision it went with.
+    // A change that did not go waits out of reach, against the revision it went with, unless
+    // the card's page has since put its own value in its place.
     const unsent = () => {
       const again = this.dirtyOf(cardId);
-      for (const part of bases.keys()) if (!again.has(part)) again.set(part, since);
+      const byPage = pageSetParts(this.deps.local(cardId));
+      const now = this.localParts(cardId, false);
+      for (const [part, value] of sent) {
+        if (again.has(part)) continue;
+        if (byPage.has(part) && canonical(now.get(part)) !== canonical(value)) continue;
+        again.set(part, since);
+      }
       this.persist(cardId);
     };
     flight.done = this.deps.send(cardId, change).then(
@@ -399,6 +464,8 @@ export class DraftSync {
           ...(answer.passed?.words ? [WORDS] : []),
           ...(answer.passed?.notes ? [NOTES] : []),
           ...(answer.passed?.reviewModel ? [REVIEW_MODEL] : []),
+          ...(answer.passed?.buildSettings ? [BUILD_SETTINGS] : []),
+          ...(answer.passed?.allow ? [ALLOW] : []),
         ]);
         for (const part of sent.keys()) {
           const base = again?.get(part);
@@ -433,10 +500,11 @@ export class DraftSync {
     const marked = this.dirty.get(cardId);
     const flying = this.flying.get(cardId)?.parts;
     const take: Parts = new Map();
-    // A window that holds no model pick (its home reads none) takes none either.
-    const picks = this.deps.local(cardId).reviewModel !== undefined;
+    // A window that holds no such pick (its home reads none) takes none either.
+    const held = this.deps.local(cardId);
     for (const [part, value] of partsOfDraft(latest)) {
-      if (part === REVIEW_MODEL && !picks) continue;
+      if (part === REVIEW_MODEL && held.reviewModel === undefined) continue;
+      if (part === BUILD_SETTINGS && held.buildSettings === undefined) continue;
       const elsewhere = !was || canonical(was.get(part)) !== canonical(value);
       const refused = sent?.has(part) === true && canonical(sent.get(part)) !== canonical(value);
       // What this window sent and the draft kept is what its body showed when it went. Handed
@@ -450,7 +518,11 @@ export class DraftSync {
       if (!was && canonical(local.get(part)) === canonical(value)) continue;
       take.set(part, value);
     }
-    if (!stale) this.heard.set(cardId, draft);
+    if (!stale) {
+      this.heard.set(cardId, draft);
+      this.deps.unsentPicks(cardId, draft.unsentPicks);
+      this.deps.broughtOver(cardId, draft.broughtOver ?? []);
+    }
     this.persist(cardId);
     if (take.size === 0) return;
     this.applying = cardId;
@@ -470,7 +542,7 @@ export class DraftSync {
     const placed = this.placed.get(cardId) ?? new Map<string, { taken: unknown; shown: unknown }>();
     const now = this.localParts(cardId, false);
     for (const [part, taken] of take) {
-      // No body reads the card's words, notes or model pick back over what `apply` wrote.
+      // No body reads the card's words, notes or button picks back over what `apply` wrote.
       if (!isAnswerPart(part)) continue;
       const shown = placed.has(part) ? placed.get(part)?.shown : local.get(part);
       // A preview's setting a body took stays out of the answers here, so nothing was put in its place.
@@ -502,14 +574,20 @@ export class DraftSync {
     return this.heard.get(cardId)?.revision ?? this.saved(cardId)?.revision ?? 0;
   }
 
-  /** Keeps the revision taken and each part changed out of reach's own in this window's storage. */
-  private persist(cardId: string): void {
+  /**
+   * Keeps the revision taken and each part changed out of reach's own in this
+   * window's storage. `byPage` are the parts the card's page has just put its
+   * own value in, so nothing of them is left unsent.
+   */
+  private persist(cardId: string, byPage: readonly string[] = []): void {
     const lifecycle = this.deps.lifecycle(cardId);
     // A card this window's stack does not hold yet keeps what was saved of it.
     if (lifecycle === undefined) return;
     const revision = this.revisionOf(cardId);
-    // A part not yet sent keeps the revision it goes against, even on an empty draft.
-    const parts: Record<string, number> = {};
+    // A part not yet sent keeps the revision it goes against, even on an empty draft; until the
+    // first welcome marks what an earlier run left unsent, what that run saved stands.
+    const parts: Record<string, number> = this.welcomed ? {} : { ...this.saved(cardId)?.parts };
+    for (const part of byPage) delete parts[part];
     for (const [part, base] of this.flying.get(cardId)?.bases ?? []) parts[part] = base ?? revision;
     for (const [part, base] of this.dirty.get(cardId) ?? []) parts[part] = base ?? revision;
     if (revision === 0 && Object.keys(parts).length === 0) {
@@ -553,7 +631,7 @@ export class DraftSync {
   }
 
   /**
-   * A window's state as parts. Words, notes and a model pick it holds none
+   * A window's state as parts. Words, notes and button picks it holds none
    * of read as none, except where only what it holds counts (a restart's
    * first welcome, when this window's words were never kept).
    */
@@ -564,6 +642,9 @@ export class DraftSync {
     if (local.notes !== null || !presentOnly) parts.set(NOTES, local.notes ?? []);
     if (local.reviewModel !== undefined && (local.reviewModel !== null || !presentOnly))
       parts.set(REVIEW_MODEL, local.reviewModel);
+    if (local.buildSettings !== undefined && (local.buildSettings !== null || !presentOnly))
+      parts.set(BUILD_SETTINGS, local.buildSettings);
+    if (local.allow !== null || !presentOnly) parts.set(ALLOW, local.allow);
     return parts;
   }
 }
@@ -573,12 +654,9 @@ export function withDraftAnswers(
   reading: FrameAnswers | undefined,
   answers: readonly FrameAnswer[],
 ): FrameAnswers {
-  const byName = new Map(answers.map((answer) => [answer.name, answer]));
-  const kept = (reading?.answers ?? []).map((answer) => byName.get(answer.name) ?? answer);
-  const known = new Set(kept.map((answer) => answer.name));
-  const merged = [...kept, ...answers.filter((answer) => !known.has(answer.name))];
+  const merged = answersWith(reading?.answers ?? [], answers);
   if (reading) return { ...reading, answers: merged };
-  const own = merged.filter(ownAnswer).length;
+  const own = questionAnswers(merged).filter(ownAnswer).length;
   // Counts the body gives once it is born; until then the footer shows none.
   return { answered: 0, of: 0, changed: own, picked: own, answers: merged };
 }

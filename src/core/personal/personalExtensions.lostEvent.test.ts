@@ -24,6 +24,13 @@ vi.mock("node:fs", async (importOriginal) => {
   };
   return { ...actual, default: { ...actual, watch }, watch };
 });
+// The stand-in above reaches only this thread, so the watch stays on it, as it does off Linux.
+vi.mock("../treeWatch", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../treeWatch")>();
+  const watchTree: typeof actual.watchTree = (dir, changed) =>
+    actual.watchTree(dir, changed, { apart: false });
+  return { ...actual, watchTree };
+});
 
 afterEach(async () => {
   vi.useRealTimers();

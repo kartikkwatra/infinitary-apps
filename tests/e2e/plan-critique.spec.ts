@@ -1,47 +1,53 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { workPostureLabel } from "../../src/shared/workPosture";
+import { workPostureLabel } from "../../src/shared/workPostureWords";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { seedRepo } from "./githubStub";
 import { launchApp } from "./launch";
-import { resizeWindow } from "./layout";
+import { resizeWindow, settled } from "./layout";
 import { heroShot, regionShot, windowShot } from "./pictures";
 import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { pressRow } from "./rails";
 import {
   PLAN_CRITIQUE_APPROVE,
+  PLAN_CRITIQUE_ASK_WORDS,
   PLAN_CRITIQUE_BLOCK_WORDS,
   PLAN_CRITIQUE_BLOCKED_REASON,
   PLAN_CRITIQUE_CARD_TITLE,
+  PLAN_CRITIQUE_CLEAR_WORDS,
   PLAN_CRITIQUE_CRITIC_REPORT,
   PLAN_CRITIQUE_FOLD,
   PLAN_CRITIQUE_HOLD_WORDS,
   PLAN_CRITIQUE_MARKER,
+  PLAN_CRITIQUE_QUESTION,
   PLAN_CRITIQUE_REPLY,
   PLAN_CRITIQUE_REPLY_ANSWER,
   PLAN_CRITIQUE_REPLY_REVISION,
+  PLAN_CRITIQUE_VERDICT,
   planCritique,
 } from "./scenarios/planCritique";
-import { cardReply, shownCard, shownEntry } from "./stack";
+import { cardReply, clickInBody, shownCard, shownEntry } from "./stack";
 import { commandSearch, pressWindowKey } from "./windowKeys";
 
 /**
  * Critique on a plan card (#426's plan, part critique-button;
  * docs/delivery-rigor.md, "Critiquing a plan"): a ready plan card offers
- * Critique left of its default, so ⌘2 presses it; the press closes and
+ * Critique right before its default, so ⌘2 presses it; the press closes and
  * approves nothing and starts a critic, whose typed verdict reaches the
- * planner once; the planner revises the same card, and its Critique line
- * says the critique read an earlier version and offers Critique again.
+ * planner once; the planner revises the same card, which offers Critique
+ * again.
  * INF-16580's part critique-sends-card-away, the captain's words: "dismiss
  * the plan card and let it come back when critique is done" - the press
  * takes the card off the stack at once, its thread says the critique
- * started with the words sent, and the card comes back revised, its
- * Critique line last in the body behind a state dot. While the critique
+ * started with the words sent, and the card comes back revised.
+ * INF-22242, the captain's words: "make it more clear what the outcome of
+ * the advise is" - the card opens with what the critique found, on the
+ * planner's revised version and on one that asks a question. While the critique
  * runs, the task leaves Waiting on you and its row names the critique's
- * model; the card brought forward early shows its running line, stays up
+ * model; the card brought forward early says the critique runs, stays up
  * through a reply and the planner's answer, and its default still answers
  * the plan. A critique that did not run sends the card back at once.
  *
@@ -99,6 +105,50 @@ async function planCardUp(): Promise<{
   return { launched, taskId };
 }
 
+/** The Critique block on the plan card. */
+const critiqueBlock = (page: Page) =>
+  cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique-block]");
+
+/** The block opens the card: it is in view, above everything the planner wrote. */
+async function expectOpensCard(page: Page): Promise<void> {
+  await expect(critiqueBlock(page)).toBeInViewport({ ratio: 1 });
+  expect(
+    await critiqueBlock(page).evaluate((block) => {
+      const beside = [...(block.parentElement?.children ?? [])];
+      const written = beside.filter((el) => el !== block && el.getClientRects().length > 0);
+      const { bottom } = block.getBoundingClientRect();
+      return written.length > 0 && written.every((el) => el.getBoundingClientRect().top >= bottom);
+    }),
+  ).toBe(true);
+}
+
+/**
+ * The shown card's named choices as the eye reads them, by row and then from
+ * the left. A choice's place across the card alone does not say its order:
+ * where the key words are wide, as Ctrl+1 is on Linux, the footer takes a
+ * second row and the default moves down to it with Chat (design skill
+ * ResponseCard footer rule).
+ */
+async function choicesAsRead(page: Page, names: readonly string[]): Promise<string[]> {
+  // An arriving card still moves, and four boxes read across a frame would disagree.
+  const drawn = await settled(page, () =>
+    Promise.all(
+      names.map(async (name) => {
+        const box = await shownEntry(page).getByRole("button", { name, exact: true }).boundingBox();
+        if (!box) throw new Error(`${name} is not drawn`);
+        return { name, box };
+      }),
+    ),
+  );
+  return drawn
+    .sort(({ box: a }, { box: b }) => {
+      if (a.y + a.height <= b.y) return -1;
+      if (b.y + b.height <= a.y) return 1;
+      return a.x - b.x;
+    })
+    .map(({ name }) => name);
+}
+
 /** The planning task's row as the board reads it. */
 async function plannerRow(page: Page, taskId: string) {
   return page.evaluate(
@@ -118,12 +168,15 @@ test("Critique on a ready plan card sends it away, starts a critique, closes not
       name: m.cardPlanCritique(),
       exact: true,
     });
-    const approve = shownEntry(page).getByRole("button", {
-      name: PLAN_CRITIQUE_APPROVE,
-    });
     await expect(critique).toBeVisible();
-    const [critiqueBox, approveBox] = [await critique.boundingBox(), await approve.boundingBox()];
-    expect(critiqueBox && approveBox && critiqueBox.x < approveBox.x).toBe(true);
+    expect(
+      await choicesAsRead(page, [
+        PLAN_CRITIQUE_APPROVE,
+        m.cardPlanCritique(),
+        "Abandon",
+        "Save and defer",
+      ]),
+    ).toEqual(["Save and defer", "Abandon", m.cardPlanCritique(), PLAN_CRITIQUE_APPROVE]);
     if (SHOTS) await regionShot(card, `${SHOTS}/after-plan-card-ready.png`);
 
     // ⌘2 presses Critique, with the words in the card's reply field; the card leaves the stack at once.
@@ -141,22 +194,25 @@ test("Critique on a ready plan card sends it away, starts a critique, closes not
     await expect(
       cardBody(page, PLAN_CRITIQUE_CARD_TITLE).getByText(PLAN_CRITIQUE_FOLD),
     ).toBeVisible({ timeout: 60_000 });
-    // The Critique line is the body's last part, just above the reply field and buttons, behind its dot.
-    const line = cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique]");
-    await expect(line).toContainText(
-      (m.cardPlanCritiqueEarlier({ model: "" }).split(",")[1] ?? "").trim(),
+    // What the critique found opens the version the planner revised after it.
+    const block = critiqueBlock(page);
+    await expect(block).toHaveAttribute("data-state", "warn");
+    await expect(block).toContainText(
+      m.cardCritiqueFoundBoth({ model: "", serious: 1, worthRaising: "1" }).trim(),
     );
-    expect(
-      await line.evaluate((el) => {
-        const all = [...el.ownerDocument.body.querySelectorAll<HTMLElement>("*")];
-        return all
-          .slice(all.indexOf(el as HTMLElement) + 1)
-          .filter((node) => !el.contains(node) && node.getClientRects().length > 0)
-          .map((node) => node.tagName);
-      }),
-    ).toEqual([]);
-    // A critique that read an earlier version draws its dot idle.
-    await expect(line).toHaveAttribute("data-state", "idle");
+    for (const { sentence } of PLAN_CRITIQUE_VERDICT.findings)
+      await expect(block.getByText(sentence)).toBeVisible();
+    await expect(block.getByText(m.cardCritiqueRevised())).toBeVisible();
+    await expectOpensCard(page);
+    // What the critic would do instead waits in the fold.
+    const [first] = PLAN_CRITIQUE_VERDICT.findings;
+    const instead = block.getByText(first?.instead ?? "");
+    await expect(instead).toBeHidden();
+    await clickInBody(block.getByText(m.cardCritiqueInstead()));
+    await expect(instead).toBeVisible();
+    if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-revised-open.png`);
+    await clickInBody(block.getByText(m.cardCritiqueInstead()));
+    await expect(instead).toBeHidden();
     await expect(
       shownEntry(page).getByRole("button", { name: m.cardPlanCritiqueAgain(), exact: true }),
     ).toBeVisible();
@@ -168,7 +224,7 @@ test("Critique on a ready plan card sends it away, starts a critique, closes not
     if (process.env.HERO_DIR)
       await heroShot(app, page, {
         region: shownEntry(page),
-        name: "plan-critique-sends-card-away",
+        name: "critique-outcome",
         dir: process.env.HERO_DIR,
       });
 
@@ -208,14 +264,13 @@ async function critiqueHeld(launched: Awaited<ReturnType<typeof launchApp>>): Pr
   await expect(shownCard(page, PLAN_CRITIQUE_CARD_TITLE)).toHaveCount(0);
 }
 
-/** The away card's Critique line says the critique runs. */
-async function expectRunningLine(page: Page): Promise<void> {
-  const line = cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique]");
-  await expect(line).toContainText(m.cardPlanCritiqueRunning({ model: "" }).split(" on ")[0] ?? "");
-  await expect(line).toHaveAttribute("data-state", "running");
+/** The away card says its critique runs. */
+async function expectRunning(page: Page): Promise<void> {
+  await expect(critiqueBlock(page)).toContainText(m.cardCritiqueRunning({ model: "" }).trim());
+  await expect(critiqueBlock(page)).toHaveAttribute("data-state", "running");
 }
 
-test("A plan card away for its running critique leaves Waiting on you, opens early from command search with its running line, stays up revised through a reply and still approves", async () => {
+test("A plan card away for its running critique leaves Waiting on you, opens early from command search saying it runs, stays up revised through a reply and still approves", async () => {
   const { launched, taskId } = await planCardUp();
   try {
     const { page, app } = launched;
@@ -259,13 +314,9 @@ test("A plan card away for its running critique leaves Waiting on you, opens ear
     await row.click();
     await expect(search.dialog).toHaveCount(0);
     await expect(card).toBeVisible();
-    await expectRunningLine(page);
-    const line = cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique]");
-    if (SHOTS) {
-      // The line sits last in a body taller than the card, so the picture scrolls to it.
-      await line.scrollIntoViewIfNeeded();
-      await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-opened-early.png`);
-    }
+    await expectRunning(page);
+    await expectOpensCard(page);
+    if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-opened-early.png`);
 
     // A reply under it reaches the planner, which answers and revises the card; that turn's
     // close-out brings the revision up and leaves the card on the stack while the critique runs.
@@ -285,7 +336,9 @@ test("A plan card away for its running critique leaves Waiting on you, opens ear
     expect(critique.status).not.toBe("done");
 
     // The default still answers the plan while the critique runs.
-    await shownEntry(page).getByRole("button", { name: PLAN_CRITIQUE_APPROVE }).click();
+    await shownEntry(page)
+      .getByRole("button", { name: PLAN_CRITIQUE_APPROVE, exact: true })
+      .click();
     await expect
       .poll(async () =>
         (await page.evaluate((id) => window.infinitary.tasks.detail(id), taskId)).events.some(
@@ -308,7 +361,7 @@ test("A plan card away for its running critique opens early from its task's row"
     // The Tasks row brings the away card forward, as it shows a task's waiting decision.
     await pressRow(page, key);
     await expect(shownCard(page, PLAN_CRITIQUE_CARD_TITLE)).toBeVisible();
-    await expectRunningLine(page);
+    await expectRunning(page);
     await expect.poll(async () => (await plannerRow(page, taskId))?.awayCardId).toBeUndefined();
   } finally {
     await launched.close();
@@ -322,23 +375,61 @@ test("A plan card whose critique did not run comes back at once with Critique an
     await cardReply(page).field.fill(PLAN_CRITIQUE_BLOCK_WORDS);
     await pressWindowKey(app, "2", ["meta"]);
     const card = shownCard(page, PLAN_CRITIQUE_CARD_TITLE);
-    const line = cardBody(page, PLAN_CRITIQUE_CARD_TITLE).locator("[data-inf-plan-critique]");
-    await expect(line).toContainText(PLAN_CRITIQUE_BLOCKED_REASON, {
+    const block = critiqueBlock(page);
+    await expect(block).toContainText(PLAN_CRITIQUE_BLOCKED_REASON, {
       timeout: 60_000,
     });
+    await expect(block).toContainText(m.cardCritiqueNotRun());
     await expect(card).toBeVisible();
-    await expect(line).toHaveAttribute("data-state", "warn");
+    await expect(block).toHaveAttribute("data-state", "warn");
+    await expectOpensCard(page);
     await expect(
       shownEntry(page).getByRole("button", {
         name: m.cardPlanCritique(),
         exact: true,
       }),
     ).toBeVisible();
-    if (SHOTS) {
-      // The line sits last in a body taller than the card, so the picture scrolls to it.
-      await line.scrollIntoViewIfNeeded();
-      await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-not-run.png`);
-    }
+    if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-not-run.png`);
+  } finally {
+    await launched.close();
+  }
+});
+
+test("A plan card whose critique raised nothing says so, with no Critique to press", async () => {
+  const { launched } = await planCardUp();
+  try {
+    const { page, app } = launched;
+    await cardReply(page).field.fill(PLAN_CRITIQUE_CLEAR_WORDS);
+    await pressWindowKey(app, "2", ["meta"]);
+    const block = critiqueBlock(page);
+    await expect(block).toContainText(m.cardCritiqueClear({ model: "" }).trim(), {
+      timeout: 60_000,
+    });
+    await expect(shownCard(page, PLAN_CRITIQUE_CARD_TITLE)).toBeVisible();
+    await expect(block).toHaveAttribute("data-state", "ok");
+    await expectOpensCard(page);
+    await expect(
+      shownEntry(page).getByRole("button", { name: m.cardPlanCritique(), exact: true }),
+    ).toHaveCount(0);
+    if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-clear.png`);
+  } finally {
+    await launched.close();
+  }
+});
+
+test("A plan card its planner answers with a question still opens with what the critique found", async () => {
+  const { launched } = await planCardUp();
+  try {
+    const { page, app } = launched;
+    await cardReply(page).field.fill(PLAN_CRITIQUE_ASK_WORDS);
+    await pressWindowKey(app, "2", ["meta"]);
+    await expect(
+      cardBody(page, PLAN_CRITIQUE_CARD_TITLE).getByText(PLAN_CRITIQUE_QUESTION),
+    ).toBeVisible({ timeout: 60_000 });
+    for (const { sentence } of PLAN_CRITIQUE_VERDICT.findings)
+      await expect(critiqueBlock(page).getByText(sentence)).toBeVisible();
+    await expectOpensCard(page);
+    if (SHOTS) await regionShot(shownEntry(page), `${SHOTS}/after-plan-card-asks.png`);
   } finally {
     await launched.close();
   }

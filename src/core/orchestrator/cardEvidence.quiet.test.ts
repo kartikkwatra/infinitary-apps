@@ -12,7 +12,8 @@ import type { CardService } from "./cardService";
  * left the decision's title, question, choices and subject as they were with
  * nobody but the app writing in the thread between; and a card put aside
  * stays aside only through such revisions, while its author writing it again
- * unchanged brings it back.
+ * unchanged brings it back. A card sent to its critique comes back unread
+ * (docs/delivery-rigor.md, "Critiquing a plan"; INF-20630).
  */
 
 const STEPS = 4;
@@ -26,6 +27,7 @@ const EVENTS = [
   "aside",
   "end",
   "raise",
+  "critique",
 ] as const;
 type Event = (typeof EVENTS)[number];
 
@@ -67,11 +69,13 @@ function expected(state: Expected, event: Event): Expected {
       return state.lines ? { read: false, aside: false, lines: false } : state;
     case "raise":
       return { ...state, aside: false };
+    case "critique":
+      return { read: false, aside: false, lines: false };
   }
 }
 
 function run(events: readonly Event[]): void {
-  // Each order gets its own in-memory database. Left open, the 6,561 of them
+  // Each order gets its own in-memory database. Left open, the 10,000 of them
   // hold native memory the garbage collector does not count, enough to end a
   // CI runner's machine.
   const { make, db } = setup();
@@ -134,7 +138,10 @@ function check(cards: CardService, events: readonly Event[]): void {
       cards.seenUpdate(id, shown.lifecycleId, shown.currentUpdateId);
     } else if (event === "aside") cards.setMinimized(id, true);
     else if (event === "raise") again();
-    else cards.closeOut({ kind: "firstmate" }, "turn-end");
+    else if (event === "critique") {
+      cards.sendAwayForCritique(id);
+      cards.recheckHeld();
+    } else cards.closeOut({ kind: "firstmate" }, "turn-end");
     state = expected(state, event);
     const card = head();
     const at = `${events.slice(0, step + 1).join(", ")}`;

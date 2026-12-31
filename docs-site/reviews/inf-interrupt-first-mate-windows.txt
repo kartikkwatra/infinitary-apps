@@ -1,0 +1,11 @@
+reviewed ar/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed de/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed es/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed fr/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed ja/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed ko/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed pt-br/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed ru/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed vi/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed zh-hans/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39
+reviewed zh-hant/the-first-mate.md #interrupt-your-first-mate read=33f8b5f9b753dff4 lines=73e13382,a9b527f4,fd5b00c6,671e3810,5fa3c399,fab711d5,dff8ef39

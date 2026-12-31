@@ -24,9 +24,7 @@ export function AddedPanelGroup() {
         rows={panels}
         row={(id, drawn) => <SettingRow id={`added-panel-${id}`} {...drawn} />}
         question={(name) => m.settingsAddedPanelRemoveAsk({ name })}
-        saving={saved.saving}
-        save={saved.change}
-        remove={(id) => window.infinitary.settings.removeAddedPanel(id)}
+        presses={saved.presses}
       />
       <SettingError error={saved.error} surface="added-panels" />
     </section>

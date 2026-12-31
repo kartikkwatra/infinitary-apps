@@ -145,7 +145,7 @@ export async function raiseTaskFiles(core: Core, clear: (core: Core) => Promise<
     "crew",
   );
   cards.closeOut({ kind: "crewmate", taskId: task.id }, "idle");
-  const line = (file: CardFile) => `${file.name} · ${fileSizeWords(file.bytes)}`;
+  const line = (file: CardFile) => `${file.name}\u2003${fileSizeWords(file.bytes)}`;
   return {
     taskId: task.id,
     key: core.services.tasks.get(task.id)?.key,

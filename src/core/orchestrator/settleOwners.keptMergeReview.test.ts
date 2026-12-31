@@ -10,7 +10,7 @@
  */
 
 import { MERGE_WORDS } from "@shared/vocabulary";
-import { workPostureLabel } from "@shared/workPosture";
+import { workPostureLabel } from "@shared/workPostureWords";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewTimersEachTest, tick } from "../../../tests/helpers/crewHarness";
 import { APPROVED, approved } from "../../../tests/helpers/crewHarnessGit";

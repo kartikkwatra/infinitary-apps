@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { installItThereWords } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
@@ -7,10 +7,12 @@ import { remoteLoginWords } from "@shared/remoteLogin";
 import { WINDOWS_WORK_COPY_CHANGE } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
+import { fileRequestsSettled } from "../../../tests/helpers/fileRequests";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { accessLists, windowsZip, zipTar } from "../../../tests/helpers/windowsZip";
 import { changesWithout } from "../connection/contractChanges";
-import { type BackgroundContext, readInstalled } from "../helper/background";
+import { type BackgroundContext, readInstalled, writeInstalled } from "../helper/background";
+import { downloadHere } from "../helper/update";
 import { isWindowsCopy, type WindowsCopies } from "../helper/windowsCopy";
 import type { Schtasks } from "../helper/windowsTask";
 
@@ -139,6 +141,69 @@ describe("a Windows PC whose work keeps its own copy", () => {
     await updating;
     expect(at.feed()).toContain(remoteLoginWords.downloadFallback("Mac mini", true));
     expect(at.said.some((event) => event.copy?.state === "sending")).toBe(true);
+  });
+
+  // The approved plan "app updates on networks that reach Cloudflare badly",
+  // for paired computers: a crawl at both places ends the PC's own download.
+  it("answers the fallback once both our host and GitHub's copy crawl, with nothing changed here", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "performance"],
+    });
+    stops.push(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+    const name = `Infinitary-${HOME_APP}-windows-x64.zip`;
+    const host = `https://downloads.getinfinitary.com/releases/v${HOME_APP}/${name}`;
+    const github = `https://github.com/infinitary-labs/infinitary-apps/releases/download/v${HOME_APP}/${name}`;
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (async (input, init) => {
+      const place = { [host]: "host", [github]: "github" }[String(input)] ?? String(input);
+      const range = new Headers(init?.headers).get("range");
+      asked.push(range ? `${place} test` : place);
+      if (range) return new Response(new Uint8Array(2_000_000), { status: 206 });
+      // 100 KB a second of a 450 MB file.
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            const timer = setInterval(() => controller.enqueue(new Uint8Array(100_000)), 1000);
+            init?.signal?.addEventListener("abort", () => {
+              clearInterval(timer);
+              controller.error(init.signal?.reason);
+            });
+          },
+        }),
+        { headers: { "content-length": "450000000" } },
+      );
+    }) as typeof fetch);
+    const dataDir = scratchDir("windows-crawl-");
+    const service = { label: "Infinitary work", file: join(dataDir, "work.xml") };
+    writeInstalled(dataDir, { service, app: null });
+    const { context } = windowsBackground(dataDir);
+    let answer: Awaited<ReturnType<typeof downloadHere>> | undefined;
+    const counts: number[] = [];
+    const done = downloadHere({
+      dataDir,
+      grant: {} as Parameters<typeof downloadHere>[0]["grant"],
+      background: { context, env: {} },
+      download: { url: host, sha256: "0".repeat(64) },
+      signal: new AbortController().signal,
+      onProgress: ({ received }) => counts.push(received),
+    }).then((got) => {
+      answer = got;
+    });
+    await fileRequestsSettled();
+    for (let second = 0; second < 90 && !answer; second++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await fileRequestsSettled();
+    }
+    expect(answer).toMatchObject({ fallback: "failed", total: 450_000_000 });
+    await done;
+    expect(asked).toEqual(["host", "github test", "github"]);
+    // The count starts again with GitHub's copy.
+    expect(counts.filter((count) => count === 100_000)).toHaveLength(2);
+    expect(readInstalled(dataDir)).toMatchObject({ service, app: null });
+    expect(readdirSync(dataDir).filter((entry) => entry.startsWith("update-"))).toEqual([]);
   });
 
   it.each([

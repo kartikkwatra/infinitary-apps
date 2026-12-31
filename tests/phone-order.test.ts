@@ -350,6 +350,29 @@ describe("the release order between the phone and the desktop app", () => {
       expect(await playInternalBuilds(androidRuns, jobs([]))).toEqual([]);
     });
 
+    // The approved plan for how an Android build reaches everyone: a crashed build's replacement is built off main,
+    // so its contract is its own source's, while its upload run's commit is main's newest.
+    it("reads a replacement's own source, not the main its upload ran from", async () => {
+      const source = "337aa8c4197769eafec54dc2a119a949bd1fb5bc";
+      const title = workflowString(
+        (loadYamlFile(".github/workflows/android-release.yml") as { "run-name": string })[
+          "run-name"
+        ],
+        { inputs: { version: "0.1.2", move: "none", hand_upload: false, source } },
+      );
+      const replacement = run(42100000006, 6, "a".repeat(40), title);
+      const runs = [replacement, ...androidRuns];
+      const passes = async (one: { id: number }) =>
+        one.id === replacement.id
+          ? [{ name: internalJob, status: "completed", conclusion: "success" }]
+          : [];
+      expect(await playInternalBuilds(runs, passes)).toEqual([{ build: "6", source }]);
+      const live = [release("6 (0.1.2)", [6], "RELEASE_LIFECYCLE_STATE_PUBLISHED")];
+      expect(playLiveBuilds(live, runs)).toEqual([{ build: "6", source }]);
+      expect(androidStableOrder(live, runs, (built) => built === source, 7).waits).toBe(false);
+      expect(androidStableOrder(live, runs, (built) => built !== source, 7).waits).toBe(true);
+    });
+
     // Formal verification, a bounded check: every list of up to four runs, each an upload, a hand upload or a move
     // whose job passed or failed, run on playInternalBuilds itself. The rule, from docs/alpha.md: the Android builds an
     // alpha may count are exactly the upload runs whose internal track job passed, newest first.

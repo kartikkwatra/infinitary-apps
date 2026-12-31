@@ -12,6 +12,7 @@ import {
   indexedBy,
   schedulePendingQueryIndexes,
 } from "./queryIndexes";
+import { tasksWithPendingAwayCopies } from "./savedWork";
 import { TaskEventStore } from "./taskEventStore";
 
 // INF-9443 / INF-9464: build new or changed optional query indexes after the
@@ -75,6 +76,33 @@ describe("deferred query indexes", () => {
       const originEvents = events.listOriginEvents("t-1");
       expect(originEvents.some((event) => event.kind === "note")).toBe(true);
       expect(events.latestStopLine("t-1")).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
+
+  /** INF-20701: boot can find abandoned return staging before optional indexes have been built. */
+  it("reads only tasks with pending away copies before and after their query index is available", () => {
+    const dir = scratchDir("inf-defer-away-copies-");
+    const setup = openDatabase(dir);
+    const now = Date.UTC(2026, 11, 1);
+    const tasks = new TaskService({ db: setup, strict: true, now: () => now });
+    for (const id of ["pending", "removed", "no-copy"]) {
+      seedTask(tasks, { id, title: `Move ${id}`, status: "idle" });
+    }
+    const copy = { from: "studio", head: "405a65fb7519517f1fdf73bdb6ac5bcbf1cf22aa", at: now - 2 };
+    tasks.placement.setAwayCopies("pending", [copy]);
+    tasks.placement.setAwayCopies("removed", [{ ...copy, kept: { at: now - 1, removed: now } }]);
+    setup.exec("DROP INDEX task_placement_requests_away_copies");
+    setup.close();
+
+    const db = openCheckedDatabase(dir, undefined, { deferQueryIndexes: true });
+    try {
+      expect(hasQueryIndex(db, "task_placement_requests_away_copies")).toBe(false);
+      expect(tasksWithPendingAwayCopies(db)).toEqual(["pending"]);
+      createQueryIndexes(db);
+      expect(hasQueryIndex(db, "task_placement_requests_away_copies")).toBe(true);
+      expect(tasksWithPendingAwayCopies(db)).toEqual(["pending"]);
     } finally {
       db.close();
     }

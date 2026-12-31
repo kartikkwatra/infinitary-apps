@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, normalize, relative, resolve } from "node:path";
 import ts from "typescript";
+import { commandOwners, commandsCalled } from "./browser-command-reach.ts";
+import { replacedCatalogWords } from "./catalog-reach.ts";
 import { CODE_FILE, unitFiles, VITEST_FILE } from "./unit-files.ts";
 import { ledgerReach, listersOfNewFile, type ReadLedger, readLedger } from "./read-ledger.ts";
 import { PHONE_BUILD_LINKS } from "./phone-build-links.ts";
@@ -101,13 +103,15 @@ export function directUnitReach(
   root: string,
   lockfilePatch = "",
   ledger: ReadLedger | undefined = readLedger(root),
+  catalogDiff = "",
 ): string[] {
-  if (!ledger) return reachWith(changed, files, root, lockfilePatch, undefined, false);
+  const replacedWords = replacedCatalogWords(catalogDiff);
+  if (!ledger) return reachWith(changed, files, root, lockfilePatch, undefined, false, replacedWords);
   const named = files.filter((file) => ledger.tests[file]);
   const unnamed = files.filter((file) => !ledger.tests[file]);
   return [
-    ...reachWith(changed, named, root, lockfilePatch, ledger, false),
-    ...reachWith(changed, unnamed, root, lockfilePatch, ledger, true),
+    ...reachWith(changed, named, root, lockfilePatch, ledger, false, replacedWords),
+    ...reachWith(changed, unnamed, root, lockfilePatch, ledger, true, replacedWords),
   ].sort();
 }
 
@@ -119,6 +123,7 @@ function reachWith(
   lockfilePatch: string,
   ledger: ReadLedger | undefined,
   called: boolean,
+  replacedWords: ReadonlySet<string>,
 ): string[] {
   if (changed.length === 0 || files.length === 0) return [];
   const changedSet = new Set(changed);
@@ -204,11 +209,16 @@ function reachWith(
       return false;
     let found = readsSubject.get(imported);
     if (found === undefined) {
-      found = imports(imported, subjectNames, (file) => subjects.has(file));
+      found =
+        imports(imported, subjectNames, (file) => subjects.has(file)) ||
+        commandModules(moduleCommands(moduleFacts(root, imported))).some((file) => subjects.has(file));
       readsSubject.set(imported, found);
     }
     return found;
   };
+  /** The helper modules behind the browser commands a test or module calls (scripts/browser-command-reach.ts). */
+  const commandModules = (calls: readonly string[]): string[] =>
+    calls.flatMap((name) => commandOwners(root, target).get(name) ?? []);
   const withinTwoHopCap = (mid: string): boolean =>
     (importerCounts().get(mid) ?? 0) <= TWO_HOP_IMPORTER_CAP;
   return files
@@ -237,7 +247,13 @@ function reachWith(
         if (subjects.has(imported) || importsChangedData(imported)) return true;
         directImports.push(imported);
       }
-      if (facts.literals.some(pathMatches)) return true;
+      // A browser command's helper runs in Vitest's own process, reached by name, never imported.
+      for (const owner of commandModules(facts.commands)) {
+        if (subjects.has(owner)) return true;
+        directImports.push(owner);
+      }
+      if (replacedWords.size > 0 && facts.quoted.some((text) => replacedWords.has(text))) return true;
+      if (facts.quoted.some(pathMatches) || facts.literals.some(pathMatches)) return true;
       // Workflow readers iterate names inside a literal directory. Keep that
       // directory's candidates rather than trying to execute the test.
       if (facts.folders.some((folder) => [...subjects].some((subject) => subject.startsWith(folder))))
@@ -416,12 +432,16 @@ const IMPORT_SPECIFIER = /(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
 type TestFacts = {
   /** Every module the test imports, exports or loads, in source order. */
   specifiers: string[];
-  /** Every string the test writes out, and every `join` or `resolve` over string pieces alone. */
+  /** Whole literal strings, never a piece of a template or a folded path. */
+  quoted: string[];
+  /** Literal paths assembled by `join` or `resolve`. */
   literals: string[];
   /** The leading text of each template that starts with a folder, such as `.github/workflows/`. */
   folders: string[];
   /** Specifiers a quick text match finds, which the importer count reads. */
   named: string[];
+  /** The browser commands the test calls by name. */
+  commands: string[];
 };
 
 /** What the chooser reads from the test file `file`, read and parsed once per process. */
@@ -433,14 +453,16 @@ function testFacts(root: string, file: string): TestFacts {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const facts: TestFacts = {
     specifiers: [],
+    quoted: [],
     literals: [],
     folders: [],
     named: [...text.matchAll(IMPORT_SPECIFIER)].map(([, specifier]) => specifier ?? "").filter(Boolean),
+    commands: commandsCalled(source),
   };
   const visit = (node: ts.Node): void => {
     const specifier = specifierOf(node);
     if (specifier !== undefined) facts.specifiers.push(specifier);
-    else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) facts.literals.push(node.text);
+    else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) facts.quoted.push(node.text);
     else if (ts.isTemplateExpression(node)) {
       if (node.head.text.endsWith("/")) facts.folders.push(node.head.text);
     } else if (ts.isCallExpression(node)) {
@@ -463,7 +485,7 @@ function testFacts(root: string, file: string): TestFacts {
   return facts;
 }
 
-type ModuleFacts = { file: string; text: string; specifiers?: string[] };
+type ModuleFacts = { file: string; text: string; specifiers?: string[]; commands?: string[] };
 
 /** A project module's text, empty when it does not exist, read once per process. */
 function moduleFacts(root: string, file: string): ModuleFacts {
@@ -474,6 +496,15 @@ function moduleFacts(root: string, file: string): ModuleFacts {
     moduleFactsByFile.set(absolute, facts);
   }
   return facts;
+}
+
+/** The browser commands a project module calls by name, parsed only when first asked. */
+function moduleCommands(module: ModuleFacts): string[] {
+  if (module.commands === undefined)
+    module.commands = module.text.includes("commands.")
+      ? commandsCalled(ts.createSourceFile(module.file, module.text, ts.ScriptTarget.Latest, true))
+      : [];
+  return module.commands;
 }
 
 /** The modules a project module imports, parsed only when first asked. */

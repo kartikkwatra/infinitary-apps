@@ -70,6 +70,12 @@ describe("the allowlist", () => {
     // Widening what leaves means changing this expectation, the alpha
     // notice and docs/sharing.md together, in review.
     const phones = ["iphone", "ipad", "android_phone", "android_tablet"];
+    // INF-23334, "whether the last run crashed": an Android phone's version as a number and how its last run ended.
+    const phoneUse = {
+      device: phones,
+      android_api: "number",
+      last_run: ["fine", "crash", "native_crash", "not_responding", "other", "unknown"],
+    };
     expect(shape).toEqual({
       app_launch: {},
       main_agent_turn_end: { trigger: ["captain", "operation"] },
@@ -102,12 +108,12 @@ describe("the allowlist", () => {
       card_link_created: {},
       // INF-2631: a phone's events, handed to its computer; the Android
       // kinds are the android-contract part's "Android phone kinds".
-      ios_launch: { device: phones },
-      ios_opened: { device: phones },
-      ios_ftue_joined: { device: phones },
-      ios_ftue_first_message: { device: phones },
-      ios_message_sent: { device: phones },
-      ios_card_answered: { device: phones },
+      ios_launch: phoneUse,
+      ios_opened: phoneUse,
+      ios_ftue_joined: phoneUse,
+      ios_ftue_first_message: phoneUse,
+      ios_message_sent: phoneUse,
+      ios_card_answered: phoneUse,
       // INF-10376's goal: "The settled level goes to anonymous diagnostics where diagnostics are on".
       ios_scene_level: { device: phones, level: ["full", "light", "lean"] },
       // INF-14415, the captain's choice "Privately to Infinitary Labs, typed
@@ -164,5 +170,38 @@ describe("diagnosticDataViolation", () => {
     for (const [name, data] of refused) {
       expect(diagnosticDataViolation(name, data), `${name} ${JSON.stringify(data)}`).not.toBeNull();
     }
+  });
+
+  /**
+   * INF-23334: "Each carries two new facts", and the iPhone app needs no edit. Bounded check: every phone event from
+   * every kind of phone, with and without each fact.
+   */
+  it("takes both facts from an Android phone's use events, and neither anywhere else", () => {
+    const use = [
+      "ios_launch",
+      "ios_opened",
+      "ios_ftue_joined",
+      "ios_ftue_first_message",
+      "ios_message_sent",
+      "ios_card_answered",
+    ];
+    const wrong: string[] = [];
+    for (const name of [...use, "ios_scene_level"])
+      for (const device of ["iphone", "ipad", "android_phone", "android_tablet"])
+        for (const api of [undefined, 36])
+          for (const run of [undefined, "crash"]) {
+            const data = {
+              device,
+              version: "0.3.0",
+              ...(name === "ios_scene_level" && { level: "lean" }),
+              ...(api !== undefined && { android_api: api }),
+              ...(run !== undefined && { last_run: run }),
+            };
+            const carries = use.includes(name) && device.startsWith("android");
+            const holds = carries ? api !== undefined && run !== undefined : !api && !run;
+            if ((diagnosticDataViolation(name, data) === null) !== holds)
+              wrong.push(JSON.stringify({ name, ...data }));
+          }
+    expect(wrong).toEqual([]);
   });
 });

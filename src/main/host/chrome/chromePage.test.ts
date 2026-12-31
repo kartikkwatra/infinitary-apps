@@ -83,3 +83,76 @@ describe("a Chrome page's load", () => {
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 });
+
+/** A page in a stand-in Chrome whose requests to a site wait, as they do while Chrome asks for a certificate. */
+async function waitingOn(requests: { url: string; type: string }[]) {
+  const sent: string[] = [];
+  const refused: unknown[] = [];
+  let chrome: ChromePage | undefined;
+  let stop = (): void => undefined;
+  const pipe = {
+    send: async (method: string) => {
+      sent.push(method);
+      if (method === "Page.stopLoading") stop();
+      if (method !== "Page.navigate") return {};
+      chrome?.message("Page.frameStartedLoading", { frameId: TARGET }, SESSION);
+      requests.forEach(({ url, type }, at) => {
+        chrome?.message(
+          "Network.requestWillBeSent",
+          {
+            requestId: `r${at}`,
+            loaderId: "l",
+            type,
+            frameId: TARGET,
+            request: { url, headers: {} },
+          },
+          SESSION,
+        );
+      });
+      return new Promise((resolve) => {
+        // As Chrome answered a stopped load.
+        stop = () => resolve({ frameId: TARGET, loaderId: "l", errorText: "net::ERR_ABORTED" });
+      });
+    },
+  } as unknown as CdpPipe;
+  chrome = await driveChromePage({
+    pipe,
+    sessionId: SESSION,
+    targetId: TARGET,
+    events: new Proxy({}, { get: () => () => undefined }) as unknown as HostPageEvents,
+    open: { allow: () => true, onRefused: (refusal: unknown) => refused.push(refusal) },
+    viewport: { width: 1280, height: 800 },
+    pictureFromStream: false,
+    claims: () => false,
+    showWindow: async () => undefined,
+    close: () => undefined,
+  } as unknown as ChromePageInput);
+  return { page: chrome.page, sent, refused };
+}
+
+// Outside request #2029.
+describe("a Chrome page whose site asks for a client certificate", () => {
+  const MEMBERS = "https://members.example/";
+
+  it("ends its load with a refusal, and only for the site that asked", async () => {
+    const { page, sent, refused } = await waitingOn([{ url: MEMBERS, type: "Document" }]);
+    const load = page.load(MEMBERS);
+    page.certificateAsked?.({ host: "other.example", port: 443 });
+    page.certificateAsked?.({ host: "members.example", port: 8443 });
+    expect(sent).not.toContain("Page.stopLoading");
+    page.certificateAsked?.({ host: "members.example", port: 443 });
+    expect(await load).toEqual({ ok: false, code: "ERR_BAD_SSL_CLIENT_AUTH_CERT" });
+    expect(refused).toEqual([{ kind: "client-certificate", url: MEMBERS }]);
+  });
+
+  it("names a picture's site, and not the page, as the one that asked", async () => {
+    const { page, refused } = await waitingOn([
+      { url: "https://news.example/", type: "Document" },
+      { url: `${MEMBERS}logo.png`, type: "Image" },
+    ]);
+    const load = page.load("https://news.example/");
+    page.certificateAsked?.({ host: "members.example", port: 443 });
+    expect(await load).not.toMatchObject({ code: "ERR_BAD_SSL_CLIENT_AUTH_CERT" });
+    expect(refused).toEqual([{ kind: "client-certificate", url: `${MEMBERS}logo.png` }]);
+  });
+});

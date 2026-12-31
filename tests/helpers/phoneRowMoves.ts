@@ -1,5 +1,7 @@
+import type { Core } from "@core/index";
 import { seedTask } from "@core/tasks/seedTask";
 import { HERE } from "@shared/deviceNames";
+import { startAnywayAsk } from "@shared/recordBar";
 import { dropConfirmLead } from "@shared/recordDrop";
 import { type RecordStartInput, recordStartOf } from "@shared/recordStart";
 import type { TaskService } from "../../src/core/tasks/taskService";
@@ -13,6 +15,7 @@ import {
   RETRY_SILENT_MARKER,
   SILENT_ANSWER_MARKER,
 } from "../e2e/mockProvider";
+import { AFTER_HANG_LINE, HANGS_ONCE_WORDS } from "../e2e/scenarios/interruptFirstmate";
 import { EARLIER_WORD, EARLIER_WORK } from "./earlierWork";
 
 /** The board as the phone reads it: each row with the moves its record's rule allows. */
@@ -33,7 +36,7 @@ type BoardRead = {
  * board carries it. INF-14767: its reason, the start failure that found the starting ref missing
  * (`PlacedCopies.sourceRef`), says this computer of the computer `home` names, and the phone names it there.
  */
-export async function seedRowMoves(
+async function seedRowMoves(
   tasks: TaskService,
   waitsOn: string,
   home: string,
@@ -83,6 +86,46 @@ export async function seedRowMoves(
 }
 
 /**
+ * INF-18586's queued task that waits for room on the computer `home` names, critically low on memory, with the wait as
+ * Automatic saves it (`setPlacementWait`), so the phone reads the Mac's own row and record. This home compares no
+ * computers, so its ready sweep is kept from starting the task or saying another wait over it.
+ */
+function seedRoomWait(tasks: TaskService, home: string) {
+  const row = seedTask(tasks, {
+    id: "room-wait",
+    title: "Weigh the anchor",
+    status: "queued",
+    startPolicy: "when-ready",
+  });
+  const { graph } = tasks;
+  const listReady = graph.listReady.bind(graph);
+  graph.listReady = () => listReady().filter((task) => task.id !== row.id);
+  const start = { computer: home, short: "critical" as const };
+  tasks.placement.setPlacementWait(row.id, {
+    kind: "room",
+    words: "Waiting for a computer with room",
+    start_now: start,
+  });
+  return { id: row.id, ask: startAnywayAsk(start) };
+}
+
+/** The talk-tasks part's rows: the row moves' own, and the one that waits for room until `room-wait-gone` drops it. */
+export async function rowMovesCommand(core: Core, command: string, home: string) {
+  const { tasks } = core.services;
+  switch (command) {
+    case "POST row-moves-fixture":
+      return seedRowMoves(tasks, "phone-work", home, () => core.dispatch("inf:tasks:board", []));
+    case "POST room-wait-fixture":
+      return seedRoomWait(tasks, home);
+    case "POST room-wait-gone":
+      tasks.close("room-wait", { status: "dropped", reason: "cancelled", actor: "captain" });
+      return { ok: true };
+    default:
+      return undefined;
+  }
+}
+
+/**
  * INF-64 piece 5's task for the talk parts, `phone-work`, in Backlog: the existing provider holds a real Pi turn on it
  * until the captain steers or interrupts it.
  */
@@ -107,6 +150,8 @@ export function seedTalkFixture(tasks: TaskService, heroId: string) {
     text: `Read my harbour note and ${ANSWER_PROMPT_MARKER}`,
     // Edit waits for this message's own notice, so neither its first turn nor its retry may cover it.
     takeBackWords: `Chart the buoys by colour; ${SILENT_ANSWER_MARKER}, ${RETRY_SILENT_MARKER}`,
+    hangWords: HANGS_ONCE_WORDS,
+    hangAnswer: AFTER_HANG_LINE,
     // The hero's creator owns its identity, independent of its title.
     visibleCardId: heroId,
     steer: CLAUDE_STEER_MARKER,

@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isPlayableBody } from "@shared/cards";
+import { isPlayableBody } from "@shared/cardBodyShape";
 import { acceptedValidation, VALIDATION_GAPS_FIELD } from "@shared/liveValidation";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { DomUtils, parseDocument } from "htmlparser2";

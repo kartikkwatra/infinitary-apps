@@ -12,6 +12,7 @@ import {
   type MainCheckEvidence,
   noCheckRan,
   waitsInQueue,
+  waitsOnlyForRuns,
   waitsToStart,
 } from "@shared/checkSnapshot";
 import { checksTimes } from "@shared/checksSpan";
@@ -37,10 +38,12 @@ import {
   isSignInForgeFailure,
   isTransientForgeFailure,
 } from "../forge";
+import { failureWithBlock } from "../forge/projectBlocks";
 import { unstepped } from "../freeze/passSteps";
 import { noteStep } from "../session/requestLimit";
 import { appMergedAt, currentChange } from "../storage/changeProjection";
 import type { CiWatch, TaskDelivery, TaskRecord } from "../storage/taskRecords";
+import { ownRunsWith } from "../tasks/ownRuns";
 import type { TaskService } from "../tasks/taskService";
 import {
   type ChangeContext,
@@ -324,13 +327,15 @@ export class ChangeChecks {
       // A reading where no check started reads the pull request too on the
       // same paced reads as the draft: a conflict there is why none will
       // start (#1757), so the watch wakes for it rather than waiting out its
-      // bound, without a full pull request read in every round.
+      // bound, without a full pull request read in every round. One whose checks
+      // all finished but for a run not created yet reads it as finished checks do.
       const reviewed =
         !checks.problem &&
         change.number !== undefined &&
         forge.pull &&
         (readDraft ||
           (refresh && noneStarted(checks)) ||
+          waitsOnlyForRuns(checks.items) ||
           !this.checksPending(record, { change, forge, ...project }, checks))
           ? await inTurn(forge.pull(change.number).catch(() => undefined))
           : undefined;
@@ -417,7 +422,7 @@ export class ChangeChecks {
         };
       }
       round?.refused(forge, caught);
-      // A spent allowance is a wait until the host's reset (INF-2149).
+      // A rate limit refusal waits until the host resets the limit (INF-2149).
       const retryAt = allowanceResetOf(caught);
       return {
         kind: "failed",
@@ -645,6 +650,7 @@ export class ChangeChecks {
         reason: entry.reason,
         at: entry.at,
         ...(entry.notRun ? { notRun: entry.notRun } : {}),
+        ...(entry.skipped ? { skipped: entry.skipped } : {}),
         ...(entry.number !== undefined
           ? {
               change: this.options
@@ -669,6 +675,7 @@ export class ChangeChecks {
             words: status.words,
             ...(status.link ? { link: status.link } : {}),
             ...(status.leftOut ? { leftOut: true as const } : {}),
+            ...(status.checks ? { checks: status.checks } : {}),
             ...(status.startsAt !== undefined ? { startsAt: status.startsAt } : {}),
           }
         : {}),
@@ -781,11 +788,12 @@ export class ChangeChecks {
         ...(mergeability?.review ? { review: mergeability.review } : {}),
         ...(conflict ? { conflict: true as const } : {}),
       };
-      // A conflict where no check ran arms no watch: GitHub starts no
+      // A conflict where nothing runs arms no watch: GitHub starts no
       // pull_request workflow until the branch is brought up to date, and
       // these words already tell the reader (#1757).
       const stillRunning =
-        this.checksPending(record, checked, checks) && !(conflict && noCheckRan(checks.items));
+        this.checksPending(record, checked, checks) &&
+        !(conflict && (noCheckRan(checks.items) || waitsOnlyForRuns(checks.items)));
       this.record(
         record.id,
         "pending",
@@ -868,7 +876,7 @@ export class ChangeChecks {
           : {}),
       };
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : String(caught);
+      const message = await failureWithBlock(forge, caught);
       return {
         text: `Could not check CI for task ${record.id}: ${message}`,
         recorded: false,
@@ -1099,7 +1107,7 @@ export class ChangeChecks {
           headSha: checked.change.headSha,
           ...(checked.change.number !== undefined ? { prNumber: checked.change.number } : {}),
           items: checks.map(
-            ({ name, state, manual, expected, failureAllowed, queued, queuedAt }) => ({
+            ({ name, state, manual, expected, failureAllowed, queued, queuedAt, awaited }) => ({
               name,
               state,
               ...(manual ? { manual } : {}),
@@ -1107,6 +1115,7 @@ export class ChangeChecks {
               ...(failureAllowed ? { failureAllowed } : {}),
               ...(queued && state === "pending" ? { queued } : {}),
               ...(queued && state === "pending" && queuedAt !== undefined ? { queuedAt } : {}),
+              ...(awaited ? { awaited } : {}),
             }),
           ),
           absenceDeclared: this.absenceDeclared(task, checked),
@@ -1133,6 +1142,9 @@ export class ChangeChecks {
       checks.some((check) => isRedCheckState(check.state)),
       !dropsTold && !!snapshot && onlyStillRunning(told, snapshot),
     );
+    const failedIn = checks.flatMap(({ state, run }) =>
+      run !== undefined && isRedCheckState(state) ? [run] : [],
+    );
     this.options.tasks.delivery.recordChangeEvidence(
       taskId,
       {
@@ -1140,6 +1152,7 @@ export class ChangeChecks {
         ciAt: at,
         checks: snapshot,
         ...checksTimes(actual, checks),
+        ...(failedIn.length > 0 ? { ownRuns: ownRunsWith(task.delivery, failedIn) } : {}),
         ...(change ? { headSha: change.headSha } : {}),
         ...(change?.base ? { prBase: change.base } : {}),
         mainChecks: main,
@@ -1329,11 +1342,11 @@ function emptyWords(audience: Audience, branch: boolean): string[] {
   }
   if (branch) {
     return [
-      "No check has started at this version of the pushed branch, and nothing declares that it has none. The host is watching in case checks start, and wakes the crewmate when they finish or when its watch ends with none started. If the project runs no checks on a pushed branch, the crewmate ends the wait by declaring that with check_change absentChecks, or by reporting that it has no evidence to declare; an empty reading alone stays pending. That declaration covers this branch only: its batch pull request runs the project's pull request checks and merges once they pass. Only where the project's pull requests run no checks either do its batches merge with none, once the crewmate declares project true or, on the captain's word, project-settings requireChecks false records it.",
+      `No check has started at this version of the pushed branch, and nothing declares that it has none. The host is watching in case checks start, and wakes the crewmate when they finish or when its watch ends with none started. If the project runs no checks on a pushed branch, the crewmate ends the wait by declaring that with ${appTool("check_change")} absentChecks, or by reporting that it has no evidence to declare; an empty reading alone stays pending. That declaration covers this branch only: its batch pull request runs the project's pull request checks and merges once they pass. Only where the project's pull requests run no checks either do its batches merge with none, once the crewmate declares project true or, on the captain's word, project-settings requireChecks false records it.`,
     ];
   }
   return [
-    "No check has started at this version, and nothing declares that it has none. The host is watching in case checks start, and wakes the crewmate when they finish or when its watch ends with none started. If this pull request runs no checks, the crewmate ends the wait by declaring that with check_change absentChecks, for the whole project when its default branch runs none, or by reporting that it has no evidence to declare; an empty reading alone stays pending. On the captain's word, project-settings requireChecks false records the same for the project's later changes.",
+    `No check has started at this version, and nothing declares that it has none. The host is watching in case checks start, and wakes the crewmate when they finish or when its watch ends with none started. If this pull request runs no checks, the crewmate ends the wait by declaring that with ${appTool("check_change")} absentChecks, for the whole project when its default branch runs none, or by reporting that it has no evidence to declare; an empty reading alone stays pending. On the captain's word, project-settings requireChecks false records the same for the project's later changes.`,
   ];
 }
 
@@ -1476,7 +1489,7 @@ export function blockedUnreadWords(forge: Forge, base: string | undefined): stri
   // i18n-exempt: a host's name in words served to the crew
   const place = forge.place ?? "The project's host";
   // i18n-exempt: served to the crew in check_change's answer
-  return `${place} reads this pull request blocked, and nothing in this reading explains it, so the reading may be incomplete: a rule on ${base ?? "its base branch"} may wait for a check, a result or a review the app does not read, such as a check a branch protection rule requires. Open the pull request where the project lives to see what holds it, and say on the merge card that the checks reading may be incomplete.`;
+  return `${place} reads this pull request blocked, and nothing in this reading explains it, so the reading may be incomplete: a rule on ${base ?? "its base branch"} may wait for a check, a result or a review the app does not read, such as signed commits. Open the pull request where the project lives to see what holds it, and say on the merge card that the checks reading may be incomplete.`;
 }
 
 /**

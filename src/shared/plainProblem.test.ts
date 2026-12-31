@@ -86,6 +86,8 @@ describe("plainProblem", () => {
   it("says what a git or GitHub failure means, keyed on the words git and gh print", () => {
     const signIn = "the project's host did not accept the sign-in on this computer";
     const missing = "the project could not be found where it lives";
+    const notApproved =
+      "acme has not approved Infinitary on GitHub - one of its owners can approve it, or choose Use GitHub CLI in Settings, Integrations";
     const conflicts =
       "it conflicts with newer work in the project - its crewmate needs to bring it up to date";
     const unreachable = "could not reach the project's host - try again";
@@ -93,6 +95,15 @@ describe("plainProblem", () => {
       [
         "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
         signIn,
+      ],
+      // Outside issue #3221: the app is signed in, and only the address is refused.
+      [
+        "Infinitary does not sign in at this address. Use https://git.corp.example/OWNER/REPO, in lower case and with no user name, and remove any insteadOf rule in the git settings that changes it.\nfatal: could not read Password for 'https://someone@git.corp.example': terminal prompts disabled",
+        "the app does not sign in at this project's address - use https://git.corp.example/OWNER/REPO, in lower case and with no user name, and check that no rule in your git settings changes it",
+      ],
+      [
+        "Infinitary has no sign-in for github.com on this computer. Sign in to it in Infinitary, under Settings, Integrations.\nfatal: could not read Password for 'https://octo@github.com': terminal prompts disabled",
+        "the app is not signed in where the project lives - sign in under Settings, Projects, or keep the project on this computer",
       ],
       [
         "remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/o/r.git/'",
@@ -109,6 +120,19 @@ describe("plainProblem", () => {
         missing,
       ],
       ["GraphQL: Could not resolve to a Repository with the name 'o/r'. (repository)", missing],
+      // Outside issue #679: GitHub names the organization, so the line does too.
+      [
+        "GitHub answered 403 to GET /user/memberships/orgs/acme: Although you appear to have the correct authorization credentials, the `acme` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.",
+        notApproved,
+      ],
+      [
+        "GitHub answered 404 to PUT /repos/acme/ledger/pulls/7/merge: Not Found. GitHub says the acme organization limits which apps can open its projects, and it has not approved Infinitary.",
+        notApproved,
+      ],
+      [
+        "GitHub says the acme organization needs its single sign-on before Infinitary can open its projects.",
+        "acme needs its single sign-on on GitHub - sign in there, then try again",
+      ],
       [
         "fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host: github.com",
         unreachable,

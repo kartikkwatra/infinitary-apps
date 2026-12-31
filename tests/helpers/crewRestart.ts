@@ -80,7 +80,7 @@ export function nextLaunch(
 ) {
   const tasks = new TaskService({ db: h.db, strict: true });
   const inbox = new InboxStore(h.db);
-  inbox.resetInFlight(
+  inbox.holds.resetInFlight(
     tasks
       .listActive()
       .filter((record) => record.deviceId)

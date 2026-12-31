@@ -23,6 +23,7 @@
   "listingStripMeantPublic": "함께 공개되는 나에 관한 단어",
   "listingStripNote": "클릭하기 전에는 아무것도 보내지 않습니다.",
   "listingStripNumber": "GitHub는 저장소를 만들 때 번호를 매기고, 등록 내용에도 그 번호가 들어가요.",
+  "listingStripPictures": "커뮤니티에 표시될 그림, 지어낸 데이터로 그림",
   "listingStripPull": "{project}, 풀 리퀘스트로",
   "listingStripRemoved": "이 버전에서 빠지는 파일",
   "listingStripRepository": "저장소",

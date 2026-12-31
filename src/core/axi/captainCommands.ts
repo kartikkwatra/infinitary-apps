@@ -11,7 +11,7 @@ import {
   cardPlaceWords,
 } from "@shared/cardPlace";
 import { type QuestionForm, questionForms } from "@shared/cardQuestions";
-import { ANYTHING_ELSE_ANSWER, type CardAnswer, type TaskLifecycleOp } from "@shared/cards";
+import { ANYTHING_ELSE_ANSWER, type CardAnswer } from "@shared/cards";
 import { inLanguage } from "@shared/i18n/current";
 import {
   NOW_GROUP_LABELS,
@@ -26,6 +26,7 @@ import type { QuotaProviderView, QuotaSnapshotView, QuotaWindowView } from "@sha
 import { classifyProviderWindows } from "@shared/quotaSignals";
 import { dropReviewKeys } from "@shared/recordDrop";
 import { foldForSearch } from "@shared/searchText";
+import type { TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import { closedPastWeek, type DropEffects } from "@shared/tasks";
 import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
@@ -748,13 +749,13 @@ async function cardMove(
     verb === "aside" ? [id, true] : [id],
   );
   const now = (await placesNow()).get(id) ?? was;
-  // A card waiting off the stack, or ended, stays where it is. One waiting
+  // A card waiting off the stack, or ended on it with nothing unsent, stays where it is. One waiting
   // for its author's answer arrives on the stack, since that answer clears a
   // put aside (docs/card-threads.md, "Moving a card"); one waiting for a
   // merge or a close-out arrives as the move saved it, read from the stack
   // the window draws.
   const waits = own(now);
-  const stays = waits.place === "waiting" || now.place === "ended";
+  const stays = waits.place === "waiting" || (now.place === "ended" && was.place === "ended");
   const arrives =
     waits.place !== "waiting"
       ? undefined
@@ -1515,7 +1516,7 @@ async function home(connection: CaptainConnection): Promise<Record<string, unkno
   const rests = WORKING_RESTS.flatMap((rest) => {
     const resting = (lanes.get("working") ?? []).filter((one) => workingRestOf(one) === rest);
     return resting.length > 0
-      ? [` · ${resting.length} ${inLanguage("en", () => WORKING_REST_TITLES[rest])}`]
+      ? [` · ${resting.length} ${inLanguage("en", () => WORKING_REST_TITLES[rest]).toLowerCase()}`]
       : [];
   }).join("");
   const working = moving.slice(0, 10);

@@ -1,16 +1,27 @@
 {
   "communityAbout": "À propos",
   "communityAdd": "Ajouter",
+  "communityAddCount": {
+    "plural": "count",
+    "one": "{count} ajout",
+    "many": "{count} d’ajouts",
+    "other": "{count} ajouts"
+  },
   "communityAddNamed": "Ajouter {name}",
   "communityAdded": "Ajouté",
   "communityAddedNoPanels": "Vous n’avez encore ajouté aucun panneau.",
   "communityAddedNoRunbooks": "Vous n’avez encore ajouté aucune procédure.",
+  "communityAdds": "Ajouts",
+  "communityAddsFew": "Moins de 10 ajouts",
+  "communityAddsMonth": "{total}, dont {month} ces 30 derniers jours",
   "communityAllFiles": "Tous les fichiers",
   "communityAllKinds": "Tout",
   "communityAwayAdd": "{computer} est hors de portée : rien ne peut être ajouté pour le moment.",
+  "communityAwayChange": "{computer} est hors de portée : rien ne peut être modifié pour le moment.",
+  "communityAwayOwn": "{computer} est hors de portée. Ce que vous avez ajouté et créé s’affichera dès son retour.",
   "communityAwayRead": "{computer} est hors de portée. Ce que les autres partagent s’affichera dès son retour.",
   "communityBackTo": "Retour à {tab}",
-  "communityBy": "par {author} · v{version}",
+  "communityBy": "par {author}\u2003v{version}",
   "communityByAuthor": "par {author}",
   "communityCrewCare": "Soin",
   "communityCrewChanges": "Revues d’une modification de {files}",
@@ -39,6 +50,7 @@
   "communityFind": "Rechercher une procédure ou un panneau",
   "communityGuideWhen": "Le second l’utilise quand",
   "communityInside": "Ce qu’il contient",
+  "communityItemUpdateThere": "Mettez à jour Infinitary sur {computer} pour voir ce qu’il contient.",
   "communityLicense": "Licence",
   "communityMine": "De moi",
   "communityMineFailed": "Impossible de lire ce que vous avez créé.",
@@ -48,11 +60,20 @@
   "communityMineNoRunbooks": "Vous n’avez encore créé aucune procédure. Demandez au second d’en créer une.",
   "communityMineNotShared": "Non partagé.",
   "communityMineShared": "Partagé en version {version}.",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "one": "Partagé en version {version}, ajouté {count} fois.",
+    "many": "Partagé en version {version}, ajouté {count} de fois.",
+    "other": "Partagé en version {version}, ajouté {count} fois."
+  },
+  "communityMineSharedFew": "Partagé en version {version}, ajouté moins de 10 fois.",
   "communityMineSharing": "Partage en cours. Une carte vous demande avant toute publication.",
   "communityMineSignedOut": "Connectez-vous à GitHub dans les réglages pour voir si cet élément est partagé.",
   "communityMineTakenBack": "Vous l’avez retiré. Ceux qui l’ont ajouté gardent leur copie.",
   "communityMineTakingBack": "Retrait en cours. Une carte vous demande avant tout changement.",
   "communityMoreBy": "Plus de {author}",
+  "communityMostAddedPanels": "Panneaux les plus ajoutés",
+  "communityMostAddedRunbooks": "Procédures les plus ajoutées",
   "communityNewestPanels": "Panneaux les plus récents",
   "communityNewestRunbooks": "Procédures les plus récentes",
   "communityNoMatch": "Aucun élément partagé ne correspond à « {words} ».",
@@ -62,6 +83,11 @@
   "communityNoRunbooks": "Aucune procédure n’est encore partagée.",
   "communityNotRead": "Pas encore lu.",
   "communityNothing": "Rien",
+  "communityOrder": "Ordre",
+  "communityOrderAdded": "Les plus ajoutés",
+  "communityOrderBest": "Les plus pertinents",
+  "communityOrderNewest": "Les plus récents",
+  "communityOrderUpdated": "Mis à jour récemment",
   "communityOtherFiles": "Non affichés sous forme de texte : {files}.",
   "communityOutOfReach": "Impossible d’accéder à la liste. Dernière lecture : {ago}.",
   "communityOutOfReachNever": "Impossible d’accéder à la liste. Vérifiez la connexion internet, puis réessayez.",
@@ -72,6 +98,12 @@
     "other": "{count} panneaux"
   },
   "communityPanels": "Panneaux",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "one": "{count} panneau, les plus ajoutés d’abord",
+    "many": "{count} panneaux, les plus ajoutés d’abord",
+    "other": "{count} panneaux, les plus ajoutés d’abord"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "one": "{count} panneau, les plus pertinents d’abord",
@@ -85,12 +117,20 @@
     "other": "{count} panneaux, les plus récents d’abord"
   },
   "communityPanelsPlace": "Panneaux partagés",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "one": "{count} panneau, les derniers mis à jour d’abord",
+    "many": "{count} panneaux, les derniers mis à jour d’abord",
+    "other": "{count} panneaux, les derniers mis à jour d’abord"
+  },
   "communityPartCount": {
     "plural": "count",
     "one": "{count} partie de carte",
     "many": "{count} parties de carte",
     "other": "{count} parties de carte"
   },
+  "communityPictureMadeUp": "Données inventées, telles que ce panneau les dessine.",
+  "communityPictureOf": "Image de {name}",
   "communityPlaceWords": "rechercher, ajouter, parcourir, autres personnes",
   "communityReading": "Lecture de la liste…",
   "communityReadingFiles": "Lecture des fichiers…",
@@ -98,6 +138,12 @@
   "communityReportNamed": "Signaler {name}",
   "communityRepository": "Dépôt",
   "communityRunbooks": "Procédures",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "one": "{count} procédure, les plus ajoutées d’abord",
+    "many": "{count} procédures, les plus ajoutées d’abord",
+    "other": "{count} procédures, les plus ajoutées d’abord"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "one": "{count} procédure, les plus pertinentes d’abord",
@@ -111,6 +157,12 @@
     "other": "{count} procédures, les plus récentes d’abord"
   },
   "communityRunbooksPlace": "Procédures partagées",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "one": "{count} procédure, les dernières mises à jour d’abord",
+    "many": "{count} procédures, les dernières mises à jour d’abord",
+    "other": "{count} procédures, les dernières mises à jour d’abord"
+  },
   "communityShareNewVersion": "Partager une nouvelle version",
   "communityShareNewVersionNamed": "Partager une nouvelle version de {name}",
   "communityShared": "Procédures et panneaux partagés par d’autres",
@@ -138,7 +190,6 @@
     "many": "Afficher les {count} versions",
     "other": "Afficher les {count} versions"
   },
-  "communityShowMore": "Afficher plus",
   "communityShowMoreCount": {
     "plural": "count",
     "one": "Afficher {count} de plus",
@@ -160,6 +211,8 @@
   "communityTryAgain": "Réessayer",
   "communityUnreadable": "Cette version d’Infinitary ne peut pas lire la liste la plus récente. Mettez Infinitary à jour pour la voir.",
   "communityUpdateThere": "Mettez à jour Infinitary sur {computer} pour voir ce que les autres partagent.",
+  "communityUpdatedPanels": "Panneaux mis à jour récemment",
+  "communityUpdatedRunbooks": "Procédures mises à jour récemment",
   "communityVersionShared": "{version}, partagée le {day}",
   "communityVersions": {
     "plural": "count",

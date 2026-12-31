@@ -9,16 +9,20 @@ import {
   servedAwayWord,
 } from "./devices";
 import { directionChangeTextSchema } from "./directionText";
+import type { MessageName } from "./i18n/messages.generated";
 import {
+  type BareMessage,
   englishOf,
   type Said,
   type SaidPart,
   said,
+  saidList,
   saidPart,
   saidPartSchema,
   saidSchema,
 } from "./i18n/said";
 import { loadDemandSchema } from "./load";
+import { projectBlockSchema } from "./projectBlocks";
 import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
 import { computerSignInsSchema } from "./signIns";
 
@@ -133,6 +137,8 @@ export const placementFactsRequestSchema = z.strictObject({
   tools: z.array(placementRequirementsSchema.shape.tools.unwrap().element).max(RESOLVED_TOOL_LIMIT),
   /** The exact project's origin, stripped of embedded sign-in material. */
   origin: z.string().min(1).max(4096).optional(),
+  /** The host's number for the account the project uses, asked only of a computer that lists `project-organization-block`. */
+  account: z.string().min(1).max(100).optional(),
 });
 export type PlacementFactsRequest = z.infer<typeof placementFactsRequestSchema>;
 export const placementFactsSchema = z.object({
@@ -154,6 +160,12 @@ export const placementFactsSchema = z.object({
    * unavailable. A home that predates it drops it and reads unavailable alone.
    */
   projectSignIn: z.string().min(1).max(255).optional(),
+  /**
+   * What the project's host names as stopping this computer's own sign-in,
+   * with `projectAccess` unavailable and no `projectSignIn`. A home that
+   * predates it drops it and reads unavailable alone.
+   */
+  projectBlock: projectBlockSchema.optional(),
   /**
    * The read ended before the project's host answered, with `projectAccess`
    * unknown for want of time alone, never for a failure of its own. A home
@@ -243,6 +255,11 @@ export const placementSnapshotSchema = z.object({
    * memory"); absent when it had room.
    */
   oneTask: z.literal(true).optional(),
+  /**
+   * No computer had room, and the captain's word started it on this one
+   * (docs/routing.md, "Starting a task that waits for room"); absent otherwise.
+   */
+  anyway: z.literal(true).optional(),
   demand: demandSchema,
   model: modelSchema,
   acceptedFallback: z.boolean(),
@@ -303,7 +320,7 @@ export type CommittedPlacement = z.infer<typeof committedPlacementSchema>;
 
 type PlacementReasonOf = Pick<
   PlacementSnapshot,
-  "computerId" | "computerName" | "basis" | "picked" | "oneTask"
+  "computerId" | "computerName" | "basis" | "picked" | "oneTask" | "anyway"
 >;
 
 /**
@@ -317,6 +334,7 @@ export function placementReasonSaid(snapshot: PlacementReasonOf): Said {
   const computer = snapshot.computerId === null ? PLACE_SAID.this : snapshot.computerName;
   if (snapshot.picked?.direction)
     return said("placeDirectedChose", { computer, direction: snapshot.picked.direction });
+  if (snapshot.anyway) return said("placeChoseAnyway", { computer });
   if (snapshot.picked)
     return snapshot.picked.source
       ? said("placePickedChoseBy", { computer, model: snapshot.picked.source })
@@ -375,6 +393,12 @@ export function placementPremiumModelWait(model: string): PlacementWait {
 export function placementUseOnWait(project: string): PlacementWait {
   return waitSaid("model", saidPart("placeUseOnWait", { project }));
 }
+/**
+ * A task whose person set the levels themselves while no model in them is
+ * available where it could run (docs/routing.md, "The fallback"): it waits
+ * for one, and no model Not in use takes it.
+ */
+export const LEVELS_WAIT = waitSaid("model", saidPart("placeLevelsWait"));
 /**
  * A task that only a sign-in a cut-off withholds on this computer would
  * serve (docs/helper.md, "Runs on"): it waits, as a task for another
@@ -508,19 +532,33 @@ export function placementHoursWait(
  */
 export const placementWaitKindSchema = z.enum(["model", "room", "other"]);
 export type PlacementWaitKind = z.infer<typeof placementWaitKindSchema>;
+
+/** What a computer refused only for room is short of: the Mac's memory level where macOS says one, else memory or processors. */
+export const roomShortSchema = z.enum(["critical", "warning", "memory", "processor"]);
+export type RoomShort = z.infer<typeof roomShortSchema>;
+
+/**
+ * Where Start now would start a task that waits for room, on the task's
+ * wait: the computer by its own name, since the ask that reads it can show
+ * on any computer or phone, and what that computer is short of.
+ */
+export const roomStartSchema = z.object({ computer: z.string(), short: roomShortSchema });
+export type RoomStart = z.infer<typeof roomStartSchema>;
+
 /** The latest Automatic wait: what it waits for, and the words that say why. */
 export const placementWaitSchema = z.object({
   kind: placementWaitKindSchema,
   words: z.string(),
   /**
    * The words as a fact, worded where they are shown; `words` is its English
-   * (docs/i18n.md, "Saved facts"). Every wait carries one but the wait that
-   * names each compared computer's own reasons, and a wait saved before its
-   * fact was.
+   * (docs/i18n.md, "Saved facts"). Every wait carries one but a wait saved
+   * before its fact was.
    */
   said: saidPartSchema.optional(),
   /** When this kind of placement wait began; unchanged by fresh resource readings. */
   since: z.number().optional(),
+  /** Where the captain's word starts it past the room wait; only a room wait carries one. */
+  start_now: roomStartSchema.optional(),
 });
 export type PlacementWait = z.infer<typeof placementWaitSchema>;
 
@@ -577,6 +615,8 @@ export type PlacementWaitRow = {
   capacity: PlacementDemand | null;
   /** A Mac short on memory whose one task at a time is taken (`PlacementEvaluation.oneTaskTaken`). */
   oneTaskTaken?: true | undefined;
+  /** The person's own levels hold no model available there (`RouteResult.levelsWait`). */
+  levelsWait?: true | undefined;
   /** When the hours it takes work the app places next open, for a row refused as `outside-hours`. */
   opensAt?: number | undefined;
 };
@@ -608,7 +648,8 @@ function spareWait(cpu: boolean, memory: boolean, held: boolean): PlacementWait 
  * refused the computers that could take it but for room: its own spare
  * processing capacity or memory, a Mac short on memory that takes one task at
  * a time, or only the room set aside for other tasks that are starting.
- * With no such computer, each computer's own reasons.
+ * With no such computer, each computer's own reasons, as a list with one item for
+ * each computer and reason (docs/i18n.md, "Saved facts").
  */
 export function placementWait(
   rows: readonly PlacementWaitRow[],
@@ -618,7 +659,13 @@ export function placementWait(
 ): PlacementWait {
   const rejections = rows.map((row) => waitRejections(row.rejections));
   if (onlyFor(rejections, MODEL_REJECTIONS) && !onlyFor(rejections, ROOM_REJECTIONS))
-    return named ? placementNamedModelWait(named) : MODEL_WAIT;
+    return named
+      ? placementNamedModelWait(named)
+      : rows.every(
+            (row, index) => row.levelsWait || !onlyFor([rejections[index] ?? []], MODEL_REJECTIONS),
+          )
+        ? LEVELS_WAIT
+        : MODEL_WAIT;
   const busy = rows.filter((_row, index) => {
     const reasons = rejections[index] ?? [];
     return reasons.length > 0 && reasons.every((reason) => BUSY_REJECTIONS.includes(reason));
@@ -652,19 +699,107 @@ export function placementWait(
     )
     .sort((a, b) => a.at - b.at)[0];
   if (opening) return placementHoursWait(opening.name, opening.at);
-  const why = rows
-    .filter((row) => row.rejections.length > 0)
-    .map((row) => `${row.name}: ${rejectionWords(row.rejections, row)}.`);
-  return why.length > 0
-    ? {
-        kind: "other",
-        words: [
-          "Waiting for a computer that can take this task.",
-          ...why,
-          "Existing work stays where it started.",
-        ].join(" "),
-      }
-    : UNCOMPARED_WAIT;
+  const [first, ...rest] = rows.flatMap((row) =>
+    row.rejections.map((reason) => reasonPart(reason, row)),
+  );
+  return first ? waitSaid("other", saidList([first, ...rest])) : UNCOMPARED_WAIT;
+}
+
+/** What out of reach reads while the computer connects, is updated or restarts for its update. */
+type AwayReason = "connecting" | "updating" | "restarting";
+
+/**
+ * One reason a computer could not take the task, as an item of the wait's
+ * list: a message that names the computer in its blank, or this computer in
+ * its own words, which a blank of a list's item cannot take as a place
+ * (`PLACE_SAID`). Out of reach and an older Infinitary are never this
+ * computer's own reasons, so they have no message for it.
+ */
+const REASON_SAID = {
+  "requirements-invalid": {
+    named: "placeReasonRequirementsInvalid",
+    here: "placeReasonRequirementsInvalidHere",
+  },
+  "out-of-reach": { named: "placeReasonOutOfReach" },
+  connecting: { named: "placeReasonConnecting" },
+  updating: { named: "placeReasonUpdating" },
+  restarting: { named: "placeReasonRestarting" },
+  "older-firstmate": { named: "placeReasonOlderFirstmate" },
+  "work-disabled": { named: "placeReasonWorkDisabled", here: "placeReasonWorkDisabledHere" },
+  "outside-hours": { named: "placeReasonOutsideHours", here: "placeReasonOutsideHoursHere" },
+  "bound-elsewhere": { named: "placeReasonBoundElsewhere", here: "placeReasonBoundElsewhereHere" },
+  "platform-unknown": {
+    named: "placeReasonPlatformUnknown",
+    here: "placeReasonPlatformUnknownHere",
+  },
+  "system-incompatible": {
+    named: "placeReasonSystemIncompatible",
+    here: "placeReasonSystemIncompatibleHere",
+  },
+  "chip-incompatible": {
+    named: "placeReasonChipIncompatible",
+    here: "placeReasonChipIncompatibleHere",
+  },
+  "tool-unavailable": {
+    named: "placeReasonToolUnavailable",
+    here: "placeReasonToolUnavailableHere",
+  },
+  "tool-unknown": { named: "placeReasonToolUnknown", here: "placeReasonToolUnknownHere" },
+  "project-unavailable": {
+    named: "placeReasonProjectUnavailable",
+    here: "placeReasonProjectUnavailableHere",
+  },
+  "project-unknown": { named: "placeReasonProjectUnknown", here: "placeReasonProjectUnknownHere" },
+  "model-unknown": { named: "placeReasonModelUnknown", here: "placeReasonModelUnknownHere" },
+  "model-unavailable": {
+    named: "placeReasonModelUnavailable",
+    here: "placeReasonModelUnavailableHere",
+  },
+  "model-floor": { named: "placeReasonModelFloor", here: "placeReasonModelFloorHere" },
+  "physical-computer-unknown": {
+    named: "placeReasonPhysicalComputerUnknown",
+    here: "placeReasonPhysicalComputerUnknownHere",
+  },
+  "resources-stale": { named: "placeReasonResourcesStale", here: "placeReasonResourcesStaleHere" },
+  "resources-unknown": {
+    named: "placeReasonResourcesUnknown",
+    here: "placeReasonResourcesUnknownHere",
+  },
+  "resources-invalid": {
+    named: "placeReasonResourcesInvalid",
+    here: "placeReasonResourcesInvalidHere",
+  },
+  "memory-unavailable": {
+    named: "placeReasonMemoryUnavailable",
+    here: "placeReasonMemoryUnavailableHere",
+  },
+  "reservations-invalid": {
+    named: "placeReasonReservationsInvalid",
+    here: "placeReasonReservationsInvalidHere",
+  },
+  "model-preferred-elsewhere": {
+    named: "placeReasonModelPreferredElsewhere",
+    here: "placeReasonModelPreferredElsewhereHere",
+  },
+  "cpu-busy": { named: "placeReasonCpuBusy", here: "placeReasonCpuBusyHere" },
+  "memory-busy": { named: "placeReasonMemoryBusy", here: "placeReasonMemoryBusyHere" },
+} as const satisfies Record<
+  PlacementRejection | AwayReason,
+  { named: MessageName; here?: BareMessage }
+>;
+
+/** Out of reach as the row's reach and update read it, as `awayWord` words it. */
+function awayReason(row: PlacementWaitRow): "out-of-reach" | AwayReason {
+  if (row.updating) return row.restarting ? "restarting" : "updating";
+  return row.reach === "connecting" ? "connecting" : "out-of-reach";
+}
+
+function reasonPart(reason: PlacementRejection, row: PlacementWaitRow): SaidPart {
+  const messages: { named: MessageName; here?: BareMessage } =
+    REASON_SAID[reason === "out-of-reach" ? awayReason(row) : reason];
+  return row.here && messages.here
+    ? { m: messages.here }
+    : { m: messages.named, a: { computer: row.name } };
 }
 
 /**

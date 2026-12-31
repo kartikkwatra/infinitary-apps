@@ -44,6 +44,13 @@ export const STANDBY_TAKE_OVER_CHANGE = "standby-take-over";
  */
 export const STANDBY_COPY_PACKS_CHANGE = "standby-copy-packs";
 
+/**
+ * The record of kept jobs crossing in a copy (`src/shared/contract-changes/standby-kept-jobs.md`):
+ * sent only to a computer whose hello lists it, since one from before
+ * would take the old home's jobs for its own on a takeover.
+ */
+export const STANDBY_KEPT_JOBS_CHANGE = "standby-kept-jobs";
+
 /** Where a first mate on one computer would answer: its own addresses, at most as many as a link names. */
 export const standbyAddressesSchema = z.array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX + 1);
 

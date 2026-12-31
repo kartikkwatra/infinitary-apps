@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "contribution-target-asks-on-card",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Switching a project between the original and your fork always asks first",
+      "body": "When you asked your first mate to send a project's new work to the original project instead of your fork, or back, it switched at once with no card, and its card for the same switch showed undefined as the current target. The switch now always comes as a card naming the target now and after your click, by project name, and nothing changes until you click Apply change.",
+      "noPicture": "The card is the existing project change card with one new row; its words are quoted in the entry.",
+      "noDocsSite": "No docs site page describes the project change card.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

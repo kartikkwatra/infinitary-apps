@@ -25,6 +25,7 @@ Ajoutez un bloc `concurrency` au workflow qui lance vos vérifications.
 Le premier groupe arrête une version remplacée de la même branche : quand un équipier pousse à nouveau, l’exécution de l’ancienne version est annulée.
 Le second groupe, sur le job, laisse passer une exécution lourde à la fois et fait attendre les autres dans l’ordre.
 Les lots utilisent des branches dont le nom commence par `infinitary-batch/`, si bien qu’un lot a sa propre place et n’attend jamais derrière l’exécution d’une tâche.
+Si vous [nommez vous-même les branches de vos lots](#name-your-batches-branches), écrivez ce nom ici à la place.
 
 ```yaml
 concurrency:
@@ -102,6 +103,13 @@ pipelines:
 Un pipeline dont les étapes n’ont pas démarré se lit comme en attente dans la file de sa CI.
 Les fichiers de Bitbucket n’ont aucune clé qui arrête une version remplacée d’une branche, si bien que le pipeline d’une ancienne version garde sa place jusqu’à ce qu’il se termine ou que quelqu’un l’arrête.
 Ces lignes suivent la documentation de Bitbucket et n’ont pas été exécutées sur un dépôt de test.
+
+## Nommer les branches de vos lots {#name-your-batches-branches}
+
+Pour donner aux branches des lots un nom à vous, ouvrez le projet dans **Réglages → Projets** et écrivez-le dans **Nom de branche des lots**, par exemple `acme/batch-`.
+Le prochain lot reçoit alors une branche comme `acme/batch-1a2b3c4d` ; un lot déjà ouvert garde sa branche.
+Avant d’enregistrer, ajoutez le nouveau nom à côté de `infinitary-batch/` dans les lignes ci-dessus et dans toute règle hors de vos fichiers, comme un jeu de règles de branches ou un motif Jenkins : une vérification qui ne démarre que sur l’ancien nom ne démarre pas sur le nouveau.
+Sur GitHub, un workflow qui ne démarre pas sur le premier lot portant un nouveau nom, ou une vérification exécutée auparavant et ignorée sur ce lot, retient ce lot, et le lot indique son nom.
 
 ## Demander au second {#ask-the-first-mate}
 

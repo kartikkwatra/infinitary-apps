@@ -80,7 +80,7 @@ test("a paired phone shows the iPhone app's screens, and a finger on a card's bo
       hasTouch: true,
       isMobile: true,
     });
-    await pairTab(launched.page, tab);
+    await pairTab(launched.app, launched.page, tab);
     await expect(shownCard(tab, FIRST)).toBeVisible();
     await expect(tab.locator("[data-rail]")).toHaveCount(0);
 

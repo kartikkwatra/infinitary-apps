@@ -1,5 +1,4 @@
 import { frameServedInput, type ServedSegmentInput } from "@shared/servedFrame";
-import { withSeatWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import { classifyInboxBatch } from "../knowledge/origin";
 import type { SelfSourceFacts } from "../selfSource/resolve";
@@ -187,18 +186,9 @@ export class FirstmateLane {
    * the first mate is busy, a routine report starts no turn of its own and
    * rides the next one (`./routineWakes`). Both are read from the rows'
    * `createdAt` and the clock, so a stranded row from a past session (long
-   * aged) drains at once and a replay's frozen clock coalesces identically. The first mate's
-   * text names the app's tools in its own seat's words, whatever call chain
-   * drains it.
+   * aged) drains at once and a replay's frozen clock coalesces identically.
    */
-  drainInbox(): Promise<void> {
-    return withSeatWords(
-      () => this.host.seat.commands,
-      () => this.drainInWords(),
-    );
-  }
-
-  private async drainInWords(): Promise<void> {
+  async drainInbox(): Promise<void> {
     if (this.host.disposed() || this.host.running()) return;
     const now = this.host.now();
     const rows = this.host.options.inbox.pending(FIRSTMATE_RECIPIENT, now, { limit: -1 });
@@ -206,13 +196,13 @@ export class FirstmateLane {
     // Stuck at its provider, the lane waits for the captain (docs/inbox.md,
     // "Stuck at its provider"): their words that came since answer it, and
     // any other wake joins the rows it keeps rather than asking again.
-    const stuck = this.host.options.inbox.stuck(FIRSTMATE_RECIPIENT);
+    const stuck = this.host.options.inbox.holds.stuck(FIRSTMATE_RECIPIENT);
     if (stuck && stuck.crashes === undefined) {
       if (!rows.some((row) => row.origin === "captain")) {
-        this.host.options.inbox.holdStuck(FIRSTMATE_RECIPIENT);
+        this.host.options.inbox.holds.holdStuck(FIRSTMATE_RECIPIENT);
         return;
       }
-      this.host.options.inbox.unstick(FIRSTMATE_RECIPIENT);
+      this.host.options.inbox.holds.unstick(FIRSTMATE_RECIPIENT);
     }
     const due = laneDue(
       rows.map((row) => ({ row, standing: this.standing(row) })),
@@ -242,7 +232,7 @@ export class FirstmateLane {
       this.host.openingStopped(rows.map((row) => row.id));
     };
     let session = await this.host.seat.ensureSession();
-    // After the attach and before another, as a captain's message reads them (`converseInWords`).
+    // After the attach and before another, as a captain's message reads them (`converse`).
     if (session && this.host.options.mainThreadTurn) {
       await this.host.context.ahead.read(() => this.host.disposed() || this.host.running());
       if (this.host.disposed() || this.host.running()) return;
@@ -403,7 +393,7 @@ export class FirstmateLane {
    */
   takeCaptainTurn(): void {
     this.clearCoalesceTimer();
-    this.host.options.inbox.unstick(FIRSTMATE_RECIPIENT);
+    this.host.options.inbox.holds.unstick(FIRSTMATE_RECIPIENT);
   }
 
   clearCoalesceTimer(): void {

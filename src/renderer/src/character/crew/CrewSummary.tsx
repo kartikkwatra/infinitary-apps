@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { PINNED_MARK_LABEL } from "@shared/taskPin";
 import { taskStatusLabel } from "@shared/taskPresentation";
@@ -45,7 +46,7 @@ export function CrewSummary({ taskId, facts }: { taskId: string; facts: CrewFact
   // Where another computer runs it, after the project, as its Tasks row says it.
   const project = [useProjectName(facts.task.projectId), facts.task.place?.where]
     .filter(Boolean)
-    .join(" · ");
+    .join(FACT_GAP);
   return (
     <div className="fm-crew-summary" data-crew-summary={taskId} role="status">
       <div className="head">

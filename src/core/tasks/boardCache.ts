@@ -1,14 +1,9 @@
+import { sortBoardLinks, sortBoardTasks } from "@shared/boardDelta";
 import type { Card } from "@shared/cards";
 import { currentLanguage } from "@shared/i18n/current";
 import type { Slot } from "@shared/modelSlots";
 import { pinnedPastWeek } from "@shared/taskPin";
-import {
-  BOARD_RECENT_MS,
-  sortBoardLinks,
-  sortBoardTasks,
-  type TaskLinkView,
-  type TaskView,
-} from "@shared/tasks";
+import { BOARD_RECENT_MS, type TaskLinkView, type TaskView } from "@shared/tasks";
 import type { ClosedBlocker, TaskLink } from "../storage/taskLinkStore";
 import type { PartCounts, TaskRecord } from "../storage/taskRecords";
 import { boardRecordOf } from "./boardRecords";

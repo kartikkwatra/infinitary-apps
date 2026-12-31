@@ -44,17 +44,19 @@ export function SummaryPointRow() {
         <select
           aria-label={SUMMARY_POINT_WORDS.title}
           value={view ? String(view.point) : ""}
-          disabled={view === null || save.saving}
+          disabled={view === null}
           onChange={(event) => {
             const parsed = summaryPointSchema.safeParse(choiceValue(event.target.value));
             if (!parsed.success || parsed.data === view?.point) return;
             const point: SummaryPoint = parsed.data;
             // The core refuses only a point this build does not offer, so a
             // refusal carries no reason worth showing beyond the catalog's words.
-            void save.save(() =>
-              window.infinitary.settings.setSummaryPoint(point).catch(() => {
-                throw new Error(m.settingsSummaryPointSaveFailed());
-              }),
+            void save.save(
+              () =>
+                window.infinitary.settings.setSummaryPoint(point).catch(() => {
+                  throw new Error(m.settingsSummaryPointSaveFailed());
+                }),
+              (now) => ({ ...now, point }),
             );
           }}
           style={FIRSTMATE_SELECT_STYLE}

@@ -94,8 +94,8 @@ describe("the composer's words", () => {
   });
 
   it("names the pasted-text chip by its line count", () => {
-    expect(PASTED_TEXT_WORDS.meta(1)).toBe("file · 1 line · 0 KB");
-    expect(PASTED_TEXT_WORDS.meta(1_240)).toBe("file · 1,240 lines · 0 KB");
+    expect(PASTED_TEXT_WORDS.meta(1)).toBe("file\u20031 line\u20030 KB");
+    expect(PASTED_TEXT_WORDS.meta(1_240)).toBe("file\u20031,240 lines\u20030 KB");
     expect(PASTED_TEXT_WORDS.remove(240)).toBe("Remove file, 240 lines");
   });
 

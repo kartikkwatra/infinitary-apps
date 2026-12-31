@@ -7,6 +7,15 @@ export const WORKFLOW_DISPATCH_MARKER = "request the project verification workfl
 export const WORKFLOW_EVIDENCE_MARKER = "inspect the hosted measurement evidence";
 
 /**
+ * A crewmate's short reads of a running run on the default branch (10) and one on its own
+ * branch (11), each answer reported as read; with `RUN_WATCH_ASK` it reads run 10 once,
+ * asking for the watch.
+ */
+export const RUN_WATCH_MARKER = "follow the running measurement runs";
+
+export const RUN_WATCH_ASK = "and wait on main";
+
+/**
  * locate_project's listing from the app's own sign-in (PR 1.2): a Firstmate
  * turn carrying this marker calls locate_project with the name that
  * follows it, then lands one note listing what the tool answered from
@@ -131,6 +140,28 @@ export const forgeSignin: Scenario =
         });
       }
       return { text: "Workflow operations reported." };
+    }
+    if (!isFirstmate && latestUserTail.includes(RUN_WATCH_MARKER) && wantsStream) {
+      const { results } = sinceLastUser(body);
+      const asked = latestUserTail.includes(RUN_WATCH_ASK);
+      const reads: ScriptedArgs<"read_workflow">[] = asked
+        ? [{ runId: 10, watch: true }]
+        : [{ runId: 10 }, { runId: 11 }];
+      const next = reads[results.length];
+      if (next) return { calls: [{ name: "read_workflow", args: next }] };
+      if (results.length === reads.length)
+        return {
+          calls: [
+            {
+              name: "report",
+              args: {
+                text: reads.map((read, at) => `Run ${read.runId}: ${results[at]}`).join("\n\n"),
+                summary: "The running measurement runs were read.",
+              },
+            },
+          ],
+        };
+      return { text: "Runs reported." };
     }
     if (!isFirstmate && latestUserTail.includes(WORKFLOW_EVIDENCE_MARKER) && wantsStream) {
       const { results } = sinceLastUser(body);

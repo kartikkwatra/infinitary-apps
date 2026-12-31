@@ -5,6 +5,12 @@ It settles the rules that take seconds and that pushes have failed their code ch
 It is not the push's proof: that stays the branch check's code checks on GitHub (`docs/testing.md`, "A push's proof").
 It runs no typecheck and no test, takes no place in the heavy-run line, and a CI-mode computer runs it too.
 
+Run it bare and on its own, with no `infinitary-load-axi run` around it.
+It asks the line for nothing,
+yet `.infinitary/settings.json` lists it in `ownPlaceCommands`,
+so that a run someone wraps anyway starts at once with no hold instead of waiting in the line for a check that is light.
+The wrapper reads only the leading words of its command, so a chain such as `bash -c "... && pnpm check:quick"` still waits (`docs/heavy-runs.md`, "A listed command").
+
 It measures from the change's base, as `pnpm check:changed` does (`changeBase`).
 First it fixes what a tool can,
 one step at a time:
@@ -35,6 +41,8 @@ as it records them in `scripts/phone-card-modules.generated.json`,
 with the catalog,
 the card runtime,
 the fonts and the frame styles.
+It also refuses a host that would carry a file that is not card code,
+naming how the host reaches it (`docs/testing/phone-card-code.md`).
 A file its bundler reads and then drops whole, which that record leaves out, does not run it.
 A generator that starts reading a new folder needs that folder added, or the branch check is the first to see it fail.
 

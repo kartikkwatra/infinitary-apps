@@ -58,6 +58,7 @@ The reading of force stops (`docs/run.md`, "When the command does not answer") s
 The program starts with a process's first watch, ends with its last, and ends when its input closes, so it never outlives the app; it holds about 2 MB.
 Ended early, it is started again a second later and each watch's reader is told that any name may have changed.
 A program that is missing or ends early four times in a row is given up, and the process goes on with `fs.watch`.
+Its watches then tell no change of the watched folder itself, as the program does not, though `fs.watch` names one by the folder's own name (a Mac says late that a folder just made was made).
 It takes each change from the service at once and keeps up to 4 MB the app has not read yet,
 since the service holds in its own memory whatever a slow program leaves;
 past that it lets changes go and says so.

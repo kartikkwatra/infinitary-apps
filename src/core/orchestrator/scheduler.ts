@@ -10,7 +10,7 @@ import type { FmEvent } from "@shared/events";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import type { DecisionRecord } from "@shared/provenance";
 import { cutText } from "@shared/textCut";
-import { seatWords } from "../axi/appToolWords";
+import { inSeatCommands } from "../axi/appToolWords";
 import type { InboxRow } from "../storage/inboxStore";
 import type {
   CarriedNotes,
@@ -1393,7 +1393,7 @@ export class Scheduler {
       const refused = this.options.events?.refused?.(spec.integration);
       throw new Error(
         // i18n-exempt: served to the first mate in English
-        `${refused ?? `Nothing connected tells "${spec.event}" from "${spec.integration}".`} ${seatWords("The integrations tool")} lists each one's events.`,
+        `${refused ?? `Nothing connected tells "${spec.event}" from "${spec.integration}".`} ${inSeatCommands("The integrations tool")} lists each one's events.`,
       );
     }
     if (project !== undefined && !letsUnderUseOn(found, project))

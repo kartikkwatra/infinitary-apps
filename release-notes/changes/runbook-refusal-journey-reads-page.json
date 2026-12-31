@@ -1,0 +1,13 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "runbook-refusal-journey-reads-page",
+      "reason": "Internal: the journey that turns off a runbook a project still uses finds its one visible refusal anywhere on the Runbooks page, with the same expected words; nothing a person sees changes."
+    },
+    {
+      "id": "secrets-journeys-read-status-past-mark",
+      "reason": "Internal: the Secrets journeys that read what came of an act leave out the mark that an act is still under way, with the same expected words; nothing a person sees changes."
+    }
+  ]
+}

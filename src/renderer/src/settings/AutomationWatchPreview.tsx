@@ -48,7 +48,7 @@ export function WatchPreview({
       <Button
         type="button"
         variant="secondary"
-        disabled={busy}
+        pending={busy}
         onClick={readOnce}
         style={{ alignSelf: "flex-start" }}
       >

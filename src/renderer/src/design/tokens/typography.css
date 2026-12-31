@@ -12,7 +12,7 @@
   --font-text: var(--font-text-face), var(--font-script-ui, system-ui), system-ui, sans-serif;
   --font-mono:
     var(--font-mono-face), var(--font-script-mono, ui-monospace), ui-monospace, monospace;
-  --text-xs: 11px; /* micro labels, uppercase tracked */
+  --text-xs: 11px; /* tags, badges and quiet facts */
   --text-sm: 12.5px; /* secondary, metadata */
   --text-base: 14px; /* body */
   --text-md: 16px; /* card titles, input text */
@@ -21,7 +21,7 @@
   --text-display: 44px; /* null-state greeting */
   --leading-tight: 1.15;
   --leading-body: 1.55;
-  --tracking-label: 0.09em; /* uppercase micro labels */
+  --tracking-label: 0; /* labels take no tracking; kept for the cards and panels people saved that name it */
   --tracking-display: -0.02em;
   --weight-light: 300;
   --weight-regular: 400;

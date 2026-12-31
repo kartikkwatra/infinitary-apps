@@ -12,7 +12,8 @@ A Mac short on memory takes one Automatic start at a time below critical pressur
   A computer at work that this task does not compare, such as one whose Can take work is off, is read for it too, since it may be another user of the same Mac.
   One in reach that has not said counts for every Mac; one out of reach that never said is left out.
 - **Start now.**
-  The captain's Start now takes a computer with room outside its work hours before a Mac short on memory inside them.
+  The captain's Start takes a computer with room outside its work hours before a Mac short on memory inside them.
+  Start now on a task already waiting here passes the room wait itself (`docs/routing.md`, "Starting a task that waits for room").
 - **The wait.**
   When some computer's one task is taken, a waiting task says that one task starts at a time while macOS is short on memory (`ONE_TASK_ROOM_WAIT`), a wait for room.
   A task the decision model picked such a Mac for says so too, unless a direction decided the pick, whose wait quotes that direction.

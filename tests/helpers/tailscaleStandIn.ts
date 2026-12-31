@@ -26,9 +26,18 @@ export type StandInTailscaleConfig = {
     displayName?: string;
     tailscaleIP?: string;
   };
-  /** Optional file path; once created (or when signInAfterMs elapses), stand-in transitions from NeedsLogin to Running. */
+  /**
+   * Optional file path; once created (or when signInAfterMs elapses), the sign-in ends: the
+   * stand-in goes from NeedsLogin through Starting to Running, as Tailscale does.
+   */
   signInTriggerFile?: string;
   signInAfterMs?: number;
+  /** Optional file path; until it is created, a sign-in that ended waits at Starting. */
+  startedTriggerFile?: string;
+  /** The page a `permission` request answers while `httpsEnabled` is false; absent, none. */
+  permissionPage?: string;
+  /** Optional file path; once created, a network with `httpsEnabled` false has HTTPS certificates on. */
+  httpsTriggerFile?: string;
   /** Optional target redirect map for outgoing dial proxy: target -> "127.0.0.1:port". */
   dialMap?: Record<string, string>;
   /** Optional file path where the stand-in writes its own process PID on startup. */
@@ -86,6 +95,9 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
     },
     signInTriggerFile: config.signInTriggerFile ?? "",
     signInAfterMs: config.signInAfterMs ?? 0,
+    startedTriggerFile: config.startedTriggerFile ?? "",
+    permissionPage: config.permissionPage ?? "",
+    httpsTriggerFile: config.httpsTriggerFile ?? "",
     dialMap: config.dialMap ?? {},
     pidFile: config.pidFile ?? "",
     listenMap: config.listenMap ?? {},
@@ -123,6 +135,7 @@ let forwardAddr = "";
 let dialServer = null;
 let peerServer = null;
 let pollTimer = null;
+let httpsTimer = null;
 
 function statusEvent() {
   const running = state === "Running";
@@ -142,6 +155,23 @@ function statusEvent() {
       certDomains: cfg.httpsEnabled ? cfg.certDomains : [],
     } : {}),
   };
+}
+
+function signedIn() {
+  state = "Starting";
+  emit(statusEvent());
+  if (!cfg.startedTriggerFile) return started();
+  pollTimer = setInterval(() => {
+    if (!existsSync(cfg.startedTriggerFile)) return;
+    clearInterval(pollTimer);
+    pollTimer = null;
+    started();
+  }, 50);
+}
+
+function started() {
+  state = "Running";
+  emit(statusEvent());
 }
 
 // A listen held open by its proxy connection, as the helper's own: each
@@ -241,27 +271,34 @@ function startServers(cmd) {
       });
     }
 
+    // Tailscale tells each device of its network's change as it happens.
+    if (!cfg.httpsEnabled && cfg.httpsTriggerFile) {
+      httpsTimer = setInterval(() => {
+        if (!existsSync(cfg.httpsTriggerFile)) return;
+        clearInterval(httpsTimer);
+        cfg.httpsEnabled = true;
+        emit(statusEvent());
+      }, 50);
+    }
+
     if (state === "NeedsLogin") {
       if (cfg.signInTriggerFile) {
         pollTimer = setInterval(() => {
           if (existsSync(cfg.signInTriggerFile)) {
             clearInterval(pollTimer);
             pollTimer = null;
-            state = "Running";
-            emit(statusEvent());
+            signedIn();
           }
         }, 50);
       } else if (cfg.signInAfterMs > 0) {
-        pollTimer = setTimeout(() => {
-          state = "Running";
-          emit(statusEvent());
-        }, cfg.signInAfterMs);
+        pollTimer = setTimeout(signedIn, cfg.signInAfterMs);
       }
     }
   });
 }
 
 function shutdown() {
+  if (httpsTimer) clearInterval(httpsTimer);
   if (pollTimer) { clearInterval(pollTimer); clearTimeout(pollTimer); }
   try { dialServer?.close(); } catch {}
   try { peerServer?.close(); } catch {}
@@ -287,6 +324,8 @@ rl.on("line", (line) => {
         keyPem: cfg.certificate.key,
       });
     }
+  } else if (cmd.cmd === "permission") {
+    emit({ event: "permission", id: cmd.id, url: cfg.httpsEnabled ? "" : cfg.permissionPage });
   } else if (cmd.cmd === "logout") {
     state = "NeedsLogin";
     emit({ event: "logout", id: cmd.id, ok: true });

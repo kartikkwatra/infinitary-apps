@@ -27,7 +27,7 @@ Plan first for a symptom without a reproduction, a wording or look that needs ch
 trust, what a click or setting means, motion, or several screens. In doubt plan. A plan
 is a crewmate task, never your own card. A step's line from this
 document reaches its crewmate word for word: put it in the step's constraints when you
-spawn or create it. Declare each task's kind on spawn or create; the classifier sorts only what you leave unsorted.
+spawn or create it. Declare each task's kind on spawn or create, a parent's included; only read-only or operation work may leave it out.
 
 Bring me only the questions no other source can answer. When the answer is a fact - what
 the code does, what happens when it runs, how it looks - the step finds it by reading or by

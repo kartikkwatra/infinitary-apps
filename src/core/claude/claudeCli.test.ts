@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -377,6 +378,43 @@ describe("checkClaudeClient", () => {
     await checkClaudeClient(hermetic(home), options);
     expect(reads).toBe(2);
   });
+
+  it("sees a client updated behind a version manager's shim whose own file does not change", async () => {
+    const home = tree();
+    // Volta's layout: a shim in `~/.volta/bin` that runs whichever client
+    // the manager points it at. Updating the client leaves the shim's own
+    // file, and so its identity, as it was.
+    const shim = client(join(home, ".volta", "bin", "claude"), "0.0.0");
+    const identity = statSync(shim);
+    let installed = "2.0.1";
+    let reads = 0;
+    const read = async () => {
+      reads += 1;
+      return installed;
+    };
+    const options = { homes: [join(home, ".volta", "bin")], floor: "2.1.234", read };
+    expect(await checkClaudeClient(hermetic(home), options)).toEqual({
+      state: "outdated",
+      executable: shim,
+      version: "2.0.1",
+      floor: "2.1.234",
+    });
+    installed = "2.1.300";
+    expect(await checkClaudeClient(hermetic(home), options)).toEqual({
+      state: "ready",
+      executable: shim,
+      version: "2.1.300",
+    });
+    const after = statSync(shim);
+    expect([after.ino, after.size, after.mtimeMs]).toEqual([
+      identity.ino,
+      identity.size,
+      identity.mtimeMs,
+    ]);
+    // A client new enough is remembered again, so a ready check stays one read.
+    await checkClaudeClient(hermetic(home), options);
+    expect(reads).toBe(2);
+  });
 });
 
 describe("claudeEnvFor", () => {
@@ -464,7 +502,12 @@ describe("pasteCodeLink", () => {
 
 // INF-1627: direct auth/status and version processes share the same identity.
 describe("Claude direct launch identity", () => {
-  afterEach(() => vi.unstubAllEnvs());
+  // Both runs read the person's login shell, which here is nobody's.
+  beforeEach(() => configureSettingsPath([]));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetLoginPathForTests();
+  });
 
   it("supplies infinitary to direct runs and version reads", async () => {
     const executable = join(tree(), "claude");

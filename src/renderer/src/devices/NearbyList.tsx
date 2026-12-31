@@ -35,6 +35,7 @@ export function PortField({
       inputMode="numeric"
       autoComplete="off"
       spellCheck={false}
+      wordHint
       placeholder={m.devicesNearbyPortPlaceholder()}
       value={value}
       onChange={(event) => onChange(event.target.value)}

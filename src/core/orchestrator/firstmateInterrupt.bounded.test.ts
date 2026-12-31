@@ -1,5 +1,6 @@
 import { parseServedInput } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import {
   type FakeSession,
   fakeClockEachTest,
@@ -117,7 +118,7 @@ async function run(c: Case) {
     return { outcome: "started" } as never;
   });
   const call = (params: unknown) => {
-    const tool = f.specs[0]?.tools.find(({ name }) => name === "app_change");
+    const tool = heldTools(f.specs[0]).find(({ name }) => name === "app_change");
     if (!tool) throw new Error("the first mate holds no app_change");
     return tool.run(params, undefined);
   };

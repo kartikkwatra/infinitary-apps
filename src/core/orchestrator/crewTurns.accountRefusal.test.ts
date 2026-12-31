@@ -101,8 +101,8 @@ describe("the same provider refusal on one account", () => {
       await sweepWhenDue(harness, two);
       await failTurn(second, two, TERMS);
     }
-    expect(harness.inbox.stuck(one)).toBeDefined();
-    expect(harness.inbox.stuck(two)).toBeDefined();
+    expect(harness.inbox.holds.stuck(one)).toBeDefined();
+    expect(harness.inbox.holds.stuck(two)).toBeDefined();
     expect(stuckWakes(ops)).toHaveLength(1);
     expect(stuckWakes(ops)[0]).toContain(`task ${one} "Merge cards"`);
     expect(failedWakes(ops)).toHaveLength(1);

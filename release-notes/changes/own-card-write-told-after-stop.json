@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-card-write-told-after-stop",
+      "reason": "Internal: when the app stops after the captain allows a write on a card a crewmate wrote itself, the next start tells that crewmate once what came of it, unknown when nothing was kept, and sends nothing again; this changes only what a crewmate is told after a rare stop, nothing a person sees."
+    }
+  ]
+}

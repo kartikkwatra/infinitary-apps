@@ -69,6 +69,20 @@ Seu login fica no computador onde seu imediato mora.
 Se um login parar de funcionar, um cartão pede que você faça login de novo.
 O trabalho que precisa dele espera até você fazer isso.
 
+### Uma organização que bloqueia o Infinitary {#an-organization-that-blocks-infinitary}
+
+Uma organização do GitHub pode limitar quais apps abrem seus projetos privados, e o GitHub os esconde do Infinitary até a organização aprová-lo.
+Quando o GitHub informa o nome da organização, **Adicionar projeto** e seu imediato também informam, e uma tarefa que não pode iniciar espera em um cartão que mostra esse nome.
+Há duas formas de seguir:
+
+- Um dos proprietários da organização aprova o Infinitary na página dele no GitHub, para a qual o cartão tem um link.
+  Um membro pode pedir isso a eles na mesma página.
+- Você escolhe **Usar o GitHub CLI** em **Ajustes → Integrações**, no computador em que a tarefa roda.
+  O Infinitary só pede o login ao GitHub CLI depois que você escolhe isso.
+
+Se a organização exigir o login único dela, o cartão tem um link para essa página no GitHub.
+A tarefa inicia sozinha quando o GitHub abrir o projeto.
+
 ### Várias contas em um host de código {#several-accounts-on-one-host}
 
 Você pode fazer login no GitHub, no GitLab, no GitHub Enterprise ou no Bitbucket com mais de uma conta, e cada projeto usa exatamente uma delas para tudo: clonar, fazer push, as solicitações de pull dele e o nome que os commits dele levam.
@@ -156,6 +170,8 @@ Na página do projeto em **Ajustes → Projetos**, **Roda dentro de** escolhe on
 Em um contêiner, os comandos alcançam a rede e a cópia e as pastas da própria tarefa, não os outros arquivos do seu computador.
 Instale o app de contêineres por conta própria e deixe-o aberto em cada computador que roda as tarefas do projeto, ou essas tarefas não começam.
 O Antigravity roda os comandos no próprio computador, então não assume tarefas em um projeto assim.
+Em um Mac com Apple Silicon, a lista também oferece uma máquina virtual com Linux ou macOS no **Tart**, que você mesmo instala. A de macOS já vem com o Xcode.
+A primeira máquina virtual de cada computador baixa seu sistema, muitas vezes com dezenas de gigabytes, e o macOS permite no máximo duas máquinas virtuais com macOS ao mesmo tempo em um Mac.
 Uma tarefa já iniciada fica onde está quando você muda isso.
 
 ## Focar em um projeto {#focus-on-one-project}
@@ -214,6 +230,7 @@ Um projeto que fica só no computador onde seu imediato mora oferece apenas **me
 Quando uma mudança está pronta, o tripulante dela traz um cartão de mesclagem.
 O botão do cartão diz o que ele faz, como **Mesclar a solicitação de pull**, **Mesclar o branch** ou **Mesclar no próximo lote**.
 Se as verificações ainda estiverem em execução, o botão diz **Mesclar quando as verificações passarem**, e o Infinitary mescla assim que elas passarem.
+No GitHub, para uma solicitação de pull contam as execuções de workflow que ela iniciou e as que um push para o próprio branch dela iniciou; uma execução iniciada à mão ou por agendamento não segura a mesclagem dela nem a libera.
 
 Em um projeto com solicitações de pull em lote, o painel **Lotes** deixa você conduzir os lotes à mão, e seu imediato faz o mesmo quando você pede.
 **Começar agora** começa o lote em espera antes de acabar a espera entre lotes.
@@ -235,7 +252,8 @@ Essa linha também diz quantas estão em conflito com outra mudança ou com o br
 O resultado de cada mudança aparece assim que o próprio teste dela termina e permanece até o teste seguinte terminar.
 Os números permanecem depois de um reinício e depois que um lote é mesclado: a linha então termina com há quanto tempo a verificação rodou, como **verificado há 8 min**, até uma nova substituí-la.
 Enquanto as verificações de um lote retido rodam de novo com a correção dele, essa linha conta as mudanças em espera contra a versão dessa execução, marcada **na execução antecipada**, e não pede a nenhuma mudança que se reconstrua até essa execução virar a versão do lote; sem essa execução, diz quantas aguardam o reparo do lote.
-Seu cartão de detalhes, pelo botão do cabeçalho do painel ou pela linha de um lote, que o abre nesse lote, lista cada verificação que falhou, a correção e as mudanças do lote, e como cada mudança em espera se encaixa no próximo lote, inclusive quando verificada contra o instantâneo de um lote retido sem misturar o trabalho em espera no reparo dele.
+Seu cartão de detalhes, pelo botão do cabeçalho do painel ou pela linha de um lote, que o abre nesse lote, diz qual verificação falhou primeiro e quantas mais depois, quem está corrigindo e com qual correção, e como cada mudança em espera se encaixa no próximo lote, inclusive quando verificada contra o instantâneo de um lote retido sem misturar o trabalho em espera no reparo dele.
+**Verificações** e **Alterações** ficam recolhidas abaixo com sua contagem, e as listas mais longas mostram cinco linhas até você pedir o resto.
 
 Quando as verificações do seu projeto reescrevem os arquivos gerados dele em um lote (os arquivos que o `.gitattributes` dele marca como `linguist-generated`), uma mudança que entra em conflito com o lote só nesses arquivos entra mesmo assim.
 Esses arquivos mantêm a cópia do lote, o lote os reescreve, e a descrição da solicitação de pull em lote cita esses arquivos.

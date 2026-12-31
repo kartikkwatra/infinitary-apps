@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "link-task-keys-in-conversation",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Task keys in the conversation are links",
+      "body": "A task key in the conversation, such as the one your first mate gives when it starts work, now links like every other key: rest on it to see the task's summary beside the conversation, and click it to open the task in front of the conversation, where Esc brings you back to your place.",
+      "picture": {
+        "dark": "link-task-keys-in-conversation-dark.webp",
+        "light": "link-task-keys-in-conversation-light.webp",
+        "alt": "The conversation with the first mate's line naming a task key as an underlined link"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

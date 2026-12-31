@@ -146,7 +146,7 @@ function workflowMatches(run: Run, workflow: string | undefined): boolean {
  * going, so it is read again until it is told, or else to the newest run
  * listed. A run is told by its id, so the rule's own record never sends it twice.
  * A repository that moved or was renamed is read at its new address, which
- * GitHub's redirect names by number (docs/integrations.md, "GitHub's events").
+ * GitHub's redirect uses the repository id (docs/integrations.md, "GitHub's events").
  */
 export async function lookForRuns(
   read: GithubLookRead,
@@ -236,7 +236,7 @@ export async function lookForRuns(
   return { cursor: cursorOf(next), items };
 }
 
-/** A moved repository's owner/name now, read from the number its redirect named. */
+/** A moved repository's owner/name now, read from the repository id in its redirect. */
 export async function movedTo(read: GithubLookRead, path: string): Promise<string | undefined> {
   const number = path.match(/^\/repositories\/(\d+)/)?.[1];
   if (!number) return undefined;

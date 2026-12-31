@@ -6,8 +6,8 @@ import {
   type FrameRequest,
   type HostMessage,
 } from "@shared/plugins/bridge";
+import type { ReadGrant } from "@shared/plugins/frameReads";
 import { transferReadValue } from "@shared/plugins/readTransfer";
-import type { ReadGrant } from "@shared/reads";
 import { type ReadExecutor, ReadSubscriptionError } from "../reads/executor";
 
 /** What a frame may read: the names it declared and the grant the host adds (`frameReads`). */

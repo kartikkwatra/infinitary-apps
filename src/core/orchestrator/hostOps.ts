@@ -1,22 +1,16 @@
-import type {
-  CardAction,
-  CardAnswer,
-  DropTaskReview,
-  HostEffect,
-  ShellEffect,
-  TaskLifecycleOp,
-  TaskMoveFrom,
-} from "@shared/cards";
+import type { CardAction, CardAnswer, HostEffect, ShellEffect, TaskMoveFrom } from "@shared/cards";
 import { softHoldWords } from "@shared/holds";
 import {
   FSEVENTSD_AUTO_OFF_OP,
   FSEVENTSD_AUTO_RESTART_OP,
   FSEVENTSD_RESTART_OP,
+  INTERRUPT_FIRSTMATE_OP,
 } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { slotSchema } from "@shared/modelSlots";
 import { TASK_CARD_VIA } from "@shared/provenance";
+import { isUnstartedWork } from "@shared/recordBarRule";
 import {
   closeDoneClosedRefusal,
   closeDoneMissingRefusal,
@@ -30,18 +24,20 @@ import {
 } from "@shared/recordDrop";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { CHANGE_SETTING_OP } from "@shared/settingPress";
+import type { DropTaskReview, TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import type { BacklogStart } from "@shared/taskQueue";
 import {
   queueMissingRefusal,
   queueStartedBacklogRefusal,
   queueStartedRefusal,
 } from "@shared/taskQueue";
-import { type CrewStop, isUnstartedWork } from "@shared/tasks";
+import type { CrewStop } from "@shared/tasks";
 import { TERMINAL_STEP_OP } from "@shared/terminalStep";
-import { seatTool, seatWords } from "../axi/appToolWords";
+import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
+import { startQueueWait } from "../tasks/startQueueWait";
 import { liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { QUEUED_GO_LINE } from "../tasks/taskStarts";
@@ -88,7 +84,7 @@ function startWaitRefusal(
     return `${waits} It waits in the backlog, so nothing starts it by itself: when that work closes done you are told, and ${seatTool("update_task")} start_now with reason naming that close starts it. When only part of that work gives what it needs, split that part into its own task; remove a wait with ${seatTool("link_tasks")} remove only when it names the wrong task. Dropping a blocker never clears its wait.`;
   }
   if (dead.length === 0) {
-    return `${waits} It starts when that work closes, or on batched pull requests when the work it builds on is approved to merge, unless its needs_merge names that work. When only part of that work gives what it needs, split that part into its own task or fold this task into it; remove a wait with ${seatTool("link_tasks")} remove only when it names the wrong task. Dropping a blocker never clears its wait. ${seatWords(softHoldWords("start-waits", "firstmate"))}`;
+    return `${waits} It starts when that work closes, or on batched pull requests when the work it builds on is approved to merge, unless its needs_merge names that work. When only part of that work gives what it needs, split that part into its own task or fold this task into it; remove a wait with ${seatTool("link_tasks")} remove only when it names the wrong task. Dropping a blocker never clears its wait. ${inSeatCommands(softHoldWords("start-waits", "firstmate"))}`;
   }
   const key = record.key || record.id;
   const edges = dead.map((blocker) => `blocks ${blocker.key || blocker.id} -> ${key}`).join(", ");
@@ -350,6 +346,9 @@ export class HostOps {
         return {};
       case "retry-firstmate":
         this.core.hooks().retryConverse();
+        return {};
+      case INTERRUPT_FIRSTMATE_OP:
+        if (effect.arg) this.core.hooks().interruptTurn?.(effect.arg);
         return {};
       case "move-flagship":
         if (effect.arg) this.core.hooks().moveFlagship?.(effect.arg);
@@ -625,6 +624,8 @@ export class HostOps {
       }
       case "start-task":
         return this.startOnRequest(taskId, TASK_CARD_VIA, panel);
+      case "start-anyway":
+        return this.startAnyway(taskId, panel);
       case "continue-task":
         return this.continueStuckTask(taskId, TASK_CARD_VIA, panel);
       case "stop-task":
@@ -894,7 +895,7 @@ export class HostOps {
     basis?: BacklogStart,
   ): string {
     // The crash hold keeps the lane's rows back, so the left line waits too.
-    const crashHeld = this.core.options.inbox.stuck(record.id)?.crashes !== undefined;
+    const crashHeld = this.core.options.inbox.holds.stuck(record.id)?.crashes !== undefined;
     const left = this.core.options.tasks.starts.leaveBacklog(record.id, {
       actor,
       ...(from ? { via: from } : {}),
@@ -958,7 +959,7 @@ export class HostOps {
       return audience === "captain"
         ? m.taskStartWithFirstmate({ task: handle })
         : // i18n-exempt: served to the first mate's start tools, never shown to a person
-          `${handle} is assigned to you and was handed to you already; no crewmate starts on it. ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`;
+          `${handle} is assigned to you and was handed to you already; no crewmate starts on it. ${inSeatCommands(FIRSTMATE_TASK_CLOSE_WORDS)}`;
     if (this.startsUnsaved(record)) return undefined;
     if (record.status !== "open" || record.kind !== "work") {
       return `Cannot start ${handle} now: it is ${describeStatus(record)}, not queued work.${record.status === "dropped" ? (audience === "tool" ? ` On the captain’s request, use ${seatTool("update_task")} start_again to create a replacement.` : " Use Start again on its record to create a replacement.") : ""}`;
@@ -1339,13 +1340,43 @@ export class HostOps {
       this.core.options.broadcastEvent({ type: "firstmate_note", text: already, taskId });
       return already;
     }
-    this.starting.add(taskId);
-    void this.core.starts
-      .startQueuedNow(taskId, {
+    this.runStart(taskId, () =>
+      this.core.starts.startQueuedNow(taskId, {
         audience: "captain",
         ...(from ? { from } : {}),
         ...(panel ? { panel } : {}),
-      })
+      }),
+    );
+    return undefined;
+  }
+
+  /**
+   * The captain's Start now on a task that waits for a computer with room
+   * (docs/task-board.md, "Start now on a task that waits for room"). The
+   * wait is read again here: a press on a wait that has since changed
+   * starts nothing, since what it asked no longer holds.
+   */
+  private startAnyway(taskId: string, panel?: string): string | undefined {
+    const { tasks } = this.core.options;
+    const record = tasks.get(taskId);
+    if (!record) return queueMissingRefusal(taskId);
+    const refused = this.startRefusal(record, "captain");
+    if (refused) return refused;
+    if (this.starting.has(taskId) || !startQueueWait(tasks, record)?.startNow)
+      return m.taskMoveNoRoomWait();
+    this.runStart(taskId, () =>
+      this.core.starts.startAnyway(record, {
+        from: TASK_CARD_VIA,
+        ...(panel ? { panel } : {}),
+      }),
+    );
+    return undefined;
+  }
+
+  /** Runs an accepted start, marked starting before its first await; one that began no crewmate says why in the feed. */
+  private runStart(taskId: string, start: () => Promise<string>): void {
+    this.starting.add(taskId);
+    void start()
       .finally(() => {
         this.starting.delete(taskId);
       })
@@ -1359,7 +1390,6 @@ export class HostOps {
         this.core.options.broadcastEvent({ type: "firstmate_note", text: result, taskId });
       })
       .catch((caught: unknown) => this.reportCardEffectFailure(taskId, caught));
-    return undefined;
   }
 
   /**
@@ -1375,11 +1405,12 @@ export class HostOps {
     from: "card" | typeof TASK_CARD_VIA,
     panel?: string,
   ): string | undefined {
-    if (this.core.options.inbox.stuck(taskId)?.crashes !== undefined) return m.taskMoveCrashHeld();
+    if (this.core.options.inbox.holds.stuck(taskId)?.crashes !== undefined)
+      return m.taskMoveCrashHeld();
     void this.core.steer
       .steerCrewmate(
         taskId,
-        this.core.ladder.nudgeFor(taskId),
+        this.core.ladder.rungs.nudgeFor(taskId),
         "captain",
         from === "card"
           ? { via: "card", cardId: stallCardId(taskId) }

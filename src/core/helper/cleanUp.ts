@@ -8,6 +8,7 @@ import { DISPLAY_KEY_FILE, isDisplayKeyPart } from "../displayKey";
 import { ENVIRONMENTS_DIR, endEveryContainer } from "../environments/computerEnvironments";
 import { HOME_ARRIVING_DIR } from "../homeMove/arriving";
 import { removeUnlocking } from "../removePastRefusals";
+import { workSecretRunsDir, workSecretRunsLeft } from "../secrets/runFolder";
 import { STANDBY_DIR } from "../standby/keeper";
 import { holdsUnmergedWork } from "../workspace/unmergedWork";
 import {
@@ -204,6 +205,7 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
     await remove(environments);
   else unremoved.push(environments);
   for (const folder of ALWAYS) await remove(join(dataDir, folder));
+  for (const left of workSecretRunsLeft(dataDir, workSecretRunsDir(dataDir))) await remove(left);
   if (kept.length === 0) {
     for (const folder of CLONES) await remove(join(dataDir, folder));
     await remove(copies.worktreesDir);

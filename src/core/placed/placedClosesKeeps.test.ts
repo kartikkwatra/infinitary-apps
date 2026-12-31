@@ -21,7 +21,8 @@ import type { WorkDevices } from "./workDevices";
  * 1. A close order for a task that is still open keeps its jobs running on
  *    that computer and lists them until its own close; for a closed task it
  *    keeps them only after a merge, landing, release, answer, the captain's
- *    word or finish, and a record that is gone keeps nothing.
+ *    word or finish; a task the home holds no record of keeps them too,
+ *    listed under that computer for good.
  * 2. A job a task left running on a computer it moved off is decided by that
  *    task's own close as the jobs it holds then: kept by those same closes,
  *    handed to the open task that carries its work on, whose own close then
@@ -186,7 +187,7 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
       keeps: boolean;
       open: boolean;
     }[] = [
-      { name: "record gone", seed: () => {}, keeps: false, open: false },
+      { name: "record gone", seed: () => {}, keeps: true, open: false },
       {
         name: "open",
         seed: (tasks) => started(tasks, TASK, "open"),
@@ -229,7 +230,7 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
                 remove: KEEP.remove,
                 folder: KEEP.folder,
                 task: TASK,
-                key: tasks.get(TASK)?.key,
+                key: tasks.get(TASK)?.key ?? TASK,
                 at: 1_000,
                 ...(scenario.open ? { untilClose: true } : {}),
               },

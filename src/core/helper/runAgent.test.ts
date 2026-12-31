@@ -207,6 +207,7 @@ function mac(
     unitsDir: "/nowhere",
     launcher: LAUNCHER,
     env: { INFINITARY_USER_DATA_DIR: "/tmp/a & b" },
+    proxy: {},
     launchctl: async (args) => {
       asked.push([...args]);
       if (args[0] === "bootstrap" && answers.bootstrap === false)
@@ -247,6 +248,7 @@ function linux(answers: { session?: boolean; stop?: StopAnswer; job?: number } =
     unitsDir,
     launcher: { executable: "/usr/bin/infinitary", args: [] },
     env: {},
+    proxy: {},
     configHome: "/nowhere",
     runtime: () => "systemd",
     systemctl: async (args) => {
@@ -899,6 +901,7 @@ function windows(answers: { create?: boolean; remove?: boolean } = {}) {
     unitsDir: "/nowhere",
     launcher: { executable: "C:\\Program Files\\Infinitary\\Infinitary.exe", args: [] },
     env: {},
+    proxy: {},
     account: "DESKTOP-7Q2\\ada",
     processes: programs.processes,
     schtasks: Object.assign(

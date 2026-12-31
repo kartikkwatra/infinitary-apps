@@ -17,8 +17,8 @@ import { scratchDir } from "../helpers/scratchDirs";
  * is given, as the window that starts the command asks it to (docs/run.md,
  * "The window starts it"), so no journey loads a real agent or starts a
  * real service. A job runs under a small supervisor that starts it again
- * after a failed exit and never after a clean one, as the agent and the
- * unit the window writes ask (`bootPlist`, `bootUnit`). It writes down
+ * after a failed exit and never after a clean one or a stop, as the agent and
+ * the unit the window writes ask (`bootPlist`, `bootUnit`). It writes down
  * each run it started, by its process number, and each start or stop it
  * was asked for, and ends its supervisors when the journey ends. A run is
  * signalled only by the supervisor that started it, named by its run number
@@ -26,6 +26,9 @@ import { scratchDir } from "../helpers/scratchDirs";
  * signal reaches a process that took an ended run's number; a stop goes
  * through the supervisor too, and is said done only once it exited.
  */
+
+/** How long a supervisor waits before it starts a failed job again. */
+export const RESTART_MS = 1_000;
 
 /** The supervisor and its job, in the stand-in's own program; `__STATE__` is its folder. */
 const PROGRAM = String.raw`
@@ -189,6 +192,14 @@ function startLoaded(label) {
   if (!existsSync(jobFile(label))) return 113;
   return begin(JSON.parse(readFileSync(jobFile(label), "utf8")));
 }
+// The environment a job starts from: a journey's own, whose closed reaches its app needs, less the
+// proxy names where the journey asked, since a real service manager has none of the window's.
+function jobEnv() {
+  const env = { ...process.env };
+  if (existsSync(join(STATE, "no-proxy-names")))
+    for (const name of Object.keys(env)) if (/^(https?|all|no)_proxy$/i.test(name)) delete env[name];
+  return env;
+}
 function supervise(label) {
   const job = JSON.parse(readFileSync(join(STATE, label + ".job.json"), "utf8"));
   writeFileSync(pidFile(label), String(process.pid));
@@ -202,17 +213,20 @@ function supervise(label) {
   const switches = existsSync(switchFile) ? JSON.parse(readFileSync(switchFile, "utf8")) : [];
   const at = switches.length ? job.words.indexOf("run") : job.words.length;
   const start = () => {
+    // A restart can come due in the turn that took a stop, before the exit that stop queued: a run
+    // started then would outlive this supervisor, with nothing left to end it.
+    if (stopping) return;
     // Its own process group, as launchd and systemd start a job's program in a session of its own.
     // A launch that fails, as launchd counts one: a run of its own that exits 78 (INF-7226's macOS reading).
     if (existsSync(join(STATE, "fail-launches"))) child = spawn(process.execPath, ["-e", "process.exit(78)"], { stdio: "inherit", detached: true });
-    else child = spawn(job.words[0], [...job.words.slice(1, at), ...switches, ...job.words.slice(at)], { stdio: "inherit", detached: true, env: { ...process.env, ...job.env } });
+    else child = spawn(job.words[0], [...job.words.slice(1, at), ...switches, ...job.words.slice(at)], { stdio: "inherit", detached: true, env: { ...jobEnv(), ...job.env } });
     appendFileSync(join(STATE, label + ".runs"), child.pid + "\n");
     gen += 1;
     child.on("exit", (code) => {
       appendFileSync(join(STATE, label + ".exits"), String(code) + "\n");
       if (stopping || (code === 0 && !kicked && racedRun(label) !== gen)) { rmSync(pidFile(label), { force: true }); process.exit(0); }
       kicked = false;
-      setTimeout(start, 1000);
+      setTimeout(start, ${RESTART_MS});
     });
   };
   const live = () => child !== null && child.exitCode === null && child.signalCode === null;
@@ -319,6 +333,8 @@ export type ServiceManagerStandIn = {
   failLaunches: () => void;
   /** On Linux, fails every `--user` ask, as where this user's systemd does not run. */
   noUserManager: () => void;
+  /** Starts each run with none of the window's proxy names, as a real service manager does. */
+  withoutProxyNames: () => void;
   /** At the job's next stop, its run now fails first, even one that ended by itself as the app asked it to, and the job starts it again as another process before the stop takes effect. */
   restartOnStop: (label: string) => void;
   /** At the job's next stop, its supervisor dies before it stops its run, which it leaves running. */
@@ -436,6 +452,7 @@ export function serviceManagerStandIn(homeDir: string): ServiceManagerStandIn {
     failLaunches: () => writeFileSync(join(state, "fail-launches"), ""),
     refuseStarts: (count) => writeFileSync(join(state, "refuse"), String(count)),
     noUserManager: () => writeFileSync(join(state, "no-user-manager"), ""),
+    withoutProxyNames: () => writeFileSync(join(state, "no-proxy-names"), ""),
     restartOnStop: (label) =>
       writeFileSync(join(state, `${label}.restart-on-stop`), String(lines(label, "runs").length)),
     crashOnStop: (label) => writeFileSync(join(state, `${label}.crash-on-stop`), ""),

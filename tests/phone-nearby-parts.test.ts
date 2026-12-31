@@ -53,7 +53,7 @@ describe("the parts near a change", () => {
       "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneTakeOver.swift",
     ]).map(({ part }) => part);
     expect(parts).toContain("take-over");
-    expect(parts).toHaveLength(9);
+    expect(parts).toHaveLength(10);
   });
 
   it("runs a core part that only a shared screen file reaches on the iPhone alone", () => {

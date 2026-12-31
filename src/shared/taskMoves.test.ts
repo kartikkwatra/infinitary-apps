@@ -50,6 +50,26 @@ describe("taskMovesOf", () => {
     });
   });
 
+  // Intent: INF-18586's goal, "a task whose current wait is for room; its board menu, record bar
+  // and both phone apps offer Start now there, reading the served move", and "an older phone
+  // keeps refusing": `start-task`, the one an older phone reads, stays refused.
+  it("lets queued work that waits for room start anyway, as a move of its own", () => {
+    const queued = task({ startPolicy: "when-ready" });
+    const refused = {
+      ok: false,
+      text: "It does not wait for room on a computer.",
+    };
+    expect(taskMovesOf(queued)?.["start-anyway"]).toEqual(refused);
+    const line = "Waiting for a computer with enough spare memory";
+    // No computer is refused for room alone, so there is nowhere to start it.
+    expect(taskMovesOf({ ...queued, queueWait: { line } })?.["start-anyway"]).toEqual(refused);
+    const waits = {
+      ...queued,
+      queueWait: { line, startNow: { computer: "Kun's Mac mini", short: "warning" as const } },
+    };
+    expect(allowed(waits)).toEqual(["start-anyway", "drop-task", "unqueue-task"]);
+  });
+
   // The captain's choice on INF-8452's review (card-b7110f58-review-8452-r1):
   // a task handed to the first mate shows "under Working, marked first mate,
   // Start off", since starting it means asking the first mate to work on it

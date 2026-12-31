@@ -46,6 +46,7 @@ async function watch(host: Host, burst: "wait-15" | "every", minutes: number) {
     integration: "watched",
     connection: "watched",
     name: "Watched",
+    kind: "watched",
     event: ANSWER_CHANGED,
     label: EVENT.label,
     every: 1,

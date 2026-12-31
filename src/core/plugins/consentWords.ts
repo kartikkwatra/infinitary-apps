@@ -65,6 +65,8 @@ export function runbookConsentBody(input: {
   panels: readonly ConsentPanel[];
   /** A newer version of a listed runbook: what it changes in the copy added. */
   update?: RunbookUpdate;
+  /** Adding it is counted, which the card says. */
+  counted?: true;
 }): string {
   const panels = input.panels.map((panel) => ({
     ...panel,
@@ -123,6 +125,7 @@ export function runbookConsentBody(input: {
     (input.source.listing
       ? saidMark(said("cardConsentListedGuidance"), "p", 'class="inf-grants-note"')
       : "") +
+    countedNote(input.counted) +
     saidMark(note, "p", 'class="inf-grants-note"') +
     (count > 0
       ? fullDetails(
@@ -265,6 +268,7 @@ export function panelConsentBody(input: {
   source: ConsentSource;
   capabilities: PluginCapabilities;
   update?: PanelUpdate;
+  counted?: true;
 }): string {
   const summary = consentSummary(input.capabilities);
   const reads = readList(summary);
@@ -303,10 +307,15 @@ export function panelConsentBody(input: {
   return (
     (input.update ? updateWords(input.update, input.source) : "") +
     `<dl class="inf-grants">${rows.join("")}</dl>` +
+    countedNote(input.counted) +
     saidMark(note, "p", 'class="inf-grants-note"') +
     fullDetails(detailRows(summary))
   );
 }
+
+/** That adding it tells the add counter so (docs/sharing.md, "The add count"). */
+const countedNote = (counted: true | undefined): string =>
+  counted ? saidMark(said("cardConsentCounted"), "p", 'class="inf-grants-note"') : "";
 
 /** The From row: the author, then the whole source, a folder's own name lit; with no maker, what that means. */
 function fromRow(source: ConsentSource): string {

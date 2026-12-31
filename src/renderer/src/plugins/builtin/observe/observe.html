@@ -3,7 +3,7 @@
   architecture; docs/ui-plugins.md for the vehicle). Markup and its own
   stylesheet only: the frame carries the design tokens, the typefaces, and
   the base rules; observe.frame.js paints the data the host pushes. Tokens
-  only, sentence case, uppercase micro-labels, mono for ids and clocks,
+  only, sentence case, sentence-case labels, mono for ids and clocks,
   failures the one hot thing on screen.
 -->
 <style>
@@ -37,8 +37,8 @@
   .mount-row { display: block; padding: var(--space-2) var(--space-4); border-inline-start: 2px solid transparent; }
   .mount-note { padding: 0 var(--space-4) var(--space-2); font-size: var(--text-xs); color: var(--fg-3); line-height: var(--leading-body); }
   .group-label {
-    font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: var(--tracking-label);
-    text-transform: uppercase; color: var(--fg-3); padding: var(--space-3) var(--space-4) 6px;
+    font-size: var(--text-sm); font-weight: var(--weight-medium);
+    color: var(--fg-3); padding: var(--space-3) var(--space-4) 6px;
   }
   .session-row {
     display: block; width: 100%; text-align: start; background: transparent; border: none;
@@ -94,8 +94,8 @@
   }
   .turn-main { min-width: 0; flex: 1; }
   .turn-label {
-    font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: var(--tracking-label);
-    text-transform: uppercase; margin-bottom: var(--space-1);
+    font-size: var(--text-sm); font-weight: var(--weight-medium);
+    margin-bottom: var(--space-1);
   }
   .turn-text { font-size: var(--text-sm); white-space: pre-wrap; word-break: break-word; }
   .turn-text.mono { font-family: var(--font-mono); }
@@ -107,8 +107,8 @@
   .tone-danger { color: var(--danger); }
   .badge {
     display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-ui);
-    font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: var(--tracking-label);
-    text-transform: uppercase; border-radius: var(--radius-s); padding: 3px 8px; line-height: 1.4;
+    font-size: var(--text-xs); font-weight: var(--weight-medium);
+    border-radius: var(--radius-s); padding: 3px 8px; line-height: 1.4;
     border: 1px solid transparent;
   }
   .badge.mono { font-family: var(--font-mono); }

@@ -6,9 +6,10 @@ import { type Card, onStage } from "./cards";
  * home's last snapshot, which is never edited, and kept until the home's own
  * evidence settles it, so taking a prediction back is dropping its intent.
  * The phone's session is the first view built on it
- * (`ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneIntents.swift`);
- * every other view takes the same table (docs/ios.md, "Changes show at the
- * tap"). Both replay one fixture,
+ * (`ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneIntents.swift`,
+ * docs/ios.md, "Changes show at the tap") and the window is the second
+ * (`src/renderer/src/app/pressLedger.ts`, primitives/predicted-changes.md).
+ * Both replay one fixture,
  * `ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneIntents.json`.
  *
  * How an intent settles, whatever its kind: a snapshot that holds the change
@@ -23,9 +24,7 @@ import { type Card, onStage } from "./cards";
  *
  * `seen` is the exception: it is the view's own report that it drew a card's
  * update, so a refusal or a lost result takes it back quietly, with no words,
- * and the card reads as the home says again. The phone lets an accepted one
- * go after the same 15 seconds; the desktop window keeps it until a snapshot
- * holds or voids it, since its own home's push follows the write.
+ * and the card reads as the home says again.
  */
 export const INTENT_TABLE = {
   close: {

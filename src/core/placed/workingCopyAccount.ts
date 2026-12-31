@@ -2,7 +2,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { type ContainerRuntime, RUNTIME_NAMES, savedRunsIn } from "@shared/runsIn";
 import { ComputerBehindError, contractChange, listsChange } from "../connection/contractChanges";
 import type { PlacedCopiesOptions } from "./placedCopies";
-import { PROJECT_RUNS_IN } from "./placedSpecs";
+import { runsInChange } from "./placedSpecs";
 
 /** A placed start uses the project's working branch (`working-branch-prepare.md`). */
 const WORKING_BRANCH_PREPARE = contractChange("working-branch-prepare");
@@ -71,12 +71,12 @@ export function workingCopyRunsIn(
 ): { runsIn?: ContainerRuntime } {
   const runsIn = savedRunsIn(options.tasks.get(taskId)?.runsIn);
   if (!runsIn) return {};
-  if (!listsChange(options.devices.version(deviceId)?.changes, PROJECT_RUNS_IN))
+  if (!listsChange(options.devices.version(deviceId)?.changes, runsInChange(runsIn)))
     throw new ComputerBehindError(
       // i18n-exempt: served to the first mate, which words it for the captain.
       `${options.deviceName(deviceId)} must be updated before it can run this task's commands in ${RUNTIME_NAMES[runsIn]}.`,
       deviceId,
-      PROJECT_RUNS_IN,
+      runsInChange(runsIn),
     );
   return { runsIn };
 }

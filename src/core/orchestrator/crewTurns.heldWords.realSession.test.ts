@@ -108,7 +108,7 @@ it("keeps one copy of a crewmate's words in its saved conversation through ten p
     intent: intentOf(GOAL),
   });
   for (let failure = 1; failure <= FAILURES; failure++) {
-    await vi.waitFor(() => expect(inbox.outage(taskId).failures).toBe(failure), {
+    await vi.waitFor(() => expect(inbox.holds.outage(taskId).failures).toBe(failure), {
       timeout: 20_000,
     });
     // Past the honest retry's longest backoff, then the lane's sweep the minute ticker runs.
@@ -116,7 +116,7 @@ it("keeps one copy of a crewmate's words in its saved conversation through ten p
     await supervisor.watch.sweepInbox(Date.now());
     await tick();
   }
-  await vi.waitFor(() => expect(inbox.outage(taskId).failures).toBe(0), { timeout: 20_000 });
+  await vi.waitFor(() => expect(inbox.holds.outage(taskId).failures).toBe(0), { timeout: 20_000 });
   await vi.waitFor(() => expect(inbox.allFor(taskId)).toEqual([]));
 
   const turnRequests = stub.requests;

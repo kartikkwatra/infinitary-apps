@@ -23,6 +23,7 @@ import {
   sessionHostHooks,
   TASK,
 } from "../../../tests/helpers/sessionHostWorld";
+import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 
 sessionHostHooks();
@@ -73,7 +74,8 @@ describe("a conversation held on a computer that runs work", () => {
       `${picture?.request.id}.png`,
     );
     const toolEnd = at.home.events.find(
-      (record) => record.event.type === "tool_end" && record.event.toolName === "emit_card",
+      (record) =>
+        record.event.type === "tool_end" && record.event.toolName === APP_COMMAND_TOOL_NAME,
     );
     expect(toolEnd?.event).toMatchObject({ isError: false });
   });
@@ -252,7 +254,8 @@ describe("a conversation held on a computer that runs work", () => {
 
     expect(at.home.effects.map((effect) => effect.channel)).toEqual([]);
     const toolEnd = at.home.events.find(
-      (record) => record.event.type === "tool_end" && record.event.toolName === "emit_card",
+      (record) =>
+        record.event.type === "tool_end" && record.event.toolName === APP_COMMAND_TOOL_NAME,
     );
     expect(toolEnd?.event).toMatchObject({ isError: true });
     // The crewmate reads why, and what to do instead, in the tool's answer.
@@ -587,7 +590,8 @@ describe("a conversation held on a computer that runs work", () => {
       await at.ended(1);
 
       const toolEnd = at.home.events.find(
-        (record) => record.event.type === "tool_end" && record.event.toolName === "emit_card",
+        (record) =>
+          record.event.type === "tool_end" && record.event.toolName === APP_COMMAND_TOOL_NAME,
       );
       expect(toolEnd?.event).toMatchObject({ isError: false });
       expect(at.home.effects.map((effect) => effect.channel)).toEqual([

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "pi-search-held-names-task",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's search that macOS holds shows on its task",
+      "body": "When macOS asks about a folder a crewmate on Pi searches with its own find or grep, the question now shows on that crewmate's task with Stop the command, as it does for a command run in its shell. On a Mac nobody is using, Infinitary ends that search after two minutes, so the crewmate no longer waits for an answer nobody gives.",
+      "noPicture": "The task shows the same waiting line and Stop the command a held shell command already shows; only which task the search's wait lands on changes.",
+      "noDocsSite": "The troubleshooting page already says a crewmate's held program shows on its task with Stop the command; it now holds for these searches too.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "read-run-watches-only-own",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate that looks at another crewmate's check run no longer waits on it",
+      "body": "When a crewmate looked at a check run that belonged to another crewmate's work, the app could start waiting on that run for it. The crewmate then said it was waiting on a run that had nothing to do with its own work, and was woken when that run ended or was cancelled. Now a look watches only the crewmate's own runs: those on its own branches and those it started or ran again. A crewmate whose work does wait for another run, such as a release, can still ask the app to watch it.",
+      "noPicture": "No screen changes: what a crewmate says it waits on and when it is woken change, not how they are shown.",
+      "noDocsSite": "The docs site does not describe which check runs a crewmate waits on, so no page goes stale.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

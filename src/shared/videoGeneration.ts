@@ -57,6 +57,8 @@ export const VIDEO_LEAST_PERCENT = 10;
 export type VideoAccount = {
   id: string;
   enabled: boolean;
+  /** Its Use on leaves out the project of the task that asks (`usedOn`). */
+  leftOut?: boolean;
   /** xAI refused videos for its plan since the app started. */
   planRefused?: boolean;
   /** The shared credits left as read for this call; absent when the meter could not be read. */
@@ -66,7 +68,7 @@ export type VideoAccount = {
 };
 
 /** Why an account sends no new clip, in the order a person would fix it. */
-export type VideoRefusal = "off" | "none" | "plan" | "unread" | "low" | "busy";
+export type VideoRefusal = "off" | "none" | "left-out" | "plan" | "unread" | "low" | "busy";
 
 export function videoAllowed(choice: VideoGenerationChoice): boolean {
   return choice.grok !== false;
@@ -78,15 +80,20 @@ export function videoModelOf(choice: VideoGenerationChoice): VideoModel {
 
 /** Whether an account is served the tool as a session opens; the meter is read at each call. */
 export function videoAccountServes(choice: VideoGenerationChoice, account: VideoAccount): boolean {
-  return videoAllowed(choice) && account.enabled && account.planRefused !== true;
+  return (
+    videoAllowed(choice) &&
+    account.enabled &&
+    account.leftOut !== true &&
+    account.planRefused !== true
+  );
 }
 
 /**
  * What keeps a new clip's request from leaving on an account, undefined
  * when nothing does. The one rule every clip passes
  * (`src/core/video/videoService.rule.test.ts` checks it in every case up to
- * its bound): the switch is on, the subscription sign-in is on, xAI has not
- * refused its plan, its meter was read with at least `VIDEO_LEAST_PERCENT`
+ * its bound): the switch is on, the subscription sign-in is on, its Use on
+ * takes the task's project, xAI has not refused its plan, its meter was read with at least `VIDEO_LEAST_PERCENT`
  * left, and no other clip is being made on it.
  */
 export function videoRefusal(
@@ -95,6 +102,7 @@ export function videoRefusal(
 ): VideoRefusal | undefined {
   if (!videoAllowed(choice)) return "off";
   if (!account.enabled) return "none";
+  if (account.leftOut) return "left-out";
   if (account.planRefused) return "plan";
   if (account.percentLeft === undefined || !Number.isFinite(account.percentLeft)) return "unread";
   if (account.percentLeft < VIDEO_LEAST_PERCENT) return "low";

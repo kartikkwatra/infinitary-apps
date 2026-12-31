@@ -9,10 +9,10 @@ import "../helpers/browserProvided";
 import { InstalledKeymap } from "../../src/main/keyboard";
 import { builtinManifest } from "../../src/renderer/src/plugins/builtin/manifest";
 import type { FreshHomeAnswers } from "../helpers/browserProvided";
-import { draftStandIn } from "../helpers/cardDraftStandIn";
+import { draftStandIn, untouchedDraft } from "../helpers/cardDraftStandIn";
 import { type Answers, NoAnswer } from "./bridge";
 
-export { draftStandIn };
+export { draftStandIn, untouchedDraft };
 
 /**
  * The answers a fresh home gives the window (docs/testing.md, "The browser
@@ -162,6 +162,8 @@ function homeAnswers({ plain, asked }: FreshHomeAnswers): Answers {
     // A Mac opens its Sharing settings (src/main/ipc/index.ts).
     "inf:devices:open-sharing": { ok: true },
     "inf:voice:recognizer": { where: "window" },
+    // The window stands on a display (src/main/parkedWindow.ts).
+    "inf:window:parked": { parked: false },
     // Someone is at this computer, which cannot tell, as main answers on a
     // Linux desktop (src/main/presence.ts).
     "inf:window:presence": { away: false, watched: false },

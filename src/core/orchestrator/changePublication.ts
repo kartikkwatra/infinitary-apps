@@ -40,6 +40,7 @@ import { currentChange, storyNeverSent } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import { earlyPublication, unresolvedPublication } from "../tasks/liveValidation";
 import { reviewDiffBase } from "../workspace/changeReading";
+import { copyReading } from "../workspace/copyReadings";
 import { git, gitFailure, renamedFrom } from "../workspace/git";
 import { checkLocalMergeTree, LocalMergeConflict, landingBranch } from "../workspace/localLand";
 import { checkedOutRefFor } from "../workspace/workspaceService";
@@ -75,9 +76,12 @@ export async function checkedOutBranch(
     const there = await options.checkedOut?.(record.id);
     return there ? (there.branch ?? undefined) : record.branch;
   }
-  if (!record.worktreeDir) return undefined;
+  const dir = record.worktreeDir;
+  if (!dir) return undefined;
   const branch = (
-    await git(record.worktreeDir, ["rev-parse", "--abbrev-ref", "HEAD"]).catch(() => "")
+    await copyReading(record.id, `branch:${dir}`, () =>
+      git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]),
+    ).catch(() => "")
   ).trim();
   return branch && branch !== "HEAD" ? branch : undefined;
 }
@@ -166,14 +170,6 @@ export const LOCAL_BRANCH_WORDS = {
     `No merge card was shown${passed ? ", and the story words you passed were not saved" : ""}. ${LOCAL_BRANCH_WORDS.elsewhere(own, checkedOut)}`,
 } as const;
 
-/**
- * What Careful work is told when it gives a short story: its reader and the
- * captain judge it from the full one, with a row per live scenario.
- */
-export const CAREFUL_STORY_WORDS = (base?: string) =>
-  // i18n-exempt: served to the crewmate in show_merge_card's and prepare_change's answers, never shown to a person
-  `This task is Careful, so its story keeps the full form: pass story in ${appTool("prepare_change")}'s whole shape, with a validation row for each recorded scenario${base ? `, and keep its base ${base}` : ""}. The short story was not used.`;
-
 function reconciledMessage(forge: Forge, change: ForgeChange): string {
   return `Recorded the squash message for ${changeWords(forge, change)} at the current reading. No public text or merge approval changed.`;
 }
@@ -212,10 +208,8 @@ export class ChangePublication {
     const said = (text: string) => ({ said: text });
     let staged = given;
     try {
-      if (given.brief) {
-        if (this.takesFullStory(taskId)) return said(CAREFUL_STORY_WORDS());
-        staged = await this.fromItsStart(taskId, given);
-      }
+      // An older computer marks only its short stories, whose base it measured.
+      if (given.baseMeasured || given.brief) staged = await this.fromItsStart(taskId, given);
       const fork = this.options.tasks.get(taskId)?.delivery?.checkTarget;
       if (!fork || !isForkReview(fork)) {
         const contribution = await this.options.prepareContribution?.(taskId);
@@ -319,15 +313,9 @@ export class ChangePublication {
     }
   }
 
-  /** Whether the task's change keeps the full story form (docs/forge.md, "The short story"). */
-  takesFullStory(taskId: string): boolean {
-    const record = this.options.tasks.get(taskId);
-    return !!record && this.options.tasks.policiesOf(record)?.rigor.value === "reviewed";
-  }
-
   /**
-   * A short story from the commit its change started from. The crewmate's
-   * working copy measured that against the default branch; only the home
+   * A story whose base was measured, from the commit its change started from. The
+   * crewmate's working copy measured that against the default branch; only the home
    * knows an earlier revision's base, the approved version this task was
    * built on and the project's working branch.
    */
@@ -335,7 +323,7 @@ export class ChangePublication {
     taskId: string,
     staged: StagedChangePresentation,
   ): Promise<StagedChangePresentation> {
-    const base = await this.shortStoryBase(taskId, staged);
+    const base = await this.truerBase(taskId, staged);
     if (base === staged.base) return staged;
     return {
       ...staged,
@@ -349,7 +337,7 @@ export class ChangePublication {
     };
   }
 
-  private async shortStoryBase(taskId: string, staged: StagedChangePresentation): Promise<string> {
+  private async truerBase(taskId: string, staged: StagedChangePresentation): Promise<string> {
     const { base, head } = staged;
     // The branch's own first base stands for every later revision (`ChangePresentations.prepare`).
     const branch = await this.presentationBranch(taskId).catch(() => undefined);
@@ -420,6 +408,14 @@ export class ChangePublication {
   async presentationHead(taskId: string): Promise<string> {
     const record = this.options.tasks.get(taskId);
     if (!record?.branch) throw new Error("The task has no committed branch.");
+    const { branch, deviceId, worktreeDir } = record;
+    // Named by all it is read from, so a call that moves the task's branch reads it anew.
+    const from = `head:${deviceId ?? worktreeDir ?? ""}:${branch}`;
+    return copyReading(taskId, from, () => this.readPresentationHead(record));
+  }
+
+  private async readPresentationHead(record: TaskRecord): Promise<string> {
+    const taskId = record.id;
     let dir = record.worktreeDir;
     if (record.deviceId) {
       // A working copy there reads its own checkout (INF-2490): another
@@ -1507,7 +1503,7 @@ export class ChangePublication {
     // Ahead of the 403 words: a sign-in held at a limit needs no write access to contribute.
     const limited = openLimitWords(place, message, facts);
     if (limited) return limited;
-    // A spent allowance is a wait the host named, not missing write access.
+    // A rate limit refusal is a wait the host named, not missing write access.
     if (
       caught instanceof ForgeError &&
       caught.failure === "permission" &&

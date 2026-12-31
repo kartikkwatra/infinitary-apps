@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "takeover-keeps-kept-jobs",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Taking over from a copy keeps the jobs you asked to keep running listed",
+      "body": "When a computer that keeps a copy of your first mate takes over, Kept running in Settings → Automation still lists each job you asked a crewmate to keep running, under the computer it runs on. Stops a task set up on the old computer no longer run on the one that took over: the old computer runs them if it comes back, and the task's close says so if it does not. Before, the list started empty after a takeover while the jobs kept running.",
+      "noPicture": "No view changed how it looks: Kept running lists these jobs as it lists any kept job on a computer out of reach.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

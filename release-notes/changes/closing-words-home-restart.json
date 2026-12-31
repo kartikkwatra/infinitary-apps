@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "closing-words-home-restart",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's last words on another computer reach your first mate after Infinitary restarts",
+      "body": "When a crewmate working on another computer finished its turn while Infinitary was quitting or starting again on the computer that keeps your tasks, the words it ended on now become that turn's report once Infinitary is back. Before, the task showed as idle with the earlier turn's outcome, and your first mate never heard the report.",
+      "noPicture": "No screen changes: the task's outcome and report show the turn's last words as they already do for other turns.",
+      "noDocsSite": "No docs site page describes a report across a restart of Infinitary; this makes it match an ordinary turn.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

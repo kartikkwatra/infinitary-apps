@@ -16,3 +16,19 @@ and a computer the note names stays where another computer's window looks for it
 `PhoneWords.word` reads it on both phones, its name served as `PhoneContract.saidNoted`.
 
 `src/core/tasks/notedLines.bounded.test.ts` reads every catalog message as such a note, each blank filled in each way a fact can fill one, in every language.
+
+## The host's own notes
+
+A restart's outcome saves its fact whether it carried on,
+stopped or waits (`restartOutcomeSaid` in `src/core/orchestrator/restartWatch.ts`),
+each reason the app names itself a message of its own (`restartWhy*`),
+and a reason given as words fills the line's blank as written.
+A returned computer's notes about the working copy it left there save their fact, this computer filled as a place (`recordNoteAwayCopy*`, `PLACE_SAID`).
+Merge anyway's override saves the same fact as a written override (`overrideRestSaid` in `src/shared/holds.ts`).
+A task's field edits save one flat list,
+one message per change whose blanks take words alone (`fieldEditSaid` in `src/core/tasks/fieldChanges.ts`),
+and a cited direction fills the line's own blank;
+the changes `update_task` answers its agent with stay English,
+one per item.
+
+A status line reads "Updated:" with its saved fact when that fact fills its blanks with words alone, and a message undelivered reads the reason its note saved; any other keeps its saved English.

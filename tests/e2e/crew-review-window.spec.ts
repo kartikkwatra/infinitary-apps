@@ -32,7 +32,6 @@ test.afterEach(async () => {
 test("a crewmate reads the last day's tasks and the captain's conversation through its commands", async () => {
   launched = await launchApp({
     withMockProvider: true,
-    env: { INFINITARY_APP_TOOL_COMMANDS: "" },
     scenarios: [crewReviewWindow],
   });
   const { page, mockProvider } = launched;

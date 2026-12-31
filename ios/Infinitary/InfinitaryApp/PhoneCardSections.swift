@@ -73,7 +73,7 @@ struct PhoneCardHeadChips: View {
             PhoneFlowRow(spacing: PhoneTheme.space2, wrapOversize: theirs != nil || card.author == "firstmate" && card.modelChip != nil) {
                 if let theirs { PhoneTheirsChip(theirs: theirs) }
                 if let model = card.modelChip {
-                    Text(model).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
+                    Text(model).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .overlay { Capsule().strokeBorder(PhoneTheme.line) }
                         .accessibilityIdentifier("card-model")

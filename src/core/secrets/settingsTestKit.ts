@@ -7,7 +7,7 @@ import { expect, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type RowsDecisionKind, rowsDecisionMessage } from "./approvals";
-import { ProtectedSecrets } from "./protected";
+import { ProtectedSecrets, type ProtectedSecretsOptions } from "./protected";
 import { SecretsSettings, type SecretsSettingsOptions } from "./settings";
 
 /**
@@ -27,6 +27,10 @@ export function fixture(
     canConfirm?: boolean;
     /** What a test joins to the controller, such as the connections a give reaches. */
     joined?: Partial<SecretsSettingsOptions>;
+    /** Where a task's runs start, when that is not this computer. */
+    environmentOf?: ProtectedSecretsOptions["environmentOf"];
+    /** Whether the policy lets Always allowed apply, which it does unless said. */
+    standing?: ProtectedSecretsOptions["standing"];
   } = {},
 ) {
   let owner: ProtectedSecrets | undefined;
@@ -46,6 +50,8 @@ export function fixture(
           custody,
           initialize,
           environment: () => ({}),
+          ...(options.standing ? { standing: options.standing } : {}),
+          ...(options.environmentOf ? { environmentOf: options.environmentOf } : {}),
           authentication: {
             available: async () => options.canConfirm !== false,
             confirm: async (reason) => {
@@ -113,6 +119,12 @@ export function fixture(
       settings = make();
       await settings.view();
     },
+    /** The owner behind the controller, once its first read opened it. */
+    owner: () => {
+      if (!owner) throw new Error("Secrets was not opened.");
+      return owner;
+    },
+    custody,
     cards,
     up,
     put,
@@ -225,7 +237,7 @@ export async function signRows(
         device: DEVICE,
         generation: approvals.device.generation,
         uses: rows,
-        ...(kind === "task" ? { kind } : {}),
+        ...(kind === "once" ? {} : { kind }),
       }),
     ),
     key,

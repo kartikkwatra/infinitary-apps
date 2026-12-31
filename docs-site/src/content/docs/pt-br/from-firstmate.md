@@ -38,6 +38,35 @@ Se você não informar uma pasta, seu imediato pede o caminho em uma linha e nun
 
 Encerrar o `kunchenguid/firstmate` ou apagar a pasta dele é sempre um passo seu depois que o trabalho em andamento terminar.
 
+## O que substitui seus comandos antigos {#what-replaces-your-old-commands}
+
+O Infinitary não executa os comandos do `kunchenguid/firstmate`.
+A maioria não é mais necessária aqui, e o resto você pede ao seu imediato com suas próprias palavras.
+Se você enviar um por hábito, seu imediato diz o que fazer no lugar dele.
+
+| Comando antigo | No Infinitary |
+| --- | --- |
+| `/bearings` | Abra **Tarefas** para ver o que está em andamento, o que espera por você e o que vem depois, ou pergunte ao seu imediato como estão as coisas. |
+| `/ahoy` | Não é necessário: sua pilha de cartões já mostra uma decisão por vez. |
+| `/afk` | Não é necessário: o trabalho continua enquanto você está fora, e os cartões chegam ao [app do celular](/pt-br/iphone-and-ipad/). |
+| `/quiet` | Não é necessário: só chegam a você os cartões que precisam de você. |
+| `/stow` | Não é necessário: sua conversa e suas tarefas são mantidas. Para guardar uma preferência, diga ao seu imediato com suas próprias palavras. |
+| `/lavish-url` | Não é necessário: cada [cartão](/pt-br/cards-and-decisions/) já equivale a um artefato do Lavish. |
+| `/updatefirstmate` | Não é necessário: o Infinitary procura as próprias atualizações, e Ajustes → **Geral** [mostra quais são](/pt-br/update-and-remove/). |
+
+## Projetos em uma organização que limita apps {#projects-in-an-organization-that-limits-apps}
+
+Uma organização do GitHub pode limitar quais apps abrem seus projetos privados, e o GitHub os esconde do Infinitary até a organização aprová-lo.
+O cartão da migração agrupa esses projetos por organização, então você só recebe a pergunta uma vez para cada uma, não importa quantos projetos ela tenha.
+Há duas formas de seguir:
+
+- Um dos proprietários da organização aprova o Infinitary na página dele no GitHub.
+  Um membro pode pedir isso a eles na mesma página.
+- Você escolhe **Usar o GitHub CLI** em Ajustes → **Integrações**, no computador em que os projetos rodam.
+
+Até o GitHub abrir um projeto, o trabalho dele fica no `kunchenguid/firstmate`, que continua funcionando.
+Veja [Uma organização que bloqueia o Infinitary](/pt-br/projects/#an-organization-that-blocks-infinitary) sobre login único e sobre uma tarefa que não pode iniciar.
+
 ## Desativar o guia {#turning-the-runbook-off}
 
 O guia **Migrar do kunchenguid/firstmate** começa ativado em Configurações → **Guias**.

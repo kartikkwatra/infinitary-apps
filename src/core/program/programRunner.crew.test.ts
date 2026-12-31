@@ -22,6 +22,7 @@ import { costCardId } from "../orchestrator/costLimits";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { CostLimitStore } from "../storage/costLimitStore";
 import { UsageStore } from "../storage/usageStore";
+import { LEVELS_UNANSWERED } from "./programQuestions";
 
 const PROGRAM_WAIT = { timeout: 20_000, interval: 25 };
 const programProcess = forkChildProcess(
@@ -76,6 +77,24 @@ describe("a program the crew runs", () => {
       PROGRAM_WAIT,
     );
     expect(none.tasks.latestResult(none.program.id)?.value).toEqual({ answer: null });
+  });
+
+  // INF-20903, "work stops, and says why": a question unanswered for want of
+  // a placed model says so on the program's timeline, and any other failure does not.
+  it.each([
+    [LEVELS_UNANSWERED, 1],
+    ["timeout", 0],
+  ])("says why ask() answered null after %s", async (failed, lines) => {
+    const h = await running(`const answer = await ask("Which file?", null); return { answer };`, {
+      answerJson: async () => ({ failed }),
+    });
+    await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    expect(h.tasks.latestResult(h.program.id)?.value).toEqual({ answer: null });
+    expect(
+      h.tasks
+        .timeline(h.program.id)
+        .filter(({ text }) => text.startsWith("no model in your levels is available")),
+    ).toHaveLength(lines);
   });
 
   it("throws a part the host will not file into the script's await, filing nothing", async () => {

@@ -1,5 +1,5 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import {
-  applyTaskBoardDelta,
   type TaskBoard,
   type TaskBoardDelta,
   taskBoardDeltaSchema,

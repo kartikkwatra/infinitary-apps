@@ -1,10 +1,6 @@
-import {
-  type Card,
-  type CardAction,
-  cardActionSchema,
-  MERGE_HELD_MARK,
-  mergeEffectOf,
-} from "./cards.ts";
+import { mergeEffectOf } from "./cardActionEffects.ts";
+import { MERGE_HELD_MARK } from "./cardStanding.ts";
+import { type Card, type CardAction, cardActionSchema } from "./cards.ts";
 
 /**
  * The line the host puts at the top of a merge card behind its change

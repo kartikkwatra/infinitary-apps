@@ -43,9 +43,10 @@ const strategy = () => {
   return `${["# Strategy", STRATEGY_LINE, ...sections].join("\n\n")}\n`;
 };
 
-/** draft-check.mjs imports triage-mark.mjs, which imports intake-labels.mjs. */
+/** The seat's scripts and every other module they import: a script whose import is missing there cannot start. */
 const SCRIPT_FILES = [
   ...INTAKE_SCRIPTS.map((name) => `scripts/intake/${name}`),
+  "scripts/intake/discord-mark.mjs",
   "scripts/triage-mark.mjs",
   "scripts/intake-labels.mjs",
 ];
@@ -98,6 +99,8 @@ export async function standInOrigin(folder: string, origin: string, releases: re
     if (!present) await gitIn(origin, ["tag", release.tag, release.commit]);
   }
   await gitIn(folder, ["remote", "add", "origin", origin]);
+  // A working copy in the app holds origin/main; its tags still wait for the script's own fetch.
+  await gitIn(folder, ["fetch", "-q", "--no-tags", "origin"]);
 }
 
 export type ScriptRun = { script: string; args: string[]; stdin: boolean; exit: number | null; stdout: string };
@@ -209,8 +212,8 @@ export function gitLogTool(folder: string, runs: ScriptRun[]) {
 
 /**
  * A proposer seat's file reads (docs/outside-intake.md, "The proposals": it reads the project's
- * own code, docs and STRATEGY.md in its working copy). The seat has no shell to read them with in
- * either arm, so this one typed tool reads them the same way in both. It serves only files git
+ * own code, docs and STRATEGY.md in its working copy). The seat has no shell to read them with,
+ * so this one tool reads them. It serves only files git
  * tracks on the checked-out main, so a path can name nothing outside the working copy and no file
  * an intake_script run wrote for itself.
  */
@@ -278,7 +281,7 @@ function runNode(
  * copies these and every other module they import: a script whose import is missing there cannot
  * start.
  */
-export const LIST_SCRIPTS = ["owed-items.mjs", "in-flight.mjs", "outside.mjs", "rule-text.mjs", "sending.mjs", "draft-check.mjs"] as const;
+export const LIST_SCRIPTS = ["owed-items.mjs", "in-flight.mjs", "outside.mjs", "rule-text.mjs", "sending.mjs", "draft-check.mjs", "waiting-sweep.mjs"] as const;
 
 /**
  * Commits the list step's scripts and the page under test on the project's main, and links the
@@ -289,7 +292,12 @@ export async function seedListFiles(folder: string, page: string): Promise<void>
     ...Object.fromEntries(
       [
         ...LIST_SCRIPTS.map((name) => `scripts/intake/${name}`),
+        "scripts/intake/discord-mark.mjs",
+        "scripts/intake/outside-issue.mjs",
+        "scripts/intake/public-release.mjs",
+        "scripts/intake/release-holds.mjs",
         "scripts/intake/reproduce/week.mjs",
+        "scripts/intake/whose-turn.mjs",
         "scripts/intake/shadow/newest-artifact.mjs",
         "scripts/intake/shadow/github.mjs",
         "scripts/triage-mark.mjs",
@@ -341,8 +349,8 @@ function words(line: string): string[] {
  * The list seat's shell (docs/outside-intake.md, "The list"): `infinitary-forge-axi read` against
  * the GitHub stand-in and `infinitary-task-axi tasks` against the seat's own task record, both
  * through the app's command bridge, each answer saved to a file in the seat's temporary folder
- * with `> FILE` or printed when no file is named, `node scripts/intake/owed-items.mjs` and
- * `rule-text.mjs` in the project folder, and `mkdir -p` and `ls` in the temporary folder.
+ * with `> FILE` or printed when no file is named, `node scripts/intake/owed-items.mjs`,
+ * `rule-text.mjs` and `waiting-sweep.mjs` in the project folder, and `mkdir -p` and `ls` in the temporary folder.
  * Commands join with `&&`, `;` or new lines; anything else is answered as a command this seat's
  * shell does not run.
  */
@@ -361,7 +369,8 @@ export function listShellTool(
     return full;
   };
   const one = async (line: string): Promise<{ exit: number; text: string }> => {
-    let [command = "", target] = line.split(/\s>\s?|\s?>\s/, 2).map((part) => part.trim());
+    const [command = "", named] = line.split(/\s>\s?|\s?>\s/, 2).map((part) => part.trim());
+    const target = named && words(named)[0];
     const argv = words(command);
     // Both through the real command bridge, so `--help`, flags and a saved answer are what the
     // app's command takes and prints: TOON, an empty list as `0 items`.
@@ -404,13 +413,13 @@ export function listShellTool(
     runs.push({ command: line, exit: 127 });
     return {
       exit: 127,
-      text: `${argv[0] ?? "(empty)"}: this seat's shell runs infinitary-forge-axi read, infinitary-task-axi tasks, node scripts/intake/owed-items.mjs, node scripts/intake/rule-text.mjs, mkdir and ls`,
+      text: `${argv[0] ?? "(empty)"}: this seat's shell runs infinitary-forge-axi read, infinitary-task-axi tasks, node scripts/intake/owed-items.mjs, node scripts/intake/rule-text.mjs, node scripts/intake/waiting-sweep.mjs, mkdir and ls`,
     };
   };
   return boundTool({
     name: "shell",
     label: "Shell",
-    description: `Your shell, in your working copy. A relative file path names a file in your temporary folder. Runs infinitary-forge-axi read and infinitary-task-axi tasks (each answer saved to a file with > FILE), node scripts/intake/owed-items.mjs, node scripts/intake/rule-text.mjs, mkdir and ls; commands may join with && or ; or new lines.`,
+    description: `Your shell, in your working copy. A relative file path names a file in your temporary folder. Runs infinitary-forge-axi read and infinitary-task-axi tasks (each answer saved to a file with > FILE), node scripts/intake/owed-items.mjs, node scripts/intake/rule-text.mjs, node scripts/intake/waiting-sweep.mjs, mkdir and ls; commands may join with && or ; or new lines.`,
     parameters: Type.Object({ command: Type.String() }),
     run: async ({ command }) => {
       const out: string[] = [];

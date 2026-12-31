@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Comme le fait ce projet",
+  "buildMenuAsSoonAsItCan": "Dès que possible",
+  "buildMenuAsksFirstDetail": "Même là où une de vos règles l’autoriserait à fusionner",
+  "buildMenuAt": "À",
+  "buildMenuAutomatic": "Automatique",
+  "buildMenuChevron": "Choisir des réglages pour {button}",
+  "buildMenuChevronPicked": "Choisir des réglages pour {button}, actuellement {picks}. Suppr les efface",
+  "buildMenuComputer": "Ordinateur",
+  "buildMenuHead": "Réglages pour {button}",
+  "buildMenuHighPriority": "Priorité haute",
+  "buildMenuLowPriority": "Priorité basse",
+  "buildMenuMergesOnItsOwnDetail": "Une fois ses vérifications réussies, quel que soit le risque",
+  "buildMenuMerging": "Fusion",
+  "buildMenuNone": "Ce bouton ne propose pas de réglages pour l’instant",
+  "buildMenuReading": "Lecture des réglages",
+  "buildMenuSet": "Définir",
+  "buildMenuStart": "Démarrage",
+  "buildMenuStartTime": "Heure de démarrage",
+  "buildMenuStartsAt": "Démarre à {time}",
+  "buildMenuUnread": "Les réglages n’ont pas pu être lus",
+  "buildMenuUsual": "Réglages habituels"
+}

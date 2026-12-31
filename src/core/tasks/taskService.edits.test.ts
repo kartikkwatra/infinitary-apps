@@ -66,7 +66,7 @@ describe("editing an unstarted task's shape", () => {
     expect(tasks.timeline("build").at(-1)).toMatchObject({
       actor: "firstmate",
       kind: "note",
-      text: `updated: ${changes.join(", ")}`,
+      text: `updated: ${changes.slice(0, -1).join(", ")} and ${changes.at(-1)}`,
     });
   });
 

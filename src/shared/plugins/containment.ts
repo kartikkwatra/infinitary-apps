@@ -1,7 +1,6 @@
 import { APP_FRAME_SCHEME } from "../csp";
-import { FILE_VIEWER_LIB_DIR } from "../fileViewer";
 import type { ViewableKind } from "../viewableFiles";
-import { FRAME_LIB_HOST } from "./frameLib";
+import { FILE_VIEWER_LIB_DIR, FRAME_LIB_HOST } from "./frameLib";
 import { FRAME_BRIDGE_SHA256 } from "./frameScript";
 
 /**

@@ -11,7 +11,7 @@ import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { seedRunbookCopy } from "./personalFixtures";
 import { heroShot, regionShot } from "./pictures";
 import { promptInput } from "./prompt";
-import { requestToolNames } from "./providerRequest";
+import { crewmateToolNames } from "./providerRequest";
 import { settingRow, settingsSection } from "./settings";
 import { focusOn, pressKey, pressWindowKey } from "./windowKeys";
 
@@ -113,7 +113,7 @@ test("Administrator policy: read-only rows on a managed computer, the strictest 
       });
       const unknown = settingRow(page, "policy-unknown");
       await expect(unknown).toContainText(
-        m.settingsPolicyUnknownDescription({ keys: "allowTelemetry, allowExtensions" }),
+        m.settingsPolicyUnknownDescription({ keys: "allowTelemetry and allowExtensions" }),
       );
       await expect(settingRow(page, "policy-unreadable")).toHaveCount(0);
       await expect(unknown.locator("[data-policy-source]")).toHaveText(
@@ -215,17 +215,17 @@ test("Administrator policy: read-only rows on a managed computer, the strictest 
         m.settingsPolicyBrowserDownloadsOff(),
       );
       await expect(settingRow(page, "policy-browserBlockedUrls")).toContainText(
-        m.settingsPolicyListBlocked({ items: "*:8080, example.com/admin" }),
+        m.settingsPolicyListBlocked({ items: "*:8080 and example.com/admin" }),
       );
       await expect(settingRow(page, "policy-browserAllowedUrls")).toContainText(
-        m.settingsPolicyListAllowedOnly({ items: "example.com, google.com" }),
+        m.settingsPolicyListAllowedOnly({ items: "example.com and google.com" }),
       );
       const headers = settingRow(page, "policy-browserRequestHeaders");
       await expect(headers).toContainText(
         m.settingsPolicyBrowserHeadersClash({ name: "X-GoogApps-Allowed-Domains", sites: site }),
       );
       await expect(headers.locator("[data-policy-source]")).toHaveText(
-        m.settingsPolicyFrom({ sources: `${file}, ${join(dropIn, "30-team.json")}` }),
+        m.settingsPolicyFrom({ sources: `${file} and ${join(dropIn, "30-team.json")}` }),
       );
       await expect(settingRow(page, "policy-unknown")).toHaveCount(0);
       await regionShot(section(page), test.info().outputPath("browser-rules-rows.png"));
@@ -259,7 +259,7 @@ test("Administrator policy: turning off personal resources holds the switch, the
     const crewRequests = () =>
       app.mockProvider
         ?.requestBodies()
-        .filter((body) => requestToolNames(body).includes("report")) ?? [];
+        .filter((body) => crewmateToolNames(body).includes("report")) ?? [];
     seedRunbookCopy(userDataDir, "sequences", "my-workflows", "My workflows");
     await page.evaluate(() => window.infinitary.settings.setRunbook("my-workflows", true));
     await page.evaluate(() => window.infinitary.settings.setPersonalResources(true));
@@ -324,7 +324,8 @@ test("Administrator policy: turning off personal resources holds the switch, the
       const field = promptInput(page);
       await field.fill(`${SPAWN_PROMPT_MARKER} Policy crew example`);
       await pressKey(field, "Enter");
-      await expect.poll(() => crewRequests().length).toBeGreaterThan(0);
+      // The crewmate starts inside this wait.
+      await expect.poll(() => crewRequests().length, { timeout: 45_000 }).toBeGreaterThan(0);
       expect(
         crewRequests().every(
           (body) => !body.includes(PERSONAL_MARKER) && !body.includes(SKILL_NAME),

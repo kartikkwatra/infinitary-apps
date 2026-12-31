@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-browser-owners",
+      "reason": "Internal: the captain's fact, the views that watch, the captain's own opens and what stays of a stopped browser move out of the task browsers' one file into files of their own, with tests added first; nothing a person sees changes."
+    }
+  ]
+}

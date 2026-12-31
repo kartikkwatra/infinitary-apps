@@ -24,6 +24,7 @@ import {
   type SecretGiveStatus,
   validSecretGive,
 } from "../secrets/give";
+import { prepareInside, type RunEnvironment } from "../secrets/insideRecipient";
 import {
   copiedSlots,
   type LaunchResult,
@@ -69,6 +70,12 @@ export type SecretUsesThereOptions = {
   takesCheckedAgain?: () => boolean;
   /** Whether the home reads a failed run's typed reason (`secret-use-failure`); an older one refuses it. */
   takesFailure?: () => boolean;
+  /** Whether the home reads the library fact on a signal end (`secret-library-not-loaded`); an older one refuses it. */
+  takesLibraryNotLoaded?: () => boolean;
+  /** The environment this task's programs run in here, none for one in a working copy. It throws for one that is not open. */
+  environmentOf?: () => Promise<RunEnvironment | undefined>;
+  /** Whether the home names a run's environment and decides by it (`secret-runs-inside`); without that no run starts in one. */
+  takesEnvironment?: () => boolean;
   /** Infinitary's own command folders here, which a protected run may never name (`task-command`). */
   commandFolders?: readonly string[];
   /**
@@ -408,18 +415,7 @@ export class SecretUsesThere implements SecretsCommand {
    */
   private async bindInPlace(input: Injection, sent: RecipientFacts): Promise<PreparedRecipient> {
     const runDir = join(this.options.runsDir, randomUUID());
-    const placed = await prepareRecipient(
-      {
-        argv: input.argv,
-        cwd: input.cwd ?? "",
-        env: input.env,
-        commands: this.options.commandFolders ?? [],
-      },
-      runDir,
-      this.options.environment().PATH ?? "",
-      undefined,
-      true,
-    ).catch(() => undefined);
+    const placed = await this.bind(input, runDir, true).catch(() => undefined);
     if (placed && !("refused" in placed) && canonical(placed.facts) === canonical(sent))
       return placed;
     if (placed && !("refused" in placed)) await placed.dispose().catch(() => undefined);
@@ -478,6 +474,10 @@ export class SecretUsesThere implements SecretsCommand {
           ended = older;
         }
         if (!this.options.takesFailure?.()) ended = withoutReason(ended);
+        if ("libraryNotLoaded" in ended && !this.options.takesLibraryNotLoaded?.()) {
+          const { libraryNotLoaded: _libraryNotLoaded, ...older } = ended;
+          ended = older;
+        }
       } catch {
         ended = { outcome: "failed" };
       } finally {
@@ -499,16 +499,20 @@ export class SecretUsesThere implements SecretsCommand {
     await this.options.home.use({ op: "ended", request, result });
   }
 
-  private bind(input: UseCheckInput, runDir: string) {
+  private async bind(input: UseCheckInput, runDir: string, inPlace = false) {
+    const run = { argv: input.argv, cwd: input.cwd ?? "", env: input.env };
+    const environment = await this.options.environmentOf?.();
+    if (environment) {
+      if (!this.options.takesEnvironment?.())
+        throw new Error("The home does not take a run in an environment.");
+      return prepareInside(run, environment, runDir, inPlace);
+    }
     return prepareRecipient(
-      {
-        argv: input.argv,
-        cwd: input.cwd ?? "",
-        env: input.env,
-        commands: this.options.commandFolders ?? [],
-      },
+      { ...run, commands: this.options.commandFolders ?? [] },
       runDir,
       this.options.environment().PATH ?? "",
+      undefined,
+      inPlace,
     );
   }
 

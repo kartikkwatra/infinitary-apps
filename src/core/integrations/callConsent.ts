@@ -1,17 +1,21 @@
 import type { ReviewVerdict } from "@shared/actionGate";
+import { type AllowWhy, dayStart } from "@shared/allowMenu";
 import type { ApprovalMode } from "@shared/approvalMode";
-import type { IntegrationYeses } from "../yeses/integrationYeses";
+import { type IntegrationYeses, scopeOf } from "../yeses/integrationYeses";
 import {
   type ActionCover,
   type ActionWrite,
   cover,
+  type ModeKeep,
   type OutsideCaller,
 } from "../yeses/outsideYeses";
 import type { IntegrationActionSpec, IntegrationAnswer, IntegrationCaller } from "./binding";
 import { INTEGRATIONS_COMMAND } from "./commandWords";
 import type { IntegrationRow as Row } from "./connectionNames";
+import type { AskedCall } from "./keptAsks";
 import { placeAsks } from "./placeAsks";
 import type { IntegrationsServiceOptions } from "./serviceTypes";
+import { whyActionAsks } from "./whyAsks";
 
 /**
  * The facts the one consent check (`cover`, src/core/yeses/outsideYeses.ts)
@@ -23,12 +27,38 @@ import type { IntegrationsServiceOptions } from "./serviceTypes";
 export class CallConsent {
   constructor(
     private readonly yeses: IntegrationYeses,
-    private readonly options: Pick<IntegrationsServiceOptions, "store" | "crew" | "readers">,
+    private readonly options: Pick<
+      IntegrationsServiceOptions,
+      "store" | "crew" | "readers" | "asks" | "now"
+    >,
   ) {}
 
   /** The caller is an unsafe data reader's task (docs/agents-reach.md, "An unsafe data reader"). */
   isReader(caller: IntegrationCaller): boolean {
     return caller.kind === "task" && this.options.readers?.is(caller.taskId) === true;
+  }
+
+  /** A crewmate's asked call with why it asks; a reader's own card says why it always does. */
+  withWhy<Call extends Pick<AskedCall, "caller" | "connection" | "spec" | "input">>(
+    asked: Call,
+    mode?: ModeKeep,
+  ): Call & { why?: AllowWhy } {
+    const { caller, connection, spec, input } = asked;
+    if (caller.kind !== "task" || this.isReader(caller)) return asked;
+    const now = (this.options.now ?? Date.now)();
+    const { place } = scopeOf(spec, input);
+    return {
+      ...asked,
+      why: whyActionAsks({
+        connection,
+        action: spec.name,
+        ...(place ? { place } : {}),
+        ...(mode ? { mode } : {}),
+        allowances: this.yeses.taskYesesNow(caller.taskId, connection, spec),
+        past: this.options.asks?.past?.(caller.taskId, dayStart(now)),
+        now,
+      }),
+    };
   }
 
   /** The crew's mode on the computer a task runs on; the first mate and a panel work under none. */
@@ -106,6 +136,25 @@ export class CallConsent {
     const { binding, connection } = row;
     const text = await binding.insteadOfAsking?.(connection.id, spec.name, input, caller.taskId);
     return text === undefined ? undefined : { text, refused: "refused" };
+  }
+
+  /**
+   * The words a kept ask's yes is named by (`IntegrationBinding.scopeWords`),
+   * or why the call is answered with no card. A reader's card offers no yes to name.
+   */
+  async scopeWords(
+    caller: IntegrationCaller,
+    { binding, connection }: Row,
+    spec: IntegrationActionSpec,
+    input: unknown,
+  ): Promise<{ words?: string } | { refused: IntegrationAnswer }> {
+    if (this.isReader(caller)) return {};
+    try {
+      return (await binding.scopeWords?.(connection.id, spec.name, input)) ?? {};
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      return { refused: { text, refused: "refused" } };
+    }
   }
 
   /**

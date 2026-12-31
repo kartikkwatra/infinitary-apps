@@ -242,6 +242,79 @@ import XCTest
         try await leaves(0, atEndLess: 0)
     }
 
+    /// A 2,437-point note read on an iPhone 17 Pro, as its scroller reported it: 1,767 points of travel while the chrome is
+    /// aside, 90 of them the end zone, reached by a coast of 45 points a frame.
+    private func reading(to left: Double) -> PhoneMessageContext {
+        let context = PhoneMessageContext()
+        context.besideRow = true; context.rowHeight = 64; context.bottomSafe = 34
+        context.readerScrolls = true
+        var offset = 0.0
+        while offset < 1_767 - left {
+            context.chromeScrolled(offset: offset, travel: context.chromeHidden ? 1_767 : 1_821, zone: 90)
+            offset += 45
+        }
+        context.chromeScrolled(offset: 1_767 - left, travel: 1_767, zone: 90)
+        return context
+    }
+
+    /// The captain: "if i just swipe really quickly which causes a big scroll momentum, and the scroll auto reaches the
+    /// end, the whole UI will "bounce" a bit". The bar and the room under the words move only once the coast is over: moved
+    /// under it, UIKit carries the words past their new end and pulls them back in one frame.
+    func testACoastIntoTheEndMovesTheChromeOnlyOnceItRests() {
+        let context = reading(to: 0)
+        XCTAssertTrue(context.chromeHidden, "The top bar and the room under the words moved while the words still coasted")
+        XCTAssertEqual(context.chromeRide, 1, "The row and the foot are all the way in as the words reach their end")
+        context.readerScrolls = false
+        XCTAssertFalse(context.chromeHidden, "At rest at the end everything is back")
+    }
+
+    /// The captain: "when the scroll reaches near the bottom, there's a weird state where the UI doesn't look quite right".
+    /// Their picture is a note at rest 40 points from its end, its row and its choices part way in.
+    func testAScrollThatRestsNearTheEndLeavesNothingPartWay() {
+        for left in [80.0, 40, 14, 2] {
+            let context = reading(to: left)
+            context.readerScrolls = false
+            XCTAssertFalse(context.chromeHidden, "At rest \(left) points from the end, the row stands \(context.chromeRide) of the way in")
+        }
+        let reading = reading(to: 600)
+        reading.readerScrolls = false
+        XCTAssertTrue(reading.chromeHidden, "A rest in the middle of the words keeps the room for reading")
+    }
+
+    /// The ask's words "the scroll auto reaches the end": the carry leaves the words at their end, not past it. Left 0.67
+    /// points past it, the next touch sprang a card back and the tap on its log link pressed nothing.
+    func testACarryLeavesTheWordsAtTheirEnd() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 600)
+        let page = UIScrollView(frame: window.bounds)
+        page.contentInsetAdjustmentBehavior = .never
+        page.contentSize = CGSize(width: width, height: 2_437)
+        let hold = PhoneWordsHold()
+        page.addSubview(PhoneWordsHoldFinder.Finder(hold))
+        let controller = UIViewController()
+        controller.view.addSubview(page)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let end = 1_837.0, thirds = [29.0, 48, 77, 144, 164, 165, 172, 220, 243, 259]
+        for by in thirds.map({ $0 / 3 }) {
+            page.contentOffset.y = end - by
+            let from = page.contentOffset.y
+            hold.carry(by: end - from, for: PhoneTheme.quickSeconds)
+            var last = from, still = 0
+            var deadline = PhoneWaitDeadline(10)
+            // The carry's last frames move under a pixel, so it is over only once the offset stood for a quarter second.
+            while last == from || still < 25 {
+                if deadline.expired() { return XCTFail("The words never moved the \(by) points to their end") }
+                try await Task.sleep(for: .milliseconds(10))
+                still = page.contentOffset.y == last ? still + 1 : 0
+                last = page.contentOffset.y
+            }
+            XCTAssertEqual(last, end, accuracy: 0.2, "Carried \(by) points, the words stand \(last - end) points past their end")
+        }
+    }
+
     /// Panels on an iPhone 16 Pro, 393 by 852 points: a 59-point window top, the 54-point bar that leaves with reading and
     /// a 39-point foot, which leave the column 700 points.
     private func panelsTop(line: CGFloat = 0) -> PhonePanelsTop {

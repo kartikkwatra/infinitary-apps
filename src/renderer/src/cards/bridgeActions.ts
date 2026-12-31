@@ -1,3 +1,4 @@
+import { hasBuildMenu } from "@shared/buildMenu";
 import type { CardAction } from "@shared/cards";
 import { asksSecondRead } from "@shared/reviewAdvice";
 
@@ -21,12 +22,19 @@ import { asksSecondRead } from "@shared/reviewAdvice";
  * the host keeps the card off the stack, which only the captain may ask.
  * So are Critique on a plan card and Advise on a Review finding card: each
  * starts another model's read, which only the captain's own press may.
+ * So is the approval that opens the settings menu: a body's press would file
+ * the plan's builds without the settings the card shows.
  */
 export function bridgeActionIds(actions: readonly CardAction[]): string[] {
   const effectIds = new Set(
     actions
       .filter(
-        (action) => action.effect || action.until || asksSecondRead(action) || action.sendDraft,
+        (action) =>
+          action.effect ||
+          action.until ||
+          asksSecondRead(action) ||
+          hasBuildMenu(action) ||
+          action.sendDraft,
       )
       .map((action) => action.id),
   );

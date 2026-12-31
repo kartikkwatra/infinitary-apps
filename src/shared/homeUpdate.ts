@@ -89,7 +89,7 @@ export const HOME_STOPS_MAX = 200;
  * - `resuming`: after the restart, `waitingFor` names each task not started again.
  * - `failed`: `problem` says what happened; Update tries again while `offered` is set.
  *
- * Optional fields an older view ignores: `until` while saving, and `letGo`,
+ * Optional fields an older view ignores: `until` and `words` while saving, and `letGo`,
  * which only a home from before the save's limit cut what still ran sends
  * (`update-save-limit.md`); a view reads it as `offered`.
  */
@@ -138,6 +138,12 @@ export const homeUpdateSchema = z.object({
   problem: z.string().nullable(),
   /** Saving: when the save's limit passes and what still runs is cut, in milliseconds since the epoch. */
   until: z.number().optional(),
+  /**
+   * Saving: the update waits until the words written or dictated in a window
+   * on the home are sent or cleared, with `waitingFor` empty (docs/alpha.md,
+   * "Words not yet sent"; `update-waits-for-words.md`).
+   */
+  words: z.literal(true).optional(),
   /** Sent only by an older home, whose save's limit let the update go; read as its offer. */
   letGo: updateLetGoSchema.optional(),
   /**
@@ -199,6 +205,7 @@ export function homeUpdateOf(
     return said("saving", {
       waitingFor: work.tasks,
       ...(work.until === undefined ? {} : { until: work.until }),
+      ...(work.words ? { words: true } : {}),
     });
   if (status.phase === "downloading")
     return said("downloading", status.percent === undefined ? {} : { percent: status.percent });

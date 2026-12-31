@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup がまたオンになったので、Infinitary は自動再起動をそのままにしました。",
   "fseventsdOffThere": "管理者の確認画面は {computer} にのみ表示されます。その Mac の Infinitary で「自動再起動をオフにする」を押してください。",
   "fseventsdOffer": "再起動すると、このメモリの大半が解放される見込みです。macOS が管理者の承認を求め、Infinitary は先に 10 秒間の診断サンプルを保存します。ファイルを監視するアプリは開き直しが必要な場合があります。",
-  "fseventsdPressureLine": "{heading} · fseventsd のメモリ使用量：{size} GB",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd のメモリ使用量：{size} GB",
   "fseventsdReadingChanged": "測定値が変わりました。Infinitary は再起動を要求していません。",
   "fseventsdRecovered": "{computer} で {size} を解放しました",
   "fseventsdReplaced": "{computer} のファイル変更サービスが再起動しました",

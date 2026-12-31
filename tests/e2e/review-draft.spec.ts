@@ -30,7 +30,7 @@ import { pressKey } from "./windowKeys";
  * INF-8759's approved plan, piece 2, from publication to merge: in a project
  * whose merges need a review, the crew's pull request opens as a draft, so
  * no teammate is asked before the captain's click; the strip reads "#42 ·
- * draft · your click marks it ready" and names who the click asks;
+ * draft, your click marks it ready" and names who the click asks;
  * the button reads Send for review, and one click marks the draft ready and
  * keeps the approval; Activity names who the host asked; once a reviewer
  * approves, the kept approval merges that version, once.
@@ -148,7 +148,7 @@ test("github: the crew's draft goes for review on the click, a named reviewer is
     const button = page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true });
     await expect(button).toBeVisible({ timeout: 30_000 });
     const strip = factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title));
-    await expect(strip.cell("change")).toContainText(`#100 · ${m.settleChangeDraft()}`);
+    await expect(strip.cell("change")).toContainText(`#100\u2003${m.settleChangeDraft()}`);
     await expect(strip.approval).toContainText(m.settleApprovalDraftAsksOwners({ who: "@alice" }));
     await regionShot(card, test.info().outputPath("evidence", "github-draft-card.png"));
     await heroShot(launched.app, page, {
@@ -338,7 +338,7 @@ test("gitlab: the crew's draft goes for review on the click, names who may appro
     const button = page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true });
     await expect(button).toBeVisible({ timeout: 30_000 });
     const strip = factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title));
-    await expect(strip.cell("change")).toContainText(`!1 · ${m.settleChangeDraft()}`);
+    await expect(strip.cell("change")).toContainText(`!1\u2003${m.settleChangeDraft()}`);
     // GitLab requests no one on ready: Alice is who may approve, never "asked".
     await expect(strip.approval).toContainText(m.settleApprovalDraftEligible({ who: "@alice" }));
     await regionShot(card, test.info().outputPath("evidence", "gitlab-draft-card.png"));

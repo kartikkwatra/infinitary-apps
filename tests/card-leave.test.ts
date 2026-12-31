@@ -51,7 +51,9 @@ it("rejects a second close caller and out-of-order documentation through the lin
 
 // INF-9684 part decline-words: decision Put aside rest words say it still waits and Decline ends it; notes and attention keep theirs.
 it("gives decisions their own Put aside rest words while notes and app cards keep theirs", () => {
-  expect(CARD_LEAVE.decision.restWords).toBe("Put aside · still waits on you; Decline ends it");
-  expect(CARD_LEAVE.note.restWords).toBe("Put aside · waits in Tasks, back when it changes");
-  expect(CARD_LEAVE.attention.restWords).toBe("Put aside · waits in Tasks, back when it changes");
+  expect(CARD_LEAVE.decision.restWords).toBe("Put aside\u2003still waits on you; Decline ends it");
+  expect(CARD_LEAVE.note.restWords).toBe("Put aside\u2003waits in Tasks, back when it changes");
+  expect(CARD_LEAVE.attention.restWords).toBe(
+    "Put aside\u2003waits in Tasks, back when it changes",
+  );
 });

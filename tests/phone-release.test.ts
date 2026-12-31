@@ -642,11 +642,12 @@ describe("the dispatched workflow's gate", () => {
       }
       return ran;
     };
-    expect(executeGate("success")).toEqual(["release_request", "upload"]);
+    const checkouts = ["awake-checkout", "checkout"];
+    expect(executeGate("success")).toEqual([...checkouts, "release_request", "upload"]);
     // Either device fails the combined phone job; no failed, skipped, pending or cancelled check signs.
     for (const result of ["failure", "cancelled", "skipped", "pending"])
       expect(executeGate(result)).toEqual([]);
-    expect(executeGate("success", "release_request")).toEqual(["release_request"]);
+    expect(executeGate("success", "release_request")).toEqual([...checkouts, "release_request"]);
     const setup = job.steps.findIndex((step: { uses?: string }) =>
       step.uses?.startsWith("actions/setup-node@"),
     );
@@ -927,9 +928,34 @@ describe("the TestFlight tag", () => {
     await expect(tagRelease(tagEnv, refused.request)).rejects.toThrow(
       "reading it answered HTTP 404",
     );
-    const denied = github([[403, {}]]);
-    await expect(tagRelease(tagEnv, denied.request)).rejects.toThrow("answered HTTP 403");
-    expect(denied.calls).toHaveLength(1);
+    const unanswered = github([
+      [403, {}],
+      [500, {}],
+    ]);
+    await expect(tagRelease(tagEnv, unanswered.request)).rejects.toThrow(
+      "answered HTTP 403, and reading it answered HTTP 500",
+    );
+  });
+
+  // A crash fix's six hours with testers need its upload's whole run to pass (docs/android/release-steps.md), so the
+  // rerun after the tag is made by hand passes, even while GitHub still refuses the token.
+  it("names the tag to make by hand when GitHub refuses the run's own token, and passes once it is made", async () => {
+    const missing = github([
+      [403, {}],
+      [404, {}],
+    ]);
+    const refusal = tagRelease(tagEnv, missing.request, "android-v");
+    await expect(refusal).rejects.toThrow(`may not tag ${tagSource}`);
+    await expect(refusal).rejects.toThrow(
+      "Make the tag android-v0.24.0 on that commit with a GitHub sign-in that may change workflow files, then run this failed job again",
+    );
+    const made = github([
+      [403, {}],
+      [200, { object: { type: "commit", sha: tagSource } }],
+    ]);
+    await expect(tagRelease(tagEnv, made.request, "android-v")).resolves.toBe(
+      `android-v0.24.0 already names ${tagSource}.`,
+    );
   });
 
   // Bounded check of the tag rule: whatever GitHub answers, the job's only write creates
@@ -975,10 +1001,12 @@ describe("the TestFlight tag", () => {
             () => true,
             () => false,
           );
+          // GitHub may refuse the run's token before it says that the tag exists.
+          const refused = create === "exists" || create === "forbidden";
           const expected =
             create === "created" ||
-            (create === "exists" && read === "source") ||
-            (create === "exists" &&
+            (refused && read === "source") ||
+            (refused &&
               read === "first build" &&
               (compare === "ahead" || compare === "behind" || compare === "identical"));
           const scenario = `${create}, ${read}, ${compare}`;

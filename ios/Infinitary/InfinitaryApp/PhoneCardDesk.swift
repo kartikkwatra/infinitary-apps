@@ -2,6 +2,16 @@ import InfinitaryKit
 import Observation
 import SwiftUI
 
+/// A place in a card's face, in points down its scroller's content: what stood at the view's top, and where the words under
+/// the head began. A revision can grow the head, as its first "Revised" line does, so a place among the words moves with
+/// them.
+struct PhoneReadPlace: Equatable {
+    var fromTop: Double
+    var wordsTop: Double
+
+    func scroll(wordsTop now: Double) -> Double { fromTop >= wordsTop ? fromTop + now - wordsTop : fromTop }
+}
+
 /// What a card's pane keeps across a revision that builds it again (INF-2565): the side it shows, how much of its thread
 /// the captain has read, and the offer the face last showed, so the back marks a revision that came while it showed.
 /// A Keep that could not finish raises its card again with new passes, which builds the pane again, so the words saying
@@ -22,6 +32,9 @@ struct PhoneCardSide: Equatable {
     /// INF-2565, the captain: "i don't think we should auto flip". A revision gives the card a new offer, so its pane is
     /// built again to draw the new body; the side it shows and the thread it has read live here and outlast that.
     var side = PhoneCardSide()
+    /// Where the face was being read, and what it drew (`PhoneCard.faceID`): a revision builds the pane again, whose face
+    /// goes back to this place once its body is as tall (`PhoneCardPane.keepPlace`). Unobserved: nothing draws from it.
+    @ObservationIgnored var place: (offer: String, read: PhoneReadPlace)?
     /// INF-5608 piece 2: the field's photos, kept here past the pane, so a refused press brings them back to it.
     var photos: [PhonePhoto] = []
     /// How much of the pane is built. The card underneath the deck builds one part at a turn of the run loop, so no turn
@@ -81,11 +94,15 @@ enum PhoneCardPart: Int, CaseIterable, Comparable {
     }
 }
 
-/// What a call's voice reaches on the shown card's own pane: its scroller and its minus (`PhoneCards.voiceMove`). Only
-/// the shown pane fills it, naming its card, so a move never reaches a card beside the shown one.
+/// What a call's voice reaches on the shown card's own pane: its scroller, its sections and its minus
+/// (`PhoneCards.voiceMove`). Only the shown pane fills it, naming its card, so a move never reaches a card beside the
+/// shown one.
 @MainActor final class PhoneVoiceHooks {
+    /// How long a move's answer waits for its card to come forward, as the Mac's window waits for a go-to's.
+    static let landWait = Duration.seconds(2)
     var card: String?
     var scroll: ((Int) -> Bool)?
+    var showSection: (@MainActor (PhoneVoiceMove, @escaping @MainActor () -> String?) async -> PhoneVoiceMoved)?
     var putAside: (() -> Void)?
 }
 
@@ -120,7 +137,7 @@ struct PhoneVoiceScroll: Equatable {
 
     /// A card off the stack comes back on its face.
     func turnBack(except ids: Set<String>) {
-        for (id, desk) in desks where !ids.contains(id) { desk.side = PhoneCardSide() }
+        for (id, desk) in desks where !ids.contains(id) { desk.side = PhoneCardSide(); desk.place = nil }
     }
 }
 

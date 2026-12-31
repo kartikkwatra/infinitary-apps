@@ -71,10 +71,10 @@ describe("requested answers (INF-2214)", () => {
     expect(inbox.allFor(FIRSTMATE_RECIPIENT)).toEqual([]);
     const saved = inbox.submitResponse(response, actor, path);
     inbox.markDelivered([saved.wakeId]);
-    inbox.releaseAfterProviderFailure([saved.wakeId]);
+    inbox.holds.releaseAfterProviderFailure([saved.wakeId]);
     expect(inbox.get(saved.wakeId)?.failures).toBe(1);
     inbox.markDelivered([saved.wakeId]);
-    inbox.resetInFlight();
+    inbox.holds.resetInFlight();
     expect(inbox.get(saved.wakeId)?.deliveredAt).toBeNull();
     inbox.markDelivered([saved.wakeId]);
     expect(inbox.savedResponse(response.responseId)).toMatchObject({

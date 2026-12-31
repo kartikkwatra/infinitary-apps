@@ -1,7 +1,8 @@
-import { type Card, isReadyDecision, mergeHeldOn } from "./cards";
+import { isReadyDecision, mergeHeldOn } from "./cardStanding";
+import type { Card } from "./cards";
 import { currentLanguage } from "./i18n/current";
 import { wordSaid } from "./i18n/said";
-import { waitsOnCaptain } from "./nowPanel";
+import { waitsOnCaptain } from "./stepWaits";
 import { cardMerges, taskMovesOf } from "./taskMoves";
 import type { ProjectView, TaskBoard, TaskView } from "./tasks";
 

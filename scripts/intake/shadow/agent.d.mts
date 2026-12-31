@@ -1,6 +1,6 @@
 export const METHOD_PATH: string;
 export const INPUT_DIR: string;
-export const ROLES: Record<"reader" | "drafter" | "judge" | "checker", { model: string; tools: string[]; answer?: string; sections: string[] }>;
+export const ROLES: Record<"reader" | "drafter" | "judge" | "checker" | "reviewer" | "confirmer" | "closer", { model: string; tools: string[]; answer?: string; timeoutMs?: number; stream?: boolean; sections: string[] }>;
 export const FORBIDDEN_TOOLS: string[];
 export const AGENT_TIMEOUT_MS: number;
 export function methodSections(markdown: string, titles: string[]): string;
@@ -38,3 +38,5 @@ export function runClaude(run: {
   input: string;
   timeoutMs?: number;
 }): Promise<{ stdout: string; stderr: string; code: number | null }>;
+export function askRole(role: string, run: Parameters<typeof runClaude>[0]): Promise<{ stdout: string; stderr: string; code: number | null; plan: { short: boolean; resetsAt: string | null } | null }>;
+export function readStream(stdout: string): { result: string; plan: { short: boolean; resetsAt: string | null } | null };

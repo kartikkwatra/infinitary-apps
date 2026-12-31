@@ -69,6 +69,20 @@ Your sign-in stays on the computer where your first mate lives.
 If a sign-in stops working, a card asks you to sign in again.
 Work that needs it waits until you do.
 
+### An organization that blocks Infinitary
+
+A GitHub organization can limit which apps open its private projects, and GitHub hides them from Infinitary until the organization approves it.
+When GitHub names the organization, **Add project** and your first mate name it too, and a task that cannot start waits on a card that names it.
+There are two ways on:
+
+- One of the organization's owners approves Infinitary on GitHub's page for it, which the card links to.
+  A member can ask them to on the same page.
+- You choose **Use GitHub CLI** in **Settings → Integrations**, on the computer where the task runs.
+  Infinitary asks GitHub CLI for its sign-in only once you choose it.
+
+If the organization asks for its single sign-on instead, the card links to that page on GitHub.
+The task starts by itself once GitHub opens the project.
+
 ### Several accounts on one host
 
 You can sign in to GitHub, GitLab, GitHub Enterprise or Bitbucket with more than one account, and each project uses exactly one of them for everything: cloning, pushing, its pull requests and the name its commits carry.
@@ -156,6 +170,8 @@ On the project's page in **Settings → Projects**, **Runs in** chooses where yo
 In a container, commands reach the network and the task's own copy and folders, not your computer's other files.
 Install the container app yourself and keep it running on each computer that runs the project's tasks, or those tasks do not start.
 Antigravity runs its commands on the computer itself, so it takes no tasks in such a project.
+On a Mac with Apple silicon, the list also offers a Linux or a macOS virtual machine on **Tart**, which you install yourself. The macOS one comes with Xcode.
+A computer's first virtual machine downloads its system, often tens of gigabytes, and macOS lets one Mac run at most two macOS virtual machines at a time.
 A task that has started stays where it is when you change this.
 
 ## Focus on one project
@@ -214,6 +230,7 @@ A project that lives only on the computer where your first mate lives offers **l
 When a change is ready, its crewmate brings you a merge card.
 The card's button says what it does, such as **Merge the pull request**, **Merge the branch** or **Merge in the next batch**.
 If the checks are still running, the button reads **Merge when checks pass**, and Infinitary merges once they pass.
+On GitHub, the workflow runs that count for a pull request are the ones it started and the ones a push to its own branch started; a run started by hand or on a schedule neither holds its merge nor lets it through.
 
 On a project with batched pull requests, the **Batches** panel lets you run its batches by hand, and your first mate does the same when you ask.
 **Start now** starts the waiting batch before the wait between batches ends.
@@ -235,7 +252,8 @@ That line also says how many clash with another change or with the branch your w
 Each change's result shows as soon as its own try ends, and stays until its next try ends.
 The counts stay through a restart and after a batch merges: the line then ends with how long ago the check ran, such as **checked 8m ago**, until a new check replaces it.
 While a held batch's checks run again with its fix, that line counts the waiting changes against the run's version, marked **on early run**, and asks no change to rebuild until that run becomes the batch's version; with no such run, it says how many wait for the batch's repair.
-Its details card, from the panel's header button or a batch's row, which opens it on that batch, lists each failed check, the fix and the changes in the batch, and how each waiting change fits the next batch, including when checked against a held batch's snapshot without mixing waiting work into its repair.
+Its details card, from the panel's header button or a batch's row, which opens it on that batch, says which check failed first and how many more did, who is fixing it and with which fix, and how each waiting change fits the next batch, including when checked against a held batch's snapshot without mixing waiting work into its repair.
+**Checks** and **Changes** fold under it with their counts, and its longer lists show five rows until you ask for the rest.
 
 When your project's checks write its generated files again on a batch (the files its `.gitattributes` marks `linguist-generated`), a change that clashes with the batch only in such files still goes in.
 Those files keep the batch's copy, the batch writes them again, and the batch pull request's description names them.

@@ -1,6 +1,7 @@
 import { type AssistantMessage, getCurrentTools } from "@earendil-works/pi-ai";
 import { CustomApiError } from "./customApiPolicy";
 import type { CustomGeneration } from "./customApiProtocol";
+import { CustomReplyRefusedError } from "./customApiReplyRefused";
 
 /**
  * How many replies in a row may call a tool the request did not offer before
@@ -8,16 +9,6 @@ import type { CustomGeneration } from "./customApiProtocol";
  * once, so a server that never corrects itself would loop without end.
  */
 export const UNOFFERED_TOOL_REPLIES_MAX = 3;
-
-/** The turn ended at the bound; its words carry nothing from the reply. */
-class UnofferedToolError extends CustomApiError {
-  constructor() {
-    super("incompatible");
-    // i18n-exempt: a failed turn's raw words, as every other custom connection failure records them (customApiPolicy.ts)
-    this.message =
-      "The model kept calling tools it was not offered, after being told each time. Review the connection or choose another model.";
-  }
-}
 
 type Messages = CustomGeneration["context"]["messages"];
 
@@ -47,6 +38,7 @@ export function assertUnofferedToolBound(message: AssistantMessage, input: Custo
     const reply = messages[index];
     if (reply?.role !== "assistant" || ["error", "aborted"].includes(reply.stopReason)) continue;
     if (reply.model !== input.model || !callsUnoffered(reply, messages.slice(0, index))) return;
-    if (++earlier === UNOFFERED_TOOL_REPLIES_MAX) throw new UnofferedToolError();
+    if (++earlier === UNOFFERED_TOOL_REPLIES_MAX)
+      throw new CustomReplyRefusedError("tool-not-offered");
   }
 }

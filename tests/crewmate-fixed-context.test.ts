@@ -1,9 +1,8 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { decode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { appToolAxi, type BridgeToolSpec, type JsonSchema } from "../src/core/axi/appToolCommands";
 import {
+  APP_AXI_COMMAND,
   APP_TOOL_COMMANDS,
   type AppToolVerbDef,
   appCommandForTool,
@@ -12,14 +11,8 @@ import {
   FORGE_AXI_COMMAND,
   TASK_AXI_COMMAND,
 } from "../src/core/axi/appToolRegistry";
-import {
-  commandOnlyNote,
-  commandOnlyTools,
-  ruleSentence,
-  servedAsTools,
-} from "../src/core/axi/appToolSwitch";
 import { runTaskAxiCli } from "../src/core/axi/cli";
-import { claudeToolServer } from "../src/core/claude/claudeTaskTools";
+import { appCommandsNote, ruleSentence } from "../src/core/axi/servedAppCommands";
 import { renderRigorSection } from "../src/core/orchestrator/intentBrief";
 import { SAVED_STORY_RULE } from "../src/core/pi/cardTool";
 import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
@@ -87,12 +80,12 @@ const KINDS: (CrewmateProcedureFacts | undefined)[] = [
   { delivery: "none", rigor: "none" },
 ];
 
-// A session on tools holds its command-only tools in its shell, told by a note, never as typed
-// tools (`crewSession.ts`), so a reading counts the note and not their schemas (INF-17052).
-const boundTools = bindTools(CREWMATE_TOOLS, crewmateToolDelegate());
-const tools = piToolsOf(servedAsTools(boundTools));
-const shellNote = commandOnlyNote(commandOnlyTools(boundTools));
-const readerTools = piToolsOf(bindTools(NON_BRIDGED_CREWMATE_TOOLS, crewmateToolDelegate()));
+// A session holds the app's tools in its shell, told by a note, never as typed tools
+// (`crewSession.ts`), so a reading counts the note and not their schemas (INF-17052).
+const shellNote = appCommandsNote(
+  CREWMATE_TOOLS.filter((tool) => appCommandForTool(tool.name)?.command !== APP_AXI_COMMAND),
+);
+const tools = piToolsOf(bindTools(NON_BRIDGED_CREWMATE_TOOLS, crewmateToolDelegate()));
 const commandHelp = servedCommandHelp();
 
 function servedPrompt(systemPrompt: string): string {
@@ -553,6 +546,7 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
     // INF-17646's approved plan, part `followup-priority`, puts followup's test for high under its
     // template, and the tool's sentence to search for an existing task first, since the prompt no
     // longer says to report under its key: rules three and four, the tool's own text too.
+    // INF-21687's plan and the captain's choice to add the line put its rule on names there: rule five.
     const verbs = CREWMATE_COMMANDS.flatMap((def) => def.verbs as readonly AppToolVerbDef[]);
     const toolOf = (verb: AppToolVerbDef) => CREWMATE_TOOLS.find((tool) => tool.name === verb.tool);
     const described = verbs
@@ -563,13 +557,13 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
       return tool ? (verb.rulesUnder ?? []).flatMap((rule) => ruleSentence(tool, rule) ?? []) : [];
     });
     const describedTokens = Math.ceil([...described, ...rules].join("\n    ").length / 4);
-    expect(rules).toHaveLength(4);
+    expect(rules).toHaveLength(5);
     expect(lineTokens).toBeLessThan(920 + describedTokens);
 
     const rows = RUNTIMES.flatMap((runtime) =>
       KINDS.map((kind) => {
         const systemPrompt = `${promptFor(runtime, kind)}\n${block}`;
-        const tokens = countFixed({ systemPrompt, tools: readerTools });
+        const tokens = countFixed({ systemPrompt, tools });
         return { label: label(runtime, kind), tokens };
       }),
     );
@@ -595,7 +589,7 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
         localInputFits(
           {
             systemPrompt: worstCommandPrompt,
-            tools: readerTools,
+            tools,
             messages: [{ role: "user", content: "x".repeat(rendered.totalChars), timestamp: 0 }],
           },
           OLLAMA_MIN_CONTEXT,
@@ -707,27 +701,14 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
     expect(standingText().split(rule).length - 1).toBe(1);
   });
 
-  it("serves the check_change judgment rule once to Pi and Claude", async () => {
+  it("serves the check_change judgment rule once in its command's whole help", async () => {
     const rule = LEDGER.find(
       ({ home }) =>
         home !== "prompt" && home.command === CHANGE_AXI_COMMAND && home.verb === "check",
     );
     if (!rule) throw new Error("Missing check_change judgment rule in the ledger");
-    const pi = tools.find(({ name }) => name === "check_change");
-    const server = claudeToolServer(bindTools(CREWMATE_TOOLS, crewmateToolDelegate()));
-    const client = new Client({ name: "fixed-context-test", version: "0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    try {
-      await server.instance.connect(serverTransport);
-      await client.connect(clientTransport);
-      const listing = await client.listTools();
-      const claude = listing.tools.find(({ name }) => name === "check_change");
-      expect(pi?.description.split(rule.says).length, "Pi").toBe(2);
-      expect(claude?.description?.split(rule.says).length, "Claude MCP").toBe(2);
-    } finally {
-      await client.close();
-      await server.instance.close();
-    }
+    const { description } = await loadVerbHelp(CHANGE_AXI_COMMAND, "check");
+    expect(description?.split(rule.says).length).toBe(2);
   });
 
   it("leaves the smallest local window room for the conversation it promises", () => {
@@ -801,7 +782,7 @@ describe("the crewmate's protected sentences (INF-6559 part 4)", () => {
         "Make it pass for the work you owe. If it tests work outside your change that is not built yet, take it out of your change and hand the test to the task that builds that work.",
       );
       expect(prompt).toContain(
-        "Name its key in your report; if none owns it, use file_followup for the deferred coverage. Record what you left out in the story's Not done. For a test that was there before, follow the project's rules on removal.",
+        "Name its key in your report; if none owns it, use infinitary-task-axi followup for the deferred coverage. Record what you left out in the story's Not done. For a test that was there before, follow the project's rules on removal.",
       );
     },
   );

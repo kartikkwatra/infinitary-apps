@@ -92,7 +92,7 @@
   "panelCommandRecording": "Идёт запись",
   "panelCouldNotOpen": "Не удалось открыть эту панель. {failure}",
   "panelExpand": "Развернуть панель {title}",
-  "panelExpandFolded": "Развернуть панель {title} · свёрнута, чтобы освободить место",
+  "panelExpandFolded": "Развернуть панель {title}, свёрнута, чтобы освободить место",
   "panelFailingAsk": "Спросить старпома",
   "panelFailingAsked": "Спросили",
   "panelFailingClears": "Панель сама пробует снова, и это сообщение исчезнет при первом удачном чтении.",

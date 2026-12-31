@@ -11,10 +11,10 @@ import type { GithubGatewayService, Target } from "./githubGateway";
 
 /** An accepted start or rerun whose run the watch could not take up. */
 function watchNotStarted(): string {
-  return `The write was accepted, but its run watch could not start. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone. Do not repeat the write.`;
+  return `The write was accepted, but its run watch could not start. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone and watch true. Do not repeat the write.`;
 }
 function noRunNumber(): string {
-  return `The write was accepted, but it supplied no run number to watch. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone. Do not repeat the write.`;
+  return `The write was accepted, but it supplied no run number to watch. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone and watch true. Do not repeat the write.`;
 }
 
 /** The reading after a rerun may race GitHub queuing the job, so it tries a few times. */

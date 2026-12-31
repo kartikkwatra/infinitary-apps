@@ -77,7 +77,7 @@ describe("the Briefing of an upgrade", () => {
 
   it("numbers the highlights by rank with their kind and area, the first across the card and the next beside each other", () => {
     const section = highlightsOf(body);
-    expect(all(section, "h6")).toEqual(["01 / Added · Cards", "02 / Fixed · Tasks"]);
+    expect(all(section, "h6")).toEqual(["01 / Added\u2003Cards", "02 / Fixed\u2003Tasks"]);
     expect(all(section, "h3")).toEqual(["Change change-d", "Change change-c"]);
     const [lead, grid] = section.split('<div class="inf-grid"');
     expect(all(lead ?? "", "h3")).toEqual(["Change change-d"]);
@@ -88,7 +88,7 @@ describe("the Briefing of an upgrade", () => {
     const [outer] = all(body, "summary");
     expect(outer).toBe("All 3 changes");
     expect(body).toMatch(/<details><summary>All 3 changes<\/summary>/);
-    expect(all(body, "summary").slice(1)).toEqual(["Cards · 2 changes", "Tasks · 1 change"]);
+    expect(all(body, "summary").slice(1)).toEqual(["Cards\u20032 changes", "Tasks\u20031 change"]);
     expect(all(body, "li")).toEqual([
       "Change change-d AddedBody of d.",
       "Change change-b ImprovedBody of b.",
@@ -100,16 +100,16 @@ describe("the Briefing of an upgrade", () => {
   it("files an entry that declares no area under Other changes, last", () => {
     const { body: history } = note(null, "0.1.27", { mode: "history" });
     expect(all(history, "summary").slice(1)).toEqual([
-      "Cards · 2 changes",
-      "Tasks · 1 change",
-      "Other changes · 1 change",
+      "Cards\u20032 changes",
+      "Tasks\u20031 change",
+      "Other changes\u20031 change",
     ]);
     expect(all(history, "li").at(-1)).toBe("Change change-a Added");
   });
 
   it("closes on where the notes come from, where to read them again, then the account on X (INF-7353)", () => {
     expect(all(body, "p").slice(-3)).toEqual([
-      "Notes carried in this version · available offline",
+      "Notes carried in this version\u2003available offline",
       "You can read this again from What’s New in the Help menu.",
       "Infinitary is on X: follow @getinfinitary for news between releases.",
     ]);
@@ -168,7 +168,7 @@ describe("other moments", () => {
     expect(title).toBe("Your alpha is now stable");
     expect(all(body, "h3")).toEqual(["No new changes"]);
     expect(body).not.toContain("<details");
-    expect(all(body, "p").at(-1)).toBe("Verified promotion · no repeated changes");
+    expect(all(body, "p").at(-1)).toBe("Verified promotion\u2003no repeated changes");
   });
 
   it("an upgrade with nothing new to this person says so, without claiming a promotion", () => {
@@ -177,7 +177,7 @@ describe("other moments", () => {
     });
     expect(title).toBe("Your app is updated");
     expect(all(body, "p")[1]).toBe("Nothing in this version is new to you.");
-    expect(all(body, "p").at(-1)).toBe("Verified update · no repeated changes");
+    expect(all(body, "p").at(-1)).toBe("Verified update\u2003no repeated changes");
     // What's new opens the newest note that listed changes, so this one names no way back.
     expect(body).not.toContain(READ_AGAIN);
   });
@@ -210,10 +210,10 @@ describe("other moments", () => {
     });
     const summaries = all(body, "summary");
     const at = summaries.indexOf(
-      "Earlier, now verified: stable 0.1.25 to stable 0.1.26 · 1 change",
+      "Earlier, now verified: stable 0.1.25 to stable 0.1.26\u20031 change",
     );
     expect(at).toBeGreaterThan(0);
-    expect(summaries.slice(at + 1)).toEqual(["Cards · 1 change"]);
+    expect(summaries.slice(at + 1)).toEqual(["Cards\u20031 change"]);
   });
 });
 

@@ -35,7 +35,7 @@ The dictation key records into the reply while it has focus, the only key that p
 
 **The first sent message opens the thread beside the card**, and the field moves to the thread's foot, the clip still inside it and nothing else on its row.
 The card's choices move with it, under the field at the thread's foot, in the same order, with Chat after the default at the row's right edge as on a card alone, so a click on one plainly carries the field's words (the captain: "move that action buttons to the safe place below the reply input box so it's clear that the reply text will be taken by any of the action buttons", and later "i wonder why the chat button is not on the right side of the close button?").
-The column is narrower than the card, so there the buttons wrap as one row rather than squeezing their labels: the default and Chat never part, sharing the last line at the trailing edge, and a label never breaks inside a word.
+The column is narrower than the card, so there the buttons wrap as one row rather than squeezing their labels: the default and Chat never part, sharing the last line at the trailing edge, except below a default with a menu too wide to leave Chat room (`ResponseCard.prompt.md`), and a label never breaks inside a word.
 Where no choices come under the field - a card with a secret's masked fields, or a request docked beside a task's browser page - Chat sits alone at the right edge of a row under it.
 A settle card's fact strip stays at the card's foot, where its row was, and its line on what the merge does to the task moves with the choices it describes.
 A card with a secret's masked fields keeps its choices under them while its thread is open, so Save sits with the fields it sends and never under the thread's plain field; words left in the thread's field still go with a press.
@@ -57,14 +57,14 @@ A panel folded only because its rail ends above the input reserves clearance as 
 So does one held on a header-only rail (`docs/renderer.md`, "The header-only fallback").
 The create-your-own-panel slot reserves it as an expanded panel does, so a wide card never covers it.
 A maximized card (`ResponseCard.prompt.md`, "Maximize") keeps its open thread as the right column at the same width rule, on a stage that is the room between the open side panels, or the whole window where they fold or none is open, and the card takes the rest; there are no edge tabs while it is maximized.
-Only if the pair still does not fit does the thread go **in place** - a segmented control in the card's head (`card` · `thread · N`) swaps the body for the message list - which needs a stage under 720px: out of reach at the window's 960px minimum, and the case in the card overlay's panel on a narrow display or at a large Size.
+Only if the pair still does not fit does the thread go **in place** - a segmented control in the card's head (`card` `thread N`) swaps the body for the message list - which needs a stage under 720px: out of reach at the window's 960px minimum, and the case in the card overlay's panel on a narrow display or at a large Size.
 A line that arrives after the thread's first read, the captain's own reply or its author's answer, turns the control to `thread`.
 
-The thread column, top to bottom: a mono micro-label head (`THREAD` alone, `--text-xs`, `.08em` tracking, uppercase, level with the card's head), the message list, the reply row, and the card's choices at its foot.
+The thread column, top to bottom: a micro-label head (`Thread` alone, `--text-sm`, level with the card's head), the message list, the reply row, and the card's choices at its foot.
 The head never repeats the card's author, model or corner: the card beside it already carries them (the captain: "this thread panel should not repeat the task title and model name and the close button, because the attached card already has all of that"), and the card's own minus puts the card and its thread away.
 Its one control is **Collapse thread** at the head's right end, a 28px `IconButton` that is never an ×: a 16px rounded square with a panel line on its right and a chevron pointing LEFT, into the card, because the arrow says where the thread goes (Lucide's `panel-right-open` glyph, whose name is the reverse of its meaning here; the captain found arrows the other way round "the opposite of what user would expect").
 Its drawn label reads "Collapse thread" with the command's key (⌘\), and it names every key in `aria-keyshortcuts`.
-While its author is actively working, the message list ends with the muted mono text `working`, without a crewmate glyph or author prefix; derive this from task activity, never reply-in-flight state.
+While its author is actively working, the message list ends with the muted text `working` in the reading font, without a crewmate glyph or author prefix; derive this from task activity, never reply-in-flight state.
 On a crewmate's card the captain replied under, what the crewmate did last since the captain's newest line follows it on the same row - its task record's Now line, the description it gave the command it runs - in the host line's voice, sans `--fg-3` at `--text-xs`, one line cut with an ellipsis, changing with each command (INF-990 friction 3: "no sign of work" for 41 minutes); before its first command since that line, `working` stands alone.
 A crewmate's interim line - one sentence it posts before long work, declared as interim - is an ordinary author message; the captain's reply still waits, so `working` or the waiting line follows it.
 While the captain's line is the newest on a crewmate's card and its author is not working, the list ends instead with the waiting line: one sentence in the host line's voice - `--fg-3` at `--text-xs`, body leading, sans, with no who and no accent - saying the reply is saved, what holds it and who goes next, and for a held account the way back ("Saved, not sent yet: your Claude plan's allowance is used up and resets 1:10pm.
@@ -80,10 +80,10 @@ The who column is the same width on every row, so the words start at one edge, a
 The captain's who takes `--captain`, the author's `--accent`.
 A host line - "Changed “Checked”; the question and its choices are unchanged", what the author changed instead of answering - is the whole row in `--fg-3` at one step down, with no accent: it is the app speaking, not a party to the conversation.
 The settings a card sent with a captain's reply are never shown as the captain's words (the captain: "captain's message should not visibly show the appended settings value").
-Under the captain's words sits one quiet line, collapsed by default: a mono `--fg-3` button at `--text-xs` with a right-pointing caret and "settings · N values", `--fg-2` on hover, the caret turning down when open.
+Under the captain's words sits one quiet line, collapsed by default: a mono `--fg-3` button at `--text-xs` with a right-pointing caret and "settings N values", `--fg-2` on hover, the caret turning down when open.
 It is a real button with `aria-expanded` and `aria-controls`.
 Opened, it shows a boxed panel below it - `--bg-1`, a `--line-1` border, `--radius-s` - labelled "Settings sent with your reply at" its time.
-The panel holds readable rows in mono `--text-xs`: the key in `--fg-3`, the value in `--fg-1`, and for a question " · changed" or " · as proposed" in `--fg-3`.
+The panel holds readable rows in mono `--text-xs`: the key in `--fg-3`, the value in `--fg-1`, and for a question " changed" or " as proposed" in `--fg-3`.
 A staged JSON snapshot opens into one row per leaf, keyed by its dotted path; a picked option reads as its label, and words written under a question's Something else row follow in curly quotes.
 Where the panel is under 250px wide each key stacks over its value.
 The rows scroll past 240px, and a quiet `--fg-3` note closes the panel: "Sent to the author as context.
@@ -91,7 +91,7 @@ A reply never approves building."
 Opening it near the foot of the list scrolls the panel into view only as far as keeps its own line visible.
 The list scrolls, newest at the bottom, and keeps the reader's place: it follows new messages, the working row and the waiting line only while the reader is within 24px of its bottom, and once they scroll up nothing but their own scroll moves it.
 At the bottom, new messages taller than the list open at their first line; the reader's own reply always takes the list to its bottom.
-While the reader is above the bottom, a jump down floats `--space-2` above the list's bottom edge, centred: a mono `--text-xs` uppercase pill, `--radius-pill`, opaque on `--bg-1`, reading a plain `↓` in `--fg-2` until messages arrive below, then `↓ 1 new` in `--accent` on `--accent-dim`, the pager's "1 new" badge with a down arrow.
+While the reader is above the bottom, a jump down floats `--space-2` above the list's bottom edge, centred: a `--text-xs` pill, `--radius-pill`, opaque on `--bg-1`, reading a plain `↓` in `--fg-2` until messages arrive below, then `↓ 1 new` in `--accent` on `--accent-dim`, the pager's "1 new" badge with a down arrow.
 It never animates, is a Tab stop with the focus ring, and a press goes to the first new message, or the bottom, cut under reduced motion; it leaves at the bottom.
 
 Nothing in the thread resolves the card.
@@ -114,7 +114,7 @@ Any new line - the author's, the app's, or the captain's own reply sent from the
 The collapse is this window's view of this card while it is up, like a dragged width: nothing is saved or sent to the author.
 
 **Working before a thread**: a crewmate's card nobody wrote under has no thread, so while that crewmate's turn runs the card draws a **working row** where the latest line would sit - between the hairline and the field, or above the buttons on a card with no field (INF-16612, the captain: "because I haven't replied to the card, so there's no thread where we show that spinner").
-It is the latest line's shape: the list's still ember dot (`StatusDot` busy, 6px), `working` in mono `--text-xs` `--fg-3`, then the crewmate's Now line once it is no older than the running turn's start, sans `--text-xs` `--fg-3`, one line cut with an ellipsis, and a 14px chevron pointing toward the trailing edge.
+It is the latest line's shape: the list's still ember dot (`StatusDot` busy, 6px), `working` in the reading font at `--text-sm` `--fg-3`, then the crewmate's Now line once it is no older than the running turn's start, sans `--text-xs` `--fg-3`, one line cut with an ellipsis, and a 14px chevron pointing toward the trailing edge.
 It is a button named "Crewmate working, show its conversation"; a click, Enter or Space opens the task's Crewmate tab in front of the card, which Hide returns to.
 Unlike the status line it holds no room: when the turn ends the row goes and the field moves back up under the hairline.
 One place at a time says the answerer works: the thread's row while it is open, the latest line while it is collapsed, this row before any message; a first mate card with no thread shows none, since the composer's mark says the first mate works.
@@ -155,8 +155,9 @@ No incoming revision scrolls the card automatically; a collapsed thread keeps it
 ## An ended card's line
 
 When its author ends a card the user has seen, the thread opens beside it with one app line, in the app's quiet row: who ended it (`Its crewmate` or `Your first mate`), the reason it gave, and "Nothing on it waits on you.", with its time.
+When its task's close took the card down before the user answered, the line instead names the task, how it ended and that nothing on the card was done; on a card that asked nothing, kept for what the user has not sent, it says only that the card ended when the task closed.
 Under it sits a small secondary `Close card` button, a Tab stop, which closes the card as the footer's Close does.
-No waiting line follows it, and the line is never saved on the thread: the card's past view reads "Withdrawn by its author".
+No waiting line follows it, and the line is never saved on the thread: the card's past view reads "Withdrawn by its author", or "Taken down when the task ended".
 The line sits among the messages by when the card ended, so a line written after it, such as the one below naming the work the reply started, reads under it.
 
 ## The line naming the work a reply started

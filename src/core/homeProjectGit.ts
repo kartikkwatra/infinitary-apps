@@ -6,6 +6,7 @@ import { type GitRouteHandle, isRepository, openGitRoute } from "./forge/gitEndp
 import type { ForgeSignIns } from "./forge/signIns";
 import type { HostAppInfo } from "./host";
 import type { AppPaths } from "./paths";
+import { ownedBranches } from "./tasks/ownedBranches";
 import type { TaskService } from "./tasks/taskService";
 import type { RepoRegistry } from "./workspace/repoRegistry";
 
@@ -52,16 +53,10 @@ export function attachHomeProjectGit(
 ) {
   // What a task's push may move (docs/forge.md, "Crew git through the app"):
   // its recorded branch and each branch it named through the app by
-  // opening a change from it; a closed task's key opens nothing.
+  // opening a change from it; a closed task's key opens nothing, and the
+  // branches it created wait for its close's stops (`takeCreated`).
   gitRoute.attach({
-    ownedBranches: (taskId) => {
-      const task = tasks.get(taskId);
-      const declared = tasks
-        .changesFor(taskId)
-        .filter((change) => change.raisedBy.task === taskId)
-        .map((change) => change.head.branch);
-      return [...(task?.branch ? [task.branch] : []), ...declared];
-    },
+    ownedBranches: (taskId) => ownedBranches(tasks, taskId),
     workingBranches: (forgeHost, repository) =>
       repos
         .list()
@@ -75,7 +70,10 @@ export function attachHomeProjectGit(
     accountFor: (owner, forgeHost, repository) => {
       const of = (repo: { forgeAccount?: string | undefined }) =>
         repo.forgeAccount ? { account: repo.forgeAccount } : {};
-      const repoId = owner.kind === "task" ? tasks.get(owner.taskId)?.repoId : undefined;
+      const repoId =
+        owner.kind === "task" || owner.kind === "cleanup"
+          ? tasks.get(owner.taskId)?.repoId
+          : undefined;
       const own = repoId ? repos.get(repoId) : undefined;
       if (own?.host?.name === forgeHost) return of(own);
       const named = repos
@@ -85,7 +83,7 @@ export function attachHomeProjectGit(
     },
   });
   tasks.onChange((change) => {
-    for (const taskId of change.removed) gitRoute.endpoint.revoke(taskId);
+    for (const taskId of change.removed) gitRoute.endpoint.forget(taskId);
     for (const taskId of change.taskIds) {
       const status = tasks.get(taskId)?.status;
       if (status === "done" || status === "dropped") gitRoute.endpoint.revoke(taskId);

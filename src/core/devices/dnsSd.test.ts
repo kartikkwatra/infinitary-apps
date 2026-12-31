@@ -88,6 +88,29 @@ describe("Macs nearby through dns-sd", () => {
 });
 
 /**
+ * Outside issue #2310: the search for the home stops a run that passed its
+ * limit and starts another on the next try, so one that ignores the stop must
+ * not stay behind.
+ */
+describe("a run of dns-sd that ignores its stop", () => {
+  it("is ended all the same", async () => {
+    const program = standInDnsSd([], { untilStopped: true, ignoresStop: true });
+    const run = runDnsSd(program)(["-B", "_infinitary._tcp", "local."], {
+      line: () => {},
+      ended: () => {},
+    });
+    await expect.poll(() => runs(program)).toHaveLength(1);
+    const [pid = 0] = runs(program);
+    try {
+      run.stop();
+      await expect.poll(() => alive(pid), { timeout: 4_000 }).toBe(false);
+    } finally {
+      if (alive(pid)) process.kill(pid, "SIGKILL");
+    }
+  });
+});
+
+/**
  * INF-64 piece 1: an announcement (`dns-sd -R`) has no end of its own, so it
  * is held by the app's pipe and ends with it (docs/devices.md, "Announcing to
  * a phone"). Through the same stand-in program; never macOS's own dns-sd.

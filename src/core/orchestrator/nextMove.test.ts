@@ -1070,12 +1070,12 @@ describe("the next-move check (INF-3846 piece 2)", () => {
       expect(told).toContain(
         `a crewmate's filing from ${origin.key} "Fix the settle card's follow-up rows"`,
       );
-      expect(told).toContain("start it now with update_task start_now");
-      expect(told).toContain("update_task start_policy when-ready and blocked_by");
+      expect(told).toContain("start it now with infinitary-task-axi update start_now");
+      expect(told).toContain("infinitary-task-axi update start_policy when-ready and blocked_by");
       expect(told).toContain(
-        "leave it for the captain's Start with update_task verdict and priority",
+        "leave it for the captain's Start with infinitary-task-axi update verdict and priority",
       );
-      expect(told).toContain("drop it with update_task drop and a reason");
+      expect(told).toContain("drop it with infinitary-task-axi update drop and a reason");
       expect(h.sorts.filter((row) => row.taskId === filing.id).map((row) => row.rule)).toEqual([
         "next-move-wake",
       ]);

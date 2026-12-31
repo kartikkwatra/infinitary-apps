@@ -195,7 +195,9 @@ describe("a crewmate's start_program (INF-3022)", () => {
       () => expect(h.heard().filter((text) => text.includes(`Your program`))).toHaveLength(1),
       WAIT,
     );
-    expect(h.heard().join(" ")).toContain(`Read its result with tasks key ${program.key}`);
+    expect(h.heard().join(" ")).toContain(
+      `Read its result with infinitary-task-axi tasks key ${program.key}`,
+    );
     expect(h.tasks.latestResult(program.id)?.value).toEqual({ value: "capped" });
     // The crewmate reads the result; the first mate hears no end of its own.
     expect(h.ops.filter((line) => line.includes(`the program on task ${program.key}`))).toEqual([]);
@@ -255,7 +257,9 @@ describe("a crewmate's start_program (INF-3022)", () => {
         ),
       WAIT,
     );
-    expect(h.heard().join(" ")).toContain("raise it with start_program program and bound");
+    expect(h.heard().join(" ")).toContain(
+      "raise it with infinitary-task-axi program program and bound",
+    );
     expect(h.ops.filter((line) => line.includes("reached its bound of"))).toEqual([]);
 
     expect(await h.spec?.onStartProgram?.({ program: program.key, bound: 1 })).toContain(
@@ -433,7 +437,7 @@ describe("a crewmate's start_program (INF-3022)", () => {
     expect(h.spec?.onStartProgram).toBeUndefined();
     // INF-8592 finding 3 part 2: a brief that asks for a program is told it has none.
     expect(String(h.sessions[0]?.promptCalls[0])).toContain(
-      "start_program is not served to this task, because the captain switched the Programs runbook off",
+      "infinitary-task-axi program is not served to this task, because the captain switched the Programs runbook off",
     );
   });
 
@@ -453,7 +457,9 @@ describe("a crewmate's start_program (INF-3022)", () => {
   it("starts a program from a task with no project, its parts in working copies of the default workspace", async () => {
     const h = await started({ noProject: true });
     expect(h.tasks.get(h.taskId)?.repoId).toBeNull();
-    expect(String(h.sessions[0]?.promptCalls[0])).not.toContain("start_program is not served");
+    expect(String(h.sessions[0]?.promptCalls[0])).not.toContain(
+      "infinitary-task-axi program is not served",
+    );
     const answer = await h.spec?.onStartProgram?.({
       title: "Cap each renderer",
       goal: "Cap the result each renderer draws at 4 KiB.",

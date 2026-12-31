@@ -10,6 +10,8 @@ export type WatchPlace = {
   recursive: boolean;
   /** It holds tasks' folders (`crewmates/`), whose own temporary and move folders the watch skips. */
   inTasks: boolean;
+  /** Folder names the watch never enters at any depth, such as `node_modules`. */
+  skipNames?: readonly string[];
 };
 
 /** What a watch tells the stream. */
@@ -20,6 +22,8 @@ export type WatchHeard = {
   lost: () => void;
   /** A folder that could not be watched; the look over the record covers it instead. */
   failed: (dir: string, why: string) => void;
+  /** A watch that stopped after it opened, told after `lost`; it names nothing more. */
+  broke?: (dir: string, why: string) => void;
 };
 
 /**
@@ -43,13 +47,19 @@ function openWatches(fs, path, places, skipped, persistent, heard) {
   const watchers = [];
   for (const place of places) {
     const options = { recursive: place.recursive, persistent };
-    if (place.inTasks) options.ignore = inTask;
+    const names = new Set(place.skipNames || []);
+    const named = (name) => name.split(/[\\\\/]/).some((part) => names.has(part));
+    if (place.inTasks || names.size > 0)
+      options.ignore = (name) => (place.inTasks && inTask(name)) || named(name);
     try {
       const watcher = fs.watch(place.dir, options, (_event, name) => {
         if (name === null) return heard.lost();
         heard.touched(path.join(place.dir, name.toString()));
       });
-      watcher.on("error", () => heard.lost());
+      watcher.on("error", (error) => {
+        heard.lost();
+        if (heard.broke) heard.broke(place.dir, String(error));
+      });
       watchers.push(watcher);
     } catch (error) {
       heard.failed(place.dir, String(error));
@@ -92,6 +102,9 @@ openWatches(require("node:fs"), require("node:path"), workerData.places, workerD
   failed(dir, why) {
     parentPort.postMessage({ kind: "failed", dir, why });
   },
+  broke(dir, why) {
+    parentPort.postMessage({ kind: "broke", dir, why });
+  },
 });
 `;
 
@@ -101,7 +114,12 @@ type OpenWatches = (
   places: readonly WatchPlace[],
   skipped: readonly string[],
   persistent: boolean,
-  heard: { touched: (abs: string) => void; lost: () => void; failed: WatchHeard["failed"] },
+  heard: {
+    touched: (abs: string) => void;
+    lost: () => void;
+    failed: WatchHeard["failed"];
+    broke?: WatchHeard["broke"];
+  },
 ) => () => void;
 
 /** Opens the watches on the calling thread, where a system's own recursive watch costs the thread nothing (macOS and Windows); answers how to close them. */
@@ -116,6 +134,7 @@ export function watchHere(
     touched: (abs) => heard.touched([abs]),
     lost: heard.lost,
     failed: heard.failed,
+    broke: heard.broke,
   });
 }
 
@@ -148,11 +167,12 @@ export class WatchThread {
         message:
           | { kind: "touched"; paths: string[] }
           | { kind: "lost" }
-          | { kind: "failed"; dir: string; why: string },
+          | { kind: "failed" | "broke"; dir: string; why: string },
       ) => {
         if (this.ended) return;
         if (message.kind === "touched") heard.touched(message.paths);
         else if (message.kind === "lost") heard.lost();
+        else if (message.kind === "broke") heard.broke?.(message.dir, message.why);
         else heard.failed(message.dir, message.why);
       },
     );
@@ -162,9 +182,9 @@ export class WatchThread {
       ended(why);
     };
     // i18n-exempt: a developer log line.
-    this.thread.on("error", (error) => end(`the record's watch thread failed: ${String(error)}`));
+    this.thread.on("error", (error) => end(`the watch thread failed: ${String(error)}`));
     // i18n-exempt: a developer log line.
-    this.thread.on("exit", (code) => end(`the record's watch thread ended (${code})`));
+    this.thread.on("exit", (code) => end(`the watch thread ended (${code})`));
     // After the listeners: adding a worker's first "message" listener refs it again in Node.
     this.thread.unref();
   }

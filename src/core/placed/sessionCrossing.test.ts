@@ -62,7 +62,6 @@ const SET: { [K in keyof SessionSpec]?: Partial<HeldSpec> } = {
     appCommands: [{ name: "note_progress" }] as unknown as HeldSpec["tools"],
     appCommandTool: true,
   },
-  shellCommands: { shellCommands: [{ name: "sql" }] as unknown as HeldSpec["tools"] },
   shape: {
     shape: { turns: "rolling", record: { dir: "/sessions", reattach: true, fresh: true } },
   } as Partial<HeldSpec>,

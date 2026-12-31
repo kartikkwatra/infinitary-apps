@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "このマージに対するアプリの承認は終了しました：{why}。",
   "mergeButtonAfterFixing": "エラーを修正してからマージ",
   "mergeButtonAnyway": "そのままマージ",
   "mergeButtonBatch": "次の一括プルリクエストでマージ",

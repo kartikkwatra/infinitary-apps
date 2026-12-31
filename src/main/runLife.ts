@@ -29,6 +29,7 @@ import { hostPlatform } from "../core/platform";
 import { readElectronKeychainStatus } from "./host/electronKeychain";
 import { keepServerUnpaused } from "./host/macPauseMark";
 import { createSilenceGuardSpawner } from "./host/silenceGuardProcess";
+import { runningProgram } from "./installedCopy";
 import {
   followInstalledProgram,
   markRunning,
@@ -444,6 +445,7 @@ export class RunLife {
       every:
         (isDev && Number(settingFrom(process.env, "RUN_PROGRAM_EVERY_MS"))) ||
         PROGRAM_READ_EVERY_MS,
+      running: runningProgram(),
       updated: this.endUpdated,
     });
     process.stdout.write(`${RUN_WORDS.started}\n`);

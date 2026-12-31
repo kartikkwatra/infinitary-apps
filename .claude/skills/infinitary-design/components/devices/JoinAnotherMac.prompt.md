@@ -11,7 +11,7 @@ The link comes from that computer's Settings → Devices (`DevicesTab.prompt.md`
 <JoinAnotherMac state="refused" reason="used" address="192.168.1.20"/>
 ```
 **The chip.**
-On the first-launch stage, under the choice One already running (readme, "The first launch"), the group follows a `--line-1` hairline apart: the micro label `YOUR FIRST MATE IS ON ANOTHER COMPUTER`, then on their own line three chips in the provider chips' shape, "+ Set up from your first mate's computer", "+ Paste its link" and "+ Join by its address" (captain's approval of INF-1827, and of INF-4931 for the first), each reached with Tab.
+On the first-launch stage, under the choice One already running (readme, "The first launch"), the group follows a `--line-1` hairline apart: the micro label `Your first mate is on another computer`, then on their own line three chips in the provider chips' shape, "+ Set up from your first mate's computer", "+ Paste its link" and "+ Join by its address" (captain's approval of INF-1827, and of INF-4931 for the first), each reached with Tab.
 A Windows PC keeps the last two alone, since only a Mac and an x64 or ARM64 Linux computer can be added by their address.
 It is not a provider: it never appears on the Intelligence tab's foot, and the existing subscription chips above it remain under "Welcome aboard Infinitary, Captain".
 The caption is the first mate: "I'm your first mate.
@@ -59,7 +59,7 @@ A Mac and a Linux computer join alike.
 While it works, the aside reads "Reaching kun@studio with your SSH key…" over "This takes a moment.", with no spinner; while it lets Infinitary's own key in, "Letting Infinitary's own key in on kun@studio…".
 
 When computers on this network with Remote Login on are heard, a "Your account" field stands above the list, as on the phone (`PhoneView.prompt.md`), prefilled with this computer's own user name, with the `--text-sm --fg-2` line "Type your account, then pick your computer to fill its address."
-Then the micro label `ON THIS NETWORK` and the rows of Devices' list (`AddAMac.prompt.md`, "Picking a computer on this network"): ↓ from either field reaches the first row, the arrows move along them, and a click or Enter fills the address as "account@that computer", empties the port and puts the caret in the address.
+Then the micro label `On this network` and the rows of Devices' list (`AddAMac.prompt.md`, "Picking a computer on this network"): ↓ from either field reaches the first row, the arrows move along them, and a click or Enter fills the address as "account@that computer", empties the port and puts the caret in the address.
 
 The first time this computer reaches that address, it asks Devices' key-line question in the aside (`AddAMac.prompt.md`): "Is this kun@studio?" over "Compare this line with the one that computer shows.", the key line in mono, "This is the computer" as a small primary and a ghost "Cancel", which has the focus.
 The yes is kept by the address with its port, so a later join there does not ask again.

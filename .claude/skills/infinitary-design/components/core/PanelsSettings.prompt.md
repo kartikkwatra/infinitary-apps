@@ -24,7 +24,7 @@ The row's height is 40 px, `--space-2` by `--space-3` of padding.
 Rows drag by the whole row as the rail's headers do (`components/panel/Panel.prompt.md`, "Moving a panel"), between rows, to the end of a group, or into an empty group of either rail; the landing line is the same 2 px `--accent`.
 From the keyboard the rows are one roving Tab stop: ↑ and ↓ move focus between rows, crossing groups and rails in reading order, and Home and End go to the first and last; ⌥↑ and ⌥↓ move the focused panel one place, crossing between its rail's top and bottom; ⌥← and ⌥→ move it to the other rail's same group, at the end nearest the middle; Space shows or hides it, Enter opens or collapses it, P opens or closes its projects picker, and S shares a panel of the captain's own.
 Focus follows the panel it moved.
-Under the rails, one line at `--text-xs` / `--fg-3` in `KeyCap`s: "⌥↑ ⌥↓ move · ⌥← ⌥→ other rail · Space show or hide · Enter open or collapse · P projects · S share · ⌫ remove"; S is there only while a row of the captain's own is.
+Under the rails, one line at `--text-xs` / `--fg-3` in `KeyCap`s: "⌥↑ ⌥↓ move ⌥← ⌥→ other rail Space show or hide Enter open or collapse P projects S share ⌫ remove"; S is there only while a row of the captain's own is.
 
 **A row's projects.**
 Projects in the row's menu or P opens the projects picker (`ProjectsPicker.prompt.md`) in a block right under the row, inside the same list box: `--bg-2`, a 2 px `--accent` edge on its inline start that stops a corner's radius short of each end (`readme.md`, "Accent edges"), and its content indented 40 px to line up with the title, its legend "Show {title} in".

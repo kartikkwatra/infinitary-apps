@@ -107,16 +107,19 @@ export function hideIn(
     outRead += read.slice(at, found.start) + said;
     at = found.end;
   }
-  out += written.slice(at);
-  outRead += read.slice(at);
+  return hideWords(out + written.slice(at), words, outRead + read.slice(at));
+}
+
+/** `text` with only the words the author chose hidden; `read` is `text` as the finder reads it, place for place. */
+export function hideWords(text: string, words: readonly string[], read = text): string {
   const hidden = words.map((word) => word.trim()).filter(Boolean);
-  if (hidden.length === 0) return out;
-  // Found in the plain form and cut from `out` by place, so the words around each keep the card's own apostrophes.
+  if (hidden.length === 0) return text;
+  // Found in the plain form and cut from `text` by place, so the words around each keep the card's own apostrophes.
   let copy = "";
   let from = 0;
-  for (const match of plainQuotes(outRead).matchAll(new RegExp(writtenEitherWay(hidden), "giu"))) {
-    copy += out.slice(from, match.index) + HIDDEN_MARK;
+  for (const match of plainQuotes(read).matchAll(new RegExp(writtenEitherWay(hidden), "giu"))) {
+    copy += text.slice(from, match.index) + HIDDEN_MARK;
     from = match.index + match[0].length;
   }
-  return copy + out.slice(from);
+  return copy + text.slice(from);
 }

@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "Работа не продолжилась после повторного открытия приложения. {reason}"
+  "restartCarriedOn": "Продолжила сама после повторного открытия приложения.",
+  "restartNotCarriedOn": "Работа не продолжилась после повторного открытия приложения. {reason}",
+  "restartStopped": "Остановлена после повторного открытия приложения: {reason}.",
+  "restartWaiting": "Работа не продолжилась после повторного открытия приложения: {reason}.",
+  "restartWhyComputerReopened": "её компьютер снова открылся и ещё не подтвердил новый запрос",
+  "restartWhyComputerUpdate": "сначала нужно обновить её компьютер",
+  "restartWhyMustUpdateOn": "сначала нужно обновить Infinitary на {computer}",
+  "restartWhyNewGuidance": "новые указания пришли до того, как автоматическое восстановление подтвердилось",
+  "restartWhyNoConversation": "её сохранённый разговор недоступен",
+  "restartWhyNoRequestYet": "автоматическое восстановление ещё не отправило запрос",
+  "restartWhyNotResumable": "эту задачу нельзя продолжить",
+  "restartWhyOutOfReach": "её компьютер недоступен или ещё догоняет",
+  "restartWhyRestartingOn": "Infinitary на {computer} перезапускается",
+  "restartWhySignIn": "её подписка ждёт входа или лимита",
+  "restartWhySubscriptionGone": "она работала на подписке, которую Infinitary сейчас не предлагает",
+  "restartWhyUpdating": "Infinitary обновляется",
+  "restartWhyUpdatingOn": "Infinitary на {computer} обновляется"
 }

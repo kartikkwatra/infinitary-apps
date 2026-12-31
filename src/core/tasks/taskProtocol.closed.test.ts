@@ -1,5 +1,6 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import { boardWithoutClosed } from "@shared/boardWithoutClosed";
-import { applyTaskBoardDelta, taskBoardSchema } from "@shared/tasks";
+import { taskBoardSchema } from "@shared/tasks";
 import { describe, expect, it } from "vitest";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 

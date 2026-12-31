@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   type KeptLeftovers,
@@ -38,6 +39,17 @@ export const KEPT_LEFTOVERS_FILE = "leftovers.json";
  */
 export const KEPT_INDEX_DIR = ".left-behind";
 
+/**
+ * In the work folder of a computer a first mate moved away from, or stepped
+ * down on, one folder per task holding what that first mate's own closes
+ * could not stop here (docs/leftover-programs.md, "A first mate's move"):
+ * a move never carries a task's `leftovers.json`, so the computer that holds
+ * the leftovers keeps the list, and a task's folder here stays until a
+ * cleanup look has cleared it. Every task here counts as finished on this
+ * computer; the home lists only those it records as finished.
+ */
+export const FIRST_MATE_LEFT_DIR = "first-mate-left";
+
 const EMPTY: KeptLeftovers = { stops: [], programs: [] };
 const TASK_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -53,11 +65,58 @@ export function readKept(taskFolder: string): KeptLeftovers {
   }
 }
 
+function holdsAny(kept: KeptLeftovers): boolean {
+  return kept.stops.length > 0 || kept.programs.length > 0;
+}
+
+/** The file's text for a task's kept leftovers. */
+export function keptLeftoversText(kept: KeptLeftovers): string {
+  return `${JSON.stringify(kept)}\n`;
+}
+
+/**
+ * `from`'s kept leftovers after `into`'s: a stop whose id `into` already
+ * holds takes the next free one, since a cleanup look names a kept stop by
+ * its task and id, and two computers each count a task's stops from 1.
+ */
+export function mergeKept(into: KeptLeftovers, from: KeptLeftovers): KeptLeftovers {
+  const taken = new Set(into.stops.map((stop) => stop.id));
+  let next = 1;
+  const stops = from.stops.map((stop) => {
+    if (!taken.has(stop.id)) {
+      taken.add(stop.id);
+      return stop;
+    }
+    while (taken.has(`s${next}`)) next += 1;
+    const id = `s${next}`;
+    taken.add(id);
+    return { ...stop, id };
+  });
+  return { stops: [...into.stops, ...stops], programs: [...into.programs, ...from.programs] };
+}
+
+/** The marker beside a task's folder that lists it (`KEPT_INDEX_DIR`). */
+export function keptMarker(taskFolder: string): string {
+  return join(dirname(taskFolder), KEPT_INDEX_DIR, basename(taskFolder));
+}
+
+/**
+ * Moves what the task's folder `from` keeps to `to`, after what `to`
+ * keeps already, with `to`'s marker; answers whether it moved anything.
+ */
+export async function takeKept(from: string, to: string): Promise<boolean> {
+  const moving = readKept(from);
+  if (holdsAny(moving)) writeKept(to, mergeKept(readKept(to), moving));
+  await rm(join(from, KEPT_LEFTOVERS_FILE), { force: true });
+  await rm(keptMarker(from), { force: true });
+  return holdsAny(moving);
+}
+
 function writeKept(taskFolder: string, kept: KeptLeftovers): void {
   const path = join(taskFolder, KEPT_LEFTOVERS_FILE);
-  const index = join(dirname(taskFolder), KEPT_INDEX_DIR);
-  const marker = join(index, basename(taskFolder));
-  if (kept.stops.length === 0 && kept.programs.length === 0) {
+  const marker = keptMarker(taskFolder);
+  const index = dirname(marker);
+  if (!holdsAny(kept)) {
     rmSync(path, { force: true });
     rmSync(marker, { force: true });
     return;
@@ -66,7 +125,7 @@ function writeKept(taskFolder: string, kept: KeptLeftovers): void {
   mkdirSync(index, { recursive: true, mode: 0o700 });
   writeFileSync(marker, "", { mode: 0o600 });
   const next = `${path}.next`;
-  writeFileSync(next, `${JSON.stringify(kept)}\n`, { mode: 0o600 });
+  writeFileSync(next, keptLeftoversText(kept), { mode: 0o600 });
   chmodSync(next, 0o600);
   renameSync(next, path);
 }
@@ -117,6 +176,11 @@ export type LeftBehindRefusal = { text: string; refused: "refused" | "invalid" }
 export type LeftBehindOptions = {
   /** The folder holding one folder per task on this computer. */
   tasksDir: string;
+  /**
+   * On a computer that runs work, its `FIRST_MATE_LEFT_DIR`, listed after
+   * `tasksDir`; an act on a task takes the first of the two that holds it.
+   */
+  firstMateLeftDir?: string;
   /** Whether the task is finished, as this computer knows it. */
   closed: (task: string) => boolean;
   /** Whether the task's close is still running its own cleanup here. */
@@ -157,19 +221,20 @@ export class LeftBehindHere {
     );
   }
 
-  private indexed(): string[] {
+  private indexed(tasksDir: string | undefined): string[] {
+    if (tasksDir === undefined) return [];
     let names: string[];
     try {
-      names = readdirSync(join(this.options.tasksDir, KEPT_INDEX_DIR));
+      names = readdirSync(join(tasksDir, KEPT_INDEX_DIR));
     } catch {
       return [];
     }
     return names
       .filter((task) => {
         if (!TASK_ID.test(task)) return false;
-        if (existsSync(join(this.options.tasksDir, task, KEPT_LEFTOVERS_FILE))) return true;
+        if (existsSync(join(tasksDir, task, KEPT_LEFTOVERS_FILE))) return true;
         // The task's folder went with retention: its marker goes too.
-        rmSync(join(this.options.tasksDir, KEPT_INDEX_DIR, task), { force: true });
+        rmSync(join(tasksDir, KEPT_INDEX_DIR, task), { force: true });
         return false;
       })
       .sort();
@@ -181,28 +246,32 @@ export class LeftBehindHere {
    * left out when the process table cannot be read, never guessed alive.
    */
   async list(options: { commands?: boolean } = {}): Promise<LeftBehind> {
-    const indexed = this.indexed();
-    const tasks = indexed.filter((task) => this.finished(task));
-    const kept = tasks.map((task) => ({
-      task,
-      kept: readKept(join(this.options.tasksDir, task)),
-    }));
+    const { tasksDir, firstMateLeftDir } = this.options;
+    const own = this.indexed(tasksDir);
+    const left = this.indexed(firstMateLeftDir);
+    const kept = [
+      ...own
+        .filter((task) => this.finished(task))
+        .map((task) => ({ task, kept: readKept(join(tasksDir, task)) })),
+      ...left.map((task) => ({ task, kept: readKept(join(firstMateLeftDir ?? "", task)) })),
+    ];
     const rows = kept.some((entry) => entry.kept.programs.length > 0)
       ? await (this.options.processes ?? readProcesses)()
       : null;
     const alive = new Map((rows ?? []).filter((row) => !row.exited).map((row) => [row.pid, row]));
     // A program left running, such as an idle build daemon, often ends by
     // itself: a task that keeps nothing else is clear, and the home stops naming it.
-    const clear = new Set(
-      kept
+    const holding = new Set([
+      ...own.filter((task) => !this.finished(task)),
+      ...kept
         .filter(
           ({ kept }) =>
-            rows !== null &&
-            kept.stops.length === 0 &&
-            kept.programs.every(({ pid, started }) => alive.get(pid)?.started !== started),
+            rows === null ||
+            kept.stops.length > 0 ||
+            kept.programs.some(({ pid, started }) => alive.get(pid)?.started === started),
         )
         .map(({ task }) => task),
-    );
+    ]);
     return {
       stops: kept.flatMap(({ task, kept }) =>
         kept.stops.map((stop) => ({
@@ -225,18 +294,53 @@ export class LeftBehindHere {
         .runs()
         .filter((run) => TASK_ID.test(run.taskId) && this.finished(run.taskId))
         .map((run) => ({ task: run.taskId, id: run.id, state: run.state, demand: run.demand })),
-      kept: indexed.filter((task) => !clear.has(task)),
+      kept: [...new Set([...own, ...left])].filter((task) => holding.has(task)).sort(),
     };
   }
 
-  private refusal(task: string): LeftBehindRefusal | undefined {
+  /**
+   * The task's folder that holds what `pick` finds, with that item: its own
+   * once its close here has finished, else the one a first mate left here.
+   * `missing` refuses when neither holds it.
+   */
+  private folderOf<T>(
+    task: string,
+    pick: (kept: KeptLeftovers) => T | undefined,
+    missing: string,
+  ): { folder: string; item: T } | LeftBehindRefusal {
     if (!TASK_ID.test(task)) return { text: "Name a task by its id.", refused: "invalid" };
+    const folders = [
+      ...(this.finished(task) ? [join(this.options.tasksDir, task)] : []),
+      ...(this.options.firstMateLeftDir !== undefined
+        ? [join(this.options.firstMateLeftDir, task)]
+        : []),
+    ];
+    for (const folder of folders) {
+      const item = pick(readKept(folder));
+      if (item !== undefined) return { folder, item };
+    }
     if (!this.finished(task))
       return {
         text: `Task ${task} is not finished here, or its close is still cleaning up: nothing was done.`,
         refused: "refused",
       };
-    return undefined;
+    return { text: missing, refused: "refused" };
+  }
+
+  private keptStop(task: string, id: string) {
+    return this.folderOf(
+      task,
+      (kept) => kept.stops.find((candidate) => candidate.id === id),
+      `Task ${task} keeps no stop ${id} here.`,
+    );
+  }
+
+  /** Writes what the task's folder keeps now; a folder a first mate left here goes once it keeps nothing. */
+  private async keep(folder: string, kept: KeptLeftovers): Promise<void> {
+    writeKept(folder, kept);
+    const { firstMateLeftDir } = this.options;
+    if (!holdsAny(kept) && firstMateLeftDir !== undefined && dirname(folder) === firstMateLeftDir)
+      await rmdir(folder).catch(() => {});
   }
 
   private async once<T>(key: string, act: () => Promise<T>): Promise<T | LeftBehindRefusal> {
@@ -254,17 +358,15 @@ export class LeftBehindHere {
    * and keeps its new outcome otherwise.
    */
   async rerun(task: string, id: string): Promise<StopOutcome | LeftBehindRefusal> {
-    const refused = this.refusal(task);
-    if (refused) return refused;
-    const folder = join(this.options.tasksDir, task);
-    const stop = readKept(folder).stops.find((candidate) => candidate.id === id);
-    if (!stop) return { text: `Task ${task} keeps no stop ${id} here.`, refused: "refused" };
+    const found = this.keptStop(task, id);
+    if ("refused" in found) return found;
+    const { folder, item: stop } = found;
     return this.once(`${task}:${id}`, async () => {
       const { outcome: _was, exitCode: _code, ...registered } = stop;
       const outcome = await this.options.runStop(registered, folder);
       const now = readKept(folder);
       const was = outcome.outcome;
-      writeKept(folder, {
+      await this.keep(folder, {
         ...now,
         stops:
           was === "ran"
@@ -288,14 +390,15 @@ export class LeftBehindHere {
    * look found already gone.
    */
   async drop(task: string, id: string): Promise<{ label: string } | LeftBehindRefusal> {
-    const refused = this.refusal(task);
-    if (refused) return refused;
-    const folder = join(this.options.tasksDir, task);
-    const stop = readKept(folder).stops.find((candidate) => candidate.id === id);
-    if (!stop) return { text: `Task ${task} keeps no stop ${id} here.`, refused: "refused" };
+    const found = this.keptStop(task, id);
+    if ("refused" in found) return found;
+    const { folder, item: stop } = found;
     return this.once(`${task}:${id}`, async () => {
       const now = readKept(folder);
-      writeKept(folder, { ...now, stops: now.stops.filter((candidate) => candidate.id !== id) });
+      await this.keep(folder, {
+        ...now,
+        stops: now.stops.filter((candidate) => candidate.id !== id),
+      });
       return { label: stop.label };
     });
   }
@@ -306,11 +409,13 @@ export class LeftBehindHere {
    * or replaced by a new program of the same number leaves the record.
    */
   async end(task: string, pid: number): Promise<ProgramOutcome | LeftBehindRefusal> {
-    const refused = this.refusal(task);
-    if (refused) return refused;
-    const folder = join(this.options.tasksDir, task);
-    const program = readKept(folder).programs.find((candidate) => candidate.pid === pid);
-    if (!program) return { text: `Task ${task} keeps no program ${pid} here.`, refused: "refused" };
+    const found = this.folderOf(
+      task,
+      (kept) => kept.programs.find((candidate) => candidate.pid === pid),
+      `Task ${task} keeps no program ${pid} here.`,
+    );
+    if ("refused" in found) return found;
+    const { folder, item: program } = found;
     return this.once(`${task}:${pid}`, async (): Promise<ProgramOutcome | LeftBehindRefusal> => {
       const rows = await (this.options.processes ?? readProcesses)();
       if (!rows)
@@ -324,7 +429,7 @@ export class LeftBehindHere {
       );
       if (outcome.outcome !== "survived") {
         const now = readKept(folder);
-        writeKept(folder, {
+        await this.keep(folder, {
           ...now,
           programs: now.programs.filter(
             (candidate) => candidate.pid !== pid || candidate.started !== program.started,

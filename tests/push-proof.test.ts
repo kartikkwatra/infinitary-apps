@@ -103,22 +103,30 @@ describe("a push's proof", () => {
     expect(lint.status, lint.stdout + lint.stderr).toBe(0);
   });
 
-  // A branch built on a batch's or practice version runs only the release
-  // notes check and pnpm check of its code checks, so a repair that needs the
-  // typecheck asks a plain ci.yml request (docs/testing.md, "A conflict
-  // repair's gate"), which runs it whatever the branch is built on.
-  it("comes from a plain ci.yml request on a branch whose check skips its typecheck", () => {
-    const onBatch = codeChecks(
-      "push",
-      undefined,
-      undefined,
-      "2222222222222222222222222222222222222222",
-    );
-    expect(onBatch).toContain("pnpm check");
-    expect(onBatch).not.toContain("pnpm typecheck");
-    const requested = codeChecks("workflow_dispatch", false);
-    expect(requested).toEqual(
+  // The refusal in CI mode sends a branch no push checks, such as a
+  // diagnostic one, to a plain ci.yml request (scripts/checks-mode.ts).
+  it("comes from a plain ci.yml request on a branch no push checks", () => {
+    expect(codeChecks("workflow_dispatch", false)).toEqual(
       expect.arrayContaining(["pnpm typecheck", "pnpm check", "pnpm lint:adherence"]),
     );
+  });
+
+  // INF-21759's goal: a branch rebuilt on a batch's or practice version "can
+  // get its typecheck from one ci.yml request that does not leave a failed
+  // check". The request that names branch_check knows the version, so its
+  // pnpm check passes the version's stale generated files (run 52393502309,
+  // where the plain request before it, run 52389295240, failed on them).
+  it("adds only the typecheck when a branch on a batch's version asks for its branch check", () => {
+    const version = "2222222222222222222222222222222222222222";
+    const pushed = ciJobs("push", false, undefined, version);
+    const requested = ciJobs("workflow_dispatch", false, undefined, version, 1, true);
+    const typecheckIn = (jobs: typeof pushed) =>
+      jobs.filter(({ runs }) => runs.includes("pnpm typecheck")).map(({ id }) => id);
+    expect(typecheckIn(pushed)).toEqual([]);
+    expect(typecheckIn(requested)).toEqual(["code-checks"]);
+    expect(pushed.find(({ id }) => id === "code-checks")?.runs).toContain("pnpm check");
+    expect(
+      requested.map(({ id, runs }) => [id, runs.filter((run) => run !== "pnpm typecheck")]),
+    ).toEqual(pushed.map(({ id, runs }) => [id, runs]));
   });
 });

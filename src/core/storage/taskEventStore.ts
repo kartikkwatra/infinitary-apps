@@ -2,13 +2,14 @@ import { SETTLED_BY_REPLY_ACTION_ID } from "@shared/endedCard";
 import type { Parts } from "../turnParts";
 import type { AppDatabase } from "./db";
 import { feedGroups } from "./feedProjection";
-import { hasQueryIndex, indexedBy, indexedByBuilt } from "./indexReadiness";
+import { indexedBy, indexedByBuilt } from "./indexReadiness";
 import { type KeptKeyOf, type KeptNoteKey, type LastingKind, NEWEST_LINE } from "./keptLines";
-import { outsideMarkIn, type RowScrub } from "./outsideDataScrub";
+import type { RowScrub } from "./outsideDataScrub";
 import { presentationRead } from "./presentationReads";
 import { RUN_EVENT, runTaskIds } from "./runTasks";
 import { prepared } from "./statements";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
+import { OUTSIDE_EVENT, taskEventSetFilled } from "./taskEventSets";
 import { taskReadTable } from "./taskRecordFields";
 import { STOP_LINE } from "./taskStopLine";
 
@@ -220,13 +221,6 @@ export const START_GO_REF = "start-go";
  */
 // i18n-exempt: SQL, never shown to a person
 export const START_GO_LINE = `kind IN ('note', 'status') AND ref = '${START_GO_REF}'`;
-
-/**
- * An event that may hold words from outside (`rewriteOutside`), such as an
- * older steer or a call that sent nothing. The `task_events_outside` index
- * repeats this text as its filter.
- */
-export const OUTSIDE_EVENT = `(${outsideMarkIn("text")} OR ${outsideMarkIn("data_json")})`;
 
 /**
  * How many inputs its session read have carried a steer's rows (`notePromptRows`): its
@@ -701,16 +695,17 @@ export class TaskEventStore {
    * Every event holding words from outside, its line and its data written
    * again through `scrub`, which answers each with what is due replaced
    * (docs/task-retention.md, "Words from outside"). Answers the tasks whose
-   * events changed, or undefined while the index of such events is still
-   * being built: without it this reads the whole record.
+   * events changed, or undefined while the set of such events still fills:
+   * without it this reads the whole record.
    */
   rewriteOutside(scrub: RowScrub): Set<string> | undefined {
-    if (!hasQueryIndex(this.db, "task_events_outside")) return undefined;
+    if (!taskEventSetFilled(this.db, "outside")) return undefined;
     const rows = this.db
       .prepare(
         // i18n-exempt: SQL, never shown to a person
         `SELECT id, task_id, at, text, data_json
-         FROM task_events ${indexedBy(this.db, "task_events_outside")} WHERE ${OUTSIDE_EVENT}`,
+         FROM task_events_outside_lines CROSS JOIN task_events ON task_events.id = event_id
+         WHERE ${OUTSIDE_EVENT}`,
       )
       .all() as Pick<Row, "id" | "task_id" | "at" | "text" | "data_json">[];
     // i18n-exempt: SQL, never shown to a person
@@ -738,6 +733,10 @@ export class TaskEventStore {
          WHERE id = ? AND kind = 'note' AND json_valid(data_json)`,
       )
       .run(eventId);
+  }
+  /** Names the unresolved close reports of one computer under another (`moveLeftoverNotes`). */
+  moveLeftovers(from: string | null, to: string | null, taskIds?: readonly string[]): number {
+    return moveLeftoverNotes(this.db, from, to, taskIds);
   }
 
   /**
@@ -985,6 +984,17 @@ export class TaskEventStore {
     return new Map(rows.flatMap((row) => (row.at == null ? [] : [[row.task_id, row.at] as const])));
   }
 
+  /** When the task's first start go line after `after` was written (`START_GO_LINE`), if one was. */
+  firstStartGoAfter(taskId: string, after: number): number | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT MIN(at) AS at FROM task_events ${indexedBy(this.db, "task_events_start_go")}
+       WHERE task_id = ? AND ${START_GO_LINE} AND at > ?`,
+    ).get(taskId, after) as { at: number | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
   latestAtForRef(taskId: string, kind: TaskEventKind, ref: string): number | undefined {
     const row = this.db
       .prepare("SELECT MAX(at) AS at FROM task_events WHERE task_id = ? AND kind = ? AND ref = ?")
@@ -995,18 +1005,25 @@ export class TaskEventStore {
   /**
    * What the `linked` line of the `type` link from `fromId` to `toId` saved
    * under `filed`: whether the write that linked it filed `fromId` too
-   * (`TaskGraph.linkMergeStep`), or undefined for a line that saved neither.
-   * The line sits on `toId` and names `fromId` as its ref.
+   * (`TaskGraph.linkMergeStep`, `TaskGraph.linkFound`), or undefined for a
+   * line that saved neither. The line sits on `toId` and names `fromId` as
+   * its ref. `actor` reads that writer's newest line, which still stands
+   * once another writer's link took the place of its own.
    */
-  linkFiled(toId: string, fromId: string, type: string): boolean | undefined {
+  linkFiled(
+    toId: string,
+    fromId: string,
+    type: string,
+    actor?: TaskEventActor,
+  ): boolean | undefined {
     const row = prepared(
       this.db,
       // i18n-exempt: SQL, never shown to a person
       `SELECT json_type(data_json, '$.filed') AS filed FROM task_events
-       WHERE task_id = ? AND kind = 'linked' AND ref = ?
+       WHERE task_id = ? AND kind = 'linked' AND ref = ? AND actor = coalesce(?, actor)
        AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.type') END = ?
        ORDER BY at DESC, id DESC LIMIT 1`,
-    ).get(toId, fromId, type) as { filed: string | null } | undefined;
+    ).get(toId, fromId, actor ?? null, type) as { filed: string | null } | undefined;
     return row?.filed === "true" ? true : row?.filed === "false" ? false : undefined;
   }
 
@@ -1259,26 +1276,44 @@ export class TaskEventStore {
     return row.n;
   }
 
+  /**
+   * Where a compaction read finds a task's candidates, and the order they
+   * come in: the set of them once it is filled, else every line of the task,
+   * each tested by the rule (taskEventSets.ts).
+   */
+  private compactable(): { from: string; at: string; order: string } {
+    // i18n-exempt: SQL, never shown to a person
+    return taskEventSetFilled(this.db, "compaction")
+      ? {
+          from: "task_events_compactable CROSS JOIN task_events ON task_events.id = event_id WHERE event_task = ?",
+          at: "event_at",
+          order: "event_at, event_id",
+        }
+      : { from: "task_events WHERE task_id = ?", at: "at", order: "at, id" };
+  }
+
   countCompactable(taskId: string): number {
-    const row = prepared(
-      this.db,
-      `SELECT COUNT(*) AS n FROM task_events WHERE task_id = ? AND ${COMPACTABLE}`,
-    ).get(taskId) as { n: number };
-    return row.n;
+    const { from } = this.compactable();
+    const row = prepared(this.db, `SELECT COUNT(*) AS count FROM ${from} AND ${COMPACTABLE}`).get(
+      taskId,
+    ) as { count: number };
+    return row.count;
   }
 
   oldestCompactable(taskId: string, limit: number): TaskEvent[] {
+    const { from, order } = this.compactable();
     const rows = prepared(
       this.db,
-      `SELECT * FROM task_events WHERE task_id = ? AND ${COMPACTABLE} ORDER BY at, id LIMIT ?`,
+      `SELECT task_events.* FROM ${from} AND ${COMPACTABLE} ORDER BY ${order} LIMIT ?`,
     ).all(taskId, limit) as Row[];
     return rows.map(fromRow);
   }
 
   compactableUpTo(taskId: string, at: number): TaskEvent[] {
+    const { from, at: atColumn, order } = this.compactable();
     const rows = prepared(
       this.db,
-      `SELECT * FROM task_events WHERE task_id = ? AND at <= ? AND ${COMPACTABLE} ORDER BY at, id`,
+      `SELECT task_events.* FROM ${from} AND ${atColumn} <= ? AND ${COMPACTABLE} ORDER BY ${order}`,
     ).all(taskId, at) as Row[];
     return rows.map(fromRow);
   }
@@ -1288,10 +1323,11 @@ export class TaskEventStore {
    * read back, in timeline order: it holds that one back itself.
    */
   compactableNewest(taskId: string): TaskEvent[] {
+    const { from, order } = this.compactable();
     const rows = prepared(
       this.db,
       // i18n-exempt: SQL, never shown to a person
-      `SELECT * FROM task_events WHERE task_id = ? AND ${COMPACTABLE} AND (${NEWEST_LINE}) ORDER BY at, id`,
+      `SELECT task_events.* FROM ${from} AND ${COMPACTABLE} AND (${NEWEST_LINE}) ORDER BY ${order}`,
     ).all(taskId) as Row[];
     return rows.map(fromRow);
   }
@@ -1520,7 +1556,41 @@ export class TaskEventStore {
   }
 }
 
-// The partial index excludes provenance and replay journals before a read
+// The compaction set excludes provenance and replay journals before a read
 // visits any payload. A candidate another task reads still stays verbatim.
 const COMPACTABLE = `${COMPACTION_CANDIDATE}
   AND id NOT IN (SELECT event_id FROM task_event_concerns)`;
+
+/**
+ * Names each unresolved close report recorded on computer `from` (null for
+ * the home itself) under `to` instead, or only those of `taskIds`, as a
+ * first mate's move or takeover leaves the leftovers on the computer that
+ * holds them (docs/leftover-programs.md, "A first mate's move"); with `to`
+ * "resolved" they leave the notices, as a computer no entry names can never
+ * be asked. Answers how many it changed. Takes any database holding the
+ * task record, such as the copy a takeover lays out.
+ */
+export function moveLeftoverNotes(
+  db: AppDatabase,
+  from: string | null,
+  to: string | null | "resolved",
+  taskIds?: readonly string[],
+): number {
+  // The same rows `leftoverNotes` reads, through the same index where it stands.
+  // i18n-exempt: SQL, never shown to a person
+  const which = `id IN (SELECT id FROM task_events ${indexedBy(db, "task_events_leftovers")}
+     WHERE kind = 'note'
+     AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.leftoversUnresolved') END = 1
+     AND json_extract(data_json, '$.leftoversComputerId') IS ?)
+     AND (? IS NULL OR task_id IN (SELECT value FROM json_each(?)))`;
+  const tasks = taskIds ? JSON.stringify(taskIds) : null;
+  // i18n-exempt: SQL, never shown to a person
+  const set =
+    to === "resolved"
+      ? "json_set(data_json, '$.leftoversUnresolved', json('false'))"
+      : "json_set(data_json, '$.leftoversComputerId', ?)";
+  const args = to === "resolved" ? [from, tasks, tasks] : [to, from, tasks, tasks];
+  // i18n-exempt: SQL, never shown to a person
+  const update = `UPDATE task_events SET data_json = ${set} WHERE ${which}`;
+  return db.prepare(update).run(...args).changes;
+}

@@ -1,16 +1,30 @@
 {
   "communityAbout": "حول",
   "communityAdd": "إضافة",
+  "communityAddCount": {
+    "plural": "count",
+    "zero": "الإضافات: {count}",
+    "one": "الإضافات: {count}",
+    "two": "الإضافات: {count}",
+    "few": "الإضافات: {count}",
+    "many": "الإضافات: {count}",
+    "other": "الإضافات: {count}"
+  },
   "communityAddNamed": "إضافة {name}",
   "communityAdded": "مضاف",
   "communityAddedNoPanels": "لم تُضف أي لوحات بعد.",
   "communityAddedNoRunbooks": "لم تُضف أي أدلة تشغيل بعد.",
+  "communityAdds": "الإضافات",
+  "communityAddsFew": "أقل من 10 إضافات",
+  "communityAddsMonth": "{total}، منها {month} في آخر 30 يومًا",
   "communityAllFiles": "كل الملفات",
   "communityAllKinds": "الكل",
   "communityAwayAdd": "{computer} خارج المتناول، لذا لا يمكن إضافة أي شيء الآن.",
+  "communityAwayChange": "{computer} خارج المتناول، لذا لا يمكن تغيير أي شيء الآن.",
+  "communityAwayOwn": "{computer} خارج المتناول. سيظهر ما أضفته وما صنعته عند عودته.",
   "communityAwayRead": "{computer} خارج المتناول. سيظهر ما يشاركه الآخرون عند عودته.",
   "communityBackTo": "العودة إلى {tab}",
-  "communityBy": "من {author} · v{version}",
+  "communityBy": "من {author}\u2003v{version}",
   "communityByAuthor": "من {author}",
   "communityCrewCare": "العناية",
   "communityCrewChanges": "مراجعات تغيير يمس {files}",
@@ -42,6 +56,7 @@
   "communityFind": "البحث عن دليل تشغيل أو لوحة",
   "communityGuideWhen": "يستخدمه نائب القبطان عند",
   "communityInside": "ما بداخله",
+  "communityItemUpdateThere": "حدّث Infinitary على {computer} لرؤية ما بداخله.",
   "communityLicense": "الترخيص",
   "communityMine": "من صنعي",
   "communityMineFailed": "تعذّرت قراءة ما صنعته.",
@@ -51,11 +66,23 @@
   "communityMineNoRunbooks": "لم تصنع أي أدلة تشغيل بعد. اطلب من نائب القبطان أن يصنع واحدًا.",
   "communityMineNotShared": "غير مُشارَك.",
   "communityMineShared": "مُشارَك بالنسخة {version}.",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "zero": "مُشارَك بالنسخة {version}. الإضافات: {count}.",
+    "one": "مُشارَك بالنسخة {version}. الإضافات: {count}.",
+    "two": "مُشارَك بالنسخة {version}. الإضافات: {count}.",
+    "few": "مُشارَك بالنسخة {version}. الإضافات: {count}.",
+    "many": "مُشارَك بالنسخة {version}. الإضافات: {count}.",
+    "other": "مُشارَك بالنسخة {version}. الإضافات: {count}."
+  },
+  "communityMineSharedFew": "مُشارَك بالنسخة {version}، وأُضيف أقل من 10 مرات.",
   "communityMineSharing": "تجري مشاركته. ستسألك بطاقة قبل نشر أي شيء.",
   "communityMineSignedOut": "سجّل الدخول إلى GitHub من الإعدادات لمعرفة ما إذا كان مُشارَكًا.",
   "communityMineTakenBack": "لقد سحبته. يحتفظ من أضافه بنسخته.",
   "communityMineTakingBack": "يجري سحبه. ستسألك بطاقة قبل تغيير أي شيء.",
   "communityMoreBy": "المزيد من {author}",
+  "communityMostAddedPanels": "اللوحات الأكثر إضافة",
+  "communityMostAddedRunbooks": "أدلة التشغيل الأكثر إضافة",
   "communityNewestPanels": "أحدث اللوحات",
   "communityNewestRunbooks": "أحدث أدلة التشغيل",
   "communityNoMatch": "لا شيء مما يشاركه الآخرون يطابق «{words}».",
@@ -65,6 +92,11 @@
   "communityNoRunbooks": "لم تُشارَك أي أدلة تشغيل بعد.",
   "communityNotRead": "لم تُقرأ بعد.",
   "communityNothing": "لا شيء",
+  "communityOrder": "الترتيب",
+  "communityOrderAdded": "الأكثر إضافة",
+  "communityOrderBest": "الأكثر تطابقًا",
+  "communityOrderNewest": "الأحدث",
+  "communityOrderUpdated": "المحدّثة مؤخرًا",
   "communityOtherFiles": "لا تُعرض كنص: {files}.",
   "communityOutOfReach": "تعذّر الوصول إلى القائمة. آخر قراءة: {ago}.",
   "communityOutOfReachNever": "تعذّر الوصول إلى القائمة. تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى.",
@@ -78,6 +110,15 @@
     "other": "{count} لوحة"
   },
   "communityPanels": "اللوحات",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "zero": "اللوحات: {count}، الأكثر إضافة أولًا",
+    "one": "اللوحات: {count}، الأكثر إضافة أولًا",
+    "two": "اللوحات: {count}، الأكثر إضافة أولًا",
+    "few": "اللوحات: {count}، الأكثر إضافة أولًا",
+    "many": "اللوحات: {count}، الأكثر إضافة أولًا",
+    "other": "اللوحات: {count}، الأكثر إضافة أولًا"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "zero": "اللوحات: {count}، الأكثر تطابقًا أولًا",
@@ -97,6 +138,15 @@
     "other": "اللوحات: {count}، الأحدث أولًا"
   },
   "communityPanelsPlace": "اللوحات المشتركة",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "zero": "اللوحات: {count}، المحدّثة مؤخرًا أولًا",
+    "one": "اللوحات: {count}، المحدّثة مؤخرًا أولًا",
+    "two": "اللوحات: {count}، المحدّثة مؤخرًا أولًا",
+    "few": "اللوحات: {count}، المحدّثة مؤخرًا أولًا",
+    "many": "اللوحات: {count}، المحدّثة مؤخرًا أولًا",
+    "other": "اللوحات: {count}، المحدّثة مؤخرًا أولًا"
+  },
   "communityPartCount": {
     "plural": "count",
     "zero": "{count} جزء بطاقة",
@@ -106,6 +156,8 @@
     "many": "{count} جزء بطاقة",
     "other": "{count} جزء بطاقة"
   },
+  "communityPictureMadeUp": "بيانات مختلقة كما ترسمها هذه اللوحة.",
+  "communityPictureOf": "صورة {name}",
   "communityPlaceWords": "بحث, إضافة, تصفح, أشخاص آخرون",
   "communityReading": "جارٍ قراءة القائمة…",
   "communityReadingFiles": "جارٍ قراءة ملفاته…",
@@ -113,6 +165,15 @@
   "communityReportNamed": "الإبلاغ عن {name}",
   "communityRepository": "المستودع",
   "communityRunbooks": "أدلة التشغيل",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "zero": "أدلة التشغيل: {count}، الأكثر إضافة أولًا",
+    "one": "أدلة التشغيل: {count}، الأكثر إضافة أولًا",
+    "two": "أدلة التشغيل: {count}، الأكثر إضافة أولًا",
+    "few": "أدلة التشغيل: {count}، الأكثر إضافة أولًا",
+    "many": "أدلة التشغيل: {count}، الأكثر إضافة أولًا",
+    "other": "أدلة التشغيل: {count}، الأكثر إضافة أولًا"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "zero": "أدلة التشغيل: {count}، الأكثر تطابقًا أولًا",
@@ -132,6 +193,15 @@
     "other": "أدلة التشغيل: {count}، الأحدث أولًا"
   },
   "communityRunbooksPlace": "أدلة التشغيل المشتركة",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "zero": "أدلة التشغيل: {count}، المحدّثة مؤخرًا أولًا",
+    "one": "أدلة التشغيل: {count}، المحدّثة مؤخرًا أولًا",
+    "two": "أدلة التشغيل: {count}، المحدّثة مؤخرًا أولًا",
+    "few": "أدلة التشغيل: {count}، المحدّثة مؤخرًا أولًا",
+    "many": "أدلة التشغيل: {count}، المحدّثة مؤخرًا أولًا",
+    "other": "أدلة التشغيل: {count}، المحدّثة مؤخرًا أولًا"
+  },
   "communityShareNewVersion": "مشاركة نسخة جديدة",
   "communityShareNewVersionNamed": "مشاركة نسخة جديدة من {name}",
   "communityShared": "أدلة تشغيل ولوحات يشاركها الآخرون",
@@ -171,7 +241,6 @@
     "many": "عرض كل النسخ ({count})",
     "other": "عرض كل النسخ ({count})"
   },
-  "communityShowMore": "عرض المزيد",
   "communityShowMoreCount": {
     "plural": "count",
     "zero": "عرض {count} أخرى",
@@ -199,6 +268,8 @@
   "communityTryAgain": "المحاولة مجددًا",
   "communityUnreadable": "لا تستطيع هذه النسخة من Infinitary قراءة أحدث قائمة. حدّث Infinitary لرؤيتها.",
   "communityUpdateThere": "حدّث Infinitary على {computer} لرؤية ما يشاركه الآخرون.",
+  "communityUpdatedPanels": "اللوحات المحدّثة مؤخرًا",
+  "communityUpdatedRunbooks": "أدلة التشغيل المحدّثة مؤخرًا",
   "communityVersionShared": "{version}، شورك في {day}",
   "communityVersions": {
     "plural": "count",

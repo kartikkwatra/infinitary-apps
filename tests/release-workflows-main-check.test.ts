@@ -16,6 +16,7 @@ import {
   workflowString,
   workflowValue,
 } from "./helpers/releaseWorkflows";
+import { stepCommand } from "./helpers/stepShell";
 
 // INF-2267: portable workflow contracts keep the integration cohort and its isolation;
 // native executable and bundle checks remain in the Mac-listed release-contract file.
@@ -481,7 +482,8 @@ describe("main's confirm of a failed Linux test group", () => {
     ).toBe("true");
     for (const inputs of [{ confirm_in_group: false }, {}])
       expect(workflowString(String(tests?.["continue-on-error"]), { inputs })).toBe("false");
-    expect(tests?.shell).toBe("bash");
+    // The step fails when the tests do, not when the tee that keeps their log does.
+    expect(stepCommand(tests?.shell, "script")).toContain("pipefail");
     expect(tests?.run).toMatch(/\| tee "\$RUNNER_TEMP\/linux-tests\.log"$/);
     expect(workflowString(reader?.env?.LOG ?? "", { runner: { temp: "/tmp/runner" } })).toBe(
       "/tmp/runner/linux-tests.log",

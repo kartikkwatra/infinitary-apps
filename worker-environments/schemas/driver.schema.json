@@ -93,7 +93,14 @@
     "initialize.result": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["protocolVersion", "driver", "platforms", "isolation", "capabilities"],
+      "required": [
+        "protocolVersion",
+        "driver",
+        "provider",
+        "platforms",
+        "isolation",
+        "capabilities"
+      ],
       "properties": {
         "protocolVersion": {
           "type": "string"
@@ -110,6 +117,11 @@
               "type": "string"
             }
           }
+        },
+        "provider": {
+          "description": "Whose machines the environments run on, as a person knows them. Null for the computer the driver runs on.",
+          "type": ["string", "null"],
+          "minLength": 1
         },
         "platforms": {
           "type": "array",
@@ -392,6 +404,24 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {}
+    },
+    "environment/start.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/start.result": {
+      "$ref": "#/$defs/environment"
+    },
+    "environment/pause.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/pause.result": {
+      "$ref": "#/$defs/environment"
+    },
+    "environment/resume.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/resume.result": {
+      "$ref": "#/$defs/environment"
     },
     "lease/renew.params": {
       "$ref": "#/$defs/owned"

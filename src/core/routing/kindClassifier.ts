@@ -86,9 +86,11 @@ export const KIND_SOURCE = {
  * section 3.4: "never consulted twice for the same row"). `none` and
  * `legacy-judgment` are not establishments - the first is the honest answer
  * that nobody asked, the second a row written before any of this existed.
+ * Nor is `no-model`: nobody was asked, so a row that waited for a model is
+ * classified once one can answer.
  */
 export function kindEstablished(kindSource: string | undefined): boolean {
-  if (!kindSource) return false;
+  if (!kindSource || kindSource === `${KIND_SOURCE.failed}no-model`) return false;
   return Object.values(KIND_SOURCE).some((prefix) => kindSource.startsWith(prefix));
 }
 

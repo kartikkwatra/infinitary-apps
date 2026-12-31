@@ -68,10 +68,13 @@ export function GoogleRemoveConfirm({
 export function GoogleOtherAccount({
   integration,
   other,
+  adding,
   onAnswer,
 }: {
   integration: IntegrationView;
   other: NonNullable<IntegrationsView["otherAccount"]>;
+  /** Its Add is with the first mate's computer. */
+  adding: boolean;
   onAnswer: (add: boolean) => void;
 }) {
   return (
@@ -87,10 +90,10 @@ export function GoogleOtherAccount({
         })}
       </p>
       <div className="fm-forges-aside-actions">
-        <Button variant="secondary" size="sm" onClick={() => onAnswer(true)}>
+        <Button variant="secondary" size="sm" pending={adding} onClick={() => onAnswer(true)}>
           {m.integrationsGoogleOtherAccountAdd({ account: other.account })}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => onAnswer(false)}>
+        <Button variant="ghost" size="sm" disabled={adding} onClick={() => onAnswer(false)}>
           {m.integrationsGoogleOtherAccountNotNow()}
         </Button>
       </div>

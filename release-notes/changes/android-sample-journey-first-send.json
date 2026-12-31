@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-sample-journey-first-send",
+      "reason": "Test only: the Android sample journey now waits until the soft keyboard is up before it presses Send on its message. Before, the message box could slide up with a late tablet keyboard just as the press landed, so nothing was sent. Nothing a person sees changes."
+    }
+  ]
+}

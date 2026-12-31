@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { speaksTempCleanup } from "@shared/contractFeatures";
 import type { KeptFilesKeep } from "@shared/keptFiles";
 import { keepsAtClose, type LeftoversReport, leftoversOf } from "@shared/leftoverPrograms";
@@ -5,6 +6,7 @@ import { type WorkOrderResponse, workOrders } from "@shared/work";
 import type { TaskRetentionFields } from "../storage/taskRecords";
 import type { KeptJobs } from "../tasks/keptJobs";
 import { noteLeftovers, openSuccessor } from "../tasks/leftoverPrograms";
+import { dropStopsLeftWith } from "../tasks/stopsLeftWith";
 import { TaskService } from "../tasks/taskService";
 import type { WorkDevices } from "./workDevices";
 
@@ -37,12 +39,26 @@ export type PlacedClosesOptions = {
    * answered after the task closed, which its close sweep could not see.
    */
   decideKept?: (task: string) => unknown;
+  /**
+   * The home's task folders, where a takeover set aside the stops a task
+   * registered on the old home (`stopsLeftWith.ts`), which a close order
+   * that old home answers ran there.
+   */
+  crewmatesDir?: string;
+  /**
+   * A close that computer answered for a task this home has no record of,
+   * such as one an old home started after its copy's last change: its stops
+   * ran there and its kept jobs keep running, so Activity names them.
+   */
+  unrecorded?: (deviceId: string, task: string, report: LeftoversReport) => void;
   log: (line: string) => void;
 };
 
 export class PlacedCloses {
   /** Close orders whose report is already noted on their task's timeline in this run, by computer and order. */
   private readonly leftoversNoted = new Set<string>();
+  /** The answers taken for tasks with no record here, so a job the person removed or forgot stays gone. */
+  private readonly unrecordedTaken = new Set<string>();
 
   constructor(private readonly options: PlacedClosesOptions) {}
 
@@ -122,9 +138,12 @@ export class PlacedCloses {
     // its kept jobs keep running there, and its own close decides them.
     const open = record !== undefined && !TaskService.isClosed(record);
     // A merged or answered close keeps them running there too; any other
-    // close, or one whose record is gone, removes them, as the computer
-    // does when the order says nothing.
-    const keeps = open || (record !== undefined && keepsAtClose(record.closedReason) === "keep");
+    // close removes them, as the computer does when the order says nothing.
+    // A task with no record here, such as one an old home started after its
+    // copy's last change, keeps them: no close here could ever decide them.
+    const unrecorded = stops && record === undefined;
+    const keeps =
+      open || unrecorded || (record !== undefined && keepsAtClose(record.closedReason) === "keep");
     const answer = await this.options.devices.ask(deviceId, "inf:session:close", [
       {
         orderId,
@@ -136,6 +155,14 @@ export class PlacedCloses {
     ]);
     const parsed = workOrders["inf:session:close"].response.safeParse(answer);
     const report = parsed.success ? parsed.data.leftovers : undefined;
+    if (parsed.success && stops && this.options.crewmatesDir)
+      await dropStopsLeftWith(join(this.options.crewmatesDir, task), deviceId).catch(
+        (caught: unknown) =>
+          this.options.log(
+            // i18n-exempt: a log line, never shown to a person
+            `could not drop the stops ${task} left with ${deviceId}: ${caught instanceof Error ? caught.message : String(caught)}`,
+          ),
+      );
     // An order asked again is answered as it was: its report is noted once.
     const noted = `${deviceId}:${orderId}`;
     if (report && this.options.tasks.get(task) && !this.leftoversNoted.has(noted)) {
@@ -155,10 +182,17 @@ export class PlacedCloses {
     // swept, and an order asked again is answered as it was asked first, so
     // only a keeping close it has now leaves them kept for good. The rest
     // wait for the task's own close, which decides them now if it came.
-    const kept = report?.kept ?? [];
     const now = this.options.tasks.get(task);
+    // The leftover rule asks a task with no record again at every contact
+    // while its folder there stays, and each answer is the first one again.
+    const takenBefore = unrecorded && now === undefined && this.unrecordedTaken.has(noted);
+    if (unrecorded && now === undefined) this.unrecordedTaken.add(noted);
+    const kept = takenBefore ? [] : (report?.kept ?? []);
     const closedNow = now !== undefined && TaskService.isClosed(now);
-    const untilClose = !(closedNow && keepsAtClose(now.closedReason) === "keep");
+    // Kept for good with no record here: no close of it is ever coming.
+    const untilClose =
+      !(unrecorded && now === undefined) &&
+      !(closedNow && keepsAtClose(now.closedReason) === "keep");
     if (kept.length > 0)
       try {
         this.options.keptJobs.record(kept, {
@@ -174,6 +208,14 @@ export class PlacedCloses {
           `could not record the kept jobs of ${task}: ${caught instanceof Error ? caught.message : String(caught)}`,
         );
       }
+    if (
+      unrecorded &&
+      now === undefined &&
+      !takenBefore &&
+      report &&
+      (report.stops.length || kept.length)
+    )
+      this.options.unrecorded?.(deviceId, task, report);
     if (open && report && toldToCrewmate(report))
       this.options.leftComputer?.(task, deviceId, report, orderId);
     return answer;

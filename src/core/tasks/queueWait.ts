@@ -24,6 +24,14 @@ export function eventStartWait(record: Pick<TaskRecord, "status" | "gate">): str
   return gate && gate.until === undefined && gate.reason ? gate.reason : undefined;
 }
 
+/** The start time an unstarted row still waits for, whether its gate holds it now or its outside event does first. */
+export function startTimeOf(
+  record: Pick<TaskRecord, "status" | "gate" | "shape">,
+): number | undefined {
+  if (record.status !== "open") return undefined;
+  return eventStartWait(record) ? record.shape?.start_after : record.gate?.until;
+}
+
 /** A step for the captain whose card still waits: shown, put off or waiting on work. */
 export function waitingStep(
   record: Pick<TaskRecord, "status" | "kind" | "delivery"> | undefined,
@@ -46,6 +54,22 @@ export function gateAfterEventWait(
 ): TaskRecord["gate"] {
   const action = record?.kind === "operation" ? record.delivery?.captainAction : undefined;
   return action ? { kind: "captain", ref: action.cardId } : null;
+}
+
+/**
+ * What an unstarted row waits on once its outside event's wait lifts: the
+ * start time its plan's approval set, while that is still ahead (`start_after`),
+ * so it starts at the later of the two; else what `gateAfterEventWait` leaves.
+ */
+export function gateAfterStartEvent(
+  record: Pick<TaskRecord, "kind" | "delivery" | "shape"> | undefined,
+  now: number,
+): TaskRecord["gate"] {
+  const until = record?.shape?.start_after;
+  return (
+    gateAfterEventWait(record) ??
+    (until !== undefined && until > now ? { kind: "at-time", until } : null)
+  );
 }
 
 /**
@@ -320,7 +344,8 @@ export function queueWaitOf(
   if (placement) {
     const at = placement.since === undefined ? undefined : Math.max(since, placement.since);
     const wait = placement.said && wordSaid(placement.said);
-    if (!placement.said || !wait) return dated(placement.words, at);
+    const startNow = placement.start_now ? { startNow: placement.start_now } : {};
+    if (!placement.said || !wait) return { ...dated(placement.words, at), ...startNow };
     // A wait saved with its fact is worded whole in each display's language:
     // the phone words `said` and `since` itself (`PhoneTask.QueueWait`).
     return {
@@ -330,6 +355,7 @@ export function queueWaitOf(
           : m.taskQueueWaitSince({ wait, since: sinceWords(at) }),
       said: placement.said,
       ...(at === undefined ? {} : { since: at }),
+      ...startNow,
     };
   }
   return dated(saidPart("taskQueueWaitComputer"), since);

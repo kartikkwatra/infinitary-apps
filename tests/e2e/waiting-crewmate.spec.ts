@@ -141,7 +141,7 @@ test("a started crewmate idle on one blocker circles it past queued work, and it
     // Section 2: the Tasks row and its summary, from the keyboard.
     await expandDock(page, "now");
     const waiterRow = nowRow(page, waiter.key);
-    await expect(waiterRow.locator("[data-now-word]")).toHaveText(" · waiting");
+    await expect(waiterRow.locator("[data-now-word]")).toHaveText("\u2003waiting");
     await expect(waiterRow.locator("[data-task-mark]")).toHaveAttribute(
       "aria-label",
       taskStatusLabel(reading),

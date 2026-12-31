@@ -164,7 +164,7 @@ struct CardValuesTests {
         #expect(asked.at == at)
         #expect(asked.words(open: false) == "did something change about how we order the cards in the stack? keep minimize as it is.")
         #expect(asked.words(open: true) == message)
-        #expect(asked.label(now: at).hasPrefix("You asked · "))
+        #expect(asked.label(now: at).hasPrefix("You asked\u{2003}"))
         #expect(asked.label(now: at.addingTimeInterval(3 * 86_400)).contains(","))
         #expect(PhoneAsked(at: at, text: " ").words(open: false) == "A picture")
         let plain = try PhoneCard(.object([
@@ -188,42 +188,42 @@ struct CardValuesTests {
             ])).asked)
         }
         let automation = try line(["at": millis, "text": .string("Nightly product audit"), "kind": .string("automation")])
-        #expect(automation.label(now: at).hasPrefix("Run by an automation · "))
+        #expect(automation.label(now: at).hasPrefix("Run by an automation\u{2003}"))
         #expect(!automation.inBubble)
         #expect(automation.text == "Nightly product audit")
         let click = try line([
             "at": millis, "text": .string("start them later"), "kind": .string("chose"),
             "choice": .string("File the picked improvements"), "through": .number(2)
         ])
-        #expect(click.label(now: at).hasPrefix("You chose · "))
-        #expect(click.label(now: at).hasSuffix(" · through 2 tasks"))
-        #expect(click.words(open: false) == "File the picked improvements · start them later")
+        #expect(click.label(now: at).hasPrefix("You chose\u{2003}"))
+        #expect(click.label(now: at).hasSuffix("\u{2003}through 2 tasks"))
+        #expect(click.words(open: false) == "File the picked improvements\u{2003}start them later")
         // INF-2744: a click names the card it was on, as the Mac writes it, and keeps cardId to open it.
         let onCard = try line([
             "at": millis, "text": .string(""), "kind": .string("chose"),
             "choice": .string("Merge the pull request"), "card": .string("Merge the meter fix"),
             "cardId": .string("card-meter-fix")
         ])
-        #expect(onCard.label(now: at).hasPrefix("You chose on “Merge the meter fix” · "))
+        #expect(onCard.label(now: at).hasPrefix("You chose on “Merge the meter fix”\u{2003}"))
         #expect(onCard.cardId == "card-meter-fix")
         // Issue #618: a reply typed under a card names the card it was on and keeps cardId to open it.
         let replied = try line([
             "at": millis, "text": .string("update this"), "kind": .string("replied"),
             "card": .string("Release notes draft is ready"), "cardId": .string("card-draft")
         ])
-        #expect(replied.label(now: at).hasPrefix("You replied on “Release notes draft is ready” · "))
+        #expect(replied.label(now: at).hasPrefix("You replied on “Release notes draft is ready”\u{2003}"))
         #expect(replied.inBubble)
         #expect(replied.cardId == "card-draft")
         let repliedPlain = try line(["at": millis, "text": .string("update this"), "kind": .string("replied")])
-        #expect(repliedPlain.label(now: at).hasPrefix("You replied · "))
+        #expect(repliedPlain.label(now: at).hasPrefix("You replied\u{2003}"))
         let from = try line([
             "at": millis, "text": .string("Cut tonight's alpha"), "kind": .string("from"), "key": .string("INF-2081")
         ])
         #expect(from.label(now: at) == "From INF-2081")
         #expect(!from.inBubble)
         let said = try line(["at": millis, "text": .string("keep the timeout"), "kind": .string("said"), "through": .number(1)])
-        #expect(said.label(now: at).hasPrefix("You said · "))
-        #expect(said.label(now: at).hasSuffix(" · through 1 task"))
+        #expect(said.label(now: at).hasPrefix("You said\u{2003}"))
+        #expect(said.label(now: at).hasSuffix("\u{2003}through 1 task"))
     }
 
     /// INF-499 #2: the actual body-choice receipt has a frame evidence actor, not a captain.

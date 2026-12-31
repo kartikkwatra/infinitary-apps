@@ -1,6 +1,8 @@
-import { type Card, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import type { Card } from "@shared/cards";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
+import { asksPermission } from "./automaticChoice";
 
 type ParentReader = {
   get(id: string): { parentId?: string | null } | undefined;
@@ -21,6 +23,17 @@ export function reviewedTaskOf(
   if (card.author !== "crewmate" || !card.reviewTaskId || card.taskId !== card.reviewTaskId)
     return undefined;
   return tasks.get(card.reviewTaskId)?.parentId ?? undefined;
+}
+
+/**
+ * Whether a reviewer's card stays up when its review closes as done: its
+ * question about the change is the builder's to answer, and leaves when the
+ * builder does (INF-4338). A permission the reviewer asked for itself goes
+ * with the review, since a closed review has nobody to use the yes (#3264).
+ */
+export function outlivesReview(card: Card, tasks: Pick<TaskService, "get">): boolean {
+  if (!card.taskId || reviewedTaskOf(card, tasks) === undefined) return false;
+  return !asksPermission(tasks.get(card.taskId)?.delivery, card);
 }
 
 /**

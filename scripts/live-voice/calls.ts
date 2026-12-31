@@ -68,6 +68,8 @@ export type SpokenRequest = {
   rest?: string;
   /** How long the first mate's turn takes for it, when it must still run while the captain says more. */
   turnMs?: number;
+  /** The name `reply` calls the person by, which the voice keeps as it says the result. */
+  name?: string;
   /** An ask to bring up a card, scored by the card it came to (`scoreLookups`). */
   lookup?: Lookup;
   /** An ask about a section of the card in front, scored by the section it came to (`scoreSections`). */

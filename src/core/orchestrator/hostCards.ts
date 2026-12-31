@@ -7,6 +7,7 @@ import {
   type ClaudeAccessSource,
 } from "@shared/claudeAccess";
 import { NEEDS_REAUTH_CONSEQUENCE, restoreAccountEffect } from "@shared/credentialHealth";
+import { type ReplyRefused, replyRuleSaid } from "@shared/customReplyRules";
 import { HERE } from "@shared/deviceNames";
 import { deviceForgeSignInBody } from "@shared/deviceSetup";
 import {
@@ -15,10 +16,12 @@ import {
   forgeSignInTitle,
   LOCAL_PROJECTS_UNAFFECTED,
 } from "@shared/forges";
+import { INTERRUPT_FIRSTMATE_OP } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { cardWordsMark, englishOf, type Said, said, saidMark } from "@shared/i18n/said";
 import { INTEGRATIONS_WORDS } from "@shared/integrations";
 import { encodeDeclineOffer, normalizeOfferChoices } from "@shared/offerAnswers";
+import { blockPlace, type ProjectBlock } from "@shared/projectBlocks";
 import { type CreditsOffered, SAVED_RESETS_PAGE } from "@shared/quota";
 import type { PlaceWords, SignInPlace } from "@shared/signIns";
 import { CLAUDE_SEAT_TOOL_SERVER } from "../storage/sessionReader";
@@ -683,7 +686,13 @@ export function forgeSignInCard(
   options: {
     reauth?: boolean;
     cli?: boolean;
-    there?: { deviceId: string; project: string; place: PlaceWords };
+    there?: {
+      deviceId: string;
+      project: string;
+      place: PlaceWords;
+      /** The host's number for the account the project uses, when it records one. */
+      account?: string;
+    };
     /** The title names this computer, as a card for one of several accounts does. */
     here?: boolean;
   } = {},
@@ -704,7 +713,11 @@ export function forgeSignInCard(
           effect: {
             kind: "open",
             target: "projects",
-            forgeSignInOn: { deviceId: there.deviceId, host },
+            forgeSignInOn: {
+              deviceId: there.deviceId,
+              host,
+              ...(there.account ? { account: there.account } : {}),
+            },
           },
         },
       ],
@@ -739,17 +752,100 @@ export function forgeSignInCard(
 }
 
 /**
- * The Firstmate's own quiet card (P4 extension): informational only,
- * since it holds no control that interrupts the turn.
+ * The one card for the tasks an organization keeps from starting
+ * (docs/forge.md, "An organization that blocks the app"). Its link opens the
+ * host's own page, where a person ends it. The button lands on that
+ * computer's sign-in in Integrations, where Use GitHub CLI is; single
+ * sign-on asks GitHub CLI's sign-in too, so that card has the link alone.
  */
-export function firstmateQuietCard(body: string): HostCard {
+export function organizationCard(
+  id: string,
+  block: ProjectBlock,
+  {
+    computerId,
+    place,
+    signIn = block.host,
+    account,
+  }: {
+    computerId: string | null;
+    place: PlaceWords | undefined;
+    /** The host's number for the account the project uses, when it records one. */
+    account?: string | undefined;
+    /** The key of the project's own account on the first mate's computer; the host's first when absent. */
+    signIn?: string | undefined;
+  },
+): HostCard {
+  const { organization, kind } = block;
+  const host = blockPlace(block);
+  const sso = kind === "sso";
+  const title = said(sso ? "cardOrganizationSignOnTitle" : "cardOrganizationApproveTitle", {
+    organization,
+    host,
+  });
+  const open = said("integrationsConnectOfferButton");
+  const link = saidMark(
+    sso
+      ? said("cardOrganizationSignOnLink", { organization, host })
+      : said("cardOrganizationApproveLink", { host }),
+    "a",
+    `href="${escapeHtml(block.page)}"`,
+  );
+  const body = sso
+    ? `${saidMark(said("cardOrganizationSignOnWaiting", { organization, host }), "p")}<p>${link}</p>${saidMark(said("cardOrganizationThen", { host }), "p")}`
+    : `${saidMark(said("cardOrganizationApproveWaiting", { organization, host }), "p")}${saidMark(said("cardOrganizationApproveHow", { host }), "p")}<p>${link}</p>${saidMark(said("cardOrganizationApproveCli"), "p")}${saidMark(said("cardOrganizationThen", { host }), "p")}`;
+  return hostCard({
+    id,
+    title: englishOf(title),
+    meta: place?.label ?? host,
+    body: `${cardWordsMark([title, open])}${body}`,
+    actions: sso
+      ? []
+      : [
+          {
+            id: "open-integrations",
+            label: englishOf(open),
+            variant: "secondary",
+            effect: {
+              kind: "open",
+              target: "projects",
+              ...(computerId
+                ? {
+                    forgeSignInOn: {
+                      deviceId: computerId,
+                      host: block.host,
+                      ...(account ? { account } : {}),
+                    },
+                  }
+                : { signIn }),
+            },
+          },
+        ],
+  });
+}
+
+/**
+ * The Firstmate's own quiet card (P4 extension): it ranks as a note, and its
+ * Interrupt ends the turn `turnId` names and no later one. The app never ends the turn
+ * by itself, so no word of it may promise that.
+ */
+export function firstmateQuietCard(body: string, turnId?: string): HostCard {
+  const interrupt = said("cardFirstmateQuietInterrupt");
   return hostCard(
     {
       id: FIRSTMATE_QUIET_CARD_ID,
       title: "Your first mate has gone quiet",
       meta: FIRSTMATE_CARD_META,
-      body,
-      actions: [],
+      body: turnId ? `${body}${cardWordsMark([interrupt])}` : body,
+      actions: turnId
+        ? [
+            {
+              id: INTERRUPT_FIRSTMATE_OP,
+              label: englishOf(interrupt),
+              variant: "secondary",
+              effect: { kind: "host", op: INTERRUPT_FIRSTMATE_OP, arg: turnId },
+            },
+          ]
+        : [],
     },
     { note: true },
   );
@@ -793,23 +889,31 @@ export function firstmateRefusedCard(input: {
   provider: string;
   /** The provider's own words, as the failure card shows them. */
   error: string;
+  /** The app itself refused what the model sent, so the card names the rule in place of the provider's words. */
+  replyRefused?: ReplyRefused;
   other?: { provider: string; id: string; name: string };
 }): HostCard {
-  const { model, provider, error, other } = input;
+  const { model, provider, error, replyRefused, other } = input;
+  const problem = replyRefused && replyRuleSaid(replyRefused);
+  const stopped = problem
+    ? said("cardFirstmateReplyRefusedStopped", { model, problem })
+    : said("cardFirstmateRefusedStopped", { provider, model });
   const move = other ? said("cardPicturesUnreadMove", { model: other.name }) : undefined;
   const settings = said("cardPicturesUnreadSettings");
   const retry = said("cardBodyRetry");
   const way = other
     ? said("cardFirstmateRefusedMove", { model: other.name })
-    : said("cardFirstmateRefusedNoOther");
+    : problem
+      ? said("cardFirstmateReplyRefusedNoOther")
+      : said("cardFirstmateRefusedNoOther");
   return hostCard({
     id: FIRSTMATE_FAILURE_CARD_ID,
     title: FIRSTMATE_FAILURE_TITLE,
     meta: FIRSTMATE_CARD_META,
     body: [
-      `<p>${saidMark(said("cardFirstmateRefusedStopped", { provider, model }))}</p>`,
+      `<p>${saidMark(stopped)}</p>`,
       `<p>${saidMark(way)}</p>`,
-      `<p class="inf-muted">${escapeHtml(error)}</p>`,
+      ...(problem ? [] : [`<p class="inf-muted">${escapeHtml(error)}</p>`]),
       cardWordsMark([move ?? settings, retry]),
     ].join(""),
     actions: [

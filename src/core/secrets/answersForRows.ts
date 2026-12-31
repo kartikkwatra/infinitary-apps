@@ -12,6 +12,7 @@ import {
   offersLasting,
   type SecretAsk,
   secretStillWaiting,
+  secretStoreClosed,
 } from "./approvalCard";
 import { allowingKeys } from "./keptDecisions";
 import { inPressTurn } from "./pressTurns";
@@ -38,6 +39,8 @@ type Picked = { ticked: string[]; unticked: string[] };
 export function answersForRows(context: {
   owner: { protected: ProtectedSecrets; requests: SecretRequests };
   rows: readonly string[];
+  /** The computer whose store keeps the secrets. */
+  home: string;
   ask: (request: string) => SecretAsk & { operation: string; operations?: readonly string[] };
   now: () => number;
   /** Says a line in the status line; null clears it. */
@@ -93,7 +96,7 @@ export function answersForRows(context: {
   };
   const answer = async (kind: "once" | "task" | "always", picked: Picked) => {
     if ((await owner.protected.status()) !== "available") {
-      await say(words.locked);
+      await say(secretStoreClosed(owner.protected, context.home));
       return;
     }
     // Each ticked row still waits and binds what its row showed; one that

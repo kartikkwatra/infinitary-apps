@@ -96,6 +96,7 @@ try {
       availableModels: () => [{ id: model, provider: CLAUDE_PROVIDER_ID, slot: "low" }],
       quotaModels: () => undefined,
       selectAccount: () => "claude",
+      managed: () => false,
       flagshipAccountId: () => null,
       runtimeFor: async () => { throw new Error("No Pi runtime on a Claude binding"); },
       sessions: {

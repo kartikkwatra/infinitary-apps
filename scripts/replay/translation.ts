@@ -4,7 +4,11 @@
  * it meant through today's tools and today's schema.
  */
 
-import { currentConstraint } from "../../src/core/orchestrator/intentBrief.ts";
+import {
+  currentConstraint,
+  type SpawnConstraint,
+  undeclaredWorkRefusal,
+} from "../../src/core/orchestrator/intentBrief.ts";
 import {
   preansweredQuestions,
   unmarkedSkippableQuestions,
@@ -14,10 +18,16 @@ import { groupSpawnArgs } from "../../src/core/pi/crewTools.ts";
 import { legacyShapeFromDifficulty } from "../../src/core/routing/policy.ts";
 import type { LegacyTaskStatus } from "../../src/core/tasks/seedTask.ts";
 import { LEGACY_CLOSE_CONTROL_IDS } from "../../src/shared/cardLeave.ts";
-import { type CardAction, isPreviewBody } from "../../src/shared/cards.ts";
+import { type CardAction } from "../../src/shared/cards.ts";
+import { isPreviewBody } from "../../src/shared/cardBodyShape.ts";
 import { migrateLegacyActions } from "../../src/shared/legacyCardActions.ts";
 import type { IntelligenceBucket } from "../../src/shared/modelSlots.ts";
-import { type WorkShape, workShapeSchema } from "../../src/shared/routingPolicy.ts";
+import {
+  isAnswerKind,
+  type WorkKind,
+  type WorkShape,
+  workShapeSchema,
+} from "../../src/shared/routingPolicy.ts";
 import { stringColumn, type TableRow } from "../recorded-tables.ts";
 import type { JsonRecord } from "./recording.ts";
 
@@ -77,6 +87,27 @@ export function recordedShape(args: JsonRecord): void {
   if (shape.rigor && facts.rigor_ask === undefined) {
     args.shape = { ...facts, rigor_ask: shape.rigor };
   }
+  declareRecordedWork(args, (args.shape ??= {}) as JsonRecord);
+}
+
+/**
+ * A recording from before both filing tools refused undeclared work (#3364)
+ * may name no kind and no read-only or operation mark. The host recorded
+ * that as a change of unknown kind, routed high, so it replays as
+ * `implement`, the change kind routed the same with no verified basis.
+ * `facts` holds the call's kind: the args themselves for create_task, their
+ * `shape` for spawn_crewmate.
+ */
+export function declareRecordedWork(args: JsonRecord, facts: JsonRecord): void {
+  const intent = {
+    goal: "",
+    userWords: "",
+    ...(args.constraints ? { constraints: args.constraints as SpawnConstraint[] } : {}),
+    ...(args.personal_ui === true ? { kind: "personal-ui" as const } : {}),
+  };
+  const kind = facts.kind as WorkKind | undefined;
+  // An answer kind with no mark stays as recorded, and today's refusal answers it.
+  if (!isAnswerKind(kind) && undeclaredWorkRefusal(intent, facts)) facts.kind = "implement";
 }
 
 /** A recorded row's work shape, read through today's schema; null when it carries none. */

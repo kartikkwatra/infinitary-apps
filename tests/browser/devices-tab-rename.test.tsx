@@ -211,7 +211,7 @@ test("Rename asks one question in place of a row, This computer's included, and 
         m.settingsDevicesLivesHere(),
         m.settingsDevicesShownAsPart({ name: "desk" }),
         m.settingsDevicesOwnNamePart({ name: OWN }),
-      ].join(" · "),
+      ].join("\u2003"),
     );
   await expect.poll(focused).toBe(kebab("this-mac"));
 });

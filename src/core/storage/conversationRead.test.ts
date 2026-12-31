@@ -1,4 +1,4 @@
-import type { Card } from "@shared/cards";
+import { type Card, withAnythingElse } from "@shared/cards";
 import type { ConversationRound } from "@shared/conversation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
@@ -117,6 +117,71 @@ describe("the conversation's read", () => {
     expect(page.rounds[1]).toMatchObject({ card: { id: asked.id, taskKey: expect.any(String) } });
     expect(page.rounds[2]).toMatchObject({ card: { presentation: "decision" } });
     expect(page.rounds[0]).toMatchObject({ card: { presentation: "note" } });
+  });
+
+  // Intent: the captain's pick, the interrupted message "waits, marked
+  // Interrupted, with Try again beside it", wherever Interrupt is pressed: a
+  // round for the press would take the message's place above the message box,
+  // and Try again puts back the message it names by the message's own id.
+  it("keeps the interrupted message newest when Interrupt was pressed on the quiet card", () => {
+    const { db, cards, tasks, message, tick } = fixture();
+    message("ask-1", "Which tasks wait on the release?");
+    tick();
+    cards.hostCards.addFirstmateQuietCard("<p>No word for 21 minutes.</p>", "turn-1");
+    tick();
+    const [interrupt] = cards.get("card-fm-quiet")?.actions ?? [];
+    cards.resolve(cards.get("card-fm-quiet") as Card, "interrupt", interrupt?.id ?? "");
+    tasks.capture.setAskReply("ask-1", { text: "Interrupted", interrupted: true });
+
+    expect(cards.has("card-fm-quiet")).toBe(false);
+    expect(readConversation(db, { limit: 1 })).toMatchObject({
+      rounds: [
+        {
+          kind: "message",
+          askId: "ask-1",
+          you: "Which tasks wait on the release?",
+          reply: { interrupted: true },
+        },
+      ],
+      more: false,
+    });
+  });
+
+  // Intent: docs/composer.md, the conversation holds "the captain's acts":
+  // what the card's field sent with Interrupt is one, and its round is the
+  // only way back to it.
+  it.each([
+    ["words", withAnythingElse([], "use the other branch"), undefined],
+    ["a file", undefined, { sentFiles: [{ name: "build.log", bytes: 2_048 }] }],
+    [
+      "a note",
+      undefined,
+      {
+        notes: [
+          {
+            start: 0,
+            key: "p:0",
+            kind: "paragraph",
+            excerpt: "No word for 21 minutes.",
+            comment: "it was waiting on a build",
+            line: 1,
+          },
+        ],
+      },
+    ],
+  ])("keeps the press of the quiet card's Interrupt that sent %s", (_, answers, carried) => {
+    const { db, cards, tick } = fixture();
+    cards.hostCards.addFirstmateQuietCard("<p>No word for 21 minutes.</p>", "turn-1");
+    tick();
+    const card = cards.get("card-fm-quiet") as Card;
+    cards.resolve(card, "interrupt", card.actions[0]?.id ?? "", answers, "captain", {
+      source: "chrome",
+      ...(carried ? { carried } : {}),
+    });
+
+    expect(readConversation(db).rounds.map(summary)).toEqual([
+      "choice Your first mate has gone quiet: Interrupt",
+    ]);
   });
 
   // INF-15545: what a call's voice pressed or said under a card draws with the voice mark, like a message said on a call.

@@ -24,7 +24,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { closedCopiesParked, gitRepo } from "../../../tests/helpers/crewHarnessGit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { type Forge, ForgeError, type ForgePull } from "../forge";
@@ -441,6 +441,7 @@ describe("a project kept only on this computer (#1854, #1978, real git)", {
     expect(h.repairs()).toEqual([]);
     expect(await git(h.folder, ["remote"])).toBe("");
     expect(await git(h.folder, ["rev-parse", "main"])).toBe(head);
+    await closedCopiesParked(h);
     await h.supervisor.disposeAll();
   });
 

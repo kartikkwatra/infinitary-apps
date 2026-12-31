@@ -101,6 +101,14 @@ on:
         required: false
         type: string
         default: stable
+      # Only an outside contributor's call sets it (contributors.yml), so
+      # that two such runs leave a batch its Macs. The code checks on Linux
+      # share the lane matrix, so they hold one of these places while they run.
+      lanes_at_once:
+        description: How many jobs of the lane matrix, the Mac lanes and the Linux code checks, may run at once; 0 runs them all
+        required: false
+        type: number
+        default: 0
       # Only a call takes it, as hosted (docs/testing.md, "Main's desktop release check").
       part:
         description: all (every lane), checks (no Linux journeys; the Mac's journeys follow all_journeys) or journeys (every journey on Linux and the Mac, nothing else)
@@ -132,8 +140,9 @@ on:
         required: false
         type: string
         default: gate
-      # Only main.yml's and contributors.yml's calls take it (docs/testing.md,
-      # "Main's desktop release check"): their runs have no verdict job, so a group
+      # Only main.yml's and contributors.yml's calls and an alpha cut's take
+      # it (docs/testing.md, "Main's desktop release check"; docs/alpha.md,
+      # "Failed alpha checks"): their runs have no verdict job, so a group
       # whose files passed their confirm passes in its own job, and the run
       # ends passed, as main's green mark and the alpha read it.
       confirm_in_group:
@@ -141,9 +150,10 @@ on:
         required: false
         type: boolean
         default: false
-      # Only contributors.yml's call takes it (docs/testing.md, "An outside
-      # contributor's pull request"): an outside run has no verdict job
-      # either, so each Mac lane and Linux journey group confirms its own
+      # Only contributors.yml's call and an alpha cut's take it
+      # (docs/testing.md, "An outside contributor's pull request";
+      # docs/alpha.md, "Failed alpha checks"): neither run has a verdict job,
+      # so each Mac lane and Linux journey group confirms its own
       # failed test files as main's Linux test groups do, beside
       # confirm_in_group, which it sets too.
       confirm_lanes_in_group:
@@ -308,6 +318,7 @@ jobs:
       # them equal and runs it.
       - name: Check a branch of this project holds the requested version
         if: github.event_name == 'workflow_dispatch' && github.workflow == 'verify'
+        timeout-minutes: 5
         env:
           VERSION: ${{ inputs.ref }}
           SERVER: ${{ github.server_url }}
@@ -352,13 +363,15 @@ jobs:
             exit 1
           fi
           echo "Branch $holder holds $VERSION."
-      # The workflow's own lane catalog. A refused checkout waits until
-      # GitHub takes the job's token again, then runs once more
-      # (docs/testing.md, "GitHub refusing a job's token").
+      # The workflow's own lane catalog. A checkout GitHub refuses or leaves
+      # hanging ends here, waits until GitHub takes the job's token, then runs
+      # once more (docs/testing.md, "A checkout GitHub refuses or leaves
+      # hanging").
       - id: lanes-checkout
         if: inputs.lanes != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &lanes-checkout
           persist-credentials: false
           sparse-checkout: scripts/check-lanes.mjs
@@ -368,10 +381,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -393,6 +417,7 @@ jobs:
       - name: Check out the lane catalog again
         if: ${{ !cancelled() && steps.lanes-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *lanes-checkout
       # The parallel and desktop journeys run as the lane matrix below splits
       # them: seven and thirteen jobs where GitHub's Macs take them, one and two on
@@ -496,6 +521,8 @@ jobs:
     name: ${{ format('{0} · {1}', inputs.trigger || 'Manual request', matrix.lane == 'linux-checks' && 'Code checks and build (Linux)' || matrix.lane == 'mac' && 'Replay and package (Mac)' || matrix.lane == 'mac-unit' && 'Unit tests (Mac)' || matrix.lane == 'parallel' && 'Parallel journeys (Mac)' || startsWith(matrix.lane, 'parallel-') && format('Parallel journeys (Mac; group {0}/8)', fromJSON('{"parallel-1":1,"parallel-2":2,"parallel-3":3,"parallel-4":4,"parallel-5":5,"parallel-6":6,"parallel-7":7,"parallel-8":8,"desktop-1":1,"desktop-2":2,"desktop-3":3,"desktop-4":4,"desktop-5":5,"desktop-6":6,"desktop-7":7,"desktop-8":8,"desktop-9":9,"desktop-10":10,"desktop-11":11,"desktop-12":12,"desktop-13":13}')[matrix.lane]) || format('Desktop journeys (Mac; group {0}/{1})', fromJSON('{"parallel-1":1,"parallel-2":2,"parallel-3":3,"parallel-4":4,"parallel-5":5,"parallel-6":6,"parallel-7":7,"parallel-8":8,"desktop-1":1,"desktop-2":2,"desktop-3":3,"desktop-4":4,"desktop-5":5,"desktop-6":6,"desktop-7":7,"desktop-8":8,"desktop-9":9,"desktop-10":10,"desktop-11":11,"desktop-12":12,"desktop-13":13}')[matrix.lane], startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && 13 || 2)) }}
     strategy:
       fail-fast: false
+      # GitHub makes at most 256 jobs of one matrix, so that many is no limit.
+      max-parallel: ${{ inputs.lanes_at_once || 256 }}
       matrix:
         lane: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.lanes || format(inputs.part == 'journeys' && '[{0},{1}]' || inputs.mac_only && '["mac","mac-unit",{0},{1}]' || (inputs.linux_only || inputs.no_mac) && '["linux-checks"]' || '["linux-checks","mac","mac-unit",{0},{1}]', startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '"parallel-1","parallel-2","parallel-3","parallel-4","parallel-5","parallel-6","parallel-7","parallel-8"' || '"parallel"', startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && (inputs.skip_project_mac_group && '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6","desktop-7","desktop-8","desktop-9","desktop-10","desktop-11","desktop-12"' || '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6","desktop-7","desktop-8","desktop-9","desktop-10","desktop-11","desktop-12","desktop-13"') || '"desktop-1","desktop-2"')) }}
     # Every Mac lane asks for the split kind, a size each Mac place can
@@ -521,14 +548,16 @@ jobs:
       # Fetch only that action, start the assertion, then check out the tree
       # the rest of the job runs in. The assertion is .github/actions/keep-mac-awake
       # (also used by the signing job); it is not copied here.
-      # A refused checkout waits until GitHub takes the job's token again,
-      # then runs once more (docs/testing.md, "GitHub refusing a job's token"),
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging"),
       # from the runner's temporary folder, since the default one may not exist.
       - id: awake-checkout
         name: Checkout the keep-awake action
         if: matrix.lane != 'linux-checks'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &lane-awake-checkout
           ref: ${{ inputs.ref || github.ref }}
           sparse-checkout: .github/actions/keep-mac-awake
@@ -542,6 +571,7 @@ jobs:
       - name: Checkout the keep-awake action again
         if: ${{ !cancelled() && steps.awake-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *lane-awake-checkout
       - name: Keep the Mac awake
         if: matrix.lane != 'linux-checks'
@@ -549,6 +579,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &lane-checkout
           ref: ${{ inputs.ref || github.ref }}
           path: Application Support/firstmate
@@ -561,6 +592,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *lane-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
@@ -582,8 +614,6 @@ jobs:
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
-          # Only the lanes that run the checks and the unit tests read the phone's generated files.
-          INFINITARY_PHONE_FILES: ${{ matrix.lane != 'linux-checks' && matrix.lane != 'mac-unit' && 'skip' || '' }}
       - uses: ./Application Support/firstmate/.github/actions/prove-node-headers
         if: matrix.lane == 'linux-checks'
         with:
@@ -602,6 +632,9 @@ jobs:
         run: pnpm typecheck
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm check
+        # ci.yml's code checks say why, as for each Linux step below that runs tests.
+        shell: &own-session setsid --wait bash --noprofile --norc -eo pipefail {0}
+        timeout-minutes: 15
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm lint:adherence
       - name: Set up Go for Tailscale helper tests
@@ -796,15 +829,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       # This lane's own confirm, for the swept batch (inputs.confirm;
-      # docs/testing.md, "The swept batch") and an outside pull request
-      # (inputs.confirm_lanes_in_group; "An outside contributor's pull
-      # request"): once its unit tests or journeys failed,
+      # docs/testing.md, "The swept batch"), and for an outside pull request
+      # and an alpha cut (inputs.confirm_lanes_in_group; "An outside
+      # contributor's pull request"; docs/alpha.md, "Failed alpha checks"):
+      # once its unit tests or journeys failed,
       # the test files the log names as failed (scripts/group-confirm.mjs)
       # run three more rounds on the same machine and version, as the swept
       # batch's later confirm runs a failed Mac job's files
       # (scripts/batch-confirm.ts, with half the job's cores for the
-      # parallel lanes). An outside pull request's lane passes when every
-      # round passes; a batch's stays failed whatever they answer. A run that
+      # parallel lanes). An outside pull request's or a cut's lane passes when
+      # every round passes; a batch's stays failed whatever they answer. A run that
       # never printed its closing summary, left journeys unrun, or named no
       # failed file runs nothing again here. It comes after the evidence
       # above, which keeps the first run's failure.
@@ -1091,6 +1125,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &linux-tests-checkout
           ref: ${{ inputs.ref || github.ref }}
           path: Application Support/firstmate
@@ -1103,6 +1138,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *linux-tests-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
@@ -1131,6 +1167,7 @@ jobs:
         if: matrix.tests == 'Integration tests'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &linux-test-tools-checkout
           ref: ${{ github.workflow_sha }}
           path: .verify-tooling
@@ -1148,6 +1185,7 @@ jobs:
       - name: Check out Linux integration test tools again
         if: ${{ !cancelled() && steps.linux-test-tools-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *linux-test-tools-checkout
       - uses: ./.verify-tooling/.github/actions/linux-test-tools
         if: matrix.tests == 'Integration tests'
@@ -1158,8 +1196,8 @@ jobs:
       # is kept for the confirm below, which reads the failed files from it.
       - id: tests
         run: pnpm test $PROJECTS --shard="$SHARD/$SHARDS" 2>&1 | tee "$RUNNER_TEMP/linux-tests.log"
-        # GitHub's bash shell sets pipefail, so the step fails when the tests do.
-        shell: bash
+        # pipefail: the step fails when the tests do, not when the tee does.
+        shell: *own-session
         # shellcheck disable=SC2086 # one word per project flag
         timeout-minutes: 60
         continue-on-error: ${{ inputs.confirm_in_group == true }}
@@ -1207,6 +1245,7 @@ jobs:
       - name: Confirm the failed test files, three rounds
         if: ${{ !cancelled() && inputs.confirm_in_group && steps.tests.outcome == 'failure' && steps.confirm-read.outcome == 'success' }}
         timeout-minutes: 30
+        shell: *own-session
         env:
           FILES: ${{ steps.confirm-read.outputs.files }}
         run: |
@@ -1275,11 +1314,13 @@ jobs:
     # then the three rounds' 60.
     timeout-minutes: 150
     steps:
-      # A refused checkout waits until GitHub takes the job's token again,
-      # then runs once more (docs/testing.md, "GitHub refusing a job's token").
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
       - id: reader-checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &confirm-reader-checkout
           ref: ${{ inputs.ref || github.ref }}
           # The failure reader, the job names it reads the run by, and the
@@ -1298,6 +1339,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.reader-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *confirm-reader-checkout
       # GitHub answered this step's read of the run's jobs 502 after about
       # ten seconds, and the step, which sent each read once, failed the
@@ -1325,6 +1367,7 @@ jobs:
         if: steps.read.outputs.found == 'confirm'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &confirm-checkout
           ref: ${{ inputs.ref || github.ref }}
           path: Application Support/firstmate
@@ -1336,6 +1379,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *confirm-checkout
       # The batch watch must distinguish a completed matrix from a partial job listing.
       - name: "Confirm failed files (matrix size: ${{ strategy.job-total }})"

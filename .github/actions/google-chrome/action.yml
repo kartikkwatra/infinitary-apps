@@ -1,0 +1,18 @@
+name: Google Chrome on a Mac test machine
+description: Put Google's own stable Chrome where the task browser's engine looks for it, on a Mac that has none.
+runs:
+  using: composite
+  steps:
+    # The engine opens only an installed Google Chrome (docs/task-browser.md,
+    # "Installed browser engines"), and a throwaway Mac starts with none.
+    - shell: bash
+      run: |
+        chrome="/Applications/Google Chrome.app"
+        if [ -x "$chrome/Contents/MacOS/Google Chrome" ]; then exit 0; fi
+        dmg="$RUNNER_TEMP/googlechrome.dmg"
+        mount="$RUNNER_TEMP/googlechrome"
+        curl --fail --silent --show-error --location --retry 3 -o "$dmg" https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg
+        hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+        ditto "$mount/Google Chrome.app" "$chrome"
+        hdiutil detach "$mount"
+        "$chrome/Contents/MacOS/Google Chrome" --version

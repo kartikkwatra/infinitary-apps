@@ -14,7 +14,7 @@ import { EventJournal, type JournalEntry, type JournalLimits } from "../connecti
 import { type CoreDispatch, VIEWER_CHANNELS } from "../dispatcher";
 import type { CoreEventBus } from "../events";
 import { INFINITARY_COMMAND, type Inbox } from "../integrations";
-import { loopbackCaller } from "../placed/loopbackCaller";
+import { type CallerReading, loopbackCaller } from "../placed/loopbackCaller";
 import type { ShellGroup, ShellGroups } from "../placed/shellGroups";
 import { type AxiChannel, CaptainInvalid, type CaptainTool } from "./channel";
 import type { CaptainOpInput } from "./protocol";
@@ -61,6 +61,24 @@ const CALLER_UNREAD = `Infinitary could not tell which program asked, so nothing
 type Refusal = { refused: string; help?: string };
 
 const UNREAD: Refusal = { refused: CALLER_UNREAD, help: `Run ${INFINITARY_COMMAND} again` };
+
+/**
+ * The refusal on a Linux computer whose /proc hides other accounts' programs
+ * (`loopbackCaller`): every request reads the same, so asking again never helps.
+ */
+export const HIDDEN_CALLERS: Refusal = {
+  // i18n-exempt: the command answers in English, as its usage line does
+  refused: `Infinitary could not tell which program asked, because this computer hides other accounts' programs (the hidepid option on /proc), so nothing was sent.`,
+  // i18n-exempt: the command answers in English, as its usage line does
+  help: `Ask this computer's administrator to mount /proc without hidepid, or with gid= naming a group your account is in`,
+};
+
+/** The refusal a caller reading answers, if any (`CommandDoor.crewRefusal`). */
+export function callerRefusal(reading: CallerReading): Refusal | undefined {
+  if (reading.status === "checked") return reading.crew ? { refused: CREW_REFUSED } : undefined;
+  if (reading.status === "unsupported") return undefined;
+  return reading.hidden ? HIDDEN_CALLERS : UNREAD;
+}
 
 /** Whether `infinitary-axi` reaches a core request at all, read or change. */
 export function commandReaches(channel: CoreInvokeChannel): boolean {
@@ -264,8 +282,7 @@ export class CommandDoor {
       { clientPort: Number(remotePort), serverPort: Number(localPort) },
       { appPid: this.options.appPid ?? process.pid, ...(crewShell ? { shells: crewShell } : {}) },
     );
-    if (reading.status === "checked") return reading.crew ? { refused: CREW_REFUSED } : undefined;
-    return reading.status === "unreadable" ? UNREAD : undefined;
+    return callerRefusal(reading);
   }
 
   /** The app quits: nothing more is kept, and a waiting watch answers now. */

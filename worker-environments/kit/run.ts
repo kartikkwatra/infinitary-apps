@@ -4,7 +4,15 @@ import { PROTOCOL_VERSION, requireShape } from "../lib/protocol.ts";
 import { Bench, expect } from "./bench.ts";
 import { ALL, APART, type Check, FIRST, LAST, type Level, SHARED } from "./checks.ts";
 
-const USAGE = "node kit/run.ts [--image REFERENCE] [--report PATH] -- DRIVER COMMAND...";
+const USAGE = `node kit/run.ts [--image REFERENCE | --vm-image REFERENCE]
+  [--os linux|macos] [--beside-vm-image REFERENCE]
+  [--open-network] [--report PATH] -- DRIVER COMMAND...
+
+--beside-vm-image is for a computer that runs one guest of the first kind at a
+time: the checks then run one by one, and the one check that needs two at once
+makes its second, a Linux guest, from it.
+--open-network is for a guest that waits long for a network when it starts: only
+the check of no network then goes without one.`;
 /** Has git, a shell and BusyBox's nc, which the checks run inside. Pinned, so a run tests the driver alone. */
 const IMAGE =
   "docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5";
@@ -27,10 +35,30 @@ if (command === undefined) {
 }
 const { values } = parseArgs({
   args: process.argv.slice(2, split),
-  options: { image: { type: "string", default: IMAGE }, report: { type: "string" } },
+  options: {
+    image: { type: "string", default: IMAGE },
+    "vm-image": { type: "string" },
+    os: { type: "string", default: "linux" },
+    "beside-vm-image": { type: "string" },
+    "open-network": { type: "boolean", default: false },
+    report: { type: "string" },
+  },
 });
+const { "vm-image": vmImage, "beside-vm-image": beside, os } = values;
+if (os !== "linux" && os !== "macos") {
+  console.error(USAGE);
+  process.exit(64);
+}
 
-const bench = new Bench({ command, args, env: process.env }, values.image);
+const bench = new Bench(
+  { command, args, env: process.env },
+  {
+    base: vmImage === undefined ? { image: values.image } : { vmImage },
+    os,
+    open: values["open-network"],
+    ...(beside !== undefined && { beside: { vmImage: beside } }),
+  },
+);
 const outcomes = new Map<string, Outcome>();
 
 async function perform(check: Check): Promise<void> {
@@ -72,8 +100,16 @@ try {
   await perform(FIRST);
   if (outcomes.get(FIRST.id)?.outcome === "passed") {
     for (const check of SHARED) await perform(check);
-    await Promise.all(APART.map(perform));
-    await perform(LAST);
+    if (beside === undefined) {
+      await Promise.all(APART.map(perform));
+      await perform(LAST);
+    } else {
+      await perform(LAST);
+      for (const check of APART) {
+        await perform(check);
+        await bench.cleanUp();
+      }
+    }
   }
 } finally {
   await bench.cleanUp();

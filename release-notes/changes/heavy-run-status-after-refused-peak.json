@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-run-status-after-refused-peak",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's heavy run keeps its program's result when the computer is briefly too busy",
+      "body": "When the computer could not start another process just as a crewmate's heavy run finished, such as a build or a test suite, the run could report success even though its program failed. It now always reports the program's own result; only its peak memory line is left out then.",
+      "noPicture": "This changes which exit status a crewmate's command reports; no view or control changes.",
+      "noDocsSite": "No docs site page covers a heavy run's exit status or its peak memory line.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

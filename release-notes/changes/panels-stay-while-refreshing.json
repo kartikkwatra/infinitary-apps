@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "panels-stay-while-refreshing",
+      "kind": "fix",
+      "area": "other",
+      "title": "Panels no longer flash empty while they refresh",
+      "body": "A panel on either side of the window now keeps what it shows until its newer content is ready. A folded panel keeps the words in its header, an open panel that was just changed keeps its content, and a computer whose connection drops for a moment keeps its figures. A computer that stays out of reach for more than ten seconds still says so.",
+      "noPicture": "The fix removes a blank that lasted a split second; the panels look the same before and after it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

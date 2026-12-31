@@ -16,7 +16,7 @@ import {
 } from "../../../tests/helpers/anthropicDialect";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { deferred } from "../../../tests/helpers/deferred";
-import { fakeBinding } from "../../../tests/helpers/fakeSession";
+import { fakeBinding, heldTools } from "../../../tests/helpers/fakeSession";
 import {
   catalogLimits,
   piStubRuntime,
@@ -80,7 +80,7 @@ it.each(["pi", "claude"] as const)(
     // The folder's own path rides its turns (INF-16001's approved plan, "Move them").
     expect(session.instructions.base).toContain("Card body folder. Write every card body there");
     expect(session.instructions.base).not.toContain(dir);
-    const emit = session.tools.find((t) => t.name === "emit_card");
+    const emit = heldTools(session).find((t) => t.name === "emit_card");
     expect(emit).toBeDefined();
     await emit?.run({ title: "Answer", body_file: "answer.html" });
     expect(shown).toEqual([body]);
@@ -117,7 +117,7 @@ it.each(["pi", "claude"] as const)(
       },
       backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
     );
-    const emit = session.tools.find((tool) => tool.name === "emit_card");
+    const emit = heldTools(session).find((tool) => tool.name === "emit_card");
     const showing = emit
       ?.run({ title: "Answer", body: "<p>The answer.</p>" })
       .then(() => steps.push("answered"));
@@ -276,7 +276,7 @@ it("serves a crewmate on this Mac an answer too long to read whole as a file in 
     },
     { backend: "claude", accountId: "acct_claude" },
   );
-  const read = session.tools.find((tool) => tool.name === "github_read");
+  const read = heldTools(session).find((tool) => tool.name === "github_read");
   const output = await read?.run({ path: "/repos/acme/shop/actions/runs?per_page=100" });
   const [saved] = readdirSync(answersDir(tempDir));
   const path = join(answersDir(tempDir), saved ?? "");
@@ -293,6 +293,7 @@ it("stamps a crewmate's conversation with the prompt and tools it serves, the sa
       paths,
       {
         ...delegate,
+        images: true,
         machineId: LOCAL_MACHINE_ID,
         taskId: "task-1",
         cwd: root,
@@ -306,21 +307,24 @@ it("stamps a crewmate's conversation with the prompt and tools it serves, the sa
   const stamp = stampOf(first);
   expect(stamp).toEqual(crewmateContractStamp(first.instructions.base, first.tools));
   expect(Object.keys(stamp?.tools ?? {})).toEqual(first.tools.map((tool) => tool.name));
+  expect(stamp?.tools?.generate_image).toBeDefined();
   expect(stampOf(open())).toEqual(stamp);
+  // A tool its commands run is stamped through the prompt that lists the command.
   const { onOpenChange: _openChange, ...fewer } = every;
   const shrunk = stampOf(open(fewer));
-  expect(shrunk?.tools?.open_change).toBeUndefined();
-  expect(stamp?.tools?.open_change).toBeDefined();
+  expect(stamp?.tools?.open_change).toBeUndefined();
+  expect(shrunk?.promptSha).not.toBe(stamp?.promptSha);
   for (const [name, sha] of Object.entries(shrunk?.tools ?? {})) {
     expect(stamp?.tools?.[name]).toBe(sha);
   }
   const reworded = first.tools.map((tool) =>
-    tool.name === "emit_card" ? { ...tool, description: `${tool.description} Reworded.` } : tool,
+    tool.name === "generate_image"
+      ? { ...tool, description: `${tool.description} Reworded.` }
+      : tool,
   );
   const changed = crewmateContractStamp(`${first.instructions.base} Reworded.`, reworded);
   expect(changed.promptSha).not.toBe(stamp?.promptSha);
-  expect(changed.tools?.emit_card).not.toBe(stamp?.tools?.emit_card);
-  expect(changed.tools?.report).toBe(stamp?.tools?.report);
+  expect(changed.tools?.generate_image).not.toBe(stamp?.tools?.generate_image);
 });
 
 it("tells a crewmate in a new conversation why, where its record is, and its brief", () => {
@@ -754,51 +758,44 @@ it.each([
     },
     fakeBinding("test-account"),
   );
-  expect(session.tools.some((tool) => tool.name === "generate_image")).toBe(served);
+  expect(heldTools(session).some((tool) => tool.name === "generate_image")).toBe(served);
   expect(session.instructions.base.includes(CREWMATE_PICTURES_LINE)).toBe(served);
 });
 
 // INF-17646's plan, part followup-priority: "an unsafe data reader cannot file high". The code
 // review found its prompt still showed the flag and the test for high, so a reader that followed
 // them was refused with nothing filed.
-it.each([{ commands: true }, { commands: false }])(
-  "shows a crewmate followup's priority and an unsafe data reader none, commands $commands",
-  ({ commands }) => {
-    const root = scratchDir("crew-followup-");
-    const shown = (fenced: boolean) => {
-      const session = crewmateSessionSpec(
-        appPathsFor(root),
-        {
-          machineId: LOCAL_MACHINE_ID,
-          taskId: "task-1",
-          cwd: root,
-          model: { provider: "openai-codex", id: "gpt-5.5" },
-          onFollowup: () => "Filed.",
-          ...(commands ? { appCommands: true, appCommandTool: true } : {}),
-          ...(fenced ? { fenced: true as const } : {}),
-        },
-        fakeBinding("test-account"),
-      );
-      if (commands) return session.instructions.base;
-      const tool = session.tools.find((each) => each.name === "file_followup");
-      return JSON.stringify([tool?.description, tool?.parameters]);
-    };
-    const words = commands ? "infinitary-task-axi followup --title" : "Record a defect";
-    const test = "A follow-up is normal unless";
-    // The app refuses a reader a search of the tasks too, so it is told of none.
-    const search = "if matched, report its key instead";
+it("shows a crewmate followup's priority and an unsafe data reader none", () => {
+  const root = scratchDir("crew-followup-");
+  const shown = (fenced: boolean) => {
+    const session = crewmateSessionSpec(
+      appPathsFor(root),
+      {
+        machineId: LOCAL_MACHINE_ID,
+        taskId: "task-1",
+        cwd: root,
+        model: { provider: "openai-codex", id: "gpt-5.5" },
+        onFollowup: () => "Filed.",
+        appCommandTool: true,
+        ...(fenced ? { fenced: true as const } : {}),
+      },
+      fakeBinding("test-account"),
+    );
+    const tool = heldTools(session).find((each) => each.name === "file_followup");
+    return `${session.instructions.base}\n${JSON.stringify([tool?.description, tool?.parameters])}`;
+  };
+  const test = "A follow-up is normal unless";
+  // The app refuses a reader a search of the tasks too, so it is told of none.
+  const search = "if matched, report its key instead";
+  for (const words of ["infinitary-task-axi followup --title", "Record a defect", test, search])
     expect(shown(false)).toContain(words);
-    expect(shown(false)).toContain(test);
-    expect(shown(false)).toContain(search);
-    expect(shown(true)).toContain(words);
-    expect(shown(true)).not.toContain(test);
-    expect(shown(true)).not.toContain(search);
-    expect(shown(true)).not.toContain("priority <high");
-    expect(shown(true)).not.toContain('"priority"');
-    // It files no markers either (docs/agents-reach.md): one that gives them is refused.
-    expect(shown(true)).not.toContain('"markers"');
-  },
-);
+  const reader = shown(true);
+  for (const words of ["infinitary-task-axi followup --title", "Record a defect"])
+    expect(reader).toContain(words);
+  // It files no markers either (docs/agents-reach.md): one that gives them is refused.
+  for (const words of [test, search, "priority <high", '"priority"', '"markers"'])
+    expect(reader).not.toContain(words);
+});
 
 // The approved video plan: `generate_video` and its one line are served
 // together, and only to a session the serving rule marked (`videos`).

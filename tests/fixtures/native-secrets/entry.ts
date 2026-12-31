@@ -19,6 +19,7 @@ import {
   saveSecretRecoveryFiles,
 } from "../../../src/main/host/secretRecoveryFiles";
 import { installMainProcessErrorHandlers } from "../../../src/main/processErrors";
+import * as m from "../../../src/shared/i18n/messages.generated";
 import { SECRETS_RECOVERY_WORDS, SECRETS_WORDS } from "../../../src/shared/secrets";
 import {
   type FixtureArea,
@@ -293,7 +294,7 @@ startApp(mainDir, null, {
         case "review":
           return click(SECRETS_WORDS.waiting);
         case "allow-once":
-          return nativeClick(SECRETS_WORDS.once, true);
+          return nativeClick(m.allowButtonOnce(), true);
         case "deny":
           return nativeClick(SECRETS_WORDS.deny, true);
         case "backup":

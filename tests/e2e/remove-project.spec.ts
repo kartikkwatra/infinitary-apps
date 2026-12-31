@@ -62,9 +62,12 @@ test("removes a project from its page after one question, leaves its folder, and
     await line.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(row).toHaveCount(0);
     await expect(projectLine(page, repo.id)).toHaveCount(0);
-    expect(
-      (await page.evaluate(() => window.infinitary.repos.list())).map((r) => r.id),
-    ).not.toContain(repo.id);
+    // The row goes at the press; the project once its computer has answered.
+    await expect
+      .poll(async () =>
+        (await page.evaluate(() => window.infinitary.repos.list())).map((r) => r.id),
+      )
+      .not.toContain(repo.id);
     expect(existsSync(join(folder, "keep.txt"))).toBe(true);
     const feed = await page.evaluate(() => window.infinitary.feed.recent());
     expect(feed.map((entry) => entry.text)).toContain(

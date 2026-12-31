@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "update-waits-for-words",
+      "kind": "fix",
+      "area": "updates",
+      "title": "An update never cuts off a dictation or a message you have not sent",
+      "body": "An update you started could restart Infinitary while it was still listening to you, and what you had said was lost. The update now waits while you dictate, and while the message box or a reply holds something you have not sent, then goes on by itself once you send or clear it. The update panel says what it waits for, with Update later, and so does the row on your other computers and your phone.",
+      "picture": {
+        "dark": "update-waits-for-words-dark.webp",
+        "light": "update-waits-for-words-light.webp",
+        "alt": "The update panel says the update waits until the message or reply you are typing or dictating is sent or cleared, with Waiting… and Update later"
+      },
+      "docsSite": ["update-and-remove"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

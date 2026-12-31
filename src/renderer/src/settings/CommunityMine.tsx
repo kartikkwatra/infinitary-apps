@@ -8,6 +8,7 @@ import { focusWithRing } from "../design/focus";
 import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import type { OpenedItem } from "./CommunityItem";
 import { CommunityNotice, LINE } from "./CommunityLists";
+import { type MinePress, mineHasPage, minePresses, mineStandsLine } from "./communityWords";
 import { ShareSaid, useShare } from "./ShareItem";
 import { ROW_GAP, SECTION_GAP, SectionLabel, SettingRow } from "./settingRows";
 import type { Community } from "./useCommunity";
@@ -28,35 +29,6 @@ const FOCUS_ROOM: React.CSSProperties = {
 };
 
 const itemKey = ({ kind, id }: MineItem) => `${kind}-${id}`;
-
-function standsLine({ open, stands, version = "" }: MineItem): string {
-  if (open === "share") return m.communityMineSharing();
-  if (open === "take-back") return m.communityMineTakingBack();
-  switch (stands) {
-    case "unshared":
-      return m.communityMineNotShared();
-    case "shared":
-      return m.communityMineShared({ version });
-    case "taken-back":
-      return m.communityMineTakenBack();
-    case "harmful":
-      return m.communityMineHarmful();
-    case "gone":
-      return m.communityMineGone();
-    case "signed-out":
-      return m.communityMineSignedOut();
-    case "unread":
-      return m.communityNotRead();
-  }
-}
-
-/** What the list still holds of the item, taken back or not. */
-const LISTED: ReadonlySet<MineItem["stands"]> = new Set([
-  "shared",
-  "taken-back",
-  "harmful",
-  "gone",
-]);
 
 export function CommunityMine({
   community,
@@ -94,45 +66,31 @@ export function CommunityMine({
     await sharing.share(item, ask);
     await readMine();
   };
-  const button = (item: MineItem, ask: ShareAskKind) => {
-    const { name } = item;
-    const again = item.version !== undefined;
-    return (
-      <Button
-        size="sm"
-        variant={ask === "take-back" ? "ghost" : "secondary"}
-        aria-label={
-          ask === "take-back"
-            ? m.communityTakeBackNamed({ name })
-            : again
-              ? m.communityShareNewVersionNamed({ name })
-              : m.listingShareNamed({ name })
-        }
-        pending={sharing.pending(item, ask)}
-        disabled={sharing.busy}
-        off={off !== undefined}
-        note={off}
-        onClick={() => void press(item, ask)}
-      >
-        {ask === "take-back"
-          ? m.communityTakeBack()
-          : again
-            ? m.communityShareNewVersion()
-            : m.listingShareButton()}
-      </Button>
-    );
-  };
+  const button = (item: MineItem, { ask, label, name }: MinePress) => (
+    <Button
+      key={ask}
+      size="sm"
+      variant={ask === "take-back" ? "ghost" : "secondary"}
+      aria-label={name}
+      pending={sharing.pending(item, ask)}
+      disabled={sharing.busy}
+      off={off !== undefined}
+      note={off}
+      onClick={() => void press(item, ask)}
+    >
+      {label}
+    </Button>
+  );
   const row = (item: MineItem) => {
     const said = sharing.line(item);
-    // The registry lists nothing again that was withdrawn as harmful.
-    const asks = item.open === undefined && item.stands !== "harmful";
+    const presses = minePresses(item);
     return (
       <SettingRow
         key={itemKey(item)}
         id={`community-mine-${itemKey(item)}`}
         title={item.name}
         onTitle={
-          LISTED.has(item.stands)
+          mineHasPage(item)
             ? () => onOpen({ id: item.id, kind: item.kind, name: item.name })
             : undefined
         }
@@ -143,15 +101,14 @@ export function CommunityMine({
             tabIndex={item.open ? -1 : undefined}
             style={item.open && FOCUS_ROOM}
           >
-            {standsLine(item)}
+            {mineStandsLine(item)}
           </span>
         }
         detail={said?.failed ? <ShareSaid line={said} /> : undefined}
         control={
-          asks ? (
+          presses.length > 0 ? (
             <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
-              {button(item, "share")}
-              {item.stands === "shared" && button(item, "take-back")}
+              {presses.map((one) => button(item, one))}
             </div>
           ) : null
         }

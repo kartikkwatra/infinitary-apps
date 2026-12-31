@@ -1,4 +1,5 @@
-import { panelQuotaSnapshot, type QuotaProviderView, type QuotaSnapshotView } from "@shared/quota";
+import { panelQuotaSnapshot } from "@shared/panelQuota";
+import type { QuotaProviderView, QuotaSnapshotView } from "@shared/quota";
 import { describe, expect, it } from "vitest";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { QuotaSnapshotStore } from "../storage/quotaSnapshotStore";

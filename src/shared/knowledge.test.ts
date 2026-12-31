@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { knowledgeIdsIn } from "./knowledge";
 import {
   KNOWLEDGE_ID_EXACT,
   KNOWLEDGE_REFS_MAX,
-  knowledgeIdsIn,
   knowledgeRefsArgsSchema,
-} from "./knowledge";
+} from "./knowledgeReadArgs";
 
 describe("knowledgeIdsIn", () => {
   it("finds every concept and finding id, once each, in order", () => {

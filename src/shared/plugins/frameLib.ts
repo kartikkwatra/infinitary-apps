@@ -1,6 +1,5 @@
 import { APP_FRAME_SCHEME } from "../csp";
 import type { HostModuleKey } from "../personal/manifest";
-import { panelCardViewModule } from "./panelCards";
 
 /**
  * The frame realm's library (one plugin vehicle, Phase A item 4; captain's
@@ -28,6 +27,9 @@ import { panelCardViewModule } from "./panelCards";
 
 /** The host the lib is served from: `app-frame://lib/<file>`. */
 export const FRAME_LIB_HOST = "lib";
+
+/** Where the file viewer's own modules sit in the lib (fileViewer.ts). */
+export const FILE_VIEWER_LIB_DIR = "viewer";
 
 /**
  * The host prefix of another version's panel library, which a window on a
@@ -91,6 +93,11 @@ export function builtinPanelSource(id: BuiltinFramePanel): string {
 /** Where an app panel's folder is compiled to in the lib. */
 export function builtinPanelDir(id: BuiltinFramePanel): string {
   return `builtin/${id}`;
+}
+
+/** The compiled module a card view is served as, beside its panel's `panel.mjs`. */
+export function panelCardViewModule(view: string): string {
+  return `cards/${view}.mjs`;
 }
 
 /** An app panel's compiled module in the lib: its panel, or one of its card views. */

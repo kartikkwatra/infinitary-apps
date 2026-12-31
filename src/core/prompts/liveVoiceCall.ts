@@ -1,6 +1,6 @@
 import type { QuestionForm } from "@shared/cardQuestions";
 import type { CardSectionKind } from "@shared/cardSectionName";
-import type { LiveVoicePace, VoiceMovePlace } from "@shared/liveVoice";
+import type { LiveVoicePace, SectionWordsShown, VoiceMovePlace } from "@shared/liveVoice";
 import {
   VOICE_CARD_ACTS,
   VOICE_MOVES,
@@ -8,6 +8,18 @@ import {
   type VoiceMove,
 } from "@shared/voiceMoves";
 import type { Said, VoiceSetup, VoiceTool } from "../call/voiceSession";
+
+/**
+ * What every voice is told of the person's own preferences. It never sees
+ * them: runbooks and directions would reach its provider, which the approval
+ * screen does not name (docs/live-voice/the-persons-own-rules.md). Told
+ * nothing, Grok Voice dropped the name from "Morning, Juniper. Three tasks
+ * are open." as it said the result. A result shows that a preference exists,
+ * so nothing changes for a person who asked for nothing. The name is spelled
+ * out because a line about preferences in general left Grok Voice and Gemini 4
+ * Live dropping it.
+ */
+const PREFERENCE_INSTRUCTIONS = `The captain's preferences: how they want to be addressed and treated reaches you only through results. When a result calls them by a name, that is the name they chose: say it as you say that result, and from then on call them only that, goodbyes included. Keep any other preference a result shows the same way.`;
 
 /**
  * What the live voice model is told on a call (docs/live-voice.md, "What the
@@ -54,7 +66,9 @@ Rules:
 4. When a result arrives, say it as your own, in one or two sentences, such as "I've started the fix." If it says something needs the captain's click, say you put it on a card.
 5. Keep every reply short and spoken: no lists, no markdown. Answer the question asked with a yes or no, the fact or the reason. Never answer a question by saying it, the card's title or a button's words back. When neither this call nor the card note holds the answer, call work instead of saying you don't know.
 6. If the captain talks while you speak, stop and listen.
-7. Start each request once. The captain may pause mid-sentence, so their next words may finish, add to or correct a request already under way, even one that sounded whole: words that make sense joined to the end of it finish it, such as "to the top" after "Move the docs task". Work under way has only the words you sent it, so for any of these call work again with the whole request in their own words, such as "Move the docs task to the top", with finishes_last true when it is the last request you sent, and never say you're still on it. Only when they say a request again with nothing new before its result comes, say you're still on it and do not start it again.`;
+7. Start each request once. The captain may pause mid-sentence, so their next words may finish, add to or correct a request already under way, even one that sounded whole: words that make sense joined to the end of it finish it, such as "to the top" after "Move the docs task". Work under way has only the words you sent it, so for any of these call work again with the whole request in their own words, such as "Move the docs task to the top", with finishes_last true when it is the last request you sent, and never say you're still on it. Only when they say a request again with nothing new before its result comes, say you're still on it and do not start it again.
+
+${PREFERENCE_INSTRUCTIONS}`;
 
 /** The work tool's flag, as every voice with the tool declares and sends it. */
 export const FINISHES_LAST = "finishes_last";
@@ -369,7 +383,9 @@ Do not delegate when:
 
 Delegate to the backend before giving an answer that depends on it. Do not guess the result while waiting.
 While it runs, say a short, natural acknowledgement in the first person, such as "On it.", "Got it." or "Let me look." The backend is how you do your own work, not someone else: never mention it. Never say you are handing, passing or sending anything on, noting anything for anyone, letting anyone know, yourself included, or waiting to see what comes back. Never speak of yourself in the third person, or of a copy of you, a tool, a system, another agent or anyone else doing the work. Never say anything was started, changed, approved or done until its result says so.
-When a result arrives, say it as your own, such as "I've started the fix." If it says something needs the captain's click, say you put it on a card.`;
+When a result arrives, say it as your own, such as "I've started the fix." If it says something needs the captain's click, say you put it on a card.
+
+${PREFERENCE_INSTRUCTIONS}`;
 
 /**
  * What a voice whose window shows sections is told beside `PRESS_INSTRUCTIONS`
@@ -455,15 +471,18 @@ export function movedResult(
 
 /**
  * What the voice hears once a section is in view: `words` says whether the
- * phrase it named was lit there or was not found in that section.
+ * phrase it named was lit there, was not found in that section, or is there
+ * on a screen that cannot light words.
  */
-export function sectionShownResult(name: string, words?: "lit" | "missing"): string {
+export function sectionShownResult(name: string, words?: SectionWordsShown): string {
   const found =
     words === "lit"
       ? " The words you named are lit there."
       : words === "missing"
         ? " The words you named were not found in that section, so it shows from its top."
-        : "";
+        : words === "unlit"
+          ? " The words you named are in that section, but this screen cannot light words, so it shows from its top."
+          : "";
   return `Done: the section "${name}" of the card in front is in view.${found} Say so in a few words.`;
 }
 

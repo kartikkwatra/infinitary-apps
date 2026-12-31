@@ -44,15 +44,21 @@ describe("the terminal a step opens in", () => {
   });
 
   it("opens PowerShell in Windows Terminal, or in a console of its own", () => {
-    const script = "C:\\Users\\sam\\AppData\\Local\\Temp\\infinitary-step-abc\\step.ps1";
+    const script = "C:\\Users\\R&D\\AppData\\Local\\Temp\\infinitary-step-abc\\step.ps1";
+    const shell = "/usr/bin/powershell.exe";
     const powershell = ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script];
     expect(openCommand(script, "win32", {}, found("wt.exe", "powershell.exe"))).toEqual({
       program: "/usr/bin/wt.exe",
       args: ["-w", "new", "powershell.exe", ...powershell],
     });
+    // cmd.exe reads unquoted & and ^ in a path as syntax, so every argument is quoted whether or
+    // not it holds a space, and cmd.exe receives them verbatim.
     expect(openCommand(script, "win32", {}, found("powershell.exe"))).toEqual({
-      program: "/usr/bin/powershell.exe",
-      args: powershell,
+      program: "cmd.exe",
+      args: ["/d", "/s", "/c", "start", '""', `"${shell}"`, ...powershell.map((arg) => `"${arg}"`)],
+      detached: false,
+      windowsVerbatimArguments: true,
+      windowsHide: true,
     });
     expect(openCommand(script, "win32", {}, found())).toBeUndefined();
   });

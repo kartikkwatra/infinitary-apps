@@ -6,7 +6,11 @@ public struct PhoneComputerPresence: Decodable, Sendable, Identifiable, Equatabl
     public let name: String
     public let inReach: Bool?
 }
-public struct PhoneConversationState: Decodable, Sendable { public let busy: Bool }
+public struct PhoneConversationState: Decodable, Sendable {
+    public let busy: Bool
+    /// Absent from a home that offers no interrupt.
+    public let turn: PhoneFirstmateTurn?
+}
 
 /// Transient effects heard live, never reconstructed from a replay or a board snapshot.
 public struct PhoneSceneSignal: Sendable {

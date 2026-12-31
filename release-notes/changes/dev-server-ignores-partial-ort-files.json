@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "dev-server-ignores-partial-ort-files",
+      "reason": "Development only: the renderer's dev server no longer watches the temporary .partial files the ORT asset copy writes, so an install or build beside a running pnpm dev on Windows no longer ends it with EBUSY; the packaged app is unchanged."
+    }
+  ]
+}

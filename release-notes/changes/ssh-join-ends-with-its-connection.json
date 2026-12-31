@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "ssh-join-ends-with-its-connection",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Joining a computer by its address on iPhone and iPad always ends",
+      "body": "When the computer closed the connection at just the wrong moment while your iPhone or iPad was signing in, Join by its address could wait forever. It now says what went wrong, so you can try again.",
+      "noPicture": "Nothing on screen looks different; a wait that never ended now ends in a message the sheet already had.",
+      "noDocsSite": "The pages about joining by an address describe a join that ends, which is what now always happens.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

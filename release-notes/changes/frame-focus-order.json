@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "frame-focus-order",
+      "reason": "Internal: in a paired browser the window now works out which card or panel a Tab reached from what each frame answers when asked, where it compared the times they gave; a Tab from one to another ends where it did before."
+    }
+  ]
+}

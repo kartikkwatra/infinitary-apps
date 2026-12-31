@@ -29,6 +29,7 @@ const FORGE_CALLS: Record<ForgeCall, "read" | "effect"> = {
   listProjects: "read",
   listProjectsPaged: "read",
   findProject: "read",
+  projectAccess: "read",
   defaultBranch: "read",
   branchHead: "read",
   branchPage: "read",

@@ -40,6 +40,7 @@ describe("guide shapes evaluation preparation", () => {
         start_policy: "on-request",
         repo_id: filed.host.ids.PROJECT,
         placement_requirements: needs,
+        kind: "fix",
       });
       expect(file.effect, file.text).toBe("success");
       expect(filed.host.state()).toMatchObject({

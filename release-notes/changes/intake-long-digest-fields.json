@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-long-digest-fields",
+      "reason": "GitHub's outside intake keeps an issue whose digest runs past a length limit, with the text or list cut to it, and reads an issue its digest left out once more the same day; it changes how this repository reads outside issues, nothing in the app changes."
+    }
+  ]
+}

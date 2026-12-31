@@ -146,16 +146,25 @@ for (const host of HOSTS) {
           { timeout: 45_000 },
         )
         .toBe("idle");
-      const detail = await launched.page.evaluate(
-        (taskId) => window.infinitary.tasks.detail(taskId),
-        id,
-      );
-      const outcome = detail?.outcome ?? "";
       const calls = mergeWriteCases(
         "gitlab",
         `/projects/${encodeURIComponent(GITLAB_STUB_PROJECT)}`,
       );
-      expect(outcome.split("(refused)").length - 1).toBe(calls.length);
+      // The board can read idle before the task's first turn starts, so the wait is for its report.
+      let outcome = "";
+      await expect
+        .poll(
+          async () => {
+            const detail = await launched.page.evaluate(
+              (taskId) => window.infinitary.tasks.detail(taskId),
+              id,
+            );
+            outcome = detail?.outcome ?? "";
+            return outcome.split("(refused)").length - 1;
+          },
+          { timeout: 45_000 },
+        )
+        .toBe(calls.length);
       // INF-2744: the refusal points at the merge card, in its owner's words.
       expect(outcome).toContain(MERGE_WRITE_REFUSAL.split(";")[0]);
       expect(

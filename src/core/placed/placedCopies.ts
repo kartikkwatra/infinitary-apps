@@ -4,11 +4,12 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { speaksInfinitaryNames } from "@shared/contractFeatures";
 import { preparedPublicationRemote } from "@shared/contributions";
-import { HERE } from "@shared/deviceNames";
+import { HERE, PLACE_SAID } from "@shared/deviceNames";
 import { computerForgeName } from "@shared/deviceSetup";
 import type { FmEvent } from "@shared/events";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { forgeOf, withoutSignIn } from "@shared/forge";
-import { said, saidLine, saidPart } from "@shared/i18n/said";
+import { englishOf, said, saidLine, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import type { AwayCopy } from "@shared/placement";
 import { moveOutOfReachSaid } from "@shared/recordBar";
@@ -31,20 +32,23 @@ import { commitSchema } from "@shared/workIdentity";
 import {
   type CheckedFile,
   type ComputerCopiesSide,
+  CopyKeptThere,
   copyShapeOf,
   type FileCheck,
   retireCopy,
 } from "../computers/copies";
-import { type ClosedCopy, retireClosedCopy } from "../computers/copyClose";
+import { type ClosedCopy, retireClosedCopy, type StayingCopy } from "../computers/copyClose";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { ComputerBehindError, contractChange, listsChange } from "../connection/contractChanges";
 import { runtimeRefusal } from "../environments/runtimeFacts";
 import { writePiece } from "../files/pieces";
+import { mountsSaid } from "../folderMounts";
 import { KeyedTurns } from "../keyedTurns";
 import { type AppPaths, crewmatePlacedDir } from "../paths";
 import { TaskService } from "../tasks/taskService";
 import { bundleRef, commitOf, takeBundle } from "../workspace/bundles";
-import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
+import { changingCopy, copyReading, knownCopyReading } from "../workspace/copyReadings";
+import { ForgeAuthRequiredError, OrganizationBlocksError } from "../workspace/forgeAuth";
 import { git } from "../workspace/git";
 import { arrivingBranchTaken, type LandingCheck } from "../workspace/landingRehearsal";
 import type { ApprovedVersion } from "../workspace/stackedBase";
@@ -142,6 +146,11 @@ export type PlacedCopiesOptions = {
   closeThere: (deviceId: string, taskId: string, orderId?: string) => Promise<unknown>;
   /** A copy a task left on a computer it moved off while out of reach is kept now (`keepAwayCopy`). */
   awayCopyKept?: (taskId: string) => void;
+  /**
+   * A closed task's copy there stays, since its work could not be saved or
+   * that computer refused to remove it (`TaskClosing.tellCopyStays`).
+   */
+  closedCopyStays?: (taskId: string, copy: StayingCopy) => void;
   /** A closed task's work is saved home and its copy there removed (`retire`). */
   workHome?: (taskId: string) => void;
   /**
@@ -196,8 +205,6 @@ export class PlacedCopies {
   private readonly retiredThere = new Set<string>();
   /** Leftover working copies the feed said stay there, by computer and task: said once. */
   private readonly saidLeftover = new Set<string>();
-  /** Closed tasks whose copy the feed said stays there at its close: said once. */
-  private readonly saidKept = new Set<string>();
   /** Closed tasks whose kept copy a contact listed: listed once while this Mac runs, as its own are at boot. */
   private readonly listedKept = new Set<string>();
 
@@ -337,6 +344,7 @@ export class PlacedCopies {
         this.options.tasks.placement.releasePlacement(taskId, committed.orderId, "ended");
       const notReady = answer.runtime && runtimeRefusal(answer.runtime, name);
       if (notReady) throw new SaidError(notReady);
+      if (answer.block) throw new OrganizationBlocksError(answer.block);
       throw new PreparationFailed(answer.message);
     }
     if ("refused" in answer) {
@@ -670,6 +678,7 @@ export class PlacedCopies {
         const other = branch !== undefined && branch !== record.branch;
         if (other && !this.sendsCheckedOut(deviceId))
           throw new Error("That computer needs an update to send another branch.");
+        if (!other && (await this.cameHome(deviceId, taskId, repoDir))) return repoDir;
         const ref = other ? checkedOutRefFor(taskId) : `refs/heads/${record.branch}`;
         const notArrived = () =>
           new Error("The source branch did not arrive at its current commit.");
@@ -739,7 +748,28 @@ export class PlacedCopies {
     const deviceId = this.options.tasks.get(taskId)?.deviceId;
     if (!deviceId || !this.options.devices.inReach(deviceId) || !this.sendsCheckedOut(deviceId))
       return null;
-    return this.checkoutAt(deviceId, taskId);
+    return copyReading(taskId, checkoutOn(deviceId), () => this.checkoutAt(deviceId, taskId));
+  }
+
+  /**
+   * Whether the commit this call read as checked out there, on the task's own
+   * branch, already came home: its bundle would carry nothing. False unless
+   * this call has that reading, so a bring of any other caller always asks.
+   */
+  private async cameHome(deviceId: string, taskId: string, repoDir: string): Promise<boolean> {
+    const reading = knownCopyReading<CheckedOut | null>(taskId, checkoutOn(deviceId));
+    const there = await reading?.catch(() => null);
+    if (!there) return false;
+    return this.landing(taskId, async () => {
+      const record = this.options.tasks.get(taskId);
+      return (
+        record?.deviceId === deviceId &&
+        there.branch === record.branch &&
+        record.shape?.home_copy?.sha === there.head &&
+        (await commitOf(repoDir, `refs/heads/${there.branch}`)) === there.head &&
+        (await taskOfBranch(repoDir, there.branch)) === taskId
+      );
+    });
   }
 
   /**
@@ -846,24 +876,34 @@ export class PlacedCopies {
             return record?.deviceId === deviceId && TaskService.isClosed(record);
           },
         }),
-      keep: async (taskId, options) =>
-        (
-          await this.ask(deviceId, "inf:working-copy:keep", [
-            {
-              orderId: `keep:${taskId}`,
-              task: taskId,
-              ...(options?.keepAlways && shaped() ? { always: true as const } : {}),
-            },
-          ])
-        ).kept,
+      keep: async (taskId, options) => {
+        const { kept, mounts } = await this.ask(deviceId, "inf:working-copy:keep", [
+          {
+            orderId: `keep:${taskId}`,
+            task: taskId,
+            ...(options?.keepAlways && shaped() ? { always: true as const } : {}),
+            sayMounts: true,
+          },
+        ]);
+        if (mounts) throw new CopyKeptThere(englishOf(mountsSaid(mounts)), mounts);
+        return kept;
+      },
       take: async (taskId, kept, repoDir) => {
         const sha = await this.take(deviceId, taskId, repoDir, "kept", keptRefFor(taskId));
         if (sha !== kept.sha) throw new Error("The kept work that arrived is not what was kept.");
       },
       retire: async (taskId, kept) => {
-        await this.ask(deviceId, "inf:working-copy:retire", [
-          { orderId: `retire:${taskId}`, task: taskId, kept },
-        ]);
+        let mounts: UnremovedMounts | undefined;
+        try {
+          ({ mounts } = await this.ask(deviceId, "inf:working-copy:retire", [
+            { orderId: `retire:${taskId}`, task: taskId, kept, sayMounts: true },
+          ]));
+        } catch (caught) {
+          // A link that went proves nothing about the copy: the next contact tries again.
+          if (caught instanceof DeviceOutOfReachError) throw caught;
+          throw new CopyKeptThere(messageOf(caught));
+        }
+        if (mounts) throw new CopyKeptThere(englishOf(mountsSaid(mounts)), mounts);
       },
       checkFiles: (taskId, files) => this.checkFiles(deviceId, taskId, files),
       discard: async (taskId) => {
@@ -921,15 +961,13 @@ export class PlacedCopies {
    * the commit crosses as a bundle and is fetched here, and only then is
    * the working copy deleted there. A superseded attempt's work is saved
    * even when all of it merged, so the retry's brief names a kept ref that
-   * exists (`supersedeAttempt`). A copy whose save fails stays there and,
-   * with `noteKept`, the feed says so once, as a copy here does. Answers
-   * `waiting` while that computer is out of reach or a step failed: it is
-   * tried again the next time that computer is back.
+   * exists (`supersedeAttempt`). A copy whose save fails, or that the
+   * computer refuses to remove, stays there and is told once, as a copy here
+   * is (`closedCopyStays`). Answers `waiting` while that computer is out of
+   * reach, a step failed or something is mounted in the copy: it is tried
+   * again the next time that computer is back.
    */
-  retire(
-    taskId: string,
-    options: { noteKept?: boolean } = {},
-  ): Promise<ClosedCopy["outcome"] | "waiting"> {
+  retire(taskId: string): Promise<ClosedCopy["outcome"] | "waiting"> {
     return this.serial(taskId, async () => {
       const record = this.options.tasks.get(taskId);
       const deviceId = record?.deviceId;
@@ -940,7 +978,6 @@ export class PlacedCopies {
       if (!this.options.devices.inReach(deviceId)) return "waiting";
       try {
         const repoDir = await this.options.homeRepo(record.repoId ?? null);
-        const noteKept = options.noteKept === true && !this.saidKept.has(taskId);
         const closed = await retireClosedCopy(
           this.options.tasks,
           taskId,
@@ -949,13 +986,15 @@ export class PlacedCopies {
               keepAlways: record.closedReason === "superseded",
               home: async () => repoDir,
             }),
-          { noteKept, there: { deviceId, name: this.options.deviceName(deviceId) } },
+          {
+            stays: (copy) => this.options.closedCopyStays?.(taskId, copy),
+            there: { deviceId, name: this.options.deviceName(deviceId) },
+          },
         );
         if (closed.outcome === "kept") {
-          if (noteKept) this.saidKept.add(taskId);
           // i18n-exempt: the developer log
           this.options.log(`kept ${taskId}'s working copy there: ${closed.reason}`);
-          return "kept";
+          return closed.mounts ? "waiting" : "kept";
         }
         if (closed.outcome === "removed") await this.retiredHere(taskId, repoDir, record.branch);
         return closed.outcome;
@@ -1174,13 +1213,17 @@ export class PlacedCopies {
       entries.map((entry) =>
         entry.from === deviceId && entry.at === left.at ? { ...entry, kept } : entry,
       ),
-      {
-        text: kept.sha
-          ? `${name} is back: it stopped running this task, and the working copy it left there stays there; what it held that never merged is saved here at ${kept.ref}`
+      saidLine(
+        kept.sha && kept.ref
+          ? said("recordNoteAwayCopyBackSaved", {
+              computer: name,
+              here: PLACE_SAID.here,
+              ref: kept.ref,
+            })
           : status.present
-            ? `${name} is back: it stopped running this task, and the working copy it left there stays there; it held nothing that never merged`
-            : `${name} is back and stopped running this task; it holds no working copy of it`,
-      },
+            ? said("recordNoteAwayCopyBackNothing", { computer: name })
+            : said("recordNoteAwayCopyBackNone", { computer: name }),
+      ),
     );
     this.options.awayCopyKept?.(taskId);
   }
@@ -1235,11 +1278,15 @@ export class PlacedCopies {
           ? { ...entry, kept: { ...entry.kept, removed: this.options.now() } }
           : entry,
       ),
-      {
-        text: kept.sha
-          ? `The working copy this task left on ${name} is removed there; what it held that never merged stays saved here at ${kept.ref}`
-          : `The working copy this task left on ${name} is removed there; it held nothing that never merged`,
-      },
+      saidLine(
+        kept.sha && kept.ref
+          ? said("recordNoteAwayCopyRemovedSaved", {
+              computer: name,
+              here: PLACE_SAID.here,
+              ref: kept.ref,
+            })
+          : said("recordNoteAwayCopyRemovedNothing", { computer: name }),
+      ),
     );
   }
 
@@ -1585,8 +1632,11 @@ export class PlacedCopies {
     channel: C,
     args: unknown,
   ): Promise<WorkOrderResponse<C>> {
-    const raw = await this.options.devices.ask(deviceId, channel, args);
-    return workOrders[channel].response.parse(raw) as WorkOrderResponse<C>;
+    const send = async () => {
+      const raw = await this.options.devices.ask(deviceId, channel, args);
+      return workOrders[channel].response.parse(raw) as WorkOrderResponse<C>;
+    };
+    return leavesCopyAsItIs(channel) ? send() : changingCopy(taskNamedBy(args), send);
   }
 
   /** Seal the queues and wait for every admitted operation before SQLite closes. */
@@ -1607,6 +1657,19 @@ export class PlacedCopies {
   private landing<T>(taskId: string, run: () => Promise<T>): Promise<T> {
     return this.landings.run(taskId, run);
   }
+}
+
+/** A call's name for its reading of the checkout on that computer: a moved task's is read anew. */
+const checkoutOn = (deviceId: string) => `checkout:${deviceId}`;
+
+/** A bundle is an order that writes, but only its own file and the project's ref of the branch. */
+const leavesCopyAsItIs = (channel: WorkOrderChannel) =>
+  workOrders[channel].effect === "read" || channel === "inf:working-copy:bundle";
+
+function taskNamedBy(args: unknown): string | undefined {
+  const order: unknown = Array.isArray(args) ? args[0] : undefined;
+  const task = order && typeof order === "object" && "task" in order ? order.task : undefined;
+  return typeof task === "string" ? task : undefined;
 }
 
 /**

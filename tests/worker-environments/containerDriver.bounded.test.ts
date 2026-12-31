@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ContainerDriver } from "../../worker-environments/drivers/container/driver.ts";
 import { nameOf } from "../../worker-environments/drivers/container/ledger.ts";
+import type { RuntimeHost } from "../../worker-environments/drivers/container/runtimes.ts";
 import { EnvironmentError, type EnvironmentSpec } from "../../worker-environments/lib/protocol.ts";
 import { everyOrder } from "../helpers/everyOrder";
 import { MemoryComputer } from "./memoryRuntime";
@@ -9,7 +10,8 @@ import { MemoryComputer } from "./memoryRuntime";
  * The standard's rules 1, 3 and 4 (worker-environments/README.md, "The
  * driver"), which its approved plan asks to be checked across cases: create
  * is idempotent on the caller's id, destroy removes only its owner's, nothing
- * starts a destroyed id, and a field is refused rather than weakened.
+ * starts a destroyed id, and a field is refused rather than weakened. Its
+ * pause and resume hold the same rules (INF-18978: "pause then resume passes").
  *
  * Bounded checks on the real driver. Each actor is a driver process of its
  * own; they share one runtime and one ledger, and wait before every
@@ -72,13 +74,17 @@ function together(
   acts: Record<string, Act>,
   check: (computer: MemoryComputer, ends: Record<string, Ended>) => void | Promise<void>,
   before?: Act,
+  host?: Partial<RuntimeHost>,
 ): Promise<number> {
-  return everyOrder({ switches: 3 }, async (step) => {
+  // The memory runtime and ledger answer through promises alone, so each choice can skip the event-loop
+  // turn: the orders tried are the same, and the case stays inside its time on a busy computer.
+  return everyOrder({ switches: 3, settle: "microtasks" }, async (step) => {
     const computer = await withNeighbours();
-    await before?.(new ContainerDriver(computer.runtime("before"), computer.ledger()), computer);
+    const first = computer.runtime("before", undefined, { ...(host && { host }) });
+    await before?.(new ContainerDriver(first, computer.ledger()), computer);
     const entries = Object.entries(acts).map(async ([actor, act]) => {
       const wait = () => step(actor);
-      const runtime = computer.runtime(actor, wait, { removing: wait });
+      const runtime = computer.runtime(actor, wait, { removing: wait, ...(host && { host }) });
       const driver = new ContainerDriver(runtime, computer.ledger(wait), aTurn);
       return [actor, await ended(act(driver, computer))] as const;
     });
@@ -157,6 +163,107 @@ describe("the container driver, in every order", () => {
         create(SPEC),
       );
     }
+  });
+
+  it("starts a stopped environment again for its owner alone, and never one that was destroyed", async () => {
+    const stop = (computer: MemoryComputer) => {
+      const one = computer.containers.get(nameOf(ID));
+      if (one) one.running = false;
+    };
+    const stopped: Act = async (driver, computer) => {
+      await driver.create(ID, SPEC);
+      stop(computer);
+      computer.events.length = 0;
+    };
+    const start =
+      (owner: string): Act =>
+      (driver) =>
+        driver.start(ID, owner);
+    await together(
+      { first: start("mine"), second: start("mine"), other: start("theirs") },
+      (computer, { first, second, other }) => {
+        expect([first?.value, second?.value]).toMatchObject([
+          { state: "ready" },
+          { state: "ready" },
+        ]);
+        expect(other?.refusedAs).toBe("owner");
+        expect(did(computer, "create")).toEqual([]);
+      },
+      stopped,
+    );
+    await together(
+      { first: start("mine"), second: destroy("mine") },
+      (computer, { first, second }) => {
+        expect(second).toEqual({ value: undefined });
+        // A start the destroy overtook is told so, and not that the runtime failed.
+        if (first?.value === undefined) expect(first).toEqual({ kind: "spec", refusedAs: "id" });
+        expect(computer.containers.has(nameOf(ID))).toBe(false);
+        const answered = computer.events.findIndex((event) => event.did === "answered");
+        expect(computer.events.slice(answered).map((event) => event.did)).not.toContain("start");
+      },
+      stopped,
+    );
+  });
+
+  describe("where the runtime can pause", () => {
+    const PAUSES: Partial<RuntimeHost> = {
+      capabilities: { methods: ["environment/pause", "environment/resume"] },
+    };
+    const pause =
+      (owner: string): Act =>
+      (driver) =>
+        driver.pause(ID, owner);
+    const resume =
+      (owner: string): Act =>
+      (driver) =>
+        driver.resume(ID, owner);
+    const ready: Act = async (driver, computer) => {
+      await driver.create(ID, SPEC);
+      computer.events.length = 0;
+    };
+    const paused: Act = async (driver, computer) => {
+      await ready(driver, computer);
+      await driver.pause(ID, "mine");
+      computer.events.length = 0;
+    };
+
+    it.each([
+      { change: pause, before: ready, did: "pause", state: "paused" },
+      { change: resume, before: paused, did: "resume", state: "ready" },
+    ])(
+      "answers $state to both of the owner's calls to $did, and lets no other owner's through",
+      async ({ change, before, did: what, state }) => {
+        await together(
+          { first: change("mine"), second: change("mine"), other: change("theirs") },
+          (computer, { first, second, other }) => {
+            expect([first?.value, second?.value]).toMatchObject([{ state }, { state }]);
+            expect(other?.refusedAs).toBe("owner");
+            const by = did(computer, what).map((event) => event.by);
+            // Two calls can both reach the runtime, which leaves one already so as it is.
+            expect(by).not.toContain("other");
+            expect(by.length).toBeGreaterThan(0);
+            expect([...did(computer, "create"), ...did(computer, "start")]).toEqual([]);
+          },
+          before,
+          PAUSES,
+        );
+      },
+    );
+
+    it("resumes nothing once its destroy has answered", async () => {
+      await together(
+        { first: resume("mine"), second: destroy("mine") },
+        (computer, { first, second }) => {
+          expect(second).toEqual({ value: undefined });
+          if (first?.value === undefined) expect(first).toEqual({ kind: "spec", refusedAs: "id" });
+          expect(computer.containers.has(nameOf(ID))).toBe(false);
+          const answered = computer.events.findIndex((event) => event.did === "answered");
+          expect(computer.events.slice(answered).map((event) => event.did)).not.toContain("resume");
+        },
+        paused,
+        PAUSES,
+      );
+    });
   });
 
   it("removes nothing for a caller that is not the owner", async () => {

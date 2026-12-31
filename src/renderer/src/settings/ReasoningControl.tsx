@@ -1,12 +1,11 @@
 import * as m from "@shared/i18n/messages.generated";
 import { offeringKey, type ReasoningPick, type Slot, type SlotModelView } from "@shared/modelSlots";
 import { reasoningWord } from "@shared/reasoning";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "../design";
-import { focusWithRing } from "../design/focus";
 import { REASONING_WORDS, reasoningLabel } from "./reasoningWords";
 
-/** One control reaches only this offering in this level. Saved state is never optimistic. */
+/** One control reaches only this offering in this level. */
 export function ReasoningControl({
   model,
   slot,
@@ -16,36 +15,14 @@ export function ReasoningControl({
   slot: Slot;
   onSave?: (key: string, slot: Slot, value: ReasoningPick | null) => Promise<boolean>;
 }) {
-  const [saving, setSaving] = useState(false);
-  const root = useRef<HTMLSpanElement>(null);
-  const restoreFocus = useRef(false);
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState(false);
-  useEffect(() => {
-    if (!saving && restoreFocus.current) {
-      restoreFocus.current = false;
-      if (
-        document.activeElement === document.body ||
-        root.current?.contains(document.activeElement)
-      ) {
-        const target =
-          root.current?.querySelector<HTMLElement>("select,button") ??
-          root.current?.parentElement?.querySelector<HTMLElement>(".fm-models-chip-name");
-        if (target) focusWithRing(target);
-      }
-    }
-  }, [saving]);
   const save = async (value: ReasoningPick | null) => {
-    if (saving) return;
-    restoreFocus.current = root.current?.contains(document.activeElement) ?? false;
-    setSaving(true);
     setError(false);
-    try {
-      setError(!(await onSave?.(offeringKey(model), slot, value)));
-    } catch {
-      setError(true);
-    } finally {
-      setSaving(false);
-    }
+    setSaves((count) => count + 1);
+    const made = await onSave?.(offeringKey(model), slot, value);
+    setSaves((count) => count - 1);
+    setError(!made);
   };
   const capabilities = model.reasoningCapabilities;
   const saved = model.reasoning?.[slot];
@@ -58,12 +35,12 @@ export function ReasoningControl({
   ];
   const unavailable = chosen && !offered.includes(chosen);
   return (
-    <span ref={root} className="fm-models-reasoning">
+    <span className="fm-models-reasoning">
       {offered.length > 0 ? (
         <select
           aria-label={reasoningLabel(model, slot)}
           value={chosen ?? ""}
-          aria-busy={saving}
+          aria-busy={saves > 0}
           onChange={(event) => void save((event.currentTarget.value as ReasoningPick | "") || null)}
         >
           <option value="">{REASONING_WORDS.useLevelDefault}</option>

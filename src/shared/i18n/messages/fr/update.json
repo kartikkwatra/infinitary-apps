@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "Le programme d’installation du système s’est arrêté ; rien n’a donc changé. Il a indiqué : {said}",
   "updateLinuxInstallerStoppedSilent": "Le programme d’installation du système s’est arrêté ; rien n’a donc changé.",
   "updateLinuxNoPrompt": "Cet ordinateur n’a aucun moyen de demander votre mot de passe ; rien n’a donc été installé.",
+  "updateMacNoAnswer": "macOS n’a pas répondu à temps : la mise à jour n’a pas été installée. Sur l’ordinateur à mettre à jour, quittez Infinitary et rouvrez-le pour que la mise à jour puisse aboutir.",
   "updateMacNotInApplications": "Copiez Infinitary dans Applications et ouvrez cette copie avant de mettre à jour.",
   "updateMacNotInstalled": "La mise à jour n’a pas pu être installée. Réessayez, ou téléchargez l’image disque depuis la page des versions.",
   "updateMacNotStaged": "La mise à jour a été téléchargée, mais elle n’a pas pu être préparée pour remplacer cette copie : rien n’a changé. Réessayez, ou téléchargez l’image disque depuis la page des versions.",
   "updateMacTooOld": "Installez Infinitary sur macOS Monterey ou une version ultérieure pour utiliser les mises à jour dans l’app.",
+  "updateNixConfiguration": "Votre configuration Nix installe cette copie : remplacez-y sa recette, puis reconstruisez.",
+  "updateNixNotInProfile": "Aucun profil Nix de ce compte ne contient Infinitary, donc rien n’a changé.",
   "updateNoRelease": "Aucune version n’est encore disponible sur ce canal.",
   "updateNoneToInstall": "Il n’y a aucune mise à jour que cette app puisse installer elle-même.",
   "updateNotFollowed": "Cette app ne suit plus cette version : rien n’a été installé.",
@@ -105,6 +108,7 @@
   "updateUpToDate": "À jour sur le canal « {channel} ».",
   "updateUpdatingButton": "Mise à jour…",
   "updateViewRelease": "Voir la version",
+  "updateWaitingButton": "En attente…",
   "updateWindowsChannelNotPutBack": "Infinitary n’a pas pu rétablir le canal de mise à jour suivi auparavant ; vérifiez le canal dans Réglages → Général.",
   "updateWindowsInstallFailed": "Le programme d’installation s’est arrêté avant la fin ; cette copie a donc été conservée.",
   "updateWindowsNoCopy": "Infinitary n’a pas pu se rouvrir après sa mise à jour. Téléchargez le programme d’installation depuis {page} et lancez-le ; vos tâches et réglages sont conservés.",
@@ -117,5 +121,6 @@
   },
   "updateWorkSaving": "Enregistrement du travail avant la mise à jour. Le travail en cours se termine d’abord, rien n’est donc perdu.",
   "updateWorkUpdating": "Mise à jour. Infinitary vérifie la nouvelle copie et redémarre.",
-  "updateWorkWaitingFor": "En attente que « {task} » termine ce qui est en cours."
+  "updateWorkWaitingFor": "En attente que « {task} » termine ce qui est en cours.",
+  "updateWorkWaitingWords": "La mise à jour attend que le message ou la réponse que vous tapez ou dictez soit envoyé ou effacé."
 }

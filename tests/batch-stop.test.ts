@@ -14,7 +14,9 @@ import {
   watch,
 } from "../scripts/batch-stop.mjs";
 import { runJobs } from "./helpers/ciJobNames.ts";
+import { refusedOnRerun, withPagedJobs } from "./helpers/pagedJobs.ts";
 import {
+  firstTry,
   githubScript,
   loadYamlFile,
   root,
@@ -653,13 +655,70 @@ describe("batch-checks.yml stops at a failed code check", () => {
     const watcher = jobs.watch!;
     expect(watcher["continue-on-error"]).toBe(true);
     expect(workflowString(watcher.name!, { inputs }).endsWith(WATCH)).toBe(true);
-    expect(watcher.steps![0]!.with!["sparse-checkout"]).toBe("scripts/batch-stop.mjs");
+    expect(watcher.steps![0]!.with!["sparse-checkout"]).toBe(
+      "scripts/batch-stop.mjs\nscripts/github-patience.mjs\n",
+    );
     expect(watcher.outputs).toEqual({
       stop: "${{ steps.watch.outputs.stop }}",
       failed: "${{ steps.watch.outputs.failed }}",
       running: "${{ steps.watch.outputs.running }}",
       attempt: "${{ steps.watch.outputs.attempt }}",
     });
+  });
+
+  /** The watch's own step in one attempt of a run whose jobs GitHub lists as `listed`: its outputs, and the pages it asked for. */
+  const watchStep = async (
+    listed: unknown[],
+    { attempt = "1", refuses = (_perPage: number): boolean => false } = {},
+  ) => {
+    const { github, asked } = withPagedJobs(
+      {
+        rest: {
+          actions: {
+            listJobsForWorkflowRun: "jobs",
+            downloadJobLogsForWorkflowRun: async ({ job_id }: { job_id: number }) => ({
+              data: confirmLogs[String(job_id)]!,
+            }),
+          },
+        },
+      },
+      listed,
+      refuses,
+    );
+    const steps: Record<string, string> = {};
+    await githubScript(firstTry(jobs.watch!.steps!)[1]!.with!.script!, [
+      "github",
+      "context",
+      "core",
+      "process",
+      "require",
+    ])(
+      github,
+      { repo: { owner: "infinitary-labs", repo: "infinitary-apps" }, runId: 1 },
+      {
+        setOutput: (name: string, value: string) => {
+          steps[name] = value;
+        },
+        notice: () => {},
+        warning: () => {},
+        info: () => {},
+      },
+      { ...process, env: { ...process.env, GITHUB_WORKSPACE: root, GITHUB_RUN_ATTEMPT: attempt } },
+      createRequire(import.meta.url),
+    );
+    return { steps, asked };
+  };
+
+  // The jobs of a run whose watch ran again, which GitHub refuses a hundred at
+  // a time (batch run 52654949307's second attempt): PR #1790's, as above.
+  it("reads a later attempt's jobs on in shorter pages when GitHub refuses a hundred at a time", async () => {
+    const listed = watchedAt(batchRun("batch-run-1790.json"), "2026-11-19T05:40:00Z");
+    const { steps, asked } = await watchStep(listed, { attempt: "2", refuses: refusedOnRerun });
+    expect(asked.slice(0, 2)).toEqual([
+      "/runs/1/jobs?filter=latest&per_page=100",
+      "/runs/1/jobs?filter=latest&per_page=50&page=1",
+    ]);
+    expect(steps).toMatchObject({ stop: "confirm", attempt: "2" });
   });
 
   // A held batch's repair reruns the failed checks for a flake, and the batch
@@ -672,38 +731,9 @@ describe("batch-checks.yml stops at a failed code check", () => {
   it("judges a rerun of a stopped batch's failed jobs by its own checks, never by the stop an earlier attempt's watch read", async () => {
     const watcher = jobs.watch!;
     const run1790 = batchRun("batch-run-1790.json");
-    const steps: Record<string, string> = {};
     // The watch's own step in the run's first attempt, on PR #1790's reading
     // once its first confirm failed again, so it stops on its first reading.
-    await githubScript(watcher.steps![1]!.with!.script!, [
-      "github",
-      "context",
-      "core",
-      "process",
-      "require",
-    ])(
-      {
-        rest: {
-          actions: {
-            listJobsForWorkflowRun: "jobs",
-            downloadJobLogsForWorkflowRun: async ({ job_id }: { job_id: number }) => ({
-              data: confirmLogs[String(job_id)]!,
-            }),
-          },
-        },
-        paginate: async () => watchedAt(run1790, "2026-11-19T05:40:00Z"),
-      },
-      { repo: { owner: "infinitary-labs", repo: "infinitary-apps" }, runId: 1 },
-      {
-        setOutput: (name: string, value: string) => {
-          steps[name] = value;
-        },
-        notice: () => {},
-        warning: () => {},
-      },
-      { ...process, env: { ...process.env, GITHUB_WORKSPACE: root, GITHUB_RUN_ATTEMPT: "1" } },
-      createRequire(import.meta.url),
-    );
+    const { steps } = await watchStep(watchedAt(run1790, "2026-11-19T05:40:00Z"));
     const outputs = Object.fromEntries(
       Object.entries(watcher.outputs!).map(([name, value]) => [
         name,

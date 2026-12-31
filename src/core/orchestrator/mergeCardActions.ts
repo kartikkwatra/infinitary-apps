@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { type Card, MERGE_ANYWAY_ACTION, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import { type Card, MERGE_ANYWAY_ACTION } from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
 import { everyFailureDiagnosed } from "@shared/checkRepair";
 import { currentCheckStatus, everyFailureOnMain, failedBatch } from "@shared/checkSnapshot";
@@ -10,6 +11,7 @@ import {
   choiceWords,
   type HoldOverride,
   overridePasses,
+  overrideRestSaid,
   overrideWords,
 } from "@shared/holds";
 import { said, saidLine } from "@shared/i18n/said";
@@ -628,7 +630,7 @@ export class MergeCardActions {
         actor: "captain",
         feed: true,
         text: overrideWords(override),
-        data: { news: true },
+        data: { news: true, said: overrideRestSaid(override) },
       },
     );
     this.core.overrides.overrideNoticed(taskId, override);

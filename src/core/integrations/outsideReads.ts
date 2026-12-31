@@ -1,7 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { HANDOVER_FILE_NAME } from "@shared/work";
 import { z } from "zod";
-import type { LeftCopy } from "./leftCopies";
+import { kindAt } from "../files/noFollow";
 
 /**
  * Where fenced words from outside went, and when (INF-952;
@@ -48,7 +50,7 @@ const fileSchema = z.object({
   deleteBefore: z.number().nullable(),
   /** Each kind's last delete by its label, from a removed row or a delete naming the kind: its words read before it are due. */
   deleteBeforeOf: z.record(z.string().min(1).max(64), z.number()).default({}),
-  /** The copies of task folders on computers their tasks left (`LeftCopy`) that `hours` and `files` already follow, by key. */
+  /** Keys a previous version wrote for old copies, not readers in this version. */
   left: z.array(z.string()).default([]),
   /** Each conversation's hours (`at / READ_HOUR_MS`, floored) that hold words not yet replaced. */
   hours: z.record(z.string().min(1).max(64), z.array(z.number().int().nonnegative())),
@@ -59,6 +61,8 @@ const fileSchema = z.object({
       z.array(z.object({ file: z.string().min(1).max(255), label: z.string(), at: z.number() })),
     )
     .default({}),
+  /** Due attachments left on the first mate while the task was running elsewhere. */
+  returnFiles: z.record(z.string().min(1).max(64), z.array(z.string())).default({}),
   /**
    * When the earliest words of each kind the Antigravity program's store of
    * a conversation may hold were read, by the kind's label, to the moment, so
@@ -83,11 +87,17 @@ const fileSchema = z.object({
    */
   wholeReads: z.array(z.object({ at: z.number(), readers: z.array(z.string()) })).optional(),
   overflow: overflowReadSchema.optional(),
+  /**
+   * The Kept working files entries on each computer that runs work, by device
+   * id and key, each with the moment up to which its words were due when it
+   * was last read (`KeptOutsideThere`).
+   */
+  keptRead: z.record(z.string(), z.record(z.string(), z.number())).default({}),
 });
 
 /** One file from outside a task's hand-over folder holds (`OutsideReads.saved`). */
 export type OutsideFile = { file: string; label: string; at: number };
-type LedgerFile = z.infer<typeof fileSchema>;
+type LedgerFile = Omit<z.infer<typeof fileSchema>, "left">;
 type WholeRead = NonNullable<LedgerFile["wholeReads"]>[number];
 
 /** The ledger's file in the first mate's `integrations/` folder. */
@@ -95,9 +105,20 @@ export const outsideReadsFile = (root: string): string => join(root, FILE);
 
 function ledgerIn(file: string): LedgerFile {
   try {
-    return fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const { left, ...live } = fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    for (const key of left) {
+      delete live.hours[key];
+      delete live.files[key];
+      delete live.storeReads[key];
+    }
+    return live;
   } catch {
-    return fileSchema.parse({ deleteBefore: null, hours: {}, wholeReads: [] });
+    const { left: _, ...empty } = fileSchema.parse({
+      deleteBefore: null,
+      hours: {},
+      wholeReads: [],
+    });
+    return empty;
   }
 }
 
@@ -252,6 +273,18 @@ export class OutsideReads {
     this.write();
   }
 
+  /** Up to when each kept entry elsewhere was read, by device id and key. */
+  keptRead(): Readonly<Record<string, Readonly<Record<string, number>>>> {
+    return this.state.keptRead;
+  }
+
+  /** Replaces the whole of it, and writes only a change: a pass a minute says it. */
+  keepKeptRead(read: Readonly<Record<string, Readonly<Record<string, number>>>>): void {
+    if (isDeepStrictEqual(this.state.keptRead, read)) return;
+    this.state.keptRead = structuredClone(read);
+    this.write();
+  }
+
   /** A file from outside was saved into a task's hand-over folder at `at`. */
   saved(reader: string, file: string, label: string, at: number): void {
     const files = (this.state.files[reader] ?? []).filter((entry) => entry.file !== file);
@@ -270,6 +303,36 @@ export class OutsideReads {
     const left = kept.filter((entry) => !files.includes(entry.file));
     if (left.length) this.state.files[reader] = left;
     else delete this.state.files[reader];
+    this.write();
+  }
+
+  filesDueOnReturn(reader: string): readonly string[] {
+    return Object.hasOwn(this.state.returnFiles, reader)
+      ? (this.state.returnFiles[reader] ?? []).filter((file) => HANDOVER_FILE_NAME.test(file))
+      : [];
+  }
+
+  /** Record the old home copies before asking a worker: a lost reply can still mean it deleted its files. */
+  async rememberFilesDueOnReturn(
+    reader: string,
+    dir: string,
+    files: readonly string[],
+  ): Promise<void> {
+    if (!files.length || (await kindAt(dir)) !== "folder") return;
+    const standing = [];
+    for (const file of new Set(files))
+      if (HANDOVER_FILE_NAME.test(file) && (await kindAt(join(dir, file))) === "file")
+        standing.push(file);
+    const kept = this.filesDueOnReturn(reader);
+    const due = [...new Set([...kept, ...standing])];
+    if (due.length === kept.length) return;
+    this.state.returnFiles[reader] = due;
+    this.write();
+  }
+
+  clearFilesDueOnReturn(reader: string): void {
+    if (!Object.hasOwn(this.state.returnFiles, reader)) return;
+    delete this.state.returnFiles[reader];
     this.write();
   }
 
@@ -306,6 +369,14 @@ export class OutsideReads {
     return hour === undefined ? undefined : hour * READ_HOUR_MS;
   }
 
+  /** Whether words this conversation read came due after `after`, by `cutoff`. */
+  dueBetween(reader: string, after: number, cutoff: number): boolean {
+    return (this.state.hours[reader] ?? []).some((hour) => {
+      const dueAt = (hour + 1) * READ_HOUR_MS;
+      return dueAt > after && dueAt <= cutoff;
+    });
+  }
+
   /** A pass replaced everything read by `cutoff` in this conversation. */
   settle(reader: string, cutoff: number): void {
     const hours = this.state.hours[reader];
@@ -320,40 +391,15 @@ export class OutsideReads {
     this.write();
   }
 
-  /**
-   * Copies of a task's folder on computers it left are read as conversations
-   * of their own from here on, each starting with every hour and file still
-   * listed for the task. Hour 0 with them has the first read take the whole
-   * copy: what a version that followed none settled for the task may be due there.
-   */
-  followLeft(copies: readonly LeftCopy[]): void {
-    const fresh = copies.filter(({ key }) => !this.state.left.includes(key));
-    if (fresh.length === 0) return;
-    for (const { key, taskId } of fresh) {
-      this.state.hours[key] = [...new Set([0, ...(this.state.hours[taskId] ?? [])])];
-      const files = this.state.files[taskId];
-      if (files) this.state.files[key] = [...files];
-    }
-    this.state.left.push(...fresh.map(({ key }) => key));
-    this.write();
-  }
-
-  /** Every followed copy not in `copies` is gone from its computer. */
-  keepLeft(copies: readonly LeftCopy[]): void {
-    const keys = new Set(copies.map(({ key }) => key));
-    const gone = this.state.left.filter((key) => !keys.has(key));
-    if (gone.length === 0) return;
-    for (const key of gone) {
-      delete this.state.hours[key];
-      delete this.state.files[key];
-    }
-    this.state.left = this.state.left.filter((key) => keys.has(key));
-    this.write();
-  }
-
   /** A conversation that no longer exists. */
   forget(reader: string): void {
-    if (!(reader in this.state.hours) && !(reader in this.state.files)) return;
+    if (
+      !(reader in this.state.hours) &&
+      !(reader in this.state.files) &&
+      !Object.hasOwn(this.state.returnFiles, reader)
+    )
+      return;
+    delete this.state.returnFiles[reader];
     delete this.state.hours[reader];
     delete this.state.files[reader];
     delete this.state.storeReads[reader];

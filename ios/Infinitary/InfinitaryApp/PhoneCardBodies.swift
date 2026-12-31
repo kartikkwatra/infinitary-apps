@@ -22,6 +22,7 @@ import SwiftUI
         let host = make()
         host.kept = true; host.aside = true
         bodies[key] = host
+        PhoneCardRowProbe.shared?.made()
         return host
     }
 
@@ -130,6 +131,9 @@ struct PhoneCardRowLoading: View {
     private(set) var moves = 0
     private(set) var arrivedDrawn = false
     private(set) var reports = 0
+    /// The row's bodies are made as it is drawn, after its reading, and nothing observes their list, so each one made has
+    /// the row read again; without it a card that arrived beside a still row read as loading until the next move.
+    private(set) var bodiesMade = 0
     @ObservationIgnored private var drawnAtStart: Set<String> = []
     @ObservationIgnored private var resting: String?
 
@@ -139,6 +143,9 @@ struct PhoneCardRowLoading: View {
     func rested(on card: String) {
         moves += 1; arrivedDrawn = drawnAtStart.contains(card); reports = 0; resting = card
     }
+
+    /// Counted once the drawing that made the body has ended, since a drawing may not change what it reads.
+    func made() { Task { bodiesMade += 1 } }
 
     /// A card's body reported the height it drew at.
     func reported(_ card: String) { if card == resting { reports += 1 } }

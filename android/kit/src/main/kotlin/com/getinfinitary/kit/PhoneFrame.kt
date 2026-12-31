@@ -16,6 +16,8 @@ class PhoneFrame private constructor(
     private val cards: Result<List<PhoneCard>>?,
     private val board: Result<PhoneBoard>? = null,
     private val delta: Result<PhoneBoardDelta>? = null,
+    /** A picture of a task's browser, read here so its bytes never cross the session's thread as text. */
+    val browserPicture: PhoneBrowserPicture? = null,
 ) {
     val kind: String? get() = frame["t"].text
 
@@ -55,7 +57,8 @@ class PhoneFrame private constructor(
                 runCatching { PhoneBoard.read(value, home) }
             } else null
             val delta = if (value != null && channel == "inf:tasks:delta") runCatching { PhoneBoardDelta.read(value, home) } else null
-            return PhoneFrame(obj, cards, board, delta)
+            val picture = if (obj["t"].text == "live" && obj["channel"].text == PhoneContract.browserFrame) PhoneBrowserPicture.read(obj["payload"]) else null
+            return PhoneFrame(obj, cards, board, delta, picture)
         }
     }
 }

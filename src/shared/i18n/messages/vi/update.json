@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "Trình cài đặt của hệ thống đã dừng, nên không có gì thay đổi. Thông báo: {said}",
   "updateLinuxInstallerStoppedSilent": "Trình cài đặt của hệ thống đã dừng, nên không có gì thay đổi.",
   "updateLinuxNoPrompt": "Máy tính này không có cách nào để hỏi mật khẩu của bạn, nên chưa có gì được cài đặt.",
+  "updateMacNoAnswer": "macOS không trả lời kịp thời nên bản cập nhật chưa được cài đặt. Trên máy tính đang cập nhật, hãy thoát Infinitary rồi mở lại để bản cập nhật có thể hoàn tất.",
   "updateMacNotInApplications": "Hãy sao chép Infinitary vào Ứng dụng (Applications) và mở bản sao đó trước khi cập nhật.",
   "updateMacNotInstalled": "Không cài được bản cập nhật. Hãy thử lại, hoặc tải ảnh đĩa từ trang phát hành.",
   "updateMacNotStaged": "Bản cập nhật đã tải xuống nhưng không thể chuẩn bị để thay thế bản sao này, nên không có gì thay đổi. Hãy thử lại, hoặc tải ảnh đĩa từ trang phát hành.",
   "updateMacTooOld": "Hãy cài Infinitary trên macOS Monterey trở lên để dùng cập nhật trong ứng dụng.",
+  "updateNixConfiguration": "Cấu hình Nix của bạn cài bản sao này: hãy thay công thức trong đó rồi dựng lại.",
+  "updateNixNotInProfile": "Không hồ sơ Nix nào của tài khoản này có Infinitary nên không có gì thay đổi.",
   "updateNoRelease": "Kênh này chưa có bản phát hành nào.",
   "updateNoneToInstall": "Không có bản cập nhật nào mà ứng dụng này tự cài được.",
   "updateNotFollowed": "Ứng dụng này không còn theo phiên bản đó nữa, nên không có gì được cài đặt.",
@@ -101,6 +104,7 @@
   "updateUpToDate": "Đã cập nhật mới nhất trên kênh “{channel}”.",
   "updateUpdatingButton": "Đang cập nhật…",
   "updateViewRelease": "Xem bản phát hành",
+  "updateWaitingButton": "Đang chờ…",
   "updateWindowsChannelNotPutBack": "Infinitary không thể khôi phục kênh cập nhật đã theo dõi trước đó, nên hãy kiểm tra kênh trong Cài đặt → Chung.",
   "updateWindowsInstallFailed": "Trình cài đặt đã dừng trước khi hoàn tất, nên bản sao này được giữ nguyên.",
   "updateWindowsNoCopy": "Infinitary không thể mở lại sau khi cập nhật. Hãy tải trình cài đặt từ {page} và chạy nó; các tác vụ và cài đặt của bạn vẫn được giữ nguyên.",
@@ -111,5 +115,6 @@
   },
   "updateWorkSaving": "Đang lưu công việc trước khi cập nhật. Công việc đang chạy sẽ hoàn tất trước, nên không mất gì.",
   "updateWorkUpdating": "Đang cập nhật. Infinitary kiểm tra bản sao mới rồi khởi động lại.",
-  "updateWorkWaitingFor": "Đang chờ “{task}” hoàn tất phần đang chạy."
+  "updateWorkWaitingFor": "Đang chờ “{task}” hoàn tất phần đang chạy.",
+  "updateWorkWaitingWords": "Bản cập nhật chờ đến khi tin nhắn hoặc câu trả lời bạn đang gõ hoặc đọc chính tả được gửi hoặc xóa."
 }

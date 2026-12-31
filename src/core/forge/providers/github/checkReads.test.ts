@@ -281,7 +281,7 @@ describe("an earlier workflow run's checks", () => {
     // A job that had started, as one GitHub cancels past its timeout-minutes
     // does, keeps holding though later runs passed.
     stalledJob = { runner_id: 7, runner_name: "android-emulator-1", steps: [{ number: 1 }] };
-    expect(await read()).toMatchObject({ overall: "red", words: "7 passed · 1 cancelled" });
+    expect(await read()).toMatchObject({ overall: "red", words: "7 passed\u20031 cancelled" });
     stalledJob = { runner_id: null, runner_name: null, steps: [] };
 
     // While a later run is still going, the cancelled check waits for it.
@@ -302,7 +302,7 @@ describe("an earlier workflow run's checks", () => {
         ? ([suite, name, "failure"] as [number, string, string])
         : ([suite, name, conclusion] as [number, string, string]),
     );
-    expect(await read()).toMatchObject({ overall: "red", words: "7 passed · 1 failed" });
+    expect(await read()).toMatchObject({ overall: "red", words: "7 passed\u20031 failed" });
   });
 
   it("sets aside a never-started cancelled job only for a passing run of its own workflow and event (INF-12323)", async () => {
@@ -523,7 +523,7 @@ describe("a workflow run GitHub left queued (INF-16066)", () => {
       ci4068 = stranded;
       expect(await read()).toEqual({
         overall: "green",
-        words: "8 skipped · 20 passed",
+        words: "8 skipped\u200320 passed",
         runRows: [],
       });
     }
@@ -534,7 +534,7 @@ describe("a workflow run GitHub left queued (INF-16066)", () => {
     docsJobs = [];
     expect(await read()).toEqual({
       overall: "pending",
-      words: "8 skipped · 19 passed · 1 waiting in its CI's queue",
+      words: "8 skipped\u200319 passed\u20031 waiting in its CI's queue",
       runRows: [["docs-site (run 1653)", "pending"]],
     });
     // Nor does one of the same workflow that another event started, such as a request by hand.
@@ -543,7 +543,7 @@ describe("a workflow run GitHub left queued (INF-16066)", () => {
     docsJobs = [[docs1673, "Manual request · Docs site build and check (Linux)", "success"]];
     expect(await read()).toEqual({
       overall: "pending",
-      words: "8 skipped · 20 passed · 1 waiting in its CI's queue",
+      words: "8 skipped\u200320 passed\u20031 waiting in its CI's queue",
       runRows: [["docs-site (run 1653)", "pending"]],
     });
   });
@@ -572,7 +572,7 @@ describe("a workflow run GitHub left queued (INF-16066)", () => {
     // No later push run of ci came at this version, so its push run that never started holds.
     expect(await read()).toEqual({
       overall: "red",
-      words: "5 passed · 1 did not start",
+      words: "5 passed\u20031 did not start",
       runRows: [["ci (run 4074)", "startup_failure"]],
     });
   });

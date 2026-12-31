@@ -75,7 +75,7 @@ export type OutsideCaller =
        * under none.
        */
       mode: ApprovalMode;
-      /** The task only answers (`shape.deliverable === "answer"`). */
+      /** The task only answers (`onlyAnswers`). */
       answers?: boolean;
       /** The task does an outside action (docs/task-graph.md, "A side-effect task"). */
       sideEffect?: boolean;

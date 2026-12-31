@@ -4,9 +4,9 @@ import type { Forge } from "../forge";
 import { presentationMarkdownText } from "../forge/presentation";
 import { stageChangePresentation } from "../pi/changePresentation";
 
-// INF-12624: a story kept for the task's own local merge, once a first mate
-// or the captain moves the task's delivery to a pull request.
-describe("a local story once the task's delivery moves where the project lives", () => {
+// A story kept for the task's own local merge, or published for its pull
+// request, once a first mate or the captain moves the task's delivery.
+describe("a saved story once the task's delivery moves", () => {
   const restage = (at: Awaited<ReturnType<typeof arrange>>) =>
     stageChangePresentation(at.draft, { taskId: TASK, worktree: at.worktree, dir: at.media });
   /** The task's own project as local-only delivery names it: the fixture task has no project id. */
@@ -17,7 +17,7 @@ describe("a local story once the task's delivery moves where the project lives",
     const at = await arrange();
     expect(await at.service.prepare(TASK, at.staged, ownLocal(at))).toBe(1);
     await expect(at.service.publish(TASK, 1, at.forge, BRANCH, at.draft.title)).rejects.toThrow(
-      "Prepare the story again with prepare_change",
+      "Prepare the story again with infinitary-change-axi prepare",
     );
     expect(await at.service.prepare(TASK, await restage(at), at.forge)).toBe(2);
     const ledger = at.tasks.delivery.changePresentation(TASK);
@@ -55,5 +55,26 @@ describe("a local story once the task's delivery moves where the project lives",
     await expect(at.service.prepare(TASK, await restage(at), at.forge)).rejects.toThrow(
       "Keep the story's original project",
     );
+  });
+
+  it("keeps a hosted story's next revision for the task's own local merge", async () => {
+    const at = await arrange();
+    expect(await at.service.prepare(TASK, at.staged, at.forge)).toBe(1);
+    await at.publish(1);
+    expect(await at.service.prepare(TASK, await restage(at), ownLocal(at))).toBe(2);
+    const ledger = at.tasks.delivery.changePresentation(TASK);
+    expect(ledger?.revisions.at(-1)?.destination).toEqual(ownLocal(at));
+    // The local merge is bound to the new revision; the publication stays as it was.
+    expect(ledger?.completion).toMatchObject({ revision: 2, head: HEAD });
+    expect(ledger?.published?.revision).toBe(1);
+    expect(await at.service.assertLocal(TASK, ownLocal(at))).toBe(HEAD);
+  });
+
+  it("keeps a hosted story from a local merge of another project", async () => {
+    const at = await arrange();
+    await at.service.prepare(TASK, at.staged, at.forge);
+    await expect(
+      at.service.prepare(TASK, await restage(at), { kind: "local", project: "another-project" }),
+    ).rejects.toThrow("Keep the story's original project");
   });
 });

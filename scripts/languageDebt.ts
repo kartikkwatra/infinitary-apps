@@ -20,13 +20,19 @@ export function languageDebt(entries: Ledger) {
   };
 }
 
+/**
+ * A finding by its words alone: the dot or the wide space that sets two facts apart is no word to
+ * translate, so a line that trades one for the other holds the same finding.
+ */
+const worded = (site: string) => site.replace(/[\s·]+/gu, " ").trim();
+
 export function additions(base: Ledger, now: Ledger) {
   const problems: string[] = [];
   for (const [owner, sites] of Object.entries(now)) {
     if (!owner.trim()) problems.push("Language findings need an owner");
-    const allowed = [...(base[owner] ?? [])];
+    const allowed = (base[owner] ?? []).map(worded);
     for (const site of sites) {
-      const index = allowed.indexOf(site);
+      const index = allowed.indexOf(worded(site));
       if (index < 0)
         problems.push(`${owner}: ${site} is new; fix it rather than growing the language ledger`);
       else allowed.splice(index, 1);
@@ -73,7 +79,7 @@ export function screenAdditions(
   baseDrew: (screen: string) => boolean,
 ) {
   const kind = (owner: string, screen: string, issue: string) =>
-    JSON.stringify([owner, screen.split(" ")[0], issue]);
+    JSON.stringify([owner, screen.split(" ")[0], worded(issue)]);
   const held = new Set<string>();
   for (const [owner, entries] of Object.entries(base))
     for (const { on, issues } of onPlatform(entries, platform))

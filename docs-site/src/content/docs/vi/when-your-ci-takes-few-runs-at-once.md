@@ -25,6 +25,7 @@ Thêm một khối `concurrency` vào workflow chạy các kiểm tra của bạ
 Nhóm thứ nhất dừng một phiên bản đã bị thay thế của cùng nhánh: khi một thủy thủ đẩy lên lần nữa, lần chạy ở phiên bản cũ hơn bị hủy.
 Nhóm thứ hai, đặt trên job, cho mỗi lúc một lần chạy nặng đi qua và giữ các lần khác chờ theo thứ tự.
 Các lô dùng những nhánh có tên bắt đầu bằng `infinitary-batch/`, nên một lô có chỗ riêng và không bao giờ chờ sau lần chạy của một tác vụ.
+Nếu bạn [tự đặt tên nhánh cho các lô](#name-your-batches-branches), hãy viết tên đó vào đây.
 
 ```yaml
 concurrency:
@@ -102,6 +103,13 @@ pipelines:
 Một pipeline có các step chưa bắt đầu được đọc là đang chờ trong hàng đợi CI.
 Các tệp của Bitbucket không có thiết lập nào dừng phiên bản đã bị thay thế của một nhánh, nên pipeline của phiên bản cũ hơn giữ chỗ cho đến khi nó kết thúc hoặc có người dừng nó.
 Các dòng này theo tài liệu của Bitbucket và chưa được chạy trên một kho lưu trữ thử nghiệm.
+
+## Đặt tên nhánh cho các lô của bạn {#name-your-batches-branches}
+
+Để đặt tên riêng cho nhánh của các lô, hãy mở dự án trong **Cài đặt → Dự án** rồi viết tên đó vào **Tên nhánh của lô**, chẳng hạn `acme/batch-`.
+Khi đó lô tiếp theo sẽ có nhánh như `acme/batch-1a2b3c4d`; lô đang mở vẫn giữ nhánh của nó.
+Trước khi lưu, hãy thêm tên mới bên cạnh `infinitary-batch/` trong các dòng ở trên và trong mọi quy tắc nằm ngoài các tệp của bạn, như bộ quy tắc nhánh hoặc một mẫu của Jenkins: kiểm tra chỉ khởi chạy với tên cũ sẽ không khởi chạy với tên mới.
+Trên GitHub, một workflow không khởi chạy trên lô đầu tiên có tên mới, hoặc một kiểm tra trước đó có chạy mà ở lô này bị bỏ qua, sẽ khiến lô đó bị tạm giữ, và lô nêu tên workflow hoặc kiểm tra ấy.
 
 ## Nhờ thuyền phó {#ask-the-first-mate}
 

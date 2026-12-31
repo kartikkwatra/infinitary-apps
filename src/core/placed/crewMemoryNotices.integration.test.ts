@@ -1,5 +1,5 @@
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { CrewMemoryEvent } from "@shared/load";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import type { ComputerResourcesView, ResourceObservation } from "@shared/resources";
 import { expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
