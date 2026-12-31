@@ -2,7 +2,7 @@ import { cardCornerOf } from "@shared/cardLeave";
 import { cardShareable } from "@shared/cardLinks";
 import { placeKey } from "@shared/cardNotes";
 import { isDrawingSource, withDrawingFaces } from "@shared/cardPictures";
-import { cardPresentation, cardTakesReplies } from "@shared/cards";
+import { cardTakesReplies } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
 import type { FramePicture } from "@shared/plugins/bridge";
@@ -83,7 +83,6 @@ import { giveFocusBack, takeFocusFromFrame } from "../../plugins/frames/frameFoc
 import { ConversationCard } from "../ConversationCard";
 import { type CardStage, lendCardStage, notifyCardStage } from "../cardStage";
 import { dictationKeyTakenByPointer } from "../dictationKey";
-import { useFocusMode } from "../focusMode";
 import { useCommandKeys } from "../keyHints";
 import { oncePressesHeard, pressesSoFar } from "../presses";
 import { pressedAway } from "../pressLedger";
@@ -134,6 +133,7 @@ import {
   sidePanels,
   useListBeside,
 } from "./listBesideMaximized";
+import { usePagerNews } from "./pagerNews";
 import type { StackedCardProps } from "./StackedCard";
 import { useColumnBand, useColumnFocusRequest } from "./useColumnFocus";
 import {
@@ -282,11 +282,8 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const closeRecord = useShellStore((s) => s.closeRecord);
   const closeHeldEntry = useShellStore((s) => s.closeHeldEntry);
   const shown = stackOf({ cards, heldBackCardIds, records });
-  // Focus mode quiets the pager only while its column or line can be drawn.
-  const lineHidden = useShellStore((s) => s.focusLineHidden);
-  const calm = useFocusMode().on && !lineHidden;
-  const focusAsked = useShellStore((s) => s.focusAskedCardIds);
   const index = Math.min(cardIndex, shown.length - 1);
+  const pagerNews = usePagerNews(shown, index);
   const pressedAwayKey = useShellStore((s) => JSON.stringify(pressedAway(s.presses)));
   const pressedAwayIds = useMemo(() => JSON.parse(pressedAwayKey) as string[], [pressedAwayKey]);
   const layout = useShellLayout();
@@ -1601,12 +1598,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           unreadAfter={unread.after}
           unreadCurrent={unreadEntry !== undefined && unreadCardIds.includes(unreadEntry.id)}
           newLeft={newLeft}
-          newKinds={shown.filter((entry) => unreadCardIds.includes(entry.id)).map(cardPresentation)}
-          quiet={calm}
-          // Nothing is added under the card being read for cards the focus column names.
-          unpaged={
-            calm && shown.every((entry, at) => at === index || focusAsked.includes(entry.id))
-          }
+          {...pagerNews}
           width="100%"
           envelopeHeight={phone ? undefined : CARD_MAX_HEIGHT}
           lane={!phone}

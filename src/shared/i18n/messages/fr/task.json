@@ -297,8 +297,8 @@
   "taskStatusFirstmateOnStart": "Votre second s’en charge quand vous appuyez sur Démarrer",
   "taskStatusGithubMinutes": "{minutes} min sur GitHub",
   "taskStatusHeld": "Retenue",
-  "taskStatusLineWait": "{minutes} min · {asked} Go demandés, {free} Go libres",
-  "taskStatusLineWaitAsked": "{minutes} min · {asked} Go demandés",
+  "taskStatusLineWait": "{minutes} min\u2003{asked} Go demandés, {free} Go libres",
+  "taskStatusLineWaitAsked": "{minutes} min\u2003{asked} Go demandés",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "{count} partie fait le travail",

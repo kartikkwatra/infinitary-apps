@@ -314,8 +314,8 @@
   "taskStatusFirstmateOnStart": "Twój pierwszy oficer zrobi to, gdy klikniesz „Uruchom”",
   "taskStatusGithubMinutes": "{minutes} min na GitHubie",
   "taskStatusHeld": "Zablokowane",
-  "taskStatusLineWait": "{minutes} min · żąda {asked} GB, wolne {free} GB",
-  "taskStatusLineWaitAsked": "{minutes} min · żąda {asked} GB",
+  "taskStatusLineWait": "{minutes} min\u2003żąda {asked} GB, wolne {free} GB",
+  "taskStatusLineWaitAsked": "{minutes} min\u2003żąda {asked} GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "Pracę wykonuje jego {count} część",

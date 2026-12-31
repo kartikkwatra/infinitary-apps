@@ -97,7 +97,7 @@ import type { CustomApiFileSource } from "./pi/customApiFileSource";
 import type { AuthInteractionBridge } from "./pi/piAuth";
 import { releaseNotesView } from "./releaseNotes/shown";
 import { secretsHandlers } from "./secrets/handlers";
-import { plainSettingsChannels } from "./settingsChannels";
+import { focusModeChannels, plainSettingsChannels } from "./settingsChannels";
 import type { SignInReturns } from "./signInReturns";
 import { SilencesHeard } from "./silence/heard";
 import { standbyHandlers } from "./standby/handlers";
@@ -1271,12 +1271,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:card-link-input:remove": (cardId, noteId) => services.cardLinkInput.remove(cardId, noteId),
 
     ...plainSettingsChannels(services),
-    "inf:settings:focus-mode:get": () => services.settings.getFocusMode(),
-    "inf:settings:focus-mode:set": (on) => {
-      services.settings.setFocusMode(on);
-      emit("inf:settings:focus-mode", services.settings.getFocusMode());
-      return services.settings.getFocusMode();
-    },
+    ...focusModeChannels(services.settings, (on) => emit("inf:settings:focus-mode", on)),
     "inf:settings:notifications:get": () => services.settings.getNotificationsEnabled(),
 
     "inf:settings:notifications:set": (enabled) => {

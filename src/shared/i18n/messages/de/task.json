@@ -280,8 +280,8 @@
   "taskStatusFirstmateOnStart": "Dein erster Offizier erledigt sie, wenn du auf Starten drückst",
   "taskStatusGithubMinutes": "{minutes} Min. auf GitHub",
   "taskStatusHeld": "Zurückgehalten",
-  "taskStatusLineWait": "{minutes} Min. · {asked} GB angefragt, {free} GB frei",
-  "taskStatusLineWaitAsked": "{minutes} Min. · {asked} GB angefragt",
+  "taskStatusLineWait": "{minutes} Min.\u2003{asked} GB angefragt, {free} GB frei",
+  "taskStatusLineWaitAsked": "{minutes} Min.\u2003{asked} GB angefragt",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "Ihr {count} Teil erledigt die Arbeit",

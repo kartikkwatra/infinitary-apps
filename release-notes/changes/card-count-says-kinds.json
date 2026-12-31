@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "cards",
       "title": "The new-card count says what kind of cards arrived",
-      "body": "Beside the card pager, the count now reads by kind, such as \"2 decisions · 1 note\", instead of \"3 new\". You can tell whether anything asks for you without leaving the card you are reading. Press it as before.",
+      "body": "Beside the card pager, the count now reads by kind, such as \"2 decisions 1 note\", instead of \"3 new\". You can tell whether anything asks for you without leaving the card you are reading. Press it as before.",
       "picture": {
         "dark": "card-count-says-kinds-dark.webp",
         "light": "card-count-says-kinds-light.webp",

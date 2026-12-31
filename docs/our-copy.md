@@ -36,7 +36,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 ### Kinds in the new-card count
 
-- **What:** the count beside the pager reads "2 decisions · 1 note" where upstream reads "3 new".
+- **What:** the count beside the pager reads "2 decisions 1 note" where upstream reads "3 new".
 - **Why:** a bare number does not say whether anything asks for you.
 - **How:** `CardStack` counts the unseen cards by kind (`newKinds`, `src/renderer/src/design/cards/CardStack.tsx`).
   The phone apps still show the number alone.

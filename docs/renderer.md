@@ -136,7 +136,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   The badge,
   called "N new" here and on the phone,
   reads on the desktop as a count of each card kind (`cardPresentation`),
-  such as "2 decisions · 1 note",
+  such as "2 decisions 1 note",
   so a glance says whether an arrival asks for anything;
   the phone's still reads "N new".
   "N new" (`newCardIndex`) shows each new entry besides the shown one once, in the pager's order, and goes away once it has shown them all, whether or not their seen marks reached the owner, rather than going round again; before it goes, it comes back once to each entry it passed before that entry's body drew while shown (the same drawn reading the sighting waits for); a newer update of a card is new to it again (`newKey`), as on the phone (`docs/ios.md`).

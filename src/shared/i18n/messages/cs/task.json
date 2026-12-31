@@ -314,8 +314,8 @@
   "taskStatusFirstmateOnStart": "Váš první důstojník ho udělá, až stisknete „Spustit“",
   "taskStatusGithubMinutes": "{minutes} min na GitHubu",
   "taskStatusHeld": "Zadrženo",
-  "taskStatusLineWait": "{minutes} min · žádá {asked} GB, volných {free} GB",
-  "taskStatusLineWaitAsked": "{minutes} min · žádá {asked} GB",
+  "taskStatusLineWait": "{minutes} min\u2003žádá {asked} GB, volných {free} GB",
+  "taskStatusLineWaitAsked": "{minutes} min\u2003žádá {asked} GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "Práci dělá jeho {count} část",

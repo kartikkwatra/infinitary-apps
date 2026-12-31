@@ -457,7 +457,6 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandProjectFocusClearWords());
     },
   },
-  // Focus mode (docs/project-focus.md, "Focus mode").
   "focus-mode.toggle": {
     get label() {
       return m.commandFocusModeToggle();

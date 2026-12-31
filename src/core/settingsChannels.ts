@@ -223,3 +223,18 @@ export function webSearchSettingsView(
     },
   );
 }
+
+/** Focus mode's switch (docs/project-focus.md, "Focus mode"), told to every window as it is saved. */
+export function focusModeChannels(
+  settings: Pick<CoreServices["settings"], "getFocusMode" | "setFocusMode">,
+  tell: (on: boolean) => void,
+) {
+  return {
+    "inf:settings:focus-mode:get": () => settings.getFocusMode(),
+    "inf:settings:focus-mode:set": (on: boolean) => {
+      settings.setFocusMode(on);
+      tell(settings.getFocusMode());
+      return settings.getFocusMode();
+    },
+  };
+}

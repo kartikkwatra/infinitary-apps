@@ -191,6 +191,16 @@ export class ComputerLoads {
       : undefined;
   }
 
+  /** `lineWait` on the computer that runs the task, with that computer's name. */
+  namedLineWait(
+    task: { id: string; deviceId?: string | null | undefined },
+    nameOf: (computerId: string | null) => string,
+  ): TaskView["lineWait"] {
+    const on = task.deviceId ?? null;
+    const wait = this.lineWait(task.id, on);
+    return wait && { computer: nameOf(on), ...wait };
+  }
+
   /**
    * The wait a task's row names: its oldest waiting run, from a fresh reading,
    * while none of its runs goes. A task with one going is still working.

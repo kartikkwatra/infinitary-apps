@@ -92,7 +92,7 @@ import { PiAuthService } from "./pi/piAuth";
 import { containerAppsOf } from "./placed/containerApps";
 import { startHomeAutomaticPlacement } from "./placed/homeAutomaticPlacement";
 import { startHomeComputerWatches } from "./placed/homeComputerWatches";
-import { attachOwnComputers, startHomeGithubRuns } from "./placed/homeGithubRuns";
+import { attachComputers, startHomeGithubRuns } from "./placed/homeGithubRuns";
 import { servePlacedToCrew } from "./placed/homePlacedCrew";
 import { startHomePlacedSessions } from "./placed/homePlacedSessions";
 import type { LowDiskTasks } from "./placed/lowDiskTasks";
@@ -805,12 +805,7 @@ async function buildServices(
     recordUsage,
     broadcastEvent,
   });
-  const githubRuns = startHomeGithubRuns({
-    paths,
-    packaged: host.app.packaged,
-    line: loadLine,
-    decisions,
-  });
+  const githubRuns = startHomeGithubRuns({ paths, app: host.app, loadLine, decisions });
   // The containers of the tasks here whose project runs in one (docs/worker-environments.md).
   const environments = computerEnvironments({
     dataDir: paths.userData,
@@ -896,7 +891,6 @@ async function buildServices(
     runs: () => loadLine.snapshot().runs,
     environments,
   });
-  // Programs of tasks closed before this start are named, never ended here.
   void leftoverPrograms.nameLeft().catch((caught) => console.warn("[leftovers]", caught));
   // Where the captain's input comes from, for a crewmate's card that needs
   // them at a named computer (docs/devices.md, "Where the captain is").
@@ -1188,11 +1182,7 @@ async function buildServices(
       awakeBackgroundMoved = started.backgroundMoved;
     },
   });
-  taskFacts.lineWait = (record) => {
-    const on = record.deviceId ?? null;
-    const wait = computerLoads.lineWait(record.id, on);
-    return wait && { computer: computerName(on), ...wait };
-  };
+  taskFacts.lineWait = (record) => computerLoads.namedLineWait(record, computerName);
   sweepAtBoot({ supervisor, workspace, now: ticker.now, version: host.app.version });
   void sweepHomeContainers({ environments, tasks, homeData: paths.userData });
   // What a closed task left on disk goes on its owners' clocks (docs/task-retention.md).
@@ -1408,14 +1398,7 @@ async function buildServices(
   });
   const { fileEvents, freezeRecorder } = watches;
   lowDiskTasks = watches.lowDiskTasks;
-  attachOwnComputers(githubRuns, {
-    paths,
-    decisions,
-    devices: homeDevices,
-    tasks,
-    repos,
-    placement: automaticPlacement,
-  });
+  attachComputers(githubRuns, { paths, decisions, homeDevices, tasks, repos, automaticPlacement });
   holdSeat = (accountId) => firstmate.holdSeatFor(accountId);
   if (!options.paused) {
     scheduler.start(ticker);

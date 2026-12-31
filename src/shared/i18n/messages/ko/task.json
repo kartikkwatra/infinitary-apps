@@ -263,8 +263,8 @@
   "taskStatusFirstmateOnStart": "시작을 누르면 일등항해사가 맡아요",
   "taskStatusGithubMinutes": "GitHub에서 {minutes}분",
   "taskStatusHeld": "보류됨",
-  "taskStatusLineWait": "{minutes}분 · 요청 {asked}GB, 여유 {free}GB",
-  "taskStatusLineWaitAsked": "{minutes}분 · 요청 {asked}GB",
+  "taskStatusLineWait": "{minutes}분\u2003요청 {asked}GB, 여유 {free}GB",
+  "taskStatusLineWaitAsked": "{minutes}분\u2003요청 {asked}GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "other": "부분 {count}개가 작업을 해요"

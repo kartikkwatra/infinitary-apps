@@ -280,8 +280,8 @@
   "taskStatusFirstmateOnStart": "Your first mate does it when you press Start",
   "taskStatusGithubMinutes": "{minutes} min on GitHub",
   "taskStatusHeld": "Held",
-  "taskStatusLineWait": "{minutes} min · {asked} GB asked, {free} GB free",
-  "taskStatusLineWaitAsked": "{minutes} min · {asked} GB asked",
+  "taskStatusLineWait": "{minutes} min\u2003{asked} GB asked, {free} GB free",
+  "taskStatusLineWaitAsked": "{minutes} min\u2003{asked} GB asked",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "Its {count} part does the work",

@@ -263,8 +263,8 @@
   "taskStatusFirstmateOnStart": "Thuyền phó của bạn sẽ thực hiện khi bạn nhấn Bắt đầu",
   "taskStatusGithubMinutes": "{minutes} phút trên GitHub",
   "taskStatusHeld": "Đang tạm giữ",
-  "taskStatusLineWait": "{minutes} phút · yêu cầu {asked} GB, còn trống {free} GB",
-  "taskStatusLineWaitAsked": "{minutes} phút · yêu cầu {asked} GB",
+  "taskStatusLineWait": "{minutes} phút\u2003yêu cầu {asked} GB, còn trống {free} GB",
+  "taskStatusLineWaitAsked": "{minutes} phút\u2003yêu cầu {asked} GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "other": "{count} phần của tác vụ này thực hiện công việc"

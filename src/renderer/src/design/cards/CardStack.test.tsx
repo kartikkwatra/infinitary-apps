@@ -46,6 +46,6 @@ describe('the pager\'s "N new" badge', () => {
     const html = renderToStaticMarkup(
       <CardStack count={4} index={0} unreadAfter={3} unreadCurrent newKinds={kinds} />,
     );
-    expect(html).toContain(">2 decisions · 1 needs attention · 1 note<");
+    expect(html).toContain(">2 decisions\u20031 needs attention\u20031 note<");
   });
 });

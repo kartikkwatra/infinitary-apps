@@ -348,8 +348,8 @@
   "taskStatusFirstmateOnStart": "يتولاها نائب القبطان عندما تضغط على بدء",
   "taskStatusGithubMinutes": "{minutes} د على GitHub",
   "taskStatusHeld": "معلّقة",
-  "taskStatusLineWait": "{minutes} د · المطلوب {asked} غيغابايت، المتاح {free} غيغابايت",
-  "taskStatusLineWaitAsked": "{minutes} د · المطلوب {asked} غيغابايت",
+  "taskStatusLineWait": "{minutes} د\u2003المطلوب {asked} غيغابايت، المتاح {free} غيغابايت",
+  "taskStatusLineWaitAsked": "{minutes} د\u2003المطلوب {asked} غيغابايت",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "zero": "يؤدي العمل {count} جزء تابع لها",

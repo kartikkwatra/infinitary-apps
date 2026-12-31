@@ -1,4 +1,5 @@
 import type { CardPresentation } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -46,7 +47,7 @@ function newWords(kinds: readonly CardPresentation[]): string {
   return NEW_KIND_WORDS.flatMap(([kind, words]) => {
     const count = kinds.filter((each) => each === kind).length;
     return count > 0 ? [words({ count })] : [];
-  }).join(" · ");
+  }).join(FACT_GAP);
 }
 
 type CommandKeyHint = { keys?: string | undefined; "aria-keyshortcuts"?: string | undefined };

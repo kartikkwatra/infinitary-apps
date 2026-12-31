@@ -263,8 +263,8 @@
   "taskStatusFirstmateOnStart": "開始を押すと一等航海士が担当します",
   "taskStatusGithubMinutes": "GitHub で {minutes} 分",
   "taskStatusHeld": "保留中",
-  "taskStatusLineWait": "{minutes} 分 · 要求 {asked} GB、空き {free} GB",
-  "taskStatusLineWaitAsked": "{minutes} 分 · 要求 {asked} GB",
+  "taskStatusLineWait": "{minutes} 分\u2003要求 {asked} GB、空き {free} GB",
+  "taskStatusLineWaitAsked": "{minutes} 分\u2003要求 {asked} GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "other": "{count}件のパートが作業を行います"

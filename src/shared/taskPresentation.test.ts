@@ -38,11 +38,11 @@ describe("one task status", () => {
     expect(waiting(1024 ** 3)).toEqual({
       mark: "working",
       word: "Waiting for dabba",
-      reason: "6 min · 4 GB asked, 1 GB free",
+      reason: "6 min\u20034 GB asked, 1 GB free",
       wait: "line",
       since,
     });
-    expect(waiting().reason).toBe("6 min · 4 GB asked");
+    expect(waiting().reason).toBe("6 min\u20034 GB asked");
   });
 
   // INF-5578 finding 4: a passed review read "No continuing work" for a day

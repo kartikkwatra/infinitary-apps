@@ -314,8 +314,8 @@
   "taskStatusFirstmateOnStart": "Ваш старпом сделает это, когда вы нажмёте «Запустить»",
   "taskStatusGithubMinutes": "{minutes} мин на GitHub",
   "taskStatusHeld": "Задержана",
-  "taskStatusLineWait": "{minutes} мин · запрошено {asked} ГБ, свободно {free} ГБ",
-  "taskStatusLineWaitAsked": "{minutes} мин · запрошено {asked} ГБ",
+  "taskStatusLineWait": "{minutes} мин\u2003запрошено {asked} ГБ, свободно {free} ГБ",
+  "taskStatusLineWaitAsked": "{minutes} мин\u2003запрошено {asked} ГБ",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "Работу делает её {count} часть",

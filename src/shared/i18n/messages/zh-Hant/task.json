@@ -263,8 +263,8 @@
   "taskStatusFirstmateOnStart": "按下開始後由你的大副處理",
   "taskStatusGithubMinutes": "在 GitHub 上 {minutes} 分鐘",
   "taskStatusHeld": "暫緩中",
-  "taskStatusLineWait": "{minutes} 分鐘 · 要求 {asked} GB，可用 {free} GB",
-  "taskStatusLineWaitAsked": "{minutes} 分鐘 · 要求 {asked} GB",
+  "taskStatusLineWait": "{minutes} 分鐘\u2003要求 {asked} GB，可用 {free} GB",
+  "taskStatusLineWaitAsked": "{minutes} 分鐘\u2003要求 {asked} GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "other": "由它的 {count} 個部分進行工作"

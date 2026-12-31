@@ -297,8 +297,8 @@
   "taskStatusFirstmateOnStart": "Tu primer oficial la hace cuando pulsas Iniciar",
   "taskStatusGithubMinutes": "{minutes} min en GitHub",
   "taskStatusHeld": "Retenida",
-  "taskStatusLineWait": "{minutes} min · pide {asked} GB, {free} GB libres",
-  "taskStatusLineWaitAsked": "{minutes} min · pide {asked} GB",
+  "taskStatusLineWait": "{minutes} min\u2003pide {asked} GB, {free} GB libres",
+  "taskStatusLineWaitAsked": "{minutes} min\u2003pide {asked} GB",
   "taskStatusPartsDoWork": {
     "plural": "count",
     "one": "Su {count} parte hace el trabajo",
