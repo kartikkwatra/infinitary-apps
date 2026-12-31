@@ -246,6 +246,8 @@ describe("the first mate's add of an MCP server that asks for a sign-in", () => 
         integrations: home.service,
         integrationInbox: { added: () => {}, link: () => {} } as never,
         integrationDiscord: {} as never,
+        cloudSandboxes: {} as never,
+        repos: {} as never,
       },
       undefined,
       () => {},

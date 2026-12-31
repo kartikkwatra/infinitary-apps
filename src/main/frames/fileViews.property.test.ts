@@ -47,7 +47,7 @@ function random(seed: number) {
 
 const WALKTHROUGH = readFileSync(MOVING_BOX_MP4);
 const longer = (bytes: Buffer, past: number) =>
-  Buffer.concat(Array(Math.ceil(past / bytes.length) + 1).fill(bytes));
+  Buffer.concat(new Array(Math.ceil(past / bytes.length) + 1).fill(bytes));
 
 /** Real files a card holds, two longer than one piece so ranges cross pieces. */
 const KEPT: Record<string, Buffer> = {

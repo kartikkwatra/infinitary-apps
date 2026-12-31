@@ -1008,8 +1008,18 @@ describe("a task that runs on a computer that runs work", () => {
               title: "The batch did not pass",
               body: "<p>One test group failed, and the batch repair owns the fix.</p>",
               actions: [
-                { id: "look-deeper", label: "Look deeper", default: true },
-                { id: "leave-it", label: "Leave it here", declines: true },
+                {
+                  id: "look-deeper",
+                  label: "Look deeper",
+                  follows: "Its author takes it from here.",
+                  default: true,
+                },
+                {
+                  id: "leave-it",
+                  label: "Leave it here",
+                  follows: "Its author takes it from here.",
+                  declines: true,
+                },
               ],
             },
           },

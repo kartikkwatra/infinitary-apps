@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "kept-files-after-a-move",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Work with a pasted text or attached file starts after your first mate moves",
+      "body": "After your first mate moves to another computer, a task whose message or card choice carried a pasted text or a file starts with it again, and so do its follow-ups and reviews. A first mate that already moved needs nothing from you. Before, the start failed because Infinitary looked for the text in a folder on the old computer. When a text really is gone, the task now says which one and asks you to send it again.",
+      "noPicture": "No screen changes: work that could not start now starts, and one sentence saying why a task could not start is worded in plain words.",
+      "noDocsSite": "The Your other computers page tells how to move your first mate and names no limit on the work that moves; the fix brings back what a move should already keep, so nothing on the page became untrue.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

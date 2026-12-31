@@ -23,7 +23,7 @@ object PhoneRecord {
 
     /** The next slot, at the bar's trailing edge. */
     enum class Next(val raw: String) {
-        start("start"), tryAgain("try-again"), starting("starting"), startAgain("start-again"),
+        start("start"), reopenPlan("reopen-plan"), tryAgain("try-again"), starting("starting"), startAgain("start-again"),
         startAnyway("start-anyway"), `continue`("continue"), showCard("show-card"), answerDone("answer-done");
 
         val label: String get() = PhoneRecordWords.next[raw] ?: raw
@@ -31,7 +31,7 @@ object PhoneRecord {
         /** The host's move the button runs; Starting runs none and Show the card is its own. */
         val move: String?
             get() = when (this) {
-                start, tryAgain -> "start-task"
+                start, reopenPlan, tryAgain -> "start-task"
                 startAgain -> "start-again"
                 startAnyway -> "start-anyway"
                 `continue` -> "continue-task"
@@ -101,7 +101,7 @@ object PhoneRecord {
             task.awayCardId != null -> Next.showCard
             mark == "starting" -> Next.starting
             !work -> null
-            startable -> if (task.startNotice != null) Next.tryAgain else Next.start
+            startable -> if (task.startNotice != null) Next.tryAgain else if (task.savedPlan == true) Next.reopenPlan else Next.start
             // Queued work that waits only for a computer with room starts there anyway, asked once (`startAnywayAsk`).
             task.status == "open" && task.startPolicy == "when-ready" && !parent && task.queueWait?.startNow != null -> Next.startAnyway
             // A held turn crashed the app twice: Continue would replay it, as the Mac's `recordBarOf` says.
@@ -170,7 +170,7 @@ object PhoneRecord {
         val waits = task.waits
         if (waits.isNullOrEmpty() || reading.mark == "done" || reading.mark == "dropped") return reading
         val owned = attentionWaits(task).map { it.id }.toSet()
-        val remaining = waits.filter { !checksWait(it) && it.id !in owned && !noticeOwns(it, task) }
+        val remaining = waits.filter { !checksWait(it) && it.id !in owned && !saidElsewhere(it, task) }
         val reason = remaining.joinToString("; ") { wait ->
             val named = if (wait.kind == "decision" && reading.mark == "waiting" && reading.reason.isNotEmpty()) wait.copy(label = reading.reason) else wait
             waitText(named, now, zone)
@@ -181,22 +181,23 @@ object PhoneRecord {
             (posture == "captain" && waits.any { it.id in owned && it.kind == "decision" }) ||
             posture == "timed-wait" || (posture == "access" && task.workPosture?.hold?.`class` == "no_headroom") ||
             task.status == "open"
-        val warning = reading.outOfReach || reading.mark in listOf("starting", "interrupted", "waiting") || task.startNotice != null
+        val warning = reading.outOfReach || reading.mark in listOf("starting", "interrupted", "waiting") || task.startNotice != null ||
+            task.savedPlan == true
         if (!warning && represented) return reading.with(reason)
         return if (reason.isEmpty()) reading else reading.with(listOf(reading.reason, reason).filter { it.isNotEmpty() }.joinToString(FACT_GAP))
     }
 
     internal fun checksWait(wait: PhoneTask.Wait): Boolean = wait.kind == "checks" || wait.kind == "run"
 
-    /** `noticeOwns`: a failed start's Could not start notice owns its Waiting for Start wait, as on the Mac. */
-    internal fun noticeOwns(wait: PhoneTask.Wait, task: PhoneTask): Boolean = wait.kind == "backlog" && task.startNotice != null
+    /** `saidElsewhere`: a failed start's Could not start notice says what its backlog wait would, and a saved plan's status does, as on the Mac. */
+    internal fun saidElsewhere(wait: PhoneTask.Wait, task: PhoneTask): Boolean = wait.kind == "backlog" && (task.startNotice != null || task.savedPlan == true)
 
     /**
      * The waits the attention sentence says: all but checks, a decision whose card is up, and a failed start's Waiting
      * for Start, which its notice owns, once the box shows.
      */
     fun attentionWaits(task: PhoneTask): List<PhoneTask.Wait> {
-        val waits = task.waits.orEmpty().filter { !checksWait(it) && !noticeOwns(it, task) && (it.kind != "decision" || task.waitingCardId == null) }
+        val waits = task.waits.orEmpty().filter { !checksWait(it) && !saidElsewhere(it, task) && (it.kind != "decision" || task.waitingCardId == null) }
         val box = task.hold != null || task.queueWait != null || task.blockedBy.isNotEmpty() || task.activity == "interrupted" ||
             waits.any { it.kind != "job" }
         return if (box) waits else emptyList()

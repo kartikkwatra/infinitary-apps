@@ -48,6 +48,7 @@ const NAMED = {
   INFINITARY_OPENROUTER_DECISIONS_BASE_URL: "http://127.0.0.1:9/openrouter",
   INFINITARY_OPENCODE_GO_DECISIONS_BASE_URL: "http://127.0.0.1:9/opencode-go-decisions",
   INFINITARY_RELEASE_NOTES_DIR: "/stand-ins/notes",
+  INFINITARY_CLOUD_SANDBOX_URL: "http://127.0.0.1:9/cloud",
 };
 
 describe("readStandIns", () => {
@@ -95,6 +96,7 @@ describe("readStandIns", () => {
       openRouterDecisionsBaseUrl: "http://127.0.0.1:9/openrouter",
       openCodeGoDecisionsBaseUrl: "http://127.0.0.1:9/opencode-go-decisions",
       releaseNotesDir: "/stand-ins/notes",
+      cloudAddress: "http://127.0.0.1:9/cloud",
     });
   });
 

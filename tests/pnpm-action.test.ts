@@ -339,7 +339,7 @@ describe(".github/actions/pnpm", () => {
       GITHUB_WORKSPACE: checkout,
     });
     expect(fetched.status, fetched.stderr).toBe(0);
-    expect(server.asked).toEqual(Array(3).fill("/pnpm/-/pnpm-9.9.9.tgz"));
+    expect(server.asked).toEqual(new Array(3).fill("/pnpm/-/pnpm-9.9.9.tgz"));
     expect(fetched.stderr).toContain("gave HTTP 504");
 
     // Saved at once, the package alone.

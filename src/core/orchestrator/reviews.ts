@@ -22,6 +22,7 @@ import { REVIEW_VERDICT_OF_CODE, renderFinding } from "@shared/rigor";
 import { RISK_DIMENSIONS, RISK_WORDS } from "@shared/risk";
 import { shortTaskTitle } from "@shared/taskTitle";
 import type { SinceRead } from "@shared/work";
+import type { ChangeOnBatch } from "@shared/workCopies";
 import { branchWorkGoesInto } from "@shared/workingBranch";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { capWithOverflow } from "../overflow";
@@ -73,6 +74,7 @@ import {
   parseRepairAssessment,
   standingAuthorization,
 } from "./mergeAuthorization";
+import { ownChangeLines } from "./ownChangeLines";
 import type { QuietLookWait } from "./quietLook";
 import { fixFindings, fixOnce } from "./repeatedFixes";
 import type {
@@ -112,6 +114,12 @@ function roundLinesOf(count: RoundLines): RoundLines {
     ...(count.generated ? { generated: { ...count.generated } } : {}),
   };
 }
+
+/** Counts a version of a change on the computer that holds it, from the batch versions named. */
+type CountThere = (
+  head: string,
+  count: ReturnType<typeof countBasesOf>,
+) => Promise<NonNullable<Parameters<typeof ownChangeLines>[2]["there"]>>;
 
 /** Whether two lists of batch versions name the same versions. */
 function sameBases(one: readonly string[], other: readonly string[]): boolean {
@@ -196,9 +204,14 @@ export class Reviews {
    */
   async reviewFacts(
     builder: TaskRecord,
-    /** The version a reviewer conversation last read: the facts name the commits and paths since. */
-    since?: string,
+    earlier: {
+      /** The version a reviewer conversation last read: the facts name the commits and paths since. */
+      since?: string;
+      /** The version an earlier review passed: the facts name where its own change starts. */
+      passed?: string;
+    } = {},
   ): Promise<ReviewBriefFacts> {
+    const { since } = earlier;
     // Only a pull request's page: a batched branch's compare page (INF-4196)
     // is no pull request, and the brief calls this one.
     const prUrl = builder.delivery?.prNumber !== undefined ? builder.delivery.prUrl : undefined;
@@ -216,6 +229,10 @@ export class Reviews {
     let builtOnHead: string | undefined;
     // The branch read in place of origin's default branch, named only where the read used one.
     let base: string | undefined;
+    // The change where it is built on a batch or practice version, from the commit its lines count from.
+    let onBatch: ChangeOnBatch | undefined;
+    let ownBase: string | undefined;
+    let countThere: CountThere | undefined;
     // The reading measures from the batch or practice version a rebuild was built on (INF-8988).
     const readingBases = readingBasesOf(this.options.repos, builder);
     if (device) {
@@ -237,23 +254,28 @@ export class Reviews {
       ({ headSha, changedFiles, changeReading, filesTree } = read);
       sinceRead = read.since;
       lines = read.changeLines;
+      onBatch = read.onBatch;
+      countThere = async (head, count) => ({
+        machine: device,
+        reading: await machines.revision(
+          device,
+          builder.id,
+          head,
+          builtOn?.head,
+          count.bases,
+          undefined,
+          undefined,
+          undefined,
+          count.ownEarlier,
+        ),
+      });
       const count = countBasesOf(this.options.repos, builder, headSha);
-      if (count.ownEarlier.length || !sameBases(count.bases, readingBases))
-        lines = (
-          await machines
-            .revision(
-              device,
-              builder.id,
-              headSha,
-              builtOn?.head,
-              count.bases,
-              undefined,
-              undefined,
-              undefined,
-              count.ownEarlier,
-            )
-            .catch(() => undefined)
-        )?.changeLines;
+      if (count.ownEarlier.length || !sameBases(count.bases, readingBases)) {
+        const counted = await countThere(headSha, count).catch(() => undefined);
+        lines = counted?.reading.changeLines;
+        // The first read named no earlier version of the change's own, so its list may miss that work's files.
+        onBatch = counted?.reading.onBatch;
+      }
       // Named only where that computer read from it: an older one reads from the default branch.
       builtOnHead = read.builtOn;
       base = read.base;
@@ -269,11 +291,7 @@ export class Reviews {
         builtOn = this.options.tasks.graph.startedOn(this.options.tasks.get(builder.id));
       }
       // A task's own branch is read in place of the project's (docs/forge.md, "A task's own branch").
-      const ownBase = await this.options.workspace.taskReviewBase(
-        builder.repoDir,
-        builder.id,
-        true,
-      );
+      ownBase = await this.options.workspace.taskReviewBase(builder.repoDir, builder.id, true);
       // Only while the head still builds on it and took in nothing newer from the default branch.
       builtOnHead =
         headSha && builtOn
@@ -302,12 +320,13 @@ export class Reviews {
       filesTree = headSha
         ? ((await this.options.workspace.filesTree(builder.repoDir, headSha)) ?? undefined)
         : undefined;
-      // From where the checklist above starts, never another task's approved version as a merge
+      // From where the checklist starts, never another task's approved version as a merge
       // card counts (`ownChangeLines`): the reviewer reads both as one change, and an approval
       // that comes or goes between rounds must not read as the change growing.
+      const { workspace } = this.options;
       const count = countBasesOf(this.options.repos, builder, headSha ?? undefined);
-      lines = headSha
-        ? await this.options.workspace.changeLines(
+      const counted = headSha
+        ? await workspace.changeLines(
             builder.repoDir,
             headSha,
             builtOnHead,
@@ -316,6 +335,11 @@ export class Reviews {
             count.ownEarlier,
           )
         : undefined;
+      lines = counted;
+      onBatch =
+        headSha && counted && count.bases.length
+          ? await workspace.changeOnBatch(builder.repoDir, headSha, counted, builtOnHead, ownBase)
+          : undefined;
       sinceRead =
         headSha && since && since !== headSha
           ? ((await this.options.workspace.sinceRead(builder.repoDir, since, headSha)) ?? undefined)
@@ -332,6 +356,17 @@ export class Reviews {
       throw new Error(
         `${builder.key || builder.id} has no commits on its branch to review yet. Steer the crewmate to commit its work and report first.`,
       );
+    if (onBatch) changedFiles = onBatch.changedFiles;
+    // What was under a passed version is left out of it only where the checklist leaves the like
+    // out too: read one way each, another change's work would look added or removed since.
+    const passed = earlier.passed === headSha ? undefined : earlier.passed;
+    let passedFrom: string | undefined;
+    if (passed) {
+      const start = (head: string) => this.ownStart(builder, head, ownBase, countThere);
+      const under = onBatch || builtOnHead ? undefined : await start(headSha);
+      const alone = onBatch || builtOnHead || (under && !under.from);
+      if (alone) passedFrom = (await start(passed))?.from;
+    }
     const captainCard = this.captainCardFacts(builder);
     const story = storyLedgerOf(builder.delivery, builder.branch, builder.branch)?.revisions.at(-1);
     const offer = builder.delivery?.requiredActionOffer;
@@ -376,7 +411,9 @@ export class Reviews {
       branch: builder.branch,
       headSha,
       ...(base ? { base } : {}),
-      ...(builtOnHead && builtOn
+      ...(onBatch ? { onBatch: onBatch.from } : {}),
+      ...(passedFrom ? { passedFrom } : {}),
+      ...(builtOnHead && builtOn && !onBatch
         ? { builtOn: { task: builtOn.task.key || builtOn.task.id, head: builtOn.head } }
         : {}),
       ...(prUrl ? { prUrl } : {}),
@@ -404,6 +441,38 @@ export class Reviews {
           }
         : undefined,
     };
+  }
+
+  /**
+   * Where a version's own work starts, with all that was under it left out
+   * as its merge card leaves it out (`ownChangeLines`): `from`, absent where
+   * nothing was and it starts where it left the branch work goes into.
+   * Undefined where that cannot be told.
+   */
+  private async ownStart(
+    builder: TaskRecord,
+    head: string,
+    defaultBranch: string | undefined,
+    countThere: CountThere | undefined,
+  ): Promise<{ from?: string } | undefined> {
+    const bases = countBasesOf(this.options.repos, builder, head);
+    try {
+      const there = await countThere?.(head, bases);
+      const count = await ownChangeLines(this.options, builder, {
+        head,
+        batchBases: bases.bases,
+        ownEarlier: bases.ownEarlier,
+        ...(there ? { there } : { defaultBranch }),
+      });
+      if (!count || count.ownLeftIn) return undefined;
+      // A task on another computer may have no project folder here to ask.
+      const left = await this.options.workspace
+        .onReviewBase(builder.repoDir, count.base, defaultBranch)
+        .catch(() => false);
+      return left ? {} : { from: count.base };
+    } catch {
+      return undefined;
+    }
   }
 
   /**

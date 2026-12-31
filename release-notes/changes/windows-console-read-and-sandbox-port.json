@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-console-read-and-sandbox-port",
+      "reason": "Checks only: the installed Windows check waits for a PowerShell window that has no console yet, the Windows-only tests get time for a slow hosted machine, and the cloud sandbox tests' stand-in machine turns the app's port only where it stands as a port; nothing in the app changes."
+    }
+  ]
+}

@@ -18,7 +18,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | About (the phone's Settings row) | Sobre | Under This phone; holds the app's version and the privacy policy. |
 | account | conta | |
 | administrative template (Windows) | modelo administrativo | Windows' own Brazilian word; the Group Policy editor's folder is “Modelos Administrativos”. |
-| administrator password | Senha de administrador | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Senha de administrador | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | conselho | The Advise button: "Aconselhar". |
 | adviser (the model an Advise press asks) | conselheiro | On its finding card's Advice block. |
 | agent plugins | plugins de agente | Only the plugins turned on in the person's coding agent; a panel stays "painel". |
@@ -28,6 +28,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | allowance reading (one measurement of an allowance) | leitura | “Sem leitura”, “nenhuma leitura diz…”. |
 | Always allow (secrets approval button) | Sempre permitir | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | “Sempre permitida” | Quoted mid-sentence; the status line writes it bare. |
+| any device (who the web address's switch lets in to the page) | qualquer dispositivo | Devices outside the person's own Tailscale network too; never Funnel. |
 | app | app | Short and common in Brazil; "o app". |
 | Appearance | Aparência | |
 | Approves secret uses (switch) | Aprova usos de segredos | The computer's Settings → Devices should show the same words. |
@@ -64,6 +65,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | claim (a recorded relationship) | afirmação | "Afirmação registrada". |
 | clipboard | área de transferência | Where Copy value puts a secret's value. |
 | clone | clonar | "clonado", never "copiado". |
+| cloud sandbox (a provider's, where a task's commands run) | sandbox na nuvem | Masculine, plural "sandboxes na nuvem". |
 | code host (where a project's repositories live, such as GitHub) | host de código | Masculine; matches "o host do projeto". |
 | collector (an organization's OpenTelemetry collector) | coletor | "coletor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | busca de comandos | |
@@ -189,6 +191,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | note (a comment pointed at part of a card) | nota | The queued comment, feminine: "Não enviada", "Enviar 2 notas". |
 | Notifications (the phone's Settings row) | Notificações | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Sob demanda / Difícil / Normal / Simples, Dificuldade | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | código de uso único | |
 | Only this time (secrets approval button) | Só desta vez | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | Ordem | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | fora de alcance | |
@@ -272,6 +275,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Settings | Ajustes | Follows Apple's Brazilian Portuguese; macOS's own is "Ajustes do Sistema". |
 | sign (a commit), signing key | assinar, chave de assinatura | "commits assinados". |
 | sign-in / sign in | login, fazer login | "seu login do GitHub", "faça login de novo". |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | limite de gastos | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | Stable, Alpha (the update channels) | Estável, Alfa | Quoted in a sentence, as in: no canal “Estável”. |
 | standing reply (your words kept on a task, which pass its holds) | resposta permanente | Feminine. |

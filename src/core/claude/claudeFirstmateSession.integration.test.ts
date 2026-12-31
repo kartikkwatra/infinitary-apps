@@ -382,7 +382,7 @@ describe("the Claude seat on the real client", () => {
     await session.prompt("how is the crew?");
     const served = api.requests.slice(first);
     expect(served.map((request) => request.body.max_tokens)).toEqual(
-      Array(4).fill(FIRSTMATE_MAX_OUTPUT_TOKENS),
+      new Array(4).fill(FIRSTMATE_MAX_OUTPUT_TOKENS),
     );
     expect(served[0]?.body.thinking).toEqual({ type: "adaptive" });
     expect(served[0]?.body.output_config?.effort).toBe("low");

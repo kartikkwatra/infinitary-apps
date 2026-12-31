@@ -88,6 +88,7 @@ it("grants only the unchanged step on the current lock to a controlling window, 
     name: "Infinitary Secrets",
     standby: false,
     screen: async () => false,
+    login: async () => false,
     keyring: { ...ring, remove: ring.remove, unlock: async () => false, keyringPassword },
     probe: async () => probe,
   });

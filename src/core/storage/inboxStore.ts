@@ -99,7 +99,7 @@ export const INBOX_GRACE_MS = 90_000;
 export const WAKE_COALESCE_MS = 3_000;
 /** Attempts before a task-lane row escalates (FM_TASK_INBOX_RING_MAX). */
 export const INBOX_ATTEMPT_MAX = 3;
-/** The most due rows `pending` selects, unless asked for fewer. */
+/** The most rows one delivery on a task lane takes (`oneDelivery`, `orchestrator/laneSelection.ts`). */
 export const INBOX_PENDING_LIMIT = 50;
 /**
  * How many provider failures in a row with the same words make a lane stuck
@@ -651,7 +651,9 @@ export class InboxStore {
    * immediately, a released one waits out the grace or its backoff.
    * `maxAttempts` (task lanes) additionally excludes rows whose ladder
    * budget is spent; the firstmate lane omits it and retries forever at
-   * the grace cadence.
+   * the grace cadence. Every due row unless the caller names a `limit`: a
+   * delivery is cut after its rules read the lane (`laneSelection.ts`), or
+   * rows that start no turn hide one that does.
    */
   pending(
     recipient: string,
@@ -672,7 +674,7 @@ export class InboxStore {
         recipient,
         now,
         ...(options.maxAttempts !== undefined ? [options.maxAttempts] : []),
-        options.limit ?? INBOX_PENDING_LIMIT,
+        options.limit ?? -1,
       ) as Row[];
     return rows.map(fromRow);
   }
@@ -1056,6 +1058,21 @@ export class InboxStore {
       "SELECT * FROM inbox WHERE recipient = ? AND delivered_at IS NULL ORDER BY id",
     ).all(recipient) as Row[];
     return rows.map(fromRow);
+  }
+
+  /**
+   * `allFor`'s rows whose typed facts are of one of `kinds`, decoding no other: each delivery
+   * folds its notices first, and a lane can hold thousands of rows. `instr` finds a superset, as
+   * in `allOfKind`.
+   */
+  allForOfKinds(recipient: string, kinds: readonly WakeFacts["kind"][]): InboxRow[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT * FROM inbox WHERE recipient = ? AND delivered_at IS NULL
+         AND (${kinds.map(() => "instr(payload, ?) > 0").join(" OR ")}) ORDER BY id`,
+    ).all(recipient, ...kinds) as Row[];
+    return rows.map(fromRow).filter((row) => row.facts && kinds.includes(row.facts.kind));
   }
 
   /**

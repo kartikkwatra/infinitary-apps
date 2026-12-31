@@ -18,6 +18,8 @@ internal object PhoneHello {
         PhoneContract.callVoiceSections,
         // The call's voice comes between the parts of a long board or card list, never behind all of it.
         PhoneContract.callBetweenParts,
+        // Once this phone holds the card list, only the cards that changed cross.
+        PhoneContract.cardsDelta,
         // A call's exchanges come whole, each under one key, and each piece of speech names its reply.
         PhoneContract.callTurns,
         // A call that ended on the voice model's account limit says so, never only that it dropped.

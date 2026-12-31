@@ -24,6 +24,7 @@ import {
   type JobEnds,
 } from "../session/conversationRules";
 import { followCompletions } from "../session/followCompletions";
+import { missingFolder, withMissingFolder } from "../session/missingFolder";
 import {
   LOCAL_MACHINE_ID,
   type ModelSession,
@@ -78,7 +79,8 @@ type OpenHost = {
   stateOf(held: Held): PlacedState;
   record(held: Held, event: SessionEvent | PlacedEvent): void;
   recordJobs(held: Held, snapshot: boolean): void;
-  releaseConversation(held: Held): Promise<void>;
+  /** `moved`: the task moves to another account or model here. */
+  releaseConversation(held: Held, moved?: boolean): Promise<void>;
   tellWorking(): void;
 };
 
@@ -102,10 +104,12 @@ export class SessionHostOpen {
     } catch (caught) {
       // One that left no new conversation here says so, when asked, so
       // the home may pass its model over (`open-not-opened.md`).
-      if (spec.notOpened && caught instanceof NothingOpened)
-        return caught.cause instanceof UseOnLeftOut
-          ? { notOpened: caught.message, leftOut: true }
-          : { notOpened: caught.message };
+      if (spec.notOpened && caught instanceof NothingOpened) {
+        if (caught.cause instanceof UseOnLeftOut)
+          return { notOpened: caught.message, leftOut: true };
+        const folderMissing = missingFolder(this.options.tasks.folders(held.task).work);
+        return { notOpened: caught.message, ...(folderMissing ? { folderMissing } : {}) };
+      }
       throw caught instanceof NothingOpened ? caught.cause : caught;
     }
   }
@@ -133,7 +137,7 @@ export class SessionHostOpen {
       throw new Error(m.commandHomeUpdate());
     }
     const localSource = await this.options.source?.();
-    const sourceFacts = sourceContext(localSource, spec.homeSource);
+    const sourceFacts = spec.withoutSource ? "" : sourceContext(localSource, spec.homeSource);
     // This computer's build and the home's, which wrote the instructions (`crewmateBuild`).
     const build = crewmateBuild(localSource && sourceIdentity(localSource), spec.homeSource);
     if (this.host.stopped()) throw new Error("This computer is stopping.");
@@ -168,7 +172,8 @@ export class SessionHostOpen {
         return this.host.stateOf(held);
       }
       if (reattach) return undefined;
-      await this.host.releaseConversation(held);
+      // The move's own detach may not have come: the open says it as well.
+      await this.host.releaseConversation(held, this.modelOrAccountMoved(held, spec));
     } else if (reattach) return undefined;
     // Set while a conversation that began may still be held here.
     let lingering = false;
@@ -189,7 +194,7 @@ export class SessionHostOpen {
       // closed, and only a failed factory.open below releases the personal
       // copy's reader.
       const commitName = await this.options.commitName?.(folders.work, held.task);
-      const instructions = `${spec.instructions}\n${sourceFacts}`;
+      const instructions = [spec.instructions, ...(sourceFacts ? [sourceFacts] : [])].join("\n");
       // This computer's own policy adds to what the home read for the task:
       // with personal resources off here, neither the kept copy nor this
       // user's own home folder is read (docs/managed-policy.md).
@@ -276,7 +281,7 @@ export class SessionHostOpen {
               ...hosted.callbacks,
               ...(spec.fenced ? { fenced: true as const } : {}),
               // Named in `spec.tools` only by a home whose prompt leaves the texts to it.
-              guides: true,
+              guides: spec.builderText ? "builder" : true,
             },
           ),
         ),
@@ -450,7 +455,11 @@ export class SessionHostOpen {
         held.heldRenewal = undefined;
         held.following = await followCompletions(
           session,
-          (event) => {
+          (heard) => {
+            const event =
+              heard.type === "turn_failed"
+                ? withMissingFolder(heard, folders.work, session.controlProfile)
+                : heard;
             if (event.type !== "tool_observation") held.endPending?.();
             // Work was admitted on this home's major, which includes folds:
             // its crewmate's directions go again.
@@ -518,6 +527,22 @@ export class SessionHostOpen {
     return state as PlacedState;
   }
 
+  /** `spec` names another model or account than the held conversation runs on. */
+  private modelOrAccountMoved(held: Held, spec: PlacedSpec): boolean {
+    const key = (model: { provider: string; id: string } | undefined) =>
+      model ? `${model.provider}/${model.id}` : "";
+    // The model the held conversation runs, as it says - one that says none
+    // runs no model asked - when a model is asked; and the account it is
+    // bound to, or none.
+    const running = spec.model ? held.session?.modelRef() : held.spec?.model;
+    return (
+      key(running) !== key(spec.model) ||
+      (this.options.accounts !== undefined &&
+        spec.binding.accountId !== undefined &&
+        spec.binding.accountId !== held.account)
+    );
+  }
+
   /**
    * Whether this open names tools or instructions the held conversation was
    * not opened with, a model it does not run, or an account of this computer's other
@@ -534,18 +559,8 @@ export class SessionHostOpen {
   ): boolean {
     const opened = held.opened;
     if (!opened) return false;
-    const key = (model: { provider: string; id: string } | undefined) =>
-      model ? `${model.provider}/${model.id}` : "";
-    // The model the held conversation runs, as it says - one that says none
-    // runs no model asked - when a model is asked; and the account it is
-    // bound to, or none.
-    const running = spec.model ? held.session?.modelRef() : held.spec?.model;
     return (
-      (withModel &&
-        (key(running) !== key(spec.model) ||
-          (this.options.accounts !== undefined &&
-            spec.binding.accountId !== undefined &&
-            spec.binding.accountId !== held.account))) ||
+      (withModel && this.modelOrAccountMoved(held, spec)) ||
       !sameNames(opened.tools, spec.tools) ||
       opened.instructions !== spec.instructions ||
       opened.sourceContext !== sourceFacts ||

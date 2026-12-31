@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HOME_MOVE_ORDERS_IN_FLIGHT } from "@shared/homeMove";
@@ -11,6 +11,7 @@ import {
   standbyOrders,
 } from "@shared/standby";
 import { Inflight, PACK_BYTES, packBytes } from "../homeMove/packs";
+import { removeTreeSync } from "../removeWhole";
 import { privateCopyApart } from "../storage/privateCopyApart";
 import { type Known, knownFile, knownOf } from "./known";
 
@@ -77,7 +78,7 @@ export class CopySender {
         } catch {
           return { abs: null };
         }
-        return { abs: own, done: () => rmSync(own, { force: true }) };
+        return { abs: own, done: () => removeTreeSync(own) };
       });
     let bytes: Buffer;
     try {

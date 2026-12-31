@@ -2,8 +2,8 @@ name: Patched Android release
 
 # Builds, signs and publishes this fork's patched Android app from the fork's main: the stable version it is based on
 # plus the fork's own patches, which are merged into main. It runs on GitHub's hosted Ubuntu, not on a person's
-# computer. Only a manual dispatch from main runs it, and it publishes a GitHub release marked Latest, which Obtainium
-# offers as an update. A push never runs it, so pushing main publishes nothing.
+# computer. Only a manual dispatch from main runs it, and it publishes a GitHub release marked Latest.
+# A push never runs it, so pushing main publishes nothing.
 #
 # The APK is signed with the repository's committed debug key (android/app/debug.keystore, the key every debug build
 # uses and the one Firebase's API key restriction already lists), so a patched build installs over the stable one.
@@ -28,8 +28,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  STABLE_VERSION: 0.8.24
-  STABLE_CODE: 8024
+  STABLE_VERSION: 0.8.25
+  STABLE_CODE: 8025
 
 jobs:
   release:

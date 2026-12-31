@@ -19,9 +19,10 @@ import { useSettingSave } from "./useSettingSave";
  */
 export function SummaryPointRow() {
   const save = useSettingSave(() => window.infinitary.settings.getSummaryPoint());
+  const { refresh } = save;
   useEffect(() => {
-    void save.refresh();
-  }, [save.refresh]);
+    void refresh();
+  }, [refresh]);
   const view = save.value;
   const steps = summaryPointSteps(view);
   return (

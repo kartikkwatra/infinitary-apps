@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { GithubReadInput, GithubWriteInput } from "../../forge";
 import { type ApiDialect, apiDialectAt } from "../../forge/api";
 import { forgeSignInKey } from "../../forge/signIns";
+import type { AnswersField } from "../../yeses/outsideYeses";
 import { ANSWER_CHANGED, answerChangedEvent, lookAtAnswer } from "../answerWatch";
 import type { IntegrationActionSpec, IntegrationBinding } from "../binding";
 import { forgeScope } from "../scopes";
@@ -52,7 +53,7 @@ export type GithubIntegrationGateway = {
     taskId: string,
     input: GithubReadInput | GithubWriteInput,
     through: "account" | { host: string },
-  ) => Promise<string | undefined>;
+  ) => Promise<string | AnswersField | undefined>;
   /** The first mate's read: it has no task, so its calls count as the seat's own. */
   readAsSeat: (input: GithubReadInput, signIn?: string, clicked?: boolean) => Promise<string>;
   /**

@@ -1,5 +1,6 @@
 import type { ReviewVerdict } from "@shared/actionGate";
 import type { ApprovalMode } from "@shared/approvalMode";
+import { onlyAnswers as sortedAsAnswer } from "@shared/routingPolicy";
 import type { IntegrationActionSpec } from "../integrations/binding";
 import type { IntegrationCallAudit } from "../integrations/serviceTypes";
 import type { StandingDirections } from "../knowledge/directions";
@@ -27,12 +28,16 @@ import type { TaskService } from "../tasks/taskService";
  *    asks and its `hard-deny` refuses; Full access and every read go on;
  * 4. a typed yes goes: the action's Settings rule, its group's standing
  *    rule for a tool added since the group press, a place that asks the
- *    captain itself, Always allow here, then Allow for this task;
+ *    captain itself, Always allow here, then Allow for this task. A change
+ *    or send of a task that only answers (`onlyAnswers`) goes on that last
+ *    one alone, whose click was on this task's own card;
  * 5. a yes of the captain's in words, which the crewmate names, goes where
  *    the write would be kept softly: on the task's own project or through
- *    the github.com sign-in; a yes from the action gate passes none;
+ *    the github.com sign-in; a yes from the action gate passes none, and
+ *    neither does any yes in words for a task that only answers;
  * 6. otherwise it asks, and a task's integration call may still be placed
- *    inside a job by the opt-in decision model (`screenCall`).
+ *    inside a job by the opt-in decision model (`screenCall`), except a
+ *    task's that only answers.
  *
  * An API write it would keep becomes a request to the write action of the
  * connection its sign-in serves (`ApiWrite.connection`), which this check
@@ -75,7 +80,7 @@ export type OutsideCaller =
        * under none.
        */
       mode: ApprovalMode;
-      /** The task only answers (`onlyAnswers`). */
+      /** The task's record sorts it as one that only answers (`shapeFacts`). */
       answers?: boolean;
       /** The task does an outside action (docs/task-graph.md, "A side-effect task"). */
       sideEffect?: boolean;
@@ -152,6 +157,36 @@ export type ApiWrite = {
 
 export type OutsideWrite = ActionWrite | ApiWrite;
 
+/**
+ * The task was told to change nothing: it only answers, and was not filed to
+ * send something outside, whose writes keep the yeses the captain gave it.
+ */
+export function onlyAnswers(caller: OutsideCaller): boolean {
+  return caller.kind === "task" && changesNothing(caller);
+}
+
+/** The one reading of a task's facts behind `onlyAnswers`. */
+export function changesNothing(facts: { answers?: boolean; sideEffect?: boolean }): boolean {
+  return facts.answers === true && facts.sideEffect !== true;
+}
+
+/** The facts of a task's record the one check reads, for every way a task's write reaches it. */
+export function shapeFacts(
+  shape: { kind?: string; deliverable?: string; side_effect?: boolean } | null | undefined,
+): { answers: boolean; sideEffect: boolean } {
+  return {
+    answers: sortedAsAnswer(shape),
+    sideEffect: shape?.side_effect === true,
+  };
+}
+
+/**
+ * On an answer that asks: the same write from a task meant to change things
+ * would have gone, so the card says this is the one reason it asks. A crew
+ * mode that keeps the write is its reason instead.
+ */
+export type AnswersField = { onlyAnswers?: true };
+
 /** Why a write waits on the captain, and whether a named yes may pass it. */
 export type KeepReason = { why: string; soft: boolean };
 
@@ -175,7 +210,8 @@ export type ActionCover =
       asks: true;
       /** A task's call the decision model may still place inside a job (`screenCall`). */
       screen: boolean;
-    } & ModeFields)
+    } & AnswersField &
+      ModeFields)
   | ModeRefusal;
 
 /** The one check's answer for an API write. */
@@ -193,7 +229,8 @@ export type ApiCover =
        * or it asks on that connection's approval card.
        */
       through?: string;
-    } & ModeFields)
+    } & AnswersField &
+      ModeFields)
   | ModeRefusal
   /**
    * The named yes no longer stands on the task, or it is the action gate's
@@ -220,6 +257,11 @@ export const MODE_WORDS = {
   onlyOnce:
     "Crew actions was Ask first when it was asked, so it runs only once, on Only this time; it did not run",
 } as const;
+
+/** What a task told to change nothing hears where a task meant to change things would not have asked. */
+export const ANSWERS_WORDS =
+  // i18n-exempt: served to the crewmate's model, never shown
+  "This task only answers, so each change or send it makes asks, whatever lasting yes is saved; only Allow for this task covers more than one.";
 
 /** The mode's keep an answer carries, if any. */
 export function modeKeepOf(answer: object): ModeKeep | undefined {
@@ -348,12 +390,23 @@ function coverAction(
   if (mode === NEEDS_REVIEW || (mode && "refused" in mode)) return mode;
   // No yes and no model screen passes a write the mode keeps.
   if (mode) return { asks: true, screen: false, ...mode };
-  if (request.yeses.rule()) return { goes: "always" };
-  if (request.yeses.group()) return { goes: "group" };
-  if (request.yeses.placeAsks()) return { goes: "place-asks" };
-  if (request.yeses.place()) return { goes: "place" };
-  if (caller.kind === "task" && request.yeses.task(caller.taskId)) return { goes: "task" };
+  const task = () => caller.kind === "task" && request.yeses.task(caller.taskId);
+  if (request.effect !== "reads" && onlyAnswers(caller)) {
+    if (task()) return { goes: "task" };
+    return { asks: true, screen: false, ...(lastingSource(request) ? { onlyAnswers: true } : {}) };
+  }
+  const lasting = lastingSource(request);
+  if (lasting) return { goes: lasting };
+  if (task()) return { goes: "task" };
   return { asks: true, screen: caller.kind === "task" };
+}
+
+/** The first yes that covers the write from any task, in the order's own order. */
+function lastingSource({ yeses }: ActionWrite): ActionSource | undefined {
+  if (yeses.rule()) return "always";
+  if (yeses.group()) return "group";
+  if (yeses.placeAsks()) return "place-asks";
+  return yeses.place() ? "place" : undefined;
 }
 
 /**
@@ -369,15 +422,18 @@ function coverAction(
  * (INF-6987's picks: the reader's route A, and each integration action
  * keeps its Settings rule). A named yes on a soft keep goes once while it
  * still stands; one that no longer stands is refused, so nothing is kept
- * or sent; on a keep that is not soft it passes nothing.
+ * or sent; on a keep that is not soft it passes nothing. A task that only
+ * answers has no soft keep.
  */
 function coverApi(
   request: ApiWrite,
   caller: OutsideCaller,
   reviewed: Reviewed,
 ): ApiCover | typeof NEEDS_REVIEW {
-  const keep = apiKeep(request, caller);
-  if (!keep) return { goes: "own-project" };
+  const found = apiKeep(request, caller);
+  if (!found) return { goes: "own-project" };
+  const only = onlyAnswers(caller);
+  const keep = only ? { ...found, soft: false } : found;
   const reader = caller.kind === "task" && caller.reader;
   const connection = reader ? undefined : request.connection?.();
   const through = connection !== undefined ? { through: connection } : {};
@@ -385,7 +441,11 @@ function coverApi(
   // Under Ask first no yes in words passes a write, so the keep is never soft
   // and the card offers nothing to make standing.
   const once = !reader && caller.kind === "task" && caller.mode === "ask";
-  const kept = once ? { keep: { ...keep, soft: false }, once: true as const } : { keep };
+  const kept = {
+    keep: once ? { ...keep, soft: false } : keep,
+    ...(only && goesOtherwise(request, caller) ? { onlyAnswers: true as const } : {}),
+    ...(once ? { once: true as const } : {}),
+  };
   if (allowance === undefined || caller.kind !== "task") return { asks: true, ...kept, ...through };
   if (!kept.keep.soft) return { asks: true, ...kept, passedNothing: allowance, ...through };
   const yes = request.standing(caller.taskId, allowance);
@@ -397,6 +457,22 @@ function coverApi(
   if (mode === NEEDS_REVIEW || (mode && "refused" in mode)) return mode;
   if (mode) return { asks: true, keep, passedNothing: allowance, ...through, ...mode };
   return { goes: "words", yes: { card: yes.card, words: yes.words } };
+}
+
+/**
+ * Whether a task meant to change things would have sent this write with no
+ * click, on its own project or a named yes. Never under Ask first, which is
+ * the reason every card gives there (`whyActionAsks`).
+ */
+function goesOtherwise(request: ApiWrite, caller: OutsideCaller): boolean {
+  if (caller.kind !== "task" || caller.reader || caller.mode === "ask") return false;
+  const keep = apiKeep(request, { ...caller, answers: false });
+  if (!keep) return true;
+  if (!keep.soft || request.allowance === undefined) return false;
+  // Under Automatic review only the connection's own check asks the reviewer, whose block is then the reason.
+  if (caller.mode !== "full" && request.connection?.() === undefined) return false;
+  const yes = request.standing(caller.taskId, request.allowance);
+  return yes !== undefined && !yes.gate;
 }
 
 function apiKeep(request: ApiWrite, caller: OutsideCaller): KeepReason | undefined {
@@ -420,7 +496,7 @@ function apiKeep(request: ApiWrite, caller: OutsideCaller): KeepReason | undefin
   if (task?.answers && !request.runStart())
     return {
       // i18n-exempt: served to the crewmate as a tool answer or write-answered outcome
-      why: "this task only answers, so every write it makes but a run start or rerun on its own project asks the captain",
+      why: "this task only answers, so every write it makes but a run start or rerun on its own project asks the captain, whatever lasting yes is saved",
       soft: request.own,
     };
   // An outside action's reply or close is the captain's to send (docs/task-graph.md,

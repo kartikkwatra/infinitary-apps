@@ -150,7 +150,7 @@ import XCTest
         let appearance = PhoneAppearance()
         let before = appearance.swipeToDecide
         appearance.swipeToDecide = true
-        defer { appearance.swipeToDecide = before }
+        defer { PhoneSwipeToDecide.save(before) }
         let window = try onScreen(session, appearance, reads: reads)
         defer { offScreen(window) }
         try await until("the deck") { PhoneDeckHand.taken?.shown() != nil }
@@ -246,7 +246,7 @@ import XCTest
         let appearance = PhoneAppearance()
         let before = appearance.swipeToDecide
         appearance.swipeToDecide = true
-        defer { appearance.swipeToDecide = before }
+        defer { PhoneSwipeToDecide.save(before) }
         let window = try onScreen(session, appearance)
         defer { offScreen(window) }
         try await until("the deck") { PhoneDeckHand.taken?.shown() != nil }
@@ -357,6 +357,12 @@ import XCTest
     }
 
     private func offScreen(_ window: UIWindow) {
+        #if targetEnvironment(simulator)
+        // A choice a throw sent has the deck prepare its next cards once it is answered, from a Home off the screen too,
+        // where the next test would count it. A finger that never lifts keeps the deck from preparing any. The switch is
+        // put back only where it is saved: a Home still leaving that saw it go off would let the deck go again.
+        PhoneDeckHand.taken?.began()
+        #endif
         window.isHidden = true; window.rootViewController = nil; PhoneDraws.heard = nil
     }
 

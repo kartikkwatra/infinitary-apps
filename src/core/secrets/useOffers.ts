@@ -261,6 +261,7 @@ export class SecretUseOffers {
         .some(({ paired }) => paired && options.approvingComputer?.(paired))
         ? ("computer" as const)
         : available;
+    const policyOff = offersLasting(where) && options.alwaysOff?.() === true;
     const noPassword = where === "nowhere" && (await owner.protected.lacksPassword());
     const tasks = new Set(rows.map((one) => requesters.first(one)));
     const taskId = tasks.size === 1 ? [...tasks][0] : undefined;
@@ -278,6 +279,7 @@ export class SecretUseOffers {
       const offers = {
         where,
         forTask: rows.every((one) => owner.protected.describe(one)?.forTask !== undefined),
+        forProject: rows.every((one) => owner.protected.offersProject(one) !== undefined),
         always:
           !options.alwaysOff?.() &&
           drawn.every(
@@ -300,7 +302,12 @@ export class SecretUseOffers {
       const answers = secretYeses(actions, {
         rows: true,
         many: true,
-        alwaysOff: offersLasting(where) && options.alwaysOff?.() === true,
+        off: {
+          project:
+            policyOff &&
+            rows.every((one) => owner.protected.describe(one)?.forProject !== undefined),
+          always: policyOff,
+        },
       });
       this.raise(
         card,
@@ -313,7 +320,7 @@ export class SecretUseOffers {
           notice,
           where,
           secretApprovers(owner.protected),
-          { task: offers.forTask, always: offers.always },
+          { task: offers.forTask, project: offers.forProject, always: offers.always },
           noPassword,
         ),
         pressing ? answers.filter(({ kind }) => kind === "deny") : answers,
@@ -334,6 +341,7 @@ export class SecretUseOffers {
     // use as eligible: a task's ask, here or on a computer that runs a covered
     // run in place, under no saved rule.
     const forTask = owner.protected.describe(request)?.forTask !== undefined;
+    const project = owner.protected.offersProject(request);
     const always =
       !options.alwaysOff?.() && !(ask.run.kind === "program" && ask.run.inside?.provider);
     const give = owner.protected.describeBrokered(request)?.facts.give;
@@ -353,6 +361,7 @@ export class SecretUseOffers {
         where,
         short: use.shortReadEligible,
         forTask,
+        forProject: project !== undefined,
         always,
         give: !!give,
       },
@@ -363,7 +372,11 @@ export class SecretUseOffers {
       ...(ask.run.kind === "program" && ask.run.computer ? { computer: ask.run.computer } : {}),
       // Past two, the title counts them and names none.
       ...(names.length <= 2 ? { named: names } : {}),
-      alwaysOff: offersLasting(where) && !use.shortReadEligible && options.alwaysOff?.() === true,
+      ...(project ? { project: project.name } : {}),
+      off: {
+        project: policyOff && owner.protected.describe(request)?.forProject !== undefined,
+        always: policyOff && !use.shortReadEligible,
+      },
     });
     const offered = pressing ? answers.filter(({ kind }) => kind === "deny") : answers;
     if (give) {
@@ -404,6 +417,7 @@ export class SecretUseOffers {
         secretApprovers(owner.protected),
         noPassword,
         always,
+        project?.name,
       ),
       offered,
       requesters.first(request),

@@ -74,6 +74,13 @@ export type JournalEntry =
        */
       forTask?: true;
       /**
+       * Its project's yes covered one of its secrets, and yeses covered the
+       * rest (docs/secrets.md, "For this project"), so no approval line
+       * follows. It rides the request, as `forTask` does, so a build that
+       * predates it reads a use with no approval.
+       */
+      forProject?: true;
+      /**
        * Every secret it names is set to Always allowed (docs/secrets.md,
        * "Always allowed"), so the setting allowed it: Use history says so
        * beside its approval. It rides the request, as `forTask` does, so a
@@ -81,7 +88,14 @@ export type JournalEntry =
        */
       bySetting?: true;
     }
-  | { kind: "approved"; request: string; method: ApprovalMethod; device?: string }
+  /** `project`: the id of the project this approval gave its yes to, once the run began. */
+  | {
+      kind: "approved";
+      request: string;
+      method: ApprovalMethod;
+      device?: string;
+      project?: string;
+    }
   /** Written and synced before the recipient starts; the effect may follow. */
   | { kind: "consumed"; request: string }
   /**
@@ -133,6 +147,10 @@ export type HistoryItem = {
   brought?: string;
   /** The captain copied the value in Settings (docs/secrets.md, "Copying a value"). */
   copied?: true;
+  /** Its task's allowance covered it (docs/secrets.md, "Allow for this task"). */
+  forTask?: true;
+  /** Its project's yes covered it (docs/secrets.md, "For this project"). */
+  forProject?: true;
   /** Every secret it named is set to Always allowed, which allowed it (docs/secrets.md, "Always allowed"). */
   bySetting?: true;
   device?: string;
@@ -452,6 +470,27 @@ export class UseJournal {
     );
   }
 
+  /**
+   * When a use whose card gave this project its yes was last asked, for each
+   * of these secrets: the oldest of those times, or nothing when one of them
+   * never had a yes or its run never started. Read from the lines, not a
+   * history item, whose closed shape recovery archives keep.
+   */
+  gaveProject(project: string, refs: readonly string[]): number | undefined {
+    const given = new Set(
+      this.lines.flatMap(({ entry }) =>
+        entry.kind === "approved" && entry.project === project ? [entry.request] : [],
+      ),
+    );
+    if (given.size === 0 || refs.length === 0) return undefined;
+    const uses = this.liveHistory().filter((use) => given.has(use.request) && gaveOut(use));
+    const times = refs.map((ref) =>
+      Math.max(...uses.filter((use) => use.secrets.includes(ref)).map((use) => use.requestedAt)),
+    );
+    const oldest = Math.min(...times);
+    return Number.isFinite(oldest) ? oldest : undefined;
+  }
+
   private liveHistory(): HistoryItem[] {
     return this.read().whole;
   }
@@ -479,6 +518,7 @@ export class UseJournal {
           ...(entry.brought ? { brought: entry.brought } : {}),
           ...(entry.copied ? { copied: true as const } : {}),
           ...(entry.forTask ? { forTask: true as const } : {}),
+          ...(entry.forProject ? { forProject: true as const } : {}),
           ...(entry.bySetting ? { bySetting: true as const } : {}),
         });
         continue;

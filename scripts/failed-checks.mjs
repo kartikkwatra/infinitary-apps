@@ -7,7 +7,7 @@
  * - it reads every job of that version's runs of WORKFLOWS and keeps the
  *   failed ones, once a run of them fails, passes, or is cancelled after a
  *   job failed, as contributor-stop.yml cancels the rest of a failed
- *   contributors attempt; a run cancelled with no failed job checked
+ *   contributors or contributors-mac attempt; a run cancelled with no failed job checked
  *   nothing and writes nothing, so it never clears what an earlier run
  *   named;
  * - it leaves out a job whose check also failed in main's newest finished
@@ -44,7 +44,9 @@
  *
  * GitHub documents no event for a rerun that a workflow's own token asked
  * for, so scripts/intake/start-checks.mjs starts this once such a rerun ends,
- * by the run's id, and it does what the event does.
+ * by the run's id, and it does what the event does. It starts this too once it
+ * deleted the Mac run an update does not need, since GitHub raises no event
+ * then and the version's checks all passed only now.
  *
  * Started by hand with a pull request number it is a dry run: it reads the
  * pull request's newest version, writes what it would say to the job
@@ -68,7 +70,7 @@ import {
 } from "./intake-labels.mjs";
 
 /** The workflows whose runs on an outside pull request this reads, by their `name:`. */
-export const WORKFLOWS = Object.freeze(["ci", "contributors", "docs-site"]);
+export const WORKFLOWS = Object.freeze(["ci", "contributors", "contributors-mac", "docs-site"]);
 /** The account the workflow's token writes as, the only author of the note. */
 const BOT = "github-actions[bot]";
 const FAILED = new Set(["failure", "timed_out"]);
@@ -396,7 +398,8 @@ export async function noteFailedChecks({ github, context, core, pullNumber, runI
     return "every failed check also fails on main";
   }
   // A run going again shows none of the failures its last attempt had, so it clears nothing yet.
-  if (runs.some((run) => run.status !== "completed")) return "still running";
+  // Nor does a run still held: a version's Mac run waits until its Linux checks passed.
+  if (runs.some((run) => run.status !== "completed" || run.conclusion === "action_required")) return "still running";
   const labeled = labeledBy(comment.body, sha);
   const edited = await write(clearedComment({ sha, onMain, labeled }));
   const states = await requiredStates({ github, owner, repo, sha });

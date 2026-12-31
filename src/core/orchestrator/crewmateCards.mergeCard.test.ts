@@ -36,7 +36,6 @@ import {
   PUSHED,
   ready,
   SWEEP_DIRECTION,
-  TEST_DIRECTION,
 } from "../../../tests/helpers/mergeCardHarness";
 import { mergeAsks, readingsNone } from "../../../tests/helpers/mergeReadings";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
@@ -46,10 +45,13 @@ import { nativeServing } from "../decisions/decisionModel";
 import type { EventScreenModels } from "../decisions/eventScreen";
 import type { MergeWords } from "../decisions/mergeWords";
 import { BATCH_CHECK, presentationContentHash, presentationMarkdown } from "../forge";
+import { EMIT_CARD_TOOL } from "../pi/cardTool";
+import { bindTool } from "../session/tools";
 import { DecisionStore } from "../storage/decisionStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { CrewFacts } from "./crewFacts";
+import type { CrewmateSpec } from "./crewSession";
 import { coveredNextStep, mergeHold } from "./mergeAuthorization";
 import { heldLine } from "./settleCardFacts";
 import { renderWake } from "./wakes";
@@ -193,6 +195,37 @@ describe("show_merge_card's card steps (INF-3717 piece 2)", () => {
       answersMessage: askedOn(at.supervisor, card.id),
     });
     expect(answer).toContain("Showed the merge card from story revision 1");
+  });
+
+  // INF-20337: emit_card's saved-story branch dropped answers_message, so the
+  // host refused the revision as not answering the waiting message.
+  it("answers the captain's message and revises a saved-story merge card in one emit_card call", async () => {
+    const at = await ready();
+    await at.call({ id: "merge-meter" });
+    await tick();
+    const card = at.cards().find((entry) => entry.title === "The meter reads true") as Card;
+    at.supervisor.cardActions.replyToCard(card.id, "does the meter still read high at night?");
+    await tick();
+    const asked = askedOn(at.supervisor, card.id);
+    const emitCard = bindTool(EMIT_CARD_TOOL, at.specs[0] as CrewmateSpec);
+    const result = await emitCard.run({
+      id: card.id,
+      title: "The meter reads true",
+      presentation: 1,
+      actions: [{ id: "merge", default: true, effect: { kind: "merge", after: "close" } }],
+      reply: "It reads true at night too; the story says so.",
+      answers_message: asked,
+    });
+    await tick();
+    expect(result.text).toContain("Card shown from presentation 1");
+    expect(at.supervisor.cards.threadAwaitingAuthor(at.taskId)).toBe(false);
+    expect(
+      at.supervisor.cards
+        .thread(card.id)
+        .messages.filter((line) => line.who === "crewmate")
+        .map((line) => [line.text, line.answersMessage]),
+    ).toContainEqual(["It reads true at night too; the story says so.", asked]);
+    expect(at.cards().filter((entry) => entry.id === card.id)).toHaveLength(1);
   });
 
   it("stops at an open wait, naming the first mate, once the checks passed", async () => {
@@ -1115,8 +1148,8 @@ describe("a merge the app took under a direction when the directions change", ()
     await tick();
     expect(mergeAsks(decide)).toBe(2);
     expect(activity()).toEqual([
-      `Version 5ca2d466ee21: Under your direction d:d-meter-tests: “${TEST_DIRECTION.text}”`,
-      `Version 5ca2d466ee21: Under your direction d:d-meter-tests: “${TEST_DIRECTION.text}”`,
+      "Version 5ca2d466ee21: Under your direction d:d-meter-tests.",
+      "Version 5ca2d466ee21: Under your direction d:d-meter-tests.",
     ]);
     expect(approval()?.status).not.toBe("invalidated");
     expect(approval()?.id).toBe(first?.id);

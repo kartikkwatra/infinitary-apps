@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "choice-notes-reader-words",
+      "reason": "Agent reads only: notes sent with a choice on an unsafe data reader's card, an automation run's card or the app's card on a reader's task carry the same marks as a reply's notes in every message, brief, review history and record read, all written by one owner; what a person sees on their screens stays as it was."
+    }
+  ]
+}

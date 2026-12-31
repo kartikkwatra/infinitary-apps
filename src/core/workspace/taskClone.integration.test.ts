@@ -16,7 +16,7 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { service } from "../../../tests/helpers/workspaceServices";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
-import { containedOpen } from "../environments/containedOpen";
+import { containedOpen, withCloneCommits } from "../environments/containedOpen";
 import type { BoundTool } from "../session/tools";
 import { adoptTaskBranch } from "./adoptTaskBranch";
 import { followFolder } from "./folderFollow";
@@ -27,6 +27,7 @@ import { bindCloneRemote, bringTaskBranch, giveToClone, syncTaskClone } from "./
 import { taskCloneAt } from "./taskCloneFile";
 import { worktreeTree } from "./unmergedWork";
 import { keptRefFor } from "./workspaceRefs";
+import { WorkspaceService } from "./workspaceService";
 
 /**
  * The approved plan's words (INF-18976): "Each task gets its own clone and
@@ -106,11 +107,11 @@ async function cloned(branch?: string) {
 async function askedInside(cwd: string): Promise<string> {
   const environments = {
     open: async () => ({
-      runtime: "docker" as const,
+      name: "Docker",
       enter: "/bin/sh",
       size: { cpus: 2, memoryMiB: 4096 },
     }),
-    fact: async () => ({ runtime: "docker" as const, state: "ready" as const }),
+    refusal: async () => undefined,
   };
   const answers: BoundTool = {
     name: APP_COMMAND_TOOL_NAME,
@@ -146,6 +147,9 @@ describe("a task's own clone", () => {
     await git(repo, ["config", "branch.main.merge", "refs/heads/main"]);
     await git(repo, ["config", "branch.main.description", "Pushed with the token n0te"]);
     await git(repo, ["config", `remote.${signedIn}.tagOpt`, "--no-tags"]);
+    // A password can hold a raw slash, which ends the address early for a URL reader.
+    const slashed = (secret: string) => `https://me:${secret}@forge.example/mirror/shop.git`;
+    await git(repo, ["config", "remote.mirror.url", slashed("m1rr0r/k3pt")]);
     const main = await git(repo, ["rev-parse", "main"]);
     await git(repo, ["update-ref", "refs/remotes/origin/main", main]);
     await git(repo, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
@@ -156,7 +160,7 @@ describe("a task's own clone", () => {
       "aabbccdd",
       repo,
       { sha: main, ref: "main", fetch: "none" },
-      { origin: "https://me:t4sk@forge.example/team/shop.git" },
+      { origin: "https://me:t4sk@forge.example/team/shop.git", pushOrigin: slashed("pu5h/0ut") },
     );
     expect(await inside(cwd, "rev-parse", "--absolute-git-dir")).toBe(
       await inside(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"),
@@ -164,8 +168,12 @@ describe("a task's own clone", () => {
     const config = readFileSync(join(cwd, ".git", "config"), "utf8");
     expect(config).toContain("https://forge.example/team/shop.git");
     expect(config).toContain("ssh://me@forge.example/shop.git");
-    for (const kept of [repo, "t0ken", "s3@cret", "pr0xy", "f0rk", "n0te", "t4sk", other.branch])
+    const secrets = ["t0ken", "s3@cret", "pr0xy", "f0rk", "n0te", "t4sk", "m1rr0r", "k3pt"];
+    for (const kept of [repo, ...secrets, "pu5h", "0ut", other.branch])
       expect(config).not.toContain(kept);
+    expect(await inside(cwd, "config", "--get", "remote.mirror.url")).toBe(
+      "https://forge.example/mirror/shop.git",
+    );
     for (const key of ["branch.main.remote", "branch.main.pushRemote"])
       expect(await inside(cwd, "config", "--get", key)).toBe(address);
     expect(await inside(cwd, "config", "--get", "branch.main.merge")).toBe("refs/heads/main");
@@ -230,6 +238,66 @@ describe("a task's own clone", () => {
     const amended = await git(cwd, ["rev-parse", "HEAD"]);
     expect(await syncTaskClone(cwd)).toBeUndefined();
     expect(await git(repo, ["rev-parse", branch])).toBe(amended);
+  });
+
+  // INF-24134's goal: the task goes on in this clone "on the first mate's computer", in the project's Runs in.
+  it("brings the clone's commits to the project before each app command once its commands run on this computer", async () => {
+    const { repo, copy } = await cloned();
+    const { cwd, branch } = copy;
+    /** Where the project's branch is as each command runs. */
+    const seen: string[] = [];
+    const answers: BoundTool = {
+      name: APP_COMMAND_TOOL_NAME,
+      label: "Command",
+      description: "Runs one of the app's commands",
+      parameters: Type.Object({}),
+      run: async () => {
+        seen.push(await git(repo, ["rev-parse", branch]));
+        return { text: "Reported." };
+      },
+    };
+    const spec = {
+      ...codingSpec({
+        binding: { backend: "claude", accountId: "acct-1" },
+        cwd,
+        tools: [answers],
+      }),
+      appCommands: [answers],
+    };
+    const { tools, appCommands } = withCloneCommits(spec);
+    const first = await commit(cwd, "one.txt", "one", "one");
+    await tools[0]?.run({});
+    const second = await commit(cwd, "two.txt", "two", "two");
+    expect((await appCommands?.[0]?.run({}))?.text).toBe("Reported.");
+    expect(seen).toEqual([first, second]);
+
+    // The project's branch moved on its own: only the clone can hold both, so its crewmate hears.
+    const tree = await git(repo, ["rev-parse", `${branch}^{tree}`]);
+    const other = await git(repo, [...ME, "commit-tree", tree, "-p", second, "-m", "elsewhere"]);
+    await git(repo, ["update-ref", `refs/heads/${branch}`, other]);
+    await commit(cwd, "three.txt", "three", "three");
+    for (const tool of [tools[0], appCommands?.[0]])
+      expect((await tool?.run({}))?.text).toContain("git merge");
+
+    // Any other working copy shares the project's repository.
+    const shared = { ...spec, cwd: repo };
+    expect(withCloneCommits(shared)).toBe(shared);
+  });
+
+  it("installs in a clone only once the task's commands run on this computer", async () => {
+    const { paths, copy } = await cloned();
+    const pnpm = join(scratchDir("infinitary-pnpm-"), "pnpm");
+    writeFileSync(pnpm, '#!/bin/sh\necho "$*" >>installed\n', { mode: 0o755 });
+    writeFileSync(join(copy.cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    const workspace = new WorkspaceService(paths, { pnpm });
+    expect(await workspace.installDependencies(copy.cwd)).toEqual({ outcome: "skipped" });
+    expect(existsSync(join(copy.cwd, "installed"))).toBe(false);
+    expect(await workspace.installDependencies(copy.cwd, true)).toMatchObject({
+      outcome: "offline",
+    });
+    expect(readFileSync(join(copy.cwd, "installed"), "utf8")).toBe(
+      "install --frozen-lockfile --offline\n",
+    );
   });
 
   it("saves its commits, its other branches, a stash and its edits when it closes, then leaves nothing", async () => {

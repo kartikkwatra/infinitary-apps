@@ -232,7 +232,9 @@ export class MoveSteps {
   /** The move failed in the step that runs now. */
   failed(): void {
     const step = this.steps[this.at];
-    if (step && step.state !== "done") step.state = "failed";
+    if (!step || step.state === "done") return;
+    step.state = "failed";
+    step.endedAt = this.now();
   }
 
   /** The first mate runs on the destination: every step is done. */

@@ -31,8 +31,8 @@ describe("the first mate puts its own card off on the captain's see-it-later wor
     body: "<p>Harbor or Lighthouse.</p>",
     asking: true,
     actions: [
-      { id: "harbor", label: "Harbor", default: true },
-      { id: "lighthouse", label: "Lighthouse" },
+      { id: "harbor", label: "Harbor", follows: "Its author takes it from here.", default: true },
+      { id: "lighthouse", label: "Lighthouse", follows: "Its author takes it from here." },
     ],
   };
   const replyUnderDecision = async (f: Fixture) => {

@@ -243,6 +243,31 @@ describe("action permissions and channel parity", () => {
       add.offer?.({ kind: "discord", host: "discord.com" }, view, { platform: "darwin" }),
     ).toThrow("takes no host");
   });
+  // INF-23026's approved design: the first mate "can open the key form" and never sees a key.
+  it("integration-add for a cloud sandbox provider opens that provider's form, also beside an account there", () => {
+    const add = ACTIONS["integration-add"];
+    const view = {
+      integrations: [{ kind: "cloud-sandboxes", name: "boat.dev" }],
+      addable: [{ kind: "cloud-sandboxes", name: "Cloud sandboxes" }],
+    };
+    const ask = { kind: "cloud-sandboxes", provider: "boat" };
+    expect(add.value.safeParse(ask).success).toBe(true);
+    expect(add.offer?.(ask, view, { platform: "darwin" })).toMatchObject({
+      cardId: "app-integration-add-cloud-boat",
+      title: "Connect boat.dev",
+      label: "Open Integrations",
+      arrival: { section: "integrations", item: "cloud-sandboxes?provider=boat" },
+    });
+    expect(() => add.offer?.({ kind: "cloud-sandboxes" }, view, { platform: "darwin" })).toThrow(
+      "needs a provider: e2b, boat, agent37",
+    );
+    expect(() =>
+      add.offer?.(ask, { integrations: [], addable: [] }, { platform: "win32" }),
+    ).toThrow("cannot be connected on this computer");
+    expect(() =>
+      add.offer?.({ kind: "discord", provider: "e2b" }, view, { platform: "darwin" }),
+    ).toThrow("only for cloud-sandboxes");
+  });
   // INF-8274's part 1: the first mate's integration-add of Slack opens Slack's setup on a card and never starts a sign-in.
   it("integration-add for Slack's address opens Slack's setup by the name asked, never the MCP form or a sign-in", () => {
     const add = ACTIONS["integration-add"];

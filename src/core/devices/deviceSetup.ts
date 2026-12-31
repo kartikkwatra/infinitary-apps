@@ -24,6 +24,7 @@ import { changeRequestKind } from "@shared/forgeKinds";
 import { forgeSignInCardId } from "@shared/forges";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
 import { type ComputerSignIns, signInPlace } from "@shared/signIns";
 import { workSetupWordsInEnglish } from "@shared/workSetupWords";
 import type { WorkDeviceContact } from "../connection/connection";
@@ -152,7 +153,7 @@ export class DeviceSetup {
     for (const device of this.options.devices())
       if (deviceRunsWork(device.kind)) this.refresh(device.id);
     const deviceId = repo.runsOn;
-    if (!deviceId || deviceId === AUTOMATIC_COMPUTER) return;
+    if (!deviceId || deviceId === AUTOMATIC_COMPUTER || deviceId === CLOUD) return;
     if (!repo.host?.name || !changeRequestKind(repo.host.kind)) return;
     void this.options.signIns.signInsOf(deviceId).then((signIns) => {
       // Only a sign-in that computer offers from here is asked for.

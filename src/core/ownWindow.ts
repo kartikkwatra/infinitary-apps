@@ -46,6 +46,13 @@ export const SECRET_COPY_ANSWER_MS = 15_000;
  */
 export const CONFIRMATION_WINDOW_ANSWER_MS = 2_000;
 
+/**
+ * How long a change or read of start at login waits for the window: a
+ * physical limit. The window reads this computer's own login item within
+ * milliseconds, and every later setting change waits behind this one.
+ */
+export const START_AT_LOGIN_ANSWER_MS = 15_000;
+
 type Kind = OwnWindowAsk["kind"];
 type AnswerOf<K extends Kind> = Extract<OwnWindowAnswer, { kind: K }>;
 type Waiting = {

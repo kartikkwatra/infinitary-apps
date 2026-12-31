@@ -243,7 +243,7 @@ export const cardChannels = {
     request: z.tuple([z.string().min(1).max(160)]),
     response: z.object({
       contentType: z.enum([CARD_LOG_TYPES.txt, CARD_LOG_TYPES.json]),
-      /** The file, base64. */
+      /** The log's text as UTF-8, base64: a kept file in UTF-16 or with a byte order mark is decoded first. */
       data: z.string(),
     }),
   },

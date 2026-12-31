@@ -10,6 +10,7 @@ import { englishOf, type SaidPart, saidPart } from "./i18n/said";
 import { SaidError } from "./i18n/saidError";
 import { AUTOMATIC_COMPUTER } from "./placement";
 import { RUNS_ON_THIS_MAC } from "./repos";
+import { CLOUD } from "./runsIn";
 
 /** Resolve a placement selector once; records keep IDs, never mutable names. */
 export function resolveWorkComputer(
@@ -21,6 +22,7 @@ export function resolveWorkComputer(
   if (
     selector === AUTOMATIC_COMPUTER ||
     selector === RUNS_ON_THIS_MAC ||
+    selector === CLOUD ||
     computers.some((computer) => computer.id === selector)
   )
     return selector;

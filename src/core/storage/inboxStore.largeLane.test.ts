@@ -119,7 +119,7 @@ describe("the reads that skip a crash-held lane", () => {
     expect(reads).toHaveLength(5);
     for (const sql of reads) {
       const plan = prepare(`EXPLAIN QUERY PLAN ${sql}`).all(
-        ...Array(sql.split("?").length - 1).fill(1),
+        ...new Array(sql.split("?").length - 1).fill(1),
       ) as { detail: string }[];
       const steps = plan.map((step) => step.detail).join("\n");
       expect(steps).toContain("SCALAR SUBQUERY");

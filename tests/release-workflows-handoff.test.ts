@@ -464,12 +464,14 @@ describe("the signed channel workflow", () => {
      * The signing job's record read, then its two handoff steps, on a run's files;
      * their outputs and the job's. With a stand-in record the job's own read
      * runs against it; otherwise `adopted` stands for a retry whose record
-     * keeps the bytes published first.
+     * keeps the bytes published first, and `kept` for a signing job run again
+     * whose earlier attempt kept its checked zip.
      */
     const produce = (options: {
       dryRun?: boolean;
       direct?: boolean;
       adopted?: boolean;
+      kept?: boolean;
       attempt?: string;
       record?: ReturnType<typeof standInGh>;
     }) => {
@@ -492,7 +494,12 @@ describe("the signed channel workflow", () => {
         writeFileSync(published, Buffer.concat([bytes, Buffer.from("published first")]));
         read = { outputs: { zip: published, sha256: sha(published) } };
       }
-      const recorded = read.outputs.zip ?? distZip;
+      const keptZip = join(temp, "kept-zip", "zip", env.ZIP_NAME ?? "");
+      if (options.kept) {
+        mkdirSync(dirname(keptZip), { recursive: true });
+        writeFileSync(keptZip, Buffer.concat([bytes, Buffer.from("kept by an earlier attempt")]));
+      }
+      const recorded = read.outputs.zip ?? (options.kept ? keptZip : distZip);
       const builtDmg = dryRun || direct;
       const dmg = join(temp, "dmg", env.DMG_NAME ?? "");
       if (builtDmg) {
@@ -501,6 +508,7 @@ describe("the signed channel workflow", () => {
       }
       const steps = {
         recorded: read,
+        kept: { outputs: options.kept ? { zip: keptZip, sha256: sha(keptZip) } : {} },
         checksum: { outputs: { sha256: sha(distZip) } },
         dmg: { outputs: builtDmg ? { path: dmg } : {} },
         visibility: { outputs: dryRun ? {} : { direct: String(direct) } },
@@ -613,6 +621,84 @@ describe("the signed channel workflow", () => {
       );
     });
 
+    // docs/alpha.md, "The update check": GitHub's Re-run failed jobs keeps the
+    // update check that passed, so a signing job run again hands over the zip
+    // that check tested, not its own rebuild; alpha run 302's was refused.
+    it("hands publication the zip an earlier attempt kept, not this attempt's rebuild, and the record's before either", () => {
+      const produced = produce({ kept: true, attempt: "2" });
+      const kept = sha(produced.recorded);
+      expect(kept).not.toBe(sha(produced.distZip));
+      const update = { result: "success", outputs: { zip_sha256: kept } };
+      const outputs = accepted(consume(produced, { update, github: { run_attempt: "2" } }));
+      expect(sha(outputs.zip ?? "")).toBe(kept);
+      expect(produced.job.sha256).toBe(kept);
+
+      const both = produce({ adopted: true, kept: true, attempt: "2" });
+      expect(readFileSync(both.recorded, "utf8")).toMatch(/published first$/);
+      expect(both.job.sha256).toBe(sha(both.recorded));
+    });
+
+    it("checks the kept zip as the job checks its own, and stops when a gate refuses it", () => {
+      const env = jobEnv("release", resolveOutputs());
+      const check = (options: { zip?: boolean; refuses?: string } = {}) => {
+        const temp = scratchDir("infinitary-handoff-kept-");
+        const bin = join(temp, "bin");
+        mkdirSync(join(temp, "scripts"), { recursive: true });
+        mkdirSync(bin);
+        const zip = join(temp, "kept-zip", "zip", env.ZIP_NAME ?? "");
+        mkdirSync(dirname(zip), { recursive: true });
+        if (options.zip !== false) writeFileSync(zip, bytes);
+        const asked = join(temp, "asked");
+        writeFileSync(asked, "");
+        // Apple's tools and the checked-out release's own gates, each noting what it was asked.
+        const gate = (name: string) =>
+          `#!/bin/bash\necho "${name} $*" >> "${asked}"\n[[ "${name}" != "${options.refuses}" ]]\n`;
+        for (const name of ["ditto", "node"])
+          writeFileSync(join(bin, name), gate(name), { mode: 0o755 });
+        for (const name of ["verify-app.sh", "check-app-launch.sh"])
+          writeFileSync(join(temp, "scripts", name), gate(name), { mode: 0o755 });
+        const output = join(temp, "output");
+        writeFileSync(output, "");
+        const result = spawnSync(
+          "bash",
+          ["--noprofile", "--norc", "-e", "-c", step("kept").run ?? ""],
+          {
+            cwd: temp,
+            encoding: "utf8",
+            env: {
+              PATH: `${bin}:${process.env.PATH}`,
+              ...release.env,
+              ...env,
+              RUNNER_TEMP: temp,
+              GITHUB_OUTPUT: output,
+            },
+          },
+        );
+        return {
+          status: result.status,
+          asked: readFileSync(asked, "utf8").trim().split("\n"),
+          outputs: outputsOf(output),
+          app: join(temp, "kept-verify", release.env?.APP_NAME ?? ""),
+          zip,
+        };
+      };
+      const passed = check();
+      expect(passed.status).toBe(0);
+      expect(passed.outputs).toEqual({ zip: passed.zip, sha256: sha(passed.zip) });
+      expect(passed.asked.slice(1)).toEqual([
+        `verify-app.sh ${passed.app} --signed --gatekeeper`,
+        `node scripts/release-notes.ts verify-package --catalog ${passed.app}/Contents/Resources/release-notes.json --version ${version} --source ${source}`,
+        `check-app-launch.sh ${passed.app} ${version}`,
+      ]);
+      for (const refuses of ["verify-app.sh", "node", "check-app-launch.sh"]) {
+        const refusal = check({ refuses });
+        expect(refusal.status, refuses).not.toBe(0);
+        expect(refusal.outputs, refuses).toEqual({});
+      }
+      // Re-run all jobs may resolve another version, whose zip the earlier one is not.
+      expect(check({ zip: false })).toMatchObject({ status: 0, outputs: {}, asked: [""] });
+    });
+
     it("hands no disk image without direct downloads, and a rehearsal's checked zip and image", () => {
       const homebrewOnly = accepted(consume(produce({ direct: false })));
       expect(homebrewOnly.dmg).toBe("");
@@ -632,7 +718,7 @@ describe("the signed channel workflow", () => {
     it("builds the disk image beside the zip's steps, and its waiting step reports how it ended", () => {
       const resolve = resolveOutputs();
       const env = jobEnv("release", resolve);
-      const background = (verifyStatus: number) => {
+      const background = (verifyStatus: number, held: Record<string, string> = {}) => {
         const temp = scratchDir("infinitary-handoff-dmg-");
         const work = join(temp, "source");
         const bin = join(temp, "bin");
@@ -646,7 +732,7 @@ describe("the signed channel workflow", () => {
         const gate = join(temp, "notarization-done");
         const submission = "7cb8517c-e1ac-435c-a45c-f3c87fa03fa2";
         const tools: Record<string, string> = {
-          [join(bin, "ditto")]: 'for last; do :; done; mkdir -p "$last"',
+          [join(bin, "ditto")]: 'echo "ditto $*"; for last; do :; done; mkdir -p "$last"',
           [join(bin, "codesign")]: "exit 0",
           // notarytool's normal output for an upload, and its JSON for a read.
           [join(bin, "xcrun")]: [
@@ -685,7 +771,10 @@ describe("the signed channel workflow", () => {
           return { result, outputs: outputsOf(output) };
         };
         const started = stepRun("dmg", {
-          steps: { "asc-key": { outputs: { key_path: join(temp, "AuthKey.p8") } } },
+          steps: {
+            "asc-key": { outputs: { key_path: join(temp, "AuthKey.p8") } },
+            kept: { outputs: held },
+          },
           secrets: { APP_STORE_CONNECT_KEY_ID: "KEY", APP_STORE_CONNECT_ISSUER_ID: "ISSUER" },
           needs: { resolve: { outputs: resolve } },
         });
@@ -704,6 +793,11 @@ describe("the signed channel workflow", () => {
       );
       expect(readFileSync(passed.started.outputs.path ?? "", "utf8")).toBe("image\n");
       expect(existsSync(`${passed.started.outputs.path}.sha256`)).toBe(true);
+      // The image holds the app of the zip handed over: this attempt's, or the one an earlier attempt kept.
+      const unpacked = join(passed.temp, env.ZIP_NAME ?? "");
+      expect(passed.done.result.stdout).toContain(`ditto -x -k ${unpacked} `);
+      const again = background(0, { zip: "/kept-zip/zip/Infinitary.zip" });
+      expect(again.done.result.stdout).toContain("ditto -x -k /kept-zip/zip/Infinitary.zip ");
       const failed = background(3);
       expect(failed.done.result.status).not.toBe(0);
       expect(failed.done.result.stdout).toContain("checked");
@@ -790,8 +884,7 @@ describe("the signed channel workflow", () => {
 
     // The velocity review's fix 3, the captain's pick "start the update check
     // from the zip": the update check tests the zip before the signing job
-    // ends, so the upload publishes only the zip it tested. A signing job run
-    // again in a later attempt builds another zip.
+    // ends, so the upload publishes only the zip it tested.
     it("publishes only the zip the update check tested", () => {
       const produced = produce({});
       const tested = (sha256: string) => ({ result: "success", outputs: { zip_sha256: sha256 } });

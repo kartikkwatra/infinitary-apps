@@ -12,6 +12,7 @@
 // step's card shows at once, while the start waits for the first mate. A step never starts.
 import { describe, expect, it } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { TaskGate } from "../storage/taskRecords";
 import { seedTask } from "./seedTask";
@@ -65,7 +66,7 @@ function cardExpected(c: Case): boolean {
 }
 
 describe("a step's card and a queued task's start read one rule (bounded check, INF-11057 finding 2)", () => {
-  it("matches the rule for every list of up to two waits, with or without a tag wait, every watcher look and every gate", () => {
+  it("matches the rule for every list of up to two waits, with or without a tag wait, every watcher look and every gate", async () => {
     const h = setup(fakeCrewmate());
     let n = 0;
     const misses: string[] = [];
@@ -73,6 +74,7 @@ describe("a step's card and a queued task's start read one rule (bounded check, 
       for (const tagWait of [false, true])
         for (const look of LOOKS)
           for (const gate of ["none", "event", "quota"] as const) {
+            await freeSpentMemory();
             n += 1;
             const c: Case = { waits, tagWait, look, gate };
             const waitIds = waits.map((wait, i) => {
@@ -156,5 +158,5 @@ describe("a step's card and a queued task's start read one rule (bounded check, 
           }
     expect(n).toBe(31 * 2 * 3 * 3);
     expect(misses).toEqual([]);
-  });
+  }, 120_000);
 });

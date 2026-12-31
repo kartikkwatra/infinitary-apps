@@ -280,8 +280,8 @@ describe("the moves a wake names on standing work are ones the tools take", () =
       title: "Send the reply from your account?",
       body: "<p>Only you can allow a reply from your account.</p>",
       actions: [
-        { id: "send", label: "Send it", default: true },
-        { id: "wait", label: "Not now" },
+        { id: "send", label: "Send it", follows: "Its author takes it from here.", default: true },
+        { id: "wait", label: "Not now", follows: "Its author takes it from here." },
       ],
     };
     await expect(f.run("emit_card", { ...question, task_id: "draft" })).rejects.toThrow(

@@ -120,6 +120,7 @@ function readMix(holder: State | undefined, cases: CardCase[]): Reading[] {
   const ended = new EndedCards(
     {
       markEnded: () => {},
+      cardsWithThread: () => new Set<string>(),
       listEnded: () => [],
       moveEnded: () => {},
       putOffOf: () => undefined,

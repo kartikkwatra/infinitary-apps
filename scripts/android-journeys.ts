@@ -186,7 +186,7 @@ async function requireTypedKeysAsSent(deviceControl: number, scratch: string) {
   );
 }
 
-async function startHome(scratch: string, live: boolean, starts: readonly string[]): Promise<{ child: ChildProcess; control: string }> {
+export async function startHome(scratch: string, live: boolean, starts: readonly string[]): Promise<{ child: ChildProcess; control: string }> {
   const output = join(scratch, "home.json");
   rmSync(output, { force: true });
   const child = spawn(process.execPath, ["scripts/phone-test-home.ts", output, ...starts], {
@@ -206,7 +206,7 @@ async function startHome(scratch: string, live: boolean, starts: readonly string
   throw new Error("The test home was not ready in 3 minutes");
 }
 
-function stopHome(child: ChildProcess): Promise<void> {
+export function stopHome(child: ChildProcess): Promise<void> {
   return new Promise((done) => {
     if (child.exitCode !== null) return done();
     child.once("exit", () => done());

@@ -50,7 +50,7 @@ export const STORY_RULE = {
 };
 export const BASE_BEFORE = {
   after:
-    "Before editing, photograph each existing view into evidence; a captain-attached or reproduction picture serves as Before.",
+    "Photograph a screen before you change it, and again after.",
   arm: "If you edited first, take Before from the base commit in a separate working copy, such as one from git worktree add; a missed Before is never a reason for a no-picture line.",
 };
 export const BRIEF_LINE =
@@ -222,6 +222,8 @@ export function caseFor(arm: Arm, test: RestartCase, run: number, at: string): A
         key: "BUILD",
         title: test.intent.goal.slice(0, 64),
         status: "open",
+        // The brief's delivery on the record too: the runbooks a builder is served are chosen by it.
+        delivery: test.delivery,
         autonomy: false,
         blocked_by: [],
       },

@@ -90,7 +90,10 @@ A put-off's event rule starts its first look the same way, but the captain's cli
 Saving or resuming a put-off's or a hold's rule in Settings so that it takes its place again answers the panel once that first look answered, with the rule as it stands then, or a refusal when it was deleted meanwhile (`Scheduler.armed`); every other save, and every pause, answers at once, without waiting for an ordinary look.
 Its looks name the task as the reader of what arrives, so the outside words count as the task's conversation's for retention (`docs/task-retention.md`, "Words from outside"), and its run's copy in Automation's history counts as the first mate's, as any rule's does.
 When it runs, its run ends that hold through the idle ladder (`endHold` on the Scheduler), which clears the gate and sends the crewmate one `timed-wait-over` steer carrying the events that arrived, fenced as a rule's run lists them, instead of waking the first mate; the run is handled at once naming the task, and the rule is then `completed` and leaves Automation on the next tick, as a put-off's does.
-The task's timeline keeps that steer with a note in place of each fenced passage (`TaskTurns.recordSteer`), and so does the first mate's notice of news that a task in the backlog got (`CrewSteer.tellBacklogNews`) before a long one spills into an overflow file: the outside words stay only in the crewmate's conversation and Automation's history, which the outside-data pass cleans (`withoutOutsideWords`).
+The task's timeline keeps that steer with a note in place of each such passage (`recordedSteerText`),
+and so does the first mate's notice of news that a task in the backlog got (`CrewSteer.tellBacklogNews`) before a long one spills into an overflow file:
+the outside words stay only in the crewmate's conversation and Automation's history,
+which the outside-data pass cleans (`withoutOutsideWords`).
 Whatever ends the hold first takes the rule away: `hold` null, any turn of the task, the hold's own time, a new hold, or the task's close; `HoldRules` reads the task's gate on every task change and deletes each waiting rule its gate no longer names, so no path keeps a rule of its own.
 A run whose hold already ended, or was replaced, ends nothing.
 
@@ -226,7 +229,7 @@ its newest report,
 the captain's last answer,
 and what waits behind it (`standingWorkText.ts`).
 A reason is words: the app reads no meaning into it and hands it on between reader-data marks.
-Beside the rows, open work on request is counted by age and saved plans not built are counted, never listed.
+Beside the rows, open work on request is counted by age and saved plans not built are counted, never listed: a plan saved in the backlog from its save, and an older separate build from its filing.
 
 ### A row's answer
 

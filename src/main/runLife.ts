@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import type { LocalDoorRun } from "@core/connection/localDoor";
+import type { CoreServices } from "@core/coreServices";
 import { agentRunExit } from "@core/helper/background";
 import { bootedAt } from "@core/helper/lock";
 import { forgetRunAgentFiles, restartOwnJob } from "@core/helper/runAgent";
@@ -23,7 +24,6 @@ import { clearPrivateTemp, type DataFolderPrivacy } from "@core/storage/ownerOnl
 import { computerTrustSettled } from "@core/trustedRoots";
 import { runLabelOf } from "@shared/codeNames";
 import { settingFrom } from "@shared/envSettings";
-import type { FmEvent } from "@shared/events";
 import { app } from "electron";
 import { hostPlatform } from "../core/platform";
 import { readElectronKeychainStatus } from "./host/electronKeychain";
@@ -97,6 +97,14 @@ export type RunHold = {
    */
   readers: (() => void)[];
 };
+
+/** The guard this app starts, which a development run has only where its settings ask for one. */
+const guardHostOf = (mainDir: string, isDev: boolean) =>
+  silenceGuardHost(createSilenceGuardSpawner(join(mainDir, "silenceGuardProcess.js")), {
+    packaged: !isDev,
+    setting: settingFrom(process.env, "SILENCE_GUARD"),
+    reading: settingFrom(process.env, "MEMORY_READING"),
+  });
 
 /**
  * A run's own life (docs/run.md): the note that it holds the folder, the
@@ -383,10 +391,7 @@ export class RunLife {
           restClock.every,
         );
       });
-    const guardHost = silenceGuardHost(
-      createSilenceGuardSpawner(join(mainDir, "silenceGuardProcess.js")),
-      { packaged: !isDev, setting: settingFrom(process.env, "SILENCE_GUARD") },
-    );
+    const guardHost = guardHostOf(mainDir, isDev);
     if (guardHost)
       readers.push(() => {
         this.guard = startServerGuard({
@@ -424,8 +429,34 @@ export class RunLife {
     return true;
   }
 
-  /** Once its core started: Activity hears each wake and restart its guard made. */
-  guardTells(broadcastEvent: (event: FmEvent) => void): void {
+  /**
+   * A Mac's window that runs its own first mate is guarded for memory alone (docs/run.md, "The
+   * hard memory limit"): nothing would start it again once ended.
+   */
+  guardWindow(mainDir: string, isDev: boolean): void {
+    const host = hostPlatform() === "darwin" ? guardHostOf(mainDir, isDev) : undefined;
+    if (!host || this.guard) return;
+    const dataDir = app.getPath("userData");
+    this.guard = startServerGuard({
+      host,
+      dataDir,
+      run: new Date().toISOString(),
+      startsAgain: null,
+      log: guardLogOf(dataDir),
+      memoryOnly: true,
+    });
+    app.on("will-quit", () => this.guard?.stop());
+  }
+
+  /**
+   * Once its core started: Activity hears each wake and restart its guard made, and a crewmate
+   * hears of each program the hard memory limit stopped.
+   */
+  guardTells({
+    broadcastEvent,
+    memoryStops,
+  }: Pick<CoreServices, "broadcastEvent" | "memoryStops">): void {
+    this.guard?.tellsStops((stop) => memoryStops.heard(null, stop));
     this.guard?.tells(({ outcome, silentMs }) => {
       broadcastEvent({ type: "server_silent", outcome, silentMs });
       return true;

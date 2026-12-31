@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { access } from "node:fs/promises";
+import { basename, join } from "node:path";
 import {
   createRecognizerHandler,
   type HalfPrecisionRequest,
@@ -31,7 +32,8 @@ import { type ProbeLibrary, runsHalfPrecision } from "./halfPrecisionProbe";
  * The models directory arrives as the one argument; the weights are read
  * from disk there and nowhere else. Audio arrives in messages and leaves as
  * words; nothing here writes a file or opens a connection (D-13).
- * Entry-point only - it runs on load, so nothing imports it.
+ * Entry-point only - it runs on load: the app forks it, and only its test
+ * imports it, with a stand-in port.
  */
 
 const modelsDir = process.argv.length > 2 ? (process.argv.at(-1) ?? "") : "";
@@ -106,6 +108,23 @@ const handle = createRecognizerHandler(async () => {
   env.allowLocalModels = true;
   env.localModelPath = modelsDir;
   env.useFSCache = false;
+  // Asked only for a weights file's path, the library still opens the file and
+  // queues all of it in JavaScript memory, where nothing reads it. Freeing
+  // those 1.6 GB froze a transcription for 4 to 11 s (#2655). A path answered
+  // from its cache opens nothing; it asks by the local path, then by the web
+  // address, and needs both answered.
+  env.useCustomCache = true;
+  env.customCache = {
+    match: async (key: string) => {
+      const file = join(modelsDir, WHISPER_MODEL_ID, "onnx", basename(key));
+      if (!file.endsWith(".onnx")) return undefined;
+      return access(file).then(
+        () => file,
+        () => undefined,
+      );
+    },
+    put: async () => {},
+  };
   const asr = await pipeline("automatic-speech-recognition", WHISPER_MODEL_ID, {
     ...WHISPER_PIPELINE_OPTIONS,
     device,

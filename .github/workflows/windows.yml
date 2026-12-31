@@ -2,9 +2,10 @@ name: windows
 
 # The Windows installer, built and checked (docs/windows.md): one unsigned
 # per-user installer for x64 PCs and the zip of the same app folder, built
-# on the PC's Windows places, the zip unpacked with Windows' tar.exe and its
+# on GitHub's hosted Windows, the zip unpacked with Windows' tar.exe and its
 # Infinitary.exe asked for work version, then the installer
-# installed on a fresh Windows 11 virtual machine and checked there
+# installed on another fresh hosted Windows machine, by a standard person
+# signed in at its desktop, and checked there
 # (tests/windows/installed-windows.spec.ts): installed for one person, its
 # Start menu entry carrying the app's identity, opened after install the
 # way the Start menu opens it, Git for Windows offered and installed on the
@@ -21,10 +22,10 @@ name: windows
 #
 # An outside contributor's pull request (docs/public-ci.md, "Outside
 # contributors") calls it with hosted: the build runs on GitHub's hosted
-# Windows and the fresh Windows 11 check waits for the next alpha's release
-# check, since it needs the PC's clean machine. Every other run builds on
-# hosted Windows too, unless WINDOWS_RUNNER names a place, and checks the
-# installer on the PC's clean machine.
+# Windows and the installer's check waits for the next alpha's release
+# check. Every other run builds on hosted Windows too, unless WINDOWS_RUNNER
+# names a place, and always checks the installer on hosted Windows. Only the
+# update check, on request, runs on the project's own Windows 11 machine.
 
 on:
   workflow_dispatch:
@@ -54,7 +55,7 @@ on:
         type: string
         default: ''
       priority:
-        description: The requesting task's priority, whose queue the fresh Windows 11 jobs wait in; normal is the ordinary queue (docs/testing.md, "A check's place in line")
+        description: The requesting task's priority, whose queue the update check's fresh Windows 11 jobs wait in; normal is the ordinary queue (docs/testing.md, "A check's place in line")
         type: choice
         options: [urgent, high, normal, low]
         default: normal
@@ -74,14 +75,9 @@ on:
         type: string
         default: ''
       hosted:
-        description: Build on GitHub's hosted Windows and skip the fresh Windows 11 check (an outside contributor's pull request, and a fork's merge batch with no such machine)
+        description: Build on GitHub's hosted Windows and skip the installer's check (an outside contributor's pull request)
         type: boolean
         default: false
-      queue:
-        description: The fresh Windows 11 machine's queue - release for a publishing release, batch for a merge batch, empty for any other run, which waits behind both
-        required: false
-        type: string
-        default: ''
       rounds:
         description: How many check rounds to run on the one installer this run builds, side by side, or for the update check one per channel in order (default 1)
         required: false
@@ -121,9 +117,10 @@ permissions:
 # Git for Windows' portable build, which both jobs put first on their own
 # steps' search path, checked by its SHA-256 (the release's own list): the
 # job's bash, git and curl are then this one, never whatever the machine
-# carries. The PC's Windows places carry Git 2.45.2, whose curl stops a
-# plain download with "A libcurl function was given a bad argument" (exit
-# 43), and the fresh Windows 11 machine carries no Git at all.
+# carries. The PC's Windows places carry Git 2.45.2, whose curl stops a plain
+# download with "A libcurl function was given a bad argument" (exit 43); its
+# fresh Windows 11 machine carries no Git at all, and the installer's check
+# takes the hosted machine's own away (.github/windows-person/sign-in.ps1).
 env:
   PORTABLE_GIT: https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/PortableGit-2.56.1-64-bit.7z.exe
   PORTABLE_GIT_SHA256: 9dd04a608ceb5f6ab32a73709e0ecb159d211da71b697c45ff81f6dd0c6b49c7
@@ -135,7 +132,7 @@ env:
   WIN32_OPENSSH: https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64.zip
   WIN32_OPENSSH_SHA256: b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957
   # Portable PowerShell 7 for checking crew task command launchers under both
-  # Windows PowerShell 5.1 and PowerShell 7 on the clean Windows 11 machine
+  # Windows PowerShell 5.1 and PowerShell 7 on the check's machine
   # (INF-9314 part 2; docs/windows.md, "The checks").
   POWERSHELL_7: https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip
   POWERSHELL_7_SHA256: 7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f
@@ -148,7 +145,7 @@ jobs:
     name: ${{ format('{0} · Build the Windows installer', (inputs.trigger || 'Manual request')) }}
     # The unsigned installer reads no secret, so it builds on GitHub's hosted
     # Windows, which costs nothing a minute in a public project and leaves the
-    # PC's cores to the fresh Windows 11 check (INF-6155). The repository
+    # project's own machines free (INF-6155). The repository
     # variable WINDOWS_RUNNER pins it back to a place of the project's own
     # (a fresh standard account on the PC, removed when the job ends); hosted
     # always takes the hosted machine.
@@ -209,7 +206,7 @@ jobs:
       # this project's address any commit a pull request holds, another copy's
       # included, and a request carries no pull request for the runners' fork
       # guard to see. On a request the build runs it in the portable Git's
-      # bash before its checkout, and the clean Windows machine's jobs need
+      # bash before its checkout, and the jobs that check the installer need
       # the build. The same step opens each by-hand path that checks out a
       # named version; tests/requested-version.test.ts holds them equal and
       # runs it.
@@ -368,8 +365,8 @@ jobs:
         env:
           JOURNEYS: ${{ inputs.journeys }}
         run: node scripts/windows-journeys.ts
-      # Each journey the check runs is a job of its own, so the PC's Windows
-      # 11 places run them side by side (docs/windows.md, "The checks").
+      # Each journey the check runs is a job of its own, so they run
+      # side by side on machines of their own (docs/windows.md, "The checks").
       - name: List the check's journeys
         id: checks
         env:
@@ -607,15 +604,16 @@ jobs:
           retention-days: ${{ (inputs.version || inputs.update_check) && 3 || 1 }}
 
   # The Windows-only tests, in a job of their own beside the build on the same
-  # Windows, so the fresh Windows 11 check, which needs only the installer,
+  # Windows, so the fresh Windows check, which needs only the installer,
   # starts once the installer is built instead of after these tests too. A
   # failed test still fails this workflow, and so its caller's Windows check.
   tests:
     name: ${{ format('{0} · Run the Windows-only tests', (inputs.trigger || 'Manual request')) }}
     runs-on: ${{ inputs.hosted && 'windows-2025' || vars.WINDOWS_RUNNER || 'windows-2025' }}
-    # The whole list took 20.5 minutes in an alpha cut, and three rounds of
-    # its slowest file add five.
-    timeout-minutes: ${{ inputs.confirm_tests && 45 || 30 }}
+    # Hosted machines differ: 41 files took 26 minutes in one batch, and a
+    # machine a quarter slower was stopped at 30 with 36 of 43 done. Three
+    # rounds of the slowest file add up to 15.
+    timeout-minutes: ${{ inputs.confirm_tests && 60 || 45 }}
     # The batch's and the cut's stop's group for this job, as the build's.
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-windows-tests', github.run_id, github.run_attempt) }}
@@ -730,70 +728,24 @@ jobs:
           done
           exit "$failed"
 
-  wait-for-batch:
-    name: ${{ format('{0} · Wait for Windows 11 places (Linux)', (inputs.trigger || 'Manual request')) }}
-    needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'windows' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    continue-on-error: true
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - id: checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        continue-on-error: true
-        timeout-minutes: 5
-        with: &wait-checkout
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            scripts/windows-batch-priority.mjs
-            scripts/batch-pull.mjs
-      - name: Wait until GitHub takes the job's token
-        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
-        env:
-          TOKEN: ${{ github.token }}
-        run: *wait-for-token
-      - name: Check out again once GitHub takes the token
-        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        timeout-minutes: 5
-        with: *wait-checkout
-      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
-        with:
-          script: |
-            const { pathToFileURL } = require('node:url');
-            const { waitForBatchWindows } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/windows-batch-priority.mjs`).href);
-            await waitForBatchWindows({ github, context, core });
-
   check:
-    name: ${{ format('{0} · {1} (fresh Windows 11{2})', (inputs.trigger || 'Manual request'), (matrix.journey == 'card-overlay-windows' && 'Show the card overlay over a game' || 'Install and run the Windows app'), (needs.build.outputs.round_count != '1' && format('; round {0} of {1}', matrix.round, needs.build.outputs.round_count) || '')) }}
-    needs: [build, wait-for-batch]
-    # A skipped or failed wait must not suppress a check on a good installer.
-    # The PC's clean machine never takes a hosted run's installer.
-    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.hosted && !inputs.update_check }}
-    # One virtual machine per journey and round, side by side on the one
-    # installer, so the installed app's journey and the card overlay's run at
-    # once on the PC's two Windows 11 places rather than one after the other;
+    name: ${{ format('{0} · {1} (fresh Windows{2})', (inputs.trigger || 'Manual request'), (matrix.journey == 'card-overlay-windows' && 'Show the card overlay over a game' || 'Install and run the Windows app'), (needs.build.outputs.round_count != '1' && format('; round {0} of {1}', matrix.round, needs.build.outputs.round_count) || '')) }}
+    needs: build
+    if: ${{ !inputs.hosted && !inputs.update_check }}
+    # One machine per journey and round, side by side on the one installer;
     # a failed job never cancels the others, so every one reports.
     strategy:
       fail-fast: false
       matrix:
         journey: ${{ fromJSON(needs.build.outputs.checks) }}
         round: ${{ fromJSON(needs.build.outputs.rounds) }}
-    # A fresh Windows 11 virtual machine on the PC for each check (the
-    # captain's pick on INF-4243): a standard person signed in at its
-    # desktop, no Git installed, removed when the job ends (docs/windows.md,
-    # "The checks"). The caller's queue picks the label: the PC's placement
-    # service starts a release's first, then a merge batch's, then every
-    # other run's, by the priority a request names: MAC_QUEUES names a queue
-    # for urgent, high and low, and any other run takes the ordinary one.
-    # Each queue needs a label of its own, since among jobs that share one
-    # label GitHub hands a new runner a job of its own choosing, whichever
-    # job the service started it for.
-    runs-on: ${{ vars.WINDOWS_CLEAN_RUNNER || (inputs.queue == 'release' && 'shell-pc-win11-release') || (inputs.queue == 'batch' && 'shell-pc-win11-batch') || fromJSON(vars.MAC_QUEUES || '{}')[format('windows_11_{0}', inputs.priority)] || 'shell-pc-win11' }}
+    # GitHub's hosted Windows for every run, release and batch included (the
+    # captain's pick: "move to github hosted machines for good"), whatever a
+    # variable says: the job makes the machine over for the check
+    # (.github/windows-person/sign-in.ps1), which only a disposable one may
+    # be. It is Windows Server 2025, whose x64 the app ships for; GitHub's
+    # hosted Windows 11 is Arm only (docs/windows.md, "The checks").
+    runs-on: windows-2025
     # The installer journey's 62 minutes, or the card overlay's 20 after its
     # own install, with room.
     timeout-minutes: 80
@@ -809,8 +761,8 @@ jobs:
     # other.
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-windows-check{2}{3}', github.run_id, github.run_attempt, matrix.journey == 'card-overlay-windows' && '-card-overlay-windows' || '', matrix.round > 1 && format('-round-{0}', matrix.round) || '') }}
-    # Windows PowerShell 5.1, the one Windows ships: a fresh Windows 11
-    # machine has no PowerShell 7 (pwsh).
+    # Windows PowerShell 5.1, the one every Windows ships, as a person's PC
+    # may have no PowerShell 7 (pwsh).
     defaults:
       run:
         shell: powershell
@@ -825,8 +777,8 @@ jobs:
       GIT_CONFIG_KEY_0: credential.helper
       GIT_CONFIG_VALUE_0: ''
     steps:
-      # The guest has no Git for its person, so the app's first launch offers
-      # it. The check's own tools need Git Bash, so the job takes Git for
+      # The person's PC has no Git (sign-in.ps1), so the app's first launch
+      # offers it. The check's own tools need Git Bash, so the job takes Git for
       # Windows' portable build, checked by its SHA-256, into its own temporary
       # folder and onto its own steps' search path only: the app, opened
       # through Explorer, never sees it, and finds no Git in any place it
@@ -877,6 +829,7 @@ jobs:
             .github/actions/pnpm/
             .github/actions/electron-download/
             .github/actions/electron-builder-tools/
+            .github/windows-person/
             scripts/fetch-without-credential.sh
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
@@ -889,6 +842,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         timeout-minutes: 5
         with: *check-tooling
+      # The runner is signed in as an administrator on a machine full of
+      # developer tools, so the job makes the PC a person has: no Git, no
+      # Visual C++ runtime, and a standard person at a desktop of their own.
+      # Every step from here that runs the project's code or the app names
+      # that person's shell; the rest only fetch files.
+      - name: Sign a standard person in at a fresh desktop
+        run: .release-tooling/.github/windows-person/sign-in.ps1
+      - name: Check the machine is that person's fresh PC
+        shell: &as-person powershell -NoProfile -ExecutionPolicy Bypass -File C:\person-step\person-step.ps1 {0}
+        run: .release-tooling/.github/windows-person/read-machine.ps1
       - uses: ./.release-tooling/.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -898,7 +861,8 @@ jobs:
       # nothing: the machine has no Python or compiler for native modules. It
       # only refuses an install that left out a package, as the postinstall
       # does, and compiles the message catalogs the journey's imports read.
-      - run: |
+      - shell: *as-person
+        run: |
           pnpm install --frozen-lockfile --ignore-scripts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/check-installed-packages.ts
@@ -918,6 +882,7 @@ jobs:
       # goes there first: the check never counts as a Windows copy in use
       # (docs/sharing.md, "The update check's active mark").
       - name: Mark today in the app's data folder
+        shell: *as-person
         run: |
           node tests/helpers/activeMark.ts (Join-Path $env:APPDATA 'infinitary')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -932,6 +897,7 @@ jobs:
         working-directory: ${{ runner.temp }}/windows-installer
         env:
           SUMS: ${{ needs.build.outputs.sums }}
+        shell: *as-person
         run: |
           $lines = @($env:SUMS.Trim() -split "`r?`n" | Where-Object { $_.Trim() -ne '' })
           $exeLine = @($lines | Where-Object { $_.Trim() -match '-setup\.exe$' })
@@ -983,6 +949,7 @@ jobs:
           INFINITARY_WINDOWS_HOME_LINK: ${{ inputs.home_link }}
           INFINITARY_WINDOWS_SSHD: ${{ runner.temp }}/openssh-server/OpenSSH-Win64
           INFINITARY_WINDOWS_PWSH7: ${{ runner.temp }}/pwsh7/pwsh.exe
+        shell: *as-person
         run: pnpm exec playwright test --config playwright.windows.config.ts tests/windows/installed-windows.spec.ts
       # The card overlay over a stand-in borderless game (docs/card-overlay.md,
       # "On Windows"; tests/windows/card-overlay-windows.spec.ts), in a job of
@@ -993,6 +960,7 @@ jobs:
       # installer then puts the app back, silently and without opening it.
       - name: Put Git for Windows in place for the card overlay check
         if: ${{ matrix.journey == 'card-overlay-windows' }}
+        shell: *as-person
         run: |
           Get-Process -Name Infinitary -ErrorAction SilentlyContinue | Stop-Process -Force
           $archive = Join-Path $env:RUNNER_TEMP 'PortableGit.7z.exe'
@@ -1006,6 +974,7 @@ jobs:
         working-directory: ${{ runner.temp }}/windows-installer
         env:
           SUMS: ${{ needs.build.outputs.sums }}
+        shell: *as-person
         run: |
           $exeLine = @($env:SUMS.Trim() -split "`r?`n" | Where-Object { $_.Trim() -match '-setup\.exe$' })[0]
           $sum, $file = $exeLine.Trim() -split '\s+\*?', 2
@@ -1017,6 +986,7 @@ jobs:
         if: ${{ matrix.journey == 'card-overlay-windows' }}
         env:
           INFINITARY_INSTALLED_EVIDENCE: ${{ runner.temp }}/windows-overlay-evidence
+        shell: *as-person
         run: pnpm exec playwright test --config playwright.windows.config.ts tests/windows/card-overlay-windows.spec.ts
       # Kept even when the job's timeout cancels it, so a hang leaves its
       # pictures and trace.
@@ -1033,7 +1003,7 @@ jobs:
 
   update:
     name: ${{ format('{0} · Update the Windows app on {1} (fresh Windows 11{2})', (inputs.trigger || 'Manual request'), matrix.channel, (strategy.job-total > 2 && format('; round {0}', matrix.round) || '')) }}
-    needs: [build, wait-for-batch]
+    needs: build
     # On request only (docs/windows.md, "The update check"): each channel's
     # older test version installed on its own fresh Windows 11 machine,
     # updated by the app itself from the machine's own feed. Each round is a
@@ -1041,7 +1011,7 @@ jobs:
     # jobs run one at a time, in order, and a failed round cancels every round
     # after it, none of which has started; one round runs both channels side
     # by side, each to its end.
-    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.hosted && inputs.update_check }}
+    if: ${{ !inputs.hosted && inputs.update_check }}
     # Reads the test installers from the run that keeps them, which may be
     # an earlier one (scripts/windows-update-builds.ts).
     permissions:
@@ -1053,8 +1023,12 @@ jobs:
       matrix:
         round: ${{ fromJSON(needs.build.outputs.rounds) }}
         channel: [alpha, stable]
-    # The check job's label, by the same queue and priority.
-    runs-on: ${{ vars.WINDOWS_CLEAN_RUNNER || (inputs.queue == 'release' && 'shell-pc-win11-release') || (inputs.queue == 'batch' && 'shell-pc-win11-batch') || fromJSON(vars.MAC_QUEUES || '{}')[format('windows_11_{0}', inputs.priority)] || 'shell-pc-win11' }}
+    # A fresh Windows 11 virtual machine on the project's own Windows PC, a
+    # standard person signed in at its desktop. The priority a request names
+    # picks the label (MAC_QUEUES). Each queue needs a label of its own,
+    # since among jobs that share one label GitHub hands a new runner a job of
+    # its own choosing, whichever job the placement service started it for.
+    runs-on: ${{ vars.WINDOWS_CLEAN_RUNNER || fromJSON(vars.MAC_QUEUES || '{}')[format('windows_11_{0}', inputs.priority)] || 'shell-pc-win11' }}
     timeout-minutes: 100
     defaults:
       run:

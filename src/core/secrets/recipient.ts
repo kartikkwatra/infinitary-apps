@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import {
   access,
   chmod,
@@ -29,6 +28,7 @@ import {
 } from "node:path";
 import type { SecretUseFailure } from "@shared/secretUseFailure";
 import { hostPlatform } from "../platform";
+import { digestFile, needsItsFolder, WINDOWS_PROGRAMS, windowsProgram } from "../programFile";
 import { windowsGit } from "../windowsGit";
 import { readRunOutput, type SourceOutput } from "./bringOutput";
 import { canonical, sha256 } from "./custody";
@@ -116,14 +116,6 @@ export function keepsHostVariable(
   if (platform !== "win32") return kept.includes(name);
   const folded = name.toUpperCase();
   return kept.some((keep) => keep.toUpperCase() === folded);
-}
-
-/** The program extensions Windows starts directly, without a shell to read the file. */
-const WINDOWS_PROGRAMS = [".exe", ".com"];
-
-/** Whether Windows starts this file as a program, rather than a script an interpreter reads. */
-export function windowsProgram(path: string): boolean {
-  return WINDOWS_PROGRAMS.includes(win32.extname(path).toLowerCase());
 }
 
 /**
@@ -402,7 +394,7 @@ export async function prepareRecipient(
   const runsInPlace = async (from: string): Promise<boolean> => {
     const mutable = await changeable(from);
     if (!mutable) return true;
-    if ((windows && windowsProgram(from)) || (await nativeProgram(from, platform))) {
+    if (await needsItsFolder(from, platform)) {
       checkedAgain.push(from);
       return true;
     }
@@ -810,37 +802,6 @@ function insideAny(path: string, folders: readonly string[]): boolean {
   });
 }
 
-/** The first bytes of a native program: Mach-O (thin either way round, or universal) and ELF. */
-const MACH_O = [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xbebafeca];
-const ELF = 0x7f454c46;
-
-/**
- * Whether a file is a native program for this system, read from its first
- * bytes as a script's `#!` line is: a Mach-O on a Mac, an ELF on Linux. A
- * Windows program is told by its extension instead (`windowsProgram`).
- */
-export async function nativeProgram(
-  path: string,
-  platform: NodeJS.Platform = hostPlatform(),
-): Promise<boolean> {
-  if (platform !== "darwin" && platform !== "linux") return false;
-  const handle = await open(path, "r");
-  try {
-    const head = Buffer.alloc(4);
-    const { bytesRead } = await handle.read(head, 0, 4, 0);
-    return nativeHead(head.subarray(0, bytesRead), platform);
-  } finally {
-    await handle.close();
-  }
-}
-
-/** The same, from a file's first bytes alone. */
-export function nativeHead(head: Buffer, platform: "darwin" | "linux"): boolean {
-  if (head.length < 4) return false;
-  const magic = head.readUInt32BE(0);
-  return platform === "darwin" ? MACH_O.includes(magic) : magic === ELF;
-}
-
 export async function regularFile(path: string): Promise<string | undefined> {
   try {
     await lstat(path);
@@ -949,12 +910,6 @@ export async function scriptInterpreter(
   const mapped = windows ? windowsInterpreter(interpreter, windowsGit()?.root) : undefined;
   const resolved = await regularFile(mapped ?? interpreter);
   return resolved ? { path: resolved, name: interpreter, ...(arg ? { arg } : {}) } : "unbound";
-}
-
-export async function digestFile(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest("hex");
 }
 
 /** A path a Windows computer bound or named: a drive letter then a separator, or a share's `\\server\`. */

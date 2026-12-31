@@ -4,13 +4,14 @@
  *   node scripts/android-play-handover.ts          the plugin's handover, then the steps to everyone
  *   node scripts/android-play-handover.ts steps    the steps alone, which need no Java, Gradle or Android SDK
  *
- * The release's Play jobs let Gradle Play Publisher upload the bundle and the listing into an edit it leaves open
- * (play.commit false). `scripts/android-release.ts commit upload` commits the upload's edit, and `move` puts the
- * build's track in the listing's edit and commits both together, each asking Play to refuse while Google reviews
- * earlier changes. This runs the real plugin tasks and those real commands against a stand-in for the Android Publisher
- * API on this machine, so a plugin upgrade that commits the edit itself, or keeps its id elsewhere, fails here before any
- * upload, and so does a move that takes a second commit. It sends nothing to Google: the plugin and the commands reach
- * Play's host through a proxy that answers for it, and the service account's key and token are made up here.
+ * The release's Play jobs let Gradle Play Publisher upload the bundle or the listing into an edit it leaves open
+ * (play.commit false), and `scripts/android-release.ts commit` commits that edit; `move` sends a build in an edit of its
+ * own. Each asks Play to refuse while Google reviews earlier changes, except a stopped build's replacement, which the
+ * steps part covers. This runs the real plugin tasks and those real commands against a stand-in for the Android
+ * Publisher API on this machine: a build alone, a listing alone, and each again while a review runs. A plugin upgrade
+ * that commits the edit itself, or keeps its id elsewhere, fails here before any upload, and so does a request that
+ * sends more than it names. It sends nothing to Google: the plugin and the commands reach Play's host through a proxy
+ * that answers for it, and the service account's key and token are made up here.
  *
  * The steps part runs the real `move` command for every step from testers to everyone (docs/android/release-steps.md)
  * against the same stand-in, with this workflow's runs answered as GitHub lists them.
@@ -21,7 +22,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { TLSSocket } from "node:tls";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -35,7 +36,6 @@ const IN_REVIEW_BEHAVIOR = "ERROR_IF_IN_REVIEW";
 const VERSION_CODE = 4242;
 const THINGS_TO_TRY = "Join a computer|Read one long card to its end|Swipe through Home";
 const REPOSITORY = "handover/handover";
-const LISTING = "The handover check's listing, sent only to a stand-in for Play.";
 
 export type PlayRequest = { method: string; path: string; query: URLSearchParams };
 type PlayReply = { status: number; json?: unknown; location?: string };
@@ -380,59 +380,58 @@ async function checkPlugin() {
     ], { cwd: join(root, "android"), env: { ...process.env, ANDROID_PUBLISHER_CREDENTIALS: account } });
     if (status !== 0) throw new Error(`./gradlew ${task} failed against the stand-in Play.`);
   };
-  const release = (command: string[]) =>
+  const release = (command: string[], mode: string) =>
     run(process.execPath, [join(root, "scripts", "android-release.ts"), ...command], {
       cwd: root,
       env: {
         ...commandEnv(play.port, account, certificate.pem),
         // What the move job hands its command, for the build the upload put on the internal track.
         ANDROID_VERSION: "0.0.0",
-        MODE: "closed",
+        MODE: mode,
         VERSION_CODE: String(VERSION_CODE),
-        THINGS_TO_TRY,
+        ...(mode === "closed" ? { THINGS_TO_TRY } : {}),
       },
     });
+  /** Play holds exactly what it held before, but for what `changed` names. */
+  const holds = (what: string, before: PlayState, changed: Partial<PlayState> = {}) => {
+    const wanted = {
+      listings: { ...before.listings, ...changed.listings },
+      tracks: { ...before.tracks, ...changed.tracks },
+    };
+    const held = standIn.committed();
+    if (!isDeepStrictEqual(held, wanted)) failures.push(`${what}: Play holds ${JSON.stringify(held)}, not ${JSON.stringify(wanted)}.`);
+  };
   /**
-   * The plugin's task must leave one new edit open, and the release's command must then send one commit of that edit.
-   * A new edit for each task also shows the command forgot the last one, which the plugin would otherwise reopen.
+   * The request opens one edit and sends one commit, and leaves no edit open. Taken, its change is what Google reviews;
+   * refused, the review that ran before goes on. Either way no review is canceled.
    */
-  const handOver = async (what: string, publish: () => Promise<void>, command: string[], refused = false) => {
+  const request = async (what: string, { publish, command, mode = "", refused = false }: { publish?: () => Promise<void>; command: string[]; mode?: string; refused?: boolean }) => {
     const from = play.requests.length;
     const opened = standIn.edits.length;
     const review = standIn.inReview();
-    const held = standIn.committed();
-    await publish();
-    const byPlugin = play.requests.slice(from);
-    const edit = standIn.openEdit();
-    if (!edit || standIn.edits.length !== opened + 1) {
-      failures.push(`${what}: the plugin opened ${standIn.edits.length - opened} new edits and left ${edit ?? "none"} open, not one of its own.`);
+    if (publish) {
+      await publish();
+      if (!standIn.openEdit()) failures.push(`${what}: the plugin left no edit open.`);
+      if (commits(play.requests.slice(from)).length > 0) failures.push(`${what}: the plugin committed its edit itself.`);
     }
-    if (commits(byPlugin).length > 0) failures.push(`${what}: the plugin committed its edit itself.`);
-    const status = await release(command);
+    const status = await release(command, mode);
     if ((status !== 0) !== refused) failures.push(`${what}: android-release.ts ${command.join(" ")} ${refused ? "passed, not refused" : "failed"}.`);
-    const sent = commits(play.requests.slice(from + byPlugin.length));
+    // A new edit for each request also shows the command forgot the last one, which the plugin would otherwise reopen.
+    const edit = standIn.edits.at(-1);
+    if (standIn.edits.length !== opened + 1) failures.push(`${what}: ${standIn.edits.length - opened} edits were opened, not one.`);
+    const sent = commits(play.requests.slice(from));
     const wanted = `${API}/edits/${edit}:commit`;
     if (sent.length !== 1 || sent[0]!.path !== wanted || sent[0]!.query.get("changesInReviewBehavior") !== IN_REVIEW_BEHAVIOR) {
-      failures.push(`${what}: the command sent ${sent.map((request) => `${request.path}?${request.query}`).join(", ") || "no commit"}, not one commit of ${wanted} with changesInReviewBehavior=${IN_REVIEW_BEHAVIOR}.`);
+      failures.push(`${what}: it sent ${sent.map((call) => `${call.path}?${call.query}`).join(", ") || "no commit"}, not one commit of ${wanted} with changesInReviewBehavior=${IN_REVIEW_BEHAVIOR}.`);
     }
     if (standIn.openEdit()) failures.push(`${what}: edit ${standIn.openEdit()} is still open.`);
     const reviewed = refused ? review : edit;
     if (standIn.inReview() !== reviewed || standIn.canceled.length > 0) {
       failures.push(`${what}: Google reviews ${standIn.inReview() ?? "nothing"}, not ${reviewed}, and lost its review of ${standIn.canceled.join(", ") || "nothing"}.`);
     }
-    console.log(`${what}: the plugin left edit ${edit} open and the command's commit of it was ${standIn.committed() === held ? "refused" : "taken"}.`);
+    console.log(`${what}: ${refused ? `Play refused edit ${edit}, and the review of ${standIn.inReview()} still runs` : `Play took edit ${edit}, and Google reviews it`}.`);
   };
-  /** Play holds the move's listing and build, or neither when it was refused. */
-  const holdsMove = (what: string, taken: boolean) => {
-    const { listings, tracks } = standIn.committed();
-    const words = (listings["en-US"] as { fullDescription?: string } | undefined)?.fullDescription?.trim();
-    const text = `Please try three things:\n1. Join a computer\n2. Read one long card to its end\n3. Swipe through Home\nIf Infinitary closes, freezes or looks wrong, post in infinitary-feedback on Discord.`;
-    const moved = taken ? [{ name: "0.0.0", versionCodes: [String(VERSION_CODE)], status: "completed", releaseNotes: [{ language: "en-US", text }] }] : undefined;
-    if (words !== (taken ? LISTING : undefined) || !isDeepStrictEqual(tracks.alpha, moved)) {
-      failures.push(`${what}: Play holds the listing "${words}" and ${JSON.stringify(tracks.alpha)} in the closed test, not ${taken ? `"${LISTING}" and ${JSON.stringify(moved)}` : "neither"}.`);
-    }
-  };
-  /** The listing the move job copies into the plugin's folder. */
+  /** A listing in the plugin's folder, as the listing job copies it. */
   const writeListing = (words: string) => {
     const listing = join(playFolder, "listings", "en-US");
     mkdirSync(listing, { recursive: true });
@@ -441,26 +440,55 @@ async function checkPlugin() {
     writeFileSync(join(listing, "full-description.txt"), `${words}\n`);
   };
   try {
-    // The upload job has no listing folder.
+    // The upload and the move have no listing folder.
     const bundles = join(work, "bundle");
     mkdirSync(bundles);
     writeFileSync(join(bundles, "app-release.aab"), "a stand-in bundle");
-    await handOver("upload", () => gradle(":app:publishReleaseBundle", "--artifact-dir", bundles), ["commit", "upload"]);
-    if (!play.requests.some((request) => /^\/upload\/.*\/bundles$/.test(request.path))) failures.push("upload: the plugin uploaded no bundle.");
+    await request("upload", {
+      publish: () => gradle(":app:publishReleaseBundle", "--artifact-dir", bundles),
+      command: ["commit", "upload"],
+    });
+    if (!play.requests.some((call) => /^\/upload\/.*\/bundles$/.test(call.path))) failures.push("upload: the plugin uploaded no bundle.");
     const internal = standIn.committed().tracks.internal as { versionCodes?: unknown[]; status?: string }[] | undefined;
     if (!internal?.some((held) => held.status === "completed" && held.versionCodes?.map(String).includes(String(VERSION_CODE)))) {
       failures.push(`upload: Play's internal track holds ${JSON.stringify(internal ?? [])}, not a completed release of version code ${VERSION_CODE}.`);
     }
 
-    // Google still reviews the upload, so a move is refused, keeps nothing and leaves the review running.
-    writeListing("A listing sent while Google reviews.");
-    await handOver("move in review", () => gradle(":app:publishListing"), ["move"], true);
-    holdsMove("move in review", false);
-
+    // Google decided on the upload, or its review would refuse the move.
     standIn.decide();
-    writeListing(LISTING);
-    await handOver("move", () => gradle(":app:publishListing"), ["move"]);
-    holdsMove("move", true);
+    let before = structuredClone(standIn.committed());
+    await request("build alone", { command: ["move"], mode: "closed" });
+    const text = "Please try three things:\n1. Join a computer\n2. Read one long card to its end\n3. Swipe through Home\nIf Infinitary closes, freezes or looks wrong, post in infinitary-feedback on Discord.";
+    holds("build alone", before, {
+      tracks: { alpha: [{ name: "0.0.0", versionCodes: [String(VERSION_CODE)], status: "completed", releaseNotes: [{ language: "en-US", text }] }] },
+    });
+
+    // Google now reviews that build.
+    before = structuredClone(standIn.committed());
+    writeListing("A listing sent while Google reviews a build.");
+    await request("listing during a review", {
+      publish: () => gradle(":app:publishListing"),
+      command: ["commit", "listing"],
+      refused: true,
+    });
+    holds("listing during a review", before);
+    // Testers get the build, which its move to production below needs.
+    standIn.decide();
+    standIn.publish();
+
+    const words = "The handover check's listing, sent only to a stand-in for Play.";
+    writeListing(words);
+    await request("listing alone", { publish: () => gradle(":app:publishListing"), command: ["commit", "listing"] });
+    const { listings } = standIn.committed();
+    const sent = (listings["en-US"] as { fullDescription?: string } | undefined)?.fullDescription?.trim();
+    if (sent !== words) failures.push(`listing alone: Play holds the listing "${sent}", not "${words}".`);
+    holds("listing alone", before, { listings });
+    rmSync(playFolder, { recursive: true, force: true });
+
+    // Google now reviews that listing. Production lacks the build, so a move that got through would change it.
+    before = structuredClone(standIn.committed());
+    await request("build during a review", { command: ["move"], mode: "production", refused: true });
+    holds("build during a review", before);
   } finally {
     rmSync(playFolder, { recursive: true, force: true });
     await play.stop();
@@ -472,12 +500,10 @@ async function checkPlugin() {
 
 /**
  * Every step from testers to everyone, each the real `move` command in a process of its own, for a build 4242, its
- * replacements 4243 and 4244 and a later 4245 over a public 4241. Gradle's part, the open edit with the listing, is opened here.
+ * replacements 4243 and 4244 and a later 4245 over a public 4241.
  */
 async function checkSteps() {
   const work = mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "play-steps-"));
-  const editFile = join(root, "android", "app", "build", "gpp", "com.getinfinitary.app.txt");
-  if (existsSync(dirname(editFile))) throw new Error(`${dirname(editFile)} already exists; the check writes its own edit there.`);
   const HOUR = 3_600_000;
   const versions: Record<string, string> = { "4241": "0.0.9", "4242": "0.1.0", "4243": "0.1.1", "4244": "0.1.2", "4245": "0.2.0" };
   const completed = (code: string) => ({ name: versions[code], versionCodes: [code], status: "completed" });
@@ -508,11 +534,6 @@ async function checkSteps() {
     };
     runs.push(run);
     const from = play.requests.length;
-    if (step === "closed" || step === "production") {
-      standIn.answer({ method: "POST", path: `${API}/edits`, query: new URLSearchParams() }, "{}");
-      mkdirSync(dirname(editFile), { recursive: true });
-      writeFileSync(editFile, `${standIn.openEdit()}\n`);
-    }
     const said = await new Promise<{ status: number | null; text: string }>((done, fail) => {
       const child = spawn(process.execPath, [join(root, "scripts", "android-release.ts"), "move"], {
         cwd: root,
@@ -532,7 +553,7 @@ async function checkSteps() {
     if (!said.text.includes(wants)) failures.push(`${what}: did not say "${wants}".`);
     const behavior = step === "closed" && inputs.REPLACES ? "CANCEL_IN_REVIEW_AND_SUBMIT" : IN_REVIEW_BEHAVIOR;
     if (sent.some((sentBehavior) => sentBehavior !== behavior)) failures.push(`${what}: committed with ${sent.join(", ")}, not ${behavior}.`);
-    if (standIn.openEdit() || existsSync(editFile)) failures.push(`${what}: left an edit open.`);
+    if (standIn.openEdit()) failures.push(`${what}: left an edit open.`);
     return run;
   };
   const event = (what: string, happens: () => void) => {
@@ -556,7 +577,7 @@ async function checkSteps() {
   try {
     console.log("== The steps in order, each refused before its time ==");
     await ask("production", "4242", "Testers do not have build 4242", { refused: true });
-    await ask("closed", "4242", "Play committed the listing and version code 4242");
+    await ask("closed", "4242", "Play committed version code 4242");
     await ask("soaking", "4242", "Google has not finished reviewing it", { refused: true });
     decides();
     await ask("publishable", "4242", "Publish may be pressed now to give testers build 4242");
@@ -597,7 +618,7 @@ async function checkSteps() {
     cancels();
     event("Build 4242 is halted in Play Console.", () => ["alpha", "production"].forEach((track) => standIn.console(track, "4242", "halted")));
     gives("4241", "4241");
-    await ask("closed", "4243", "Play committed the listing and version code 4243", { REPLACES: "4242" });
+    await ask("closed", "4243", "Play committed version code 4243", { REPLACES: "4242" });
     cancels("the store listing");
     const notes = (standIn.committed().tracks.alpha as { releaseNotes?: { text: string }[] }[])[0]?.releaseNotes?.[0]?.text;
     console.log(`  What's new for testers: ${notes}`);
@@ -611,7 +632,7 @@ async function checkSteps() {
     const review = standIn.inReview()!;
     await ask("halted", "4243", "press Halt on the release in Play Console now", { refused: true });
     cancels();
-    await ask("closed", "4244", "Play committed the listing and version code 4244", { REPLACES: "4243" });
+    await ask("closed", "4244", "Play committed version code 4244", { REPLACES: "4243" });
     cancels(review);
     if (JSON.stringify(standIn.committed().tracks.production).includes("4243")) failures.push("The replacement left the stopped build in the public review.");
     decides();
@@ -644,7 +665,6 @@ async function checkSteps() {
     await ask("soaking", "4245", "Testers have build 4245");
     await ask("production", "4245", "Managed publishing holds it");
   } finally {
-    rmSync(dirname(editFile), { recursive: true, force: true });
     await play.stop();
     rmSync(work, { recursive: true, force: true });
   }

@@ -9,7 +9,7 @@ import {
   SOURCE_ELECTRON,
   SOURCE_PNPM,
 } from "./helpers/releaseLocalActions";
-import { jobStarts, loadYamlFile } from "./helpers/releaseWorkflows";
+import { loadYamlFile } from "./helpers/releaseWorkflows";
 import { runWindowsTests } from "./helpers/windowsTestsStep";
 
 // release.yml's windows job calls windows.yml with the release's source
@@ -19,24 +19,11 @@ import { runWindowsTests } from "./helpers/windowsTestsStep";
 // predates one of them still builds and checks its installer.
 
 const { jobs } = loadYamlFile(".github/workflows/windows.yml") as {
-  jobs: Record<string, Job & { if?: string }>;
+  jobs: Record<string, Job>;
 };
 
 describe("windows.yml's local actions in a stable built from an older alpha", () => {
-  const { "wait-for-batch": wait, ...windowsJobs } = jobs;
-
-  it("does not start the manual Windows queue wait in a stable release", () => {
-    expect(
-      jobStarts(
-        wait?.if ?? "true",
-        {
-          github: { workflow: "release", event_name: "workflow_dispatch" },
-        },
-        { success: true, failure: false, cancelled: false, always: true },
-      ),
-    ).toBe(false);
-  });
-  for (const [name, job] of Object.entries(windowsJobs)) {
+  for (const [name, job] of Object.entries(jobs)) {
     it(`finds every local action of its ${name} job in the workflow's own commit`, () => {
       const { workspace, actions } = runJob(job);
       expect(actions.length).toBeGreaterThan(0);
@@ -60,7 +47,7 @@ describe("windows.yml's local actions in a stable built from an older alpha", ()
   }
 
   it("restores the Electron download of the source it installs, not the workflow's", () => {
-    for (const [name, job] of Object.entries(windowsJobs)) {
+    for (const [name, job] of Object.entries(jobs)) {
       const { workspace, actions } = runJob(job);
       const pkg = packageJsonRead(workspace, actions, "electron-download");
       expect([name, pkg.devDependencies.electron]).toEqual([name, SOURCE_ELECTRON]);
@@ -68,7 +55,7 @@ describe("windows.yml's local actions in a stable built from an older alpha", ()
   });
 
   it("sets up the pnpm the source pins, not the workflow's", () => {
-    for (const [name, job] of Object.entries(windowsJobs)) {
+    for (const [name, job] of Object.entries(jobs)) {
       const { workspace, actions } = runJob(job);
       const pkg = packageJsonRead(workspace, actions, "pnpm");
       expect([name, pkg.packageManager]).toEqual([name, SOURCE_PNPM]);

@@ -246,6 +246,7 @@ describe("the native gate on an affected request", () => {
     "tests/helpers/scratchDirs.ts",
     "tests/helpers/runScratchFolders.ts",
     "scripts/moduleRunner.ts",
+    "scripts/migration-list.ts",
     "scripts/checks-mode.ts",
     "scripts/heavy-run-place.ts",
     "scripts/phone-hinge.ts",

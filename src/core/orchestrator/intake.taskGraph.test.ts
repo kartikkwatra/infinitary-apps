@@ -598,6 +598,7 @@ describe("the task graph (task-system P2)", () => {
           { text: "Not now", said: { m: "mergeButtonNotNow" } },
           { text: "Review carefully", said: { m: "mergeButtonReviewCarefully" } },
           { text: "Merge anyway", said: { m: "mergeButtonAnyway" } },
+          { text: "Merge without an approval", said: { m: "mergeButtonWithoutApproval" } },
         ])}"></template>` +
         // The status line (INF-3709's plan): a task with no checks has no
         // state, so the line holds only the reference - the project, and

@@ -214,6 +214,36 @@ class PhoneSessionTest {
         assertEquals(listOf("c-buoys", "c-tide"), h.session.cards.value.map { it.id })
     }
 
+    /**
+     * Changed cards alone show as the whole list they make; ones that change a list this connection never brought end it,
+     * uncounted, and the catch-up's whole list shows.
+     */
+    @Test fun changedCardsTheSessionCannotPlaceBringTheWholeListAgain() = runTest {
+        fun change(from: Int, vararg ids: String) = PhoneJson.obj(
+            "baseSeq" to JsonPrimitive(from), "ids" to JsonArray(ids.map(::JsonPrimitive)), "upserts" to JsonArray(emptyList()))
+        val h = harness()
+        val first = h.computer()
+        h.session.start()
+        runCurrent()
+        h.welcome(first, 0, "reload")
+        h.answer(first)
+        val second = h.computer()
+        first.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to home)
+        first.frame("t" to "push", "seq" to 2, "channel" to PhoneContract.changedCards, "payload" to change(1, "c-tide", "c-chart"))
+        runCurrent()
+        assertEquals(listOf("c-tide", "c-chart"), h.session.cards.value.map { it.id })
+        first.frame("t" to "push", "seq" to 3, "channel" to PhoneContract.changedCards, "payload" to change(1, "c-chart"))
+        runCurrent()
+        advanceTimeBy(PhoneSession.PATIENCE_MS + 1)
+        runCurrent()
+        assertEquals("the change it could not place was counted as read", 2, second.sent.first()["cursor"]["seq"].whole)
+        assertEquals(listOf("c-tide", "c-chart"), h.session.cards.value.map { it.id })
+        h.welcome(second, seq = 3, catchUp = "replay")
+        second.frame("t" to "push", "seq" to 3, "channel" to "inf:cards", "payload" to JsonArray(home.list.filter { it["id"].text == "c-chart" }))
+        runCurrent()
+        assertEquals(listOf("c-chart"), h.session.cards.value.map { it.id })
+    }
+
     /** INF-17557: a call's frame can come in the middle of a replay, which still shows its changes together at its end. */
     @Test fun aCallsFrameInAReplayShowsNoneOfItEarly() = runTest {
         val h = harness()

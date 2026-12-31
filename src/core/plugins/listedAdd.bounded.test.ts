@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { authorDesk, itemFiles, listed, listedHarness } from "../../../tests/helpers/listedAdds";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { consentCardId } from "./pluginInstaller";
 
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -165,6 +166,7 @@ describe("an add by a listing, over every mix of what the index and the reposito
                   goes ? "1.0.0" : had === "other" ? "1.0.0" : had === "earlier" ? "0.9.0" : null,
                 );
                 expect(record?.pending ?? null, label).toBeNull();
+                await freeSpentMemory();
               }
         // 2 × 2 × 3 × 8 mixes. A runbook goes in for 4 of the 8 clicks after nothing or an earlier
         // version; a panel does so after nothing, and after an earlier version at every one.

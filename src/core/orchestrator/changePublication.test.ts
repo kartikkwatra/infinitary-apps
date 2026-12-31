@@ -1657,6 +1657,7 @@ describe("the crew's review draft keeps its record whatever its story's first wr
         title: change.title,
         readiness: change.draft ? "draft" : "clean",
         review: change.draft ? { state: "none", asks: [{ name: "alice" }] } : { state: "approved" },
+        approvals: { by: change.draft ? [] : [{ name: "alice" }], changesBy: [] },
       };
     }
     override async putIn(change: ForgeChange, sha: string) {

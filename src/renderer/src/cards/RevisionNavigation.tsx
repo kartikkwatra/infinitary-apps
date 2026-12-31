@@ -164,8 +164,8 @@ export function RevisionNavigation({
                 () => latest.current.offerId === offerId && latest.current.active,
               );
             } else if (current.region === "title") {
-              const middle = place.closest<HTMLElement>("[data-card-middle]");
-              if (middle) middle.scrollTop = -middle.scrollHeight;
+              const body = place.closest<HTMLElement>("[data-card-body]");
+              if (body) body.scrollTop = 0;
             }
             if (keyboard) {
               place.tabIndex = -1;

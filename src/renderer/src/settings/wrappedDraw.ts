@@ -420,26 +420,45 @@ function models(paint: Painter) {
     x += width;
   });
   paint.c.restore();
-  let lx = 60;
-  let ly = 1036;
-  for (const [i, model] of named.entries()) {
-    const words = m.wrappedModelShare({ name: model.name, share: formatShare(model.share) });
-    const size = paint.fitted(words, { size: 30, fit: 860, color: p.fg, mono: true });
-    paint.c.letterSpacing = `${0.06 * size}px`;
-    const width = paint.c.measureText(words).width + 60;
-    if (lx + width > 1040) {
-      lx = 60;
-      ly += 46;
-      // Two lines of legend at most: the bar above still shows every share.
-      if (ly > 1082) break;
-    }
+  const words = named.map((model) =>
+    m.wrappedModelShare({ name: model.name, share: formatShare(model.share) }),
+  );
+  // Every part of the bar keeps its name: the legend shrinks until its last line clears
+  // the day bars, which reach up to 1124. At 14 px even a line for each of the five fits.
+  let size = 30;
+  let legend = legendAt(paint, words, size);
+  while (size > 14 && legend.some((entry) => entry.y > 1110)) {
+    size -= 1;
+    legend = legendAt(paint, words, size);
+  }
+  for (const [i, { entry, x: left, y }] of legend.entries()) {
     paint.c.fillStyle = colors[i] ?? p.muted;
     paint.c.beginPath();
-    paint.c.roundRect(lx, ly - 24, 24, 24, 6);
+    paint.c.roundRect(left, y - 0.8 * size, 0.8 * size, 0.8 * size, 0.2 * size);
     paint.c.fill();
-    paint.text(words, lx + 36, ly, { size, color: p.fg, mono: true });
-    lx += width;
+    paint.text(entry, left + 1.2 * size, y, { size, fit: LEGEND_FIT, color: p.fg, mono: true });
   }
+}
+
+/** The widest one legend entry draws; a longer one shrinks alone. */
+const LEGEND_FIT = 860;
+
+/** Where each legend entry goes at `size`: its square's left edge and its baseline. */
+function legendAt(paint: Painter, words: readonly string[], size: number) {
+  let left = 60;
+  let y = 1012 + 0.8 * size;
+  return words.map((entry) => {
+    // `fitted` leaves the font at the size asked, so a shrunk entry measures past its fit.
+    paint.fitted(entry, { size, fit: LEGEND_FIT, color: paint.p.fg, mono: true });
+    const width = 1.2 * size + Math.min(LEGEND_FIT, paint.c.measureText(entry).width);
+    if (left + width > 1016) {
+      left = 60;
+      y += (46 * size) / 30;
+    }
+    const x = left;
+    left += width + 0.8 * size;
+    return { entry, x, y };
+  });
 }
 
 function formatShare(share: number): string {

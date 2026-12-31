@@ -1,5 +1,7 @@
 import { inLanguage } from "@shared/i18n/current";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import { recordAttentionWaits } from "@shared/taskWaits";
+import type { WorkPosture } from "@shared/workPosture";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
@@ -198,6 +200,27 @@ describe("approved desktop task wait projection", () => {
       });
       expect(parked.find((wait) => wait.kind === "backlog")?.label).toBe("Waiting for Start");
       expect(parked.every((wait) => wait.next === undefined)).toBe(true);
+      // The captain, 2026-12-29: a saved plan is reopened, so its tile names no Start.
+      const saved = (posture: WorkPosture, decision: boolean) =>
+        taskWaitsOf({
+          record: mustTask(tasks, "parked"),
+          holding: [],
+          since: {},
+          posture,
+          decision,
+          savedPlan: true,
+        });
+      // The save put the plan away, so no decision waits and its record draws no box.
+      const away = saved({ state: "idle", reason: "captain", putOff: "word" }, false);
+      expect(away.map((wait) => [wait.kind, wait.label])).toEqual([
+        ["backlog", "Saved until you reopen the plan"],
+      ]);
+      expect(recordAttentionWaits({ waits: away, savedPlan: true })).toEqual([]);
+      // Another card of the plan that is up still waits on the captain.
+      expect(saved({ state: "idle", reason: "captain" }, true).map((wait) => wait.kind)).toEqual([
+        "decision",
+        "backlog",
+      ]);
     } finally {
       db.close();
     }
@@ -320,6 +343,43 @@ it("words each allowance wait in the language the core speaks", () => {
       "رصيد الباقة",
       "رصيد Claude",
     ]);
+  } finally {
+    db.close();
+  }
+});
+
+// Outside issue #3155: a wait on the person's own spending budget names that budget, not the
+// provider's allowance.
+it("names the spending budget a task waits on, with its amount and reset", () => {
+  const db = openInMemoryDatabase();
+  try {
+    const tasks = new TaskService({ db, strict: true, now: () => 1_000_000 });
+    seedTask(tasks, { id: "rig", title: "Rig the mast", status: "running" });
+    const waits = (language: string) =>
+      inLanguage(language, () =>
+        taskWaitsOf({
+          record: mustTask(tasks, "rig"),
+          holding: [],
+          since: {},
+          decision: false,
+          facts: {
+            job: false,
+            timerOwned: false,
+            hold: {
+              class: "no_headroom",
+              provider: "OpenRouter",
+              resetsAt: 1_600_000,
+              budget: { usd: 10, period: "week" },
+            },
+          },
+        }).find((wait) => wait.kind === "allowance"),
+      );
+    expect(waits("en")).toMatchObject({
+      label: "OpenRouter budget of $10 a week",
+      next: { kind: "reset", at: 1_600_000 },
+    });
+    expect(waits("de")?.label).toContain("OpenRouter");
+    expect(waits("de")?.label).not.toContain("Kontingent");
   } finally {
     db.close();
   }

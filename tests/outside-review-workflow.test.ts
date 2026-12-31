@@ -3,12 +3,16 @@
  * GitHub"; docs/public-ci.md, "Intake"). The intent is INF-20364's approved plan, part 3: the
  * reviewer runs "on the intake-agents plan token, through scripts/intake/shadow/agent.mjs", "has no
  * shell, web or write tool and never checks out the pull request", "3 at once", and the sender
- * "holds no key".
+ * "holds no key"; and the maintainer's choice of Dec 30, 2026, "Improve it and test again": "a job
+ * with no key runs main's own scripts on each change", "several readers each look for one kind of
+ * fault", and "the reviews GitHub now makes every 30 minutes and posts nowhere" stop.
  */
 
 import { describe, expect, it } from "vitest";
+import { LOOKS } from "../scripts/intake/review/gate";
 import { JOBS, WORKFLOW } from "../scripts/intake/review/list";
 import { AT_ONCE } from "../scripts/intake/review/queue";
+import { GITHUB_REVIEWS } from "../scripts/intake/sending.mjs";
 import {
   claudeArgs,
   FORBIDDEN_TOOLS,
@@ -18,6 +22,7 @@ import {
 import { loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
 
 type Step = {
+  name?: string;
   if?: string;
   uses?: string;
   run?: string;
@@ -31,7 +36,7 @@ type Job = {
   environment?: string;
   permissions?: Record<string, string>;
   "timeout-minutes"?: number;
-  strategy?: { "max-parallel"?: number };
+  strategy?: { "max-parallel"?: number; matrix?: Record<string, unknown> };
   env?: Record<string, string>;
   steps: Step[];
 };
@@ -43,21 +48,21 @@ const workflow = loadYamlFile(".github/workflows/outside-review.yml") as {
 };
 const jobs = Object.entries(workflow.jobs);
 const TOKEN = "CLAUDE_CODE_OAUTH_TOKEN";
-const AGENTS = { review: "reviewer", second: "confirmer" } as const;
+/** The role each agent job names, as its command spells it. */
+const AGENTS = { review: "reviewer", look: '"$ROLE"', second: "confirmer" } as const;
 
 describe("the workflow that reviews outside pull requests", () => {
-  it("starts on a timer and by hand, one run at a time, never on a pull request's event", () => {
-    expect(Object.keys(workflow.on).toSorted()).toEqual(["schedule", "workflow_dispatch"]);
+  it("starts by hand alone while nothing it says is posted, one run at a time", () => {
+    expect(GITHUB_REVIEWS).toBe(false);
+    expect(Object.keys(workflow.on)).toEqual(["workflow_dispatch"]);
     expect(workflow.concurrency).toEqual({ group: "outside-review", "cancel-in-progress": false });
   });
 
-  it("checks out main alone, on GitHub's own Ubuntu, with a time cap and no cache", () => {
+  it("checks out main alone, on GitHub's own Ubuntu, with a time cap", () => {
     for (const [id, job] of jobs) {
       expect(job["runs-on"], id).toBe("ubuntu-24.04");
       expect(job["timeout-minutes"], id).toBeGreaterThan(0);
       for (const step of job.steps) {
-        expect(step.uses ?? "", id).not.toMatch(/^actions\/cache/);
-        expect(step.with?.cache, id).toBeUndefined();
         expect(step.run ?? "", id).not.toMatch(/\$\{\{/);
         if (!step.uses?.startsWith("actions/checkout@")) continue;
         expect(step.with?.ref, id).toBeUndefined();
@@ -65,6 +70,20 @@ describe("the workflow that reviews outside pull requests", () => {
         expect(step.with?.["persist-credentials"], id).toBe(false);
       }
     }
+  });
+
+  // Only the jobs named here may reach a cache, which an earlier run can have written. An action of
+  // this repository's own can hold one unseen, so each counts as one.
+  it("uses a cache in the checks job alone, for pnpm, before the change is on the machine", () => {
+    const reaches = (step: Step) =>
+      /^\.|cache/i.test(step.uses ?? "") || step.with?.cache !== undefined;
+    expect(
+      jobs.flatMap(([id, { steps }]) => steps.filter(reaches).map(({ uses }) => `${id} ${uses}`)),
+    ).toEqual(["checks ./.github/actions/pnpm"]);
+    const steps = workflow.jobs.checks!.steps;
+    const fetched = steps.findIndex((step) => step.name === "Fetch the version as git objects");
+    expect(fetched).toBeGreaterThan(-1);
+    expect(steps.findIndex(reaches)).toBeLessThan(fetched);
   });
 
   it("gives a write to the posting job alone, on main alone, and only once something is to be said", () => {
@@ -89,7 +108,7 @@ describe("the workflow that reviews outside pull requests", () => {
     expect(runs("refs/heads/main", "true", "success", "50@…")).toBe(false);
   });
 
-  it("names the plan's token only in the two agent steps, in jobs of the intake environment", () => {
+  it("names the plan's token only in the agent steps, in jobs of the intake environment", () => {
     for (const [id, job] of jobs) {
       const naming = job.steps.filter((step) => JSON.stringify(step).includes(TOKEN));
       const role = AGENTS[id as keyof typeof AGENTS];
@@ -101,12 +120,13 @@ describe("the workflow that reviews outside pull requests", () => {
       expect(job.env!.LIST_ATTEMPT, id).toBe("${{ needs.list.outputs.attempt }}");
       expect(job.permissions, id).toEqual({ contents: "read" });
     }
-    expect(JSON.stringify(workflow).split("secrets.")).toHaveLength(3);
+    expect(JSON.stringify(workflow).split("secrets.")).toHaveLength(4);
+    expect(workflow.jobs.look!.strategy!.matrix!.role).toEqual([...LOOKS]);
   });
 
-  it("gives both readers file reads inside the checkout and nothing else", () => {
-    for (const role of Object.values(AGENTS)) {
-      const { tools, model } = ROLES[role];
+  it("gives every reader file reads inside the checkout and nothing else", () => {
+    for (const role of ["reviewer", ...LOOKS, "confirmer"]) {
+      const { tools, model } = ROLES[role as keyof typeof ROLES];
       expect(tools).toEqual(["Read", "Glob", "Grep"]);
       expect(model).toBe("claude-opus-5-5");
       const { allow, deny } = settingsFor(role, "/work/checkout").permissions;
@@ -122,17 +142,14 @@ describe("the workflow that reviews outside pull requests", () => {
     for (const id of Object.keys(AGENTS))
       expect(workflow.jobs[id]!.strategy!["max-parallel"], id).toBe(AT_ONCE);
     const named = (id: string) =>
-      workflowValue(
-        workflow.jobs[id]!.name.replace(/\$\{\{ matrix\.pick\.index \}\}/, "2").replace(
-          /^\$\{\{([\s\S]*)\}\}([\s\S]*)$/,
-          "${{ format('{0}$2', ($1)) }}",
-        ),
-        { github: { event_name: "schedule" } },
+      workflow.jobs[id]!.name.replace("${{ matrix.role }}", "states").replace(
+        "${{ matrix.pick.index }}",
+        "2",
       );
     expect(WORKFLOW).toBe("outside-review.yml");
-    expect(named("list")).toBe(`Every 30 minutes · ${JOBS.list}`);
+    expect(named("list")).toBe(`Manual request · ${JOBS.list}`);
     expect(named("review")).toMatch(JOBS.unit);
-    for (const id of ["list", "second", "decide", "post"])
+    for (const id of ["list", "checks", "look", "second", "decide", "post"])
       expect(named(id), id).not.toMatch(JOBS.unit);
   });
 });

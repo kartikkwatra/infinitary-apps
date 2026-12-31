@@ -873,6 +873,7 @@ While visual selection or cursor typing holds frame focus, the bridge moves or a
 The bridge's `visual-exit` and `visual-moved` messages carry only the box and closed cursor state (`mode`, bounded option count 0–9, field flag, carry flag, and focus-return signal `frame`/`buttons`/`card`), never card words; the window ignores `visual-moved` whenever focus rests outside that card, and honors `focus` and `mode` at most once for its own latest unexpired cursor request (and only a `focus` value that request can produce, never an accumulating credit, with visual starts never unlocking button focus, or while that frame already holds focus in active visual or cursor-typing mode), so a card's own script can never pull focus from the main message or another control, put the window into cursor mode at rest, or move focus onto a card's buttons unsolicited.
 While that frame holds the window's active cursor or visual mode in the same mode, a focus-less `visual-moved` may still refresh the strip's option/field state and scroll the card.
 The `annotate` message's `keys` flag only moves focus back to that card's body after Queue, instead of to Point at.
+Its `selected`, at most 240 characters, holds the words selected when the app's own lines are among them, for Copy and the Share panel's Hide selected words alone; no note keeps it.
 The messages add no frame permission, network access or host action declaration; sandbox tokens and CSP sources stay unchanged, and the bridge hash is repinned with its script.
 
 ## Personal details on screen

@@ -333,7 +333,7 @@ export function asPathsRead(text: string): { read: string; place: (at: number) =
     /(?<!\\)\//.test(word)
       ? word
       : word.replace(/\\+(?=\/)/g, (run, at: number) => {
-          leftOut.push(...Array<number>(run.length).fill(start + at - leftOut.length));
+          leftOut.push(...new Array<number>(run.length).fill(start + at - leftOut.length));
           return "";
         }),
   );

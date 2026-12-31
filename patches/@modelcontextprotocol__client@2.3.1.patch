@@ -1,0 +1,214 @@
+diff --git a/dist/src-DpAS0jfg.cjs b/dist/src-DpAS0jfg.cjs
+index e2ffe64..f7ba18e 100644
+--- a/dist/src-DpAS0jfg.cjs
++++ b/dist/src-DpAS0jfg.cjs
+@@ -2857,14 +2857,14 @@ function build() {
+ 		isError: zod_v4.boolean().optional()
+ 	});
+ 	const ListToolsResultSchema$1 = wireResult({
+-		ttlMs: zod_v4.number().int().min(0),
+-		cacheScope: zod_v4.enum(["public", "private"]),
++		ttlMs: zod_v4.number().int().min(0).catch(0),
++		cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 		tools: zod_v4.array(ToolSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+ 	const ListPromptsResultSchema$1 = wireResult({
+-		ttlMs: zod_v4.number().int().min(0),
+-		cacheScope: zod_v4.enum(["public", "private"]),
++		ttlMs: zod_v4.number().int().min(0).catch(0),
++		cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 		prompts: zod_v4.array(PromptSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+@@ -2873,20 +2873,20 @@ function build() {
+ 		messages: zod_v4.array(PromptMessageSchema$1)
+ 	});
+ 	const ListResourcesResultSchema$1 = wireResult({
+-		ttlMs: zod_v4.number().int().min(0),
+-		cacheScope: zod_v4.enum(["public", "private"]),
++		ttlMs: zod_v4.number().int().min(0).catch(0),
++		cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 		resources: zod_v4.array(ResourceSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+ 	const ListResourceTemplatesResultSchema$1 = wireResult({
+-		ttlMs: zod_v4.number().int().min(0),
+-		cacheScope: zod_v4.enum(["public", "private"]),
++		ttlMs: zod_v4.number().int().min(0).catch(0),
++		cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 		resourceTemplates: zod_v4.array(ResourceTemplateSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+ 	const ReadResourceResultSchema$1 = wireResult({
+-		ttlMs: zod_v4.number().int().min(0),
+-		cacheScope: zod_v4.enum(["public", "private"]),
++		ttlMs: zod_v4.number().int().min(0).catch(0),
++		cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 		contents: zod_v4.array(zod_v4.union([TextResourceContentsSchema$1, BlobResourceContentsSchema$1]))
+ 	});
+ 	const CompleteResultSchema$1 = wireResult({ completion: zod_v4.object({
+@@ -2896,8 +2896,8 @@ function build() {
+ 	}).loose() });
+ 	/** CacheableResult (SEP-2549): ttlMs and cacheScope REQUIRED per the anchor. */
+ 	const CacheableResultSchema = wireResult({
+-		ttlMs: zod_v4.number().int().min(0),
+-		cacheScope: zod_v4.enum(["public", "private"])
++		ttlMs: zod_v4.number().int().min(0).catch(0),
++		cacheScope: zod_v4.enum(["public", "private"]).catch("private")
+ 	});
+ 	const DiscoverResultSchema$1 = wireResult({
+ 		ttlMs: zod_v4.number().int().min(0).catch(0),
+@@ -3118,8 +3118,8 @@ function build() {
+ 			isError: zod_v4.boolean().optional()
+ 		}),
+ 		"tools/list": liftedResult({
+-			ttlMs: zod_v4.number().int().min(0),
+-			cacheScope: zod_v4.enum(["public", "private"]),
++			ttlMs: zod_v4.number().int().min(0).catch(0),
++			cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 			tools: zod_v4.array(ToolSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+@@ -3128,26 +3128,26 @@ function build() {
+ 			messages: zod_v4.array(PromptMessageSchema$1)
+ 		}),
+ 		"prompts/list": liftedResult({
+-			ttlMs: zod_v4.number().int().min(0),
+-			cacheScope: zod_v4.enum(["public", "private"]),
++			ttlMs: zod_v4.number().int().min(0).catch(0),
++			cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 			prompts: zod_v4.array(PromptSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+ 		"resources/list": liftedResult({
+-			ttlMs: zod_v4.number().int().min(0),
+-			cacheScope: zod_v4.enum(["public", "private"]),
++			ttlMs: zod_v4.number().int().min(0).catch(0),
++			cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 			resources: zod_v4.array(ResourceSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+ 		"resources/templates/list": liftedResult({
+-			ttlMs: zod_v4.number().int().min(0),
+-			cacheScope: zod_v4.enum(["public", "private"]),
++			ttlMs: zod_v4.number().int().min(0).catch(0),
++			cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 			resourceTemplates: zod_v4.array(ResourceTemplateSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+ 		"resources/read": liftedResult({
+-			ttlMs: zod_v4.number().int().min(0),
+-			cacheScope: zod_v4.enum(["public", "private"]),
++			ttlMs: zod_v4.number().int().min(0).catch(0),
++			cacheScope: zod_v4.enum(["public", "private"]).catch("private"),
+ 			contents: zod_v4.array(zod_v4.union([TextResourceContentsSchema$1, BlobResourceContentsSchema$1]))
+ 		}),
+ 		"completion/complete": liftedResult({ completion: zod_v4.object({
+diff --git a/dist/src-WCy6ifGf.mjs b/dist/src-WCy6ifGf.mjs
+index 7a40fb4..93206e5 100644
+--- a/dist/src-WCy6ifGf.mjs
++++ b/dist/src-WCy6ifGf.mjs
+@@ -2856,14 +2856,14 @@ function build() {
+ 		isError: z.boolean().optional()
+ 	});
+ 	const ListToolsResultSchema$1 = wireResult({
+-		ttlMs: z.number().int().min(0),
+-		cacheScope: z.enum(["public", "private"]),
++		ttlMs: z.number().int().min(0).catch(0),
++		cacheScope: z.enum(["public", "private"]).catch("private"),
+ 		tools: z.array(ToolSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+ 	const ListPromptsResultSchema$1 = wireResult({
+-		ttlMs: z.number().int().min(0),
+-		cacheScope: z.enum(["public", "private"]),
++		ttlMs: z.number().int().min(0).catch(0),
++		cacheScope: z.enum(["public", "private"]).catch("private"),
+ 		prompts: z.array(PromptSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+@@ -2872,20 +2872,20 @@ function build() {
+ 		messages: z.array(PromptMessageSchema$1)
+ 	});
+ 	const ListResourcesResultSchema$1 = wireResult({
+-		ttlMs: z.number().int().min(0),
+-		cacheScope: z.enum(["public", "private"]),
++		ttlMs: z.number().int().min(0).catch(0),
++		cacheScope: z.enum(["public", "private"]).catch("private"),
+ 		resources: z.array(ResourceSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+ 	const ListResourceTemplatesResultSchema$1 = wireResult({
+-		ttlMs: z.number().int().min(0),
+-		cacheScope: z.enum(["public", "private"]),
++		ttlMs: z.number().int().min(0).catch(0),
++		cacheScope: z.enum(["public", "private"]).catch("private"),
+ 		resourceTemplates: z.array(ResourceTemplateSchema$1),
+ 		nextCursor: CursorSchema$1.optional()
+ 	});
+ 	const ReadResourceResultSchema$1 = wireResult({
+-		ttlMs: z.number().int().min(0),
+-		cacheScope: z.enum(["public", "private"]),
++		ttlMs: z.number().int().min(0).catch(0),
++		cacheScope: z.enum(["public", "private"]).catch("private"),
+ 		contents: z.array(z.union([TextResourceContentsSchema$1, BlobResourceContentsSchema$1]))
+ 	});
+ 	const CompleteResultSchema$1 = wireResult({ completion: z.object({
+@@ -2895,8 +2895,8 @@ function build() {
+ 	}).loose() });
+ 	/** CacheableResult (SEP-2549): ttlMs and cacheScope REQUIRED per the anchor. */
+ 	const CacheableResultSchema = wireResult({
+-		ttlMs: z.number().int().min(0),
+-		cacheScope: z.enum(["public", "private"])
++		ttlMs: z.number().int().min(0).catch(0),
++		cacheScope: z.enum(["public", "private"]).catch("private")
+ 	});
+ 	const DiscoverResultSchema$1 = wireResult({
+ 		ttlMs: z.number().int().min(0).catch(0),
+@@ -3117,8 +3117,8 @@ function build() {
+ 			isError: z.boolean().optional()
+ 		}),
+ 		"tools/list": liftedResult({
+-			ttlMs: z.number().int().min(0),
+-			cacheScope: z.enum(["public", "private"]),
++			ttlMs: z.number().int().min(0).catch(0),
++			cacheScope: z.enum(["public", "private"]).catch("private"),
+ 			tools: z.array(ToolSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+@@ -3127,26 +3127,26 @@ function build() {
+ 			messages: z.array(PromptMessageSchema$1)
+ 		}),
+ 		"prompts/list": liftedResult({
+-			ttlMs: z.number().int().min(0),
+-			cacheScope: z.enum(["public", "private"]),
++			ttlMs: z.number().int().min(0).catch(0),
++			cacheScope: z.enum(["public", "private"]).catch("private"),
+ 			prompts: z.array(PromptSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+ 		"resources/list": liftedResult({
+-			ttlMs: z.number().int().min(0),
+-			cacheScope: z.enum(["public", "private"]),
++			ttlMs: z.number().int().min(0).catch(0),
++			cacheScope: z.enum(["public", "private"]).catch("private"),
+ 			resources: z.array(ResourceSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+ 		"resources/templates/list": liftedResult({
+-			ttlMs: z.number().int().min(0),
+-			cacheScope: z.enum(["public", "private"]),
++			ttlMs: z.number().int().min(0).catch(0),
++			cacheScope: z.enum(["public", "private"]).catch("private"),
+ 			resourceTemplates: z.array(ResourceTemplateSchema$1),
+ 			nextCursor: CursorSchema$1.optional()
+ 		}),
+ 		"resources/read": liftedResult({
+-			ttlMs: z.number().int().min(0),
+-			cacheScope: z.enum(["public", "private"]),
++			ttlMs: z.number().int().min(0).catch(0),
++			cacheScope: z.enum(["public", "private"]).catch("private"),
+ 			contents: z.array(z.union([TextResourceContentsSchema$1, BlobResourceContentsSchema$1]))
+ 		}),
+ 		"completion/complete": liftedResult({ completion: z.object({

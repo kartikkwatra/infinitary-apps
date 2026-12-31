@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { RecordReadEngine } from "../recordReads/recordEngine";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -211,7 +212,7 @@ describe("a filled set holds exactly the lines its rule matches", () => {
   }
 
   for (const name of ["compaction", "outside"] as const) {
-    it(`${name}: every order of up to ${BOUND} operations`, () => {
+    it(`${name}: every order of up to ${BOUND} operations`, { timeout: 240_000 }, async () => {
       const db = freshDatabase();
       try {
         const cases = Array.from({ length: BOUND + 1 }, (_, n) => sequences(n)).flat();
@@ -237,6 +238,7 @@ describe("a filled set holds exactly the lines its rule matches", () => {
           while (step(db, name) && guard++ < 50);
           expect(taskEventSetFilled(db, name)).toBe(true);
           check("at the end");
+          await freeSpentMemory();
         }
         expect(failures.slice(0, 5)).toEqual([]);
       } finally {

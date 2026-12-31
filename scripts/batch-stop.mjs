@@ -176,8 +176,8 @@ function confirmMatrixEnded(jobs) {
 
 /** The Windows check's jobs after its build, one per journey (windows.yml's check), all of which a batch runs. */
 const WINDOWS_CHECKS = [
-  " · Install and run the Windows app (fresh Windows 11)",
-  " · Show the card overlay over a game (fresh Windows 11)",
+  " · Install and run the Windows app (",
+  " · Show the card overlay over a game (",
 ];
 
 function windowsEnded(jobs) {
@@ -192,7 +192,7 @@ function windowsEnded(jobs) {
   // A successful build is not the end: its checks may not be listed yet, and
   // GitHub may list part of a matrix first, so the batch's checks end only
   // once each journey's job is listed and ended.
-  return WINDOWS_CHECKS.every((name) => windows.some((job) => job.name.endsWith(name) && completed(job)));
+  return WINDOWS_CHECKS.every((name) => windows.some((job) => job.name.includes(name) && completed(job)));
 }
 
 /**

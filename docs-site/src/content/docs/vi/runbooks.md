@@ -137,6 +137,8 @@ Hãy nhờ thuyền phó sao chép một quy trình tích hợp sẵn, chẳng h
 1. Thuyền phó sao chép toàn bộ quy trình vào **Thư mục quy trình của bạn**, dưới một tên mới.
 2. Bản sao được liệt kê dưới **Của bạn** và bắt đầu ở trạng thái tắt, nên chưa có gì thay đổi.
 3. Tự thay đổi bản sao, hoặc nhờ thuyền phó thay đổi nó.
+   Quy tắc kiểm thử, Các mức độ kỹ lưỡng và Đặt tên commit và PR giữ các quy tắc riêng, ngắn hơn, cho những thủy thủ thay đổi dự án của bạn, trong các tệp có tên bắt đầu bằng `builder`.
+   Hãy thay đổi cả ở đó, nếu không những thủy thủ ấy sẽ không làm theo.
 4. Bật bản sao.
    Quy trình tích hợp sẵn sẽ tắt cùng lúc.
 

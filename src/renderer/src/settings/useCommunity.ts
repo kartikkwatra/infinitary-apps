@@ -1,5 +1,5 @@
 import type { ThisMac } from "@shared/devices";
-import type { MineItem } from "@shared/listingShare";
+import type { CopiesView } from "@shared/sharedCopies";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { followPolicyChanges } from "../app/followPolicy";
 import { useShellStore } from "../app/store";
@@ -10,7 +10,10 @@ import { useFound } from "./useFound";
 import { useSettingSave } from "./useSettingSave";
 
 /** Mine as this window last read it, drawn while the page opened again asks for a newer one. */
-let lastMine: MineItem[] | null = null;
+let lastMine: CopiesView | null = null;
+
+/** A first mate's computer from before linked copies answers the items alone. */
+const linksCopies = (thisMac: ThisMac | null) => !isView(thisMac) || thisMac.linksCopies === true;
 
 const lacksTabs = (thisMac: ThisMac | null) =>
   isView(thisMac) && thisMac.communityTabsNeedUpdateThere === true;
@@ -30,31 +33,53 @@ export function useCommunity() {
   const [mineFailed, setMineFailed] = useState(false);
   const newestMine = useRef(0);
 
-  const askMine = useCallback(async (): Promise<MineItem[] | "older" | "failed"> => {
-    // A reading that began before the window heard which home it shows ends after it.
-    if (tabsOlder || lacksTabs(useShellStore.getState().thisMac)) return "older";
-    return window.infinitary.listings.mine().catch(() => "failed" as const);
-  }, [tabsOlder]);
-  const hearMine = useCallback((answer: MineItem[] | "older" | "failed") => {
+  const askMine = useCallback(
+    async (fresh: boolean): Promise<CopiesView | "older" | "failed"> => {
+      // A reading that began before the window heard which home it shows ends after it.
+      if (tabsOlder || lacksTabs(useShellStore.getState().thisMac)) return "older";
+      const { listings } = window.infinitary;
+      const asked = linksCopies(useShellStore.getState().thisMac)
+        ? listings.copies(fresh)
+        : listings.mine().then((items) => ({ items, unmatched: [] }));
+      return asked.catch(() => "failed" as const);
+    },
+    [tabsOlder],
+  );
+  const hearMine = useCallback((answer: CopiesView | "older" | "failed") => {
     setMineFailed(answer === "failed");
     if (typeof answer === "string") return;
     lastMine = answer;
     setMine(answer);
   }, []);
 
-  const readMine = useCallback(async () => {
-    const asked = ++newestMine.current;
-    const was = lastMine;
-    const made = await askMine();
-    if (asked !== newestMine.current) return;
-    hearMine(made);
-    if (typeof made === "string") return;
-    // A share task that closed may have changed the list, which was last read before that.
-    const closed = was?.some(
-      (one) => one.open && !made.find(({ kind, id }) => kind === one.kind && id === one.id)?.open,
-    );
-    if (closed) void read.current();
-  }, [askMine, hearMine]);
+  const readMine = useCallback(
+    async (fresh = false) => {
+      const asked = ++newestMine.current;
+      const was = lastMine;
+      const made = await askMine(fresh);
+      if (asked !== newestMine.current) {
+        // The home kept what this read of GitHub said, which the newer answer may have missed.
+        if (fresh) void again.current();
+        return;
+      }
+      hearMine(made);
+      if (typeof made === "string") return;
+      // A share task that closed may have changed the list, which was last read before that.
+      const closed = was?.items.some(
+        (one) =>
+          one.open && !made.items.find(({ kind, id }) => kind === one.kind && id === one.id)?.open,
+      );
+      if (closed) void read.current();
+    },
+    [askMine, hearMine],
+  );
+  const again = useRef(async () => {});
+  again.current = readMine;
+  /** Draws Mine as it is, then asks GitHub how each shared copy stands now. */
+  const openMine = useCallback(async () => {
+    await readMine();
+    if (linksCopies(useShellStore.getState().thisMac)) await readMine(true);
+  }, [readMine]);
   /** Reads the public list again; Mine follows, since it says how its items stand in that list. */
   const read = useRef(async () => {});
   read.current = async () => {
@@ -110,13 +135,16 @@ export function useCommunity() {
   return {
     find,
     changed,
-    mine,
+    mine: mine?.items ?? null,
+    /** The person's listings no item of theirs is linked to. */
+    unmatched: mine?.unmatched ?? [],
     mineFailed,
     /** The first mate's computer's name, when its Infinitary is too old for Find, or for Added and Mine. */
     listsOlder: listsOlder ? computer : null,
     tabsOlder: tabsOlder ? computer : null,
     read: () => read.current(),
     readMine,
+    openMine,
     panels,
     runbooks: {
       ...runbooks,

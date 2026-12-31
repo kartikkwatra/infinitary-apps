@@ -102,6 +102,8 @@ export function crewCases(root: string, runs = RUNS): CrewCase[] {
             key: "BUILD",
             title: (kind === "largest-tool" ? "Call the largest tool and emit_card" : ASKS[kind]).slice(0, 64),
             status: "open",
+            // An answer reads the full instructions, a change a builder's short text, as in the app.
+            kind: KIND_KIND[kind] === "answer" ? "research" : "implement",
             autonomy: false,
             blocked_by: [],
           },

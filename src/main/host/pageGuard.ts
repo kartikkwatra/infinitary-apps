@@ -160,9 +160,10 @@ export function pickerGuard(
   // ends them at Return control. One rule makes that whole: the document
   // whose guard keeps a track is the one that opened its device, and the
   // browser ends the track when that document goes. So a call borrowed from
-  // another document opens no device here and copies no track live. Only a
-  // window this page opened, whose page may still hold the functions this
-  // guard gave it, has its tracks kept here beside its own guard.
+  // another document goes to that document's own guard or is refused, never
+  // to the browser from here, and copies no track live. Only a window
+  // this page opened, whose page may still hold the functions this guard gave
+  // it, has its tracks kept here beside its own guard.
   const tracks = { __proto__: null }, elementStreams = { __proto__: null };
   let trackCount = 0, elementStreamCount = 0;
   const media = globalThis.MediaStream && MediaStream.prototype;
@@ -271,6 +272,7 @@ export function pickerGuard(
         if (devicesOf && this !== apply(devicesOf, ownNavigator, [])) {
           const theirs = here && isObject(this) ? this.getUserMedia : undefined;
           if (typeof theirs === "function" && theirs !== getUserMedia) return apply(theirs, this, arguments);
+          if (here) return apply(reject, Pending, [refused()]);
           return opening(own, this, constraints, unasked);
         }
         const { kind, given } = mediaAsked(constraints);
@@ -288,6 +290,10 @@ export function pickerGuard(
           if (this !== ownNavigator) {
             const theirs = here && isObject(this) ? this[name] : undefined;
             if (typeof theirs === "function" && theirs !== older) return apply(theirs, this, arguments);
+            if (here) {
+              if (typeof failure === "function") apply(failure, undefined, [refused()]);
+              return;
+            }
             return openingOlder(own, this, constraints, success, failure, unasked);
           }
           const { kind, given } = mediaAsked(constraints);

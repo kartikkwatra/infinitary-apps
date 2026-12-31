@@ -286,7 +286,11 @@ describe("a failed start starts again once its computer has room", () => {
 describe("a hold behind another task", () => {
   const watched = (f: ReturnType<typeof fixture>) => {
     const wakes: TypedWake[] = [];
-    const holds = new HoldsBehind({ tasks: f.tasks, notify: (wake) => wakes.push(wake) });
+    const holds = new HoldsBehind({
+      tasks: f.tasks,
+      savedPlans: () => new Set(),
+      notify: (wake) => wakes.push(wake),
+    });
     return { wakes, holds };
   };
   const held = (f: ReturnType<typeof fixture>) => {

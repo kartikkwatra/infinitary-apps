@@ -23,6 +23,7 @@
   "projectsFolderNotBundled": "No se pudo empaquetar {path}: {reason}.",
   "projectsForgeAccountUpdate": "{name} debe actualizarse antes de poder trabajar en un proyecto que usa una de varias cuentas en el sitio que aloja su código.",
   "projectsHost": "el sitio que aloja el proyecto",
+  "projectsLeftCopyStays": "La copia de trabajo que esta tarea dejó en {copy} pertenece a otro repositorio y no se pudo guardar y quitar antes, así que la tarea no empezó: {error}",
   "projectsMoveAfterNew": "Un proyecto propio ({key})",
   "projectsMoveAfterRevive": "De nuevo su propio proyecto ({key})",
   "projectsMoveApply": "Aplicar traslado",

@@ -32,7 +32,7 @@ function bench(root = scratchDir("mcp-given-apps-")) {
     return true;
   });
   const open = () => new McpGivenApps(root, () => ({ forgetHidden }) as never as IntegrationKeys);
-  return { forgotten, open, file: join(root, "mcp-given-apps.json") };
+  return { forgotten, forgetHidden, open, file: join(root, "mcp-given-apps.json") };
 }
 
 describe("an app's secret given before its sign-in", () => {
@@ -74,6 +74,18 @@ describe("an app's secret given before its sign-in", () => {
     expect(h.forgotten).toEqual(["removed"]);
     await apps.sweep([{ id: "notes" }], GIVEN_AT + 30 * DAY + 1);
     expect(h.forgotten).toEqual(["removed", "kept"]);
+    expect(h.open().all()).toEqual([]);
+  });
+
+  // INF-23444: an app dropped while Secrets was locked left its copy there for good.
+  it("stays for a later sweep while Secrets cannot forget its secret", async () => {
+    const h = bench();
+    await h.open().take(app("removed", "mail"));
+    h.forgetHidden.mockResolvedValueOnce(false);
+    await h.open().sweep([], GIVEN_AT);
+    expect(h.open().names("removed")).toBe(true);
+    await h.open().sweep([], GIVEN_AT);
+    expect(h.forgotten).toEqual(["removed"]);
     expect(h.open().all()).toEqual([]);
   });
 

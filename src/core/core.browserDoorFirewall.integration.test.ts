@@ -88,6 +88,8 @@ describe.skipIf(process.platform !== "linux")(
         reconcile: async () => {},
         serves: () => true,
         servesName: () => false,
+        servesAnyDevice: () => false,
+        followAnyDevice: async () => {},
       });
       const pushed: DeviceAddresses[] = [];
       core.events.subscribe((channel, payload) => {

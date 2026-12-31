@@ -131,6 +131,33 @@ describe("a conversation on a computer that runs work", () => {
   });
 });
 
+// Intent: the captain's "these changes should be consistent across all crewmates not just claude":
+// a builder on a computer that runs work reads its guides' rules there, and no more fixed text.
+describe("a builder's short instructions on a computer that runs work", () => {
+  it("are left as the home wrote them, with the guides they lean on answered there", async () => {
+    const opened = async (builder: boolean) => {
+      const { commands, tools } = channel();
+      const at = await placed({ commands, homeChanges: CONTRACT_CHANGES.names });
+      at.spec.tools = [...at.spec.tools, "guide"];
+      if (builder) Object.assign(at.spec, { builderText: true, withoutSource: true });
+      await at.open();
+      const guide = tools[0]?.find((tool) => tool.name === "guide");
+      if (!guide) throw new Error("no guide command");
+      return {
+        cards: (await guide.run({ name: "cards" }, new AbortController().signal)).text,
+        instructions: at.opened[0]?.instructions.base,
+        sent: at.spec.instructions,
+      };
+    };
+    const builder = await opened(true);
+    expect(builder.cards).toContain("Never steer an unstarted builder");
+    expect(builder.instructions).toBe(builder.sent);
+    const other = await opened(false);
+    expect(other.cards).not.toContain("Never steer an unstarted builder");
+    expect(other.instructions).toContain("<infinitary_source>");
+  });
+});
+
 // Intent: INF-11366's approved plan, part 3, gap 2: the bare task command
 // there shows the task's state as it does at the home, read from the home
 // (`task-command-facts.md`).

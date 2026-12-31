@@ -1,11 +1,5 @@
-import { formatDate } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import {
-  SECRETS_CREW_OFF_WORDS,
-  SECRETS_WORDS,
-  type SecretAction,
-  type SecretsView,
-} from "@shared/secrets";
+import { SECRETS_CREW_OFF_WORDS, type SecretAction, type SecretsView } from "@shared/secrets";
 import { useShellStore } from "../app/store";
 import { isView } from "../devices/viewWords";
 
@@ -66,15 +60,4 @@ export function notInViews(there: string | null): string | undefined {
 /** The note on a control that needs the first mate's computer to confirm the person, which it cannot. */
 export function cannotConfirmNote(there: string | null): string {
   return there === null ? SECRETS_CREW_OFF_WORDS.note : SECRETS_CREW_OFF_WORDS.noteThere(there);
-}
-
-export function dayOf(at: number): string {
-  const day = new Date(at);
-  const today = new Date();
-  const start = (date: Date) =>
-    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((start(today) - start(day)) / 86_400_000);
-  if (days === 0) return SECRETS_WORDS.today;
-  if (days === 1) return SECRETS_WORDS.yesterday;
-  return formatDate(day, { month: "short", day: "numeric" });
 }

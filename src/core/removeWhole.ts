@@ -10,25 +10,39 @@ import { hostPlatformProfile } from "./platform";
  * Node does neither, so only a test inside Electron sees it. Every link goes
  * by itself first, and one that cannot be unlinked throws before the
  * recursive delete could go through it. `fs.promises.rm` keeps to the link.
+ *
+ * That `rmSync` also refuses a read-only file on Windows, such as a pack Git
+ * wrote or a copy of one, which `unlinkSync` takes. So after a refusal each
+ * file goes by itself. Its mode is never changed: a hard link shares it with
+ * a file outside.
  */
 export function removeTreeSync(path: string, options: { maxRetries?: number } = {}): void {
-  if (hostPlatformProfile().windows) {
-    const stat = lstatSync(path, { throwIfNoEntry: false });
-    if (stat?.isSymbolicLink()) {
-      unlinkSync(path);
-      return;
-    }
-    if (stat?.isDirectory()) unlinkInside(path);
+  const remove = () => rmSync(path, { recursive: true, force: true, ...options });
+  if (!hostPlatformProfile().windows) {
+    remove();
+    return;
   }
-  rmSync(path, { recursive: true, force: true, ...options });
+  unlinkEach(path, "links");
+  try {
+    remove();
+  } catch {
+    unlinkEach(path, "everything");
+    remove();
+  }
+}
+
+function unlinkEach(path: string, which: "links" | "everything"): void {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat?.isDirectory()) unlinkInside(path, which);
+  else if (stat && (stat.isSymbolicLink() || which === "everything")) unlinkSync(path);
 }
 
 // The listing's own types: Electron's `lstat` shows an `.asar` file as a folder.
-function unlinkInside(dir: string): void {
+function unlinkInside(dir: string, which: "links" | "everything"): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isSymbolicLink()) unlinkSync(path);
-    else if (entry.isDirectory()) unlinkInside(path);
+    if (entry.isDirectory()) unlinkInside(path, which);
+    else if (entry.isSymbolicLink() || which === "everything") unlinkSync(path);
   }
 }
 

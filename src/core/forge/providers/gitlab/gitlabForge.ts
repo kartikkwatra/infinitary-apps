@@ -11,8 +11,10 @@ import {
   type ForgeChange,
   type ForgeCheck,
   type ForgeCheckState,
+  type ForgeChecks,
   type ForgeComment,
   ForgeError,
+  type ForgeJob,
   type ForgeLocation,
   type ForgePull,
   type ForgePullOptions,
@@ -31,7 +33,7 @@ import { GitLabAttachments, gitlabStoryDestination } from "./attachments";
 import { GITLAB_READ_MAX_BYTES, GitLabClient, type GitLabOptions } from "./client";
 import { GitLabContributions } from "./contributions";
 import { GitLabProjects } from "./projects";
-import { gitlabDraftAsks, gitlabReview, gitlabRulesRequire } from "./reviews";
+import { gitlabApprovals, gitlabDraftAsks, gitlabReview, gitlabRulesRequire } from "./reviews";
 import { GitLabWorkflows, MERGE_REQUEST_REF } from "./workflows";
 
 /**
@@ -51,6 +53,12 @@ import { GitLabWorkflows, MERGE_REQUEST_REF } from "./workflows";
  *   for the same head stands for that ref, the way a rerun does, and sets
  *   every earlier one there aside; a pipeline GitLab leaves out of the ref's
  *   status, such as a child or scan pipeline, neither stands nor is set aside;
+ *   one GitLab made for an outside service's status alone (`external`) never
+ *   sets aside the project's own;
+ * - a pass only outside services gave is left out (`outsideOnly`) where the
+ *   project runs its own pipeline and has run none for the head, so the head
+ *   reads as one no check ran on; in a project whose checks all run outside
+ *   GitLab it counts;
  * - a reading opens at most `MAX_MERGE_COMMIT_READS` merged-result commits,
  *   newest first; one that might still speak for the head left unopened past
  *   them marks the reading incomplete, while pipelines needing no such read
@@ -175,6 +183,19 @@ const REF_STATUS_SOURCES = new Set([
   "merge_request_event",
   "external_pull_request_event",
 ]);
+
+/**
+ * Whether GitLab counts the pipeline toward its ref's status as the project's
+ * own: `external` is the source of one GitLab made to hold an outside
+ * service's status where the ref had none (docs/forge.md, "GitLab merge requests").
+ */
+function isOwn(pipeline: PipelineJson): boolean {
+  return (
+    pipeline.source !== undefined &&
+    pipeline.source !== "external" &&
+    REF_STATUS_SOURCES.has(pipeline.source)
+  );
+}
 
 export class GitLabForge implements Forge {
   readonly kind = "gitlab" as const;
@@ -405,7 +426,7 @@ export class GitLabForge implements Forge {
     return open ? this.changeOf(open) : null;
   }
 
-  async checks(change: ForgeChange, movedPast?: string) {
+  async checks(change: ForgeChange, movedPast?: string): Promise<ForgeChecks> {
     // A pushed branch with no merge request reads its commit's pipelines alone
     // (docs/forge.md, "Batches of your own").
     const iid = change.number;
@@ -421,13 +442,74 @@ export class GitLabForge implements Forge {
       newestOnEachRef: true,
     });
     const items: ForgeCheck[] = [];
+    const jobs: ForgeJob[] = [];
     let complete = ofRequest.length < 100 && onHead.length < 100 && !unopened;
+    /** The passed pipelines that hold outside services' statuses alone. */
+    const outside = new Set<number>();
+    let ownRan = false;
+    let ownSkipped = false;
     for (const pipeline of counted) {
       const read = await this.pipelineChecks(pipeline, counted.length > 1);
       items.push(...read.items);
+      jobs.push(...read.jobs);
       complete &&= read.complete;
+      const ran = isOwn(pipeline) && (read.items.length > 1 || (await this.ranOwnWork(pipeline)));
+      if (ran) ownRan = true;
+      else if (isOwn(pipeline)) ownSkipped = true;
+      if (!ran && pipeline.status === "success" && REF_STATUS_SOURCES.has(pipeline.source ?? ""))
+        outside.add(pipeline.id);
     }
-    return { items, complete };
+    const facts = { complete, ...(change.batch ? { jobs } : {}) };
+    if (outside.size === 0 || ownRan) return { items, ...facts };
+    if (!ownSkipped && !(await this.ranOnAnotherVersion(change, ofRequest, head)))
+      return { items, ...facts };
+    const left = (item: ForgeCheck) => item.run !== undefined && outside.has(item.run);
+    return {
+      items: items.filter((item) => !left(item)),
+      ...facts,
+      outsideOnly: items.filter(left).map((item) => item.name),
+    };
+  }
+
+  /**
+   * Whether an own pipeline whose jobs list is empty ran anything of the
+   * project's. GitLab lists neither trigger jobs nor outside statuses there,
+   * and a `[skip ci]` pipeline, made with no job, takes the outside statuses
+   * posted later and then reads as they do: only its trigger jobs tell the two apart.
+   */
+  private async ranOwnWork(pipeline: PipelineJson): Promise<boolean> {
+    if (pipeline.status !== "success" && pipeline.status !== "skipped") return true;
+    return (await this.pipelineLists(pipeline, "bridges")) > 0;
+  }
+
+  /** Whether the project's own pipeline ran for another version of the change. */
+  private async ranOnAnotherVersion(
+    change: ForgeChange,
+    ofRequest: PipelineJson[],
+    head: string,
+  ): Promise<boolean> {
+    const listed =
+      change.number === undefined
+        ? await this.pipelines(
+            `${this.sourcePath()}/pipelines?ref=${encodeURIComponent(change.branch)}&per_page=100`,
+          )
+        : ofRequest;
+    for (const pipeline of listed) {
+      if (!isOwn(pipeline) || pipeline.sha === head || pipeline.status === "skipped") continue;
+      if ((await this.pipelineLists(pipeline, "jobs")) > 0 || (await this.ranOwnWork(pipeline)))
+        return true;
+    }
+    return false;
+  }
+
+  /** How many jobs or trigger jobs (`bridges`) of a pipeline its first page lists. */
+  private async pipelineLists(pipeline: PipelineJson, what: "jobs" | "bridges"): Promise<number> {
+    const listed = await this.read(
+      `${this.pipelineProject(pipeline)}/pipelines/${pipeline.id}/${what}?per_page=1`,
+    );
+    // i18n-exempt: a failed reading's reason, as the other pipeline reads word theirs
+    if (!Array.isArray(listed)) throw unreadable(this.place, `pipeline #${pipeline.id}'s ${what}`);
+    return listed.length;
   }
 
   /** The project's pipelines GitLab reads running now, one read for the project. */
@@ -667,12 +749,18 @@ export class GitLabForge implements Forge {
       mergedSha !== undefined && mergedSha === head ? fastForwardStart(request) : undefined;
     const readiness = readinessOf(request);
     const open = request.state === "opened" || request.state === "locked";
-    // Only a merge request GitLab does not read clean may be held by a review.
+    const part = (name: "reviewers" | "approvals") =>
+      this.read(`${this.mergeRequestPath(number)}/${name}`);
+    const given = open && options?.approvals ? await gitlabApprovals(part) : undefined;
+    // A merge request GitLab reads clean is held by no review, unless the
+    // approvals read above say its rules still ask for one.
+    const status =
+      given && given.left > 0 && request.detailed_merge_status !== "requested_changes"
+        ? "not_approved"
+        : request.detailed_merge_status;
     const read =
-      open && readiness !== "clean"
-        ? await gitlabReview(request.detailed_merge_status, request.reviewers, (part) =>
-            this.read(`${this.mergeRequestPath(number)}/${part}`),
-          )
+      open && (readiness !== "clean" || status === "not_approved")
+        ? await gitlabReview(status, request.reviewers, part)
         : undefined;
     // A draft's eligible approvers: who its rules let approve once it is
     // ready, which GitLab requests from no one (docs/forge.md, "A project
@@ -717,6 +805,7 @@ export class GitLabForge implements Forge {
       ...withAuthor(pullAuthor(request.author?.id, request.author?.username)),
       readiness,
       ...(review ? { review } : {}),
+      ...(given ? { approvals: given.approvals } : {}),
       mergeable: null,
       mergeableState: request.detailed_merge_status ?? request.merge_status,
     };
@@ -913,7 +1002,8 @@ export class GitLabForge implements Forge {
    * (`REF_STATUS_SOURCES`), the newest on each ref stands for it and every
    * earlier one there is set aside, the way a rerun's newest attempt decides
    * on GitHub; one from another source neither stands for its ref nor is set
-   * aside. `unopened` says a merged result that might speak for the head went
+   * aside. An `external` one never sets aside the project's own there, only
+   * an earlier `external` one. `unopened` says a merged result that might speak for the head went
    * unread once `MAX_MERGE_COMMIT_READS` were spent, so `counted` may miss it.
    */
   private async headPipelines(
@@ -928,13 +1018,17 @@ export class GitLabForge implements Forge {
     const counted: PipelineJson[] = [];
     /** Refs, by project, whose newest own pipeline for the head already stands for them. */
     const decided = new Set<string>();
+    /** Refs whose newest `external` pipeline for the head was already counted. */
+    const decidedOutside = new Set<string>();
     let opened = 0;
     let unopened = false;
     for (const pipeline of newestFirst) {
       const ref = `${this.pipelineProject(pipeline)} ${pipeline.ref}`;
-      const own = pipeline.source !== undefined && REF_STATUS_SOURCES.has(pipeline.source);
+      const own = isOwn(pipeline);
+      const outside = pipeline.source === "external";
       // Set aside before any commit read, so an earlier merged result spends none.
-      if (newestOnEachRef && own && decided.has(ref)) continue;
+      if (newestOnEachRef && (own || outside) && decided.has(ref)) continue;
+      if (newestOnEachRef && outside && decidedOutside.has(ref)) continue;
       if (pipeline.sha !== head) {
         const merge = MERGE_REQUEST_REF.exec(pipeline.ref);
         if (!merge || iid === undefined || Number(merge[1]) !== iid || merge[2] === "head")
@@ -948,6 +1042,7 @@ export class GitLabForge implements Forge {
       }
       counted.push(pipeline);
       if (own) decided.add(ref);
+      if (outside) decidedOutside.add(ref);
     }
     return { counted: counted.sort((a, b) => a.id - b.id), unopened };
   }
@@ -970,12 +1065,20 @@ export class GitLabForge implements Forge {
     }
   }
 
-  /** A pipeline as checks: the pipeline itself, then each of its jobs (latest attempts only). */
+  /**
+   * A pipeline as checks: the pipeline itself, then each of its jobs (latest attempts only).
+   * `jobs` names the same jobs without the kind of pipeline a check's name may carry.
+   */
   private async pipelineChecks(
     pipeline: PipelineJson,
     several: boolean,
-  ): Promise<{ items: ForgeCheck[]; complete: boolean }> {
-    const what = pipelineKind(pipeline.ref);
+  ): Promise<{ items: ForgeCheck[]; jobs: ForgeJob[]; complete: boolean }> {
+    const named: ForgeJob[] = [];
+    const what =
+      pipeline.source === "external"
+        ? // i18n-exempt: a check's name as the crew reads it, like the kinds beside it
+          `${pipelineKind(pipeline.ref)}, from an outside service`
+        : pipelineKind(pipeline.ref);
     const items: ForgeCheck[] = [
       {
         name: `pipeline #${pipeline.id} (${what})`,
@@ -1003,11 +1106,12 @@ export class GitLabForge implements Forge {
           event: pipeline.source,
           ref: pipeline.ref,
         };
+        named.push({ name: check.name, state: check.manual ? "pending" : check.state });
         items.push(several ? { ...check, name: `${check.name} [${what}]` } : check);
       }
-      if (jobs.length < 100) return { items: pipelineQueue(items), complete: true };
+      if (jobs.length < 100) return { items: pipelineQueue(items), jobs: named, complete: true };
     }
-    return { items: pipelineQueue(items), complete: false };
+    return { items: pipelineQueue(items), jobs: named, complete: false };
   }
 
   private read(path: string): Promise<unknown> {

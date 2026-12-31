@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "bring-shared-changes",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Bring what changed on GitHub into your own panel",
+      "body": "When someone changes your shared panel or runbook on GitHub, press Bring it in, or Bring together when you changed yours too, in Settings, Community, Mine. A crewmate adds their changes to your copy, keeps your own, and shows one card that says in plain sentences what they do, who made them and whether they read or change more than before. Your copy stays as it is until you choose to bring them in, or to bring them in and share the result as a new version.",
+      "picture": {
+        "dark": "bring-shared-changes-dark.webp",
+        "light": "bring-shared-changes-light.webp",
+        "alt": "Part of a card for a clock panel both sides changed: what the change from GitHub does in a sentence, whether it reads or changes more than before, and what each side did in the one place they clash."
+      },
+      "docsSite": [
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

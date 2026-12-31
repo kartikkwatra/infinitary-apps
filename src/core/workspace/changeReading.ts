@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { generatedPaths, git, nearestAncestor } from "./git";
+import { nearestAncestor } from "./ancestry";
+import { generatedPaths, git } from "./git";
 import { OLDER_SEEDED_REF, SEEDED_REF } from "./workspaceRefs";
 
 /**

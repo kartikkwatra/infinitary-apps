@@ -36,7 +36,8 @@ export function initOverflowDir(dir: string): void {
   overflowDir = dir;
 }
 
-function dirFor(): string {
+/** The folder long texts are written to: the app's own, or the system's temporary one before boot. */
+export function overflowRoot(): string {
   return overflowDir ?? join(tmpdir(), FALLBACK_DIR_NAME);
 }
 
@@ -67,7 +68,7 @@ export function capWithOverflow(
 ): string {
   const { limit = MESSAGE_EXCERPT_LIMIT, keep = "head" } = opts;
   if (text.length <= limit && !opts.force) return text;
-  const dir = dirFor();
+  const dir = overflowRoot();
   const id = opts.byContent
     ? createHash("sha256").update(text).digest("hex").slice(0, 32)
     : opts.measure
@@ -91,7 +92,7 @@ export function capWithOverflow(
  * source (a job id) so repeated calls target the same file. `dir` stands in
  * for the app's own folder, for a text kept with its task.
  */
-export function overflowFilePath(tag: string, id: string, dir = dirFor()): string {
+export function overflowFilePath(tag: string, id: string, dir = overflowRoot()): string {
   return join(dir, `${tag}-${id}.txt`);
 }
 
@@ -133,7 +134,7 @@ export async function removeEarlierCommandOutput(): Promise<void> {
  * message sent while they go stays. Each is tried; the answer is the refusals.
  */
 export async function removeOverflowFiles(): Promise<unknown[]> {
-  const dir = dirFor();
+  const dir = overflowRoot();
   const refusals: unknown[] = [];
   let names: string[] = [];
   try {
@@ -246,6 +247,45 @@ export function withKeptFiles(
   }
   const block = [...lines, ...hints].join("\n");
   return [text, block].filter(Boolean).join("\n\n");
+}
+
+export type TextHandover = { name: string; savedPath: string; deliveredPath: string };
+
+/** A generated spill name survives a move to a different computer's overflow directory. */
+export function rebindTextPointers(text: string, handovers: readonly TextHandover[]): string {
+  if (!handovers.length) return text;
+  const byPath = new Map(handovers.map((file) => [file.savedPath, file.deliveredPath]));
+  const byName = new Map<string, string | null>();
+  for (const file of handovers) {
+    for (const name of [file.name, file.savedPath.split(/[/\\]/).at(-1) ?? ""]) {
+      const previous = byName.get(name);
+      byName.set(
+        name,
+        previous === undefined || previous === file.deliveredPath ? file.deliveredPath : null,
+      );
+    }
+  }
+  const oldSpill = new RegExp(
+    String.raw`^(?:/|[a-zA-Z]:[/\\]|\\\\)(?:[^\r\n]*[/\\])?overflow[/\\](${PASTED_TEXT_TAG}-[0-9a-f]{8}\.txt)$`,
+  );
+  const reconnect = (line: string, label: string, path: string, suffix = "") => {
+    const spill = oldSpill.exec(path)?.[1];
+    const delivered = byPath.get(path) ?? (spill ? byName.get(spill) : undefined);
+    return delivered ? `${label}${delivered}${suffix}` : line;
+  };
+  // Only the labeled legacy form has annotations; parentheses in a bare path can be filename characters.
+  return text
+    .replace(
+      /^(\[truncated \d+ (?:more|earlier) characters; full text: )([^\r\n]+)(\])$/gm,
+      reconnect,
+    )
+    .replace(/^(full text: )([^\r\n]+)$/gm, (line, label: string, path: string) =>
+      reconnect(line, label, path),
+    )
+    .replace(
+      /^(\[attached file: [^\]\r\n]+\](?:[^\r\n]*? |\r?\n)full text: )([^\r\n]+?)( \([^()/\\\r\n]*\))?$/gm,
+      reconnect,
+    );
 }
 
 export function withPastedFiles(

@@ -35,6 +35,8 @@ const requests = {
   signInCancel: "inf:integrations:sign-in-cancel", integrationRemove: "inf:integrations:remove",
   // INF-6342: the person's own Google client, kept from its file on the computer (docs/ios.md, "Google in Settings").
   keepClient: "inf:integrations:client",
+  // Issue 2439: that client is removed again before its account signs in (docs/ios.md, "Google in Settings").
+  forgetClient: "inf:integrations:forget-client",
   // The Google row's return check: back from Google Cloud, the phone asks the computer to check Google again (docs/ios.md, "Google in Settings").
   integrationCheck: "inf:integrations:check",
   // Several Google accounts: a sign-in that came back as another account is added as its own row or let go (docs/ios.md, "Google in Settings").
@@ -212,6 +214,9 @@ try {
   // INF-6817 piece 2: a phone lists it, and tells a home that lists it too how long its catch-up took to show.
   const { CATCH_UP_SHOWN: catchUpShownChange } = await runner.import<typeof import("../src/shared/connection.ts")>(join(REPO_ROOT, "src/shared/connection.ts"));
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${catchUpShownChange}.md`))) throw new Error(`No contract change ${catchUpShownChange}`);
+  // A phone lists it, and is sent only the cards that changed once it holds the list.
+  const { CARDS_DELTA: cardsDeltaChange, CARDS_DELTA_CHANNEL } = await runner.import<typeof import("../src/shared/cardChanges.ts")>(join(REPO_ROOT, "src/shared/cardChanges.ts"));
+  if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${cardsDeltaChange}.md`))) throw new Error(`No contract change ${cardsDeltaChange}`);
   // A phone lists it, and hears its removal as a frame its socket cannot lose.
   const { REMOVAL_NOTICE: removalNoticeChange } = await runner.import<typeof import("../src/shared/connection.ts")>(join(REPO_ROOT, "src/shared/connection.ts"));
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${removalNoticeChange}.md`))) throw new Error(`No contract change ${removalNoticeChange}`);
@@ -508,6 +513,8 @@ public enum PhoneContract {
     public static let callVoiceSections = ${JSON.stringify(callVoiceSectionsChange)}
     public static let callOutput = ${JSON.stringify(callOutputChange)}
     public static let callBetweenParts = ${JSON.stringify(callBetweenPartsChange)}
+    public static let cardsDelta = ${JSON.stringify(cardsDeltaChange)}
+    public static let changedCards = ${JSON.stringify(CARDS_DELTA_CHANNEL)}
     public static let callTurns = ${JSON.stringify(callTurnsChange)}
     public static let callElsewhere = ${JSON.stringify(callElsewhereChange)}
     public static let callTurnsKept = ${CALL_TURNS_KEPT}
@@ -664,11 +671,14 @@ ${Object.entries(browserFacts).map(([name, value]) => `    public static let ${n
   // Several Google accounts: the phone lists it once it draws a row per account (`google-accounts.md`).
   const googleAccountsChange = "google-accounts";
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${googleAccountsChange}.md`))) throw new Error(`No contract change ${googleAccountsChange}`);
+  // A computer that lists it removes a client file kept before its account signs in (`integration-forget-client.md`).
+  const forgetClientChange = "integration-forget-client";
+  if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${forgetClientChange}.md`))) throw new Error(`No contract change ${forgetClientChange}`);
   const google = integrationWords.INTEGRATION_KIND_NAMES.google;
   const sampleMac = { name: "{mac}" } as Parameters<typeof view.googleUpdateThereWords>[0];
   // The notice keeps the English Google reviewed; the words around it come from the catalog.
   const noticeGroups = notice.groups.map((group) => `        .init(heading: ${JSON.stringify(group.heading)}, items: [${group.items.map((item) => `.init(name: ${item.name ? JSON.stringify(item.name) : "nil"}, text: ${JSON.stringify(item.text)})`).join(", ")}])`).join(",\n");
-  const googleWords = `\npublic enum PhoneGoogleWords {\n    public static let signInReturn = ${JSON.stringify(SIGN_IN_RETURN)}\n    public static let accounts = ${JSON.stringify(googleAccountsChange)}\n    /// The first Google account's row id, the one row an older computer has.\n    public static let firstId = "google"\n    public static let setupPage = ${JSON.stringify(integrationWords.GOOGLE_CLIENT_SETUP_PAGE)}\n    public static let clientFileBytes = ${integrationWords.integrationClientFileSchema.maxLength}\n    /// Seconds between the computer's follow-up checks after a check that finds Google refusing (\`GOOGLE_FOLLOW_UP_WAITS_MS\`).\n    public static let followUpWaits: [Double] = [${integrationWords.GOOGLE_FOLLOW_UP_WAITS_MS.map((ms) => ms / 1000).join(", ")}]\n    public static let kind = "google"\n    public static let name = ${JSON.stringify(google)}\n    public struct Item: Sendable { public let name: String?; public let text: String }\n    public struct Group: Sendable { public let heading: String; public let items: [Item] }\n    public static let noticeTitle = ${JSON.stringify(notice.title)}\n    public static let noticeLead = ${JSON.stringify(notice.lead)}\n    public static let noticeGroups: [Group] = [\n${noticeGroups}\n    ]\n    public static let noticeClosing = ${JSON.stringify(notice.closing)}\n    public static let accept = ${JSON.stringify(notice.accept)}\n    public static let cancel = ${JSON.stringify(notice.cancel)}\n    public static let waiting = ${swiftWords(integrationWords.INTEGRATIONS_BROWSER_SIGN_IN_WORDS.waiting(google), { [google]: "name" })}\n    public static let again = ${swiftWords(integrationWords.INTEGRATIONS_BROWSER_SIGN_IN_WORDS.again)}\n    public static let stop = ${swiftWords(integrationWords.INTEGRATIONS_BROWSER_SIGN_IN_WORDS.cancel)}\n    public static let pasteLead = ${swiftWords(view.RETURN_PASTE_WORDS.lead(google), { [google]: "name" })}\n    public static let pasteLabel = ${swiftWords(view.RETURN_PASTE_WORDS.label(google), { [google]: "name" })}\n    public static let pastePlaceholder = ${swiftWords(view.RETURN_PASTE_WORDS.placeholder)}\n    public static let pasteRefused = ${swiftWords(view.RETURN_PASTE_WORDS.refused)}\n    public static func send(_ mac: String) -> String { ${swiftWords(view.RETURN_PASTE_WORDS.send(sampleMac), { "{mac}": "mac" })} }\n    public static func updateThere(_ mac: String) -> String { ${swiftWords(view.googleUpdateThereWords(sampleMac), { "{mac}": "mac" })} }\n}\n`;
+  const googleWords = `\npublic enum PhoneGoogleWords {\n    public static let signInReturn = ${JSON.stringify(SIGN_IN_RETURN)}\n    public static let accounts = ${JSON.stringify(googleAccountsChange)}\n    public static let forgetClient = ${JSON.stringify(forgetClientChange)}\n    /// The first Google account's row id, the one row an older computer has.\n    public static let firstId = "google"\n    public static let setupPage = ${JSON.stringify(integrationWords.GOOGLE_CLIENT_SETUP_PAGE)}\n    public static let clientFileBytes = ${integrationWords.integrationClientFileSchema.maxLength}\n    /// Seconds between the computer's follow-up checks after a check that finds Google refusing (\`GOOGLE_FOLLOW_UP_WAITS_MS\`).\n    public static let followUpWaits: [Double] = [${integrationWords.GOOGLE_FOLLOW_UP_WAITS_MS.map((ms) => ms / 1000).join(", ")}]\n    public static let kind = "google"\n    public static let name = ${JSON.stringify(google)}\n    public struct Item: Sendable { public let name: String?; public let text: String }\n    public struct Group: Sendable { public let heading: String; public let items: [Item] }\n    public static let noticeTitle = ${JSON.stringify(notice.title)}\n    public static let noticeLead = ${JSON.stringify(notice.lead)}\n    public static let noticeGroups: [Group] = [\n${noticeGroups}\n    ]\n    public static let noticeClosing = ${JSON.stringify(notice.closing)}\n    public static let accept = ${JSON.stringify(notice.accept)}\n    public static let cancel = ${JSON.stringify(notice.cancel)}\n    public static let waiting = ${swiftWords(integrationWords.INTEGRATIONS_BROWSER_SIGN_IN_WORDS.waiting(google), { [google]: "name" })}\n    public static let again = ${swiftWords(integrationWords.INTEGRATIONS_BROWSER_SIGN_IN_WORDS.again)}\n    public static let stop = ${swiftWords(integrationWords.INTEGRATIONS_BROWSER_SIGN_IN_WORDS.cancel)}\n    public static let pasteLead = ${swiftWords(view.RETURN_PASTE_WORDS.lead(google), { [google]: "name" })}\n    public static let pasteLabel = ${swiftWords(view.RETURN_PASTE_WORDS.label(google), { [google]: "name" })}\n    public static let pastePlaceholder = ${swiftWords(view.RETURN_PASTE_WORDS.placeholder)}\n    public static let pasteRefused = ${swiftWords(view.RETURN_PASTE_WORDS.refused)}\n    public static func send(_ mac: String) -> String { ${swiftWords(view.RETURN_PASTE_WORDS.send(sampleMac), { "{mac}": "mac" })} }\n    public static func updateThere(_ mac: String) -> String { ${swiftWords(view.googleUpdateThereWords(sampleMac), { "{mac}": "mac" })} }\n}\n`;
   // INF-3830 piece 2: the channels a panel on the phone may ask for and hear, from the read catalog every panel reads
   // through and the requests the desktop's panel host sends (docs/ios.md, "Panels"). Native code passes no other.
   const panelsChange = "panels-on-the-phone";
@@ -817,7 +827,7 @@ ${Object.entries(browserFacts).map(([name, value]) => `    public static let ${n
     ktConst("connectionPort", CONNECTION_PORT),
     ...Object.entries({
       callsOffered: callsOfferedChange, liveVoiceSources: liveVoiceSourcesChange, callVoiceMoves: callVoiceMovesChange,
-      callVoiceHeldPresses: callVoiceHeldPressesChange, callOutput: callOutputChange, callVoiceCardIds: callVoiceCardIdsChange, callVoiceSections: callVoiceSectionsChange, callBetweenParts: callBetweenPartsChange, callTurns: callTurnsChange, callElsewhere: callElsewhereChange, callTurnsKept: CALL_TURNS_KEPT, callEndLimited: callEndLimitedChange, callLive, firstmateTurn, callAudioInRate: CALL_AUDIO_IN_RATE, callAudioOutRate: CALL_AUDIO_OUT_RATE,
+      callVoiceHeldPresses: callVoiceHeldPressesChange, callOutput: callOutputChange, callVoiceCardIds: callVoiceCardIdsChange, callVoiceSections: callVoiceSectionsChange, callBetweenParts: callBetweenPartsChange, cardsDelta: cardsDeltaChange, changedCards: CARDS_DELTA_CHANNEL, callTurns: callTurnsChange, callElsewhere: callElsewhereChange, callTurnsKept: CALL_TURNS_KEPT, callEndLimited: callEndLimitedChange, callLive, firstmateTurn, callAudioInRate: CALL_AUDIO_IN_RATE, callAudioOutRate: CALL_AUDIO_OUT_RATE,
       takeBackMessage: takeBackChange, ownThemesWorked: ownThemesChange, themeLooks: themeLooksChange, crewGrouping: crewGroupingChange, crewGroupingNone: crewGroupingNoneChange,
       automationSeveralTimes: automationSeveralTimesChange, automationPreviewRule: automationPreviewRuleChange,
       communityFind: communityFindChange, communityTabs: communityTabsChange,
@@ -943,6 +953,7 @@ ${Object.entries(browserFacts).map(([name, value]) => `    public static let ${n
   if (clientFileLimit === null) throw new Error("The client file schema has no size limit");
   const ktGoogle = `\nobject PhoneGoogleWords {\n${[
     ktConst("signInReturn", SIGN_IN_RETURN), ktConst("accounts", googleAccountsChange),
+    ktConst("forgetClient", forgetClientChange),
     "    /** The first Google account's row id, the one row an older computer has. */",
     ktConst("firstId", "google"),
     ktConst("setupPage", integrationWords.GOOGLE_CLIENT_SETUP_PAGE),

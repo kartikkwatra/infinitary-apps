@@ -50,6 +50,6 @@ export function pngOfBytes(size: number) {
       },
     });
   const short = size - holding(0, 0).length;
-  const blocks = [...Array(12).keys()].find((n) => (short - 5 * n) % 12 === 0) as number;
+  const blocks = [...new Array(12).keys()].find((n) => (short - 5 * n) % 12 === 0) as number;
   return holding(blocks, (short - 5 * blocks) / 12);
 }

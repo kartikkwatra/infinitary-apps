@@ -17,7 +17,9 @@ import { storedReviewModelPickSchema } from "./reviewModelPick.ts";
  * Automation event rule names it), or the captain's word, which only the
  * captain or the first mate on their words brings back. Each but the word
  * waits through an Automation rule; each is a typed fact the host holds and
- * it reads no words.
+ * it reads no words. `backlog` on the word is a plan's Save and defer
+ * (docs/card-authoring.md, "The handoff"): the card's own started task goes
+ * back to the backlog in the same write, and its start brings the card back.
  */
 export const putOffUntilSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("close"), task: z.string().min(1).max(64) }),
@@ -28,9 +30,14 @@ export const putOffUntilSchema = z.discriminatedUnion("kind", [
     event: z.string().min(1).max(48),
     filter: z.record(z.string(), z.string()).optional(),
   }),
-  z.object({ kind: z.literal("word") }),
+  z.object({ kind: z.literal("word"), backlog: z.literal(true).optional() }),
 ]);
 export type PutOffUntil = z.infer<typeof putOffUntilSchema>;
+
+/** Whether a put-off saves its card's task to the backlog, where the task's start brings the card back. */
+export function savesToBacklog(until: PutOffUntil | undefined): boolean {
+  return until?.kind === "word" && until.backlog === true;
+}
 
 /**
  * What the captain left on a card when it was put off, given back when it
@@ -114,3 +121,13 @@ export const keptPutOffSchema = z.object({
     .optional(),
 });
 export type KeptPutOff = z.infer<typeof keptPutOffSchema>;
+
+/** The tasks whose plan the captain saved, each by the put-off that keeps its card. */
+export function savedPlanTasks(
+  kept: Iterable<{ putOff: Pick<KeptPutOff, "task" | "until"> }>,
+): ReadonlySet<string> {
+  const tasks = new Set<string>();
+  for (const { putOff } of kept)
+    if (putOff.task && savesToBacklog(putOff.until)) tasks.add(putOff.task);
+  return tasks;
+}

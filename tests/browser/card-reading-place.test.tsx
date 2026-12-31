@@ -226,18 +226,22 @@ async function framedVisit(id: string, scrolls: number): Promise<HTMLDivElement>
   return host.querySelector("[data-card-body]") as HTMLDivElement;
 }
 
+/** How much of what a body scrolls is the title and the lines under it, which open the scroller. */
+const lead = (body: HTMLElement) =>
+  (body.querySelector("[data-card-lead]") as HTMLElement).offsetHeight;
+
 test("a person's wheel over the words takes a card to its top when its place is past the body's end", async () => {
   const id = "read-fold-closed";
   const open = await framedVisit(id, FOLD_OPEN);
-  expect(open.scrollHeight - open.clientHeight).toBe(FOLD_OPEN);
-  open.scrollTop = FOLD_OPEN;
+  expect(open.scrollHeight - open.clientHeight).toBe(FOLD_OPEN + lead(open));
+  open.scrollTop = open.scrollHeight;
   await frames();
   for (const made of copies.splice(0)) made.retire();
 
   const closed = await framedVisit(id, FOLD_CLOSED);
-  expect(closed.scrollHeight - closed.clientHeight).toBe(FOLD_CLOSED);
+  expect(closed.scrollHeight - closed.clientHeight).toBe(FOLD_CLOSED + lead(closed));
   // The closest the body comes to the place it cannot hold.
-  expect(closed.scrollTop).toBe(FOLD_CLOSED);
+  expect(closed.scrollTop).toBe(FOLD_CLOSED + lead(closed));
   let heard = 0;
   closed.addEventListener("wheel", () => heard++);
   const ended = new Promise((done) => closed.addEventListener("scrollend", done, { once: true }));
@@ -280,23 +284,24 @@ test("the words being read stay where they are as a revision adds a line to the 
   const words = host.querySelector("iframe") as HTMLIFrameElement;
   const card = host.querySelector("[data-response-card]") as HTMLElement;
   const top = () => words.getBoundingClientRect().top - card.getBoundingClientRect().top;
-  const bodyTop = () => body.getBoundingClientRect().top;
 
-  // At its start nothing is read past, so the first words move down with the head.
-  const start = bodyTop();
+  // At its start nothing is read past, so the first words move down with the line.
+  const start = top();
   await draw("Revised 9:12 AM");
-  expect(bodyTop() - start).toBeGreaterThan(10);
+  expect(top() - start).toBeGreaterThan(10);
   expect(body.scrollTop).toBe(0);
   await draw("");
+  expect(top()).toBeCloseTo(start, 0);
 
   body.scrollTop = 200;
   await frames();
   const read = top();
+  const plain = lead(body);
   await draw("Revised 9:12 AM");
-  expect(bodyTop() - start).toBeGreaterThan(10);
+  expect(lead(body) - plain).toBeGreaterThan(10);
   expect(top()).toBeCloseTo(read, 0);
   await draw("");
-  expect(bodyTop()).toBeCloseTo(start, 0);
+  expect(lead(body)).toBe(plain);
   expect(top()).toBeCloseTo(read, 0);
 });
 
@@ -323,12 +328,14 @@ test("a card whose head and words are drawn together comes back to its reading p
   flushSync(() => root.render(<FramedCard id={id} scrolls={-SCROLLER} revised="" />));
   await frames();
   const body = host.querySelector("[data-card-body]") as HTMLDivElement;
-  const bodyTop = body.getBoundingClientRect().top;
+  const plain = lead(body);
   expect(body.scrollTop).toBe(0);
   flushSync(() =>
     root.render(<FramedCard id={id} scrolls={FOLD_OPEN} revised="Revised 9:12 AM" />),
   );
   await frames();
-  expect(body.getBoundingClientRect().top - bodyTop).toBeGreaterThan(10);
-  expect(body.scrollTop).toBe(PLACE);
+  const grown = lead(body) - plain;
+  expect(grown).toBeGreaterThan(10);
+  // The same words are at the top: the line that joined above them scrolls too.
+  expect(body.scrollTop).toBe(PLACE + grown);
 });

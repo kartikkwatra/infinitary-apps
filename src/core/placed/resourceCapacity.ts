@@ -6,6 +6,13 @@ export function memoryMarginBytes(totalBytes: number): number {
   return Math.max(512 * 1024 ** 2, totalBytes * 0.1);
 }
 
+/**
+ * The share of the crew's memory ceiling where Linux starts slowing its programs, and so the most of
+ * it the heavy-run line gives out (`crewCeiling`, ../crewGroups.ts). It lives here because the
+ * project's own scripts, which Node runs without a bundler, size their runs by it too.
+ */
+export const HIGH_SHARE = 0.9;
+
 /** The share of idle processors placement and admission may give out. */
 const IDLE_SHARE = 0.8;
 

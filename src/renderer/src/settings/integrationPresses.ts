@@ -23,7 +23,7 @@ export function rowErrors(
   return [...new Set(words)];
 }
 
-const drawRow =
+export const drawRow =
   (id: string, change: (row: IntegrationView) => IntegrationView): SettingDraw<IntegrationsView> =>
   (view) => ({
     ...view,

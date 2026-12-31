@@ -97,6 +97,7 @@ const PROMPT_LINE_CAP = 6;
 const NO_PASTES: PastedText[] = [];
 const NO_FILES: AttachedFile[] = [];
 const NO_IMAGES: ImageAttachment[] = [];
+const NO_LINES: CrewTranscript["lines"] = [];
 
 /**
  * One task's read, kept current by the app's read executor: null until it
@@ -618,7 +619,7 @@ export function CrewmateView({
   );
   const state: CrewState = detail ? crewStateOf(detail, live) : "idle";
   const working = state === "working";
-  const lines = transcript?.lines ?? [];
+  const lines = transcript?.lines ?? NO_LINES;
   const running = useMemo(() => runningCalls(lines, working), [lines, working]);
   const words = working || dock ? liveWords(transcript, live) : "";
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());

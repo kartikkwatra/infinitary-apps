@@ -55,6 +55,7 @@ export const WORK_LEFT_BEHIND: ReadonlySet<string> = new Set([
   "work.log",
   "guard.log",
   "silence-guard.json",
+  "memory-stops.json",
   "route.json",
   "route.lock",
   "running.lock",

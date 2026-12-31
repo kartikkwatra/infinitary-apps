@@ -91,8 +91,13 @@ const CARD = {
   title: "Release tonight or wait for the sign-in fix?",
   body: "<p>Wait for the fix, then release.</p><ul><li>The sign-in test still fails about one run in five.</li><li>Releasing tonight would put that failure in front of everyone who signs in.</li><li>Crewmate 1 is already working on the fix.</li></ul>",
   actions: [
-    { id: "release-tonight", label: "Release tonight" },
-    { id: "wait-for-fix", label: "Wait for the fix", default: true },
+    { id: "release-tonight", label: "Release tonight", follows: "Its author takes it from here." },
+    {
+      id: "wait-for-fix",
+      label: "Wait for the fix",
+      follows: "Its author takes it from here.",
+      default: true,
+    },
   ],
 };
 

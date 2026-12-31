@@ -13,6 +13,7 @@ import type {
   AutomationWatchPreviewOptions,
 } from "./automation";
 import type { BatchAnswer } from "./batches";
+import type { BatchNameFiles } from "./batchNames";
 import type { BuildMenu } from "./buildMenu";
 import type { CallAsk, SharedCall } from "./callShare";
 import type { CaptureKinds, CaptureStarted } from "./capture";
@@ -519,6 +520,8 @@ export type FirstmateApi = SignInsApi & {
     move: (repoIds: string[], target: RepoMoveTarget) => Promise<RepoMoveResult>;
     list: () => Promise<RepoView[]>;
     configure: (repoId: string, changes: RepoPolicyPatch) => Promise<RepoView>;
+    /** Which files name the batch branch name in use, before another is saved. */
+    batchNameFiles: (repoId: string, name: string) => Promise<BatchNameFiles>;
     /** Apply a waiting change to the repository's own settings file, at the commit shown. */
     applyFileSettings: (repoId: string, commit: string) => Promise<RepoView>;
     /** Answer a held batch of the captain's own approved changes: try again, or send changes back. */

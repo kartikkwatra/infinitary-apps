@@ -140,6 +140,7 @@ describe("a home budget laid on a computer's copies", () => {
       class: "no_headroom" as const,
       since: NOW - 2 * 3_600_000,
       resetsAt: MIDNIGHT,
+      budget: { usd: 10, period: "day" as const },
     };
     const spentAt = (at: number) =>
       budgetRow(
@@ -174,6 +175,26 @@ describe("a home budget laid on a computer's copies", () => {
         NOW,
       )?.accounts.find((entry) => entry.id === COPY_ID)?.cutOff,
     ).toBeUndefined();
+  });
+
+  // Review of outside issue #3155: a Save drops the home's row until its
+  // refresh lands, and the copy's work started in between.
+  it("holds the copy while the home's spent budget has no row", () => {
+    const homeHold = {
+      class: "no_headroom" as const,
+      since: NOW - 3_600_000,
+      resetsAt: new Date(2026, 10, 19).getTime(),
+      budget: { usd: 8, period: "day" as const },
+    };
+    const heldAt = (at: number) =>
+      withBudgetRows(
+        mini(null),
+        () => undefined,
+        () => homeHold,
+        at,
+      )?.accounts.find((entry) => entry.id === COPY_ID)?.cutOff;
+    expect(heldAt(NOW)).toEqual(homeHold);
+    expect(heldAt(homeHold.resetsAt)).toBeUndefined();
   });
 
   it("keeps a reading the computer took itself for the copy", () => {

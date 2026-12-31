@@ -33,6 +33,7 @@ const SET: { [K in keyof SessionSpec]?: Partial<HeldSpec> } = {
       mutable: false,
     },
   },
+  withoutSource: { withoutSource: true },
   binding: { binding: { backend: "pi", accountId: "acct_codex" } as HeldSpec["binding"] },
   model: { model: STARTER },
   speed: { speed: { requested: () => "fast", record: () => undefined } },
@@ -136,6 +137,15 @@ it("sends every SessionSpec field the coverage map names carried in the open a c
   }
 });
 
+// The captain: "these changes should be consistent across all crewmates not just claude", so a
+// builder on another computer opens the guides its short instructions name there.
+it("tells the computer a builder runs on that its instructions are the short ones", () => {
+  const guides = (guides: true | "builder") =>
+    askedSpec("claude", { ...BASE, callbacks: { guides } } as HeldSpec, THERE).builderText;
+  expect(guides("builder")).toBe(true);
+  expect(guides(true)).toBeUndefined();
+});
+
 it("sends a reader's fence to a computer that lists fenced-reader, and refuses any other", () => {
   const fenced = { ...BASE, fenced: true } as HeldSpec;
   expect(askedSpec("pi", fenced, THERE).fenced).toBe(true);
@@ -162,4 +172,10 @@ it("sends a task's container to a computer that lists project-runs-in, and refus
   expect(() => askedSpec("pi", contained, older)).toThrow(
     expect.objectContaining({ name: "ComputerBehindError", change: "project-runs-in" }),
   );
+});
+
+// INF-18980's goal, "Each provider's key is kept in Secrets": no other computer is given one.
+it("opens no conversation elsewhere for a task that runs in a cloud sandbox", () => {
+  const cloud = { ...BASE, runsIn: "cloud" } as HeldSpec;
+  expect(() => askedSpec("pi", cloud, THERE)).toThrow(/run in a cloud sandbox/);
 });

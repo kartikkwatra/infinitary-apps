@@ -117,8 +117,9 @@ export function UpdateChannelRow() {
 export function HomeChannelRow({ mac, changes }: { mac: ViewMac; changes: boolean }) {
   const update = useHomeUpdateState((state) => state.update);
   const picked = useSettingSave(readHomeUpdate);
+  const { apply } = picked;
   // Every reading of that computer's update is the row's saved view too.
-  useEffect(() => picked.apply(update), [picked.apply, update]);
+  useEffect(() => apply(update), [apply, update]);
   if (!update) return null;
   const name = mac.name;
   const known = homeChannel((picked.value ?? update).channel);

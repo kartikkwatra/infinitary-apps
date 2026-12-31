@@ -3,8 +3,10 @@ name: outside-start
 # Starts an outside pull request's checks once a review passed its exact
 # version or the one the crew brought up to date to it, and reruns its failed
 # or cancelled ones (docs/outside-intake.md, "Check starts";
-# scripts/intake/start-checks.mjs holds the whole rule). No model runs here. It
-# starts when a review's pass is written, when main's run ends and on a timer,
+# scripts/intake/start-checks.mjs holds the whole rule). A version's Linux
+# checks start first and its Mac run only once they passed; a crew update of a
+# version that passed everything has that Mac run deleted instead. No model runs
+# here. It starts when a review's pass is written, when main's run ends and on a timer,
 # which GitHub often fires hours late. While a version waits only for room, or
 # a run it started has not ended and may need a rerun, the job stays and looks
 # every 10 minutes, since the end of an automatic alpha raises no event; after

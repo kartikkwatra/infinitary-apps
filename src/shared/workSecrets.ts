@@ -147,25 +147,27 @@ export const placedSecretUseAnswerSchema = z.union([
          * Every secret it names is set to Always allowed, so it runs with no
          * card, only to a computer listing `secret-always-allowed`; or the
          * asking task's allowance covers it, `task`, only to a computer that
-         * also lists `secret-task-any-program`.
+         * also lists `secret-task-any-program`; or its project's yes,
+         * `project`, only to one that also lists `secret-project-yes`.
          */
-        allowedBy: z.enum(["setting", "task"]).optional(),
+        allowedBy: z.enum(["setting", "task", "project"]).optional(),
       }),
     ]),
   }),
   z.strictObject({
     receipt: placedSecretReceiptSchema.nullable(),
     /**
-     * The asking task's allowance covers this run: bind it again in place and
+     * The asking task's or its project's yes covers this run: bind it again in place and
      * start the script where it is (docs/secrets.md, "Allow for this task"),
      * only to a computer listing `secret-task-yes-elsewhere`.
      */
     inPlace: z.literal(true).optional(),
     /**
      * Every secret it names is set to Always allowed, so it runs with no
-     * card, only to a computer listing `secret-always-allowed`.
+     * card, only to a computer listing `secret-always-allowed`; or its
+     * project's yes covers it, only to one that also lists `secret-project-yes`.
      */
-    allowedBy: z.literal("setting").optional(),
+    allowedBy: z.enum(["setting", "project"]).optional(),
   }),
   z.strictObject({ ok: z.literal(true) }),
 ]);

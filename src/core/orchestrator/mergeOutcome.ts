@@ -173,6 +173,8 @@ export type MergeGuard = {
    * project whose merges need a review").
    */
   approval?: string;
+  /** The captain's click merges without the approval the project asks for (`MergeAuthorization.withoutApproval`). */
+  withoutApproval?: true;
   /** Absent for a pushed branch that merges in this person's batch. */
   prNumber?: number;
   unattended: boolean;

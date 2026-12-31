@@ -128,7 +128,7 @@ const SIGN_IN = {
   body: "<p>Aurora needs your account to hold the fare, so I paused the browser on its sign-in page.</p>",
   browser_handoff: HANDOFF,
   actions: [
-    { id: "leave", label: "Leave waiting" },
+    { id: "leave", label: "Leave waiting", follows: "Its author takes it from here." },
     {
       id: "sign-in",
       label: "Open browser and sign in",
@@ -158,7 +158,7 @@ function sendCard(...asks: string[]) {
     title: "Send the release issue to the notes project",
     body: "<p>The notes project tracks each release, so I asked to open its issue there.</p>",
     actions: [
-      { id: "not-now", label: "Not now" },
+      { id: "not-now", label: "Not now", follows: "Its author takes it from here." },
       ...asks.map((ask) => ({
         id: "",
         label: "",
@@ -281,7 +281,11 @@ describe("a crewmate's card that asks to send a kept write", () => {
     await h.emitCard.run(sendCard(ask.id));
     const card = h.own()[0];
     expect(card?.actions).toEqual([
-      expect.objectContaining({ id: "not-now", label: "Not now" }),
+      expect.objectContaining({
+        id: "not-now",
+        label: "Not now",
+        follows: "Its author takes it from here.",
+      }),
       expect.objectContaining({
         id: "send",
         label: sendWriteWords("GitHub"),
@@ -374,7 +378,7 @@ describe("a crewmate's write on a card", () => {
       title: "Which level comes first",
       body: "<p>The forest or the cave.</p>",
       actions: [
-        { id: "forest", label: "Forest", default: true },
+        { id: "forest", label: "Forest", follows: "Its author takes it from here.", default: true },
         { id: "cave", label: "Cave" },
       ],
     });
@@ -386,8 +390,8 @@ describe("a crewmate's write on a card", () => {
       expected_revision: before?.revision,
       contribution_reason: "The sea level is built too.",
       actions: [
-        { id: "forest", label: "Forest", default: true },
-        { id: "sea", label: " " },
+        { id: "forest", label: "Forest", follows: "Its author takes it from here.", default: true },
+        { id: "sea", label: " ", follows: "Its author takes it from here." },
       ],
     });
     expect(result.text).toContain(
@@ -1287,7 +1291,10 @@ describe('a crewmate\'s standing yes beside a kept write (docs/forge.md, "A yes 
     await expect(
       h.emitCard.run({
         ...crowded,
-        actions: [...crowded.actions, { id: "edit", label: "Change the reply" }],
+        actions: [
+          ...crowded.actions,
+          { id: "edit", label: "Change the reply", follows: "Its author takes it from here." },
+        ],
         standing: STANDING,
       }),
     ).rejects.toThrow("so the card declares at most its send and one other action.");

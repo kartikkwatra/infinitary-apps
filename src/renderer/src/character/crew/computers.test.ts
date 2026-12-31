@@ -133,7 +133,7 @@ describe("computer constellations", () => {
         .filter((c) => c.computerId === "a")
         .map((c) => c.plane)
         .sort(),
-    ).toEqual([...Array(24).fill(0), 1]);
+    ).toEqual([...new Array(24).fill(0), 1]);
     expect(frame.crew.find((c) => c.id === "b")?.plane).toBe(0);
     expect(frame.crew.find((c) => c.id === "home")?.computerId).toBe(HOME_COMPUTER);
     const before = frame.crew.map((c) => [c.id, c.x, c.y]);

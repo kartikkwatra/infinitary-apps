@@ -8,11 +8,12 @@ import {
   cardAnswerSchema,
   cardQuestionsGapSchema,
 } from "../cardAnswers";
+import { noteDrawnSchema } from "../cardNotes";
 import type { CardSectionKind } from "../cardSectionName";
 import type { CardWidth } from "../cardWidth";
 import type { MoveKey } from "../keyboard";
 import { offeredKeySchema } from "../keyboardOffer";
-import { KNOWLEDGE_ID_EXACT } from "../knowledgeReadArgs";
+import { DIRECTION_ID_EXACT, KNOWLEDGE_ID_EXACT } from "../knowledgeReadArgs";
 import { FRAME_LINK_HREF_MAX } from "../linkify";
 import type { OnScreenKind } from "../screenPatterns";
 import { TASK_KEY_EXACT } from "../taskKeys";
@@ -306,6 +307,8 @@ export const framePictureSchema = z.object({
    * nearest heading before it (INF-7148). Absent when the card names neither.
    */
   where: z.string().min(1).max(FRAME_PICTURE_WHERE_MAX).optional(),
+  /** What is around it as it stands now, on a card whose own script draws (`noteDrawnSchema`). */
+  drawn: noteDrawnSchema.optional().catch(undefined),
 });
 export type FramePicture = z.infer<typeof framePictureSchema>;
 
@@ -376,9 +379,18 @@ export type FrameAnswers = z.infer<typeof frameAnswersSchema> & {
  * A knowledge entry a card body names, as the bridge links it: its id, the
  * words its reference is read by, and the mark its standing takes - `ok`
  * for a finding checked with evidence, `warn` for one to recheck or with
- * differing evidence, `none` for the rest.
+ * differing evidence, `none` for the rest. `direction` marks a standing
+ * direction (docs/knowledge.md, "Directions a card names"), with the revision
+ * the host line that writes it read: it takes no mark, and the pointer or the
+ * keyboard resting on it is told. Its words stay out of the document, which
+ * the card's author scripts and may not be allowed to read.
  */
-export type FrameEntryRef = { id: string; label: string; tone: "ok" | "warn" | "none" };
+export type FrameEntryRef = {
+  id: string;
+  label: string;
+  tone: "ok" | "warn" | "none";
+  direction?: { revision?: number };
+};
 
 /** What the pointer or the keyboard did on a linked task key (FI3-594). */
 export const FRAME_TASK_GESTURES = ["rest", "leave", "open"] as const;
@@ -403,6 +415,17 @@ export type FrameTaskPoint = {
   box?: FrameBox;
 };
 
+/**
+ * A gesture on a linked knowledge reference, as the window hears it. Only a
+ * standing direction's `rest`, with its box, and `leave` are told.
+ */
+export type FrameEntryPoint = {
+  gesture: FrameTaskGesture;
+  id: string;
+  revision?: number;
+  box?: FrameBox;
+};
+
 /** A box in a frame's own viewport, as the frame measured it. */
 export const frameBoxSchema = z.object({
   top: z.number().finite(),
@@ -424,6 +447,11 @@ export const frameAnnotationTargetSchema = z.object({
     })
     .refine((s) => s.endPart !== undefined || s.end > s.start)
     .optional(),
+  /**
+   * What is around the pick as it stands now, on a card whose own script draws. One past its bounds
+   * is left out, so a page never costs the captain the note.
+   */
+  drawn: noteDrawnSchema.optional().catch(undefined),
 });
 export type FrameAnnotationTarget = z.infer<typeof frameAnnotationTargetSchema>;
 
@@ -437,6 +465,8 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
     focus: z.boolean(),
     /** Picked by keys in visual mode: after Queue, focus goes back to the words, not Point at. */
     keys: z.boolean().optional(),
+    /** The words selected, when the app's own lines are among them: the note quotes only the card's. No note keeps these. */
+    selected: z.string().min(1).max(240).optional(),
   }),
   z.object({ fm: fmMarker, type: z.literal("point-exit"), document: z.string() }),
   /** Visual mode ended in the frame (docs/keyboard.md, "Selecting words by keys"). */
@@ -679,12 +709,16 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
     /** Where the key sits in the frame's viewport; only a `rest` carries it. */
     box: frameBoxSchema.optional(),
   }),
-  /** A click or Enter on a linked knowledge reference: open its entry. */
+  /** A gesture on a linked knowledge reference; a frame built before gestures sends none, read as `open`. */
   z.object({
     fm: fmMarker,
     type: z.literal("entry"),
     document: z.string(),
-    id: z.string().regex(KNOWLEDGE_ID_EXACT),
+    id: z.string().regex(KNOWLEDGE_ID_EXACT).or(z.string().regex(DIRECTION_ID_EXACT)),
+    gesture: z.enum(FRAME_TASK_GESTURES).optional(),
+    revision: z.number().int().positive().optional(),
+    /** Where the reference sits in the frame's viewport; only a `rest` carries it. */
+    box: frameBoxSchema.optional(),
   }),
   z.object({ fm: fmMarker, type: z.literal("pong"), seq: correlationId }),
   frameAnswersSchema.extend({
@@ -698,6 +732,13 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   }),
 ]);
 export type FrameMessage = z.infer<typeof frameMessageSchema>;
+
+/** The words a report's pick was made by selecting, for Copy and Hide selected words; undefined for a part pressed. */
+export function selectedWords(
+  report: Extract<FrameMessage, { type: "annotate" }>,
+): string | undefined {
+  return report.selected ?? (report.target.span && report.target.excerpt);
+}
 
 /**
  * Why the host refused a request, in a closed vocabulary the template can
@@ -906,6 +947,8 @@ export type HostMessage =
     }
   /** The box the card's chrome holds over the document's top right, in CSS pixels. */
   | { fm: typeof FRAME_BRIDGE_VERSION; type: "inset"; width: number; height: number }
+  /** The window cuts the card's body off: its fact strip takes one line (docs/card-authoring.md, "The fact strip"). */
+  | { fm: typeof FRAME_BRIDGE_VERSION; type: "facts-cut"; cut: boolean }
   /**
    * A phone's Text Size reached a shown page (docs/ios.md, "Text size"): the factor its type tokens are the Mac's sizes
    * times, which only a phone's own rule reads. The Mac never sends it.

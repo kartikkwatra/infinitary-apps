@@ -93,8 +93,14 @@ it("shows the first mate the credits a ready run could start on, and records a c
       body: "<p>The plan resets on Dec 26. Running now spends credits.</p>",
       asking: true,
       actions: [
-        { id: "run-now", label: "Run it on credits" },
-        { id: "wait", label: "Wait for the reset", default: true, declines: true },
+        { id: "run-now", label: "Run it on credits", follows: "Its author takes it from here." },
+        {
+          id: "wait",
+          label: "Wait for the reset",
+          follows: "Its author takes it from here.",
+          default: true,
+          declines: true,
+        },
       ],
     });
     expect(shown().afterCards.map((card) => card.title)).toEqual([
@@ -131,8 +137,18 @@ it("brings the credits row back on the next beat until the first mate answers it
           asking: true,
           related: [row],
           actions: [
-            { id: "run-now", label: "Run it on credits" },
-            { id: "wait", label: "Wait for the reset", default: true, declines: true },
+            {
+              id: "run-now",
+              label: "Run it on credits",
+              follows: "Its author takes it from here.",
+            },
+            {
+              id: "wait",
+              label: "Wait for the reset",
+              follows: "Its author takes it from here.",
+              default: true,
+              declines: true,
+            },
           ],
         });
         expect(nextDue()).toBeGreaterThan(55);

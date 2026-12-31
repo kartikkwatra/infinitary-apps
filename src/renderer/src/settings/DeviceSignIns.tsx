@@ -123,6 +123,12 @@ function computerEdits(deviceId: string, save: DevicesSave) {
         ACCOUNT_DRAWS.pin(providerId, pinned),
         rowAt(id, "pin"),
       ),
+    tryAgain: (id: string) =>
+      edit(
+        () => accounts.tryAgain(id, deviceId),
+        ACCOUNT_DRAWS.tryAgain(id),
+        rowAt(id, "try-again"),
+      ),
     keepGoing: (id: string, on: boolean) =>
       edit(
         () => accounts.keepGoing(id, on, deviceId),
@@ -196,6 +202,7 @@ function computerActions(
     rename: (account, label) => edits.rename(account.id, label),
     setEnabled: (account, enabled) => edits.setEnabled(account.id, enabled),
     pin: (account) => edits.pin(account.providerId, account.id, account.pinned ? null : account.id),
+    tryAgain: (account) => edits.tryAgain(account.id),
     keepGoing: (account) => edits.keepGoing(account.id, !account.keepGoingOnCredits),
     remove: (account) => edits.remove(account.id),
     savedReset: (account) => applySavedReset(deviceId, account.id),

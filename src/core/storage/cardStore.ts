@@ -3,6 +3,7 @@ import type { PressedBuildSettings } from "@shared/buildSettings";
 import { mergeEffectOf } from "@shared/cardActionEffects";
 import { withPictureSizes } from "@shared/cardPictureSizes";
 import {
+  asksSideStep,
   type Card,
   type CardAction,
   type CardAnswer,
@@ -38,6 +39,7 @@ import {
   ACTION_OBSERVATIONS,
   type CaptainCardInput,
   CardEvidenceStore,
+  type ChoiceNotes,
   closingAction,
   type ObservationRow,
   OFFER_OBSERVATION,
@@ -66,7 +68,7 @@ import { presentationRead } from "./presentationReads";
 import { QuietUpdates } from "./quietUpdates";
 import { prepared } from "./statements";
 
-export { type CaptainCardInput, updateSightingId } from "./cardEvidenceStore";
+export { type CaptainCardInput, type ChoiceNotes, updateSightingId } from "./cardEvidenceStore";
 export type { CardRevision } from "./cardRowReaders";
 export type { ThreadSummary } from "./cardThreadStore";
 
@@ -847,7 +849,8 @@ export class CardStore {
    * prototyped and then built shows the prototype, sometimes a note, and a
    * completion card; the builder needs the one the captain chose on. So the
    * newest card the captain chose one of its actions on, else the newest
-   * card, and the merge decision only when it is all there is.
+   * card, and the merge decision or a side step's ask (`asksSideStep`) only
+   * when it is all there is.
    *
    * An answer task stays open while another of its cards asks, so several of
    * its cards can each have answered it, and the newest may not be the plan.
@@ -866,12 +869,7 @@ export class CardStore {
     offered?: string,
     permission?: (card: Card) => boolean,
   ): Card[] {
-    const rows = this.db
-      .prepare(
-        "SELECT * FROM cards WHERE task_id = ? AND author = 'crewmate' ORDER BY created_at DESC, id DESC",
-      )
-      .all(taskId) as (Row & { chosen_action: string | null })[];
-    const cards = rows.flatMap((row) => {
+    const cards = this.crewmateRows(taskId).flatMap((row) => {
       const card = fromRow(row);
       const { chosen_action: chosen } = row;
       if (!card || permission?.(card)) return [];
@@ -879,7 +877,9 @@ export class CardStore {
         chosen === null ? undefined : rowEnding({ ...row, chosen_action: chosen }, card.actions);
       return [{ card, ending, choice: ending && declaredChoice(ending, card.actions) }];
     });
-    const answers = cards.filter(({ card }) => !isMergeDecision(card.actions));
+    const answers = cards.filter(
+      ({ card }) => !isMergeDecision(card.actions) && !asksSideStep(card),
+    );
     const answering = answers.filter(({ card, ending }) => ending && answered?.(card, ending));
     if (answering.length > 1 || answering[0]?.ending?.how === "chose") {
       const plan = answering.filter(({ card }) => card.id === offered);
@@ -887,6 +887,23 @@ export class CardStore {
     }
     const newest = answers.find(({ choice }) => choice !== undefined) ?? answers[0] ?? cards[0];
     return newest ? [newest.card] : [];
+  }
+
+  /**
+   * Every card a task's own crewmate showed, newest first, merge decisions
+   * included: what tells the captain's newest word on the work, which can sit
+   * on a card `answersForTask` leaves out.
+   */
+  crewmateCards(taskId: string): Card[] {
+    return this.crewmateRows(taskId).flatMap((row) => fromRow(row) ?? []);
+  }
+
+  private crewmateRows(taskId: string): (Row & { chosen_action: string | null })[] {
+    return this.db
+      .prepare(
+        "SELECT * FROM cards WHERE task_id = ? AND author = 'crewmate' ORDER BY created_at DESC, id DESC",
+      )
+      .all(taskId) as (Row & { chosen_action: string | null })[];
   }
 
   /**
@@ -1233,6 +1250,10 @@ export class CardStore {
     return this.threads.threadStats(cardIds);
   }
 
+  cardsWithThread(cardIds: readonly string[]): Set<string> {
+    return this.threads.cardsWithThread(cardIds);
+  }
+
   threadStat(cardId: string): ThreadSummary | undefined {
     return this.threads.threadStat(cardId);
   }
@@ -1349,6 +1370,11 @@ export class CardStore {
 
   observations(cardId: string): CardObservation[] {
     return this.evidence.observations(cardId);
+  }
+
+  /** The notes each of the captain's choices on a card sent (`CardEvidenceStore.choiceNotes`). */
+  choiceNotes(cardId: string): ChoiceNotes[] {
+    return this.evidence.choiceNotes(cardId);
   }
 
   observationsForTask(taskId: string, upTo = Number.MAX_SAFE_INTEGER): CardObservation[] {

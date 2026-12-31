@@ -1513,7 +1513,7 @@ export async function startPhoneHome(
               },
             },
             actions: [
-              { id: "later", label: "Not yet" },
+              { id: "later", label: "Not yet", follows: "The chart waits on its branch." },
               {
                 id: "merge",
                 label: "Merge",

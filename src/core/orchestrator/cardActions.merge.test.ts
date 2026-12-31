@@ -884,6 +884,9 @@ describe("decision actions", () => {
         id: DECLINE_ACTION_ID,
         label: DECLINE_LABEL,
         labelSaid: { m: "cardDecline" },
+        follows:
+          "Says no to every choice and closes this card. None of them starts; words you type say why.",
+        followsSaid: { m: "cardFollowsDecline" },
         variant: "ghost",
         declines: true,
       },

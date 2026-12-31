@@ -583,7 +583,7 @@ test("a held batch whose checks ended draws no bar, failed names, fix lines or c
   const { host, draw, drawTasks } = mount();
   const failed = [
     "Merge batch · Batch stopped because a confirm failed again",
-    "Merge batch · Install and run the Windows app (fresh Windows 11)",
+    "Merge batch · Install and run the Windows app (fresh Windows)",
     "Merge batch · App journeys (Linux; serial group 5/6)",
     "Merge batch · Unit tests (Linux; group 1/3)",
     "Merge batch · Confirm failed Unit tests (Linux; group 1/3)",

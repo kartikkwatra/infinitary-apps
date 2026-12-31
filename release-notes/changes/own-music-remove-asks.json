@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "own-music-remove-asks",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Removing your own music now asks first",
+      "body": "In Settings, Remove under Your own music now names the style and asks before it goes. Cancel keeps it. Before, one click removed the style from every computer with no way to bring it back.",
+      "picture": {
+        "dark": "own-music-remove-asks-dark.webp",
+        "light": "own-music-remove-asks-light.webp",
+        "alt": "Settings asking whether to remove the style Late shift from every computer, with Cancel and Remove buttons"
+      },
+      "docsSite": ["settings"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

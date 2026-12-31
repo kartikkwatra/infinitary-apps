@@ -13,6 +13,7 @@ import {
   type NowGroup,
   nowGroupOf,
   nowGroupsOf,
+  REOPEN_PLAN_WORDS,
   TASK_PRIORITY_GROUPS,
   type TaskPriorityGroup,
   taskPriorityGroupOf,
@@ -209,7 +210,11 @@ export function rowStartOf(task: PanelTaskRow): RowStart | null {
   const allowance = task.moves?.["start-task"];
   if (!allowance) return null;
   return {
-    label: startMarks(task).startNotice ? m.nowPanelRowTryAgain() : m.nowPanelRowStart(),
+    label: startMarks(task).startNotice
+      ? m.nowPanelRowTryAgain()
+      : task.savedPlan
+        ? REOPEN_PLAN_WORDS.label
+        : m.nowPanelRowStart(),
     reason: allowance.ok ? null : allowance.text,
   };
 }

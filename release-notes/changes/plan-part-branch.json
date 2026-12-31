@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "plan-part-branch",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Work from a plan goes into the branch the plan names",
+      "body": "When a plan said its work goes into a branch such as release, the work it started could still go into your main branch. The plan card now shows the branch under each part that has one, and approving the plan sends that part's work there. A branch that doesn't exist yet is made when the plan starts if the plan says it is new; a misspelled one is caught before you see the card. Every merge card now names the branch its change goes into, and a pull request aimed at any other branch is stopped before it opens or merges.",
+      "picture": {
+        "dark": "plan-part-branch-dark.webp",
+        "light": "plan-part-branch-light.webp",
+        "alt": "A plan card's list of parts, with Goes into release under the first part and Goes into feature/readings, a new branch made from main when the plan starts, under the second"
+      },
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -349,7 +349,10 @@ describe("the signed channel workflow", () => {
           candidate.if === undefined ||
           workflowValue(candidate.if, { matrix: { lane: name }, inputs, steps: outcomes }) === true;
         if (candidate.id) outcomes[candidate.id] = { outcome: runs ? "success" : "skipped" };
-        if (runs && candidate.run) commands.push(candidate.id ?? candidate.name ?? candidate.run);
+        // A project action a step names by id, such as the window recorder, counts as a command too.
+        const command =
+          candidate.run ?? (candidate.uses?.startsWith("./") ? candidate.id : undefined);
+        if (runs && command) commands.push(candidate.id ?? candidate.name ?? command);
       }
       return commands;
     };
@@ -609,7 +612,7 @@ describe("the signed channel workflow", () => {
       ["batch-checks.yml mac-retry", "warn"],
       ["batch-checks.yml sweep", "warn"],
       // An outside pull request runs the batch's selection.
-      ["contributors.yml sweep", "warn"],
+      ["contributors-mac.yml sweep", "warn"],
       ["release.yml live-catalog", "only"],
     ]);
     expect(modes["release.yml verify"]).toBe("gate");

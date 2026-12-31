@@ -178,7 +178,7 @@ async function browserRequest(browser: { saved?: boolean }) {
       after: "fill in the passenger details",
     },
     actions: [
-      { id: "leave", label: "Leave waiting" },
+      { id: "leave", label: "Leave waiting", follows: "Its author takes it from here." },
       {
         id: "sign-in",
         label: BROWSER_SIGN_IN_STEP,
@@ -264,8 +264,8 @@ const INTEGRATION_ASK: IntegrationAsk = {
 };
 
 const ASK = [
-  { id: "two", label: "Two columns", default: true },
-  { id: "keep", label: "Keep it" },
+  { id: "two", label: "Two columns", follows: "Its author takes it from here.", default: true },
+  { id: "keep", label: "Keep it", follows: "Its author takes it from here." },
 ] satisfies CardAction[];
 
 /**
@@ -334,7 +334,7 @@ const KINDS: { name: string; reader: Reader; build: () => Promise<Built> }[] = [
             default: true,
             effect: { kind: "open", target: "settings" },
           },
-          { id: "later", label: "Later" },
+          { id: "later", label: "Later", follows: "Its author takes it from here." },
         ],
       });
       await h.endTurn();
@@ -474,7 +474,7 @@ const KINDS: { name: string; reader: Reader; build: () => Promise<Built> }[] = [
             default: true,
             effect: { kind: "open", target: "settings" },
           },
-          { id: "later", label: "Later" },
+          { id: "later", label: "Later", follows: "Its author takes it from here." },
         ],
       });
       h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");

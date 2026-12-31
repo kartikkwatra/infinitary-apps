@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "play-listing-launch-pictures",
+      "reason": "Store listing only: Google Play's pictures and words change in every language; nothing in the installed app changes."
+    }
+  ]
+}

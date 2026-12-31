@@ -903,6 +903,8 @@ export class AntigravitySession implements ModelSession {
   private noteShell(call: Record<string, unknown>): void {
     const callId = typeof call.toolCallId === "string" ? call.toolCallId : "";
     if (!callId || call.kind !== "execute") return;
+    // The program starts its commands inside its own process group, beside the helpers it keeps.
+    if (this.live?.acp.pid) processRoots.runsCommand(this.live.acp.pid);
     const args = toolArgsOf(call);
     const text = (...keys: string[]) =>
       keys.map((key) => args[key]).find((value): value is string => typeof value === "string");

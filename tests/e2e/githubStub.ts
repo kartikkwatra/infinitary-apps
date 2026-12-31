@@ -14,6 +14,7 @@ import { appLimits } from "./githubStubLimits";
 import { runningRuns } from "./githubStubRuns";
 import {
   type GitHubStub,
+  newestReviewsOf,
   STUB_REVIEW_REFUSAL,
   type StubAccount,
   type StubAsyncMerge,
@@ -94,6 +95,7 @@ export async function startGitHubStub(
 ): Promise<GitHubStub> {
   const webHost = options.host ?? "github.com";
   const log: string[] = [];
+  const branchesAsked: string[] = [];
   const writes: string[] = [];
   const openedIssues: Array<{ path: string; body: string }> = [];
   /** The open issue's state, which a PATCH closes or opens again. */
@@ -487,6 +489,7 @@ export async function startGitHubStub(
           // GitHub's review state of one pull request, which its REST reading does not carry.
           if (asked.query?.includes("reviewDecision")) {
             const review = reviewsHeld.get(asked.variables?.number ?? -1);
+            const newestReviews = newestReviewsOf(review);
             send(200, {
               data: {
                 repository: {
@@ -501,12 +504,8 @@ export async function startGitHubStub(
                           : { __typename: "User", login: who.login },
                       })),
                     },
-                    latestOpinionatedReviews: {
-                      nodes: (review?.changesBy ?? []).map((login) => ({
-                        state: "CHANGES_REQUESTED",
-                        author: { login },
-                      })),
-                    },
+                    latestOpinionatedReviews: newestReviews,
+                    counted: newestReviews,
                   },
                 },
               },
@@ -944,6 +943,7 @@ export async function startGitHubStub(
           }
           const head = url.searchParams.get("head") ?? "";
           const branch = head.slice(head.indexOf(":") + 1);
+          branchesAsked.push(branch);
           const found = opened.get(branch);
           if (
             found &&
@@ -1437,6 +1437,7 @@ export async function startGitHubStub(
       INFINITARY_GITHUB_ENTERPRISE_API_URL: `${base}/api/v3`,
     },
     requests: () => [...log],
+    branchesAsked: () => [...branchesAsked],
     writes: () => [...writes],
     openedIssues: () => [...openedIssues],
     commentsOn: (number) => (issueComments.get(number) ?? []).map((row) => row.body),

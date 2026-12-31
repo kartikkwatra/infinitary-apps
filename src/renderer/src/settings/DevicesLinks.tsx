@@ -104,7 +104,11 @@ export function WaysSection({
   onOpenExternal,
   tailnets,
   homePlace,
-}: DevicesTabViewProps) {
+  openToAnyone,
+}: DevicesTabViewProps & {
+  /** The web address any device can open now, or null while none can. */
+  openToAnyone: string | null;
+}) {
   const here = useHereAs();
   const firstMateName = useFirstMateName();
   if (!addresses) return null;
@@ -198,10 +202,11 @@ export function WaysSection({
           {priv.length === 0 && privateRow}
           {tailscaleRow}
           <WayRow
-            on={false}
+            on={openToAnyone !== null}
             title={WAYS_WORDS.internet}
-            line={here(WAYS_WORDS.internetLine)}
-            state={wayState(0, false)}
+            detail={openToAnyone ?? undefined}
+            line={here(openToAnyone ? WAYS_WORDS.internetOpen : WAYS_WORDS.internetLine)}
+            state={wayState(0, openToAnyone !== null)}
             way="internet"
           />
           <div className="fm-devices-ways-foot">

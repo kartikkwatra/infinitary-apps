@@ -41,7 +41,7 @@ export type QuestionOutcome = {
   answer: AdviceAnswer;
   entry?: AdvisedQuestion;
   /** The question at the press and on the card now. */
-  then?: AskedQuestion;
+  atPress?: AskedQuestion;
   now?: AskedQuestion;
   /** The option's value each recommended, at the press and now. */
   recommendedThen?: string;
@@ -125,7 +125,7 @@ function outcomeOf(
   const facts = {
     name,
     ...(entry ? { entry } : {}),
-    ...(then ? { then } : {}),
+    ...(then ? { atPress: then } : {}),
     ...(now ? { now } : {}),
     ...(recommendedThen !== undefined ? { recommendedThen } : {}),
     ...(recommendedNow !== undefined ? { recommendedNow } : {}),

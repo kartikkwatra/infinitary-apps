@@ -7,6 +7,12 @@
  * of its comment, and only a comment from a person's account that can write to the project counts.
  * The crew's own update of a passed version with main starts on that pass, in its place in line, so
  * one script holds the limits for both and no two crewmates start checks on the same room.
+ *
+ * A version starts in two steps, since GitHub's Macs are what the line waits for: every run that takes
+ * no Mac first, then `contributors-mac` once all of those passed. A crew update of a version that
+ * passed everything, its Macs included, takes none again: its Mac run is deleted unrun, because the
+ * app reads a run nobody allowed as a check still owed. The batch runs every check after the click.
+ *
  * `startVerdict` is the whole rule for a start and `rerunVerdict` for a rerun; both judge facts read
  * from GitHub just before the one write they allow, never the facts that made a pull request a candidate.
  *
@@ -27,22 +33,39 @@
 
 import { isBatchPullRun } from "../batch-pull.mjs";
 import { failed, jobsOf, leaveOutMain, mainJobs, WORKFLOWS } from "../failed-checks.mjs";
-import { ACCEPTED, crewUpdatedFrom, readPass, REQUIRED, requiredStates, WRITERS } from "../intake-labels.mjs";
+import {
+  ACCEPTED,
+  crewUpdatedFrom,
+  fileReads,
+  ownFiles,
+  readPass,
+  REQUIRED,
+  requiredStates,
+  WRITERS,
+} from "../intake-labels.mjs";
 import { readMark } from "../triage-mark.mjs";
 import { GITHUB_STARTS, readStarts, SETTING_FILE } from "./sending.mjs";
 
-/** Outside versions whose checks may run at the same time. */
-export const AT_ONCE = 2;
+/** Outside versions whose checks may run at the same time, each on at most 9 Macs. */
+export const AT_ONCE = 3;
+/** The same while one of them was made before the check was split, so its one run takes up to 22 Macs. */
+export const AT_ONCE_WHOLE = 2;
 /** Outside versions whose checks may start in any 24 hours. */
-export const A_DAY = 40;
+export const A_DAY = 60;
 /** Reruns each of a version's runs may get. */
 export const RERUNS = 3;
 
 const DAY = 24 * 60 * 60_000;
 /** GitHub deletes a run nobody allowed after 30 days, and refuses to rerun one that old. */
 const KEPT = 30 * DAY;
-/** The workflow that runs the whole check, so one run of it stands for one started version. */
+/** Every outside version has a run of it in its first step, so one run of it stands for one started version. */
+const START_SIGN = "ci";
+/** The batch's checks but its Mac lanes; on a version made before the split, those too. */
 const FULL_CHECK = "contributors";
+/** The batch's Mac lanes, on a version made since the split. */
+const MAC_CHECK = "contributors-mac";
+const PASSED = ["success", "skipped", "neutral"];
+const isWaiting = (run) => run.conclusion === "action_required";
 /** Main's run queues the alpha in its last job, so an alpha is on its way until that run ends. */
 const OWN_RUNS = [".github/workflows/release.yml", ".github/workflows/main.yml"];
 /** How long after a batch passed its merge, and so main's run, may still be on its way. */
@@ -69,8 +92,9 @@ const NEXT_LOOK_MS = 10 * 60_000;
 const STAY = 5 * 60 * 60_000;
 /** Who GitHub says started a run that a workflow's own token allowed or reran. */
 const BOT = "github-actions[bot]";
+const NO_MACS = "since the version the crew brought up to date passed every check";
 /** Room for everything, which leaves a verdict only the reasons that waiting does not end. */
-const ROOM = { busy: false, othersRunning: 0, authorRunning: false, startedToday: 0 };
+const ROOM = { busy: false, othersRunning: 0, wholeRunning: false, authorRunning: false, startedToday: 0 };
 
 /** Whether a changed path is in .github/. A Mac or a Windows PC reads the folder's name in any case. */
 const inGitHub = (path) => /^\.github(\/|$)/i.test(path ?? "");
@@ -86,9 +110,16 @@ function pullRefusal(facts) {
   return null;
 }
 
+/** Why no other version may run beside those that do, or null. */
+function placesHeld({ othersRunning, whole, wholeRunning }) {
+  const most = whole || wholeRunning ? AT_ONCE_WHOLE : AT_ONCE;
+  return othersRunning >= most ? `${othersRunning} other outside versions are running` : null;
+}
+
 /** Why no version may start now, whichever it is, or null. A new version runs beside the project's own runs. */
 function startsHeld(facts) {
-  if (facts.othersRunning >= AT_ONCE) return `${AT_ONCE} other outside versions are running`;
+  const places = placesHeld(facts);
+  if (places) return places;
   if (facts.startedToday >= A_DAY) return `${A_DAY} outside versions started in the last 24 hours`;
   return null;
 }
@@ -96,8 +127,7 @@ function startsHeld(facts) {
 /** Why no run may be rerun now, whichever it is, or null. A rerun comes after the project's own runs, and no day's limit counts it. */
 function rerunsHeld(facts) {
   if (facts.busy) return "a batch or release of the project's own is on its way or running";
-  if (facts.othersRunning >= AT_ONCE) return `${AT_ONCE} other outside versions are running`;
-  return null;
+  return placesHeld(facts);
 }
 
 const authorHeld = (facts) => (facts.authorRunning ? "another version of the same author is running" : null);
@@ -109,10 +139,12 @@ export function startVerdict(facts) {
   if (facts.pass === "none") return "no review passed its newest version or the one the crew brought up to date";
   if (facts.pass === "withdrawn") return "a later reply took the review's pass back";
   if (!facts.required) return "a required check has not passed on its newest version";
-  if (!facts.filesComplete) return "GitHub does not list all its files";
+  if (!facts.filesComplete) return "GitHub does not list all its files for certain";
   if (facts.changesGitHub) return "it changes .github/, which waits for a maintainer's click";
   if (facts.sharedHead) return "another open pull request has the same branch";
   if (facts.waiting === 0) return "no run waits on its newest version";
+  if (facts.linux === "running") return "its Linux checks have not ended";
+  if (facts.linux === "failed") return "its Linux checks have not all passed";
   return startsHeld(facts) ?? authorHeld(facts);
 }
 
@@ -130,6 +162,25 @@ export function rerunVerdict(facts) {
   return rerunsHeld(facts) ?? authorHeld(facts);
 }
 
+/**
+ * Where one version's newest runs stand: `due` is what its next step starts, and `linux` how the runs
+ * that take no Mac stand. A version made before the split is `whole`: its `contributors` run takes the
+ * Macs, so that run goes second and only the others go first.
+ */
+function stageOf(runs) {
+  const waiting = runs.filter(isWaiting).length;
+  const mac = runs.find((run) => run.name === MAC_CHECK) ?? runs.find((run) => run.name === FULL_CHECK);
+  const whole = mac?.name === FULL_CHECK;
+  const first = runs.filter((run) => run !== mac);
+  const held = first.filter(isWaiting);
+  const full = first.find((run) => run.name === FULL_CHECK);
+  const stage = (linux, due = []) => ({ waiting, whole, linux, due, full });
+  if (held.length > 0) return stage("waiting", held);
+  if (first.some((run) => run.status !== "completed")) return stage("running");
+  if (!(whole || full) || !first.every((run) => PASSED.includes(run.conclusion))) return stage("failed");
+  return stage("passed", mac && isWaiting(mac) ? [mac] : []);
+}
+
 const keyOf = (run) => `${run.head_repository?.full_name}@${run.head_sha}`;
 const versionOf = (pull) => `${pull.head.repo?.full_name}@${pull.head.sha}`;
 
@@ -137,12 +188,18 @@ const versionOf = (pull) => `${pull.head.repo?.full_name}@${pull.head.sha}`;
 function reader({ github, owner, repo, now }) {
   const at = { owner, repo };
   const project = `${owner}/${repo}`;
-  const { actions, issues, pulls, repos } = github.rest;
+  const { actions, git, issues, pulls, repos } = github.rest;
   const writes = new Map();
   const ends = new Map();
   const allowed = new Map();
   /** What GitHub last said of the limits every version shares. */
   const last = { busy: false, outside: [], startedToday: new Set() };
+  /** Whether each running outside version was made before the split. */
+  const wholes = new Map();
+  /** Whether a version made before the split waits only for the third place to stay free, so none behind it takes that place. */
+  let kept = false;
+  const wholeAmong = (versions) => kept || [...versions].some((version) => wholes.get(version));
+  const others = (runs, version) => new Set(runs.map(keyOf).filter((each) => each !== version));
   const isOutside = (name) => Boolean(name) && name !== project;
   const reads = {
     async on() {
@@ -166,6 +223,8 @@ function reader({ github, owner, repo, now }) {
           runs.set(run.id, run);
       const all = [...runs.values()].filter((run) => !isLost(run, now()));
       last.outside = all.filter((run) => run.event === "pull_request" && isOutside(run.head_repository?.full_name));
+      for (const run of last.outside)
+        if (!wholes.has(keyOf(run))) wholes.set(keyOf(run), stageOf(await reads.runsAt(run)).whole);
       last.busy = all.some((run) => isBatchPullRun(run, project) || OWN_RUNS.includes(run.path)) || (await reads.merging());
       return { busy: last.busy, outside: last.outside };
     },
@@ -179,13 +238,25 @@ function reader({ github, owner, repo, now }) {
     },
     /** Why nothing may start, and why nothing may be rerun, by what GitHub last said. A version never counts against itself. */
     held(version) {
-      const others = (versions) => new Set([...versions].filter((each) => each !== version)).size;
+      const running = others(last.outside, version);
       const facts = {
         busy: last.busy,
-        othersRunning: others(last.outside.map(keyOf)),
-        startedToday: others(last.startedToday),
+        othersRunning: running.size,
+        wholeRunning: wholeAmong(running),
+        startedToday: [...last.startedToday].filter((each) => each !== version).length,
       };
       return { start: startsHeld(facts), rerun: rerunsHeld(facts) };
+    },
+    /** Whether every place is taken, by what GitHub last said. */
+    full() {
+      const running = others(last.outside);
+      return placesHeld({ othersRunning: running.size, wholeRunning: wholeAmong(running) }) !== null;
+    },
+    /** Whether a version started in the last 24 hours, by what GitHub last said. */
+    startedLately: (version) => last.startedToday.has(version),
+    /** Keeps the third place free for a version made before the split that only it holds up, or new ones would pass it without end. */
+    keepPlace(facts) {
+      kept ||= facts.whole && placesHeld(facts) !== null;
     },
     /** Whether a batch passed so lately that main's run for it may not have started yet. */
     async merging() {
@@ -202,18 +273,21 @@ function reader({ github, owner, repo, now }) {
     },
     open: () => github.paginate(pulls.list, { ...at, state: "open", per_page: 100 }),
     pull: async (number) => (await pulls.get({ ...at, pull_number: number })).data,
-    /** The newest run of each workflow on a pull request's newest version. */
-    async runsOf(pull) {
+    /** The newest run of each workflow on one version of a pull request, its newest unless named. */
+    runsOf: (pull, sha = pull.head.sha) =>
+      reads.runsAt({ head_sha: sha, head_branch: pull.head.ref, head_repository: pull.head.repo }),
+    /** The newest run of each workflow at one run's version. */
+    async runsAt({ head_sha, head_branch, head_repository }) {
       const runs = await github.paginate(actions.listWorkflowRunsForRepo, {
         ...at,
-        head_sha: pull.head.sha,
+        head_sha,
         event: "pull_request",
         per_page: 100,
       });
       const newest = new Map();
       for (const run of runs) {
         // GitHub names no pull request on an outside run, so its branch and copy of the project tie it to one.
-        if (run.head_repository?.full_name !== pull.head.repo?.full_name || run.head_branch !== pull.head.ref) continue;
+        if (run.head_repository?.full_name !== head_repository?.full_name || run.head_branch !== head_branch) continue;
         if (!(newest.get(run.workflow_id)?.id > run.id)) newest.set(run.workflow_id, run);
       }
       return [...newest.values()];
@@ -223,9 +297,11 @@ function reader({ github, owner, repo, now }) {
      * and `turned` are positions in time; passing a version again keeps its first pass, and so its place in line.
      * A pass on a version the crew's updates lead from counts as this one's: its pull request has waited since
      * then, and an update sent to the end of the line would be out of date again by its turn.
+     * `from` names those versions.
      */
     async decision(comments, sha) {
-      const versions = [sha, ...(await crewUpdatedFrom({ github, owner, repo, comments, head: sha, canWrite: reads.canWrite }))];
+      const from = await crewUpdatedFrom({ github, owner, repo, comments, head: sha, canWrite: reads.canWrite });
+      const versions = [sha, ...from];
       let passed = null;
       let turned = null;
       for (const comment of comments) {
@@ -236,11 +312,21 @@ function reader({ github, owner, repo, now }) {
         if (turnsBack) [passed, turned] = [null, Date.parse(comment.created_at)];
         else [passed, turned] = [passed ?? Date.parse(comment.created_at), null];
       }
-      return { passed, turned };
+      return { passed, turned, from };
     },
     async decided(pull) {
       const comments = await github.paginate(issues.listComments, { ...at, issue_number: pull.number, per_page: 100 });
       return reads.decision(comments, pull.head.sha);
+    },
+    /**
+     * Whether one version passed every check, a job on GitHub's Macs among them. The jobs say so, not the
+     * runs' names: an update whose Mac run was deleted has the same runs as a version made before the split.
+     */
+    async passedEverything(pull, sha) {
+      const runs = await reads.runsOf(pull, sha);
+      if (!runs.every((run) => PASSED.includes(run.conclusion))) return false;
+      const jobs = await jobsOf(github, owner, repo, runs.filter((run) => [FULL_CHECK, MAC_CHECK].includes(run.name)));
+      return jobs.some((job) => job.conclusion === "success" && job.labels?.some((label) => label.startsWith("macos-")));
     },
     /** One workflow's ended outside runs of the last 30 days, by how they ended, each list read once a look. */
     async ended(name, conclusions) {
@@ -268,8 +354,8 @@ function reader({ github, owner, repo, now }) {
     async startedToday() {
       const since = now() - DAY;
       const runs = [
-        ...(await reads.ended(FULL_CHECK, ["success", ...RERUNNABLE])),
-        ...last.outside.filter((run) => run.name === FULL_CHECK),
+        ...(await reads.ended(START_SIGN, ["success", ...RERUNNABLE])),
+        ...last.outside.filter((run) => run.name === START_SIGN),
       ];
       const versions = new Set();
       for (const run of runs) {
@@ -285,12 +371,26 @@ function reader({ github, owner, repo, now }) {
       last.startedToday = versions;
       return versions;
     },
+    /** Git's own ids of `.github/` in one version: the same ids are the same files, whatever a list of changes leaves out. */
+    async gitHubFolder(version) {
+      const { data } = await git.getTree({ ...at, tree_sha: version });
+      return JSON.stringify(data.tree.filter(({ path }) => inGitHub(path)).map(({ path, mode, sha }) => [path, mode, sha]));
+    },
+    /** Whether GitHub gives a version's own files for certain, and whether they or git's ids say that it changes .github/. */
     async files(pull) {
-      const files = await github.paginate(pulls.listFiles, { ...at, pull_number: pull.number, per_page: 100 });
-      return {
-        filesComplete: files.length >= pull.changed_files,
-        changesGitHub: files.some((file) => inGitHub(file.filename) || inGitHub(file.previous_filename)),
-      };
+      try {
+        const { files, complete, from } = await ownFiles(pull, fileReads({ github, owner, repo, number: pull.number }));
+        const [before, after] = [await reads.gitHubFolder(from), await reads.gitHubFolder(pull.head.sha)];
+        return {
+          filesComplete: complete,
+          changesGitHub:
+            before !== after || files.some((file) => inGitHub(file.filename) || inGitHub(file.previous_filename)),
+        };
+      } catch (error) {
+        // A version GitHub refuses to compare waits alone; failing here would hold every version behind it too.
+        if (error?.status === undefined) throw error;
+        return { filesComplete: false, changesGitHub: true };
+      }
     },
     /** What both rules ask of the pull request itself. */
     asked: (pull) => ({
@@ -303,25 +403,30 @@ function reader({ github, owner, repo, now }) {
     /** What both rules ask of the setting and of GitHub's machines, read last, so nothing slower stands between it and the write. */
     async room(pull, open) {
       const { busy, outside } = await reads.running();
-      const others = outside.filter((run) => keyOf(run) !== versionOf(pull));
+      const beside = outside.filter((run) => keyOf(run) !== versionOf(pull));
+      const versions = others(beside);
       const authorOf = (run) =>
         open.find((each) => each.head.repo?.full_name === run.head_repository.full_name && each.head.ref === run.head_branch)
           ?.user?.login;
       return {
         on: await reads.on(),
         busy,
-        othersRunning: new Set(others.map(keyOf)).size,
-        authorRunning: others.some(
+        othersRunning: versions.size,
+        wholeRunning: wholeAmong(versions),
+        authorRunning: beside.some(
           (run) => authorOf(run) === pull.user?.login || run.head_repository.full_name === pull.head.repo?.full_name,
         ),
       };
     },
-    waiting: async (pull) => (await reads.runsOf(pull)).filter((run) => run.conclusion === "action_required"),
-    /** Whether a version's runs may start, and when not, whether only room is missing. */
+    stage: async (pull) => stageOf(await reads.runsOf(pull)),
+    /**
+     * Whether a version's next step may start, and when not, whether only room is missing. `drop` says
+     * that this step is a Mac run to delete instead, which takes no room.
+     */
     async start(number) {
       const [pull, open] = [await reads.pull(number), await reads.open()];
-      const runs = await reads.waiting(pull);
-      const { passed, turned } = await reads.decided(pull);
+      const { waiting, whole, linux, due: runs } = await reads.stage(pull);
+      const { passed, turned, from } = await reads.decided(pull);
       const states = await requiredStates({ github, owner, repo, sha: pull.head.sha });
       const files = await reads.files(pull);
       const room = await reads.room(pull, open);
@@ -337,19 +442,28 @@ function reader({ github, owner, repo, now }) {
             each.head.repo?.full_name === pull.head.repo?.full_name &&
             each.head.ref === pull.head.ref,
         ),
-        waiting: runs.length,
+        waiting,
+        linux,
+        whole,
         startedToday: startedToday.length,
         ...room,
       };
-      // The whole check goes first: a start GitHub cuts short still counts toward the day's limit.
-      runs.sort((a, b) => Number(b.name === FULL_CHECK) - Number(a.name === FULL_CHECK));
+      // The day's count goes by this run, so it goes first: a start GitHub cuts short still counts.
+      runs.sort((a, b) => Number(b.name === START_SIGN) - Number(a.name === START_SIGN));
       const why = startVerdict(facts);
-      return { runs, why, held: why !== null && startVerdict({ ...facts, ...ROOM }) === null };
+      const may = startVerdict({ ...facts, ...ROOM }) === null;
+      if (may && linux === "passed" && !whole)
+        for (const sha of from) if (await reads.passedEverything(pull, sha)) return { runs, why: null, held: false, drop: true };
+      const held = why !== null && may;
+      if (held && !facts.authorRunning && facts.startedToday < A_DAY) reads.keepPlace(facts);
+      return { runs, why, held, drop: false };
     },
     /** Which of a version's runs may run again. The room is read only when one of them may but for it. */
     async rerun(number, main) {
       const pull = await reads.pull(number);
-      const all = (await reads.runsOf(pull)).filter((run) => WORKFLOWS.includes(run.name));
+      const newest = await reads.runsOf(pull);
+      const { whole } = stageOf(newest);
+      const all = newest.filter((run) => WORKFLOWS.includes(run.name));
       const { turned } = await reads.decided(pull);
       const judged = [];
       for (const run of all) {
@@ -358,6 +472,7 @@ function reader({ github, owner, repo, now }) {
         const facts = {
           ...reads.asked(pull),
           ...ROOM,
+          whole,
           on: true,
           askedForChanges: turned !== null && turned > Date.parse(run.created_at),
           unfinished: all.some((each) => each.status !== "completed"),
@@ -369,6 +484,7 @@ function reader({ github, owner, repo, now }) {
       }
       if (judged.every(({ why }) => why)) return judged.map(({ run, why }) => ({ run, why, held: false }));
       const room = await reads.room(pull, await reads.open());
+      if (!room.busy && !room.authorRunning) reads.keepPlace({ whole, ...room });
       return judged.map(({ run, facts, why }) => {
         const now = why ?? rerunVerdict({ ...facts, ...room });
         return { run, why: now, held: why === null && now !== null };
@@ -464,16 +580,22 @@ export async function startChecks({
     const number = Number(pullNumber);
     if (!Number.isInteger(number) || number <= 0) return core.setFailed(`No pull request number: ${JSON.stringify(pullNumber)}`);
     const reads = reader({ github, owner, repo, now });
-    const { runs, why } = await reads.start(number);
-    say(number, why ? `would not start: ${why}` : `would start runs ${runs.map((run) => run.id).join(", ")}`);
+    const { runs, why, drop } = await reads.start(number);
+    const ids = runs.map((run) => run.id).join(", ");
+    say(number, why ? `would not start: ${why}` : drop ? `would delete the Mac run ${ids}, ${NO_MACS}` : `would start runs ${ids}`);
     for (const { run, why: whyNot } of await reads.rerun(number, await mainJobs(github, owner, repo)))
       say(number, `run ${run.id} ${whyNot ? `would not rerun: ${whyNot}` : "would rerun"}`);
     return finish();
   }
 
   const until = now() + STAY;
-  /** Passed versions with no waiting run, not read again: only a new version or a reopened pull request brings new runs, and the latter's wait for the next job. */
-  const started = new Set();
+  /**
+   * Passed versions not read again: those with no waiting run, since only a new version or a reopened pull request
+   * brings new runs, and the latter's wait for the next job; and those whose Linux checks failed, until a rerun.
+   */
+  const settled = new Set();
+  /** Versions whose Mac run was found not to be one to delete, so they wait for room as any other does. */
+  const needsMacs = new Set();
   /** The runs a workflow's token started that had not ended at the last look, by id. */
   let going = new Map();
   let held = false;
@@ -512,9 +634,21 @@ export async function startChecks({
         if (data.run_attempt >= next.run_attempt) break;
         await pause(LOOK_PAUSE_MS);
       }
-      if (run.name === FULL_CHECK && isRerun(next))
+      if ([FULL_CHECK, MAC_CHECK].includes(run.name) && isRerun(next))
         await wake("contributor-stop.yml", { run: String(run.id), attempt: String(next.run_attempt) });
     }
+  };
+  /** Deletes an update's Mac run, then has the failed-check note read the version, whose checks all passed only now. */
+  const drop = async (number, run, full) => {
+    try {
+      await actions.deleteWorkflowRun({ owner, repo, run_id: run.id });
+    } catch (error) {
+      refused = true;
+      say(number, `GitHub refused to delete run ${run.id} (${error?.status ?? "no answer"})`);
+      return core.setFailed(`GitHub refused to delete the Mac run on #${number}.`);
+    }
+    say(number, `deleted the Mac run ${run.id}, ${NO_MACS}`);
+    await wake("failed-checks.yml", { run: String(full.id), version: full.head_sha });
   };
   /** Has the failed-check note read each version with a rerun that ended and did not start again, once a version. */
   const tell = async (ended) => {
@@ -541,20 +675,29 @@ export async function startChecks({
     for (const { number, sha, version, named, ended } of await reads.line()) {
       const place = `${number}@${sha}`;
       const noStart = reads.held(version).start;
-      if (named && !started.has(place) && !(noStart && waits)) {
-        if ((await reads.waiting(await reads.pull(number))).length === 0) started.add(place);
-        else if (noStart) {
+      // A version whose Linux checks ran may need only its Mac run deleted, which takes no room.
+      const mayDrop = reads.startedLately(version) && !needsMacs.has(place);
+      if (named && !settled.has(place) && (mayDrop || !(noStart && waits))) {
+        const { waiting, linux, full } = await reads.stage(await reads.pull(number));
+        if (waiting === 0 || linux === "failed") {
+          if (waiting > 0) say(number, "takes no Mac: its Linux checks have not all passed");
+          settled.add(place);
+        } else if (linux === "running") waits = true;
+        else if (noStart && linux === "waiting") {
           say(number, `waits, as every version not yet started does: ${noStart}`);
           waits = true;
         } else {
-          const { runs, why, held: onlyRoom } = await reads.start(number);
-          if (!why) {
+          const { runs, why, held: onlyRoom, drop: noMacs } = await reads.start(number);
+          if (noMacs) await drop(number, runs[0], full);
+          else if (!why) {
             await send(number, runs, actions.approveWorkflowRun, "started");
             await reads.limits();
-            continue;
+          } else {
+            say(number, `not started: ${why}`);
+            if (linux === "passed") needsMacs.add(place);
+            waits ||= onlyRoom;
           }
-          say(number, `not started: ${why}`);
-          waits ||= onlyRoom;
+          if (!why) continue;
         }
       }
       if (!ended || (reads.held(version).rerun && waits)) continue;
@@ -562,6 +705,7 @@ export async function startChecks({
       const judged = await reads.rerun(number, main);
       const runs = judged.filter(({ why }) => !why).map(({ run }) => run);
       if (runs.length > 0) {
+        settled.delete(place);
         await send(number, runs, actions.reRunWorkflowFailedJobs, "reran");
         await reads.limits();
       } else for (const { run, why } of judged) if (why && RERUNNABLE.includes(run.conclusion)) say(number, `run ${run.id} not rerun: ${why}`);
@@ -577,11 +721,10 @@ export async function startChecks({
       return finish();
     }
     const running = await reads.running();
-    const full = new Set(running.outside.map(keyOf)).size >= AT_ONCE;
     const before = going;
     going = new Map(running.outside.filter((run) => run.triggering_actor?.login === BOT).map((run) => [run.id, run]));
-    // While both places are taken nothing starts or is rerun, so what waited still does and nothing need be read again.
-    if (!(full && held)) held = await look(reads);
+    // While every place is taken nothing starts or is rerun, so what waited still does and nothing need be read again.
+    if (!(reads.full() && held)) held = await look(reads);
     await tell([...before.keys()].filter((id) => !going.has(id)));
     // A refusal shows only once the job ends, and the review that waits on it then starts the checks itself.
     if (refused || (!held && going.size === 0)) return finish();

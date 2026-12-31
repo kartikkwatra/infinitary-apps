@@ -34,9 +34,9 @@ export function jobMemory(): number {
  * hosted 4-core, 16 GB Ubuntu runner grew to 3.4 to 6.7 GB each, and two of
  * the three groups filled it and swapped (INF-15027); held, the groups peaked
  * at 10 to 11.5 GB. A worker still ends a file past its share by what that
- * file holds, up to 2.9 GB there. Vitest's own process peaked at 1.4 GiB. An
- * integration worker's share holds the programs its file starts as well
- * (`integrationWorkers`).
+ * file adds, at most one more share (`tests/helpers/fileMemory.ts`). Vitest's
+ * own process peaked at 1.4 GiB. An integration worker's share holds the
+ * programs its file starts as well (`integrationWorkers`).
  */
 export const TEST_PROCESS_MEMORY_BYTES = 2 * 1024 ** 3;
 

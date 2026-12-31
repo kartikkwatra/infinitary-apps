@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SharedFile } from "@shared/listingShare";
-import { git } from "../workspace/git";
+import { git, writeGitBlob } from "../workspace/git";
 
 /**
  * A share's git work (docs/listing-share.md, "What is kept"): the files a
@@ -116,6 +116,18 @@ export async function textAt(
 ): Promise<string | undefined> {
   const blob = (await filesAt(dir, commit)).get(path);
   return blob === undefined ? undefined : git(dir, ["cat-file", "blob", blob], { trim: false });
+}
+
+/** One blob's own bytes, which `git` would read as text. */
+export async function blobBytes(dir: string, blob: string, scratchDir: string): Promise<Buffer> {
+  await mkdir(scratchDir, { recursive: true });
+  const file = join(scratchDir, `blob-${randomUUID()}`);
+  try {
+    await writeGitBlob(dir, blob, file);
+    return await readFile(file);
+  } finally {
+    await rm(file, { force: true });
+  }
 }
 
 export type TreeChange = {

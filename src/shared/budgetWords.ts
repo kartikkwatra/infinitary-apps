@@ -1,6 +1,7 @@
 import type { AccountBudget, BudgetPeriod, QuotaBudget } from "./budget";
 import { formatUsd } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { type SaidPart, saidPart } from "./i18n/said.ts";
 
 /** Whole dollars as typed, cents otherwise; a spend under one cent keeps its first digits. */
 export const budgetDollars = (usd: number) =>
@@ -24,6 +25,17 @@ const SPENT: Record<BudgetPeriod, (input: { spent: string; amount: string }) => 
   week: m.settingsBudgetSpentWeek,
   month: m.settingsBudgetSpentMonth,
 };
+
+const PER_NAME = {
+  day: "settingsBudgetPerDay",
+  week: "settingsBudgetPerWeek",
+  month: "settingsBudgetPerMonth",
+} as const satisfies Record<BudgetPeriod, string>;
+
+/** `budgetWords` as a saved fact's fill, worded where the fact is shown. */
+export function budgetPart(budget: AccountBudget): SaidPart {
+  return saidPart(PER_NAME[budget.period], { amount: budgetDollars(budget.usd) });
+}
 
 /** A budget as a person set it: "$10 a week". */
 export function budgetWords(budget: AccountBudget): string {

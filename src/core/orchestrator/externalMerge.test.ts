@@ -648,10 +648,15 @@ describe("external merge reconciliation", () => {
     const reading = watcher.poll(h.now());
     await watcher.poll(h.now());
     expect(h.readPull).toHaveBeenCalledOnce();
-    seedDelivery(h.tasks, "meter", { prNumber: 72 });
+    seedDelivery(h.tasks, "meter", {
+      prNumber: 72,
+      prUrl: "https://github.com/o/meter/pull/72",
+    });
     answer({ ...h.pull(), merged: true, state: "closed" });
     await reading;
     expect(h.tasks.get("meter")?.status).toBe("active");
+    expect(h.tasks.get("meter")?.delivery).toMatchObject({ prNumber: 72 });
+    expect(h.tasks.get("meter")?.delivery?.ci).not.toBe("merged");
     expect(h.retire).not.toHaveBeenCalled();
   });
 

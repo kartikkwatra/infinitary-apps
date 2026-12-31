@@ -23,17 +23,21 @@
   /* The notices' height under the input, written by HomePrompt. */
   --prompt-notices: 0px;
   --stage-lift-duration: var(--dur-fast);
-  /* How much shorter the page is than 864px, up to the 144px over which the
-     shares below are spent: all of them by a 720px page, a 1280 by 720
-     window or a 1440 by 900 one at 125% (docs/renderer.md, "Short
-     windows"). */
-  --stage-squeeze: clamp(0px, 864px - 100vh, 144px);
+  /* Half of what the page lacks of 1,248px, up to the 144px over which the
+     stage's air is spent (docs/renderer.md, "Short windows"): a 960px page and
+     any shorter one, such as a laptop's, gives all of it to the card, and a page
+     of 1,248px or taller keeps all of it. Half, so a taller window never
+     shows less of a card: the air returns slower than the window grows. */
+  --stage-squeeze: clamp(0px, (1248px - 100vh) / 2, 144px);
   /* The shares, spent together: the 46px between the top bar and the stack,
      and 12 of the 24px under the input. */
   --stage-yield-top: calc(var(--stage-squeeze) * 46 / 144);
   /* How far a card reaches into the 46px the cap leaves between the pager and
      the input: all but 12px, at every height, so it never yields more. */
   --stage-yield-lane: 34px;
+  /* Beside those shares, inside the card: 4 of the 10px between the head's
+     line and the title, so a 960px page and any shorter one keeps 6px. */
+  --stage-yield-lead: calc(var(--stage-squeeze) * 4 / 144);
   /* How high above the floor the collapsed side panel headers that share
      the input's columns reach, written by HomePrompt (app/promptFoot.ts). */
   --prompt-panels: 0px;
@@ -134,12 +138,10 @@ html[data-window-material="translucent"][data-window-solid] body {
 [data-card-body]:focus-visible {
   box-shadow: var(--focus-ring-inset);
 }
-/* A scrolled card body, and a card's middle whose title has scrolled up
-   under the head, fade their top 12 px instead of cutting a line flush
+/* A scrolled card body fades its top 12 px instead of cutting a line flush
    under the chrome above (ResponseCard). The focused body drops the fade,
    which would fade its ring's top edge too. */
-[data-card-body][data-card-scrolled]:not(:focus-visible),
-[data-card-middle][data-card-scrolled] {
+[data-card-body][data-card-scrolled]:not(:focus-visible) {
   mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
 }
 /* A pill's or theme tile's radio is unseen, so the pill or tile draws the ring for it. */

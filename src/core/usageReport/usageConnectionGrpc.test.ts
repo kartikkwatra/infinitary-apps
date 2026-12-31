@@ -267,7 +267,7 @@ describe("the reporting connection over OTLP/gRPC", () => {
     expect(ready.connection.refusal()).toBeUndefined();
     expect(standIn.received.filter((call) => call.signal === "traces").length).toBeGreaterThan(1);
     for (const call of standIn.received) expect(call.bytes).toBeLessThanOrEqual(LIMIT);
-    expect(spanNames(standIn.received)).toEqual(Array(TURNS).fill("chat gpt-5.5"));
+    expect(spanNames(standIn.received)).toEqual(new Array(TURNS).fill("chat gpt-5.5"));
     expect((await ready.secrets.keys.view()).history).toHaveLength(1);
   });
 

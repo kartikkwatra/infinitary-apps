@@ -139,6 +139,22 @@ describe("taskMovesOf", () => {
     });
   });
 
+  // The captain, 2026-12-29: starting a saved plan reactivates its own task and builds nothing.
+  it("lets a saved plan start or stop, and says to reopen it before queueing", () => {
+    const saved = task({
+      status: "active",
+      activity: "idle",
+      startedAt: 5,
+      backlogSince: 9,
+      savedPlan: true,
+    });
+    expect(allowed(saved)).toEqual(["start-task", "stop-task"]);
+    expect(taskMovesOf(saved)?.["queue-task"]).toEqual({
+      ok: false,
+      text: "This plan is saved. Reopen the plan to go on with it.",
+    });
+  });
+
   // The one drop keeps open parts planned (INF-3169's piece 4, the
   // captain's pick "Also fold the three into one drop").
   it("keeps a parent's parts as the work, and drops it with its parts still open", () => {

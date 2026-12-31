@@ -10,8 +10,10 @@ import {
   type LineDestination,
   type LineReach,
   lineDestinations,
+  takingWork,
 } from "./lineWait";
 import { MOVED_PLACE_MS } from "./loadLine";
+import { resourceCapacity } from "./resourceCapacity";
 
 /**
  * Work waiting in a full heavy-run line moves to a computer that may take it
@@ -21,12 +23,18 @@ import { MOVED_PLACE_MS } from "./loadLine";
  * back (docs/heavy-runs.md, "A task that moves").
  */
 
+const MINUTE_MS = 60_000;
 /** The least time between two moves the app asks of one task for a wait. */
-export const WAIT_MOVE_GAP_MS = 15 * 60_000;
+export const WAIT_MOVE_GAP_MS = 15 * MINUTE_MS;
+/**
+ * The least time a destination's work hours must still last: when they end, the app
+ * moves unfinished work off that computer again (`HoursEnd`).
+ */
+export const WAIT_MOVE_HOURS_LEFT_MS = 30 * MINUTE_MS;
 /** How often the lines are looked over: a reading comes every two seconds, a wait lasts half an hour. */
 const LOOK_MS = 15_000;
 /** How long a task no destination took is left before the same destinations are read for it again. */
-const RECHECK_MS = 5 * 60_000;
+const RECHECK_MS = 5 * MINUTE_MS;
 
 /** One task whose run waits in one computer's line, as the rule reads it. */
 export type WaitMoveFacts = {
@@ -102,6 +110,9 @@ type Due = {
   demand: LoadDemand;
 };
 
+/** One task to try, where it could go, and whether the line's card may offer one of those too. */
+type Try = { due: Due; to: LineDestination[]; onCard: boolean };
+
 /** A computer as a move names it: its device id, or `this-mac`. */
 const lineId = (computerId: string | null) => computerId ?? RUNS_ON_THIS_MAC;
 /** The sweep as the resource notices drive it, and what the line's own card then leaves to it. */
@@ -110,15 +121,13 @@ export type WaitingMovesFeed = {
   /**
    * The app moves this task for a wait by itself, has yet to try, or was
    * plainly told to leave it, so no card offers it. One it tried and could
-   * not move is offered.
+   * not move is offered only when a computer the card may offer was tried.
    */
   movesItself(taskId: string): boolean;
 };
 
 /** Why a move may not land, `unread` with no current reading to tell by; undefined when it may. */
 type LandingAnswer = "kept" | "destination" | "unread" | undefined;
-const lineIds = (to: readonly LineDestination[]) =>
-  to.map(({ computerId }) => lineId(computerId)).join("\n");
 const placeKey = (computerId: string | null, id: string) => `${computerId ?? ""}\n${id}`;
 
 /**
@@ -131,8 +140,12 @@ export class WaitingMoves implements WaitingMovesFeed {
   private readonly firstSeen = new Map<string, number>();
   /** When each task last had a run in a computer's line, by computer and task. */
   private readonly lastIn = new Map<string, number>();
-  private readonly checked = new Map<string, { to: string; at: number }>();
-  /** Tasks whose last try settled nothing: no move check passed, the answer was unsure, or the ask was refused. */
+  /** When each task was last checked for each computer, by task and then computer. */
+  private readonly checked = new Map<string, Map<string, number>>();
+  /**
+   * Tasks whose last try settled nothing, no move check passed, the answer was unsure or
+   * the ask was refused, where a computer the line's card may offer was among those tried.
+   */
   private readonly unmoved = new Set<string>();
   private looked: number | undefined;
   private looking: Promise<void> | undefined;
@@ -168,9 +181,10 @@ export class WaitingMoves implements WaitingMovesFeed {
    * asked it, once its crewmate's turn is over: hours may have closed, a keep
    * been recorded or the room gone since. One asked for the hours ignores
    * that computer's line and room, as its ask did. For a wait, its own held
-   * room is not counted against it, nor do runs the app moved there before
-   * it fill the line. A computer with no current reading is asked for one
-   * first: with the turn over, nothing else may be asking.
+   * room is not counted against it, and runs the app moved there before it
+   * may wait there, each counted by the room it takes. A computer with no
+   * current reading is asked for one first: with the turn over, nothing else
+   * may be asking.
    */
   async landing(
     record: TaskRecord,
@@ -192,17 +206,18 @@ export class WaitingMoves implements WaitingMovesFeed {
     const there = computers.find(({ computerId }) => lineId(computerId) === move.to);
     if (!there) return "unread";
     const to = there.computerId;
-    if (this.host.inHours?.(to) === false) return "destination";
+    const hoursLeft = move.waited === undefined ? 0 : WAIT_MOVE_HOURS_LEFT_MS;
+    if (this.host.inHours?.(to, hoursLeft) === false) return "destination";
     if (move.waited === undefined) return undefined;
     if (there.load?.status !== "fresh" || there.reading.status !== "fresh") return "unread";
     const runs = there.load.runs;
     const sent = runs.filter((run) => sentForWait(this.host.task(run.taskId), to));
-    const line = { ...there.load, runs: runs.filter((run) => !sent.includes(run)) };
-    const ready = lineDestinations({ computers: [{ ...there, load: line }] }, this.host);
-    const [left] = this.unheld(ready, new Set([record.id, ...sent.map((run) => run.taskId)]));
+    const sentTasks = new Set(sent.map((run) => run.taskId));
+    const ready = roomsForMoves({ computers: [there] }, this.host, sentTasks);
+    const [left] = this.unheld(ready, new Set([record.id, ...sentTasks]));
     if (!left) return "destination";
     const demand = record.shape?.wait_move?.demand ?? { cpu: 0, memoryBytes: 0 };
-    // A running one already shows in the reading; one still waiting does not.
+    // The room there already lacks a running one's; one still waiting took none of it yet.
     const queued = sent.filter((run) => run.state === "waiting" && !run.onGithub);
     const free = (key: keyof LoadDemand) =>
       left.room[key] - queued.reduce((sum, run) => sum + run.demand[key], 0);
@@ -239,7 +254,7 @@ export class WaitingMoves implements WaitingMovesFeed {
       const next = this.next(tried);
       if (!next) return;
       tried.add(next.due.record.id);
-      await this.consider(next.due, next.to);
+      await this.consider(next);
     }
   }
 
@@ -248,23 +263,38 @@ export class WaitingMoves implements WaitingMovesFeed {
    * waiting first. One still held by its last check is passed over here, so a
    * line of tasks that stay put is read once a look, never once per task.
    */
-  private next(tried: ReadonlySet<string>): { due: Due; to: LineDestination[] } | undefined {
+  private next(tried: ReadonlySet<string>): Try | undefined {
     const view = this.host.snapshot();
-    const ready = lineDestinations(view, this.host);
+    const ready = roomsForMoves(view, this.host);
     if (ready.length === 0) return undefined;
     const due = this.due(view).filter(({ record }) => !tried.has(record.id));
     if (due.length === 0) return undefined;
     const room = this.unheld(ready);
     for (const each of due) {
       const to = roomFor(room, each);
-      if (to.length > 0 && !this.held(each, to)) return { due: each, to };
+      if (to.length === 0 || this.held(each, to)) continue;
+      const offered = lineDestinations(view, this.host);
+      return {
+        due: each,
+        to,
+        onCard: to.some((one) => offered.some(({ computerId }) => computerId === one.computerId)),
+      };
     }
     return undefined;
   }
 
+  /**
+   * Every computer in `to` was checked for it lately, together or one by one. One that
+   * runs something gains and loses its room by the minute, and choices already checked
+   * ask nothing new.
+   */
   private held({ record }: Due, to: readonly LineDestination[]): boolean {
     const last = this.checked.get(record.id);
-    return last?.to === lineIds(to) && this.host.now() - last.at < RECHECK_MS;
+    const now = this.host.now();
+    return to.every(({ computerId }) => {
+      const at = last?.get(lineId(computerId));
+      return at !== undefined && now - at < RECHECK_MS;
+    });
   }
 
   private due(view: ComputerResourcesView): Due[] {
@@ -364,16 +394,21 @@ export class WaitingMoves implements WaitingMovesFeed {
     return room;
   }
 
-  private async consider(due: Due, to: LineDestination[]): Promise<void> {
+  private async consider({ due, to, onCard }: Try): Promise<void> {
     const { record, on } = due;
-    this.checked.set(record.id, { to: lineIds(to), at: this.host.now() });
+    const unmoved = () => {
+      if (onCard) this.unmoved.add(record.id);
+    };
+    const checked = this.checked.get(record.id) ?? new Map<string, number>();
+    for (const { computerId } of to) checked.set(lineId(computerId), this.host.now());
+    this.checked.set(record.id, checked);
     const passed = await this.host.moveDestinations(
       record.id,
       to.map(({ computerId, label }) => ({ computerId, label })),
     );
     const able = to.filter((each) => passed.some((one) => one.computerId === each.computerId));
     if (able.length === 0) {
-      this.unmoved.add(record.id);
+      unmoved();
       return;
     }
     const chosen = await this.host.choose(
@@ -381,7 +416,7 @@ export class WaitingMoves implements WaitingMovesFeed {
       able.map((each) => ({ ...each, roomFor: tasksLike(each.room, due.demand) })),
     );
     if (chosen === "unsure") {
-      this.unmoved.add(record.id);
+      unmoved();
       return;
     }
     this.unmoved.delete(record.id);
@@ -390,14 +425,14 @@ export class WaitingMoves implements WaitingMovesFeed {
     const view = this.host.snapshot();
     const still = this.due(view).find((each) => each.record.id === record.id && each.on === on);
     if (!still) return;
-    const room = roomFor(this.unheld(lineDestinations(view, this.host)), still);
+    const room = roomFor(this.unheld(roomsForMoves(view, this.host)), still);
     if (!room.some(({ computerId }) => computerId === chosen.computerId)) return;
     this.host.asked(record.id, still.demand);
     this.checked.delete(record.id);
-    const minutes = Math.floor(still.waitedMs / 60_000);
+    const minutes = Math.floor(still.waitedMs / MINUTE_MS);
     const answer = await this.host.move(record.id, chosen.computerId, minutes);
     if (answer.ok) return;
-    this.unmoved.add(record.id);
+    unmoved();
     console.warn(`[load] ${record.key || record.id} was not moved for its wait: ${answer.text}`);
   }
 }
@@ -421,6 +456,28 @@ function sentForWait(record: TaskRecord | undefined, on: string | null): boolean
   );
 }
 
+/**
+ * Where the app may move waiting work by itself: a computer that could start a run
+ * (`takingWork`), whose hours last, where no run waits, and the room its line has left
+ * beside its running runs (`LoadSnapshot.room`). A line that says none, as with its
+ * scheduler off, counts only while it holds no run, by its fresh reading. The runs of
+ * `sent`, tasks a landing counts itself, neither wait nor run there.
+ */
+function roomsForMoves(
+  view: ComputerResourcesView,
+  host: Pick<LineReach, "takesWork" | "inHours" | "sentTo">,
+  sent: ReadonlySet<string> = new Set(),
+): LineDestination[] {
+  return takingWork(view, host, WAIT_MOVE_HOURS_LEFT_MS).flatMap(
+    ({ computerId, label, load, reading }) => {
+      const runs = load.runs.filter((run) => !sent.has(run.taskId));
+      if (runs.some((run) => run.state === "waiting" && !run.onGithub)) return [];
+      const room = load.room ?? (runs.length === 0 ? resourceCapacity(reading) : null);
+      return room ? [{ computerId, label, room }] : [];
+    },
+  );
+}
+
 /** The destinations with room for a task's waiting runs, never the computer it waits on. */
 function roomFor(ready: readonly LineDestination[], { on, demand }: Due): LineDestination[] {
   return ready.filter(
@@ -431,6 +488,16 @@ function roomFor(ready: readonly LineDestination[], { on, demand }: Due): LineDe
 
 function tasksLike(room: LoadDemand, demand: LoadDemand): number {
   return Math.floor(Math.min(room.cpu / demand.cpu, room.memoryBytes / demand.memoryBytes));
+}
+
+/** A move the app asked because the sandbox Automatic picked lacks something, in the crewmate's words. */
+export function lacksMoveLine(
+  missing: string,
+  to: ComputerSaid,
+  when: "asked" | "moved",
+): { text: string; said: Said } {
+  const fact = said(when === "asked" ? "placeLacksMoveAsked" : "placeLacksMoved", { to, missing });
+  return { text: englishOf(fact), said: fact };
 }
 
 /**

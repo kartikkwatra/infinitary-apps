@@ -754,7 +754,7 @@ export function RecordPaneFooter({
       );
     } else if (bar.next) {
       const op: TaskLifecycleOp =
-        bar.next === "start" || bar.next === "try-again"
+        bar.next === "start" || bar.next === "try-again" || bar.next === "reopen-plan"
           ? "start-task"
           : bar.next === "start-again"
             ? "start-again"

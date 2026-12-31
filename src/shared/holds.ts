@@ -97,6 +97,14 @@ export const HOLDS = {
     restsOn: "consent",
     name: "the saved story",
   },
+  "other-branch": {
+    appliesWhen: ["publish", "merge"],
+    endedBy: ["crewmate"],
+    level: "soft",
+    restsOn: "consent",
+    // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
+    name: "the branch its work goes into",
+  },
   escalation: {
     appliesWhen: ["escalate"],
     endedBy: ["captain"],
@@ -178,6 +186,15 @@ export const HOLDS = {
     restsOn: "consent",
     name: "the review-only merge hold",
     way: "the captain chooses Send for review only if this pull request is still a draft, then clicks Merge on its current merge card; neither words nor an override pass it",
+  },
+  // i18n-exempt: the merge refusal is served to agents in English
+  "project-review": {
+    appliesWhen: ["merge"],
+    endedBy: ["outside", "captain"],
+    level: "soft",
+    restsOn: "consent",
+    name: "the project's review rule",
+    way: "someone approves the pull request where the project lives, or the captain clicks Merge without an approval on the task's current merge card or turns off the project's Merges need a review; neither words nor an override pass it",
   },
   "host-rules": {
     appliesWhen: ["merge"],
@@ -469,6 +486,7 @@ const HOLD_SAID = {
   checks: "taskHoldChecks",
   proof: "taskHoldProof",
   story: "taskHoldStory",
+  "other-branch": "taskHoldOtherBranch",
   "load-line": "taskHoldLoadLine",
   "room-wait": "taskHoldRoomWait",
   "cost-limit": "taskHoldCostLimit",

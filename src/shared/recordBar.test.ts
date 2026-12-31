@@ -36,6 +36,11 @@ describe("the record's action bar, from typed state only", () => {
       blocked: false,
     });
   });
+  // The captain, 2026-12-29: starting a saved plan reactivates its own task and builds nothing.
+  it("offers Reopen the plan, not Start, on a plan the captain saved", () => {
+    const saved = active({ backlogSince: 9, savedPlan: true, ...blockedOn("FI3-6") });
+    expect(recordBarOf(saved)).toEqual({ end: "stop-task", next: "reopen-plan", blocked: false });
+  });
   it("gives every open status the bar as drawn: Drop task, then its one next step", () => {
     const bars = {
       planned: recordBarOf(task()),

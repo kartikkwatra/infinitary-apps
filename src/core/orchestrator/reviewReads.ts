@@ -7,6 +7,7 @@ import { isHostAssessment } from "@shared/planCritique";
 import { renderSavedAppToolMentions } from "../axi/appToolWords";
 import { NotOpenThere } from "../placed/crewMachines";
 import type { TaskRecord } from "../storage/taskRecords";
+import { readsBuilder } from "../tasks/readsBuilder";
 import { TaskService } from "../tasks/taskService";
 import { currentCarefulApproval, routineRepairReviewDeferred } from "./carefulRepair";
 import type { CrewFacts } from "./crewFacts";
@@ -16,7 +17,6 @@ import { lostComputer } from "./lostStarts";
 import type { WakeOpenReview } from "./reportWakes";
 import { type ReviewBriefFacts, reviewBriefParts } from "./reviewBrief";
 import { storeFilesTree } from "./reviewCarry";
-import { readsBuilder } from "./reviewCopy";
 import { type ReviewRead, renderReviewHandoff, reviewRead } from "./reviewHandoff";
 import type { Reviews } from "./reviews";
 import { innerFactsOf } from "./wakes";
@@ -188,10 +188,12 @@ export class ReviewReads {
     // provider failure, takes the builder's newer commit like any later
     // turn (INF-3141). A head that cannot be read then keeps the prepared one.
     const firstAssignment = keepsFirstAssignment(review);
-    const facts = await this.host.reviewFacts(builder, read?.head).catch((caught: unknown) => {
-      if (firstAssignment) return undefined;
-      throw caught;
-    });
+    const facts = await this.host
+      .reviewFacts(builder, { since: read?.head, passed: review.delivery?.passedHead })
+      .catch((caught: unknown) => {
+        if (firstAssignment) return undefined;
+        throw caught;
+      });
     if (!facts) {
       const kept = restarted ? renderSavedAppToolMentions(review.prompt) : "";
       return kept ? { text: kept } : undefined;

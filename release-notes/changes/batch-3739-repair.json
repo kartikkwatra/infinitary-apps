@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-3739-repair",
+      "reason": "Repairs where changes of one batch met: the record of a window's slow waits names the changed card list, as its own note already says it does, two test files follow the held changes, three long tests free their memory as they run, and that batch alone skips two Windows 11 checks whose machines were away."
+    }
+  ]
+}

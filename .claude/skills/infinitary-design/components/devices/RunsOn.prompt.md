@@ -10,7 +10,7 @@ Closed, the select shows "Automatic" or the chosen device's name.
 Automatic's description is "Choose a compatible computer with room for each new task.
 A started task stays there."
 Automatic uses the same select, Tab reach, arrow keys and focus ring; there is no extra command or task editor.
-Open, it lists "Automatic", "This computer", then the group "Your computers" with each computer by name, then the group "As another user" with "Running as Builder".
+Open, it lists "Automatic", "This computer", then the group "Your computers" with each computer by name, then the group "As another user" with "Running as Builder", then "Cloud sandbox".
 An option for a device that cannot take work now names why after the space between facts: "MacBook Air no sign-ins yet", "Mac mini out of reach" ("Mac mini connecting" while its connection is being made, "Mac mini updating" while Infinitary there is updated; Subscriptions' device sign-ins and the device forge rows say it the same way).
 A project with no origin is offered every computer too: its history is sent there from this computer, and its tasks' work merges back here.
 On a computer that controls the first mate, "this computer" in both names the first mate's computer.
@@ -25,6 +25,33 @@ Back home it says "website runs on this computer now.
 Its next task starts here."
 Moving a project never cuts off a running task: the task finishes where it started.
 
+**Cloud sandbox.**
+The last option in the list, on its own, where cloud sandboxes can be connected.
+The project's commands then run at a provider, on the person's own account, while the conversation stays on the first mate's computer.
+No provider is named in the list: which one runs a task follows from the accounts connected in Settings → Integrations (`../integrations/CloudSandboxes.prompt.md`).
+On a first mate's computer that runs Windows it is left out, unless the project is already set to it: it then keeps its choice, and its tasks wait.
+With no other computer on the list the select holds "This computer" and "Cloud sandbox", and no "Automatic", which would have nothing to pick between.
+Nothing on this page holds a key, a limit or a stop time: those belong to the account, on its row in Integrations.
+Choosing Cloud sandbox saves the choice, and one part under the row says what stands between it and a running task.
+
+- A provider that serves the project has no yes for its code yet: one sentence and two buttons, "Storefront’s code goes to E2B and boat.dev, which charge your accounts there while a sandbox runs.", "Allow" filled and "Cancel" beside it.
+  The sentence names each provider the yes covers, and the yes covers those alone.
+  Focus stays on the select, since on Linux and Windows each key there is already a choice; Tab goes on to Allow.
+  Cancel or Escape puts the old choice back and focus on the select.
+  It asks again only when every allowed account is paused or its key refused and another could take the tasks, and then names only those that could.
+- Allowed: one line with the order new tasks follow, "E2B, then boat.dev.", or "E2B." alone, without an account that is paused or whose key was refused.
+- Nothing to run in: one line on why, "No cloud sandbox provider is connected yet.", "No connected cloud sandbox provider serves this project.", "Every provider that serves this project is paused, so its tasks wait." or, for a refused key, "E2B refused its key.
+  No sandbox starts there until you give it a working one."
+
+The last two carry one quiet link, "Integrations", which opens that tab.
+The row's own note says that commands reach the network and a copy of the task's own files, and which models take no tasks there.
+"Sandbox" is only for a provider's, and is never called secure or isolated.
+
+A task that names it and cannot go there waits as queued work, and Details' Runs on row says why: "Waiting for boat.dev, which is paused.
+Turn it on in Settings → Integrations and it starts by itself."
+Where the project's yes is all it lacks, the app's own card asks, one for the project: "May Infinitary’s code go to boat.dev?", with the waiting tasks, "A yes also covers this project’s later tasks." and "All projects together stop at $10 a month there, which is about 200 tasks.", "Allow" filled and "Run on a computer" beside it.
+Details then reads "Cloud sandbox", its source and "boat.dev, $0.04 so far".
+
 **One task's own Runs on** (captain's picks on FI3-1344, 2026-10-08, direction A).
 "run FI3-1345 on the mini" tells the first mate where one task runs, before it starts; there is no control for it.
 It wins over its project's Runs on, in both directions: a task can run on Mac mini while its project runs here, or stay on this computer while its project runs on Mac mini.
@@ -34,7 +61,7 @@ Each part of a parent task takes its parent's unless it has its own.
 When the project moves, a task with its own stays where the captain put it; one without follows the project.
 A started task finishes where it started, and Start again or a retry on a stronger model keeps the task's own.
 A task with no project can run there too ("on the mini, find out why its disk is full"): it works on that computer in a copy of this computer's default workspace, and merging its change merges here.
-The first mate refuses in plain words a started task, the personal workspace, a review, and a device that does not run work.
+The first mate refuses in plain words a started task, the personal workspace, a review (one its builder takes into the cloud may still go to the first mate's computer), and a device that does not run work.
 The task's record shows it read-only in Details (`../cards/TaskRecord.prompt.md`), and its cards name where it runs as below.
 
 **A card from there.**

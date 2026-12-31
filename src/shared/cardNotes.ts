@@ -59,8 +59,32 @@ export type NotePage = z.infer<typeof notePageSchema>;
 export const PAGE_NOTE_KEY = "page";
 export const PAGE_NOTE_KIND = "page";
 
+/** The most characters one phrase of a note's place carries (docs/card-threads.md). */
+export const NOTE_WHERE_PHRASE_MAX = 120;
+/** The most settings of a preview a note's place names, those nearest the pick first. */
+export const NOTE_SETTINGS_MAX = 8;
 /** One phrase of a note's place: `NOTE_WHERE_PHRASE_MAX` characters, kept under this bound when saved. */
 const wherePhrase = z.string().min(1).max(160);
+
+/**
+ * What a card whose own script draws showed around a pick, as its frame read it at that moment (`drawnAround`,
+ * plugins/frameDrawnScript.ts): the line holding the words or a picture's caption, the control the words are on, the
+ * named picture or control beside them, the question and heading over them, the name of the preview they sit in and
+ * what its controls are set to. The author's page wrote every word of it, so it only ever names what surrounds a
+ * script-drawn pick or what a whole preview is set to (`noteWhere`, `cardNoteWhere.ts`), never a run card's row or
+ * a place in the saved body.
+ */
+export const noteDrawnSchema = z.object({
+  line: wherePhrase.optional(),
+  on: wherePhrase.optional(),
+  picture: wherePhrase.optional(),
+  control: wherePhrase.optional(),
+  question: wherePhrase.optional(),
+  heading: wherePhrase.optional(),
+  part: wherePhrase.optional(),
+  settings: z.array(wherePhrase).max(NOTE_SETTINGS_MAX).optional(),
+});
+export type NoteDrawn = z.infer<typeof noteDrawnSchema>;
 
 /**
  * Where a note on a card's part sits, in words (docs/card-threads.md, "The author reads a Pointed
@@ -69,16 +93,23 @@ const wherePhrase = z.string().min(1).max(160);
  * line holding the picked words, `question` the legend of the question around them, `heading` the
  * heading above when no question holds them, and `row` the run card row they sit in (docs/automation.md,
  * "A run's card"). Not found says the part is gone, or its characters no longer hold the excerpt.
+ * `drawn` says the saved body does not hold the pick there, on a card whose own script draws: its place
+ * is then what the frame read around it (`noteDrawnSchema`), or, not found, the part it sits in.
  */
 export const noteWhereSchema = z.discriminatedUnion("found", [
   z.object({
     found: z.literal(true),
-    line: wherePhrase.optional(),
-    question: wherePhrase.optional(),
-    heading: wherePhrase.optional(),
+    ...noteDrawnSchema.shape,
     row: z.object({ task: wherePhrase, title: wherePhrase, card: wherePhrase }).optional(),
+    drawn: z.literal(true).optional(),
   }),
-  z.object({ found: z.literal(false), why: z.enum(["gone", "moved"]) }),
+  z.object({
+    found: z.literal(false),
+    why: z.enum(["gone", "moved"]),
+    drawn: z.literal(true).optional(),
+    part: wherePhrase.optional(),
+    heading: wherePhrase.optional(),
+  }),
 ]);
 export type NoteWhere = z.infer<typeof noteWhereSchema>;
 
@@ -117,6 +148,8 @@ export const cardNoteSchema = z.object({
   page: notePageSchema.optional(),
   /** Where the note sits in words, stamped by the host when it is sent (`noteWhereSchema`). */
   where: noteWhereSchema.optional(),
+  /** What the frame showed around a pick, from the view until the host stamps `where` from it. */
+  drawn: noteDrawnSchema.optional(),
 });
 export const cardNotesSchema = z.array(cardNoteSchema);
 export type CardNote = z.infer<typeof cardNoteSchema>;
@@ -218,7 +251,7 @@ export function pointedAtLines(notes: readonly CardNote[]): string[] {
       // i18n-exempt: served only to a model
       const where = page
         ? page.under
-        : `, body line ${note.line}${note.where ? whereWords(note.where) : ""}`;
+        : `, body line ${note.line}${note.where ? whereWords(note.where, note) : ""}`;
       // i18n-exempt: served only to a model
       const comment = note.comment
         ? `, the captain wrote: ${JSON.stringify(note.comment)}`
@@ -230,17 +263,31 @@ export function pointedAtLines(notes: readonly CardNote[]): string[] {
 }
 
 /** A note's place in words, after its body line: served to a model, so English. */
-function whereWords(where: NoteWhere): string {
+function whereWords(where: NoteWhere, note: CardNote): string {
+  // i18n-exempt: served to a model
+  const part = where.part ? `, in the part ${JSON.stringify(where.part)}` : "";
+  // i18n-exempt: served to a model
+  const heading = where.heading ? `, under heading ${JSON.stringify(where.heading)}` : "";
   if (!where.found)
     // i18n-exempt: served to a model
-    return where.why === "gone"
-      ? ", place not found: its part is not in the card as the captain answered it"
-      : ", place not found: those characters no longer hold the quoted words in the card as the captain answered it";
+    return where.drawn
+      ? `, place not found: the card's own script draws this page, so the card's saved text does not hold it there${heading}${part}`
+      : where.why === "gone"
+        ? ", place not found: its part is not in the card as the captain answered it"
+        : ", place not found: those characters no longer hold the quoted words in the card as the captain answered it";
   // i18n-exempt: served to a model
   return [
-    where.line ? `, in ${JSON.stringify(where.line)}` : "",
+    where.drawn ? ", as the card's own script drew it" : "",
+    where.line ? `, ${note.place ? "beside the words" : "in"} ${JSON.stringify(where.line)}` : "",
+    where.on ? `, on the control ${JSON.stringify(where.on)}` : "",
+    where.picture ? `, beside the picture ${JSON.stringify(where.picture)}` : "",
+    where.control ? `, beside the control ${JSON.stringify(where.control)}` : "",
     where.question ? `, under question ${JSON.stringify(where.question)}` : "",
-    where.heading ? `, under heading ${JSON.stringify(where.heading)}` : "",
+    heading,
+    part,
+    where.settings?.length
+      ? `, with ${where.settings.map((setting) => JSON.stringify(setting)).join(", ")} chosen`
+      : "",
     where.row
       ? `, in the row for ${where.row.task} ${JSON.stringify(where.row.title)} (card ${where.row.card})`
       : "",

@@ -1,6 +1,8 @@
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, delimiter, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { contractChangeFiles } from "../../src/core/connection/contractChanges";
 import { contractRevisionFiles } from "../../src/core/prompts/contractVersion";
@@ -34,7 +36,7 @@ export function bundleNodePath(): string {
 }
 
 /**
- * Builds a test entry into one file, its imports inlined, and returns a
+ * Builds a test entry into one file, its imports but SQLite inlined, and returns a
  * runner that starts it inside Electron as plain Node (`ELECTRON_RUN_AS_NODE`),
  * where Electron's own file reads show an `.asar` file as a folder.
  */
@@ -63,7 +65,21 @@ export async function bundleForElectron(
       emptyOutDir: false,
       minify: false,
       target: "node24",
-      rollupOptions: { output: { format: "es", entryFileNames: name } },
+      // ws tries these two, which are not installed: Vite would throw for them as the file loads, past ws's own catch.
+      commonjsOptions: { ignore: ["bufferutil", "utf-8-validate"] },
+      rollupOptions: {
+        // It finds its native half beside its own files, so it stays where it is installed.
+        external: ["better-sqlite3"],
+        output: {
+          format: "es",
+          entryFileNames: name,
+          paths: {
+            "better-sqlite3": pathToFileURL(
+              createRequire(join(root, "package.json")).resolve("better-sqlite3"),
+            ).href,
+          },
+        },
+      },
     },
   });
   return (...args) =>

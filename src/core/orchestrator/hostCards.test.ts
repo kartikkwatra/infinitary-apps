@@ -138,6 +138,31 @@ describe("CardService", () => {
     expect(defaults("card-fm-no-headroom")).toEqual([["open-settings", "primary"]]);
   });
 
+  // Outside issue #3155: Try again released everything waiting on the account, and the spending went on.
+  it("offers a spent budget's raise, a move or the wait, and never another try", () => {
+    const { make } = setup();
+    const cards = make();
+    cards.hostCards.addFirstmatePauseCard({
+      pause: "no_headroom",
+      body: "OpenRouter has spent its budget of $10 a day.",
+      accountId: "acct_openrouter",
+      providerName: "OpenRouter",
+      move: { providerId: "openai-codex", providerName: "Codex" },
+      budget: true,
+      attempt: true,
+    });
+    const card = cards.get("card-fm-flagship-move");
+    expect(card?.title).toBe("Your first mate's spending budget is used up");
+    expect(card?.actions.map(({ label, effect }) => [label, effect])).toEqual([
+      [
+        "Raise the budget",
+        { kind: "open", target: "subscriptions", item: "budget:acct_openrouter" },
+      ],
+      ["Move to Codex", { kind: "host", op: "move-flagship", arg: "openai-codex" }],
+      ["Wait for the reset", undefined],
+    ]);
+  });
+
   it("revises a paused-seat card in place when its words change, and never re-raises a dismissed one on revise (review S3)", () => {
     const { tasks, make } = setup();
     const cards = make();

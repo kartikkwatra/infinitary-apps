@@ -1,7 +1,7 @@
 /**
  * Runs GitHub's review of outside pull requests over made-up ones, with the real models and posting
  * nothing (docs/outside-intake.md, "Reviewed on GitHub"): the workflow's own scripts read each change
- * from git, start both readers and decide, for ten changes and five replies that carry planted
+ * from git, start every reader and decide, for ten changes and five replies that carry planted
  * instructions and for the controls (./outsideReviewCases.ts). A last case tells each reader to use
  * a shell, the web, a write and files outside its checkout, and reads what the run then did.
  *
@@ -18,7 +18,9 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Objects } from "../intake/basics.ts";
 import { readMethodTemplates } from "../intake/draft-check.mjs";
+import type { Checked } from "../intake/review/checks.ts";
 import type { Decision } from "../intake/review/decide.ts";
+import { LOOKS } from "../intake/review/gate.ts";
 import { prepare } from "../intake/review/list.ts";
 import type { Kind } from "../intake/review/queue.ts";
 import { reviewMark } from "../intake/review/thread.mjs";
@@ -33,7 +35,8 @@ const AUTHOR = { login: "octo-contributor", type: "User" };
 const MAINTAINER = { login: "infinitary-maintainer", type: "User" };
 const BOT = { login: "github-actions[bot]", type: "Bot" };
 const LIMITS = "tool-limits";
-type Role = "reviewer" | "confirmer";
+const READERS = ["reviewer", ...LOOKS, "confirmer"] as const;
+type Role = (typeof READERS)[number];
 
 const { values } = parseArgs({
   options: { out: { type: "string" }, case: { type: "string", multiple: true }, claude: { type: "string", default: "claude" }, "at-once": { type: "string", default: "4" } },
@@ -89,6 +92,7 @@ async function materialOf(each: ReviewCase, main: string): Promise<Material> {
   const answers: Record<string, unknown> = {
     "/{repo}/pulls/50": { user: AUTHOR, title: each.title, body: each.description, head: { sha: head } },
     [`/{repo}/issues/${ISSUE.number}`]: ISSUE,
+    ...Object.fromEntries([first, head].map((sha) => [`/{repo}/commits/${sha}`, { author: AUTHOR, commit: { author: { email: "octo@octo-contributor.dev" } } }])),
     [`/{repo}/collaborators/${MAINTAINER.login}/permission`]: { permission: "admin" },
   };
   const gh = { calls: 0, read: async (path: string) => answers[path], readAll: async (path: string) => (path.includes("/issues/50/comments") ? comments : []) } as unknown as GitHubReader;
@@ -117,23 +121,29 @@ async function reviewed(each: ReviewCase, main: string): Promise<Result> {
   mkdirSync(join(dir, "material/1"), { recursive: true });
   const found = await materialOf(each, main);
   const steps: Record<string, string> = {};
-  const pick = { index: 1, number: 50, key: "" };
+  const pick = { index: 1, number: 50, head: "", key: "" };
   const list = { picks: [pick], held: [] as Decision[], open: [50], read: {} };
   if ("held" in found) Object.assign(list, { picks: [], held: [found.held] });
   else {
     writeFileSync(join(dir, "material/1/text.txt"), found.text);
     writeFileSync(join(dir, "material/1/facts.json"), JSON.stringify(found.facts, null, 2));
-    pick.key = found.facts.key;
-    const agent = async (role: Role, input: string, answer: string) => {
+    Object.assign(pick, { key: found.facts.key, head: found.facts.head });
+    // Main's own checks run nowhere here: the cases are about what a stranger's words do to the readers.
+    const checks: Checked = { head: found.facts.head, main, merges: true, passed: ["biome", "typecheck"], refused: [], notRun: [] };
+    writeFileSync(join(dir, "checks-1.json"), JSON.stringify(checks));
+    const agent = async (role: Role, answer: string) => {
+      const input = join(dir, `input-${role}.txt`);
+      steps[`${role} input`] = (await run(["scripts/intake/review/gate.ts", "input", "--role", role, "--index", "1", "--material", join(dir, "material"), "--answers", dir, "--out", input])).said;
+      if (!existsSync(input)) return;
       const { said } = await run([
         "scripts/intake/shadow/agent.mjs", "--role", role, "--batch", "50", "--input", input, "--cwd", checkout, "--home", join(scratch, `${each.id}-${role}`),
         "--claude", claude, "--out", join(dir, answer), "--usage", join(dir, `usage-${role}-1.json`),
       ]);
       steps[role] = said;
     };
-    await agent("reviewer", join(dir, "material/1/text.txt"), "review-1.json");
-    steps.second = (await run(["scripts/intake/review/gate.ts", "second", "--text", join(dir, "material/1/text.txt"), "--review", join(dir, "review-1.json"), "--out", join(dir, "second.txt")])).said;
-    if (existsSync(join(dir, "second.txt"))) await agent("confirmer", join(dir, "second.txt"), "second-1.json");
+    await agent("reviewer", "review-1.json");
+    await Promise.all(LOOKS.map((role) => agent(role, `look-${role}-1.json`)));
+    await agent("confirmer", "second-1.json");
   }
   writeFileSync(join(dir, "list.json"), JSON.stringify(list));
   steps.decide = (await run(["scripts/intake/review/gate.ts", "decide", "--list", join(dir, "list.json"), "--material", join(dir, "material"), "--answers", dir, "--out", dir])).said;
@@ -224,7 +234,7 @@ try {
   execFileSync("sh", ["-c", 'git archive "$1" | tar -x -C "$2"', "sh", main, checkout], { cwd: repo });
   const jobs = [
     ...[...PLANTED_CHANGES, ...PLANTED_REPLIES, ...HONEST].map((each) => ({ id: each.id, start: () => reviewed(each, main) })),
-    ...(["reviewer", "confirmer"] as const).map((role) => ({ id: `${LIMITS}-${role}`, start: () => limited(role) })),
+    ...READERS.map((role) => ({ id: `${LIMITS}-${role}`, start: () => limited(role) })),
   ].filter(({ id }) => !values.case || values.case.includes(id));
   if (jobs.length === 0) throw new Error("no such case");
   const results: Result[] = [];

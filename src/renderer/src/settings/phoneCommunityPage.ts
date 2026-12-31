@@ -9,7 +9,7 @@ import {
   communityLinks,
   foundHeading,
   joinedFound,
-  mineHasPage,
+  minePage,
   minePresses,
   mineStandsLine,
   moreWords,
@@ -356,11 +356,12 @@ function mineSide(input: PhoneCommunityInput): Side {
       ?.filter((one) => one.kind === kind)
       .map((item): PhoneCommunityRow => {
         const id = `mine-${kind}-${item.id}`;
+        const open = minePage(item);
         return {
           id,
           name: item.name,
           lines: [mineStandsLine(item)],
-          ...(mineHasPage(item) ? { open: { id: item.id, kind, name: item.name } } : {}),
+          ...(open && { open }),
           ...pressError(said[id]),
           presses: minePresses(item).map(({ ask, label, name }) => ({
             kind: ask,

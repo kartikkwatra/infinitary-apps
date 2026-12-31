@@ -16,7 +16,7 @@ export const MEALS_REASON = "You asked me to plan the week's dinners.";
 export const CREW_REASON = "Put the dinner you picked on the plan.";
 export const MEAL = { day: "Tuesday", meal: "Leek soup" };
 
-const use = (action: string, input: Record<string, unknown>): ScriptedCall => ({
+const scripted = (action: string, input: Record<string, unknown>): ScriptedCall => ({
   name: "use_integration",
   args: { name: "Meals", action, input, reason: MEALS_REASON },
 });
@@ -25,15 +25,15 @@ const TURNS = {
   "put leek soup on Tuesday in my meals panel": [
     { name: "integrations", args: {} },
     { name: "integrations", args: { name: "Meals" } },
-    use("add_meal", MEAL),
+    scripted("add_meal", MEAL),
   ],
-  "read me this week's meals": [use("list_meals", {})],
-  "swap Tuesday for a roast": [use("add_meal", { day: "Tuesday", meal: "Roast" })],
+  "read me this week's meals": [scripted("list_meals", {})],
+  "swap Tuesday for a roast": [scripted("add_meal", { day: "Tuesday", meal: "Roast" })],
   "clear the week and add a meal with no day": [
-    use("clear_week", {}),
-    use("add_meal", { meal: "Roast" }),
+    scripted("clear_week", {}),
+    scripted("add_meal", { meal: "Roast" }),
   ],
-  "read the meals while my panels are off": [use("list_meals", {})],
+  "read the meals while my panels are off": [scripted("list_meals", {})],
 } satisfies Record<string, readonly ScriptedCall[]>;
 
 export type MealsAsk = keyof typeof TURNS;

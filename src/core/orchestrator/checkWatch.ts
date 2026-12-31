@@ -1,7 +1,15 @@
 import { isForkReview } from "@shared/mergeReview";
-import { allowanceResetOf, BATCH_CHECK, type ForgeReadiness, isRedCheckState } from "../forge";
+import {
+  allowanceResetOf,
+  BATCH_CHECK,
+  type ForgeReadiness,
+  isRedCheckState,
+  type KeptAnswers,
+} from "../forge";
+import { callsByWaitingPulls } from "../forge/callOwners";
 import { besideRound, forRound } from "../forge/hostCalls";
 import { REQUEST_QUIET_MS, underSignal } from "../session/requestLimit";
+import { currentChange } from "../storage/changeProjection";
 import type { InboxStore } from "../storage/inboxStore";
 import type { CiWatch, TaskRecord } from "../storage/taskRecords";
 import { checksFollowed } from "../tasks/checksFollowed";
@@ -219,6 +227,14 @@ export type CheckWatcherHost = {
    * Absent = each reads its own.
    */
   ask?(due: { taskId: string; version: string }[]): Map<string, VersionAsk>;
+  /**
+   * What the waiting pull requests due for a quiet refresh may be answered
+   * from, asked of their host together (`WatchRound.askWaiting`); a task with
+   * nothing is read whole. Absent = every one is.
+   */
+  askWaiting?(
+    due: { taskId: string; number: number }[],
+  ): Map<string, Promise<KeptAnswers | undefined>>;
   /** Whether the task's standing watch reads at this look (`WatchRound.changeJoins`). Absent = whenever due. */
   joins?(taskId: string, now: number): boolean;
   /** Whether a rate limit refusal holds the task's change reads now (`WatchRound.changeHeld`). */
@@ -300,6 +316,9 @@ export type CheckWatcherHost = {
   readLocalTip?(taskId: string): Promise<void>;
 };
 
+/** How a task's read is made: a quiet one says whose its calls are and what it may be answered from. */
+type ReadThrough = (read: () => Promise<void>) => Promise<void>;
+
 type SettledWakeFacts = Extract<WakeFacts, { kind: "checks-settled" }>;
 type SettledFacts = Omit<SettledWakeFacts, "kind">;
 
@@ -360,9 +379,27 @@ export class CheckWatcher {
       ),
     );
     const asked = this.host.ask?.([...inRound].map(([taskId, version]) => ({ taskId, version })));
+    // The quiet reads of waiting pull requests. The read after a turn is none of them: it asks afresh.
+    const waiting = new Map(
+      due.flatMap((record) => {
+        const { number } = currentChange(record.delivery, record.branch);
+        return number === undefined || record.delivery?.ciWatch || this.turnSince(record)
+          ? []
+          : [[record.id, number] as const];
+      }),
+    );
+    const kept = this.host.askWaiting?.(
+      [...waiting].map(([taskId, number]) => ({ taskId, number })),
+    );
     await Promise.all(
       due.map((record) => {
-        const read = () => this.pollGuarded(record, now, asked?.get(record.id));
+        const answers = kept?.get(record.id);
+        // With nothing asked the read starts at once, before a merge asked for meanwhile.
+        const quiet: ReadThrough | undefined = waiting.has(record.id)
+          ? async (read) =>
+              answers ? callsByWaitingPulls(read, await answers) : callsByWaitingPulls(read)
+          : undefined;
+        const read = () => this.pollGuarded(record, now, asked?.get(record.id), quiet);
         return inRound.has(record.id) ? forRound(read) : read();
       }),
     );
@@ -454,8 +491,13 @@ export class CheckWatcher {
     return this.readWhileWorking.has(record.id) && this.host.working?.(record) !== true;
   }
 
-  private pollGuarded(record: TaskRecord, now: number, asked?: VersionAsk): Promise<void> {
-    return this.pollRecord(record, now, asked).catch((caught: unknown) => {
+  private pollGuarded(
+    record: TaskRecord,
+    now: number,
+    asked?: VersionAsk,
+    through?: ReadThrough,
+  ): Promise<void> {
+    return this.pollRecord(record, now, asked, through).catch((caught: unknown) => {
       // One task's bookkeeping failing never stops the others' reads.
       console.warn("[crew] check watch could not read a task:", caught);
     });
@@ -476,7 +518,12 @@ export class CheckWatcher {
    * waiting for that read until a restart. Its fetches that join the
    * request signal are aborted then, so a stuck read does not pile up.
    */
-  private async pollRecord(record: TaskRecord, now: number, asked?: VersionAsk): Promise<void> {
+  private async pollRecord(
+    record: TaskRecord,
+    now: number,
+    asked?: VersionAsk,
+    through: ReadThrough = (read) => read(),
+  ): Promise<void> {
     const mark = {};
     this.reading.set(record.id, mark);
     const afterTurn = this.turnSince(record);
@@ -496,7 +543,9 @@ export class CheckWatcher {
     });
     try {
       await Promise.race([
-        underSignal(abort.signal, () => this.readRecord(record, now, afterTurn, asked)),
+        underSignal(abort.signal, () =>
+          through(() => this.readRecord(record, now, afterTurn, asked)),
+        ),
         limit,
       ]);
     } finally {
@@ -663,7 +712,7 @@ export class CheckWatcher {
       return;
     }
     if (read.kind === "finished" && read.readiness === "clean" && waitsOnRulesAt(after, read.head))
-      this.host.runKept?.(taskId);
+      this.runKept(taskId);
   }
 
   /**
@@ -737,7 +786,7 @@ export class CheckWatcher {
       given.facts?.kind === "checks-settled" ? this.withApproval(taskId, given.facts) : given.facts;
     if (!facts) {
       this.forwardedObservation(taskId, id);
-      this.host.runKept?.(taskId);
+      this.runKept(taskId);
       return;
     }
     const wake = { ...given, facts };
@@ -756,6 +805,10 @@ export class CheckWatcher {
           this.forwardedObservation(taskId, id);
       })
       .catch((caught: unknown) => console.warn("[crew] check observation not forwarded:", caught));
+  }
+
+  private runKept(taskId: string): void {
+    besideRound(() => this.host.runKept?.(taskId));
   }
 
   private steer(taskId: string, wake: TypedWake): Promise<unknown> {

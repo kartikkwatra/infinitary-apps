@@ -2,9 +2,11 @@ import {
   allowanceResetOf,
   type Forge,
   ForgeAllowanceSpent,
+  type KeptAnswers,
   type WatchedChecks,
   type WatchedRun,
 } from "../forge";
+import { callsByWaitingPulls } from "../forge/callOwners";
 import { forRound } from "../forge/hostCalls";
 import { WatchGate } from "./watchGate";
 
@@ -73,6 +75,7 @@ export class WatchRound {
     const batches = this.ask(
       due.map(({ taskId, runId }) => ({ place: places.get(taskId), item: runId })),
       (forge) => forge.watchedRuns?.bind(forge),
+      (forge, read) => this.roundRead(forge, read),
     );
     const single = new Map<string, Promise<WatchedRun>>();
     return {
@@ -98,6 +101,7 @@ export class WatchRound {
     const batches = this.ask(
       due.map(({ taskId, version }) => ({ place: places.get(taskId), item: version })),
       (forge) => forge.watchedChecks?.bind(forge),
+      (forge, read) => this.roundRead(forge, read),
     );
     return new Map(
       due.flatMap(({ taskId, version }) => {
@@ -107,6 +111,33 @@ export class WatchRound {
         // A reading that ends before it needs its checks never takes this answer.
         read.catch(() => undefined);
         return [[taskId, { version, read }] as const];
+      }),
+    );
+  }
+
+  /**
+   * What each waiting pull request's quiet read may be answered from, by
+   * task (`Forge.waitingPulls`): nothing for one that changed, for one its
+   * host left out and on a host that cannot say, so its read is whole. No
+   * round's read: it keeps the quiet refresh's own time and holds nothing.
+   */
+  askWaiting(
+    due: readonly { taskId: string; number: number }[],
+  ): Map<string, Promise<KeptAnswers | undefined>> {
+    const places = new Map(due.map(({ taskId }) => [taskId, this.host.changePlace(taskId)]));
+    const batches = this.ask(
+      due.map(({ taskId, number }) => ({ place: places.get(taskId), item: number })),
+      (forge) => forge.waitingPulls?.bind(forge),
+      (_forge, read) =>
+        callsByWaitingPulls(read).catch((caught: unknown) => {
+          console.warn("[crew] could not ask which waiting pull requests changed:", caught);
+          return new Map<number, KeptAnswers>();
+        }),
+    );
+    return new Map(
+      due.flatMap(({ taskId, number }) => {
+        const batch = batches.get(places.get(taskId)?.project ?? "");
+        return batch ? [[taskId, batch.then((passes) => passes.get(number))] as const] : [];
       }),
     );
   }
@@ -137,6 +168,7 @@ export class WatchRound {
   private ask<I, A>(
     asks: readonly { place: WatchedPlace | undefined; item: I }[],
     reader: (forge: Forge) => ((items: readonly I[]) => Promise<Map<I, A>>) | undefined,
+    send: (forge: Forge, read: () => Promise<Map<I, A>>) => Promise<Map<I, A>>,
   ): Map<string, Promise<Map<I, A>>> {
     const projects = new Map<string, { forge: Forge; items: Set<I> }>();
     for (const { place, item } of asks) {
@@ -149,14 +181,18 @@ export class WatchRound {
     for (const [project, { forge, items }] of projects) {
       const read = reader(forge);
       if (!read) continue;
-      const batch = forRound(() => read([...items])).catch((caught: unknown) => {
-        this.refused(forge, caught);
-        throw caught;
-      });
+      const batch = send(forge, () => read([...items]));
       batch.catch(() => undefined);
       batches.set(project, batch);
     }
     return batches;
+  }
+
+  private roundRead<T>(forge: Forge, read: () => Promise<T>): Promise<T> {
+    return forRound(read).catch((caught: unknown) => {
+      this.refused(forge, caught);
+      throw caught;
+    });
   }
 
   private joins(forge: Forge | undefined, now: number): boolean {

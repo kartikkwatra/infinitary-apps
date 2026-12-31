@@ -297,7 +297,7 @@ export const FIX_2_NO_PICTURE = {
   arm: "noPicture only when nothing a person sees changes. Changed, added or removed words, links, controls, layout, colors or timing are seen; a test's assertion never replaces a picture; motion takes a recording.",
 };
 export const FIX_3_BASE_BEFORE = {
-  after: "Before editing, photograph each existing view into evidence; a captain-attached or reproduction picture serves as Before.",
+  after: "Photograph a screen before you change it, and again after.",
   arm: "If you edited first, take Before from the base commit in a separate working copy; a missed Before is never a reason for no picture.",
 };
 export type Arm = "a0" | "a1" | "a2" | "a3";

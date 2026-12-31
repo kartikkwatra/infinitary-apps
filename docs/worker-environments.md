@@ -3,7 +3,7 @@
 Infinitary drafts an open standard for the places an agent orchestrator's workers run: containers, virtual machines and cloud sandboxes.
 The standard's own text is `worker-environments/README.md`, and it speaks to every orchestrator, not to this app.
 This page owns how the app holds to it.
-A project can keep its crew's commands in a local container or in a virtual machine on a Mac (below, "In the app"); cloud sandboxes have no place in the app yet.
+A project can keep its crew's commands in a local container or in a virtual machine on a Mac (below, "In the app"), and a project or one task can run them in a cloud sandbox ("Cloud sandboxes").
 
 ## What is where
 
@@ -18,11 +18,18 @@ A project can keep its crew's commands in a local container or in a virtual mach
 - `worker-environments/helpers/`: the scripts an orchestrator copies inside, in shell and one in Perl, for the journal, for a carried service and for one connection to a port inside.
 - `worker-environments/drivers/container/`: the driver for the `docker`, `podman` and Apple `container` command lines.
 - `worker-environments/drivers/tart/`: Tart's virtual machines behind that same driver, which reaches a runtime only through the `Runtime` type in `container/runtimes.ts`.
-- `worker-environments/drivers/exec-face.sh`: what the exec faces of both share.
+- `worker-environments/drivers/cloud/`: the driver for E2B, boat.dev and Agent37, one file for each provider.
+- `worker-environments/drivers/exec-face.sh`: what the exec faces of the container and Tart drivers share.
+- `worker-environments/drivers/exec-arguments.sh`: how every exec face reads its arguments.
 - `worker-environments/kit/`: the checks that run against any driver.
 - `src/core/environments/driverHost.ts`: the one way the app's code reaches a driver.
-- `src/core/environments/taskEnvironments.ts`: the containers and virtual machines of one computer's tasks.
-- `src/core/environments/containerDriver.ts`: what each choice of Runs in starts: its program, driver, system and size.
+- `src/core/environments/taskEnvironments.ts`: the environments of one computer's tasks.
+- `src/core/environments/containerDriver.ts`: what each local choice of Runs in starts: its program, driver, system and size.
+- `src/core/environments/cloudSandboxes.ts`:
+  the accounts a person connected at cloud providers, on the first mate's computer,
+  with their keys (`cloudKeys.ts`),
+  their order, limits and yeses (`src/core/storage/cloudConnectionStore.ts`),
+  what their machines cost (`src/core/storage/cloudSpendingStore.ts`) and the machines that run within them (`cloudMachines.ts`).
 - `src/core/workspace/insideCopy.ts`: a working copy that lives inside, and its mirror here.
 - `src/core/environments/taskFiles.ts`: the task's folders that live inside.
 - `src/core/pi/insideTools.ts`: a Pi session's file tools on files inside.
@@ -90,7 +97,8 @@ the default,
 a local container on Docker,
 Podman or Apple `container`,
 or a Linux or macOS virtual machine on Tart.
-What follows calls each of them a container, and says where a virtual machine differs.
+A cloud sandbox is no place on a computer, so Runs on names it instead ("Cloud sandboxes").
+What follows calls each local one a container, and says where a virtual machine differs.
 A repository's `.infinitary/settings.json` never sets it, and one that names it is refused (`docs/project-files.md`).
 A task settles its own in the write that begins its start (`TaskStarts.claimForDispatch`),
 and `runsInOf` in `src/core/tasks/taskRunsIn.ts` is the one reader,
@@ -192,10 +200,10 @@ and the container never writes to the project.
 A task's working copy is in one of the standard's two places.
 `shared` is the one above: the clone's folder appears inside, and it is what a task gets wherever its driver can share a folder.
 `inside` shares no folder at all, for an environment that is not on this computer's disk.
-`TaskEnvironments` takes it where the driver cannot share, which is every virtual machine.
+`TaskEnvironments` takes it where the driver cannot share, which is every virtual machine and every cloud provider.
 The stand-in `INFINITARY_WORKSPACE_INSIDE=1` of a development build puts a container's task there too.
 
-A session on Claude or Pi works in either place; Antigravity runs on the computer alone.
+A session on Claude or Pi works in either place, at a cloud provider too; Antigravity runs on the computer alone.
 A task that was inside and opens again where its driver shares a folder has its work brought out first.
 
 - **The copy and its mirror.**
@@ -229,6 +237,10 @@ What does not come back with the work:
 - A git repository made inside the copy, such as a submodule's checkout, comes as the commit it is at, not its files.
 - Staging, hooks, settings and a half-finished merge or rebase stay in the copy, and are lost if it is made again.
 - An edit a person makes in the mirror's folder is replaced at the next reading.
+
+A move off a cloud sandbox leaves less behind, since the sandbox is deleted after it:
+it brings what is staged, checks clean submodules out again,
+and stops for a merge or rebase under way or any other repository in the copy ([Off a cloud sandbox](helper/off-a-cloud-sandbox.md)).
 
 A conversation stays on the computer, so nothing of the app's speaks through the journal yet: the standard's kit and its bounded check do.
 
@@ -264,6 +276,128 @@ A runtime that does not answer leaves the removal unfinished, and its next try a
 a step-down goes on without it, and logs that they stay.
 A command the app starts for a task, such as a page's saved start, fails while the task's container is not open, and never runs on the computer instead.
 
+## Cloud sandboxes
+
+Runs on can name a cloud sandbox,
+for a project or for one task:
+a machine at E2B,
+boat.dev or Agent37,
+on the person's own account,
+where the task's commands run ([The home and its helpers](helper.md#runs-on)).
+Everything in "In the app" and "The copy inside" holds there too, and this section says what differs.
+No launcher or key of the app's is on such a machine,
+and the one relay there leads to git's route ("What is inside and what stays out"),
+so no program there can run the app's commands:
+`app_command` runs them on the computer.
+
+### What a person allows
+
+The person connects accounts in Settings → Integrations, each with its key, monthly limit, Stops after and place in the order ([Integrations](integrations.md#cloud-sandboxes)).
+Runs on says only Cloud sandbox, and names no account.
+
+- **The code goes only where the person let it.**
+  An account takes a project's task when it is connected and not paused, its Use on serves the project, and the person clicked Allow for that project and that account.
+  `CloudMachines` asks again before every create, start and renewal; a pause alone lets a running machine go on.
+- **A new task takes the first account in the person's order that can take it** (`choose`): one known unable, by its pause, its refused key or its full limit, is passed over.
+  A provider that fails while it starts a machine is not, so the task says why and no second provider is tried.
+- **A started task keeps its account**, in `environment.json` alone, and closing it uses that account's key.
+  Where the account is removed, the task's work comes home first and its next command goes to another account by the same rules.
+- **The monthly limit** is one total for all the account's projects in one calendar month.
+- **A lease**, shown as Stops after: how long a machine runs on after the crewmate last worked in it.
+- **The key** is a hidden entry in Secrets that only the `cloud-sandboxes` broker opens, and only for that provider's own address (`docs/secrets.md`, "App sign-ins").
+  No key is written inside, given to a program the driver starts or put in a log.
+
+A task no account can take waits as queued work,
+never runs on a computer instead,
+and says what is missing:
+a provider,
+its Use on,
+the project's yes,
+a pause,
+a refused key,
+room under the limit or a model that works there (`CloudHolds`,
+`src/core/orchestrator/cloudHold.ts`).
+The words are those of the account nearest to taking it.
+A change to an account, or to anything its row shows, tries every waiting task again at once (`onRowsChanged`), and so does the ready sweep.
+
+Where the project's yes is all a waiting task lacks, the app puts up one card for the project.
+It names the account, the tasks that wait, that a yes also covers the project's later tasks, the account's monthly limit and about how many tasks that is, at 5 cents a task.
+Allow is the same yes as the one on the project's page, and only the person's own press gives it.
+Run on a computer starts those tasks as if no cloud sandbox were on the list, and the project's next task that names one asks again.
+
+The keys are on the first mate's computer, so that computer runs the task's conversation.
+A started task leaves its sandbox only for that computer,
+from which it can move on to another,
+and none moves into one ([Off a cloud sandbox](helper/off-a-cloud-sandbox.md)).
+On a Windows computer no provider can be connected, and a task already set to a cloud sandbox is refused by name before anything is made (`cloudSandboxes.ts`).
+A session on Claude or Pi goes there, and one on Antigravity is refused by name (`providerEnters`), since its program runs its own commands on the computer.
+Claude's client,
+its conversation and its sign-in stay on the computer,
+and its Read,
+Edit,
+Write and Bash calls run on the machine as they do in a container ([Claude client](claude-client.md#a-working-copy-inside-its-environment)).
+A secret goes inside only for a run the person allows once (`docs/secrets.md`, "In a task's environment").
+
+A machine starts from the provider's own template, with the size the project's `devcontainer.json` asks for; its image is not used there.
+At E2B a machine has its template's size, and only some accounts may ask for another as it is made.
+So the driver builds a template for each size it is first asked for, named such as `workenv-base-2x4096`, and leaves it in the person's account for the next machine.
+
+### Within the limit and the lease
+
+`CloudMachines` stands before the driver's create, start, renew and exec.
+
+- **The cost is set aside before the provider is asked.**
+  `reserve` writes the lease's whole cost, and `GRANT_MS` more for a request that is slow to arrive, or refuses.
+  `settle` trims it to the end the provider answered.
+  A request that may have arrived keeps its cost, so the record is never behind the bill.
+  A price is the provider's list price in its driver's file, so tax, traffic and a change of price are not in it.
+- **What a stopped machine still costs counts whole**, in each month it can reach into.
+- **A machine ends without the app**, so one whose app is closed, asleep or gone stops too.
+  E2B and boat.dev end it by their own clock.
+  Agent37 has only a sleep after five minutes without traffic, so a program the driver leaves inside ends every command when the lease is over, and the price counts those minutes.
+- **Only the crewmate's work earns more time.**
+  `work` moves the end to one lease after the last command, once half of the lease is over.
+  `look`, the app's reading of what is inside, starts a stopped machine and earns it nothing, and `quiet`, such as git's relay, does neither.
+- **The work comes home before the end.**
+  Three minutes before it,
+  or a quarter of a shorter lease,
+  `rest` brings the files and commits here and notes it in `environment.json` as `home`,
+  with what no reading carries ([Off a cloud sandbox](helper/off-a-cloud-sandbox.md)).
+  Until a command runs again, the app reads the task here and leaves the machine stopped.
+- **The next command starts a stopped machine again**, with its files.
+  What was running in it can be gone, or can still be running with nobody reading it: E2B and Agent37 freeze a machine with its programs, and boat.dev often does.
+  One its provider stopped early ends git's relay, and the app then asks the provider before the next command.
+  A crewmate's own command can run on so too, but at Agent37 the driver has ended it when the lease was over.
+  Git's relay is the app's to replace: a new one ends the one from before, and counts as ready once a connection inside reaches the app through it.
+  When the limit has no room, the command fails and says so.
+
+### How each is reached
+
+| | E2B | boat.dev | Agent37 |
+| --- | --- | --- | --- |
+| Commands | its own process stream | SSH | SSH over a WebSocket |
+| A stopped machine | paused | stopped | asleep |
+| Costs while stopped | no | no | yes, for its disk |
+| Deleted by the provider | 14 days after it stopped | not before 14 days | 14 days after it slept |
+| Kept apart by | a virtual machine | a virtual machine | a container |
+
+A destroy is done once the provider takes it, which ends the billing. boat.dev erases the data behind it afterwards, for up to six hours.
+
+The driver runs inside the app, which alone holds the key, and each command's shell reaches it by a socket only this user can open (`ExecGate`).
+The driver makes an SSH key of its own for boat.dev and for Agent37, in the app's folder. boat.dev names each machine's host key, and Agent37's is kept from its first answer.
+A session needs no journal where its stream lives as long as the command, as all three do; the kit checks the journal over each of them.
+A page a crewmate starts inside opens in the task's browser over the same stream, and no driver asks a provider for a public address.
+E2B gives every port inside one by default, so the driver makes each machine there with `allowPublicTraffic` off.
+At boat.dev a port has none until somebody inside opens it, and at Agent37 one answers only to the account's key.
+
+### How it ends
+
+Closing a task destroys its machine as it does a container, after its work is home.
+A machine whose destroy did not reach the provider is destroyed by the next `sweep`, which asks each provider for this app's own machines.
+Until then it stops by its lease, and E2B and Agent37 delete it `KEPT_SECONDS` later.
+Without a working key nothing can be destroyed: a close waits for one, and the lease still ends the machine.
+A first mate that steps down for one that took over leaves its machines to their leases, since only a computer with the key can ask.
+
 ## The kit on every change
 
 `worker-environments.yml` runs the kit on Docker and Podman for each change to the standard, the host, a driver or the app's use of them (`docs/testing/own-files-checks.md`).
@@ -285,6 +419,14 @@ The second keeps to one macOS guest at a time, since macOS allows two and other 
 
 The kit makes its environments under an owner of its own, and destroys them when it ends.
 
+For the cloud driver, the workflow runs the kit against `tests/worker-environments/cloudStandIn.ts`, which answers as each provider does and runs its machines on Docker.
+That proves the driver's own work and nothing of a provider.
+Against a provider itself, the kit takes the person's key in a variable and costs what its machines cost:
+
+```sh
+node worker-environments/kit/run.ts --template base -- node "$PWD/worker-environments/drivers/cloud/main.ts" --provider e2b
+```
+
 ### The container journey
 
 The same workflow runs `tests/containers/task-container.spec.ts` on Docker and on Podman:
@@ -300,8 +442,14 @@ and no container stays behind.
 `tests/containers/inside-container.spec.ts` has the copy inside a container that shares no folder:
 an edit the crewmate's file tools make there comes back as a commit on the task's base, and its evidence as the task closes.
 `tests/containers/claude-inside-container.spec.ts` does the same with a Claude crewmate:
-the client's own Read, Edit and Bash calls work in there, and the copy on the computer holds none of it until the app fetches the commit.
+the client's own Read, Edit, Write and Bash calls work in there, and the copy on the computer holds none of it until the app fetches the commit.
 The client is the Claude Agent SDK's, whose version `package.json` pins, so an update of it runs these journeys (`docs/testing/own-files-checks.md`).
+`tests/containers/cloud-task.spec.ts` takes a crewmate through a machine at the providers' stand-in:
+its commands, edit and page run there, its commit comes home, and closing the task leaves no machine.
+`tests/containers/claude-cloud-task.spec.ts` takes a Claude crewmate through one:
+the client's own Read, Edit, Write and Bash calls work there, and no sign-in of the client's is on it.
+`tests/containers/leave-cloud-sandbox.spec.ts` takes two tasks out of one, by the card and from the record:
+their commit, edits and evidence come home before the machine is deleted, and a provider that refuses the key keeps both where they are.
 The journey suite's machines have no container runtime, so it has a configuration of its own, and `INFINITARY_CONTAINER_RUNTIME` names the runtime.
 A change to the container driver also runs it on Apple `container`, after `pnpm build`:
 
@@ -322,6 +470,27 @@ The rules that must hold in every order of events are bounded checks:
 and `src/core/environments/driverHost.bounded.test.ts` the real host over a careless driver.
 `tests/helpers/everyOrder.ts` lets one waiting step through at a time and tries every choice.
 The driver's checks let the actors run between choices only until their promise jobs are done (`settle: "microtasks"`), since the memory runtime answers through promises alone.
+
+Five are for cloud sandboxes.
+`src/core/environments/cloudSandboxes.bounded.test.ts` checks that no order of connecting,
+allowing,
+pausing,
+removing and working sends a project's code to an account the person did not allow,
+passes an account's limit,
+or leaves a machine or a key behind Remove.
+Its machines hold no work: how that comes home, and what stays when it cannot, are in `cloudTask.integration.test.ts`.
+There a task that leaves its sandbox brings home every combination of commits,
+edits,
+staged,
+new and deleted files and evidence as the sandbox held them,
+and with the provider lost at each point of the move, one side still has all of it.
+`src/core/orchestrator/sandboxLacks.bounded.test.ts` checks that no order of the crewmate's word,
+the card,
+an ask and a cancel takes a task out of a sandbox somebody named without the captain's yes,
+or deletes a sandbox before its work came home.
+`src/core/storage/cloudSpending.bounded.test.ts` checks that no order of reserving, settling and ending passes the monthly limit,
+`src/core/environments/cloudMachines.bounded.test.ts` that no order of work, reading, time, a restart, a failed request and changed limits gives a machine more time or cost than the person allows,
+and `tests/worker-environments/cloudDriver.bounded.test.ts` holds the cloud driver to the container driver's rules.
 
 Two rules of the exec stream are bounded checks on real shells in the same folder:
 bytes written inside read back the same (`files.bounded.test.ts`),

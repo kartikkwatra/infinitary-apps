@@ -92,6 +92,7 @@ function world() {
     "/{repo}/issues/40": state.issues[40],
     "/{repo}/issues/70": state.issues[70],
     "/{repo}/pulls?state=all&per_page=100": [state.pull],
+    [`/{repo}/commits/${HEAD}`]: { author: AUTHOR },
   });
   const read = async (path: string) => {
     const found = paths()[path];
@@ -247,6 +248,8 @@ describe("a trial over past versions", () => {
     const { gh, state } = world();
     edit(state, state.pull, "Later words");
     const then = asItStood(gh, async () => [{ at: MOMENT - 1, text: null as never }], version);
+    // GitHub never dates which account a commit is linked to; a branch's name would read today's main.
+    expect(await then.read(`/{repo}/commits/${HEAD}`)).toEqual({ author: AUTHOR });
     await expect(then.read("/{repo}/commits/main")).rejects.toThrow("does not read");
     await expect(then.readAll("/{repo}/issues/50/events?per_page=100")).rejects.toThrow(
       "does not read",

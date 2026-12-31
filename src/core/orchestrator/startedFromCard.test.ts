@@ -31,7 +31,7 @@ const PLAN = {
   asking: true,
   actions: [
     { id: "approve", label: "Approve and build", default: true },
-    { id: "defer", label: "Save and defer" },
+    { id: "defer", label: "Save and defer", follows: "Its author takes it from here." },
   ],
 };
 
@@ -107,8 +107,13 @@ describe("the line naming the work a reply started", () => {
       title: "The meter reads kWh",
       body: "<p>The meter reads kilowatt-hours.</p>",
       actions: [
-        { id: "build", label: "Approve and build", default: true },
-        { id: "defer", label: "Save and defer" },
+        {
+          id: "build",
+          label: "Approve and build",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "defer", label: "Save and defer", follows: "Its author takes it from here." },
       ],
     } as never);
     const card = supervisor.cards.shown("card-fm-meter-plan");

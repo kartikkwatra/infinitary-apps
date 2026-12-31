@@ -268,6 +268,7 @@ export function AccountRow({
   onSetEnabled,
   onDisconnect,
   onSignIn,
+  onTryAgain,
   onSignInAnother,
   onRetry,
   onShowModels,
@@ -307,6 +308,8 @@ export function AccountRow({
   onSetEnabled: (enabled: boolean) => void;
   onDisconnect: () => void;
   onSignIn: () => void;
+  /** Tries an address that refused the request again; absent where the row names none. */
+  onTryAgain?: () => void;
   /**
    * Signs in with another account of the provider's, skipping the sign-in
    * its program already holds (Antigravity's "Sign in with another Google
@@ -646,6 +649,17 @@ export function AccountRow({
           )}
           {rowSaysMonth(account) && (
             <SpendLine className="fm-subs-credits" accountId={account.id} />
+          )}
+          {view.tryAgain && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onTryAgain}
+              off={Boolean(off.signIn)}
+              note={off.signIn}
+            >
+              {m.accountsGatewayTryAgain()}
+            </Button>
           )}
           {view.signIn && (
             <Button

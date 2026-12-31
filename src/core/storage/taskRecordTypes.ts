@@ -317,6 +317,14 @@ export type MergeAuthorization = {
    * decisions hold at every last look. An older app reads it as a click.
    */
   fromWords?: true;
+  /**
+   * The captain's click said to merge without the approval the project's
+   * Merges need a review asks for: on Merge without an approval, or on the
+   * plain merge words a sign-in the host lets skip reviews reads (INF-8780).
+   * Never set by the app's own approvals or by words. An older app ignores it
+   * and merges as it always has.
+   */
+  withoutApproval?: true;
   at: number;
   /** The offer the captain clicked: the card, its occurrence and version, the action and the gesture. */
   card: {

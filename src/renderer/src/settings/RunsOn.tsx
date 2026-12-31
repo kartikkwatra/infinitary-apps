@@ -1,8 +1,10 @@
 import { FACT_GAP } from "@shared/factGap";
 import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
+import { runsInLabel } from "@shared/runsInWords";
 import { type DeviceSignIns, signInPlace, wordedPlace } from "@shared/signIns";
-import { useEffect, useState } from "react";
+import { type KeyboardEventHandler, useEffect, useState } from "react";
 import "./devices.css";
 import { awayWord, type DeviceView, deviceTakesWork } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
@@ -10,10 +12,9 @@ import { useFirstMatePlace } from "../devices/useFirstMatePlace";
 
 /**
  * A project's Runs on (design skill `components/devices/RunsOn`;
- * docs/helper.md, "Runs on"): where its next task starts, this Mac or a
- * computer that runs work. Settings -> Projects draws it only on the Mac
- * where Firstmate lives, once such a computer is on the list; with none, a
- * project's row is as it was.
+ * docs/helper.md, "Runs on"): where its next task starts, this Mac, a
+ * computer that runs work or a cloud sandbox. Settings -> Projects draws it
+ * only where there is such a place to choose.
  */
 
 /**
@@ -74,10 +75,15 @@ export { runsOnWhere } from "./projectsWords";
 export function RunsOnControl({
   repo,
   computers,
+  cloud,
+  onKeyDown,
   onChoose,
 }: {
   repo: RepoView;
   computers: readonly DeviceSignIns[];
+  /** Whether the first mate's computer offers cloud sandboxes. */
+  cloud: boolean;
+  onKeyDown?: KeyboardEventHandler | undefined;
   onChoose: (deviceId: string | null) => void;
 }) {
   const place = useFirstMatePlace();
@@ -88,6 +94,7 @@ export function RunsOnControl({
   const gone =
     repo.runsOn &&
     repo.runsOn !== AUTOMATIC_COMPUTER &&
+    repo.runsOn !== CLOUD &&
     !computers.some((computer) => computer.deviceId === repo.runsOn);
   const option = (computer: DeviceSignIns) => (
     <option key={computer.deviceId} value={computer.deviceId}>
@@ -99,10 +106,14 @@ export function RunsOnControl({
     <select
       aria-label={m.settingsRunsOnLabel()}
       className="fm-runs-on"
+      data-runs-on=""
       value={repo.runsOn ?? ""}
+      onKeyDown={onKeyDown}
       onChange={(event) => onChoose(event.target.value || null)}
     >
-      <option value={AUTOMATIC_COMPUTER}>{AUTOMATIC_WORD}</option>
+      {(computers.length > 0 || repo.runsOn === AUTOMATIC_COMPUTER) && (
+        <option value={AUTOMATIC_COMPUTER}>{AUTOMATIC_WORD}</option>
+      )}
       <option value="">{place.This}</option>
       {macs.length > 0 && (
         <optgroup label={m.settingsRunsOnYourComputers()}>{macs.map(option)}</optgroup>
@@ -110,12 +121,14 @@ export function RunsOnControl({
       {users.length > 0 && (
         <optgroup label={m.settingsRunsOnAnotherUser()}>{users.map(option)}</optgroup>
       )}
+      {(cloud || repo.runsOn === CLOUD) && <option value={CLOUD}>{runsInLabel(CLOUD)}</option>}
       {gone && repo.runsOn && <option value={repo.runsOn}>{m.settingsRunsOnRemoved()}</option>}
     </select>
   );
 }
 
 export function runsOnDescription(repo: RepoView): string {
+  if (repo.runsOn === CLOUD) return m.settingsProjectsRunsInCloudNote();
   if (repo.runsOn === AUTOMATIC_COMPUTER) return m.settingsRunsOnAutomaticDescription();
   return runsHereOnly(repo) ?? m.settingsRunsOnDescription();
 }

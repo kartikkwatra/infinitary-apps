@@ -210,8 +210,13 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Choose reduced-motion reveal",
       body: "<p>Reduced-motion reveal needs one choice.</p><p>Should it appear instantly or with a short opacity fade?</p>",
       actions: [
-        { id: "instant", label: "Instant reveal", default: true },
-        { id: "fade", label: "Short opacity fade" },
+        {
+          id: "instant",
+          label: "Instant reveal",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "fade", label: "Short opacity fade", follows: "Its author takes it from here." },
       ],
     });
     supervisor.cards.flushBroadcast();

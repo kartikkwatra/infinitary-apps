@@ -98,7 +98,12 @@ type CaseSeat = {
    * carries, which gives way to the note for the tools the case serves.
    */
   commands?:
-    | { home?: AppToolGrant["appHome"] | undefined; note?: string | undefined }
+    | {
+        home?: AppToolGrant["appHome"] | undefined;
+        note?: string | undefined;
+        /** The words a builder's note takes, its short text's own (`builderCommandsNote`); absent, `appCommandsNote`. */
+        noteFor?: typeof appCommandsNote | undefined;
+      }
     | undefined;
   /** A real folder the module's own tools read card body files from, which keeps the shell's too. */
   cardBodiesDir?: string | undefined;
@@ -269,7 +274,7 @@ export function servedAsCommands<H extends CaseSeat>(
   instructions.base = withNote(
     instructions.base,
     host.commands?.note,
-    appCommandsNote(held) ?? "",
+    (host.commands?.noteFor ?? appCommandsNote)(held) ?? "",
     inCommandWords,
   );
   const prompt = inCommandWords(host.prompt);

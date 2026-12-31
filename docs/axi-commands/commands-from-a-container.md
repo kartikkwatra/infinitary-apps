@@ -1,6 +1,6 @@
 # The app's commands beside a container
 
-A crewmate whose commands run in a container is served `app_command` (`containedCrewSpec`, `src/core/axi/crewCommandTool.ts`), since no launcher, key or port of the app is inside.
+A crewmate whose commands run in a container or a cloud sandbox is served `app_command` (`containedCrewSpec`, `src/core/axi/crewCommandTool.ts`), since no launcher, key or port of the app is inside.
 A protected run with a secret (`infinitary-secrets-axi check` and `inject`) is taken, since its program starts inside (`docs/secrets.md`, "In a task's environment").
 A line that starts a program on the computer is refused by name:
 a program's script,

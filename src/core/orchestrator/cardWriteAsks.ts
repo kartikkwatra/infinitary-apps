@@ -1,6 +1,6 @@
 import { said } from "@shared/i18n/said";
 import { type IntegrationApprovalChoice, NOT_ALLOWED_WHY } from "@shared/integrations";
-import { shareCall } from "@shared/listingShare";
+import { type ShareAskFacts, shareCall } from "@shared/listingShare";
 import { allowanceCovers, type IntegrationAllowance, type WriteAsk } from "@shared/writeAsk";
 import { type IntegrationAskTaken, NOT_NOW_WHY, withRan } from "../integrations";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -21,6 +21,10 @@ import { askerOf, lostAnswer } from "./sharedAnswers";
 
 // i18n-exempt: served to the crewmate as a write-answered outcome
 const CUT_SHARE_WHY = "the app closed while it was publishing";
+// i18n-exempt: served to the crewmate as a write-answered outcome
+const CUT_BRING_WHY = "the app closed while it was bringing GitHub's changes in";
+const cutWhy = ({ change }: Pick<ShareAskFacts, "change">) =>
+  change === "bring" ? CUT_BRING_WHY : CUT_SHARE_WHY;
 
 /**
  * The captain's click on a card that answers a crewmate's held write
@@ -68,7 +72,7 @@ export class CardWriteAsks {
     const { delivery } = this.core.options.tasks;
     for (const ask of this.core.options.tasks.get(taskId)?.delivery?.writeAsks ?? []) {
       if (!("share" in ask) || !ask.share || ask.sentAt === undefined || ask.outcome) continue;
-      const outcome = { kind: "unknown" as const, why: CUT_SHARE_WHY };
+      const outcome = { kind: "unknown" as const, why: cutWhy(ask.share) };
       delivery.recordWriteAskOutcome(taskId, ask.id, outcome);
       this.tellWriteAnswered(taskId, undefined, [
         {
@@ -298,7 +302,7 @@ export class CardWriteAsks {
         kind: "unknown",
         // A share keeps the words its crewmate finishes it under (`tellCutShares`).
         why: share
-          ? CUT_SHARE_WHY
+          ? cutWhy(share)
           : // i18n-exempt: the why the asker's model hears
             "The app stopped part way through that click, so this may or may not have run",
       });

@@ -2,7 +2,7 @@ import { copyFile, mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { FOLDER_WORKTREE_REF, type FolderBundle, type FolderFacts } from "@shared/files";
 import { isFolderRemote, withoutSignIn } from "@shared/forge";
-import { git, isGitRepo } from "../workspace/git";
+import { git, isGitRepo, savedRemoteAddress } from "../workspace/git";
 
 /**
  * A folder added as a project from the computer it is on (docs/fleet.md,
@@ -51,7 +51,7 @@ export async function lookFolder(folder: string): Promise<FolderFacts> {
   const listed = await git(folder, ["remote"]).catch(() => "");
   const remotes: FolderFacts["remotes"] = [];
   for (const remote of listed.split("\n").filter(Boolean)) {
-    const url = await git(folder, ["remote", "get-url", remote]).catch(() => "");
+    const url = await savedRemoteAddress(folder, remote).catch(() => "");
     if (url) remotes.push({ name: remote, url: withoutSignIn(url) });
   }
   return { folder, name, git: true, branch: branch || null, remotes };

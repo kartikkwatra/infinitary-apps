@@ -65,9 +65,13 @@ export type UseFailure = SecretUseFailure;
  * An inject's answer: its receipt, and `privateCopy` while a run that starts
  * its script or file arguments from private copies waits or runs, so the asker
  * hears where its files go before they are gone. `allowedBy` says it ran with
- * no card because every secret it names is set to Always allowed.
+ * no card because every secret it names is set to Always allowed, or because
+ * its project's yes covers one of them and yeses cover the rest.
  */
-export type InjectAnswer = UseReceipt & { privateCopy?: true; allowedBy?: "setting" };
+export type InjectAnswer = UseReceipt & {
+  privateCopy?: true;
+  allowedBy?: "setting" | "project";
+};
 
 /** What the crew's pre-check reads: an injection's run, before it is asked with a reason. */
 export type UseCheckInput = Pick<Injection, "argv" | "env" | "cwd">;
@@ -109,7 +113,7 @@ export type UseCheck =
        * every secret it names is set to Always allowed, or the asking task's
        * allowance covers it (docs/secrets.md, "Allow for this task").
        */
-      allowedBy?: "setting" | "task";
+      allowedBy?: "setting" | "task" | "project";
       program: string;
       interpreter?: string;
       files: string[];
@@ -167,7 +171,7 @@ export type ElsewhereCheck =
        * allowed, or the asking task's allowance covers it (docs/secrets.md,
        * "Allow for this task").
        */
-      allowedBy?: "setting" | "task";
+      allowedBy?: "setting" | "task" | "project";
     };
 
 export type EndedUseReceipt = UseReceipt & {
@@ -185,8 +189,8 @@ export type PreparedUse = {
   /** Canonical digest of the backend-checked complete operation, including secret versions and policy. */
   digest: string;
   rule: "never" | "ask" | "allow";
-  /** Every secret it names is set to Always allowed, which is why `rule` is allow. */
-  allowedBy?: "setting";
+  /** Why `rule` is allow, where the asker is told: every secret set to Always allowed, or its project's yes. */
+  allowedBy?: "setting" | "project";
   /** Revalidates every bound fact, including custody availability, immediately before consumption. */
   current: () => Promise<boolean>;
   /**
@@ -587,7 +591,7 @@ export class SecretRequests {
   }
 
   /** Why a use was allowed with no card, when its secrets' Always allowed setting allowed it. */
-  allowedBy(request: string): "setting" | undefined {
+  allowedBy(request: string): "setting" | "project" | undefined {
     return this.requests.get(request)?.prepared?.allowedBy;
   }
 

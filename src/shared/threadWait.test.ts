@@ -72,6 +72,47 @@ describe("the waiting line's words", () => {
     for (const line of [spent, refused]) expect(line).not.toMatch(/retry|try again/i);
   });
 
+  // Outside issue #3155: the person's own budget, never their plan's allowance.
+  it("names a spent budget and its amount", () => {
+    const hold = {
+      class: "no_headroom",
+      provider: "OpenRouter",
+      resetsAt: AT_1_10,
+      budget: { usd: 10, period: "week" },
+    } as const;
+    expect(words({ on: "account", hold })).toBe(
+      "Saved, not sent yet: your OpenRouter account has spent its budget of $10 a week. It goes to crewmate 7 on its own when the budget resets or once you raise it in Settings. To go on sooner, ask your first mate to move the work to another model.",
+    );
+  });
+
+  // Outside issue #2612: a paused account travels as `refused` for a side that knows no pause.
+  it("names a paused account as paused, never as a refused sign-in", () => {
+    const hold = {
+      class: "refused",
+      paused: true,
+      provider: "Claude",
+      where: "on Mac mini",
+    } as const;
+    expect(words({ on: "account", hold })).toBe(
+      "Saved, not sent yet: your Claude on Mac mini account is paused. It goes to crewmate 7 on its own once you end the pause in Settings. To go on sooner, ask your first mate to move the work to another model.",
+    );
+  });
+
+  // Outside issue #2408
+  it("names the address that refused in place of a sign-in", () => {
+    const line = words({
+      on: "account",
+      hold: {
+        class: "signed_out",
+        provider: "Claude",
+        gateway: { source: "organization", said: "Only its own key." },
+      },
+    });
+    expect(line).toContain("Only its own key.");
+    expect(line).toContain("crewmate 7");
+    expect(line).not.toMatch(/sign in again/i);
+  });
+
   it("names the Mac a held account is on, for a task that runs on another Mac", () => {
     const where = "on Mac mini";
     expect(words({ on: "account", hold: { class: "signed_out", provider: "Claude", where } })).toBe(
@@ -104,6 +145,18 @@ describe("the waiting line's words", () => {
     });
     expect(line).toBe(
       "Saved, not sent yet: this task's model needs extra usage on your Claude plan, and it is used up. It goes to crewmate 7 on its own once extra usage has room again or the plan resets. To go on sooner, ask your first mate to move the work to another model.",
+    );
+  });
+
+  // A limit set at OpenRouter can be raised there, and one with no reset waits for that alone.
+  it("names a spending limit at the provider, and raising it as the way on", () => {
+    const hold = { class: "no_headroom", provider: "OpenRouter", spendingLimit: true } as const;
+    const sooner = "To go on sooner, ask your first mate to move the work to another model.";
+    expect(words({ on: "account", hold })).toBe(
+      `Saved, not sent yet: your spending limit at OpenRouter is used up. It goes to crewmate 7 on its own once you raise the limit there. ${sooner}`,
+    );
+    expect(words({ on: "account", hold: { ...hold, resetsAt: AT_1_10 } })).toBe(
+      `Saved, not sent yet: your spending limit at OpenRouter is used up until 13:10. It goes to crewmate 7 on its own then, or once you raise the limit there. ${sooner}`,
     );
   });
 

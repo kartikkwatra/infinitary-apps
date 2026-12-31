@@ -25,6 +25,7 @@
   "projectsFolderNotBundled": "{path} se nepodařilo zabalit: {reason}.",
   "projectsForgeAccountUpdate": "Počítač {name} je třeba aktualizovat, než bude moct pracovat na projektu, který u svého hostitele používá jeden z několika účtů.",
   "projectsHost": "hostitel projektu",
+  "projectsLeftCopyStays": "Pracovní kopie, kterou tento úkol nechal na místě {copy}, patří k jinému repozitáři a nepodařilo se ji nejdřív uložit a odstranit, takže úkol nezačal: {error}",
   "projectsMoveAfterNew": "Samostatný projekt ({key})",
   "projectsMoveAfterRevive": "Znovu samostatný projekt ({key})",
   "projectsMoveApply": "Provést přesun",

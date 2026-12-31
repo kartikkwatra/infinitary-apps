@@ -333,7 +333,7 @@ describe("a waiting run that leaves a line because its task moves is offered its
             // Each run back at its first join: ahead of the run that joined after it, its wait counted on.
             expect(seen.order, `out of place in ${where}`).toEqual([
               "front",
-              ...Array(runs).fill(seen.taskId),
+              ...new Array(runs).fill(seen.taskId),
               "later",
             ]);
             expect(seen.ages, `its wait restarted in ${where}`).toEqual(seen.expectedAges);

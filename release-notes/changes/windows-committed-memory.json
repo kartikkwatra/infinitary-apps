@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-committed-memory",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Windows, big jobs wait for the memory they really need",
+      "body": "With the System resource scheduler on, two crewmates’ big jobs could start together on a Windows PC and one was cut off halfway, because the app counted less memory than Windows does. It now counts the way Windows does, and a crewmate whose job was cut off learns how much memory to ask for next time.",
+      "noPicture": "No screen changes: a job waits its turn instead of being cut off.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

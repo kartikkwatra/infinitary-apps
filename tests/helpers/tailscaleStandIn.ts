@@ -49,6 +49,15 @@ export type StandInTailscaleConfig = {
    */
   listenMap?: Record<string, string>;
   /**
+   * The same for a listen any device on the internet reaches (Tailscale's
+   * Funnel), whose connections name no caller. A port not named is refused.
+   */
+  funnelMap?: Record<string, string>;
+  /** Optional file path; until it is created, the network does not allow Funnel. */
+  funnelAllowedFile?: string;
+  /** The page a `permission` request for `funnel` answers until it is allowed; absent, none. */
+  funnelPage?: string;
+  /**
    * Status lines the real helper printed (`tests/fixtures/tailscale-status/`),
    * sent as they are after each start's `ready`, in place of the stand-in's
    * own status.
@@ -101,6 +110,9 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
     dialMap: config.dialMap ?? {},
     pidFile: config.pidFile ?? "",
     listenMap: config.listenMap ?? {},
+    funnelMap: config.funnelMap ?? {},
+    funnelAllowedFile: config.funnelAllowedFile ?? "",
+    funnelPage: config.funnelPage ?? "",
     statusLines: config.statusLines ?? [],
     crash: config.crash ?? null,
   });
@@ -108,8 +120,19 @@ export function writeTailscaleStandIn(dir: string, config: StandInTailscaleConfi
   const source = `import { existsSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import { createInterface } from "node:readline";
+import { spawn } from "node:child_process";
 
 const cfg = ${cfgJson};
+if (process.argv[2] === "hold") {
+  // The helper's \`hold\`: the command runs until this one's input closes.
+  const held = spawn(process.argv[3], process.argv.slice(4), { stdio: ["ignore", "inherit", "inherit"] });
+  held.once("exit", (code) => process.exit(code ?? 0));
+  held.once("error", () => process.exit(1));
+  process.stdin.resume();
+  process.stdin.once("end", () => held.kill("SIGKILL"));
+  await new Promise(() => {});
+}
+const funnelAllowed = () => !cfg.funnelAllowedFile || existsSync(cfg.funnelAllowedFile);
 if (cfg.pidFile) {
   writeFileSync(cfg.pidFile, String(process.pid), "utf8");
 }
@@ -177,7 +200,11 @@ function started() {
 // A listen held open by its proxy connection, as the helper's own: each
 // connection heard is forwarded to the asker's loopback channel with its token.
 function listenFor(control, req) {
-  const at = cfg.listenMap[String(req.listen)];
+  if (req.funnel && !funnelAllowed()) {
+    control.end(JSON.stringify({ ok: false, error: "Funnel not available", notAllowed: true }) + "\\n");
+    return;
+  }
+  const at = (req.funnel ? cfg.funnelMap : cfg.listenMap)[String(req.listen)];
   if (!at) {
     control.end(JSON.stringify({ ok: false, error: "listen not mapped" }) + "\\n");
     return;
@@ -186,7 +213,7 @@ function listenFor(control, req) {
     const [fHost, fPortStr] = req.forwardAddr.split(":");
     const fwd = createConnection({ host: fHost, port: Number(fPortStr) });
     fwd.once("connect", () => {
-      fwd.write(JSON.stringify({ token: req.token, caller: cfg.caller }) + "\\n");
+      fwd.write(JSON.stringify({ token: req.token, caller: req.funnel ? {} : cfg.caller }) + "\\n");
       peerSock.pipe(fwd);
       fwd.pipe(peerSock);
     });
@@ -325,7 +352,10 @@ rl.on("line", (line) => {
       });
     }
   } else if (cmd.cmd === "permission") {
-    emit({ event: "permission", id: cmd.id, url: cfg.httpsEnabled ? "" : cfg.permissionPage });
+    const url = cmd.feature === "funnel"
+      ? (funnelAllowed() ? "" : cfg.funnelPage)
+      : (cfg.httpsEnabled ? "" : cfg.permissionPage);
+    emit({ event: "permission", id: cmd.id, url });
   } else if (cmd.cmd === "logout") {
     state = "NeedsLogin";
     emit({ event: "logout", id: cmd.id, ok: true });

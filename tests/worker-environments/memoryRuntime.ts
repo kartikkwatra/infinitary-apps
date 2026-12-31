@@ -155,6 +155,10 @@ export class MemoryComputer {
         await step();
         return this.claims.get(id);
       },
+      claimsOf: async (owner) => {
+        await step();
+        return [...this.claims.values()].filter((claim) => claim.owner === owner);
+      },
       mark: async (id, mark, note = "") => {
         await step();
         if (this.marks.has(key(id, mark))) return false;

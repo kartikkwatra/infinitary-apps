@@ -87,6 +87,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function connected(
   changes: string[] = ["message-picture-sets"],
   onPush: (channel: string, payload: unknown) => void = () => {},
+  onBehind: (behind: boolean) => void = () => {},
 ) {
   const keys = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, [
     "sign",
@@ -99,6 +100,7 @@ async function connected(
     facts: {
       scripts: ["/assets/index.js"],
       styles: [],
+      files: [],
       origin: "http://localhost:47113",
       protocolVersion: PROTOCOL_VERSION,
       appVersion: "0.8.21",
@@ -109,6 +111,7 @@ async function connected(
       pages.heard(channel, payload, replayed);
     },
     onContact: () => {},
+    onBehind,
     onDropped: () => {},
     onEnding: () => {},
     onControlOff: () => {},
@@ -207,6 +210,44 @@ describe("a paired browser's place in the first mate's updates", () => {
   });
 });
 
+// The goal of sending only changed cards: "a held list with the changes applied equals the whole list".
+describe("the cards a paired browser hears change", () => {
+  const card = (id: string, title: string) => ({ id, title });
+  const change = (seq: number, baseSeq: number, ids: string[], upserts: unknown[]) => ({
+    t: "push",
+    seq,
+    channel: "inf:cards:delta",
+    payload: { baseSeq, ids, upserts },
+  });
+
+  it("reach the window as the whole list, in the first mate's order", async () => {
+    const heard: unknown[] = [];
+    const { socket } = await connected([], (channel, payload) => heard.push([channel, payload]));
+    const [tide, pilot] = [card("tide", "Tide log"), card("pilot", "Pilot boat")];
+    socket.tell({ t: "push", seq: 8, channel: "inf:cards", payload: [tide, pilot] });
+    const sailed = card("pilot", "Pilot boat sailed");
+    const berth = card("berth", "Berth 4 is free");
+    socket.tell(change(9, 8, ["berth", "pilot", "tide"], [berth, sailed]));
+    expect(heard).toEqual([
+      ["inf:cards", [tide, pilot]],
+      ["inf:cards", [berth, sailed, tide]],
+    ]);
+  });
+
+  it("come again from the push before when they change a list the page does not hold", async () => {
+    const heard: unknown[] = [];
+    const { socket } = await connected([], (channel) => heard.push(channel));
+    socket.tell({ t: "push", seq: 8, channel: "inf:cards", payload: [card("tide", "Tide log")] });
+    // A new connection holds no list, though the page's window still shows one.
+    const second = await socket.dropped();
+    second.socket.welcome(8, "replay");
+    second.socket.tell(change(9, 8, ["tide"], []));
+    expect(second.socket.closed).toBe(true);
+    expect((await second.socket.next()).cursor).toEqual({ epoch: "epoch-1", seq: 8 });
+    expect(heard).toEqual(["inf:cards"]);
+  });
+});
+
 describe("a request past half a frame, from a paired browser", () => {
   const picture = (bytes: number) => ({ mimeType: "image/png", data: "A".repeat(bytes) });
 
@@ -281,6 +322,28 @@ describe("a call's voice while a long list is on its way to a paired browser", (
   });
 });
 
+// INF-23991: a press's answer that passes the list showing it must not read as that list having come.
+describe("a click's answer that went ahead of a paired browser's updates", () => {
+  it("says the page is behind until the push it names, or the list that replaced it, has been handed on", async () => {
+    const heard: unknown[] = [];
+    const { link, socket } = await connected(
+      [],
+      (channel) => heard.push(channel),
+      (behind) => heard.push({ behind }),
+    );
+    const asked = link.invoke("inf:cards:act", ["c1", "go"]).then(() => heard.push("answered"));
+    const { id } = JSON.parse(socket.sent.at(-1) ?? "{}");
+    socket.tell({ t: "result", id, ok: true, value: {}, after: 9 });
+    await asked;
+    socket.tell({ t: "push", seq: 8, channel: "inf:event", payload: {} });
+    socket.tell({ t: "push", seq: 9, channel: "inf:replaced", payload: null, by: 11 });
+    socket.tell({ t: "push", seq: 10, channel: "inf:event", payload: {} });
+    expect(heard).toEqual([{ behind: true }, "answered", "inf:event", "inf:event"]);
+    socket.tell({ t: "push", seq: 11, channel: "inf:cards", payload: [] });
+    expect(heard.slice(4)).toEqual(["inf:cards", { behind: false }]);
+  });
+});
+
 /**
  * The saved answer on a press made during a drop, "Refuse it at the press, with
  * words. Nothing lands late.", for the window a browser shows.
@@ -311,5 +374,38 @@ describe("a change asked by a paired browser's page", () => {
     await lost;
     next.welcome(7, "replay");
     expect(requests(next)).toEqual([]);
+  });
+});
+
+/**
+ * From the approved plan for the web page's opening screen: Try again tries at
+ * once, and the page goes on trying by itself where the network answers nothing.
+ */
+describe("a computer that does not answer", () => {
+  it("is dialed at once by Try again, and again by itself when a try hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      const { link, socket } = await connected();
+      let dials = 0;
+      vi.stubGlobal("fetch", (_url: string, asked: { signal: AbortSignal }) => {
+        dials++;
+        return new Promise((_done, fail) =>
+          asked.signal.addEventListener("abort", () => fail(new Error("aborted"))),
+        );
+      });
+      socket.onclose?.({ code: 1006 });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(dials).toBe(1);
+      // A try is given up after 20 s, and the next waits 1 s.
+      await vi.advanceTimersByTimeAsync(20_500);
+      expect(dials).toBe(1);
+      link.tryNow();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(dials).toBe(2);
+      await vi.advanceTimersByTimeAsync(20_100);
+      expect(dials).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

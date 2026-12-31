@@ -75,7 +75,7 @@ export function liveVoiceKeys(deps: LiveVoiceKeysDeps): LiveVoiceKeys {
   deps.secrets.registerBroker(broker(deps, pending));
   const slot = geminiSlot(deps);
   deps.secrets.registerPlace?.(voiceKeyPlace(deps.secrets, [slot, ...(deps.beside ?? [])]));
-  const use = async <T>(operation: Operation): Promise<KeyedOutcome<T>> => {
+  const run = async <T>(operation: Operation): Promise<KeyedOutcome<T>> => {
     if (!deps.secrets.shown()) return { ok: false, why: "unavailable" };
     if (!deps.settings.getLiveVoiceKey()) return { ok: false, why: "no-key" };
     const call = randomUUID();
@@ -100,8 +100,8 @@ export function liveVoiceKeys(deps: LiveVoiceKeysDeps): LiveVoiceKeys {
     available: () => deps.secrets.shown(),
     set: (key) => keepVoiceKey(deps.secrets, slot, key),
     remove: () => removeVoiceKey(deps.secrets, slot),
-    models: () => use<GeminiLiveModel[]>("models"),
-    token: () => use<string>("token"),
+    models: () => run<GeminiLiveModel[]>("models"),
+    token: () => run<string>("token"),
   };
 }
 

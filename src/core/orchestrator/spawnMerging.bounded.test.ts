@@ -89,7 +89,7 @@ async function run(c: Case): Promise<string[]> {
     });
   await h.agent.converse("Repair the held batch.");
   const spawn = toolsOf(h.specs).get("spawn_crewmate");
-  if (!spawn) throw Error("Missing spawn_crewmate");
+  if (!spawn) throw new Error("Missing spawn_crewmate");
   const shape = {
     ...(c.merging === "words-on" ? { autonomy_ask: true } : {}),
     ...(c.merging === "words-off" ? { autonomy_ask: false } : {}),

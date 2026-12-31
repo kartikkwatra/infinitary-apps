@@ -4,6 +4,7 @@ import {
   appliedVersions,
   columnNames,
   REVERSE_CLOSE_CONTROL_RESTORE,
+  REVERSE_CLOUD_SANDBOXES,
   REVERSE_MIGRATION_50,
   REVERSE_MIGRATION_57,
   REVERSE_MIGRATION_59,
@@ -272,7 +273,8 @@ describe("migration 50 (one decision ledger, the primitives review P6)", () => {
     // Reversible: the three tables back from their kinds, every row as it was.
     dropViews(upgraded);
     upgraded.exec(
-      REVERSE_TASK_SEARCH_INDEX +
+      REVERSE_CLOUD_SANDBOXES +
+        REVERSE_TASK_SEARCH_INDEX +
         REVERSE_SCHEDULE_NOTES +
         REVERSE_CLOSE_CONTROL_RESTORE +
         REVERSE_RUNNING_WORK +

@@ -18,15 +18,22 @@ import Testing
         private var asked: [String] = []
         private var looks: [(frame: Int, id: String)] = []
         private let holdsLooks: Bool
+        private let look: [String: String]
+        private var mine: [[String: String]] = []
 
-        init(access: String = "full", answers: [String], silent: Bool = false, holdsLooks: Bool = false) {
+        init(access: String = "full", answers: [String], silent: Bool = false, holdsLooks: Bool = false,
+             look: [String: String] = ["state": "refused", "why": "withdrawn"]) {
             self.holdsLooks = holdsLooks
+            self.look = look
             self.access = access; self.answers = answers; self.silent = silent
             socket = home.connect()
         }
 
         /// The presses that reached it since they were last taken, each as its channel and what it named.
         func taken() -> [String] { lock.withLock { defer { asked = [] }; return asked } }
+
+        /// What it answers for the items the person made, from now on.
+        func holds(mine rows: [[String: String]]) { lock.withLock { mine = rows } }
 
         /// The looks it holds unanswered, the oldest first.
         var held: Int { lock.withLock { looks.count } }
@@ -37,9 +44,9 @@ import Testing
             try say(["t": "result", "id": look.frame, "ok": true, "value": ["state": "runbook", "files": [["name": "guide.md", "text": look.id]]]])
         }
 
-        private static var asksOfItems: [String: Any] {
+        private var asksOfItems: [String: Any] {
             [
-                PhoneRequest.listingLook.rawValue: ["state": "refused", "why": "withdrawn"],
+                PhoneRequest.listingLook.rawValue: look,
                 PhoneRequest.listingPicture.rawValue: ["png": Data("picture".utf8).base64EncodedString()],
             ]
         }
@@ -52,7 +59,6 @@ import Testing
                 PhoneRequest.star.rawValue: ["starred": false],
                 PhoneRequest.runbooks.rawValue: [Any](),
                 PhoneRequest.addedPanels.rawValue: [Any](),
-                PhoneRequest.listingsMine.rawValue: [Any](),
             ]
         }
         private static var presses: [String: Any] {
@@ -77,13 +83,15 @@ import Testing
             } else if holdsLooks, channel == PhoneRequest.listingLook.rawValue {
                 let id = (frame["args"] as? [Any])?.first as? String ?? ""
                 lock.withLock { looks.append((frame["id"] as? Int ?? 0, id)) }
-            } else if let said = Self.presses[channel] ?? Self.asksOfItems[channel] {
+            } else if let said = Self.presses[channel] ?? asksOfItems[channel] {
                 let args = frame["args"] as? [Any] ?? []
                 let named = (args.first as? String) ?? (args.first as? [String: String]).map { item in
                     ["kind", "id", "ask"].compactMap { item[$0] }.joined(separator: " ")
                 } ?? ""
                 lock.withLock { asked.append("\(channel) \(named)") }
                 try answer(said)
+            } else if channel == PhoneRequest.listingsMine.rawValue {
+                try answer(lock.withLock { mine })
             } else if let said = Self.reads[channel] {
                 try answer(said)
             } else {
@@ -230,6 +238,33 @@ import Testing
             #expect(computers.flatMap { $0.taken() } == (one.inReach && one.pictures && !kept ? [picture] : []), "The picture, \(one)")
             #expect((drawn != nil) == (kept || one.inReach && one.pictures), "The picture, \(one)")
         }
+    }
+
+    /// INF-21991: a panel shared under another name ("computers, listed as infinitary-panel-computers") opens its listing's
+    /// page from Mine, and that page follows its row as an item shared under its own name does.
+    @Test func aRenamedItemsPageFollowsItsRowInMine() async throws {
+        let computer = Computer(answers: [PhoneContract.communityFind, PhoneContract.communityTabs, PhoneContract.communityItemPages],
+                                look: ["state": "panel"])
+        let row = ["kind": "panel", "id": "computers", "name": "Computers", "listing": "infinitary-panel-computers", "stands": "shared", "version": "1.0.0"]
+        computer.holds(mine: [row])
+        let session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
+                                      phone: nil, sampleHome: nil, dialer: { computer })
+        let community = PhoneCommunity(session: session, script: nil)
+        session.start()
+        defer { session.stop() }
+        try await until("the first board") { session.readsCurrent }
+        let page = "\(PhoneRequest.listingLook.rawValue) infinitary-panel-computers"
+        await community.choose(.mine)
+        await community.open(PhoneCommunityPage.Open(id: "infinitary-panel-computers", kind: "panel", name: "Computers", author: nil))
+        #expect(computer.taken() == [page])
+        await community.read(fresh: false)
+        #expect(computer.taken() == [], "Nothing changed, so the page is not asked for again")
+        computer.holds(mine: [row.merging(["version": "1.1.0"]) { $1 }])
+        await community.read(fresh: false)
+        #expect(computer.taken() == [page], "A new version went live")
+        computer.holds(mine: [row.merging(["version": "1.1.0", "stands": "taken-back"]) { $1 }])
+        await community.read(fresh: false)
+        #expect(computer.taken() == [page], "The listing was taken back")
     }
 
     private enum Step: CaseIterable { case openFirst, openSecond, back, answerOldest, answerNewest }

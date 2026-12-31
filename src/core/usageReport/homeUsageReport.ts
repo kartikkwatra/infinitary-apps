@@ -61,7 +61,7 @@ export function homeOrgTelemetry<Task extends { key: string; accountId: string |
       db: AppDatabase,
       transcriptOf: (task: Task) => { path: string | null },
       events: { attachUsageReport(hear: (event: FmEvent) => void): void },
-      facts: Pick<HomeUsageFacts, "appLimit" | "projectLimit" | "records">,
+      facts: Pick<HomeUsageFacts, "appLimit" | "projectLimit" | "records" | "spent">,
     ) {
       const usageRoutes = usageReportRoutes(
         home.paths,

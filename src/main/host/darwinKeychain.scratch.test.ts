@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   clearClaudeCredentialCache,
   clearKeychainLock,
+  defaultClaudeConfigDir,
   readClaudeStore,
 } from "@core/claude/claudeQuota";
 import type { HostKeychain, HostKeychainQuery } from "@core/host";
@@ -168,8 +169,9 @@ it.runIf(enabled)(
         dialogTimeoutMs: 60_000,
       }),
     );
-    const env = { USER: ACCOUNT };
-    const configDir = join(dir, "claude");
+    const env = { HOME: home, USER: ACCOUNT };
+    // Only the default folder's item carries SERVICE's bare name; any other folder's takes a suffix.
+    const configDir = defaultClaudeConfigDir(env);
     const step = async (label: string, allowPrompt: boolean) => {
       clearClaudeCredentialCache(configDir);
       log.push({ step: label, unlockedBefore: unlocked() });

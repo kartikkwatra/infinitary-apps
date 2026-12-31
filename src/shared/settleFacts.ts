@@ -11,7 +11,7 @@ import { SPELLINGS } from "./codeNames.ts";
  * The first seven are the task's states, one item each on the strip's status
  * line, sorted there by what needs the captain first; the last five are its
  * reference, at the line's far end in this order. `into` names the branch the
- * change goes into only when it is not the project's own.
+ * change goes into, the project's own included.
  */
 export const SETTLE_FACTS = [
   "checks",

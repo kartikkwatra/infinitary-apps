@@ -8,6 +8,7 @@ import type { McpPolicy } from "@shared/mcpPolicy";
 import type { IntegrationAsk } from "@shared/writeAsk";
 import type { ComputerPort } from "../computers/computers";
 import { contractChange } from "../connection/contractChanges";
+import type { CloudSandboxes } from "../environments/cloudSandboxes";
 import type { CoreEventSink } from "../events";
 import type { ForgeSignIns } from "../forge";
 import type { HostCapabilities } from "../host";
@@ -33,6 +34,7 @@ import { keptWriteHand } from "./keptWriteHand";
 import type { KeysReady } from "./keysReady";
 import { OutsideReads } from "./outsideReads";
 import { PanelAsks } from "./panelAsks";
+import { cloudIntegration } from "./providers/cloud/cloudIntegration";
 import { type DiscordBinding, discordIntegration } from "./providers/discord/discordIntegration";
 import { forgeHostIntegration } from "./providers/forgeHosts";
 import { githubIntegration } from "./providers/github";
@@ -64,12 +66,14 @@ export type HomeIntegrations = {
   discord: DiscordBinding;
   /** One ask per panel and action at a time (docs/integrations.md, "Panels"). */
   panelAsks: PanelAsks;
-  /** Move a key an earlier version kept outside Secrets - a sign-in's file, an MCP server's line - into Secrets, once Secrets exists. */
+  /** Once Secrets exists: move in the Google and MCP keys an earlier version kept outside it, and revoke and forget what an earlier run was still ending, Discord's tokens too. */
   moveKeys: () => Promise<void>;
   /** The panels that offer actions, once they have loaded (docs/integrations.md, "A panel's own actions"). */
   offerPanels: (panels: OfferingPanels) => void;
   /** What runs once the connections kept changed (`IntegrationsServiceOptions.connectionsChanged`), handed over once the crew exists. */
   onConnectionsChanged: (run: () => void) => void;
+  /** What runs once anything a row shows changed, such as a pause, its Use on or its key's health. */
+  onRowsChanged: (run: () => void) => void;
   /** Which conversations received fenced words, and when, so they go when due. */
   outsideReads: OutsideReads;
 };
@@ -107,6 +111,7 @@ export function startHomeIntegrations(options: {
     | "listLive"
     | "liveOrClosedSinceIds"
     | "note"
+    | "projects"
   >;
   /** The decision models, built after the integrations and read only once a call would ask (INF-7339 piece 6). */
   decisions: () => InsideJobModels;
@@ -126,6 +131,8 @@ export function startHomeIntegrations(options: {
      */
     on: (deviceId: string | null) => EffectivePolicy;
   };
+  /** The accounts at cloud sandbox providers, each a row here. */
+  cloud: CloudSandboxes;
   now: () => number;
   emit: CoreEventSink;
   /** Where heard directions can let a write go, for Settings (`directionYeses`). */
@@ -234,6 +241,7 @@ export function startHomeIntegrations(options: {
   let offering: OfferingPanels | undefined;
   // Set once the crew exists: a sign-in's check can change connections before it does.
   let connectionsChanged: (() => void) | undefined;
+  let rowsChanged: (() => void) | undefined;
   const integrations: IntegrationsService = new IntegrationsService({
     bindings: [
       githubIntegration({
@@ -250,6 +258,15 @@ export function startHomeIntegrations(options: {
       ...(googleBinding ? [googleBinding] : []),
       mcpBinding,
       discordBinding,
+      ...(options.cloud.supported
+        ? [
+            cloudIntegration({
+              sandboxes: options.cloud,
+              projectName: (id) => tasks.projects.get(id)?.name,
+              changed: () => integrationsChanged(),
+            }),
+          ]
+        : []),
       panelOffersIntegration({
         panels: () => offering,
         // What a panel read may come back in its answers, so they go when the shortest-kept of it does.
@@ -325,6 +342,7 @@ export function startHomeIntegrations(options: {
     },
     // Use on reads a task's project (docs/integrations.md, "Use on").
     projectOf: (taskId) => tasks.get(taskId)?.projectId ?? null,
+    shapeOf: (taskId) => tasks.get(taskId)?.shape,
     // An unsafe data reader's calls follow its own rule (docs/agents-reach.md).
     readers: {
       is: (taskId) => tasks.get(taskId)?.shape?.unsafe_data_reader === true,
@@ -334,7 +352,8 @@ export function startHomeIntegrations(options: {
     // A decision model may place a call inside a job the captain allowed (INF-7339 piece 6).
     jobs: {
       models: () => options.decisions(),
-      note: (taskId, text) => tasks.note(taskId, text, { news: false, feed: true, actor: "host" }),
+      note: (taskId, text, as) =>
+        tasks.note(taskId, text, { news: as?.news ?? false, feed: true, actor: "host" }),
     },
     // Settings lists each open task's yeses by task (INF-7339 piece 2).
     openAllowances: () =>
@@ -354,7 +373,10 @@ export function startHomeIntegrations(options: {
     ...(options.directionYeses ? { directionYeses: options.directionYeses } : {}),
     ...(options.crewMode ? { crew: options.crewMode } : {}),
     now,
-    push: (view) => options.emit("inf:integrations", view),
+    push: (view) => {
+      options.emit("inf:integrations", view);
+      rowsChanged?.();
+    },
     ruleChanged: () => options.crew().integrationAsks.redrawQuestions(),
     connectionsChanged: () => connectionsChanged?.(),
   });
@@ -380,8 +402,15 @@ export function startHomeIntegrations(options: {
     onConnectionsChanged: (run) => {
       connectionsChanged = run;
     },
+    onRowsChanged: (run) => {
+      rowsChanged = run;
+    },
     moveKeys: async () => {
-      await Promise.all([googleBinding?.moveKeys(), mcpBinding.moveKeys()]);
+      await Promise.all([
+        googleBinding?.moveKeys(),
+        mcpBinding.moveKeys(),
+        discordBinding.moveKeys(),
+      ]);
     },
   };
 }

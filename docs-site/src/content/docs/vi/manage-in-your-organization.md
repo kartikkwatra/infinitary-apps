@@ -18,7 +18,7 @@ Mỗi cài đặt là một công tắc: `true` tắt phần của nó, còn `fa
 | `disableDiagnostics` | Chẩn đoán. Infinitary không giữ và không gửi Chẩn đoán từ máy tính được quản lý hay từ các điện thoại đã ghép nối với nó, và quên ID cài đặt cùng các sự kiện đang chờ gửi. Nó cũng không tính lượt thêm nào từ **Cộng đồng**. |
 | `disableCardSharing` | Chia sẻ thẻ dưới dạng liên kết. Không thẻ nào có **Chia sẻ**, và các liên kết đang mở vẫn được liệt kê trong Cài đặt để sao chép hoặc kết thúc. |
 | `disableUsageConnection` | Báo cáo mức sử dụng của riêng người dùng. Không thể thêm hay sửa kết nối báo cáo nào trong Cài đặt, và kết nối đã lưu không gửi gì, trong khi **Gỡ bỏ** vẫn còn. Thiết lập báo cáo của công ty trong cài đặt được quản lý của Claude Code không phải kết nối này và vẫn tiếp tục báo cáo. |
-| `disableSecretsWithoutAsking` | **Luôn cho phép** cho các bí mật được giữ. Cài đặt → **Bí mật** hiện lựa chọn này ở trạng thái tắt, thẻ của bí mật không có **Luôn cho phép**, và mọi bí mật ở Luôn cho phép lại hỏi trước mỗi lần dùng. Cài đặt vẫn được lưu và áp dụng lại khi chính sách được gỡ. |
+| `disableSecretsWithoutAsking` | **Luôn cho phép** và **Cho phép trong dự án này** cho các bí mật được giữ. Cài đặt → **Bí mật** hiện lựa chọn này ở trạng thái tắt, thẻ của bí mật không có cả hai lựa chọn, và mọi bí mật ở Luôn cho phép hoặc được cho phép trong một dự án lại hỏi trước mỗi lần dùng. Cả hai vẫn được lưu và áp dụng lại khi chính sách được gỡ. |
 
 Mỗi máy tính đọc chính sách của riêng nó.
 Khi một tác vụ chạy trên một máy tính khác của cùng người đó, nó tuân theo chính sách nghiêm ngặt hơn trong hai máy, nên chính sách trên máy tính nơi thuyền phó ở cũng áp dụng cho công việc nó gửi đi nơi khác.
@@ -146,7 +146,7 @@ Hook trả lời giống như trong Claude Code: trước một thao tác, mã t
 Hook không khởi động được, hoặc chạy quá `timeout` của nó tính bằng giây (60 khi bỏ trống), sẽ dừng thao tác, hoặc làm kết quả thất bại khi đã chạy xong.
 
 Cài mỗi chương trình mà hook chạy ở một đường dẫn tuyệt đối, trong một thư mục chỉ quản trị viên mới ghi được, vì ai đổi được chương trình thì người đó quyết định hook làm gì.
-Hook mà Infinitary không chạy được đúng như đã viết sẽ dừng mọi thao tác nó bao quát, để một lỗi không bao giờ cho thao tác lọt qua: một chương trình hoặc script ghi thiếu đường dẫn tuyệt đối, một tệp trong thư mục của dự án, một `matcher` không phải biểu thức chính quy, hoặc một `timeout` không nằm trong khoảng 1 đến 600 giây.
+Hook mà Infinitary không chạy được đúng như đã viết sẽ dừng mọi thao tác nó bao quát, để một lỗi không bao giờ cho thao tác lọt qua: một chương trình hoặc script ghi thiếu đường dẫn tuyệt đối, một tệp trong thư mục của dự án, một `matcher` không phải biểu thức chính quy, một `shell` khác `bash`, hoặc một `timeout` không nằm trong khoảng 1 đến 600 giây.
 Infinitary không đọc bộ lọc `if` của Claude Code, nên hook có bộ lọc này chạy ở mọi thao tác mà `matcher` của nó bao quát.
 
 Hook của mọi nơi được kết hợp, và mỗi hook chạy một lần dù bao nhiêu nơi nêu nó.

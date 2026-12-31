@@ -65,8 +65,8 @@ export const LEDGER: Ledger = {
     "src/core/orchestrator/checkedOutHead.ts": [stands("one record", BRANCH_HOME, 2)],
     "src/core/orchestrator/firstmateTools.ts": [stands("owns", FILES_THERE, 1)],
     "src/core/orchestrator/crewBrief.ts": [stands("owns", "the brief names the folders and files of the computer that runs the task", 8)],
-    "src/core/orchestrator/computerMoveEligibility.ts": [stands("link", MOVES, 10)],
-    "src/core/orchestrator/computerMoves.ts": [stands("link", MOVES, 14)],
+    "src/core/orchestrator/computerMoveEligibility.ts": [stands("link", MOVES, 9)],
+    "src/core/orchestrator/computerMoves.ts": [stands("link", MOVES, 12)],
     "src/core/orchestrator/crewFacts.ts": [
       stands("link", "a task on another computer is read from the copy the home keeps of its conversation, which that computer reports over the connection", 2),
       stands("older", "a computer on an older contract does not report its conversation's folds", 1),
@@ -147,6 +147,7 @@ export const LEDGER: Ledger = {
       stands("link", "a computer's load line is confirmed from that computer over the connection, and this Mac's is keyed by null", 1),
       stands("older", "a computer reads its load line only when its contract has the load reading", 1),
       stands("one record", "the home keeps its own System resource scheduler switch under a computer id of null, as it does its own load line", 1),
+      stands("one record", "the home reads its own system from itself, and another computer's from its saved device row, which the home has none of", 1),
     ],
     "src/core/orchestrator/homeFirstmate.ts": [
       stands("one record", "the first mate runs only at the home, so its account is never another computer's", 2),
@@ -197,6 +198,7 @@ export const LEDGER: Ledger = {
       stands("owns", "only this Mac's own runtime serves a start that routing placed on no model; a computer that runs work serves only its own sign-ins", 1),
       stands("link", "a computer that has said nothing of its sign-ins cannot be routed for, so the start or review waits", 2),
       stands("one record", "a task's Runs on keeps null for this Mac, so a selector naming this Mac is turned into the record's null", 2),
+      stands("owns", "a cloud sandbox's work comes home to the first mate's computer, so a review of it taken off the cloud runs there alone", 1),
       stands("link", "placement chooses the computer a task runs on, never one whose Can take work is off, and waits for one out of reach", 11),
     ],
     "src/core/orchestrator/unaskedStopNotice.ts": [
@@ -217,8 +219,12 @@ export const LEDGER: Ledger = {
       stands("owns", "the task's files live on the computer that runs it, so the home keeps them longer there by holding that computer's cleanup order", 1),
       stands("older", "a computer whose contract lists kept-files-there keeps the files apart itself; an older one has its cleanup order held instead", 1),
     ],
-    "src/core/tasks/leftoverPrograms.ts": [stands("owns", FILES_THERE, 1)],
+    "src/core/tasks/leftoverPrograms.ts": [
+      stands("owns", FILES_THERE, 1),
+      stands("one record", "a task that has not started may name no computer yet, which only its record tells", 1),
+    ],
     "src/core/tasks/seedTask.ts": [stands("one record", RECORD_FIELD, 1)],
+    "src/core/tasks/taskRunsOn.ts": [stands("one record", "a task's Runs on keeps null for this Mac, so a selector naming this Mac is turned into the record's null", 2)],
     "src/core/tasks/taskService.ts": [stands("one record", "a task on another computer is resumable from the home's record, since that computer keeps its session", 1), stands("one record", RECORD_FIELD, 2)],
     "src/core/tasks/taskStarts.ts": [stands("owns", "a task on a computer that runs work has its working copy there, none here", 1)],
     "src/core/tasks/taskTemp.ts": [stands("owns", FILES_THERE, 1)],
@@ -533,6 +539,9 @@ export const LEDGER: Ledger = {
         "src/core/firstLaunch.ts": [stands("owns", OWN_WIRING, 1)],
         "src/core/index.ts": [stands("owns", OWN_WIRING, 1)],
         "src/core/orchestrator/flagship.ts": [merges("accounts-readers", 1)],
+        "src/core/orchestrator/homeCrew.ts": [
+          stands("owns", "the home's own account is weighed against the home's own reading; another computer's is weighed against what that computer said (`PlacedAccounts.stopOf`)", 1),
+        ],
         "src/core/quota/homeCredits.ts": [merges("accounts-readers", 2)],
         "src/core/quota/homeQuota.ts": [
           merges("accounts-readers", 5),
@@ -560,6 +569,7 @@ export const LEDGER: Ledger = {
       },
       reads: {
         "src/core/browser/homeTaskBrowsers.ts": [stands("one record", FOLDER_RECORD, 1)],
+        "src/core/homeProjectGit.ts": [stands("one record", FOLDER_RECORD, 2)],
         "src/core/homeProjects.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/integrations/savedOutsideData.ts": [stands("one record", FOLDER_RECORD, 1)],
         "src/core/observe/transcriptSource.ts": [stands("one record", FOLDER_RECORD, 1)],

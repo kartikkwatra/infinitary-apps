@@ -12,8 +12,8 @@ import {
 // The language sweep's old findings can only shrink. Replacing one blank with another is growth too.
 it("accounts for each occurrence of two catalog blanks independently", () => {
   const sites = (count: number, records: number) => [
-    ...Array<string>(count).fill("settingsUsageRecordsOf count: String(reported)"),
-    ...Array<string>(records).fill("settingsUsageRecordsOf records: String(amount.records)"),
+    ...new Array<string>(count).fill("settingsUsageRecordsOf count: String(reported)"),
+    ...new Array<string>(records).fill("settingsUsageRecordsOf records: String(amount.records)"),
   ];
   for (let a = 0; a <= 3; a++)
     for (let b = 0; b <= 3; b++)

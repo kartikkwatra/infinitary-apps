@@ -137,6 +137,8 @@ Bitte deinen ersten Offizier, einen mitgelieferten Leitfaden zu kopieren, etwa �
 1. Dein erster Offizier kopiert den ganzen Leitfaden unter einem neuen Namen in **Dein Leitfäden-Ordner**.
 2. Die Kopie steht unter **Deine** und startet ausgeschaltet, also ändert sich noch nichts.
 3. Ändere die Kopie selbst oder bitte deinen ersten Offizier, sie zu ändern.
+   Testregeln, Sorgfaltsstufen und Commit- und PR-Namen enthalten eigene, kürzere Regeln für Crewmitglieder, die deine Projekte ändern, in den Dateien, deren Namen mit `builder` beginnen.
+   Nimm deine Änderung auch dort vor, sonst befolgen diese Crewmitglieder sie nicht.
 4. Schalte die Kopie ein.
    Der mitgelieferte Leitfaden schaltet sich zur selben Zeit aus.
 

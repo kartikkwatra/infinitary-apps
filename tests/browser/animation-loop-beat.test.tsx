@@ -118,6 +118,6 @@ test("the figures draw together in every second refresh at 120 Hz, and in every 
       }),
     );
   expect(refreshes(start + 12 * REFRESH_MS, 12, zoomIn), "while the view zooms").toEqual(
-    Array(12).fill(BOTH),
+    new Array(12).fill(BOTH),
   );
 });

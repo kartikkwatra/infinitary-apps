@@ -147,6 +147,6 @@ describe("the custody line", () => {
     free();
     const answers = await Promise.all(checks);
     expect(reads).toBe(1);
-    expect(answers.map((one) => one.bytes.toString())).toEqual(Array(12).fill("root"));
+    expect(answers.map((one) => one.bytes.toString())).toEqual(new Array(12).fill("root"));
   });
 });

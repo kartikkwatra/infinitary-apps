@@ -53,6 +53,36 @@ describe("the task-restart evaluation's arms", () => {
       }
     },
   );
+
+  // INF-23057's goal: "First fix the recorded comparison: it leaves Delivery judgment out."
+  it.each(["queue-pr", "direct-pr"] as const)(
+    "serves a %s builder of a project how its change is delivered",
+    async (delivery) => {
+      const host = await restartHost(
+        {
+          ...caseFor(
+            "a0",
+            { ...restartCase(true, "/evaluation/mirror", BASE), delivery },
+            1,
+            scratchDir("task-restart-"),
+          ),
+          project: true,
+        },
+        scratchDir("task-restart-host-"),
+        model,
+        [],
+      );
+      try {
+        const instructions = JSON.stringify(host.spec.instructions);
+        expect(instructions).toContain("# Delivery judgment");
+        expect(instructions).toContain(
+          "Delivery, care and autonomy are the task's recorded facts.",
+        );
+      } finally {
+        await host.close();
+      }
+    },
+  );
 });
 
 describe("the task-restart score", () => {

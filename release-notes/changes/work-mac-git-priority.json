@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "work-mac-git-priority",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Merge cards from a busy separate Mac no longer wait minutes",
+      "body": "When a separate Mac runs your crewmates' work, Infinitary's own git there now runs at normal priority. Before, any other work that kept that Mac busy held git back, so merge cards, checks and some reports from tasks there took minutes or were refused. On the Mac your first mate runs on, git still gives way to the window.",
+      "noPicture": "The change is in how fast work on another Mac runs; no view in the app looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

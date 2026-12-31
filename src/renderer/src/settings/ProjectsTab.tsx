@@ -3,7 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { RepoView } from "@shared/repos";
 import type { ProjectView } from "@shared/tasks";
 import type { KeyboardEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button, Input } from "../design";
 import { useCutWords } from "../design/core/overflowTitle";
@@ -203,14 +203,14 @@ export function ProjectsTab() {
     return read.listed;
   };
 
-  const open = (next: OpenPage | null, heldBatch: string | null = null) => {
+  const open = useCallback((next: OpenPage | null, heldBatch: string | null = null) => {
     focusHold.current = heldBatch;
     focusWhole.current = false;
     setPage(next);
     setOnWhole(false);
     setAdding(false);
     setNotice(null);
-  };
+  }, []);
 
   // A project or repository just added. Its project is read first, so the
   // page it opens is its project's. Added from Add project, the new
@@ -241,7 +241,7 @@ export function ProjectsTab() {
     });
   };
 
-  const entries = projectEntries(repos, projects);
+  const entries = useMemo(() => projectEntries(repos, projects), [repos, projects]);
   const shown = page ? pageEntry(entries, page) : null;
   // A project a card or a panel named (`settingsItem`): its page opens, by
   // the project's id or key or a repository's id, once the list is read.
@@ -267,7 +267,7 @@ export function ProjectsTab() {
       setOnWhole(true);
       focusWhole.current = true;
     }
-  });
+  }, [arrival, repos, projects, entries, open]);
   // A held-batch or Whole project arrival takes precedence over the page's default Back target.
   // A render of the same page must not move focus after that handoff.
   useEffect(() => {

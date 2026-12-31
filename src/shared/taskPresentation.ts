@@ -6,7 +6,7 @@ import type { RequiredActionStatus } from "./requiredActions.ts";
 import { sentRunWords } from "./sentRun.ts";
 import { stepAsksCaptain, stepWayBackWords } from "./stepWaits.ts";
 import type { TaskView } from "./tasks";
-import { workPostureLabel } from "./workPostureWords";
+import { waitsForTime, workPostureLabel } from "./workPostureWords";
 
 export type TaskStatus =
   | "backlog"
@@ -79,6 +79,7 @@ export type TaskStatusInput = Pick<
       | "queueWait"
       | "backlogSince"
       | "backlogStop"
+      | "savedPlan"
       | "answerNoteId"
       | "answerSince"
       | "lineWait"
@@ -224,11 +225,13 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
   if (task.status === "active" && task.backlogSince !== undefined) {
     // A stop its crew declared names who stopped it and why (#357).
     const stop = task.backlogStop;
-    const reason = !stop
-      ? m.taskStatusStartedInBacklog()
-      : stop.by === "review"
-        ? m.taskStatusStoppedByReview({ review: stop.review ?? "", why: stop.why })
-        : m.taskStatusStoppedByCrewmate({ why: stop.why });
+    const reason = task.savedPlan
+      ? m.taskStatusSavedPlan()
+      : !stop
+        ? m.taskStatusStartedInBacklog()
+        : stop.by === "review"
+          ? m.taskStatusStoppedByReview({ review: stop.review ?? "", why: stop.why })
+          : m.taskStatusStoppedByCrewmate({ why: stop.why });
     return { ...reading("backlog", reason), since: task.backlogSince };
   }
   if (task.startNotice && (task.status === "open" || task.status === "active")) {
@@ -287,7 +290,7 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
             ? m.taskStatusWorkInterrupted()
             : m.taskPostureInactive();
   if (
-    task.workPosture?.state === "active" ||
+    (task.workPosture?.state === "active" && !waitsForTime(task.workPosture)) ||
     (!task.workPosture && (task.activity === "running" || task.activity === "starting"))
   ) {
     if (away) return awayReading("working", null);
@@ -311,7 +314,9 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       ? { ...reading("working", reason), wait }
       : reading("working", reason);
   }
-  if (task.activity === "interrupted") return reading("interrupted", reason);
+  // A task waiting for a time offers no Continue: its wait ends by itself.
+  if (task.activity === "interrupted" && !waitsForTime(task.workPosture))
+    return reading("interrupted", reason);
   if (away) return awayReading("idle", null);
   if (!dependency) return reading("idle", reason);
   const since = waits.length === 1 ? task.blockedSince?.[waits[0] ?? ""] : undefined;

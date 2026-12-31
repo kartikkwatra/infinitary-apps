@@ -263,11 +263,11 @@ export const CUSTOM_RESERVED_REQUEST_KEYS = [
   "prompt_cache_retention",
 ] as const;
 /**
- * Request keys the request policy removes from every request but a saved
- * connection may still hold: a connection file's sampling fields could set
- * them before they were reserved, and refusing them here would stop that saved
- * connection from loading. A connection file's reader drops them as it drops
- * the reserved keys.
+ * Request keys a saved connection may still hold in its sampling fields: a
+ * connection file could set them before they were reserved, and refusing them
+ * here would stop that saved connection from loading. The file's reader and
+ * `customPiModel` drop them from sampling fields; the request policy keeps the
+ * one Pi builds itself, except at no caching.
  */
 export const CUSTOM_REMOVED_REQUEST_KEYS = ["prompt_cache_options"] as const;
 const customRequestParamsSchema = z

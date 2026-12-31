@@ -10,6 +10,7 @@
  */
 
 import type { ForgeChange } from "@core/forge";
+import { passesHold } from "@shared/cards";
 import { MERGE_WORDS } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewTimersEachTest, tick } from "../../../tests/helpers/crewHarness";
@@ -29,6 +30,7 @@ const owners = { name: "acme/web-owners", team: true as const, codeOwner: true a
 /** The approved fixture's pull request #7 as the crew's draft, its checks skipping drafts. */
 async function drafted() {
   const h = await approved();
+  h.repos.configure(h.tasks.get(h.taskId)?.repoId ?? "", { reviewGate: true });
   const readied: string[] = [];
   h.forge.readiness = "draft";
   h.forge.states = [];
@@ -49,7 +51,7 @@ async function drafted() {
   const merge = () =>
     h.supervisor.cards
       .get(h.card.id)
-      ?.actions.find((action) => action.effect?.kind === "merge" && !action.passes);
+      ?.actions.find((action) => action.effect?.kind === "merge" && !passesHold(action));
   const activity = () =>
     h.tasks
       .timeline(h.taskId)

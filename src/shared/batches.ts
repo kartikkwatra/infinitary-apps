@@ -205,8 +205,8 @@ export const batchHoldSchema = z.object({
   firstFailed: z.string().optional(),
   /**
    * What the last finished batch ran and this one, the first under another batch branch name, did
-   * not (docs/forge.md, "A project's batch branch name"): each workflow that never started and
-   * each check that was skipped, by its name. `branch` is the held
+   * not (docs/forge.md, "A project's batch branch name"): each workflow or job that never
+   * started and each check that was skipped, by its name. `branch` is the held
    * batch's, and `before` the name the last one's was made from. Their rows are among `checks`,
    * so the hold is answered as any other. An older app shows only those rows.
    */
@@ -858,8 +858,15 @@ const batchRecordShape = z.object({
     )
     .optional(),
   /**
+   * The jobs that reading ran, by names their CI gives them on any branch, where no check names
+   * its workflow: a GitLab job, a Bitbucket Pipelines step, a GitHub check no workflow owns. Read
+   * only by a batch under another name than that one's. Absent for none, and where it was saved
+   * before they were kept. An older app drops them.
+   */
+  jobs: z.array(z.string()).optional(),
+  /**
    * The batch branch name that reading's batch was made from, absent for the app's own: a batch
-   * under another name holds on a workflow that never starts and on a check skipped there alone,
+   * under another name holds on a workflow or job that never starts and on a check skipped there alone,
    * since a rule on the old name may be all that kept it from running. An older app drops it, and
    * then waits and reads on without it.
    */

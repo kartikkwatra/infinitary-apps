@@ -3,13 +3,14 @@ import * as m from "@shared/i18n/messages.generated";
 import type { Slot } from "@shared/modelSlots";
 import type { ReviewModels } from "@shared/reviewModels";
 import type React from "react";
-import { useCallback, useRef, useState } from "react";
+import type { MenuView } from "../app/menuReads";
 import type { StoredReviewModelPick } from "../app/reviewModelPicks";
 import { useShellStore } from "../app/store";
 import type { CascadeItem } from "../design/core/MenuCascade";
 import { slotWords } from "../design/quota/SlotBadge";
 import { MenuSplit, type SplitHalf } from "./MenuSplit";
 import { modelMenuItems } from "./RecordModelMenu";
+import { useMenuRead } from "./useMenuRead";
 
 /** Where the model's or level's name sits in the button's words, whatever the language's order. */
 const NAME_MARK = "\u0000";
@@ -45,9 +46,6 @@ function pickName(pick: StoredReviewModelPick): string {
   return "level" in pick.pick ? slotWords(pick.pick.level) : (pick.name ?? pick.pick.model);
 }
 
-/** What the menu read: the host's answer, or a read that failed with its raw error. */
-type MenuRead = ReviewModels | { ok: false; error: string };
-
 /** Why a card's button lists no models now, in the catalog's words. */
 const UNREAD_WORDS: Record<Extract<ReviewModels, { ok: false }>["reason"], () => string> = {
   "no-menu": () => m.cardReviewModelNoMenu(),
@@ -61,7 +59,7 @@ const UNREAD_WORDS: Record<Extract<ReviewModels, { ok: false }>["reason"], () =>
  * direction's pick.
  */
 export function reviewModelItems(
-  read: MenuRead | null,
+  read: MenuView<ReviewModels>["read"],
   actionId: string,
   pick: StoredReviewModelPick | undefined,
   choose: (next: StoredReviewModelPick | null) => void,
@@ -144,23 +142,10 @@ export function ReviewModelSplit({
   const stored = useShellStore((s) => s.reviewModelPicks[cardId]);
   const pick = stored?.actionId === action.id ? stored : undefined;
   const setPick = useShellStore((s) => s.setReviewModelPick);
-  const [read, setRead] = useState<MenuRead | null>(null);
-  const asked = useRef(0);
-
-  const ask = useCallback(() => {
-    setRead(null);
-    const at = ++asked.current;
-    const reviewModels = window.infinitary.cards.reviewModels;
-    if (!reviewModels) return;
-    reviewModels(cardId, action.id)
-      .then((answer) => {
-        if (asked.current === at) setRead(answer);
-      })
-      .catch((caught: unknown) => {
-        if (asked.current === at)
-          setRead({ ok: false, error: caught instanceof Error ? caught.message : String(caught) });
-      });
-  }, [cardId, action.id]);
+  const { view, onOpen, onPointed } = useMenuRead(
+    { entry: cardId, kind: "review", about: action.id },
+    () => window.infinitary.cards.reviewModels?.(cardId, action.id),
+  );
 
   const choose = (next: StoredReviewModelPick | null) => setPick(cardId, next);
 
@@ -176,10 +161,11 @@ export function ReviewModelSplit({
           : m.cardReviewModelChevron({ button: label })
       }
       menuLabel={m.cardReviewModelHead({ button: label })}
-      items={reviewModelItems(read, action.id, pick, choose)}
+      items={reviewModelItems(view.read, action.id, pick, choose)}
       picked={pick !== undefined}
       onClear={() => choose(null)}
-      onOpen={ask}
+      onOpen={onOpen}
+      onPointed={onPointed}
     >
       {children}
     </MenuSplit>

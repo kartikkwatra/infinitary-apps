@@ -174,6 +174,32 @@ Auf einem Mac mit Apple Chip bietet die Liste auch eine virtuelle Maschine mit L
 Die erste virtuelle Maschine eines Computers lädt ihr System, oft Dutzende Gigabyte, und macOS lässt auf einem Mac höchstens zwei virtuelle Maschinen mit macOS gleichzeitig laufen.
 Eine bereits gestartete Aufgabe bleibt, wo sie ist, wenn du das änderst.
 
+### Cloud-Sandboxes {#cloud-sandboxes}
+
+Eine Cloud-Sandbox führt die Befehle deiner Crew auf den Computern eines Anbieters aus, über dein eigenes Konto dort.
+Verbinde E2B, boat.dev oder Agent37 einmal in **Einstellungen → Integrationen**, und jedes deiner Projekte kann es nutzen (siehe [So verbindest du einen Anbieter](/de/integrations/#cloud-sandboxes)).
+
+Um alle neuen Aufgaben eines Projekts dorthin zu schicken, wähle **Cloud-Sandbox** unter **Läuft auf** auf der Seite des Projekts in **Einstellungen → Projekte**.
+Um eine einzelne Aufgabe zu schicken, sag es deinem ersten Offizier, bevor sie startet, etwa „führ die Korrektur der Doku in einer Cloud-Sandbox aus“.
+Wenn du einen Plan genehmigst, bietet das Menü neben dem Button sie ebenfalls an, unter **Computer**.
+
+Wenn du für ein Projekt **Cloud-Sandbox** wählst, nennt Infinitary die Anbieter, an die sein Code ginge und die dein Konto dort belasten, solange eine Sandbox läuft.
+Es sendet nichts dorthin, bevor du **Erlauben** drückst, und ein Anbieter, den du später verbindest, braucht seine eigene Zustimmung.
+Wenn eine einzelne Aufgabe als erste dorthin geht, fragt stattdessen eine Karte.
+Sie nennt das Monatslimit und für wie viele Aufgaben es ungefähr reicht.
+**Erlauben** gilt auch für die späteren Aufgaben des Projekts, und **Auf einem Computer ausführen** startet die Aufgabe auf einem Computer.
+Eine neue Aufgabe geht an den ersten dieser Anbieter in deiner Reihenfolge, dessen Schlüssel funktioniert und dessen Monatslimit noch Platz hat.
+Eine Aufgabe, die kein Anbieter übernehmen kann, wartet, etwa solange das Monatslimit erreicht oder der Anbieter pausiert ist, und läuft nie stattdessen auf einem Computer.
+Ihre Details sagen, warum sie wartet, und später, welcher Anbieter sie ausführt und was sie bisher gekostet hat.
+Eine begonnene Aufgabe bleibt bei ihrem Anbieter, bis du sie von dort wegholst.
+Drücke dafür **Auf Computer verschieben** in ihrem Protokoll, oder sag es deinem ersten Offizier.
+Ihre Dateien und Commits kommen auf den Computer, auf dem dein erster Offizier lebt, die Sandbox wird gelöscht, sobald sie angekommen sind, und dieselbe Unterhaltung geht dort weiter.
+Wenn ein Crewmitglied sagt, dass seiner Sandbox etwas für die Arbeit fehlt, etwa Xcode, fragt eine Karte, ob die Aufgabe umziehen soll.
+
+Der API-Schlüssel bleibt in [Geheimnisse](/de/secrets/) auf dem Computer, auf dem dein erster Offizier lebt, deshalb führt dieser Computer diese Aufgaben aus.
+Er muss vorerst ein Mac oder ein Linux-Computer sein.
+Modelle von Antigravity können dort nicht arbeiten.
+
 ## Auf ein Projekt konzentrieren {#focus-on-one-project}
 
 Bei zwei oder mehr Projekten zeigt die obere Leiste eine Projektauswahl.
@@ -217,8 +243,9 @@ Leer lassen heißt, den Standardbranch des Projekts zu verwenden.
 Ein Name, der dort kein Branch ist, wird abgelehnt, und die Arbeit startet nicht von einem anderen Branch.
 Ein Pull Request, den du auf einen anderen Branch zielst, bleibt dort gezielt.
 Wenn du für ein einzelnes Stück Arbeit einen Branch nennst, startet diese Aufgabe von ihm, und ihre Änderung geht in ihn.
+Ein Plan, den du freigibst, kann für jeden Teil einen nennen: Die Plankarte zeigt ihn unter diesem Teil, und mit deiner Freigabe wird ein Branch angelegt, den der Plan als neu nennt.
 Diese Änderung öffnet ihren eigenen Pull Request und wird allein zusammengeführt, wenn du sie freigibst, auch wenn das Projekt in Stapeln zusammenführt.
-Die Details der Aufgabe und ihre Merge-Karte nennen diesen Branch.
+Die Details der Aufgabe nennen diesen Branch, und jede Merge-Karte nennt den Branch, in den ihre Änderung geht.
 **Wohin Änderungen gehen** bietet:
 
 - **Pull Requests**: Jede Änderung wird als Pull Request auf GitHub, GitLab oder Bitbucket angeboten.
@@ -240,6 +267,7 @@ Diese Knöpfe funktionieren genauso im Infinitary-Fenster auf einem anderen Comp
 Seine noch laufenden Überprüfungen werden dort, wo das Projekt liegt, abgebrochen, außer bei Bitbucket Data Center, dessen Überprüfungen ein anderer Dienst ausführt.
 **Erneut versuchen** steht bei einem angehaltenen Bündel an erster Stelle, wenn eine Einstellung das Zusammenführen blockiert, keine Reparatur daran arbeitet oder nichts es voranbringt (seine Reparatur hat angehalten, keine Überprüfung läuft und keine Korrektur ist unterwegs); es setzt das Bündel neu zusammen und führt alle Überprüfungen noch einmal aus.
 Wenn nichts ein angehaltenes Bündel voranbringt, erfährt dein erster Offizier es einmal und bringt es wieder in Gang: Er stößt die Reparatur an, versucht das Bündel erneut oder sagt dir, was es aufhält.
+Bleibt eine genehmigte Korrektur auf dem Weg in ein angehaltenes Bündel stecken, weil das Zusammensetzen fehlschlug oder sich fünf Minuten lang nichts bewegte, erfahren dein erster Offizier und die Reparatur es einmal, mit dem Grund.
 Ein Bündel wartet auf die Überprüfungen, die sein eigener Pull Request ausführt, auch wenn der Branch keiner seiner Änderungen welche ausgeführt hat.
 Wartet ein Bündel zwei Stunden, ohne dass eine Überprüfung beginnt, erfährt dein erster Offizier es einmal und bietet einen Ausweg an, etwa **Überprüfungen für Pull Requests verlangen** auszuschalten, wenn die Pull Requests des Projekts keine Überprüfungen ausführen.
 Sobald die Überprüfungen eines Bündels bestanden sind, zeigt das Panel **Bündel** **führt zusammen** statt **prüft**.
@@ -279,6 +307,7 @@ Was fehlschlägt oder dich braucht, kommt weiterhin als Karte, ebenso ein Hinwei
 
 **Zusammenführen braucht ein Review** schaltet sich von selbst ein, wenn die Regeln des Projekts oder sein erster Pull Request zeigen, dass ein Zusammenführen auf das Review einer Person wartet, und du kannst es auch selbst ein- oder ausschalten.
 Solange es an ist, öffnet sich jeder Pull Request als Entwurf, und **Zum Review senden** auf seiner Karte markiert ihn als bereit zum Review.
+Das Zusammenführen wartet dann, bis Infinitary eine Genehmigung liest, auch wenn der Host des Projekts keine verlangt, außer du klickst auf **Ohne Genehmigung zusammenführen**.
 Wo der Host des Projekts Entwürfe ablehnt, öffnet sich der Pull Request erst, wenn du dies ausschaltest.
 
 Auch bei ausgeschalteter Einstellung kannst du einen bestehenden Entwurf der Aufgabe zum Review senden, ohne das Zusammenführen zu genehmigen.

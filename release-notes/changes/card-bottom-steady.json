@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "card-bottom-steady",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The bottom of a maximized card no longer flickers",
+      "body": "With some words on a card's line of checks, such as how many minutes ago they passed, the bottom of the card jumped between two heights without stopping, most often maximized at a larger Size. It now keeps one height, and the line shows whole beside the buttons.",
+      "noPicture": "The fix is that nothing moves: a still picture of the card's bottom looks the same as before.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

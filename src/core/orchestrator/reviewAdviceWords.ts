@@ -67,6 +67,8 @@ export type ReviewAdviceFacts = {
   headSha: string;
   /** What the change is read against, when known: an earlier part's approved commit or a base branch. */
   base?: string;
+  /** `ReviewBriefFacts.onBatch` at `headSha`. */
+  onBatch?: string;
   /** The builder's newest report, whole. */
   builderReport: string;
 };
@@ -111,7 +113,11 @@ export function renderReviewAdviceBrief(facts: ReviewAdviceFacts): string {
           facts.card.body,
         ];
   // i18n-exempt: served to the adviser crewmate, stays English
-  const against = facts.base ?? "the default branch";
+  const whole = `git diff against its merge base with ${facts.base ?? "the default branch"}`;
+  // i18n-exempt: served to the adviser crewmate, stays English
+  const reads = facts.onBatch
+    ? `git diff ${facts.onBatch} ${facts.headSha}, which leaves out the other changes in the batch or practice version it is built on; if ${facts.onBatch} is not in your working copy, use ${whole}, which shows those changes too`
+    : whole;
   // i18n-exempt: served to the adviser crewmate in its brief, stays English
   return [
     `Goal: advise the captain on the review findings about "${facts.builderTitle}", and report one typed verdict.`,
@@ -143,7 +149,7 @@ export function renderReviewAdviceBrief(facts: ReviewAdviceFacts): string {
     "The builder's last report, whole:",
     facts.builderReport.trim() || "(the builder has not reported)",
     "",
-    `Your working copy is a fresh copy of the builder's change at ${facts.headSha}, the version the findings read. Read what it changes with git diff against its merge base with ${against}. Read its AGENTS.md first when it has one, and the documents it names for the code in question. The builder's task is ${facts.builderKey}; its record, read with ${appTool("tasks")} by that key, names its evidence folder. You do not have the builder's or the reviewer's session: judge the finding, not their reasoning. Run nothing that writes a file or reaches the network.`,
+    `Your working copy is a fresh copy of the builder's change at ${facts.headSha}, the version the findings read. Read what it changes with ${reads}. Read its AGENTS.md first when it has one, and the documents it names for the code in question. The builder's task is ${facts.builderKey}; its record, read with ${appTool("tasks")} by that key, names its evidence folder. You do not have the builder's or the reviewer's session: judge the finding, not their reasoning. Run nothing that writes a file or reaches the network.`,
     "",
     "For each question:",
     "1. Open the code the finding names and follow it to what a person using the project would see. Say correct yes when it happens as the finding says, partly when it happens but not as widely, as often or as badly as said, and no when it does not happen. Evidence names the file and line, or the words, that settle it.",

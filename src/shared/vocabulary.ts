@@ -12,6 +12,7 @@ import {
   saidPart,
   saidWords,
 } from "./i18n/said.ts";
+import type { ShareAskFacts } from "./listingShare";
 import type { RepoDelivery } from "./repos";
 import type { Rigor } from "./rigor";
 import type { RunChecks, TaskDeliveryView } from "./tasks";
@@ -129,6 +130,14 @@ export const REVIEW_CAREFULLY_WORDS = englishOf(REVIEW_CAREFULLY_SAID);
 export const MERGE_ANYWAY_SAID: Said = said("mergeButtonAnyway");
 export const MERGE_ANYWAY_WORDS = englishOf(MERGE_ANYWAY_SAID);
 
+/**
+ * The button beside a merge that waits for the approval a project's Merges
+ * need a review asks for: the click merges with none, which someone working
+ * alone needs (docs/forge.md, "A project whose merges need a review").
+ */
+export const MERGE_WITHOUT_APPROVAL_SAID: Said = said("mergeButtonWithoutApproval");
+export const MERGE_WITHOUT_APPROVAL_WORDS = englishOf(MERGE_WITHOUT_APPROVAL_SAID);
+
 /** The host's button on a card that merges past the branch rules (FI3-1571 piece 2). */
 export function skipRulesMergeWords(): string {
   return m.mergeButtonSkippingRules();
@@ -156,9 +165,17 @@ export function submitFeedbackWords(): string {
   return m.feedbackSubmitButton();
 }
 
-/** The host's button on a share's card (docs/listing-share.md, "The card"). */
-export function shareWords(change: "list" | "withdraw"): string {
-  return change === "withdraw" ? m.listingTakeBackButton() : m.listingPublishButton();
+/**
+ * The host's button on a share's card (docs/listing-share.md, "The card"). A
+ * bringing named beside the version that shares it says it stops short of that.
+ */
+export function shareWords(
+  { change, bring }: Pick<ShareAskFacts, "change" | "bring">,
+  beside = false,
+): string {
+  if (change === "withdraw") return m.listingTakeBackButton();
+  if (change === "bring") return beside ? m.listingBringOnlyButton() : m.listingBringButton();
+  return bring ? m.listingBringShareButton() : m.listingPublishButton();
 }
 
 export const RIGOR_WORDS: Words<Rigor> = {

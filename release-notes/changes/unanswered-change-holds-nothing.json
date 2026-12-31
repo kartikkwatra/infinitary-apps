@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "unanswered-change-holds-nothing",
+      "kind": "fix",
+      "area": "settings",
+      "title": "One change with no answer no longer holds the others",
+      "body": "When another computer stays connected but never answers a request, such as Refresh in Settings, your other changes now save as usual, Keep on a direction included. Before, every later change waited behind it and nothing said why. A request to another computer now ends with that computer's name when it does not answer in time, and an answer that comes late never replaces a newer choice of the same app setting or project setting.",
+      "noPicture": "No view changes; changes that waited now save, and a request that never ended now ends in words.",
+      "noDocsSite": "No page of the docs site describes the order settings are saved in or how long a computer may take to answer.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

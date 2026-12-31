@@ -7,6 +7,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { ownFiles } from "../../intake-labels.mjs";
 import { discordAuthor, relayedFor } from "../discord-mark.mjs";
 import { readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
@@ -110,7 +111,10 @@ async function readPull(gh, number, comments) {
   );
   const facts = { head, statuses, maintainerCanModify: Boolean(pull.maintainer_can_modify) };
   if (!REQUIRED_STATUSES.every((context) => statuses[context] === "success")) return { ...facts, conflicts: await conflictsOf(gh, number, pull), read: false };
-  const files = await gh.readAll(`/{repo}/pulls/${number}/files?per_page=100`, { maxPages: FILE_PAGES });
+  const { files, complete } = await ownFiles(pull, {
+    compare: (basehead, page) => gh.read(`/{repo}/compare/${encodeURIComponent(basehead)}?per_page=1&page=${page}`),
+    list: () => gh.readAll(`/{repo}/pulls/${number}/files?per_page=100`, { maxPages: FILE_PAGES }),
+  });
   const checkRuns = await gh.read(`/{repo}/commits/${head}/check-runs?per_page=100`);
   const waiting = await gh.read(`/{repo}/actions/runs?head_sha=${head}&status=action_required&per_page=100`);
   const note = [...comments].reverse().find((c) => /^<!-- failed-checks /.test(c.body ?? ""));
@@ -127,7 +131,7 @@ async function readPull(gh, number, comments) {
       deletions: file.deletions,
       patch: file.patch === undefined ? null : clip(file.patch, PATCH_CHARS),
     })),
-    filesCut: files.length >= FILE_PAGES * 100,
+    filesCut: !complete,
     checks: (checkRuns.check_runs ?? []).map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
     runsWaiting: (waiting.workflow_runs ?? []).map((run) => run.id),
     failedCheckNote: note ? note.body.split("\n", 1)[0] : null,

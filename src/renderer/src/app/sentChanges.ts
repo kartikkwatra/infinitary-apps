@@ -51,9 +51,11 @@ export type LinkNow = {
   off: string | null;
   /** The times the link went or came back: a press from before one of them is not sent after it. */
   drops: number;
+  /** An answer went ahead of updates still on their way here, which may show what it answered. */
+  behind: boolean;
 };
 
-let link: LinkNow = { off: null, drops: 0 };
+let link: LinkNow = { off: null, drops: 0, behind: false };
 const whenBack = new Set<() => void>();
 
 export const linkNow = (): LinkNow => link;
@@ -71,6 +73,10 @@ export function noteLink(before: ThisMac | null, now: ThisMac): void {
   const back = linkCameBack(before, now);
   // The window's own first reading is no drop: `linkCameBack` counts a view's first contact as one.
   const dropped = before !== null && (back || (off !== null && link.off === null));
-  link = { off, drops: link.drops + (dropped ? 1 : 0) };
+  link = {
+    off,
+    drops: link.drops + (dropped ? 1 : 0),
+    behind: isView(now) && now.behind === true,
+  };
   if (back) for (const again of [...whenBack]) again();
 }

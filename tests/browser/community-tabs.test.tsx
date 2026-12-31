@@ -138,7 +138,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
     ),
   );
   let mine: MineItem[] = [];
-  bridge.answer("inf:settings:listings:mine", () => mine);
+  bridge.answer("inf:settings:listings:copies", () => ({ items: mine, unmatched: [] }));
   let panels: AddedPanelView[] = [];
   bridge.answer("inf:settings:added-panels:get", () => panels);
   await openSize();
@@ -227,7 +227,9 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   bridge.answer("inf:settings:share", (request) => {
     asked.push(request);
     mine = mine.map((one) =>
-      one.id === request.id ? { ...one, open: request.ask ?? "share" } : one,
+      one.id === request.id
+        ? { ...one, open: request.ask === "take-back" ? "take-back" : "share" }
+        : one,
     );
     return { started: true, taskId: "t-share", title: "Take back Tokyo", already: false };
   });
@@ -338,7 +340,7 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   expect(bridge.requests("inf:settings:added:update")).toEqual([["older-clock"]]);
 
   // A first mate's computer that has the lists but not these tabs keeps Find, and is never asked for the rest.
-  const askedMine = bridge.requests("inf:settings:listings:mine").length;
+  const askedMine = bridge.requests("inf:settings:listings:copies").length;
   const view: ThisMac = {
     role: "view",
     deviceId: "air",
@@ -360,5 +362,5 @@ test("Community's tabs: find, what was added, what the person made, and the proj
   await shown('[data-community-older="mine"]');
   await userEvent.click(tab("Find"));
   await found("free-clock");
-  expect(bridge.requests("inf:settings:listings:mine")).toHaveLength(askedMine);
+  expect(bridge.requests("inf:settings:listings:copies")).toHaveLength(askedMine);
 });

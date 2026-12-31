@@ -72,6 +72,11 @@ const KINDS = {
     takes: () => ({}),
     refuses: { status: 401, body: {} },
   },
+  e2b: {
+    header: "x-api-key",
+    takes: () => [],
+    refuses: { status: 401, body: { code: 401, message: "Invalid API key" } },
+  },
   gitlab: {
     header: "authorization",
     lead: "Bearer ",

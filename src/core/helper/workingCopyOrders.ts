@@ -2,10 +2,16 @@ import { join } from "node:path";
 import type { UnremovedMounts } from "@shared/folderMounts";
 import { saidLine, saidPart } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
-import type { WorkOrderChannel, WorkOrderRequest, WorkOrderResponse } from "@shared/work";
+import {
+  followsProjectAddress,
+  type WorkOrderChannel,
+  type WorkOrderRequest,
+  type WorkOrderResponse,
+} from "@shared/work";
 import { FolderHoldsMount } from "../folderMounts";
 import type { ModelSession } from "../session/session";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
+import { CopyInUse } from "../workspace/copyInUse";
 import { ForgeAuthRequiredError, OrganizationBlocksError } from "../workspace/forgeAuth";
 import type { MovedFolders } from "../workspace/workMove";
 import type { PlacedTaskState, PlacedTasks } from "./placedTasks";
@@ -164,6 +170,7 @@ export async function workingCopyOrder<H extends CopyingConversation>(
             prepare.workingBranch,
             prepare.local,
             prepare.runsIn,
+            followsProjectAddress(fields.orderId),
           );
         } catch (caught) {
           // The host wants this computer's own sign-in: a typed answer, so
@@ -224,6 +231,10 @@ export async function workingCopyOrder<H extends CopyingConversation>(
           try {
             await copies.retire(held.task, retire.kept);
           } catch (caught) {
+            // Never kept as the order's answer: the home asks again under the
+            // same id once the program may have ended.
+            if (caught instanceof CopyInUse && retire.tellInUse)
+              return { refused: "in-use", reason: caught.reason };
             return { ok: true, mounts: mountsAsked(retire, caught) };
           }
         }

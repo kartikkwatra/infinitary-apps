@@ -137,6 +137,8 @@ Ask your first mate to copy a built-in runbook, such as "Copy Common workflows a
 1. Your first mate copies the whole runbook into **Your runbooks folder**, under a new name.
 2. The copy is listed under **Yours** and starts off, so nothing changes yet.
 3. Change the copy yourself, or ask your first mate to change it.
+   Testing rules, Rigor levels and Commit and PR naming keep separate, shorter rules for crewmates that change your projects, in the files whose names start with `builder`.
+   Make your change there too, or those crewmates won't follow it.
 4. Turn the copy on.
    The built-in one turns off at the same time.
 

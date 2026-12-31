@@ -41,9 +41,10 @@ extension PhoneJourney {
         if permitted.waitForPresence(timeout: 5) { tapOnPhone(permitted, repeatDiscarded: false) }
         _ = try await home("face-in-view")
         let page = app.descendants(matching: .any).matching(identifier: "browser-page").firstMatch
-        XCTAssertTrue(page.waitForPresence(timeout: 40), app.debugDescription)
+        // The page is watched at once; it is the person's once the computer has it in the profile that keeps their sign-in.
+        XCTAssertTrue(app.buttons["browser-return"].waitForPresence(timeout: 40), app.debugDescription)
         _ = try await home("face-away")
-        XCTAssertTrue(app.buttons["browser-return"].waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(page.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.staticTexts["browser-hidden"].exists, app.debugDescription)
 
         // Held, the page has this phone's room, so a place on the page is that place on the picture.

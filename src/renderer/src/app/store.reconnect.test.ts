@@ -1,5 +1,6 @@
 import type { Card, CardMessage } from "@shared/cards";
 import type { ThisMac } from "@shared/devices";
+import { LOST_ANSWER } from "@shared/lostAnswer";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
 import type { TaskBoard, TaskView } from "@shared/tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import { onResync } from "../plugins/reads/resync";
 import { cardSearchRows } from "./cardSearchRows";
 import { useShellStore } from "./store";
 import { card, DECIDE, resetShell, settle } from "./storeTestKit";
+import { canBeRead } from "./webOpening";
 
 /**
  * A window that controls the first mate on another computer (docs/view.md):
@@ -398,6 +400,28 @@ describe("reading everything again after a gap (docs/view.md)", () => {
     state().applyThisMac({ role: "home", left: null, caughtUp: 1 });
     expect(resynced).toBe(1);
   });
+
+  // From the approved plan for the web page's opening screen: it stays until the first card can
+  // be read, and a read only the computer's refusal ended must not keep it up for good.
+  it.each([
+    ["keeps", "lost with the connection", LOST_ANSWER, false],
+    ["ends", "refused by the computer", "Error", true],
+  ])(
+    "%s the web page's opening screen at a read of the cards %s",
+    async (_does, _how, name, ends) => {
+      vi.stubGlobal("window", { infinitary: { ...onceReads(), ...infinitary } });
+      infinitary.cards.list.mockImplementationOnce(async () => {
+        throw Object.assign(new Error("No cards came."), { name });
+      });
+      state().applyThisMac(view("in-reach", 3));
+      await settle();
+      expect(canBeRead(state())).toBe(ends);
+
+      state().applyThisMac({ ...view("in-reach", 3), linkBack: 1 });
+      await settle();
+      expect(state().cards.map((c) => c.id)).toEqual(["card-b"]);
+    },
+  );
 
   // INF-13019: a re-read that failed after a Mac woke left the stack unloaded,
   // so the window reported no sighting until the next reload catch-up.

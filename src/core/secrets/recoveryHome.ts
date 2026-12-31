@@ -188,8 +188,9 @@ export async function observeSecretHome(
  * home is selected by its native root item alone: root, authority head and
  * generation are committed in one native write, never an agent-writable file.
  * Older apps see a non-root-sized item and refuse rather than misreading it.
- * The saved task allowances' head stays its own item in both layouts: it
- * names one home's sealed file, so in any other home it matches nothing.
+ * The saved task and project yeses' heads stay items of their own in both
+ * layouts: each names one home's sealed file, so in any other home it matches
+ * nothing.
  */
 export async function openSecretHome(
   base: string,

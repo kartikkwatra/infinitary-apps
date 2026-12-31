@@ -548,7 +548,7 @@ describe("the files command at the home", () => {
 
     silent.delete(MINI);
     for (const command of commands) expect((await command()).refused).toBeUndefined();
-    expect(looks).toEqual(Array(6).fill(MINI));
+    expect(looks).toEqual(new Array(6).fill(MINI));
     expect(leftIn(everyUsers)).toEqual([]);
   });
 

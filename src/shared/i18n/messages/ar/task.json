@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "أوقف فرد الطاقم هذه المهمة ونقلها إلى المهام المؤجلة: {why}. تنتظر: {until}. عملها محفوظ.",
   "taskBacklogReviewStopped": "أوقفت المراجعة {review} هذه المهمة ونقلتها إلى المهام المؤجلة: {why}. تنتظر: {until}. عملها محفوظ.",
+  "taskBacklogSavedPlan": "حفظتَ هذه الخطة. تنتظر في المهام المؤجلة حتى تعيد فتحها.",
   "taskBacklogStartedOnReason": "بدأ نائب القبطان هذه المهمة من جديد من المهام المؤجلة: {reason}. يواصل فرد الطاقم في المحادثة نفسها.",
   "taskBacklogStartedOnReasonHeld": "بدأ نائب القبطان هذه المهمة من جديد من المهام المؤجلة: {reason}. توقّف التطبيق فجأة مرتين أثناء دورها، لذا يبقى الدور موقوفًا حتى يوجّهه نائب القبطان أو يعيد تشغيله أو ينقله.",
   "taskBacklogStartedOnWords": "بدأ نائب القبطان هذه المهمة من جديد من المهام المؤجلة بناءً على كلماتك: «{words}». يواصل فرد الطاقم في المحادثة نفسها.",
@@ -195,6 +196,7 @@
   "taskHoldCostLimit": "حد التكلفة",
   "taskHoldDecisions": "القرارات المفتوحة",
   "taskHoldLoadLine": "طابور التشغيلات الثقيلة",
+  "taskHoldOtherBranch": "الفرع الذي يذهب إليه عملها",
   "taskHoldParts": "الأجزاء المفتوحة",
   "taskHoldProof": "إثبات التسليم",
   "taskHoldRetired": "تعليق لم يعد موجودًا",
@@ -325,10 +327,17 @@
   "taskRecordRenewedTools": "انتقلت إلى محادثة جديدة لأن الأدوات التي بدأت بها المحادثة السابقة تغيّرت. المحادثة السابقة محفوظة.",
   "taskRecordRenewedUpdate": "انتقلت إلى محادثة جديدة لأن التطبيق حُدّث. المحادثة السابقة محفوظة.",
   "taskRecordStartAgainRoom": "تبدأ من تلقاء نفسها مجددًا: صار لدى اشتراك حيث تعمل متسع لها الآن",
+  "taskReopenPlanAsk": "إعادة فتح خطة {key}؟ تعود بطاقتها باختياراتك السابقة. لن يُبنى شيء حتى تختار عليها.",
+  "taskReopenPlanDetail": "تعود بطاقتها باختياراتك السابقة. لا يُبنى شيء بعد.",
+  "taskReopenPlanDone": "أُعيد فتح {key}. بطاقتها في طريقها إليك.",
+  "taskReopenPlanFirst": "هذه الخطة محفوظة. أعد فتح الخطة لمتابعتها.",
+  "taskReopenedPlanFirstmate": "أعاد نائب القبطان فتح هذه الخطة. عادت بطاقتها، ولن يُبنى شيء حتى تختار عليها.",
+  "taskReopenedPlanYou": "أعدتَ فتح هذه الخطة. عادت بطاقتها، ولن يُبنى شيء حتى تختار عليها.",
   "taskStartAnywayCritical": "ذاكرة {computer} منخفضة إلى حد حرج. قد يؤدي بدء هذه المهمة إلى إبطائه.",
   "taskStartAnywayMemory": "الذاكرة المتاحة على {computer} قليلة. قد يؤدي بدء هذه المهمة إلى إبطائه.",
   "taskStartAnywayProcessor": "{computer} مشغول بعمل آخر. قد يؤدي بدء هذه المهمة إلى إبطائه.",
   "taskStartAnywayWarning": "ذاكرة {computer} منخفضة. قد يؤدي بدء هذه المهمة إلى إبطائه.",
+  "taskStartWaitsBudget": "تنتظر {task} ميزانية {provider} البالغة {budget} على {name}، التي تتجدد عند {time}. ستبدأ من تلقاء نفسها حين تتجدد، ولن تعمل على {here} بدلًا من ذلك أبدًا.",
   "taskStartWaitsTag": "لا يمكن بدء {task} بعد: تبدأ حين يحمل أحد وسوم مشروعها كل العمل المدمج الذي تنتظره.",
   "taskStartWithFirstmate": "{task} لدى نائب القبطان الآن: يعمل عليها بأدواته، فلا يبدؤها أي فرد من الطاقم.",
   "taskStatusAnswerReady": "الإجابة جاهزة",
@@ -360,6 +369,7 @@
     "other": "يؤدي العمل {count} جزء تابع لها"
   },
   "taskStatusRunningOnGithub": "يعمل على GitHub",
+  "taskStatusSavedPlan": "محفوظة حتى تعيد فتح الخطة",
   "taskStatusStartedInBacklog": "بدأت. عملها ينتظر «بدء» منك",
   "taskStatusStartsOnStart": "تبدأ عندما تضغط «بدء»",
   "taskStatusStartsWhenReady": "تبدأ تلقائيًا عندما تجهز",
@@ -434,6 +444,7 @@
   "taskWaitBackgroundRunningSince": "العمل في الخلفية، قيد التشغيل منذ {time}",
   "taskWaitBackgroundWork": "العمل في الخلفية",
   "taskWaitBacklog": "بانتظار «بدء»",
+  "taskWaitBudget": "ميزانية {provider} البالغة {budget}",
   "taskWaitChainUntil": "بانتظار {on}. {end} ينتظر حتى {time}",
   "taskWaitChainUpdate": "بانتظار {on}. {end} ينتظر تحديث التطبيق",
   "taskWaitChainVia": "بانتظار {on}، الذي ينتظر {end}",
@@ -459,5 +470,6 @@
   "taskWaitOnUntil": "بانتظار {on}، الذي ينتظر حتى {time}",
   "taskWaitOnUpdate": "بانتظار {on}، الذي ينتظر تحديث التطبيق",
   "taskWaitScheduledContinuation": "متابعة مجدولة",
-  "taskWaitScheduledStart": "بدء مجدول"
+  "taskWaitScheduledStart": "بدء مجدول",
+  "taskWaitsBudgetThere": "تنتظر {task} ميزانية {provider} البالغة {budget} على {name}، التي تتجدد عند {time}."
 }

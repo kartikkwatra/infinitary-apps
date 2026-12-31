@@ -1,6 +1,6 @@
 import type { BatchChange } from "@shared/batches";
 import { englishOf } from "@shared/i18n/said";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { passed, REPO, running, setup } from "../../../tests/helpers/batchesHarness";
 import { START_TRIES_MS } from "./asks";
 import { BATCH_WORDS } from "./batches";
@@ -98,6 +98,8 @@ async function answeredNow(press: Promise<unknown>): Promise<unknown> {
   await settle();
   return answer;
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("a press while a pass runs", () => {
   it("answers Start now at once, shows it starting, and forms the batch once the pass ends", async () => {
@@ -358,6 +360,96 @@ describe("a batch whose push the time limit cut", () => {
     expect(new Set(home.heard.pushTries.map(({ head }) => head)).size).toBe(1);
     expect(home.heard.pushTries.length).toBeGreaterThanOrEqual(5);
     expect(home.host.pulls.size).toBe(1);
+  });
+
+  // Intent: the ask to check that a failed push never loses the combine behind it, after a batch
+  // was combined again for two minutes when its push failed.
+  it.each(["limit", "ssh", "https", "unavailable"] as const)(
+    "reads back and sends again a push that got no answer (%s), and combines nothing again",
+    async (how) => {
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const home = setup();
+      home.silencePushes(how);
+      home.cutPushes("lost", "lands-later");
+      await home.approve(PARSER);
+      await home.pass();
+      await home.pass();
+      expect(home.open()).toMatchObject({ number: 31 });
+      expect(home.heard.combinedOn).toHaveLength(1);
+      expect(home.heard.pushes).toHaveLength(1);
+      const said = warned.mock.calls.map(([line]) => String(line));
+      expect(said).toEqual([
+        expect.stringContaining(
+          `the push of ${home.open().branch} at ${home.open().head} was not answered yet`,
+        ),
+      ]);
+    },
+  );
+
+  // Intent: a push the host refuses is forgotten, and a Start now says why at once (docs/forge.md,
+  // "A push that is cut"), whichever exit code git ends the refusal with. The words are
+  // git's, OpenSSH's, GitHub's and GitLab's own.
+  it.each([
+    {
+      refused: "at the first request",
+      code: 128,
+      reason:
+        "fatal: unable to access 'https://github.com/acme/meter.git/': The requested URL returned error: 403",
+      after: [],
+    },
+    {
+      refused: "for its key",
+      code: 128,
+      reason: "git@github.com: Permission denied (publickey).",
+      after: ["fatal: Could not read from remote repository."],
+    },
+    {
+      refused: "for a key that only reads",
+      code: 128,
+      reason: "ERROR: The key you are authenticating with has been marked as read only.",
+      after: ["fatal: Could not read from remote repository."],
+    },
+    {
+      refused: "by a host that marks its lines",
+      code: 128,
+      reason: "remote: ERROR: You are not allowed to push code to this project.",
+      after: ["fatal: Could not read from remote repository."],
+    },
+    {
+      refused: "as it was sent",
+      code: 1,
+      reason: "error: RPC failed; HTTP 413 curl 22 The requested URL returned error: 413",
+      after: [
+        "send-pack: unexpected disconnect while reading sideband packet",
+        "fatal: the remote end hung up unexpectedly",
+      ],
+    },
+  ])("fails a Start now at once when the push was refused $refused", async (refusal) => {
+    const home = await gapRunning();
+    home.refusePushes([refusal.reason, ...refusal.after].join("\n"), refusal.code);
+    await home.batches.control(REPO, { control: "start-now" });
+    await home.pass();
+    expect(home.record().pushing).toBeUndefined();
+    expect(shown(home).starting).toBeUndefined();
+    expect(shown(home).startFailed?.reason).toContain(
+      refusal.reason.replace(/^git@|^remote: /, ""),
+    );
+  });
+
+  it("keeps the combined batch while the branch cannot be read back after a refusal", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const home = setup();
+    home.refusePushes(" ! [remote rejected] batch -> batch (Internal Server Error)");
+    vi.spyOn(home.forge, "branchHead").mockRejectedValue(new Error("no connection"));
+    await home.approve(PARSER);
+    await home.pass();
+    const kept = home.record().pushing?.head;
+    expect(kept).toBeDefined();
+    vi.mocked(home.forge.branchHead as () => Promise<string>).mockRestore();
+    home.refusePushes(undefined);
+    await home.pass();
+    expect(home.open().head).toBe(kept);
+    expect(home.heard.combinedOn).toHaveLength(1);
   });
 
   it("keeps a Start now starting while its push is sent again, and says so once it tried for ten minutes", async () => {

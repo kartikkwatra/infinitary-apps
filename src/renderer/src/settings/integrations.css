@@ -576,3 +576,61 @@
 .fm-private-sites-head + .fm-private-sites-foot {
   border-top: 0;
 }
+
+/* An account at a cloud sandbox provider: its settings and running tasks over its actions. */
+.fm-integrations-cloud {
+  padding: 0 var(--space-4) var(--space-2) calc(var(--space-4) + 20px);
+}
+
+.fm-integrations-cloud-hint {
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+
+.fm-integrations-cloud-amount {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 104px;
+  color: var(--fg-3);
+}
+
+.fm-integrations-cloud-running {
+  display: grid;
+  gap: var(--space-2);
+  padding: 10px 0;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+
+.fm-integrations-cloud-running ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-2);
+}
+
+.fm-integrations-cloud-running li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.fm-integrations-cloud-running li > .inf-mono {
+  flex: none;
+  color: var(--fg-3);
+}
+
+.fm-integrations-cloud-running li > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A second set of chips under the first takes a name of its own. */
+.fm-integrations-chips-label {
+  padding-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}

@@ -69,6 +69,7 @@
   "refuseThisCardHasNoButtons": "Cette carte n’a pas de boutons",
   "refuseThisCardHasNoChangeLinks": "Cette carte n’a pas de liens de modification",
   "refuseThisCardHasNoDoneOrGot": "Cette carte n’a ni Terminé ni Compris",
+  "refuseThisCardHasNoNewVersion": "Cette carte n’a aucune nouvelle version à partager",
   "refuseThisCardHasNoSections": "Cette carte n’a aucune section où aller",
   "refuseThisCardHasNoSuchChoice": "Cette carte n’a pas ce choix",
   "refuseThisCardHasNoSuchTab": "Cette carte n’a pas cet onglet",

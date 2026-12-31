@@ -12,7 +12,7 @@ The release `main` stands on is `STABLE_VERSION` in `.github/workflows/android-p
 `git log --no-merges v<that version>..main` lists every commit this page answers for.
 This repository does not hold upstream's newer release tags, so fetch the one you need first:
 
-    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.24
+    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.25
 
 ## Cards and the window
 
@@ -56,7 +56,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 ### Our build number in Settings
 
-- **What:** Settings, General, Version shows four numbers, such as 0.8.24.1, the last being our build of that release.
+- **What:** Settings, General, Version shows four numbers, such as 0.8.25.1, the last being our build of that release.
 - **Why:** upstream's version alone does not say which of our builds runs.
 - **How:** the build stamps `infinitaryPatchedBuild` into the package, and the window adds it to the name it shows (`src/core/releaseNotes/shown.ts`).
   The app's own version keeps three numbers, because the update check, release notes and paired computers cannot read four.
@@ -204,7 +204,7 @@ The person starts or asks for a release; merging publishes nothing.
 1. Run the Patched Android release workflow on `main` by hand, with the next build number for the current release.
    GitHub's machines build it, never our computers.
 2. The workflow publishes `android-v<release>.<build>` on this repository's releases page and marks it Latest.
-3. Obtainium on the phone reads that page and offers the update, which installs over the build before it.
+3. On the phone, open that page and download the APK, which installs over the build before it.
 
 The desktop and Android builds are numbered separately, so the same number does not mean the same commit; each Android release names its commit.
 [A fork's patched releases](android/patched-releases.md) holds the signing and version codes.

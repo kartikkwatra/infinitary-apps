@@ -350,7 +350,8 @@ import Observation
         switch side {
         case .find: pages.flatMap { $0["rows"].list }.first { $0["id"].text == item.id }
         case .added: (item.kind == "runbook" ? runbooks : panels).list.first { $0["added"]["id"].text == item.id }?["added"]
-        case .mine: mine.list.first { $0["id"].text == item.id && $0["kind"].text == item.kind }
+        // A made item's page opens by its listing's id, which may differ from the item's own.
+        case .mine: mine.list.first { ($0["listing"].text ?? $0["id"].text) == item.id && $0["kind"].text == item.kind }
         }
     }
 

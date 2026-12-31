@@ -57,7 +57,7 @@ const hosts = (views: FileViews) => ({
 /** A recording longer than one piece: the real recording, again and again, past two pieces. */
 function longRecording(): Buffer {
   const copies = Math.ceil((2 * CARD_FILE_PIECE_BYTES) / WALKTHROUGH.length);
-  return Buffer.concat(Array(copies).fill(WALKTHROUGH));
+  return Buffer.concat(new Array(copies).fill(WALKTHROUGH));
 }
 
 function minted() {
@@ -223,7 +223,7 @@ describe("a view's file", () => {
   it("keeps a recording's first piece while it plays through, so Replay reads it once", async () => {
     // Twelve pieces: past the eight a view keeps, so every other piece is let go.
     const copies = Math.ceil((12 * CARD_FILE_PIECE_BYTES) / WALKTHROUGH.length);
-    const long = Buffer.concat(Array(copies).fill(WALKTHROUGH));
+    const long = Buffer.concat(new Array(copies).fill(WALKTHROUGH));
     const at = cardFiles({ "long.mp4": long });
     const views = new FileViews(at.read, () => PINS, minted());
     const view = await views.open("card", "long.mp4");

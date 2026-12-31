@@ -1,17 +1,24 @@
 import { isPlayableBody } from "./cardBodyShape";
+import { authorFollowsOf } from "./cardFollows";
 import { cardFormKey } from "./cardQuestions";
 import type { CardAction } from "./cards";
 import { asksSecondRead } from "./reviewAdvice";
 
 /**
- * A card's buttons as one string to compare two versions by: each one's id, words, default and effect. The
+ * A card's buttons as one string to compare two versions by: each one's id, words, line, default and effect. The
  * host's own Critique and Advise come and go with their blocks, never the author's change, so they are left out.
  */
 export function actionsKey(actions: readonly CardAction[]): string {
   return JSON.stringify(
     actions
       .filter((action) => !asksSecondRead(action))
-      .map((action) => [action.id, action.label, action.default ?? false, action.effect]),
+      .map((action) => [
+        action.id,
+        action.label,
+        authorFollowsOf(action),
+        action.default ?? false,
+        action.effect,
+      ]),
   );
 }
 

@@ -34,6 +34,8 @@ export type StandingWorkHost = StepHost & {
   waits: HeartbeatWaits;
   ending: Pick<AskEnding, "openThreads" | "listedWork" | "state">;
   capacity: WorkCapacityHost;
+  /** The tasks whose plan the captain saved for later. */
+  savedPlans: () => ReadonlySet<string>;
 };
 
 /** A line several tasks share: one row, whoever waits in it. */
@@ -79,7 +81,10 @@ export type StandingWork = {
   openAsks: number;
   /** Open work on request that is not a row or a saved plan, by how long since it was filed. */
   filedForLater: { under3Days: number; days3To14: number; over14Days: number };
-  /** Open work on request built on an answer that closed: a saved plan not built. */
+  /**
+   * Plans the captain saved, still waiting in the backlog (`PutOffs.savedOn`), and open work on
+   * request built on an answer that closed, which a save filed before it kept the plan's own task.
+   */
   savedPlans: { count: number; oldest?: number };
 };
 
@@ -367,6 +372,8 @@ export function standingInventory(host: StandingWorkHost, now: number): Standing
   };
   const parked: TaskRecord[] = [];
   const filed: TaskRecord[] = [];
+  let savedIds: ReadonlySet<string> | undefined;
+  const saved = () => (savedIds ??= host.savedPlans());
   for (const record of tasks.listLive()) {
     if (record.kind !== "work" || TaskService.isDeliveryChild(record)) continue;
     if (!begun(tasks, record)) {
@@ -385,9 +392,11 @@ export function standingInventory(host: StandingWorkHost, now: number): Standing
   }
   for (const record of parked) {
     const asks = covered.get(record.id);
-    const released = rows.has(record.id)
-      ? undefined
-      : releasedAt(host, record, asks !== undefined, now);
+    const savedPlanTask = record.backlogSince != null && saved().has(record.id);
+    const released =
+      savedPlanTask || rows.has(record.id)
+        ? undefined
+        : releasedAt(host, record, asks !== undefined, now);
     if (released !== undefined && now - released >= FIRST_LOOK_MS) {
       // i18n-exempt: served to the first mate in English
       const step: RealStep = { what: "blocking task closed", at: released };
@@ -396,7 +405,7 @@ export function standingInventory(host: StandingWorkHost, now: number): Standing
       for (const ask of asks ?? []) held.asks.add(ask);
       continue;
     }
-    if (record.status === "open" && !rows.has(record.id)) filed.push(record);
+    if (!rows.has(record.id) && (record.status === "open" || savedPlanTask)) filed.push(record);
   }
   for (const ask of missing) row(`ask:${ask.id}`, { ask }).asks.add(ask.id);
   let counted: FiledCounts | undefined;
@@ -424,9 +433,15 @@ function filedCounts(tasks: TaskService, filed: readonly TaskRecord[], now: numb
   const filedForLater = { under3Days: 0, days3To14: 0, over14Days: 0 };
   const savedPlans: StandingWork["savedPlans"] = { count: 0 };
   for (const record of filed) {
-    if (savedPlan(tasks, record)) {
+    const savedAt =
+      record.status === "open"
+        ? savedPlan(tasks, record)
+          ? record.createdAt
+          : undefined
+        : (record.backlogSince ?? undefined);
+    if (savedAt !== undefined) {
       savedPlans.count += 1;
-      savedPlans.oldest = Math.min(savedPlans.oldest ?? record.createdAt, record.createdAt);
+      savedPlans.oldest = Math.min(savedPlans.oldest ?? savedAt, savedAt);
       continue;
     }
     const age = now - record.createdAt;

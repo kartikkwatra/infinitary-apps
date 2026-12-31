@@ -198,7 +198,13 @@ class CardsDraftsJourney : Journey() {
             assertEquals(typed, replies.getJSONObject(0).getString("text"))
             assertEquals(listOf("tuesday"), picks(replies.getJSONObject(0), "day"))
         }
-        if (exists(By.res("thread-return"))) tap(By.res("thread-return"))
+        if (exists(By.res("thread-return"))) {
+            tap(By.res("thread-return"))
+            // The back's foot shows a Close of its own until the front turns in. A reveal that found that one would not scroll
+            // the front, whose own Close starts below the card's view on a small screen.
+            assertTrue("Card left the withdrawn card's back drawn\n${dump()}", waitForGone(By.res("card-back")))
+            waitForShownBodyRevealed()
+        }
         picture("card-drafts-withdrawn-sent")
         facts.check("Close takes the withdrawn card and its draft away") {
             CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "note-done") }

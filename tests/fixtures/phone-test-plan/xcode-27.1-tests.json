@@ -123,6 +123,7 @@
   "InfinitaryUITests/PhoneJourney/testCardLiveReads",
   "InfinitaryUITests/PhoneJourney/testCardMediaAndBody",
   "InfinitaryUITests/PhoneJourney/testCardNotes",
+  "InfinitaryUITests/PhoneJourney/testCardOffersNewVersion",
   "InfinitaryUITests/PhoneJourney/testCardPushes",
   "InfinitaryUITests/PhoneJourney/testCardQuestionSteps",
   "InfinitaryUITests/PhoneJourney/testCardRowEdges",

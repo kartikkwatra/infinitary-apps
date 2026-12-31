@@ -11,6 +11,7 @@ import {
   type ListingsView,
 } from "@shared/listings";
 import { DISCORD_INVITE_URL, STAR_PAGE_URL, X_PAGE_URL } from "@shared/releaseTracking";
+import type { LinkedItem } from "@shared/sharedCopies";
 
 /**
  * What Settings' Community says and the order it says it in, for the window's
@@ -176,7 +177,7 @@ export function communityLinks(starred: boolean): CommunityLink[] {
   ];
 }
 
-/** What the list still holds of an item the person made, taken back or not, which has a page. */
+/** What the list still holds of an item the person made, taken back or not. */
 const LISTED: ReadonlySet<MineItem["stands"]> = new Set([
   "shared",
   "taken-back",
@@ -184,13 +185,16 @@ const LISTED: ReadonlySet<MineItem["stands"]> = new Set([
   "gone",
 ]);
 
-export const mineHasPage = ({ stands }: MineItem): boolean => LISTED.has(stands);
+/** The page an item the person made opens, under the name the list holds it by. */
+export const minePage = ({ id, kind, name, listing, stands }: MineItem) =>
+  LISTED.has(stands) ? { id: listing ?? id, kind, name } : undefined;
 
 /**
  * How an item the person made stands in the public list, and once it is shared
  * how many times it was added, or what its open share task does.
  */
-export function mineStandsLine({ open, stands, version = "", adds }: MineItem): string {
+export function mineStandsLine({ open, bringing, stands, version = "", adds }: MineItem): string {
+  if (bringing) return m.communityMineBringing();
   if (open === "share") return m.communityMineSharing();
   if (open === "take-back") return m.communityMineTakingBack();
   switch (stands) {
@@ -214,13 +218,18 @@ export function mineStandsLine({ open, stands, version = "", adds }: MineItem): 
   }
 }
 
-export type MinePress = { ask: ShareAskKind; label: string; name: string };
+export type MinePress<Ask extends ShareAskKind = ShareAskKind> = {
+  ask: Ask;
+  label: string;
+  name: string;
+};
+type OwnPress = MinePress<Exclude<ShareAskKind, "bring">>;
 
 /** The presses an item the person made has, each with its button's word and the name a screen reader hears. */
-export function minePresses({ name, open, stands, version }: MineItem): MinePress[] {
+export function minePresses({ name, open, stands, version }: MineItem): OwnPress[] {
   // The registry lists nothing again that was withdrawn as harmful.
   if (open !== undefined || stands === "harmful") return [];
-  const share: MinePress =
+  const share: OwnPress =
     version === undefined
       ? { ask: "share", label: m.listingShareButton(), name: m.listingShareNamed({ name }) }
       : {
@@ -239,6 +248,20 @@ export function minePresses({ name, open, stands, version }: MineItem): MinePres
   ];
 }
 
+/**
+ * The press that brings what changed on GitHub into the person's own, while
+ * the shared copy holds something theirs does not; it takes Share new
+ * version's place, since its card offers that too.
+ */
+export function bringPress({ name, open, stands, copy }: LinkedItem): MinePress | undefined {
+  if (open !== undefined || stands !== "shared") return undefined;
+  // With their own copy unread there is nothing safe to add the change to.
+  if (copy?.stands !== "theirs" && copy?.stands !== "both") return undefined;
+  return copy.stands === "both"
+    ? { ask: "bring", label: m.communityBringBoth(), name: m.communityBringBothNamed({ name }) }
+    : { ask: "bring", label: m.communityBringIn(), name: m.communityBringInNamed({ name }) };
+}
+
 /** Why a press on an item the person made started nothing; null is a request that came to nothing. */
 export function shareRefusal(
   answer: Extract<ShareStart, { started: false }> | null,
@@ -247,5 +270,6 @@ export function shareRefusal(
   if (answer?.why === "runbook-off")
     return m.listingShareRunbookOff({ runbook: m.settingsRunbookShareName() });
   if (answer?.why === "not-yours") return m.listingShareNotYours();
+  if (ask === "bring") return m.communityBringFailed();
   return ask === "take-back" ? m.communityTakeBackFailed() : m.listingShareFailed();
 }

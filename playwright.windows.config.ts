@@ -2,8 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 /**
  * The Windows installer check (docs/windows.md, "The checks"): the journeys
- * against the app a Windows installer put in place on a fresh Windows 11
- * PC. windows.yml runs them there; the journey suite (playwright.config.ts)
+ * against the app a Windows installer put in place on a fresh Windows
+ * machine. windows.yml runs them there; the journey suite (playwright.config.ts)
  * never does.
  */
 export default defineConfig({

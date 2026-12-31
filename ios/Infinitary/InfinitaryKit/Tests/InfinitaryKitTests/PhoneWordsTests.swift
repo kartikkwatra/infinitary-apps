@@ -140,6 +140,34 @@ struct PhoneWordsTests {
         #expect(try note(nil).noteDone == nil)
     }
 
+    /// The captain, on the plan that gave each choice its line: "we can have a tooltip per button that has what the "a line
+    /// per button" has". A phone reads the same line to VoiceOver: the author's as written, the app's own in the phone's
+    /// language, none on a card written before the line or once the card is past.
+    @Test func readsWhatFollowsEachButton() throws {
+        let actions: [PhoneJSON] = [
+            .object(["id": .string("orders"), "label": .string("Orders first"),
+                     "follows": .string("Orders starts now. Customers waits for it.")]),
+            .object(["id": .string("decline"), "label": .string("Decline"), "follows": .string("Refuse tout et ferme la carte."),
+                     "followsSaid": .object(["m": .string("cardFollowsDecline")])]),
+            .object(["id": .string("customers"), "label": .string("Customers first")]),
+        ]
+        func lines(past: Bool) throws -> [String?] {
+            var value: [String: PhoneJSON] = [
+                "id": .string("card-order"), "title": .string("Which list first"), "author": .string("crewmate"),
+                "body": .string("<p>Orders is exported most.</p>"), "actions": .array(actions),
+            ]
+            if past { value["ending"] = .object(["how": .string("acted"), "actionId": .string("orders")]) }
+            let card = try PhoneCard(.object(value))
+            return actions.map(card.follows(of:))
+        }
+        #expect(try lines(past: false) == [
+            "Orders starts now. Customers waits for it.",
+            "Says no to every choice and closes this card. None of them starts; words you type say why.",
+            nil,
+        ])
+        #expect(try lines(past: true) == [nil, nil, nil])
+    }
+
     /// INF-15160's goal: a task record's Cards row says how each closed card ended in the phone's language, as the past
     /// card's own line does, from the fact the Mac sends beside its English (`pastCardEndingSaid`), and an older Mac's
     /// row with no fact, or a fact this catalog cannot word, as the Mac wrote it. The words beside the facts are German,

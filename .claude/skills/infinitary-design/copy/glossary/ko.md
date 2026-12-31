@@ -18,7 +18,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | account | 계정 | |
 | action (an integration action) | 동작 | Kept apart from 작업 (task) |
 | administrative template (Windows) | 관리 템플릿 | Windows's own Korean name in the Group Policy editor. |
-| administrator password | 관리자 암호 | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | 관리자 암호 | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | 조언 | The Advise button: "조언". |
 | adviser (the model an Advise press asks) | 조언자 | On its finding card's Advice block. |
 | agent plugins | 에이전트 플러그인 | Only the plugins turned on in the person's coding agent; a panel stays 패널. |
@@ -29,6 +29,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Always allow (secrets approval button) | 항상 허용 | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | “항상 허용” | Quoted mid-sentence; the status line writes it bare. |
 | Always use | 항상 사용 | The model setting that skips levels |
+| any device (who the web address's switch lets in to the page) | 모든 기기 | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | 모양 | As macOS's Korean System Settings names it |
 | Approves secret uses (switch) | 비밀 정보 사용 승인 | The computer's Settings → Devices should show the same words. |
 | Ask first | 먼저 묻기 | a Crew actions mode |
@@ -67,6 +68,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | claim (recorded claim) | 주장 | "Recorded claim" is 기록된 주장 |
 | clipboard | 클립보드 | Where Copy value puts a secret's value. |
 | clone | 복제 | GitHub's Korean docs say 복제; never 복사 |
+| cloud sandbox (a provider's, where a task's commands run) | 클라우드 샌드박스 | 샌드박스 alone once it is clear. |
 | code host (where a project's repositories live, such as GitHub) | 코드 호스트 | Matches 프로젝트 호스트. |
 | collection | 모음 | |
 | collector (an organization's OpenTelemetry collector) | 컬렉터 | "OpenTelemetry Collector" stays as written when it names the product. |
@@ -196,6 +198,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Observe | 관찰 | |
 | offline, disconnected | (not used) | 연락 닿지 않음 instead |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | 온디맨드 / 어려움 / 보통 / 간단, 난이도 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | 일회용 코드 | |
 | Only this time (secrets approval button) | 이번만 | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | 정렬 | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | 연락 닿지 않음 | Avoids 오프라인 and 연결 끊김 |
@@ -281,6 +284,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Settings | 설정 | |
 | sign (a commit), signing key | 서명, 서명 키 | "서명된 커밋" |
 | sign-in / sign in | 로그인 / 로그인하다 | Korean software uses 로그인 for both the noun and the verb |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | 지출 한도 | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | 스쿼시 | GitHub's Korean docs. |
 | Stable, Alpha (the update channels) | 안정, 알파 | Quoted in a sentence: “안정” 채널. |
 | standing reply (your words kept on a task, which pass its holds) | 유효한 답장 | |

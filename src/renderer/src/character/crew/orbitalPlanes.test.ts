@@ -295,7 +295,7 @@ describe("approved product formation", () => {
     seed(m, 30);
     for (let i = 0; i < 6; i++) m.leave(`c${i}`, "home", 0);
     const full = advance(m, 0, 4000);
-    expect(full.crew.map((c) => c.plane)).toEqual(Array(24).fill(0));
+    expect(full.crew.map((c) => c.plane)).toEqual(new Array(24).fill(0));
     m.spawn("new", "working", 4000);
     const opened = m.update(4000);
     expect(opened.crew.filter((c) => c.plane === 0)).toHaveLength(24);

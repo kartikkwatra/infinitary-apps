@@ -22,6 +22,7 @@ import {
 } from "../storage/moveLock";
 import { isProfileRetired } from "../storage/retiredProfile";
 import { readStartAtLogin } from "../storage/startAtLoginRecord";
+import { pathFaultRefusal, SavedDataCopyError } from "../storage/temporaryFolder";
 import { mapClaudeSessions } from "./claudeSessions";
 import { type CopyOptions, copyClones, copyTree, freeBytes } from "./copy";
 import {
@@ -339,7 +340,16 @@ export async function runMove(
       return { kind: "refused", refusal: { reason: "old-work-running" } };
     try {
       assertSavedDataCompatible(from);
-    } catch {
+    } catch (error) {
+      if (error instanceof SavedDataCopyError)
+        return {
+          kind: "refused",
+          refusal: {
+            reason: "failed",
+            detail: pathFaultRefusal(error.fault).message,
+            committed: false,
+          },
+        };
       return { kind: "refused", refusal: { reason: "unsupported" } };
     }
   }

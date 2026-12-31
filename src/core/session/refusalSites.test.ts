@@ -227,8 +227,8 @@ describe("reworded agent-facing schema refusal sites", () => {
         title: "Plan ready",
         body: "<p>Ready.</p>",
         actions: [
-          { id: "go", label: "Approve", default: true },
-          { id: "no", label: "Not now", declines: true },
+          { id: "go", label: "Approve", follows: "Its author takes it from here.", default: true },
+          { id: "no", label: "Not now", follows: "Its author takes it from here.", declines: true },
         ],
         required_actions: [{ id: "Bad_ID" }] as never,
       }),

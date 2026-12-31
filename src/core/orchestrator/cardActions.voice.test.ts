@@ -644,7 +644,7 @@ describe("a call's voice pressing for the captain: a request card's browser hand
       body: "<p>Aurora needs your account to hold the fare, so I paused the browser on its sign-in page.</p>",
       browser_handoff: HANDOFF,
       actions: [
-        { id: "leave", label: "Leave waiting" },
+        { id: "leave", label: "Leave waiting", follows: "Its author takes it from here." },
         {
           id: "sign-in",
           label: BROWSER_SIGN_IN_STEP,

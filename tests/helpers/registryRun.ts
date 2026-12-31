@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { type AppTools, checkPull, checkReport } from "../../scripts/registry/check.ts";
 import { review } from "../../scripts/registry/review.mjs";
+import { indexText, listingPath, listingText } from "../../scripts/registry/rules.mjs";
 import { reserve, settlePull, settleReport } from "../../scripts/registry/settle.mjs";
 import { checkListing } from "../../src/core/plugins/listingCheck";
 import { type Listing, listingIndexSchema, listingSchema } from "../../src/shared/listings";
@@ -24,8 +25,13 @@ export const LICENCE = "MIT License\n";
 export const SAFE = { verdict: "safe", reason: "Draws a clock." };
 export const MATCH = { verdict: "match", reason: "It is that clock." };
 
+export const PANEL_PREVIEWS = ["preview-dark.png", "preview-light.png"] as const;
+
 /** The sample panel as its author would push it, with a licence and their name. */
-export function panelFolder(change: Record<string, string | Buffer> = {}) {
+export function panelFolder(
+  change: Record<string, string | Buffer> = {},
+  previews: readonly (typeof PANEL_PREVIEWS)[number][] = PANEL_PREVIEWS,
+) {
   const dir = join(scratchDir("registry-panel"), "tokyo-clock");
   cpSync(join(process.cwd(), "tests/fixtures/personal-skills/tokyo-clock"), dir, {
     recursive: true,
@@ -36,6 +42,8 @@ export function panelFolder(change: Record<string, string | Buffer> = {}) {
     JSON.stringify({ ...manifest, name: "octocat", version: "1.0.0" }),
   );
   writeFileSync(join(dir, "LICENSE"), LICENCE);
+  for (const name of previews)
+    cpSync(join(process.cwd(), "tests/fixtures/panel-pictures", name), join(dir, name));
   for (const [name, content] of Object.entries(change)) writeFileSync(join(dir, name), content);
   return dir;
 }
@@ -69,13 +77,19 @@ export const file = (value: Listing) => ({
   [`listings/${value.id}.json`]: `${JSON.stringify(value, null, 2)}\n`,
 });
 
-export function registry() {
+export function registry(listed?: Listing) {
   const hub = new FakeRegistry();
   hub.repositories.set("octocat/tokyo-clock", {
     id: 1296269,
     private: false,
     owner: { id: octocat.id },
   });
+  if (listed) {
+    hub.refs.registry = hub.commit([hub.refs.registry as string], {
+      "index.json": { content: indexText([listed]), mode: "100644" },
+      [listingPath(listed.id)]: { content: listingText(listed), mode: "100644" },
+    });
+  }
   return hub;
 }
 

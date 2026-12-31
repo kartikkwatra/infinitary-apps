@@ -44,6 +44,11 @@ export type Client = {
   /** Which card buttons it reads: Allow for the rest of this task, Keep going on credits. */
   actionReads: ActionReads;
   /**
+   * The newest card push sent on this connection and the name of this
+   * computer it was written with; none until the first, which is whole.
+   */
+  sentCards?: { seq: number; name: string | undefined };
+  /**
    * How it is sent streamed reply pieces and tool starts and ends
    * (`STREAMED_EVENTS_LIVE`): as `live` frames, under the newest number
    * for a view from before the change, or not at all, as a phone.

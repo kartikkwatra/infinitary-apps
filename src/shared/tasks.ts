@@ -765,6 +765,12 @@ const taskViewShape = {
    */
   backlogStop: crewStopViewSchema.optional(),
   /**
+   * It is a plan the captain saved, in the backlog: its start brings the
+   * plan's card back and builds nothing (docs/task-graph.md). Absent
+   * otherwise, and on an older home.
+   */
+  savedPlan: z.literal(true).optional(),
+  /**
    * When the captain pinned it to the top of Tasks (INF-3127): it lists in
    * Pinned whatever its state. Absent while it is not pinned, and on an older home.
    */

@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { type DraftListing, parseListing, type ShareAskFacts } from "@shared/listingShare";
+import {
+  type BringFacts,
+  type DraftListing,
+  parseListing,
+  type ShareAskFacts,
+  type ShareItem,
+} from "@shared/listingShare";
 import { type Listing, listingSchema } from "@shared/listings";
+import { newestListed } from "@shared/newestListed";
 import { personalManifestSchema } from "@shared/personal/manifest";
 import { runbookManifestSchema } from "@shared/runbooks";
 import { changeRefusals, listingPath, REGISTRY_BRANCH } from "../../../scripts/registry/rules.mjs";
@@ -10,6 +17,8 @@ import { appTool } from "../axi/appToolWords";
 import type { HeldIdentifier } from "../feedback/guard";
 import { type ListingRefusal, treeFiles } from "../plugins/listingCheck";
 import { copyPlainTree } from "../plugins/pluginSource";
+import type { LastShared } from "./githubChanges";
+import type { ItemPlace } from "./ownCopy";
 import { checkShare } from "./shareCheck";
 import type { Account, Repository, ShareGitHub } from "./shareGitHub";
 import {
@@ -22,6 +31,7 @@ import {
   sharedFiles,
   textAt,
 } from "./shareTree";
+import { onGitHubs, versionIn, writeNote } from "./versionDraft";
 
 /**
  * A share made ready for the captain's click (docs/listing-share.md, "The
@@ -33,12 +43,33 @@ import {
 export type DraftInput = {
   /** The folder holding the panel or runbook as it should be public. */
   folder: string;
-  name: string;
-  description: string;
-  license: string;
+  /** The public words; an item already listed keeps each one left out. */
+  name?: string;
+  description?: string;
+  license?: string;
   /** The repository's name; absent, the listing's own repository, else the item's id. */
   repository?: string;
   meantPublic: readonly string[];
+  /** The captain's own item it is a copy of, where neither its id nor the task says. */
+  item?: string;
+  /** The changes kept to themself that the captain said may go out, each by its `keptId`. */
+  sharesKept?: string[];
+  /** What a new version brings, for the people who added it: one or two sentences. */
+  note?: string;
+  /** What changed in the captain's own since the last version, a sentence each, for the card. */
+  changed?: string[];
+  /** Each file where the version drops or alters what one side changed, with what each side did and what it does. */
+  settles?: { path: string; words: string }[];
+};
+
+/** The copy on GitHub a draft builds on, when both were last level. */
+export type LastShare = LastShared & {
+  /** The changes kept to themself that stay out, whose words no public note may hold. */
+  private: readonly string[];
+  /** The captain's own item since then: its files that changed, in the trees that hold them before and after. */
+  own?: { place: ItemPlace; from: string; to: string; files: readonly string[] };
+  /** What the same click brings into their own first, which the version starts from. */
+  bring?: BringFacts;
 };
 
 export type DraftHost = {
@@ -46,10 +77,18 @@ export type DraftHost = {
   registry: string;
   builtinRunbooksDir: string;
   held: () => Promise<HeldIdentifier[]>;
+  /** Whether these words are the key of a task of the app's. */
+  isTaskKey: (words: string) => boolean;
   now: () => number;
 };
 
-export type Drafted = { share: ShareAskFacts } | { refusals: ListingRefusal[] };
+export type Drafted =
+  | {
+      share: ShareAskFacts;
+      /** Files whose change in the captain's own the share drops. */
+      behind?: readonly string[];
+    }
+  | { refusals: ListingRefusal[] };
 
 const refused = (why: string, fix?: string): Drafted => ({
   refusals: [{ why, ...(fix ? { fix } : {}) }],
@@ -82,13 +121,14 @@ export async function draftShare(
   root: string,
   input: DraftInput,
   host: DraftHost,
+  last?: LastShare,
 ): Promise<Drafted> {
   // i18n-exempt: served to the crewmate as the share command's refusal
   if (!isAbsolute(input.folder)) return refused("Name the folder by its full path.");
   const dir = join(root, randomUUID());
   let kept = false;
   try {
-    const drafted = await draft(dir, input, host);
+    const drafted = await draft(dir, input, host, last);
     kept = "share" in drafted;
     return drafted;
   } finally {
@@ -97,7 +137,7 @@ export async function draftShare(
 }
 
 /** The id the files add as: a runbook's own, or a panel's folder. */
-async function itemIn(folder: string): Promise<{ kind: "panel" | "runbook"; id: string }> {
+export async function itemIn(folder: string): Promise<ShareItem> {
   const manifest = await readFile(join(folder, "runbook.json"), "utf8").catch(() => undefined);
   if (manifest === undefined) return { kind: "panel", id: basename(folder).toLowerCase() };
   try {
@@ -109,7 +149,12 @@ async function itemIn(folder: string): Promise<{ kind: "panel" | "runbook"; id: 
   return { kind: "runbook", id: basename(folder).toLowerCase() };
 }
 
-async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<Drafted> {
+async function draft(
+  dir: string,
+  input: DraftInput,
+  host: DraftHost,
+  last: LastShare | undefined,
+): Promise<Drafted> {
   const { github, registry } = host;
   const source = resolve(input.folder);
   const { kind, id } = await itemIn(source);
@@ -125,6 +170,8 @@ async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<D
   if (listed.unread)
     // i18n-exempt: served to the crewmate as the share command's refusal
     return refused(`The registry's file for "${id}" could not be read. Try again later.`);
+  const words = publicWords(input, listed.before);
+  if ("refusals" in words) return words;
   const place = await placeOf(listed.dir, input, id, kind, listed.before, account, github);
   if ("refusals" in place) return place;
   const { repository, folder, parent } = place;
@@ -133,12 +180,34 @@ async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<D
   const bare = join(dir, `${repository.name}.git`);
   await makeRepository(bare);
   if (parent) await fetchBranch(bare, `${account.login}/${repository.name}`, repository.branch);
+  const was = parent ? await filesAt(bare, parent, folder) : new Map<string, string>();
+  // A listing no link of the app's knows was last level at its newest version.
+  const listedAt = listed.before && newestListed(listed.before);
+  const level = last ?? (listedAt && { commit: listedAt.commit, files: null, private: [] });
+  const built =
+    parent && level && repository.id !== undefined
+      ? await onGitHubs(
+          { bare, parent, folder, files },
+          kind,
+          input,
+          level,
+          host,
+          repository.id,
+          listed.before,
+        )
+      : undefined;
+  if (built && "refusals" in built) return built;
+  if (!built && input.note) await writeNote(files, kind, input.note);
   const tree = await treeFiles(files);
   // i18n-exempt: served to the crewmate as the share command's refusal
   const commit = await commitTree(
     bare,
     { ...(parent ? { parent } : {}), ...(folder ? { folder } : {}), files: tree },
-    `Share ${input.name}`,
+    versionMessage(
+      words.name,
+      listed.before ? await versionIn(files, kind) : undefined,
+      input.note,
+    ),
     account,
     host.now(),
   );
@@ -150,7 +219,7 @@ async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<D
       held: host.held,
       login: account.login,
       meantPublic: input.meantPublic,
-      words: [input.name, input.description, id, repository.name].join("\n"),
+      words: [words.name, words.description, id, repository.name].join("\n"),
     },
   );
   if (!verdict.pass) return verdict;
@@ -165,13 +234,13 @@ async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<D
   const listing: DraftListing = {
     id,
     kind: verdict.kind,
-    name: input.name,
-    description: input.description,
+    name: words.name,
+    description: words.description,
     author: account.login,
     repository: repositoryAddress(`${account.login}/${repository.name}`),
     ...(repository.id === undefined ? {} : { repositoryId: repository.id }),
     ...(folder ? { folder } : {}),
-    license: input.license,
+    license: words.license,
     versions: [
       ...(listed.before?.versions ?? []),
       {
@@ -183,9 +252,9 @@ async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<D
   };
   const wrong = listingRefusals(listing, listed.before, account);
   if (wrong.length > 0) return { refusals: wrong };
-  const was = parent ? await filesAt(bare, parent, folder) : new Map<string, string>();
   const shown = sharedFiles(tree, was);
   return {
+    ...(built ? { behind: built.behind } : {}),
     share: {
       change: "list",
       login: account.login,
@@ -201,10 +270,43 @@ async function draft(dir: string, input: DraftInput, host: DraftHost): Promise<D
       },
       files: shown.files,
       ...(shown.removed.length > 0 ? { removed: shown.removed } : {}),
+      ...(built
+        ? { version: { ...built.version, ...(words.reworded ? { reworded: true } : {}) } }
+        : {}),
       ...(verdict.meantPublic.length > 0 ? { meantPublic: verdict.meantPublic } : {}),
       ...(await agreementOf(github, registry, account)),
     },
   };
+}
+
+type PublicWords = { name: string; description: string; license: string; reworded: boolean };
+
+/** The words everyone reads: as given, else the listing's own, which a version keeps. */
+function publicWords(
+  { name, description, license }: DraftInput,
+  before: Listing | null,
+): PublicWords | { refusals: ListingRefusal[] } {
+  const words = {
+    name: name ?? before?.name,
+    description: description ?? before?.description,
+    license: license ?? before?.license,
+  };
+  const missing = Object.entries(words).flatMap(([flag, said]) => (said ? [] : [`--${flag}`]));
+  if (missing.length > 0)
+    // i18n-exempt: served to the crewmate as the share command's refusal
+    return { refusals: [{ why: `A first share needs ${missing.join(", ")}.` }] };
+  const given = words as Omit<PublicWords, "reworded">;
+  const reworded =
+    before !== null &&
+    (["name", "description", "license"] as const).some((word) => given[word] !== before[word]);
+  return { ...given, reworded };
+}
+
+/** The commit everyone reads on GitHub, which the next version's crewmate reads too. */
+function versionMessage(name: string, version: string | undefined, note: string | undefined) {
+  // i18n-exempt: a commit's own words, public with the files
+  const subject = `Share ${name}${version ? ` ${version}` : ""}`;
+  return note ? `${subject}\n\n${note}` : subject;
 }
 
 /** Why the listing may not replace the one there now, in the schema's and the registry's own words. */

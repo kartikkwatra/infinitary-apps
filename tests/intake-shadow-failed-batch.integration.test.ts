@@ -304,7 +304,7 @@ describe("an intake shadow run whose reader gives one batch no usable answer", {
     const { "hand-off": handOff, ...ran } = second.results;
     // The posting step runs only on GitHub, so nothing here is owed a hand-off.
     expect(handOff).toBe("skipped");
-    expect(Object.values(ran)).toEqual(Array(10).fill("success"));
+    expect(Object.values(ran)).toEqual(new Array(10).fill("success"));
     const third = runWorkflow(kept, { now: "2026-12-25T08:33:32Z", bad: null });
     expect(third.batches).toEqual([]);
   });

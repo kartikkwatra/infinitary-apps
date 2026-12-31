@@ -603,6 +603,8 @@ export type IntoChecker = (input: {
   task?: string;
   /** The branch name written on the same call. */
   branch?: string;
+  /** The delivery written on the same call; null returns an edited task to its project's. */
+  delivery?: RepoDelivery | null;
 }) => Promise<IntoAnswer>;
 
 /**
@@ -672,6 +674,12 @@ export function heldSteerText(taskId: string, hold?: LaneHold): string {
       if (hold.model)
         // i18n-exempt: served to the first mate, never shown to a person
         return `Task ${taskId}'s model ${hold.model} needs usage credits that are used up, ${kept} once a reading shows credits again or it resets; you will hear when it does. ${tail}`;
+      if (hold.paused)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `The captain paused the account task ${taskId} runs on, ${kept} once they end the pause in Settings; you will hear when it does. ${tail}`;
+      if (hold.budget)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `The captain's spending budget on the account task ${taskId} runs on is spent, ${kept} once they raise or remove it or it resets; you will hear when it does. ${tail}`;
       return `Task ${taskId}'s account is not answering right now, ${kept} when it answers again; you will hear when it does. ${tail}`;
     case "update":
       return `The computer task ${taskId} runs on is being updated, ${kept} once the update is over and it is back. ${tail}`;
@@ -848,6 +856,7 @@ export function createCrewTools(delegate: CrewDelegate) {
         ...(params.repo_id ? { repoId: params.repo_id } : {}),
         ...(params.parent ? { parent: params.parent } : {}),
         ...(params.branch ? { branch: params.branch } : {}),
+        ...(shapeParams.delivery_ask ? { delivery: shapeParams.delivery_ask } : {}),
       });
       if (into && "refused" in into) return { text: `${NOTHING_SPAWNED} ${into.refused}` };
       const startAfter = startAfterFrom(params.start_after ?? {});

@@ -39,6 +39,9 @@ Avant que la carte n’apparaisse, il confronte le plan à ce que fait déjà vo
 Toute carte qui recommande de lancer, de classer ou d’écarter un changement fait de même, et dit en clair quand le changement ne défait aucun de vos choix précédents.
 Une carte qui recommande un changement ou le déconseille dit à côté de sa recommandation la gravité du problème, et ce que vous et les autres remarqueriez, perdriez ou risqueriez en la suivant.
 **Approuver et construire** lance le travail, et **Garder pour plus tard** conserve le plan pour la suite.
+Un plan gardé attend dans votre réserve, et rien n’est construit à partir de lui.
+Appuyez sur **Rouvrir le plan**, demandez à le rouvrir ou dites ce que vous voulez y changer, et la même carte revient avec vos réponses précédentes déjà sélectionnées, sauf une autorisation que vous aviez donnée.
+Son équipier vérifie ce qui a changé dans votre projet depuis que vous l’avez gardé, et met la carte à jour si quelque chose a changé.
 
 Demandez un prototype ou une maquette, et la carte contient un aperçu que vous pouvez essayer et ajuster avant que rien ne soit construit.
 Pour comparer, demandez plusieurs prototypes côte à côte, et nommez le modèle de chacun si vous le souhaitez : « Montre-moi deux versions de la page d’inscription, une de Claude et une de Codex. »

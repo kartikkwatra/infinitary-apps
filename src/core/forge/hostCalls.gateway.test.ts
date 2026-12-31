@@ -388,10 +388,10 @@ it("hears a 304 and GraphQL, and keeps each hour's highest count per limit in th
   expect(high).toBe(911);
   expect(callsLog().trim().split("\n").sort()).toEqual(
     [
-      `${ended[0]} github.example.com core: highest ${high} of 5000 in the hour; watches 0, batch line 0, other app work 0, tasks 1 (task-1 1), outside the app 910, answered free 1`,
-      `${ended[1]} github.example.com core: highest 21 of 5000 in the hour; watches 0, batch line 0, other app work 0, tasks 1 (task-1 1), outside the app 20, answered free 0`,
-      `${ended[2]} github.example.com graphql: highest 31 of 5000 in the hour; watches 0, batch line 0, other app work 1, tasks 0, outside the app 30, answered free 0`,
-      `${hourEnds} github.example.com search: highest 5 of 30 in the hour; watches 0, batch line 0, other app work 0, tasks 1 (task-1 1), answered free 0`,
+      `${ended[0]} github.example.com core: highest ${high} of 5000 in the hour; watches 0, waiting pull requests 0, batch line 0, other app work 0, tasks 1 (task-1 1), outside the app 910, answered free 1`,
+      `${ended[1]} github.example.com core: highest 21 of 5000 in the hour; watches 0, waiting pull requests 0, batch line 0, other app work 0, tasks 1 (task-1 1), outside the app 20, answered free 0`,
+      `${ended[2]} github.example.com graphql: highest 31 of 5000 in the hour; watches 0, waiting pull requests 0, batch line 0, other app work 1, tasks 0, outside the app 30, answered free 0`,
+      `${hourEnds} github.example.com search: highest 5 of 30 in the hour; watches 0, waiting pull requests 0, batch line 0, other app work 0, tasks 1 (task-1 1), answered free 0`,
     ].sort(),
   );
 });
@@ -880,7 +880,9 @@ it("holds two reviews reading 3,300 runs and 3,000 logs once their hour has used
   // The hour's line accounts for every call of it.
   const line = callsLog().trim();
   expect(line).toContain(`${ended} github.example.com core: highest ${high} of 15000 in the hour`);
-  expect(line).toContain("watches 600, batch line 420, other app work 0, ");
+  expect(line).toContain(
+    "watches 600, waiting pull requests 0, batch line 420, other app work 0, ",
+  );
   expect(line).toContain("outside the app 396, ");
   const [, tasks, first, second, third] =
     /tasks (\d+) \(task-(?:1|2) (\d+), task-(?:1|2) (\d+), task-3 (\d+), /.exec(line) ?? [];
@@ -904,6 +906,6 @@ it("counts one hour whose resets GitHub names a second apart as one", async () =
   Object.assign(hour, count(0, 60, 15_000));
   await read("task-1", "/repos/octo/meter/issues");
   expect(callsLog().trim().split("\n")).toEqual([
-    `${new Date(end + 1000).toISOString()} github.example.com core: highest 6 of 15000 in the hour; watches 0, batch line 0, other app work 0, tasks 6 (task-1 6), outside the app 0, answered free 0`,
+    `${new Date(end + 1000).toISOString()} github.example.com core: highest 6 of 15000 in the hour; watches 0, waiting pull requests 0, batch line 0, other app work 0, tasks 6 (task-1 6), outside the app 0, answered free 0`,
   ]);
 });

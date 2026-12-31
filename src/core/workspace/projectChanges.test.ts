@@ -3,8 +3,10 @@ import type { DeviceView } from "@shared/devices";
 import { said, saidMark } from "@shared/i18n/said";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import type { RepoPolicyPatch, RepoView } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import type { BatchNames } from "../batches/batchNames";
 import type { CoreDispatch } from "../dispatcher";
 import { ProjectChanges } from "./projectChanges";
 import type { RepoRegistry } from "./repoRegistry";
@@ -25,10 +27,16 @@ const WEBSITE: RepoView = {
 };
 
 /** What the card for one setting's change shows under `title`: the project's record, then the change. */
-async function changeRow(project: RepoView, changed: RepoPolicyPatch, title: string) {
+async function changeRow(
+  project: RepoView,
+  changed: RepoPolicyPatch,
+  title: string,
+  batchNames?: Pick<BatchNames, "prepare">,
+) {
   const raised: Omit<Card, "author" | "priority" | "status" | "createdAt">[] = [];
   const changes = new ProjectChanges({
     repos: { get: () => project, checkDetails: async () => {} } as unknown as RepoRegistry,
+    ...(batchNames ? { batchNames } : {}),
     devices: () => [],
     raiseCard: (card) => raised.push(card),
     tell: () => {},
@@ -95,6 +103,26 @@ describe("the app's exact-change card", () => {
     expect(current.scope).toBeNull();
   });
 
+  // INF-23525: "The first mate's project settings change follows the same rule": it is refused
+  // before a card offers it, and the card for a choice shows which way was chosen.
+  it("offers a batch branch name only with the way its check files need", async () => {
+    const batchNames: Pick<BatchNames, "prepare"> = {
+      prepare: async (_repoId, { batchBranch, batchBranchRules }) => {
+        if (!batchBranchRules) throw new Error(`Check files lack ${batchBranch}.`);
+        return async () => WEBSITE;
+      },
+    };
+    const rules = (changed: RepoPolicyPatch) =>
+      changeRow(WEBSITE, changed, "Checks tied to the old name", batchNames);
+    await expect(rules({ batchBranch: "acme/batch-" })).rejects.toThrow(
+      "Check files lack acme/batch-.",
+    );
+    expect(await rules({ batchBranch: "acme/batch-", batchBranchRules: "add-first" })).toEqual([
+      "No change",
+      "Add acme/batch- first",
+    ]);
+  });
+
   // INF-2114: the plan's "the first mate also on your word" reaches Require
   // pull request checks through this card wherever the captain's exact words
   // do not apply, and the project keeps the setting as its no-checks record.
@@ -105,6 +133,24 @@ describe("the app's exact-change card", () => {
     expect(await row({ ...WEBSITE, noChecks: { at: 1, task: "INF-7" } }, true)).toEqual([
       "Off",
       "On",
+    ]);
+  });
+
+  // The card says what the click does (docs/helper.md, "Runs on"): a project that loses its origin
+  // keeps where it runs, and its first origin moves only one no place was chosen for.
+  it("shows Runs on beside a new or removed origin only where the click changes it", async () => {
+    const row = (project: RepoView, origin: string | null) =>
+      changeRow(project, { origin }, "Runs on");
+    for (const runsOn of [CLOUD, "mini-1", AUTOMATIC_COMPUTER]) {
+      expect(await row({ ...WEBSITE, runsOn }, null), runsOn).toBeUndefined();
+      expect(
+        await row({ ...WEBSITE, origin: null, runsOn }, WEBSITE.origin),
+        runsOn,
+      ).toBeUndefined();
+    }
+    expect(await row({ ...WEBSITE, origin: null }, WEBSITE.origin)).toEqual([
+      "This computer",
+      "Automatic",
     ]);
   });
 

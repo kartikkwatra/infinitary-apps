@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Dieselben Orte, aus jeder Aufgabe, bis du es in den Einstellungen entfernst",
   "allowDetailMore": "Fragt bei {amount} erneut",
   "allowDetailNoLimit": "Wird fertig, ohne erneut zu fragen",
+  "allowDetailProject": "Jede Aufgabe in {project}, bis du es in den Einstellungen beendest",
   "allowDetailShort": {
     "plural": "uses",
     "one": "Genau dieses Lesen, bis zu {uses} Mal",
@@ -31,6 +32,7 @@
   "allowReachAlwaysAction": "Gilt für jede Nutzung dieser Aktion, aus jeder Aufgabe, bis du es in den Einstellungen entfernst.",
   "allowReachAlwaysActions": "Gilt für jede Nutzung dieser Aktionen, aus jeder Aufgabe, bis du es in den Einstellungen entfernst.",
   "allowReachAlwaysSecret": "Gilt für jedes Programm in jeder Aufgabe, bis du es in den Einstellungen ausschaltest.",
+  "allowReachEachProject": "Gilt für jedes Programm in jeder Aufgabe des Projekts jeder angehakten Zeile, bis du es in den Einstellungen beendest.",
   "allowReachEachTask": "Gilt für jedes Programm in der Aufgabe jeder angehakten Zeile, bis diese Aufgabe endet.",
   "allowReachHere": "Gilt für {place}, aus jeder Aufgabe, bis du es in den Einstellungen entfernst.",
   "allowReachHereChanges": "Gilt für jedes Hinzufügen oder Ändern in {project}, aus jeder Aufgabe, bis du es in den Einstellungen entfernst.",
@@ -38,6 +40,7 @@
   "allowReachHereRows": "Gilt für die angehakten Anfragen und spätere an denselben Orten, aus jeder Aufgabe, bis du es in den Einstellungen entfernst.",
   "allowReachMore": "Gilt für diese Aufgabe und ihre Teile, bis {amount}.",
   "allowReachNoLimit": "Gilt für diese Aufgabe und ihre Teile, bis die Aufgabe endet.",
+  "allowReachProjectSecret": "Gilt für jedes Programm in jeder Aufgabe von {project}, bis du es in den Einstellungen beendest.",
   "allowReachRequest": "Gilt für diese eine Anfrage.",
   "allowReachRun": "Gilt für diesen Lauf.",
   "allowReachShort": {
@@ -59,9 +62,11 @@
   "allowReachTickedRuns": "Gilt für jeden angehakten Lauf, nur dieses Mal.",
   "allowRowAlways": "Immer",
   "allowRowAlwaysHere": "Hier immer",
+  "allowRowEachProject": "Für jedes Projekt",
   "allowRowEachTask": "Für jede Aufgabe",
   "allowRowMore": "{amount} mehr",
   "allowRowNoLimit": "Kein Limit für diese Aufgabe",
+  "allowRowProject": "Für dieses Projekt",
   "allowRowShort": {
     "plural": "minutes",
     "one": "{minutes} Minute lang",
@@ -94,6 +99,9 @@
   "allowWhyAsksEach": "Du hast in den Einstellungen festgelegt, dass dieses Geheimnis jedes Mal fragt.",
   "allowWhyEnded": "Deine frühere Erlaubnis für diese Aufgabe ist beendet.",
   "allowWhyEndedChanged": "Deine Erlaubnis für diese Aufgabe endete, als sich die Aktion änderte.",
+  "allowWhyEndedProject": "Deine frühere Erlaubnis für dieses Projekt ist beendet.",
+  "allowWhyEndedProjectPolicy": "Die Richtlinie deines Administrators hat deine Erlaubnis für dieses Projekt ausgeschaltet.",
+  "allowWhyEndedProjectSettings": "Du hast deine Erlaubnis für dieses Projekt in den Einstellungen beendet.",
   "allowWhyEndedRule": "Deine Erlaubnis für diese Aufgabe endete, als du die Regel dieser Aktion in den Einstellungen geändert hast.",
   "allowWhyEndedSettings": "Du hast deine Erlaubnis für diese Aufgabe in den Einstellungen beendet.",
   "allowWhyFirst": "Diese Aufgabe hat bisher nicht danach gefragt.",
@@ -103,10 +111,13 @@
     "other": "Diese Aufgabe hat bisher nicht danach gefragt. Deine heutigen Erlaubnisse für {count} andere Aufgaben galten nur für diese Aufgaben."
   },
   "allowWhyOnce": "Deine letzte Erlaubnis für diese Aufgabe war „Nur dieses Mal“.",
+  "allowWhyOnlyAnswers": "Du wirst nur gefragt, weil diese Aufgabe ursprünglich nichts ändern durfte.",
   "allowWhyOtherComputer": "Deine Erlaubnis für diese Aufgabe galt für einen anderen Computer.",
   "allowWhyOtherPlace": "Deine Erlaubnis für diese Aufgabe galt für einen anderen Ort.",
   "allowWhyOtherRequest": "Deine Erlaubnis für diese Aufgabe galt nicht für diese Anfrage.",
+  "allowWhyOtherRequestProject": "Deine Erlaubnis für dieses Projekt galt nicht für diese Anfrage.",
   "allowWhyOtherSecret": "Deine Erlaubnis für diese Aufgabe galt für ein anderes Geheimnis.",
   "allowWhyReplaced": "Dieses Geheimnis wurde nach deiner Erlaubnis für diese Aufgabe ersetzt.",
+  "allowWhyReplacedProject": "Dieses Geheimnis wurde nach deiner Erlaubnis für dieses Projekt ersetzt.",
   "allowWhyReviewed": "Das automatische Review hat es nicht durchgelassen, daher wirst du gefragt."
 }

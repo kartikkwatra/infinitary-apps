@@ -253,6 +253,12 @@ export function sameRequestLink(
   return key !== undefined && key === requestIdentity(b);
 }
 
+/** The number a change's page names; undefined for any other address. */
+export function requestNumberOf(link: string | null | undefined): number | undefined {
+  const key = requestIdentity(link);
+  return key === undefined ? undefined : Number((JSON.parse(key) as unknown[]).at(-1));
+}
+
 /**
  * Whether a remote's address names no host: a folder path, absolute,
  * relative or `file://`, which reaches only the computer it was set on.
@@ -261,18 +267,38 @@ export function isFolderRemote(address: string): boolean {
   return locate(address.trim()) === undefined;
 }
 
-/** An https address with any name or password taken out; any other address as it is. */
-export function withoutSignIn(origin: string): string {
-  try {
-    const url = new URL(origin);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return origin;
-    if (!url.username && !url.password) return origin;
-    url.username = "";
-    url.password = "";
-    return url.toString();
-  } catch {
-    return origin;
-  }
+/** What stands between an address's scheme and its host, up to the last `@`: a password can hold one. */
+const ADDRESS_SIGN_IN = /(\bhttps?)?:\/\/([^/?#]*)@/gi;
+/**
+ * An address inside other text, up to the space, quote or stop that ends it.
+ * The bound on its scheme keeps a long unbroken text quick to read.
+ */
+const ADDRESS_IN_TEXT = /[a-z][a-z0-9+.-]{0,15}:\/\/\S*[^\s'"`:,;.)>]/gi;
+
+/**
+ * A web address loses its whole sign-in, since a token can stand as the user
+ * name alone. Anywhere else the user name says whom to connect as, as `git@`
+ * does over SSH, and only the password is secret.
+ */
+function signedOut(_match: string, web: string | undefined, who: string): string {
+  const user = web ? "" : who.split(":")[0];
+  return `${web ?? ""}://${user ? `${user}@` : ""}`;
+}
+
+/**
+ * A remote's address as the app may save, show or send it: the address as
+ * written, less any sign-in in it. An address no URL reader takes, such as one
+ * whose password holds a raw slash, loses everything up to its last `@`.
+ */
+export function withoutSignIn(address: string): string {
+  const kept = address.replace(ADDRESS_SIGN_IN, signedOut);
+  if (kept !== address || !address.includes("://") || URL.canParse(address)) return kept;
+  return address.replace(/:\/\/.*@/s, "://");
+}
+
+/** `text`, such as what git printed, with every address in it as `withoutSignIn` leaves it. */
+export function withoutSignIns(text: string): string {
+  return text.replace(ADDRESS_IN_TEXT, (address) => withoutSignIn(address));
 }
 
 function locate(raw: string): { host: string; path: string; ssh: boolean } | undefined {

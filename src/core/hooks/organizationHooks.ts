@@ -27,6 +27,9 @@ import { matcherReads } from "./hookWire";
  * wrong fails closed.
  */
 
+/** Why a hook stops its calls; Settings names `shell` in a field of its own (`problemField`). */
+type Problem = OrganizationHookProblem | "shell";
+
 type Flat = { event: string; matcher: string; hook: PolicyHook };
 
 function flat(hooks: PolicyHooks): Flat[] {
@@ -49,6 +52,8 @@ function idOf({ event, matcher, hook }: Flat): string {
         hook.timeout ?? null,
         hook.args ?? null,
         hook.if ?? null,
+        // Only when named, so a hook without one keeps the id a build that reads no shell gives it.
+        ...(hook.shell !== undefined ? [hook.shell] : []),
       ]),
     )
     .digest("hex")
@@ -63,7 +68,7 @@ function timeoutOf(raw: number | undefined): { timeout: number; bad: boolean } {
   return { timeout: Math.ceil(raw), bad: false };
 }
 
-function problemOf({ matcher, hook }: Flat, bad: boolean): OrganizationHookProblem | undefined {
+function problemOf({ matcher, hook }: Flat, bad: boolean): Problem | undefined {
   const command = hook.command?.trim() ?? "";
   if (!command) return "no-command";
   const word = organizationCommandProblem(command);
@@ -71,19 +76,21 @@ function problemOf({ matcher, hook }: Flat, bad: boolean): OrganizationHookProbl
   if (!matcherReads(matcher)) return "matcher";
   if (bad) return "timeout";
   if (hook.args && hook.args.length > 0) return "args";
+  if (hook.shell !== undefined && hook.shell !== "bash") return "shell";
   return undefined;
 }
 
 /** Why an organization's hook stops its calls, in the words the crewmate reads. */
-function refusal(problem: OrganizationHookProblem): string {
+function refusal(problem: Problem): string {
   // i18n-exempt: served to the crewmate's model, never shown
-  const why: Record<OrganizationHookProblem, string> = {
+  const why: Record<Problem, string> = {
     "no-command": "it names no command",
     "not-absolute": "a program or script it runs is not an absolute path",
     "working-copy": "it runs a file from the project's folder",
     matcher: "its matcher is not a regular expression",
     timeout: "its time limit is not between 1 second and 10 minutes",
     args: "it names arguments apart from its command",
+    shell: "it asks for a shell other than bash",
   };
   // i18n-exempt: served to the crewmate's model, never shown
   return `the organization's policy writes it in a way Infinitary cannot run: ${why[problem]}`;
@@ -115,7 +122,7 @@ export function organizationRuns(hooks: PolicyHooks | undefined): HookRun[] {
       organization: true,
       ...(problem ? { refuse: refusal(problem) } : {}),
       event: each.event as HookRun["event"],
-      matcher: problem === "matcher" ? "" : each.matcher,
+      matcher: matcherReads(each.matcher) ? each.matcher : "",
       timeout: limit.timeout,
       parts: command ? [command] : [],
       files: [],
@@ -155,7 +162,11 @@ export function organizationRows(policy: ManagedPolicy): OrganizationHookRow[] {
       timeout: limit.timeout,
       sources: holders.get(idOf(each)) ?? [],
       ...(!event ? { notRun: "event" as const } : !command ? { notRun: "type" as const } : {}),
-      ...(problem ? { problem } : {}),
+      ...(problem === "shell"
+        ? { problem: "args" as const, problemField: problem }
+        : problem
+          ? { problem }
+          : {}),
       ...(each.hook.if !== undefined ? { if: each.hook.if } : {}),
     };
   });

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "gemini-tool-calls-custom-connection",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Gemini 3 and 4 models work on a custom connection to Google",
+      "body": "A custom API connection to Google's own Chat Completions address now saves with a Gemini 3 or 4 model, and crewmates on it can use their tools. Before, Save's check failed with \"Function call is missing a thought_signature\", because Google's signature on each tool call was not sent back.",
+      "noPicture": "No view changes: Save on such a connection now succeeds where it showed the server's refusal.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -42,6 +42,7 @@ import {
 import { projectPanelViewSchema } from "../projectPanels";
 import { runbookViewSchema } from "../runbooks";
 import { settingsShowSchema } from "../settingsShow";
+import { copiesViewSchema, copyChangeAnswerSchema, copyChangeRequestSchema } from "../sharedCopies";
 import {
   phoneDiagnosticSchema,
   sharingAskAnswerSchema,
@@ -518,6 +519,26 @@ export const settingsChannels = {
     reach: "views",
     request: z.tuple([]),
     response: z.array(mineItemSchema),
+  },
+  /**
+   * The same items with how each one's copy and its shared copy stand, and the
+   * captain's listings no item is linked to; asked `fresh`, it reads each
+   * shared copy on GitHub first (docs/listing-share.md, "Linked copies").
+   */
+  "inf:settings:listings:copies": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.boolean()]),
+    response: copiesViewSchema,
+  },
+  /** Keeps a change of the captain's own out of later versions, or says which item a listing belongs to. */
+  "inf:settings:listings:link": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([copyChangeRequestSchema]),
+    response: copyChangeAnswerSchema,
   },
   /** A listing's details by its id, read from its files at the listed commit; nothing is added. */
   "inf:settings:listings:look": {

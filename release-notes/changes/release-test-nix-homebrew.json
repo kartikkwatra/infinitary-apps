@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "release-test-nix-homebrew",
+      "reason": "The release test's brew style case now skips, naming the folder, where the installed Homebrew holds no checkout to clone, as nix-homebrew sets it up, instead of failing there; nothing in the app changes."
+    }
+  ]
+}

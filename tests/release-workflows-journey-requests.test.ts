@@ -54,19 +54,28 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
           .filter(([, each]) => each.uses === "./.github/workflows/journeys.yml")
           .map(([id]) => `${file}:${id}`),
       );
-    expect(callers).toEqual(["ci.yml:journeys", "contributors.yml:journeys"]);
-    const contributors = loadYamlFile(".github/workflows/contributors.yml") as {
-      jobs: Record<string, { if?: string }>;
-    };
-    const outside = (headRepo: string) =>
-      workflowValue(contributors.jobs.paths?.if ?? "", {
+    expect(callers).toEqual([
+      "ci.yml:journeys",
+      "contributors-mac.yml:journeys",
+      "contributors.yml:journeys",
+    ]);
+    const pathsOf = (file: string) =>
+      (
+        loadYamlFile(`.github/workflows/${file}`) as {
+          jobs: Record<string, { if?: string }>;
+        }
+      ).jobs.paths?.if ?? "";
+    const outside = (file: string, headRepo: string) =>
+      workflowValue(pathsOf(file), {
         github: {
           repository: "infinitary-labs/infinitary",
           event: { pull_request: { head: { repo: { full_name: headRepo } } } },
         },
       });
-    expect(outside("infinitary-labs/infinitary")).toBe(false);
-    expect(outside("someone/infinitary")).toBe(true);
+    for (const file of ["contributors.yml", "contributors-mac.yml"]) {
+      expect(outside(file, "infinitary-labs/infinitary"), file).toBe(false);
+      expect(outside(file, "someone/infinitary"), file).toBe(true);
+    }
     const job = journeys.jobs["affected-journeys"];
     // INF-2259: queued Linux proof keeps the chooser's exact source, not a
     // mutable branch that may advance before the job receives a runner.

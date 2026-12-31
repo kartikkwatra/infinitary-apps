@@ -191,7 +191,7 @@ describe("counting an add", () => {
       adds.finished({ listing: listing("tokyo-clock"), installedAt: null });
       await sent();
     }
-    expect(got.map(({ line }) => line)).toEqual(Array(5).fill("POST /v1/adds"));
+    expect(got.map(({ line }) => line)).toEqual(new Array(5).fill("POST /v1/adds"));
     at.status = 204;
     sharing.setSwitch("diagnostics", false);
     sharing.setSwitch("diagnostics", true);

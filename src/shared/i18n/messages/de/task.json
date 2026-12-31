@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "Ihr Crewmitglied hat diese Aufgabe gestoppt und ins Backlog verschoben: {why}. Sie wartet auf: {until}. Ihre Arbeit bleibt erhalten.",
   "taskBacklogReviewStopped": "Ihr Review {review} hat diese Aufgabe gestoppt und ins Backlog verschoben: {why}. Sie wartet auf: {until}. Ihre Arbeit bleibt erhalten.",
+  "taskBacklogSavedPlan": "Du hast diesen Plan gespeichert. Er wartet im Backlog, bis du ihn wieder öffnest.",
   "taskBacklogStartedOnReason": "Dein erster Offizier hat diese Aufgabe wieder aus dem Backlog gestartet: {reason}. Ihr Crewmitglied macht im selben Gespräch weiter.",
   "taskBacklogStartedOnReasonHeld": "Dein erster Offizier hat diese Aufgabe wieder aus dem Backlog gestartet: {reason}. Die App wurde während ihres Zugs zweimal unerwartet beendet, deshalb bleibt der Zug angehalten, bis dein erster Offizier ihn lenkt, neu startet oder verschiebt.",
   "taskBacklogStartedOnWords": "Dein erster Offizier hat diese Aufgabe auf deine Worte hin wieder aus dem Backlog gestartet: „{words}“. Ihr Crewmitglied macht im selben Gespräch weiter.",
@@ -135,6 +136,7 @@
   "taskHoldCostLimit": "die Kostengrenze",
   "taskHoldDecisions": "die offenen Entscheidungen",
   "taskHoldLoadLine": "die Warteschlange für aufwendige Läufe",
+  "taskHoldOtherBranch": "der Branch, in den ihre Arbeit geht",
   "taskHoldParts": "die offenen Teile",
   "taskHoldProof": "der Nachweis der Auslieferung",
   "taskHoldRetired": "ein Halt, den es nicht mehr gibt",
@@ -257,10 +259,17 @@
   "taskRecordRenewedTools": "Sie läuft in einem neuen Gespräch weiter, weil sich die Werkzeuge geändert haben, mit denen das frühere begann. Das frühere bleibt erhalten.",
   "taskRecordRenewedUpdate": "Sie läuft in einem neuen Gespräch weiter, weil die App aktualisiert wurde. Das frühere bleibt erhalten.",
   "taskRecordStartAgainRoom": "Startet von selbst neu: Ein Abo dort, wo sie läuft, hat jetzt Platz",
+  "taskReopenPlanAsk": "Den Plan von {key} wieder öffnen? Seine Karte kommt mit deiner früheren Auswahl zurück. Nichts wird gebaut, bis du darauf wählst.",
+  "taskReopenPlanDetail": "Die Karte kommt mit deiner früheren Auswahl zurück. Noch wird nichts gebaut.",
+  "taskReopenPlanDone": "{key} ist wieder geöffnet. Die Karte kommt zurück.",
+  "taskReopenPlanFirst": "Dieser Plan ist gespeichert. Öffne den Plan wieder, um damit weiterzumachen.",
+  "taskReopenedPlanFirstmate": "Dein erster Offizier hat diesen Plan wieder geöffnet. Seine Karte ist zurück, und nichts wird gebaut, bis du darauf wählst.",
+  "taskReopenedPlanYou": "Du hast diesen Plan wieder geöffnet. Seine Karte ist zurück, und nichts wird gebaut, bis du darauf wählst.",
   "taskStartAnywayCritical": "{computer} hat kritisch wenig Arbeitsspeicher. Diese Aufgabe zu starten kann den Computer verlangsamen.",
   "taskStartAnywayMemory": "{computer} hat wenig freien Arbeitsspeicher. Diese Aufgabe zu starten kann den Computer verlangsamen.",
   "taskStartAnywayProcessor": "{computer} ist mit anderer Arbeit ausgelastet. Diese Aufgabe zu starten kann den Computer verlangsamen.",
   "taskStartAnywayWarning": "{computer} hat wenig Arbeitsspeicher. Diese Aufgabe zu starten kann den Computer verlangsamen.",
+  "taskStartWaitsBudget": "{task} wartet auf das Budget von {budget} bei {provider} auf {name}, das um {time} zurückgesetzt wird. Sie startet danach von selbst und läuft nie stattdessen auf {here}.",
   "taskStartWaitsTag": "{task} kann noch nicht starten: Sie startet, sobald eines der Tags ihres Projekts die gesamte zusammengeführte Arbeit enthält, auf die sie wartet.",
   "taskStartWithFirstmate": "{task} liegt schon bei deinem ersten Offizier: Er erledigt sie mit seinen eigenen Werkzeugen, daher startet sie kein Crewmitglied.",
   "taskStatusAnswerReady": "Antwort bereit",
@@ -288,6 +297,7 @@
     "other": "Ihre {count} Teile erledigen die Arbeit"
   },
   "taskStatusRunningOnGithub": "Läuft auf GitHub",
+  "taskStatusSavedPlan": "Gespeichert, bis du den Plan wieder öffnest",
   "taskStatusStartedInBacklog": "Begonnen. Ihre Arbeit wartet auf dein „Starten“",
   "taskStatusStartsOnStart": "Startet, wenn du auf „Starten“ drückst",
   "taskStatusStartsWhenReady": "Startet von selbst, sobald sie bereit ist",
@@ -358,6 +368,7 @@
   "taskWaitBackgroundRunningSince": "Hintergrundarbeit, läuft seit {time}",
   "taskWaitBackgroundWork": "Hintergrundarbeit",
   "taskWaitBacklog": "Wartet auf Starten",
+  "taskWaitBudget": "Budget von {budget} bei {provider}",
   "taskWaitChainUntil": "Wartet auf {on}. {end} wartet bis {time}",
   "taskWaitChainUpdate": "Wartet auf {on}. {end} wartet auf ein App-Update",
   "taskWaitChainVia": "Wartet auf {on}, das auf {end} wartet",
@@ -383,5 +394,6 @@
   "taskWaitOnUntil": "Wartet auf {on}. Das wartet bis {time}",
   "taskWaitOnUpdate": "Wartet auf {on}. Das wartet auf ein App-Update",
   "taskWaitScheduledContinuation": "Geplante Fortsetzung",
-  "taskWaitScheduledStart": "Geplanter Start"
+  "taskWaitScheduledStart": "Geplanter Start",
+  "taskWaitsBudgetThere": "{task} wartet auf das Budget von {budget} bei {provider} auf {name}, das um {time} zurückgesetzt wird."
 }

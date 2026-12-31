@@ -3,6 +3,8 @@ import { NO_PROXY_KEYS, setVariable, withLoopbackDirect } from "../loopbackDirec
 import { hostPlatform } from "../platform";
 import {
   accessFlagSettings,
+  type ClientClaudeAccess,
+  carriedAccess,
   type ResolveClaudeSettings,
   readClaudeAccess,
   resolveSettings,
@@ -34,6 +36,9 @@ const NETWORK_KEYS: ReadonlySet<string> = new Set([
   "NODE_EXTRA_CA_CERTS",
 ]);
 const PRIVACY_KEYS: ReadonlySet<string> = new Set(CLAUDE_PRIVACY_KEYS);
+
+/** What an address of the person's takes as its key (`carriedAccess`). */
+const GATEWAY_KEYS: ReadonlySet<string> = new Set(["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"]);
 
 /** The network and privacy keys the person set, values as written. */
 export type ClaudePersonEnv = Readonly<Record<string, string>>;
@@ -82,29 +87,52 @@ export function withClaudePersonEnv(
   return withLoopbackDirect(out, platform);
 }
 
+// i18n-exempt: each stands inside the client's own English words.
+const KEY_SHOWN = "[key]";
+// i18n-exempt: as above
+const PROXY_SHOWN = "[proxy address]";
+
 /**
- * What a client wrote, without the proxy addresses it was started with: one
- * the client cannot parse is quoted whole on its error stream, and that
- * stream reaches logs and a failed sign-in's words.
+ * What a client wrote, without the private values it was started with or the
+ * fixed `keys` its organization's settings give it. A proxy address the
+ * client cannot parse is quoted whole on its error stream, and a gateway may
+ * repeat the key it refuses; both reach logs, a failed sign-in's words and a
+ * failed turn's record.
  */
-export function withoutProxyAddresses(env: NodeJS.ProcessEnv): (text: string) => string {
-  const written = new Set<string>();
-  for (const [name, value] of Object.entries(env)) {
-    const address = value?.trim();
-    if (!address || !/^(?:https?|all)_proxy$/i.test(name)) continue;
+export function withoutPrivateValues(
+  env: NodeJS.ProcessEnv,
+  keys: readonly string[] = [],
+): (text: string) => string {
+  const written = new Map<string, string>();
+  const hide = (value: string | undefined, placeholder: string) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return;
+    // A stand-in key of a letter or two is no secret, and would cut into every word.
+    if (placeholder === KEY_SHOWN && trimmed.length < 4) return;
     // The client drops control characters before it quotes an address.
-    for (const form of [address, address.replace(/\p{Cc}/gu, "").trim()]) {
+    for (const form of [trimmed, trimmed.replace(/\p{Cc}/gu, "").trim()]) {
       if (!form) continue;
-      written.add(form);
-      written.add(JSON.stringify(form).slice(1, -1));
+      written.set(form, placeholder);
+      written.set(JSON.stringify(form).slice(1, -1), placeholder);
     }
+  };
+  for (const [name, value] of Object.entries(env)) {
+    if (GATEWAY_KEYS.has(name)) hide(value, KEY_SHOWN);
+    else if (/^(?:https?|all)_proxy$/i.test(name)) hide(value, PROXY_SHOWN);
   }
+  for (const key of keys) hide(key, KEY_SHOWN);
   // The longest first: an address can begin with another.
-  const longestFirst = [...written].sort((a, b) => b.length - a.length);
-  // i18n-exempt: it stands inside the client's own English words.
-  const placeholder = "[proxy address]";
+  const longestFirst = [...written].sort(([a], [b]) => b.length - a.length);
   return (text) =>
-    longestFirst.reduce((said, address) => said.replaceAll(address, placeholder), text);
+    longestFirst.reduce((said, [value, placeholder]) => said.replaceAll(value, placeholder), text);
+}
+
+/** What a session's client wrote, without the private values it runs with (`withoutPrivateValues`). */
+export function clientWordsShown(
+  env: NodeJS.ProcessEnv,
+  access: ClientClaudeAccess | undefined,
+): (text: string) => string {
+  return withoutPrivateValues({ ...env, ...carriedAccess(access).env }, access?.organizationKeys);
 }
 
 /** What each Claude session reads of the person's own setup as its client starts, here and on a computer that runs work. */

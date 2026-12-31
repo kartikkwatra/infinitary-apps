@@ -177,7 +177,8 @@ public struct PhoneTaskFacts: Sendable {
         }
         // Started work back in the backlog (INF-2062): Backlog, marked started, since it went.
         if task.status == "active", let since = task.backlogSince {
-            return reading("backlog", PhoneMessages.phoneTaskFactsStartedInBacklog(), since: since)
+            return reading("backlog", task.savedPlan == true ? PhoneMessages.taskStatusSavedPlan() : PhoneMessages.phoneTaskFactsStartedInBacklog(),
+                           since: since)
         }
         if task.startNotice != nil && (task.status == "open" || task.status == "active") {
             return reading(onRequest ? "backlog" : "queued", PhoneMessages.phoneTaskFactsCouldNotStart())
@@ -212,13 +213,14 @@ public struct PhoneTaskFacts: Sendable {
             }
             ?? (running ? PhoneMessages.phoneTaskFactsStatusWorking() : task.activity == "interrupted" ? PhoneMessages.phoneTaskFactsWorkInterrupted()
                 : PhoneMessages.phoneTaskFactsPostureInactive()))
-        if task.workPosture?.state == "active" || (task.workPosture == nil && running) {
+        if (task.workPosture?.state == "active" && !PhoneProjectFocus.waitsForTime(task.workPosture?.state, task.workPosture?.reason)) || (task.workPosture == nil && running) {
             if away != nil { return awayReading("working", nil) }
             let wait = task.workPosture?.state == "active" ? task.workPosture?.reason : nil
             if wait == "checks" && task.workPosture?.batch != nil { return reading("working", reason, wait: "batch") }
             return wait == "checks" || wait == "job" ? reading("working", reason, wait: wait) : reading("working", reason)
         }
-        if task.activity == "interrupted" { return reading("interrupted", reason) }
+        // A task waiting for a time offers no Continue: its wait ends by itself.
+        if task.activity == "interrupted" && !PhoneProjectFocus.waitsForTime(task.workPosture?.state, task.workPosture?.reason) { return reading("interrupted", reason) }
         if away != nil { return awayReading("idle", nil) }
         if !dependency { return reading("idle", reason) }
         let since = waits.count == 1 ? task.blockedSince?[waits[0]] : nil

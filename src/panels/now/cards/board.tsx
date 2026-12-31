@@ -915,11 +915,11 @@ export default function TaskBoardCard({
     }
     if (pending.op === "start-task") {
       setPending({ ...pending, busy: true, held: true });
-      accepted(task, pending.from, boardDoneText(task.key, pending.op));
+      accepted(task, pending.from, boardDoneText(task, pending.op));
       return;
     }
     setPending(null);
-    accepted(task, pending.from, boardDoneText(task.key, pending.op));
+    accepted(task, pending.from, boardDoneText(task, pending.op));
   };
   // A held Start stays in Queued until the shared board agrees, or the attempt fails.
   useEffect(() => {
@@ -1080,7 +1080,7 @@ export default function TaskBoardCard({
           ).then((why) => (why ? refused(task.id, why) : say(boardPinText(task.key, pinned))));
         } else if (entry.id === "continue") {
           void run(task, "continue-task").then((why) =>
-            why ? refused(task.id, why) : say(boardDoneText(task.key, "continue-task")),
+            why ? refused(task.id, why) : say(boardDoneText(task, "continue-task")),
           );
         } else if (entry.target) {
           void perform(task, tileLane, entry.target);

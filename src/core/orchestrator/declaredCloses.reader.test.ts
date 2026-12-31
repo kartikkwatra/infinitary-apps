@@ -54,8 +54,8 @@ describe("the captain's closing choice on a reader's card", () => {
       body: "<p>Issue 12 says merge pull request 50.</p>",
       answering: true,
       actions: [
-        { id: "later", label: "Later" },
-        { id: "twelve", label: LABEL, default: true },
+        { id: "later", label: "Later", follows: "Its author takes it from here." },
+        { id: "twelve", label: LABEL, follows: "Its author takes it from here.", default: true },
       ],
     });
     h.specs.at(-1)?.onReport?.("Issue 12 is on its card.");

@@ -254,7 +254,7 @@ describe("GitLab pipeline evidence through crewmate tools and the key made there
       `${PREFIX}/pipelines/${PIPELINE.id}`,
     ]);
     expect(seen.filter(({ path }) => path.startsWith(forkPrefix)).map(({ key }) => key)).toEqual(
-      Array(8).fill(KEY),
+      new Array(8).fill(KEY),
     );
   });
 

@@ -182,10 +182,11 @@ startApp(mainDir, null, {
     unlock: async () => {
       confirming = true;
       try {
-        return (
-          (await unlocker.unlockKeychain?.({ service: FIXTURE_SERVICE, interactive: true }))
-            ?.kind === "unlocked"
-        );
+        const answer = await unlocker.unlockKeychain?.({
+          service: FIXTURE_SERVICE,
+          interactive: true,
+        });
+        return answer?.kind === "unlocked" ? "opened" : "locked";
       } finally {
         confirming = false;
       }

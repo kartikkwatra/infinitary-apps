@@ -18,7 +18,7 @@ Cada ajuste es un interruptor: `true` desactiva su parte, y `false`, o dejarlo f
 | `disableDiagnostics` | Los Diagnósticos. Infinitary no guarda ni envía Diagnósticos desde la computadora administrada ni desde los teléfonos vinculados a ella, y olvida su ID de instalación y los eventos que esperan para enviarse. Tampoco cuenta lo que se agrega desde **Comunidad**. |
 | `disableCardSharing` | Compartir tarjetas como enlaces. Ninguna tarjeta ofrece **Compartir**, y los enlaces abiertos siguen listados en Configuración para copiarlos o terminarlos. |
 | `disableUsageConnection` | Los informes de uso propios de la persona. No se puede agregar ni editar ninguna conexión de informes en Configuración, y una ya guardada no envía nada, mientras **Quitar** se sigue ofreciendo. Una configuración de informes de la empresa en los ajustes administrados de Claude Code no es esta conexión y sigue informando. |
-| `disableSecretsWithoutAsking` | **Siempre permitida** para los secretos guardados. Configuración → **Secretos** muestra la opción desactivada, la tarjeta de un secreto no ofrece **Permitir siempre**, y cada secreto en Siempre permitida vuelve a preguntar antes de cada uso. La opción sigue guardada y vuelve a aplicarse cuando se levanta la política. |
+| `disableSecretsWithoutAsking` | **Siempre permitida** y **Permitir para este proyecto** para los secretos guardados. Configuración → **Secretos** muestra la opción desactivada, la tarjeta de un secreto no ofrece ninguna de las dos, y cada secreto en Siempre permitida o permitido en un proyecto vuelve a preguntar antes de cada uso. Ambas siguen guardadas y vuelven a aplicarse cuando se levanta la política. |
 
 Cada computadora lee su propia directiva.
 Cuando una tarea se ejecuta en otra de las computadoras de la persona, sigue la más estricta de las directivas de las dos computadoras, así que una directiva en la computadora donde vive el primer oficial también rige el trabajo que envía a otro lugar.
@@ -146,7 +146,7 @@ Un hook responde como en Claude Code: antes de una acción, el código de salida
 Un hook que no puede iniciarse, o que se ejecuta más allá de su `timeout` en segundos (60 si se omite), detiene la acción, o hace fallar su resultado después de ella.
 
 Instala cada programa que ejecuta un hook en una ruta absoluta, en una carpeta en la que solo los administradores puedan escribir, ya que quien puede cambiar el programa decide lo que hace el hook.
-Un hook que Infinitary no puede ejecutar tal como está escrito detiene cada acción que cubre, para que un error nunca deje pasar una acción: un programa o script nombrado sin su ruta absoluta, un archivo de la carpeta del proyecto, un `matcher` que no es una expresión regular, o un `timeout` que no está entre 1 y 600 segundos.
+Un hook que Infinitary no puede ejecutar tal como está escrito detiene cada acción que cubre, para que un error nunca deje pasar una acción: un programa o script nombrado sin su ruta absoluta, un archivo de la carpeta del proyecto, un `matcher` que no es una expresión regular, un `shell` distinto de `bash`, o un `timeout` que no está entre 1 y 600 segundos.
 Infinitary no lee el filtro `if` de Claude Code, así que un hook que lo tiene se ejecuta en cada acción que cubre su `matcher`.
 
 Los hooks de todos los lugares se unen, y cada hook se ejecuta una sola vez, sin importar cuántos lugares lo nombren.

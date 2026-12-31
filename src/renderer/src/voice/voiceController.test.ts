@@ -227,7 +227,7 @@ describe("the order a long recording's words land in", () => {
         expect(words).toEqual(spoken);
         for (let step = choices.length; step < branching.length; step++) {
           for (let other = 1; other < (branching[step] ?? 1); other++) {
-            stack.push([...choices, ...Array(step - choices.length).fill(0), other]);
+            stack.push([...choices, ...new Array(step - choices.length).fill(0), other]);
           }
         }
       }

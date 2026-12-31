@@ -3,6 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { GITHUB_STARTS, readStarts, SETTING_FILE } from "../scripts/intake/sending.mjs";
 import { passMark, readPass } from "../scripts/intake-labels.mjs";
 import {
+  type Commits,
+  KEPT_BASE,
+  MAINS_500,
+  MERGED_HEAD,
+  MERGED_MAIN,
+  mergedMain,
+  OWN_500,
+  pullFiles,
+} from "./helpers/gitHubChanges";
+import {
   addPull,
   addRun,
   addVersion,
@@ -18,6 +28,7 @@ import {
   type Run,
   say,
   updateMark,
+  WHOLE,
   type World,
 } from "./helpers/outsideGitHub";
 import {
@@ -134,8 +145,22 @@ function passed(change: (world: World, pull: Pull) => void = () => {}) {
 }
 const waiting = (world: World, sha: string) =>
   world.runs.filter((each) => each.head_sha === sha && each.conclusion === "action_required");
+const namesWaiting = (world: World, sha: string) => waiting(world, sha).map((each) => each.name);
+/** Allows a version's runs, all but the Mac run unless `macs`, as of `at`. */
+const allow = (world: World, sha: string, at: string, macs = false) => {
+  for (const each of waiting(world, sha).filter((one) => macs || one.name !== "contributors-mac"))
+    Object.assign(each, {
+      status: "in_progress",
+      conclusion: null,
+      run_attempt: 2,
+      allowed_at: at,
+      run_started_at: at,
+      updated_at: at,
+    });
+};
+/** Ends a version's runs that were allowed, each the same way. */
 const end = (world: World, sha: string, conclusion: string, failedJobs: string[] = []) => {
-  for (const each of world.runs.filter((one) => one.head_sha === sha)) {
+  for (const each of world.runs.filter((one) => one.head_sha === sha && one.run_attempt > 1)) {
     Object.assign(each, { status: "completed", conclusion });
     world.jobs[each.id] = failedJobs;
   }
@@ -144,7 +169,7 @@ const LINUX = "Pull request · Contributor's desktop checks / Pull request · Li
 /** Outside versions whose checks started an hour ago and passed. */
 const startEarlier = (world: World, count: number) => {
   for (let index = 0; index < count; index++)
-    addRun(world, "contributors", {
+    addRun(world, "ci", {
       conclusion: "success",
       head_sha: index.toString(16).padStart(40, "c"),
       head_repository: { full_name: `other${index}/infinitary-apps` },
@@ -152,12 +177,15 @@ const startEarlier = (world: World, count: number) => {
       run_started_at: iso(world.now - HOUR),
     });
 };
+/** An outside version whose checks someone allowed and which takes one of the three places. */
+const takePlace = (world: World) => {
+  const pull = addPull(world, 9001, "zoe");
+  allow(world, pull.head.sha, iso(world.now));
+};
 /** One version whose checks failed two days ago, passed first, and `count` new ones passed after it. */
 const failedAndNew = (count: number) => {
   const { world, pull: failed } = passed();
-  const ago = iso(NOW - 48 * HOUR);
-  for (const each of waiting(world, failed.head.sha))
-    Object.assign(each, { run_attempt: 2, allowed_at: ago, run_started_at: ago, updated_at: ago });
+  allow(world, failed.head.sha, iso(NOW - 48 * HOUR));
   end(world, failed.head.sha, "failure", [LINUX]);
   const fresh = Array.from({ length: count }, (_, index) => {
     const pull = addPull(world, 2001 + index, `new${index}`);
@@ -170,17 +198,200 @@ const failedAndNew = (count: number) => {
 };
 
 describe("starting a reviewed outside version", () => {
-  it("allows every run waiting on that version, the whole check first, and nothing else", async () => {
+  // The approved card: "Linux checks first; Macs only for versions that pass them".
+  it("allows that version's runs that take no Mac, then its Mac run once they passed, and nothing else", async () => {
     const { world, pull } = passed((given) => {
       addPull(given, 1165, "bob");
       // The project's own batch branch holds such runs too, after a push GitHub credits to a bot.
       addRun(given, "contributors", { head_branch: "infinitary-batch/40753345" });
     });
-    const [ci, contributors] = waiting(world, pull.head.sha) as [Run, Run];
+    const [ci, contributors, macs] = waiting(world, pull.head.sha) as [Run, Run, Run];
     const { writes, failures } = await run(world);
-    expect(writes).toEqual([`approve ${contributors.id}`, `approve ${ci.id}`]);
+    expect(writes).toEqual([`approve ${ci.id}`, `approve ${contributors.id}`]);
     expect(failures).toEqual([]);
+    Object.assign(ci, { status: "completed", conclusion: "success" });
+    const between = await run(world);
+    expect(between.writes).toEqual([]);
+    expect(between.looksAgain).toBe(true);
+    end(world, pull.head.sha, "success");
+    expect((await run(world)).writes).toEqual([`approve ${macs.id}`]);
+    end(world, pull.head.sha, "success");
     expect((await run(world)).writes).toEqual([]);
+  });
+
+  it.each(["ci", "contributors"])(
+    "takes no Mac while the %s run of its version failed, and takes them once a rerun passed",
+    async (broken) => {
+      const { world, pull } = passed();
+      const macs = waiting(world, pull.head.sha).at(-1) as Run;
+      const failing = waiting(world, pull.head.sha).find((each) => each.name === broken) as Run;
+      const { writes, said } = await run(world, {
+        meanwhile: [
+          () => {
+            end(world, pull.head.sha, "success");
+            failing.conclusion = "failure";
+            world.jobs[failing.id] = [LINUX];
+          },
+          () => {
+            expect(namesWaiting(world, pull.head.sha)).toEqual(["contributors-mac"]);
+            end(world, pull.head.sha, "success");
+          },
+        ],
+      });
+      expect(writes.slice(2)).toEqual([`rerun ${failing.id}`, `approve ${macs.id}`]);
+      expect(said).toContain("#1897: takes no Mac: its Linux checks have not all passed");
+    },
+  );
+
+  // The approved card: "once a version has passed everything, the crew's later update with main runs
+  // Linux checks only". The app reads a run nobody allowed as a check still owed, so that run goes.
+  describe("the Mac run of a crew update", () => {
+    /** A version whose runs all ended `how`, Macs too, then brought up to date with main. */
+    const updated = (how: string, names?: string[]) => {
+      const { world, pull } = passed((given, each) => {
+        if (names) {
+          given.runs = [];
+          addVersion(given, each, each.head.sha, names);
+        }
+      });
+      allow(world, pull.head.sha, iso(NOW - HOUR), true);
+      end(world, pull.head.sha, how, how === "success" ? [] : [LINUX]);
+      bringUpToDate(world, pull, "e".repeat(40));
+      return { world, pull };
+    };
+
+    it.each<[string, string[] | undefined]>([
+      ["", undefined],
+      [" in the one run a version had before the split", WHOLE],
+    ])(
+      "is deleted once Linux passed when the version it came from passed everything%s",
+      async (_name, names) => {
+        const { world, pull } = updated("success", names);
+        const [ci, contributors, macs] = waiting(world, pull.head.sha) as [Run, Run, Run];
+        // Every place is taken by then: a deletion needs none.
+        const { writes, woke, looksAgain } = await run(world, {
+          meanwhile: [
+            () => {
+              end(world, pull.head.sha, "success");
+              startEarlier(world, 3);
+              for (const each of world.runs.slice(-3))
+                Object.assign(each, { status: "in_progress", conclusion: null });
+            },
+          ],
+        });
+        expect(writes).toEqual([
+          `approve ${ci.id}`,
+          `approve ${contributors.id}`,
+          `delete ${macs.id}`,
+        ]);
+        expect(woke).toEqual([
+          {
+            workflow: "failed-checks.yml",
+            ref: "refs/heads/main",
+            inputs: { run: String(contributors.id), version: pull.head.sha },
+          },
+        ]);
+        expect(looksAgain).toBe(false);
+
+        bringUpToDate(world, pull, "f".repeat(40));
+        world.runs = world.runs.filter((each) => each.status === "completed");
+        const second = waiting(world, pull.head.sha).at(-1) as Run;
+        await run(world);
+        end(world, pull.head.sha, "success");
+        expect((await run(world)).writes).toEqual([`delete ${second.id}`]);
+      },
+    );
+
+    it("runs when the version it came from never passed on Macs", async () => {
+      const { world, pull } = updated("failure");
+      const macs = waiting(world, pull.head.sha).at(-1) as Run;
+      await run(world);
+      end(world, pull.head.sha, "success");
+      expect((await run(world)).writes).toEqual([`approve ${macs.id}`]);
+    });
+
+    it("runs when the version it came from passed only its Linux checks", async () => {
+      const { world, pull } = passed();
+      await run(world);
+      end(world, pull.head.sha, "success");
+      bringUpToDate(world, pull, "e".repeat(40));
+      const macs = waiting(world, pull.head.sha).at(-1) as Run;
+      await run(world);
+      end(world, pull.head.sha, "success");
+      expect((await run(world)).writes).toEqual([`approve ${macs.id}`]);
+    });
+
+    it("fails the job when GitHub refuses the deletion, and wakes no note", async () => {
+      const { world, pull } = updated("success");
+      await run(world);
+      end(world, pull.head.sha, "success");
+      const { writes, woke, failures } = await run(world, { refuse: (kind) => kind === "delete" });
+      expect([writes, woke]).toEqual([[], []]);
+      expect(failures.join()).toContain("#1897");
+    });
+
+    it("is only named when started by hand", async () => {
+      const { world, pull } = updated("success");
+      await run(world);
+      end(world, pull.head.sha, "success");
+      const { writes, said } = await run(world, { event: "workflow_dispatch", pull: "1897" });
+      expect(writes).toEqual([]);
+      expect(said).toContain(`would delete the Mac run ${waiting(world, pull.head.sha)[0]?.id}`);
+    });
+  });
+
+  // A version pushed before the split has its Mac lanes in its one contributors run, at up to 22 Macs.
+  describe("a version made before the split", () => {
+    /** Versions passed one after the other, those of `whole` made before the split. */
+    const line = (...whole: boolean[]) => {
+      const world = emptyWorld();
+      const pulls = whole.map((old, index) => {
+        const pull = addPull(world, 3001 + index, `author${index}`, old ? { names: WHOLE } : {});
+        world.now += MINUTE;
+        say(world, pull.number, passMark(pull.head.sha));
+        return pull;
+      });
+      return { world, shas: pulls.map((pull) => pull.head.sha) };
+    };
+    const startedOf = (world: World, shas: string[]) =>
+      shas.map((sha) =>
+        world.runs.some((each) => each.head_sha === sha && each.status === "in_progress"),
+      );
+
+    it("runs its ci first and its contributors run once that passed", async () => {
+      const { world, shas } = line(true);
+      const [ci, contributors] = waiting(world, String(shas[0])) as [Run, Run];
+      expect((await run(world)).writes).toEqual([`approve ${ci.id}`]);
+      end(world, String(shas[0]), "failure", [LINUX]);
+      expect((await run(world)).writes).toEqual([`rerun ${ci.id}`]);
+      end(world, String(shas[0]), "success");
+      expect((await run(world)).writes).toEqual([`approve ${contributors.id}`]);
+    });
+
+    it.each([
+      [
+        "runs beside one other, and no third starts beside it",
+        [true, false, false],
+        [true, true, false],
+      ],
+      [
+        "waits beside two others, and the third place stays free for it",
+        [false, false, true, false],
+        [true, true, false, false],
+      ],
+    ])("%s", async (_name, whole, started) => {
+      const { world, shas } = line(...whole);
+      await run(world);
+      expect(startedOf(world, shas)).toEqual(started);
+      // One place opens: the version passed first among those that wait takes it.
+      end(world, String(shas[1]), "failure", ["Pull request · Code checks"]);
+      const main = addRun(world, "main", { event: "push", conclusion: "failure" });
+      world.jobs[main.id] = ["Main push · Code checks"];
+      await run(world);
+      expect(startedOf(world, shas)).toEqual(
+        whole.length === 3 ? [true, false, true] : [true, false, true, false],
+      );
+    });
   });
 
   it.each<[string, (world: World, pull: Pull) => void, string]>([
@@ -351,8 +562,8 @@ describe("starting a reviewed outside version", () => {
     expect(said).toContain(words);
   });
 
-  // INF-22214's approved card: "new versions no longer wait for your own runs, two at once stays the
-  // limit, and the daily limit goes from 20 to 40. Reruns still wait for your runs." GitHub recorded
+  // INF-22214's approved card: "new versions no longer wait for your own runs", and "Reruns still wait
+  // for your runs"; INF-24011's: "Three, at 9 Macs each, up to 60 starts a day". GitHub recorded
   // batch 52076604761 passing at 10:32:25, main's run for its merge starting at 10:35:29 and that run
   // queueing the alpha as its last job at 10:36:06, all on Dec 27.
   it.each<[string, Parameters<typeof addRun>[1], Partial<Run>]>([
@@ -387,11 +598,11 @@ describe("starting a reviewed outside version", () => {
       "main",
       { event: "push", status: "in_progress", conclusion: null },
     ],
-  ])("starts two new versions beside %s, and reruns none", async (_name, own, given) => {
-    const { world, failed, fresh } = failedAndNew(3);
+  ])("starts three new versions beside %s, and reruns none", async (_name, own, given) => {
+    const { world, failed, fresh } = failedAndNew(4);
     addRun(world, own, given);
     const { writes, said } = await run(world);
-    expect(fresh.map((sha) => waiting(world, sha).length)).toEqual([0, 0, 2]);
+    expect(fresh.map((sha) => waiting(world, sha).length)).toEqual([1, 1, 1, 3]);
     expect(writes.filter((write) => write.startsWith("rerun"))).toEqual([]);
     expect(said).toContain(`#${failed.number}: run`);
     expect(said).toContain("a batch or release of the project's own");
@@ -412,11 +623,11 @@ describe("starting a reviewed outside version", () => {
     expect((await run(world)).writes).toHaveLength(2);
   });
 
-  it("starts the 40th version of a day and not the 41st, which it stays for, counting a rerun version by its first start", async () => {
+  it("starts the 60th version of a day and not the 61st, which it stays for, counting a rerun version by its first start", async () => {
     const { world, pull } = passed((given) => {
-      startEarlier(given, 39);
+      startEarlier(given, 59);
       // Started two days ago and rerun an hour ago.
-      addRun(given, "contributors", {
+      addRun(given, "ci", {
         conclusion: "success",
         head_sha: "d".repeat(40),
         head_repository: { full_name: "early/infinitary-apps" },
@@ -431,34 +642,34 @@ describe("starting a reviewed outside version", () => {
       meanwhile: [
         () => end(world, pull.head.sha, "success"),
         () => {
-          expect(waiting(world, bob.head.sha)).toHaveLength(2);
+          expect(waiting(world, bob.head.sha)).toHaveLength(3);
           world.now += 24 * HOUR;
           vi.setSystemTime(world.now);
         },
       ],
     });
     expect(waiting(world, pull.head.sha)).toEqual([]);
-    expect(said).toMatch(/#1901: waits.*40 outside versions started in the last 24 hours/);
-    expect(waiting(world, bob.head.sha)).toEqual([]);
+    expect(said).toMatch(/#1901: waits.*60 outside versions started in the last 24 hours/);
+    expect(namesWaiting(world, bob.head.sha)).toEqual(["contributors-mac"]);
   });
 
-  it("finishes a version GitHub refused halfway when it was itself the day's 40th", async () => {
-    const { world, pull } = passed((given) => startEarlier(given, 39));
-    await run(world, { refuse: (_kind, each) => each.name === "ci" });
-    expect(waiting(world, pull.head.sha)).toHaveLength(1);
+  it("finishes a version GitHub refused halfway when it was itself the day's 60th", async () => {
+    const { world, pull } = passed((given) => startEarlier(given, 59));
+    await run(world, { refuse: (_kind, each) => each.name === "contributors" });
+    expect(namesWaiting(world, pull.head.sha)).toEqual(["contributors", "contributors-mac"]);
     await run(world);
-    expect(waiting(world, pull.head.sha)).toEqual([]);
+    expect(namesWaiting(world, pull.head.sha)).toEqual(["contributors-mac"]);
   });
 
   // On Dec 29 the look of 9:50 AM read 68 waiting versions in full, for 10 minutes, to turn each away
   // for the same full day. The approved card: "The same script checks the limits all versions share
   // once, before it reads each version."
   it.each<[string, (world: World) => void]>([
-    ["a full day", (world) => startEarlier(world, 40)],
+    ["a full day", (world) => startEarlier(world, 60)],
     [
-      "two running versions",
+      "three running versions",
       (world) => {
-        startEarlier(world, 2);
+        startEarlier(world, 3);
         for (const each of world.runs)
           Object.assign(each, { status: "in_progress", conclusion: null });
       },
@@ -480,9 +691,9 @@ describe("starting a reviewed outside version", () => {
   });
 
   // On Dec 29, in 40 seconds soon after batch run 52487622707 ended, crewmates started eight versions
-  // by hand, each on its own reading, against the approved limit of two at once.
+  // by hand, each on its own reading, against the limit approved then, two at once.
   // The ask: "Let one owner hold the limits on outside checks for crew updates too".
-  it("starts two of eight crew updates beside a batch, and the next once one ends", async () => {
+  it("starts three of eight crew updates beside a batch, and the next once one has its Macs behind it", async () => {
     const world = emptyWorld();
     addRun(world, "batch", {
       head_branch: "infinitary-batch/40753345",
@@ -496,18 +707,15 @@ describe("starting a reviewed outside version", () => {
       bringUpToDate(world, pull, index.toString(16).padStart(40, "e"));
       return pull.head.sha;
     });
-    const startedOf = () => updates.filter((sha) => waiting(world, sha).length === 0);
-    let atOnce: string[] = [];
-    await run(world, {
-      meanwhile: [
-        () => {
-          atOnce = startedOf();
-          end(world, updates[0] ?? "", "success");
-        },
-      ],
-    });
-    expect(atOnce).toEqual(updates.slice(0, 2));
-    expect(startedOf()).toEqual(updates.slice(0, 3));
+    const startedOf = () => updates.filter((sha) => !namesWaiting(world, sha).includes("ci"));
+    const atOnce: string[][] = [];
+    const endFirst = () => {
+      atOnce.push(startedOf());
+      end(world, updates[0] ?? "", "success");
+    };
+    await run(world, { meanwhile: [endFirst, endFirst] });
+    expect(atOnce).toEqual([updates.slice(0, 3), updates.slice(0, 3)]);
+    expect(startedOf()).toEqual(updates.slice(0, 4));
   });
 
   // "A lower number passed later never goes before a higher number passed earlier", from the ask for
@@ -572,9 +780,7 @@ describe("starting a reviewed outside version", () => {
         world.now += HOUR;
         say(world, number, body, user);
       });
-      const { writes } = await run(world, {
-        meanwhile: [() => end(world, shaOf(EARLY), "success")],
-      });
+      const { writes } = await run(world);
       expect(turnsOf(world, writes)).toEqual(
         [EARLY, EARLY, MIDDLE, MIDDLE, LATE, LATE].map((number) => `approve #${number}`),
       );
@@ -602,6 +808,7 @@ describe("starting a reviewed outside version", () => {
       "starts and reruns the version passed first in its first turn after the crew brought it up to date %s",
       async (_name, update) => {
         const world = emptyWorld();
+        takePlace(world);
         for (const number of [EARLY, MIDDLE, LATE]) {
           const pull = addPull(world, number, `author${number}`);
           world.now += HOUR;
@@ -629,20 +836,24 @@ describe("starting a reviewed outside version", () => {
       /** Three passed versions, `failed`'s checks started and ended in failure. */
       const withFailed = (failed: number) => {
         const world = emptyWorld();
+        takePlace(world);
         for (const number of [EARLY, MIDDLE, LATE]) {
           const pull = addPull(world, number, `author${number}`);
           world.now += HOUR;
           say(world, number, passMark(pull.head.sha));
         }
         const sha = world.pulls.find((pull) => pull.number === failed)?.head.sha ?? "";
-        for (const each of waiting(world, sha))
-          Object.assign(each, { run_attempt: 2, allowed_at: iso(world.now) });
+        allow(world, sha, iso(world.now));
         world.now += HOUR;
         end(world, sha, "failure", [LINUX]);
         return world;
       };
-      const endChecks = (world: World, number: number) =>
-        end(world, world.pulls.find((pull) => pull.number === number)?.head.sha ?? "", "success");
+      /** Every check of a version passes, its Macs' too, so its place is free. */
+      const endChecks = (world: World, number: number) => {
+        const sha = world.pulls.find((pull) => pull.number === number)?.head.sha ?? "";
+        allow(world, sha, iso(world.now), true);
+        end(world, sha, "success");
+      };
 
       it.each([
         ["first", EARLY],
@@ -697,7 +908,7 @@ describe("starting a reviewed outside version", () => {
         ["last", LATE],
         ["first", EARLY],
       ])(
-        "reruns the one passed %s in the first look of a day with forty starts, which hold back only a run never started",
+        "reruns the one passed %s in the first look of a day with sixty starts, which hold back only a run never started",
         async (_turn, failed) => {
           const world = withFailed(failed);
           // GitHub refused this one when the version's other runs started.
@@ -707,7 +918,7 @@ describe("starting a reviewed outside version", () => {
             head_branch: head.ref,
             head_repository: head.repo,
           });
-          startEarlier(world, 40);
+          startEarlier(world, 60);
           const { writes, looksAgain } = await run(world);
           expect(turnsOf(world, writes)).toEqual([`rerun #${failed}`, `rerun #${failed}`]);
           expect(looksAgain).toBe(true);
@@ -750,20 +961,20 @@ describe("starting a reviewed outside version", () => {
 
   it("fails its job naming the pull request when GitHub refuses, and finishes a half-started version later", async () => {
     const { world, pull } = passed();
-    const cut = await run(world, { refuse: (_kind, each) => each.name === "ci" });
+    const cut = await run(world, { refuse: (_kind, each) => each.name === "contributors" });
     expect(cut.writes).toHaveLength(1);
     expect(cut.failures.join()).toContain("#1897");
-    expect(waiting(world, pull.head.sha).map((each) => each.name)).toEqual(["ci"]);
+    expect(namesWaiting(world, pull.head.sha)).toEqual(["contributors", "contributors-mac"]);
     expect((await run(world)).writes).toHaveLength(1);
-    expect(waiting(world, pull.head.sha)).toEqual([]);
+    expect(namesWaiting(world, pull.head.sha)).toEqual(["contributors-mac"]);
   });
 
   it("says what it would do and writes nothing when started by hand", async () => {
     const { world, pull } = passed();
-    const ids = waiting(world, pull.head.sha).map((each) => each.id);
+    const [ci, contributors] = waiting(world, pull.head.sha) as [Run, Run];
     const dry = await run(world, { event: "workflow_dispatch", pull: "1897" });
     expect(dry.writes).toEqual([]);
-    for (const id of ids) expect(dry.said).toContain(String(id));
+    expect(dry.said.split("\n")[0]).toBe(`#1897: would start runs ${ci.id}, ${contributors.id}`);
     expect((await run(world, { event: "workflow_dispatch", pull: "1897x" })).failures).toHaveLength(
       1,
     );
@@ -803,7 +1014,7 @@ describe("rerunning an outside version's failed checks", () => {
   it("reruns nothing nobody allowed, nothing its author must change, and nothing beside a batch", async () => {
     const never = passed();
     never.world.comments[1897] = [];
-    end(never.world, never.pull.head.sha, "failure");
+    for (const each of waiting(never.world, never.pull.head.sha)) each.conclusion = "failure";
     expect((await run(never.world)).writes).toEqual([]);
 
     const { world, pull } = passed();
@@ -851,48 +1062,53 @@ describe("staying until the work is done", () => {
         () => {},
         () => Object.assign(alpha, { status: "completed", conclusion: "success" }),
         () => end(world, pull.head.sha, "success"),
+        () => end(world, pull.head.sha, "success"),
       ],
     });
-    expect(writes.map((write) => write.split(" ")[0])).toEqual(["rerun", "rerun"]);
+    expect(writes.map((write) => write.split(" ")[0])).toEqual(["rerun", "rerun", "approve"]);
     expect(looksAgain).toBe(false);
   });
 
   it("leaves the stop and the note of a run it started to GitHub's own events", async () => {
     const { world, pull } = passed();
     const { writes, woke, looksAgain } = await run(world, {
-      meanwhile: [() => end(world, pull.head.sha, "success")],
+      meanwhile: Array(2).fill(() => end(world, pull.head.sha, "success")),
     });
-    expect(writes).toHaveLength(2);
+    expect(writes).toHaveLength(3);
     expect(looksAgain).toBe(false);
     expect(woke).toEqual([]);
   });
 
-  it("starts the stop for the attempt a rerun makes, and one note once it ended", async () => {
-    const { world, pull } = passed();
-    const [ci, contributors] = waiting(world, pull.head.sha) as [Run, Run];
-    await run(world);
-    end(world, pull.head.sha, "success");
-    Object.assign(contributors, { conclusion: "failure" });
-    world.jobs[contributors.id] = [LINUX];
-    const { writes, woke } = await run(world, {
-      meanwhile: [() => end(world, pull.head.sha, "success")],
-    });
-    expect(writes).toEqual([`rerun ${contributors.id}`]);
-    expect(ci.run_attempt).toBe(2);
-    const at = { ref: "refs/heads/main" };
-    expect(woke).toEqual([
-      {
-        ...at,
-        workflow: "contributor-stop.yml",
-        inputs: { run: String(contributors.id), attempt: "3" },
-      },
-      {
-        ...at,
-        workflow: "failed-checks.yml",
-        inputs: { run: String(contributors.id), version: pull.head.sha },
-      },
-    ]);
-  });
+  it.each(["contributors", "contributors-mac"])(
+    "starts the stop for the attempt a rerun of %s makes, and one note once it ended",
+    async (name) => {
+      const { world, pull } = passed();
+      const ci = waiting(world, pull.head.sha)[0] as Run;
+      const contributors = waiting(world, pull.head.sha).find((each) => each.name === name) as Run;
+      allow(world, pull.head.sha, iso(NOW), true);
+      end(world, pull.head.sha, "success");
+      Object.assign(contributors, { conclusion: "failure" });
+      world.jobs[contributors.id] = [LINUX];
+      const { writes, woke } = await run(world, {
+        meanwhile: [() => end(world, pull.head.sha, "success")],
+      });
+      expect(writes).toEqual([`rerun ${contributors.id}`]);
+      expect(ci.run_attempt).toBe(2);
+      const at = { ref: "refs/heads/main" };
+      expect(woke).toEqual([
+        {
+          ...at,
+          workflow: "contributor-stop.yml",
+          inputs: { run: String(contributors.id), attempt: "3" },
+        },
+        {
+          ...at,
+          workflow: "failed-checks.yml",
+          inputs: { run: String(contributors.id), version: pull.head.sha },
+        },
+      ]);
+    },
+  );
 
   it.each(["failure", "success"])(
     "has the note read the run that ended %s, not the cancelled one beside it",
@@ -923,7 +1139,7 @@ describe("staying until the work is done", () => {
 
   it("starts itself again after five hours of waiting", async () => {
     const { world } = await besideAlpha();
-    const { woke, looksAgain } = await run(world, { meanwhile: Array(60).fill(() => {}) });
+    const { woke, looksAgain } = await run(world, { meanwhile: new Array(60).fill(() => {}) });
     expect(looksAgain).toBe(false);
     expect(woke).toEqual([{ workflow: "outside-start.yml", ref: "refs/heads/main", inputs: {} }]);
   });
@@ -931,7 +1147,7 @@ describe("staying until the work is done", () => {
   it("ends at once after a refusal, so its failure shows", async () => {
     const { world } = passed();
     const { writes, failures, looksAgain } = await run(world, {
-      refuse: (_kind, each) => each.name === "ci",
+      refuse: (_kind, each) => each.name === "contributors",
     });
     // The run it did start is still going, which alone would keep it looking.
     expect(writes).toHaveLength(1);
@@ -945,12 +1161,106 @@ describe("staying until the work is done", () => {
       for (let number = 1; number <= count; number++) {
         const pull = addPull(world, number, `author${number}`);
         say(world, number, passMark(pull.head.sha));
+        allow(world, pull.head.sha, iso(NOW), true);
         end(world, pull.head.sha, "success");
       }
       return (await run(world)).reads;
     };
     expect((await reads(12)) - (await reads(2))).toBe(20);
   });
+});
+
+// The ask of INF-23758: a version that changes .github/ keeps its own click whatever GitHub's lists say,
+// and one that does not is not held for files main changed. The rule over every small history is
+// tests/own-files.bounded.test.ts's; these are the two pull requests GitHub listed wrongly, at the
+// limits GitHub has, and what else its answers can hold.
+describe("the files a version itself changes", () => {
+  /** A passed version whose author merged main in, while GitHub still counts its files from an older main. */
+  const merged = (commits: Commits, base = KEPT_BASE) =>
+    passed((world, pull) => {
+      const { [MERGED_HEAD]: version, ...mains } = commits;
+      world.commits = version ? { ...mains, [pull.head.sha]: version } : mains;
+      world.main = MERGED_MAIN;
+      pull.base.sha = base;
+      const { files, changed_files } = pullFiles(world.commits, base, pull.head.sha);
+      world.files[1897] = files;
+      pull.changed_files = changed_files;
+    });
+  const many = (count: number, folder: string) =>
+    Array.from({ length: count }, (_, index) => `${folder}/${index}.ts`);
+
+  it.each<[string, Commits]>([
+    ["#500, whose list named 2,963 files of main's, .github/ among them", mergedMain()],
+    [
+      "#2099, whose list was cut short at 3,000 besides",
+      mergedMain({ own: many(159, "scripts"), mains: [...MAINS_500, ...many(3_200, "src/main")] }),
+    ],
+  ])("starts %s", async (_name, commits) => {
+    const { world, pull } = merged(commits);
+    expect(world.files[1897]?.some((file) => file.filename.startsWith(".github/"))).toBe(true);
+    const { writes } = await run(world);
+    expect(writes).toHaveLength(2);
+    expect(namesWaiting(world, pull.head.sha)).toEqual(["contributors-mac"]);
+  });
+
+  it("starts one that changes more files than a comparison names, all of them listed", async () => {
+    const { world } = merged(mergedMain({ own: many(320, "src/own") }), MERGED_MAIN);
+    expect((await run(world)).writes).toHaveLength(2);
+  });
+
+  it.each<[string, () => ReturnType<typeof merged>, string]>([
+    [
+      "a workflow of its own among main's",
+      () => merged(mergedMain({ own: [...OWN_500, ".github/workflows/mine.yml"] })),
+      "it changes .github/",
+    ],
+    [
+      "main's newer workflow taken back, which GitHub's list leaves out",
+      () => {
+        const undone = [".github/workflows/ci.yml"];
+        return merged(mergedMain({ mains: [...undone, "src/core/tasks/board.ts"], undone }));
+      },
+      "it changes .github/",
+    ],
+    [
+      "more files than a comparison names, listed from an older main",
+      () => merged(mergedMain({ own: many(320, "src/own") })),
+      "does not list all its files for certain",
+    ],
+    [
+      "a list that differs from the comparison though both count from the same main",
+      () => {
+        const given = merged(mergedMain(), MERGED_MAIN);
+        given.world.files[1897]?.shift();
+        given.pull.changed_files -= 1;
+        return given;
+      },
+      "does not list all its files for certain",
+    ],
+  ])("leaves the click to a maintainer on %s", async (_name, make, why) => {
+    const { writes, said } = await run(make().world);
+    expect(writes).toEqual([]);
+    expect(said).toContain(why);
+  });
+
+  it.each(["comparison", "list", "folder"] as const)(
+    "starts nothing on a version whose %s GitHub cannot give, and still starts the next one",
+    async (read) => {
+      const { world, pull } = passed((given) => {
+        const next = addPull(given, 1898, "bob");
+        given.now += MINUTE;
+        say(given, 1898, passMark(next.head.sha));
+      });
+      const next = world.runs.filter(
+        (each) => each.head_sha !== pull.head.sha && each.name !== "contributors-mac",
+      );
+      const { writes, said } = await run(world, {
+        unread: (kind, of) => kind === read && [pull.head.sha, "1897"].includes(of),
+      });
+      expect(writes.toSorted()).toEqual(next.map((each) => `approve ${each.id}`));
+      expect(said).toContain("#1897: not started: GitHub does not list all its files for certain");
+    },
+  );
 });
 
 describe("the pass mark and the setting", () => {

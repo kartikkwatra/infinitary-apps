@@ -1,0 +1,83 @@
+name: Playwright's window recorder
+description: Install Playwright's FFmpeg build, the window recorder a recording journey needs, from the Actions cache, so a job reaches Playwright's download hosts only for a build's first download.
+inputs:
+  working-directory:
+    description: Checkout containing the installed dependencies.
+    default: .
+runs:
+  using: composite
+  steps:
+    # Installing the dependencies does not fetch Playwright's FFmpeg, and a
+    # fresh runner has none, so every job that runs journeys downloaded it
+    # from Playwright's hosts with nothing to fall back on: a held batch's Mac
+    # confirm job on GitHub's Mac failed here when neither cdn.playwright.dev
+    # nor playwright.download.prss.microsoft.com resolved, and its three
+    # rounds never ran. Restored here, the install finds the build already in
+    # place and downloads nothing; a machine that keeps the build skips the
+    # restore.
+    #
+    # The cache saves and restores the build under a path relative to the
+    # workspace, the same on every kind of runner, so a batch's lanes on
+    # GitHub's Macs read the entry main's virtual Macs saved (docs/testing.md,
+    # "One cache path on every runner"); Playwright reads it in the machine's
+    # own cache folder. The key names the build's revision, which the folder
+    # name carries and the pinned Playwright decides.
+    - id: recorder
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        dir="$(pnpm exec playwright install --dry-run ffmpeg | sed -n 's/^ *Install location: *//p')"
+        test -n "$dir"
+        printf 'dir=%s\n' "$dir" >> "$GITHUB_OUTPUT"
+        printf 'key=playwright-ffmpeg-%s-%s-%s\n' "${RUNNER_OS:?}" "${RUNNER_ARCH:?}" "$(basename "$dir")" >> "$GITHUB_OUTPUT"
+        # Playwright writes this marker last, and installs again a build without it.
+        if [[ -f "$dir/INSTALLATION_COMPLETE" ]]; then echo kept=true; else echo kept=false; fi >> "$GITHUB_OUTPUT"
+        kept=.actions-cache/window-recorder
+        rm -rf "${GITHUB_WORKSPACE:?}/$kept"
+        printf 'path=%s\n' "$kept" >> "$GITHUB_OUTPUT"
+    - id: restore
+      if: steps.recorder.outputs.kept != 'true'
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: ${{ steps.recorder.outputs.path }}
+        key: ${{ steps.recorder.outputs.key }}
+    # A restored build moves to the machine's cache folder before the install
+    # looks for it there.
+    - if: steps.restore.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        DIR: ${{ steps.recorder.outputs.dir }}
+        KEPT: ${{ steps.recorder.outputs.path }}
+      run: |
+        rm -rf "${DIR:?}"
+        mkdir -p "$(dirname "$DIR")"
+        mv "${GITHUB_WORKSPACE:?}/${KEPT:?}/$(basename "$DIR")" "$DIR"
+    - name: Install Playwright's FFmpeg
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: pnpm exec playwright install ffmpeg
+    # A miss saves the build the install just fetched at once, in a step of
+    # its own: actions/cache's own save waits until the job passed every step,
+    # so a job whose journeys failed would never fill the key (as the demo
+    # encoder's download found, .github/actions/demo-encoder).
+    - id: keep
+      if: steps.restore.outcome == 'success' && steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DIR: ${{ steps.recorder.outputs.dir }}
+        KEPT: ${{ steps.recorder.outputs.path }}
+      run: |
+        mkdir -p "${GITHUB_WORKSPACE:?}/${KEPT:?}"
+        cp -R "$DIR" "$GITHUB_WORKSPACE/$KEPT/"
+    - if: steps.keep.outcome == 'success'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: ${{ steps.recorder.outputs.path }}
+        key: ${{ steps.recorder.outputs.key }}
+    - if: always() && steps.recorder.outcome == 'success'
+      shell: bash
+      env:
+        KEPT: ${{ steps.recorder.outputs.path }}
+      run: |
+        rm -rf "${GITHUB_WORKSPACE:?}/${KEPT:?}"
+        rmdir "$GITHUB_WORKSPACE/.actions-cache" 2>/dev/null || true

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "fresh-task-after-rejected-work",
+      "kind": "fix",
+      "title": "A fresh task no longer builds on work you turned down",
+      "body": "When you turn work down and ask for a fresh task, its crewmate is told how the earlier task ended and starts from your new words, with the earlier report and saved work there to read. Options you left alone on the earlier card no longer reach it as answers you gave. Start again still continues the saved work, and the answers on a card you approved still arrive whole.",
+      "area": "tasks",
+      "noPicture": "It changes what a new crewmate is told, with nothing to see on a screen.",
+      "noDocsSite": "The docs site says what Start again and a fresh task do, which stays true; it does not describe what a crewmate is told.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

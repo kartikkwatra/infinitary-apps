@@ -177,7 +177,7 @@ export function wordProfilePrivate(
   return platform !== "win32" || (privacy !== null && privacy.refused === null);
 }
 
-/** The copy's own temporary folder, inside its profile (`TEMP`, `TMP` and `TMPDIR` name it). */
+/** The copy's own temporary folder, inside its profile (`TEMP`, `TMP`, `TMPDIR` and `MAC_CHROMIUM_TMPDIR` name it). */
 export const WORD_TEMP_DIR = "temp";
 const PROFILE_SWITCH = "--user-data-dir=";
 

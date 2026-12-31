@@ -2,7 +2,8 @@ import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { asAView } from "@core/askedFromAView";
-import { type KeptSignIn, sealedSignInValues } from "@core/forge/signInValues";
+import { ForgeSignInStore, ForgeSignIns } from "@core/forge/signIns";
+import { type KeptSignIn, SIGN_IN_SEAL_SLOT, sealedSignInValues } from "@core/forge/signInValues";
 import { ProtectedAuthority } from "@core/secrets/authority";
 import { type CustodySlot, RootKeys, type SecretCustody, sha256 } from "@core/secrets/custody";
 import { LINUX_SEALED_SECRETS } from "@core/secrets/fromAWindow";
@@ -26,6 +27,8 @@ const slots: CustodySlot[] = [
   "root",
   "authority-head",
   "task-uses-head",
+  "project-uses-head",
+  "standby-locks-head",
   "post-quantum",
   "forge-sign-ins",
 ];
@@ -69,12 +72,18 @@ function fixture() {
       return Buffer.from(bytes);
     },
   };
-  const start = (screen = false, credentials: TpmProbe = service, store = name) =>
+  // "at login": the desktop's session is there and its display is not yet.
+  const start = (
+    screen: boolean | "at login" = false,
+    credentials: TpmProbe = service,
+    store = name,
+  ) =>
     linuxSealedCustody({
       home,
       keyring,
       name: store,
-      screen: async () => screen,
+      screen: async () => screen === true,
+      login: async () => screen === "at login",
       standby: store !== name,
       probe: async () => credentials,
     });
@@ -260,6 +269,7 @@ describe("a selected Linux credential", () => {
         name,
         standby: false,
         screen: async () => false,
+        login: async () => false,
         keyring: createLinuxSecretCustody(undefined, { store: name }),
         probe: async () => service,
       });
@@ -749,6 +759,39 @@ describe("a selected Linux credential", () => {
     expect(await (await saved()).load()).toEqual([]);
   });
 
+  // Intent: INF-23208, a newer version trusts no lock again after an older one
+  // ran. An older version's move to the TPM knows no `standby-locks-head` and
+  // leaves it in the keyring, where a read that answered absent would trust
+  // the plain lock file whole.
+  it("reads the locks' marks an older version's move left in the keyring, and calls them absent only where no keyring is", async () => {
+    const { ring, start } = fixture();
+    for (const slot of ["root", "authority-head"] as const) ring.slots.set(slot, randomBytes(32));
+    expect((await start().read("root")).kind).toBe("value");
+    const marks = randomBytes(33);
+    ring.slots.set("standby-locks-head", marks);
+    expect(await start().read("standby-locks-head")).toEqual({ kind: "value", bytes: marks });
+    for (const state of ["locked", "unavailable"] as const) {
+      ring.state = state;
+      expect(await start().read("standby-locks-head")).toEqual({ kind: state });
+    }
+    ring.lacks = "no-store";
+    expect(await start().read("standby-locks-head")).toEqual({ kind: "absent" });
+
+    // Marks saved since then are the seal's own, and need no keyring.
+    ring.lacks = undefined;
+    const newer = randomBytes(17);
+    expect(await start().write("standby-locks-head", newer)).toBe("stored");
+    expect(await start().read("standby-locks-head")).toEqual({ kind: "value", bytes: newer });
+
+    // A home the seal made on its own never had a keyring to leave them in.
+    const alone = fixture();
+    alone.ring.lacks = "no-store";
+    await open(alone.dir, alone.start(), true);
+    alone.ring.lacks = undefined;
+    alone.ring.state = "locked";
+    expect(await alone.start().read("standby-locks-head")).toEqual({ kind: "absent" });
+  });
+
   // Restore's confirmation boundary: the TPM may stop opening between a
   // standby's empty-home check and its attempt to activate a copy.
   it("does not adopt without confirmation over a newly broken seal", async () => {
@@ -784,4 +827,97 @@ describe("a selected Linux credential", () => {
     expect(blobs.size).toBe(0);
     expect((await failed.action({ kind: "start-over" })).availability).toBe("available");
   });
+
+  // Outside issue 2922 and docs/secrets.md, "Linux TPM custody": every pair of a
+  // screen and a TPM, over every state a keyring program can answer, with
+  // a sign-in file an earlier version wrote waiting at a first start.
+  const keyrings = {
+    open: {},
+    "open, with an earlier key": { earlier: true },
+    locked: { state: "locked" },
+    "not answering": { state: "unavailable" },
+    "with no keyring made": { lacks: "no-keyring" },
+    "with no default keyring, but an earlier key": { lacks: "no-keyring", earlier: true },
+    "with no default keyring, but a locked one": { lacks: "no-keyring", state: "locked" },
+    missing: { lacks: "no-store" },
+  } as const;
+  type Keyring = keyof typeof keyrings;
+  const inTheKeyring: Keyring[] = [
+    "open",
+    "open, with an earlier key",
+    "with no default keyring, but an earlier key",
+  ];
+  const underTheTpm: Keyring[] = [
+    "open, with an earlier key",
+    "with no keyring made",
+    "with no default keyring, but an earlier key",
+    "missing",
+  ];
+  it.each(
+    ([true, "at login", false] as const).flatMap((screen) =>
+      [true, false].flatMap((tpm) =>
+        (Object.keys(keyrings) as Keyring[]).map((keyring) => ({
+          screen,
+          tpm,
+          keyring,
+          keeps:
+            !screen && tpm && underTheTpm.includes(keyring)
+              ? "TPM"
+              : inTheKeyring.includes(keyring)
+                ? "keyring"
+                : "neither",
+        })),
+      ),
+    ),
+  )(
+    "a start with screen $screen, TPM $tpm and a keyring program $keyring keeps the sign-in key in: $keeps",
+    async ({ screen, tpm, keyring, keeps }) => {
+      const { home, ring, blobs, service, start } = fixture();
+      const { earlier, ...is } = { earlier: false, ...keyrings[keyring] };
+      const key = randomBytes(32);
+      if (earlier) ring.slots.set(SIGN_IN_SEAL_SLOT, Buffer.from(key));
+      Object.assign(ring, is);
+      const host = "gitlab.example.com";
+      const store = new ForgeSignInStore(join(home, "forges"));
+      store.write(host, { token: value, scopes: [], login: "octo", createdAt: 1 });
+      const custody = () => start(screen, tpm ? service : "no-tpm", "Infinitary Standby Secrets");
+      const signIns = new ForgeSignIns({
+        store,
+        providers: [
+          {
+            host,
+            name: "GitLab",
+            start: async () => {
+              throw new Error("no sign-in starts here");
+            },
+            wait: async () => ({ outcome: "denied" }),
+            whoAmI: async () => ({ state: "ok", login: "octo", status: 200, user: "583231" }),
+          },
+        ],
+        projectsOn: () => 1,
+        push: () => {},
+      });
+      signIns.keepValuesIn(sealedSignInValues(custody()));
+      await signIns.move();
+
+      const record = store.read(host);
+      if (!record || record === "unreadable") throw new Error("the sign-in file is gone");
+      const { sealed } = record;
+      expect(Boolean(sealed)).toBe(keeps !== "neither");
+      expect(blobs.size > 0).toBe(keeps === "TPM");
+      if (!sealed) return;
+      if (keeps === "keyring") expect(ring.slots.has(SIGN_IN_SEAL_SLOT)).toBe(true);
+      const next = custody();
+      const opened = await sealedSignInValues(next).use({
+        host,
+        name: "GitLab",
+        kept: { sealed },
+        use: "read",
+        work: async (token) => token,
+      });
+      expect(opened).toEqual({ value });
+      if (earlier)
+        expect(await next.read(SIGN_IN_SEAL_SLOT)).toEqual({ kind: "value", bytes: key });
+    },
+  );
 });

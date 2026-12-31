@@ -17,7 +17,13 @@ import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repo
 import { type Forge, ForgeAllowanceSpent, ForgeError, ForgeWriteError } from "../forge";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { TaskService } from "../tasks/taskService";
-import { clearManagedOriginPush, git, preserveWorktreeRemotes, setManagedOriginPush } from "./git";
+import {
+  clearManagedOriginPush,
+  git,
+  preserveWorktreeRemotes,
+  REMOTE_TIMEOUT_MS,
+  setManagedOriginPush,
+} from "./git";
 import type { RepoRegistry } from "./repoRegistry";
 
 type HostCard = Omit<Card, "author" | "priority" | "status" | "createdAt">;
@@ -44,6 +50,8 @@ export class ProjectContributions {
       note: (text: string | Said, outcome: "applied" | "failed") => void;
       /** A later destination change waits for the project's current code tasks. */
       hasWorkingCopy?: (repoId: string) => boolean;
+      /** Later choices and new tasks of the project wait behind this fetch. */
+      fetchTimeoutMs?: number;
     },
   ) {}
 
@@ -472,6 +480,7 @@ export class ProjectContributions {
   async clearPushAddress(repoId: string): Promise<void> {
     const repo = this.options.repos.get(repoId);
     if (!repo?.contribution) return;
+    this.options.repos.refuseLateAddress(repoId);
     await this.preservePrepared(repo);
     await clearManagedOriginPush(repo.path);
   }
@@ -521,14 +530,22 @@ export class ProjectContributions {
       () => "",
     );
     if (branch) {
-      await git(repo.path, [
-        "fetch",
-        "--quiet",
-        "--no-tags",
-        origin,
-        `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
-      ]);
+      await git(
+        repo.path,
+        [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          origin,
+          `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+        ],
+        {
+          timeoutMs: this.options.fetchTimeoutMs ?? REMOTE_TIMEOUT_MS,
+          env: { GIT_TERMINAL_PROMPT: "0" },
+        },
+      );
     }
+    this.options.repos.refuseLateAddress(repoId);
     await clearManagedOriginPush(repo.path);
     if (destination === "upstream")
       await setManagedOriginPush(

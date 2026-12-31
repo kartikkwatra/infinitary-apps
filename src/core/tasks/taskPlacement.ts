@@ -20,12 +20,13 @@ import {
 import type { Reasoning } from "@shared/reasoning";
 import type { RepoView } from "@shared/repos";
 import { type HostStamp, stampOnto, type WorkShape } from "@shared/routingPolicy";
-import type { RunsIn } from "@shared/runsIn";
+import { CLOUD, type RunsIn } from "@shared/runsIn";
 import type { MoveEnding, StayHold, StayTaker } from "@shared/workStay";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import { keptWorkSaid } from "../workspace/workspaceRefs";
 import { TaskGraphRefusal } from "./taskGraph";
 import { runsInOf } from "./taskRunsIn";
+import { placeOf, type RunsOnRepo, readsOf } from "./taskRunsOn";
 import { TaskService } from "./taskService";
 import { type TaskWriter, withShapeKey } from "./taskWriter";
 
@@ -48,8 +49,8 @@ export class TaskPlacement {
 
   /**
    * The task's stay now (docs/helper.md, "A task's stay"): its number, 0
-   * before its first start, and the computer it is on, by its device id or
-   * null for the first mate's own.
+   * before its first start, and the computer it is on, by its device id,
+   * null for the first mate's own, or `NO_COMPUTER_YET`.
    */
   stayOf(id: string): TaskStay {
     const execution = this.writer.store.execution;
@@ -319,6 +320,9 @@ export class TaskPlacement {
           ...record.shape?.wait_move,
           stays: record.deviceId ?? null,
         });
+      // And a sandbox the task was kept in is as good as named: its crewmate's next word asks.
+      if (cancelledMove?.lacks !== undefined)
+        shape = withShapeKey(shape, "wait_move", { ...record.shape?.wait_move, stays: CLOUD });
       this.writer.patch(id, { shape, updatedAt: at });
       if (line)
         this.writer.addEvent({
@@ -532,7 +536,9 @@ export class TaskPlacement {
    * here, or none here for a computer that runs work - and the move turns
    * to removing the copy it left. Its start's placement ends: it describes
    * where the task started. Refused for a closed task or one that already
-   * runs on `deviceId`. It begins the task's next stay (`stayOf`), open,
+   * runs on `deviceId`, but for one that leaves its cloud sandbox for the
+   * first mate's own computer (`leavesCloud`), whose commands run in what
+   * `leavesCloud` names from then on. It begins the task's next stay (`stayOf`), open,
    * and writes the move's one ending (`endMoveStaying`). Its line
    * is a quiet timeline row, never news or a feed line: a landed move is the
    * app's own step (INF-14952, part C).
@@ -542,7 +548,8 @@ export class TaskPlacement {
     input: {
       deviceId: string | null;
       repoDir: string;
-      worktreeDir: string;
+      /** Absent, the task keeps the working copy it has, as one that leaves its cloud sandbox does. */
+      worktreeDir?: string;
       branch: string;
       move: ComputerMove;
       actor: "captain" | "firstmate" | "host";
@@ -553,13 +560,16 @@ export class TaskPlacement {
       awayCopy?: AwayCopy;
       /** The move's one ending, `landed`, written with the commit. */
       ending?: MoveEnding;
+      leavesCloud?: { runsIn: RunsIn };
     },
   ): void {
     const at = this.writer.now();
     this.writer.write(() => {
       const record = this.writer.mustGet(id);
       if (TaskService.isClosed(record)) throw new Error("This task is closed.");
-      if ((record.deviceId ?? null) === input.deviceId)
+      if (input.leavesCloud && record.runsIn !== CLOUD)
+        throw new Error("This task already left its cloud sandbox.");
+      if (!input.leavesCloud && (record.deviceId ?? null) === input.deviceId)
         throw new Error("This task already runs on that computer.");
       let shape = withShapeKey(record.shape, "computer_move", input.move);
       if (input.awayCopy)
@@ -572,7 +582,10 @@ export class TaskPlacement {
       // A move the app asked keeps its hours mark, unpaused there; one the
       // captain asked names the computer, so neither the hours nor a wait
       // moves it on.
-      const byApp = input.move.hours !== undefined || input.move.waited !== undefined;
+      const byApp =
+        input.move.hours !== undefined ||
+        input.move.waited !== undefined ||
+        input.move.lacks !== undefined;
       const watch = record.shape?.hours_watch;
       // Start now named no computer, so where the app moves the task its hours hold again.
       const { paused: _left, startNow: _began, ...unpaused } = watch ?? {};
@@ -585,9 +598,10 @@ export class TaskPlacement {
       });
       this.writer.patch(id, {
         deviceId: input.deviceId,
+        ...(input.leavesCloud ? { runsIn: input.leavesCloud.runsIn } : {}),
         placement: null,
         repoDir: input.repoDir,
-        worktreeDir: input.worktreeDir,
+        ...(input.worktreeDir !== undefined ? { worktreeDir: input.worktreeDir } : {}),
         branch: input.branch,
         workspaceState: "present",
         shape,
@@ -909,7 +923,8 @@ export class TaskPlacement {
       const placement: CommittedPlacement = { snapshot, reservation: "pending" };
       this.writer.patch(id, {
         placement,
-        deviceId: snapshot.computerId,
+        // A cloud sandbox is no computer that runs work: the placement alone names it (`placeOf`).
+        deviceId: snapshot.computerId === CLOUD ? null : snapshot.computerId,
         ...(snapshot.acceptedFallback
           ? {
               shape: {
@@ -1030,16 +1045,27 @@ export class TaskPlacement {
     })();
   }
 
+  /** Where a task's commands run, or would if it started now (`taskRunsIn.ts`); null for a task that is gone. */
+  runsInOf(id: string): RunsIn {
+    const record = this.writer.store.get(id);
+    return record
+      ? runsInOf(record, this.writer.repoOf(record), placeOf(record, readsOf(this.writer)))
+      : null;
+  }
+
   /**
    * Where a starting task's commands run, saved with it: once it began it
    * keeps this answer, whatever its project says by then, since its folder
    * and its container were made for that one. A queued task's claim settled
    * it already (`TaskStarts.claimForDispatch`); this settles any other start.
    */
-  settleRunsIn(id: string, repo: Partial<Pick<RepoView, "kind" | "runsIn">> | undefined): RunsIn {
+  settleRunsIn(
+    id: string,
+    repo: (RunsOnRepo & Partial<Pick<RepoView, "runsIn">>) | undefined,
+  ): RunsIn {
     return this.writer.write(() => {
       const record = this.writer.mustGet(id);
-      const runsIn = runsInOf(record, repo);
+      const runsIn = runsInOf(record, repo, placeOf(record, readsOf(this.writer)));
       if (runsIn !== (record.runsIn ?? null))
         this.writer.patch(id, { runsIn, updatedAt: this.writer.now() });
       return runsIn;

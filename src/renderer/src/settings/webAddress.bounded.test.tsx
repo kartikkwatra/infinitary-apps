@@ -135,6 +135,7 @@ const drawn = (facts: WebAddressFacts, presses: WebAddressPresses, device: strin
       firewall={undefined}
       pageOpened={false}
       renewing={false}
+      anyDevice={null}
       onGo={() => {}}
       onOpenHere={() => {}}
       onAgain={() => {}}

@@ -15,9 +15,9 @@ name: journeys
 # check and the alpha run every journey through verify.yml, so only a request
 # starts it; INF-2539 removed its pull-request paths.
 # An outside contributor's pull request is the one exception (docs/public-ci.md,
-# "Outside contributors"): a contributor cannot request a run, so contributors.yml calls
-# this workflow with hosted, which runs every job on GitHub's own machines and
-# never on the project's.
+# "Outside contributors"): a contributor cannot request a run, so contributors.yml
+# and contributors-mac.yml call this workflow with hosted, which runs every job
+# on GitHub's own machines and never on the project's.
 
 on:
   workflow_dispatch:
@@ -59,7 +59,7 @@ on:
         description: Hold waits to their budgets on the wall clock, for a quiet run
         type: boolean
         default: false
-  # contributors.yml's call for an outside contributor's pull request, with hosted set.
+  # contributors.yml's and contributors-mac.yml's calls for an outside contributor's pull request, with hosted set.
   # It declares every input the jobs read, so a call reads each as a request does.
   workflow_call:
     inputs:
@@ -143,7 +143,7 @@ jobs:
   # (.github/actions/replace-older-request, which phone.yml and android.yml use too).
   replace-older-request:
     name: Manual request · Replace an older request of the same journeys
-    # A contributor's call is replaced by contributors.yml's own group for its pull request.
+    # A contributor's call is replaced by its caller's own group for its pull request.
     if: github.ref != 'refs/heads/main' && github.run_attempt == '1' && !inputs.hosted
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     # Replacing is housekeeping: it never decides whether the named journeys passed.
@@ -461,7 +461,9 @@ jobs:
       # signing proof is verify.yml's own stage (docs/testing.md).
       # Playwright's window recorder is not part of an install; a journey
       # that records would otherwise fetch it in the middle of its test.
-      - run: pnpm exec playwright install ffmpeg
+      - uses: ./Application Support/firstmate/.github/actions/window-recorder
+        with:
+          working-directory: Application Support/firstmate
       # The browser door's journeys open the app in a plain headless Chromium
       # beside the Electron window (docs/browser-door.md), and each edited
       # journey runs once here.

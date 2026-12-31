@@ -32,8 +32,8 @@ export async function waitingOnCards(h: ReturnType<typeof setup>, crewmate: Fake
     title: "Which layout should the settings page use",
     body: "<p>Keep the current layout, or move to two columns.</p>",
     actions: [
-      { id: "two", label: "Two columns", default: true },
-      { id: "keep", label: "Keep it" },
+      { id: "two", label: "Two columns", follows: "Its author takes it from here.", default: true },
+      { id: "keep", label: "Keep it", follows: "Its author takes it from here." },
     ],
   });
   await emitCard.run({ title: "The settings page is drawn", body: "<p>Both columns fit.</p>" });

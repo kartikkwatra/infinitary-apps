@@ -1,4 +1,4 @@
-import type { LoadDemand, LoadRun } from "@shared/load";
+import type { LoadDemand, LoadRun, LoadSnapshot } from "@shared/load";
 import type { ComputerMove } from "@shared/placement";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { ComputerResourcesView } from "@shared/resources";
@@ -7,7 +7,7 @@ import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { WaitingMoves, type WaitingMovesHost } from "./waitingMoves";
-import { hoursOpen } from "./workHours";
+import { hoursOpenFor } from "./workHours";
 
 /**
  * Two computers around the sweep that moves waiting work: their lines and
@@ -19,6 +19,17 @@ export const GIB = 1024 ** 3;
 export const MINUTE = 60_000;
 /** The full computer is the first mate's own, the other a computer that runs work. */
 export const OTHER = "875ece86-3e09-4c54-a108-15fafad9b31b";
+/** One more computer that runs work, there once a test gives it a line in `lines`. */
+export const THIRD = "3b1f6c52-0d8e-4a7b-9c35-e61d2f84a907";
+// i18n-exempt: test computers' names
+const LABELS = new Map<string | null, string>([
+  [null, "Mac mini"],
+  [OTHER, "MacBook Pro"],
+  [THIRD, "Mac Studio"],
+]);
+
+/** Exactly the room `ROOM` gives: 14 processors at 0.8 idle, 0.8 of it given out; 24 GiB less 8 used and 2.4 kept. */
+export const ALL: LoadDemand = { cpu: 14 * 0.8 * 0.8, memoryBytes: Math.floor(13.6 * GIB) };
 
 /** A 14-processor Mac's recorded reading: room for 8.96 processors and 13.6 GiB. */
 export const ROOM = {
@@ -48,7 +59,16 @@ export type WaitingRow = {
   joined: number;
   priority?: number;
   onGithub?: LoadRun["onGithub"];
+  /** It started there: its programs use nothing yet, so its line still keeps all it declares. */
+  running?: true;
 };
+
+/** What a line has left of `ROOM` beside its running rows. */
+function spare(rows: readonly WaitingRow[]): LoadDemand {
+  const left = (key: keyof LoadDemand) =>
+    rows.reduce((sum, row) => (row.running ? sum - row.demand[key] : sum), ALL[key]);
+  return { cpu: Math.max(0, left("cpu")), memoryBytes: Math.max(0, left("memoryBytes")) };
+}
 
 /** Opening a database takes about a second and 60 MiB, so a check of many worlds shares one record and gives each its own task ids. */
 export function worldRecord() {
@@ -60,6 +80,8 @@ export function waitingWorld(options: {
   start: number;
   record?: ReturnType<typeof worldRecord>;
   hoursOf?: (computerId: string | null) => WorkHours | undefined;
+  /** The other computer's line, in place of the rows `waits` puts there. */
+  otherLine?: () => LoadSnapshot;
   overrides?: Partial<WaitingMovesHost>;
 }) {
   const { clock, tasks } = options.record ?? worldRecord();
@@ -81,27 +103,32 @@ export function waitingWorld(options: {
     ids.set(row, id);
     return id;
   };
+  const silent = new Set<string | null>();
   const load = (computerId: string | null) => ({
     status: unread.has(computerId) ? ("unknown" as const) : ("fresh" as const),
+    ...(computerId === OTHER && options.otherLine ? options.otherLine() : rowsOf(computerId)),
+  });
+  const rowsOf = (computerId: string | null): LoadSnapshot => ({
+    ...(silent.has(computerId) ? {} : { room: spare(lines.get(computerId) ?? []) }),
     runs: (lines.get(computerId) ?? []).map(
       (row, ahead): LoadRun => ({
         id: idOf(row),
         taskId: row.taskId,
         demand: row.demand,
-        state: "waiting",
-        ahead,
+        state: row.running ? "running" : "waiting",
+        ahead: row.running ? 0 : ahead,
         ageMs: clock.now - row.joined,
         ...(row.onGithub ? { onGithub: row.onGithub } : {}),
       }),
     ),
   });
   const view = (): ComputerResourcesView => ({
-    computers: [
-      // i18n-exempt: a test computer's name
-      { computerId: null, label: "Mac mini", reading: ROOM, load: load(null) },
-      // i18n-exempt: a test computer's name
-      { computerId: OTHER, label: "MacBook Pro", reading: ROOM, load: load(OTHER) },
-    ],
+    computers: [...lines.keys()].map((computerId) => ({
+      computerId,
+      label: LABELS.get(computerId) ?? "",
+      reading: ROOM,
+      load: load(computerId),
+    })),
   });
   const host: WaitingMovesHost = {
     now: () => clock.now,
@@ -110,7 +137,8 @@ export function waitingWorld(options: {
       return view();
     },
     takesWork: () => true,
-    inHours: (computerId) => hoursOpen(options.hoursOf?.(computerId), clock.now),
+    inHours: (computerId, lastMs = 0) =>
+      hoursOpenFor(options.hoursOf?.(computerId), clock.now, lastMs),
     task: (id) => tasks.get(id),
     active: () => tasks.listActive().filter((record) => own.has(record.id)),
     automatic: (record) => !named.has(record.id),
@@ -149,6 +177,8 @@ export function waitingWorld(options: {
     named,
     kept,
     unread,
+    /** Computers whose line says no room, as an older one or one with its scheduler off. */
+    silent,
     view,
     sweep,
     /** Called at each time the sweep reads the lines. */
@@ -197,9 +227,9 @@ export function waitingWorld(options: {
  * A night on the full computer's line while the other opens at `openAt`,
  * looked at every 15 seconds from half an hour before. A move asked lands
  * after four minutes and its run joins the other line two minutes later, runs
- * there for 40 minutes and ends. `mostHeld` is the most the moved runs ever
- * declared together on the other computer, on their way there included;
- * `stopped` is each landing the sweep would not let through.
+ * there for 40 minutes and ends. `already` runs there from before the night until
+ * its `ends`. `mostHeld` is the most the moved runs ever declared together on
+ * the other computer, on their way there included; `stopped` is each landing the sweep would not let through.
  */
 export async function replayNight(input: {
   openAt: number;
@@ -212,6 +242,7 @@ export async function replayNight(input: {
   }[];
   named: readonly number[];
   kept: readonly number[];
+  already?: LoadDemand & { ends: number };
   until: number;
 }) {
   const start = input.openAt - 30 * MINUTE;
@@ -219,6 +250,10 @@ export async function replayNight(input: {
     start,
     hoursOf: (computerId) => (computerId === OTHER ? input.hours : undefined),
   });
+  if (input.already) {
+    const { ends: _, ...demand } = input.already;
+    w.waits({ taskId: "already", demand, joined: start, running: true }, OTHER);
+  }
   const idOf = (index: number) => `night-${index}`;
   const demands = input.runs.map(({ cpu, memoryMib }) => ({
     cpu,
@@ -242,6 +277,7 @@ export async function replayNight(input: {
       (w.lines.get(on) ?? []).filter((row) => row.taskId !== taskId),
     );
   for (; w.clock.now <= input.until; w.clock.now += 15_000) {
+    if (w.clock.now === input.already?.ends) leave(OTHER, "already");
     for (const move of w.asked) {
       const since = w.clock.now - move.at;
       if (since === 4 * MINUTE) {
@@ -262,6 +298,7 @@ export async function replayNight(input: {
             taskId: move.taskId,
             demand: demands[index] as LoadDemand,
             joined: input.openAt - (input.runs[index]?.waitedMinutes ?? 0) * MINUTE,
+            running: true,
           },
           OTHER,
         );
@@ -281,6 +318,8 @@ export async function replayNight(input: {
   return {
     moves: w.asked.map((move) => ({ ...move, run: Number(move.taskId.replace("night-", "")) })),
     mostHeld,
+    /** The runs still waiting on the full computer at the end. */
+    waiting: (w.lines.get(null) ?? []).map((row) => Number(row.taskId.replace("night-", ""))),
     stopped: stopped.filter((why) => why !== undefined),
   };
 }

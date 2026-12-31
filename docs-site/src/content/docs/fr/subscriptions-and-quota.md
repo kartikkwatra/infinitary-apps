@@ -38,6 +38,8 @@ Un compte Claude ajouté avant cela continue d’utiliser la connexion Claude de
 Votre propre configuration de Claude Code, comme vos instructions, vos skills et vos plugins, vient toujours de votre dossier Claude Code.
 
 Quand un compte Claude a épuisé son quota, ses tâches passent d’elles-mêmes, entre deux tours, au compte Claude qui a le plus de quota restant et que leur projet peut utiliser, et chaque conversation continue là.
+Une tâche qui exécute encore une commande en arrière-plan reste sur le compte jusqu’à la fin de la commande ou jusqu’à ce que quelque chose attende la tâche, comme un message de votre part ; elle peut donc rester un moment sur un compte épuisé.
+Quand un passage arrête bien une commande, la chronologie de la tâche la nomme, et l’équipier apprend où se trouve sa sortie.
 Votre second fait de même, uniquement vers un compte réglé sur **Tous les projets**, et Activité le signale à chaque fois ; rien ne revient en arrière quand le premier compte est réinitialisé.
 Lorsque vous déplacez votre second vers un autre fournisseur depuis une carte de pause, une carte propose de revenir dès que le compte d’origine peut à nouveau servir ; choisissez **Rester sur** pour garder le fournisseur actuel afin que les reprises suivantes ne reposent plus la question.
 Si aucun compte que le projet peut utiliser n’a de quota, le travail attend la réinitialisation.
@@ -172,7 +174,9 @@ Ses réglages viennent en premier, chacun avec un interrupteur qui montre s’il
 - **Privilégier pour le travail de l’équipage** fait utiliser ce compte en premier par votre équipage.
   Quand il lui reste 10 % ou moins et qu’un autre compte de votre équipage chez ce fournisseur a davantage, le nouveau travail de l’équipage utilise l’autre, et Activité le signale une fois.
   Un ✱ le signale.
-- **En pause** arrête tout travail sur ce compte tant que son interrupteur est activé.
+- **En pause** n’envoie aucun nouveau travail à ce compte tant que son interrupteur est activé.
+  Un membre d’équipage qui y travaille déjà s’arrête à son prochain point sûr et reprend dès que vous désactivez l’interrupteur.
+  Votre second termine la réponse qu’il est en train de donner et n’en commence pas d’autre sur ce compte.
 - **Utiliser pour** fixe les projets qui peuvent utiliser ce compte : **Tous les projets**, par défaut, ou **Projets choisis**, que vous cochez dans une liste qui s’ouvre sous la ligne.
   Un compte limité indique combien, par exemple **2 projets**.
   Cherchez par le nom ou la clé d’un projet, ou utilisez **Choisir tous ceux affichés**.
@@ -263,6 +267,7 @@ Si la revérification ne trouve aucun changement, la carte propose aussi de rée
 Certains fournisseurs peuvent continuer à répondre avec des crédits que vous avez configurés chez eux.
 Pour un compte Claude, Codex ou OpenCode Go, le menu propose **Continuer avec les crédits**.
 Votre équipage ne dépense alors des crédits qu’après toutes les allocations incluses.
+Tant que cette option est désactivée, un membre d’équipage sur un compte dont l’allocation est épuisée s’arrête à son prochain point sûr au lieu de dépenser des crédits.
 Infinitary n’achète jamais de crédits et ne fixe pas leur limite ; c’est le site du fournisseur qui le fait.
 OpenCode Go dépense votre solde OpenCode, dès lors que **Use balance** est activé sur opencode.ai.
 OpenCode n’indique pas s’il est activé, Infinitary l’apprend donc de sa réponse : s’il est désactivé, ou si votre solde ou votre budget est épuisé, OpenCode refuse et votre équipage cesse d’utiliser ce compte jusqu’à la réinitialisation de son allocation.
@@ -348,12 +353,15 @@ Définissez-le depuis le menu du compte avec **Budget de dépenses**, depuis le 
 Un jour commence à minuit, une semaine le lundi et un mois le 1er, à l’heure de l’ordinateur où vit votre second.
 Infinitary compte ce que le compte a dépensé sur cette période à partir du prix de chaque modèle, sur n’importe lequel de vos ordinateurs, et votre équipage pèse le compte comme il pèse l’allocation d’un abonnement.
 Tant que les dépenses sont en retard sur un rythme régulier jusqu’à la fin de la période, l’équipage utilise davantage le compte ; dès qu’elles sont en avance, l’équipage utilise d’abord d’autres comptes.
-Quand le budget est dépensé, le compte est mis en pause jusqu’au début du jour, de la semaine ou du mois suivant.
+La réponse qui épuise le budget arrête le compte : un membre d’équipage qui travaille dessus s’arrête à son prochain point sûr, et son travail attend le début du jour, de la semaine ou du mois suivant, ou que vous augmentiez ou retiriez le budget.
+Votre second termine la réponse qu’il est en train de donner ; une carte nomme ensuite le budget et propose de l’augmenter.
 Avec deux comptes OpenRouter ou Amazon Bedrock ou plus, donnez un budget à chacun : tant qu’ils n’en ont pas tous un, tous sont pondérés comme sans budget.
 Une API personnalisée a d’abord besoin d’un prix ou de **Gratuit** sur chaque modèle, et une API personnalisée dont tous les modèles sont **Gratuit** n’a rien à compter.
 Quand des réponses n’avaient pas de prix ou pas de nombre de jetons, la ligne indique que son montant est au moins celui affiché ; sans aucune réponse avec un prix pour l’instant, le compte est pesé comme sans budget.
 Un lecteur d’allocation, s’il est défini, l’emporte sur un budget.
 **Why this model** et la carte d’une allocation épuisée nomment le budget.
+Un plafond que vous fixez chez OpenRouter même fonctionne aussi : quand il est épuisé, le travail de votre équipage sur ce compte s’arrête et attend, et votre second vous le dit.
+Le travail reprend dès que le plafond se réinitialise ou que vous l’augmentez chez OpenRouter, sans nouvelle connexion.
 
 ### Connexions depuis un fichier {#connections-from-a-file}
 

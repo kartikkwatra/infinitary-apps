@@ -775,8 +775,13 @@ describe("CrewSupervisor", () => {
           body: "<p>Infinitary needs your signing decision.</p><p>The approved plan reserves signing and submission for you; nothing has been signed or submitted.</p>",
           asking: true,
           actions: [
-            { id: "review", label: "Review signing", default: true },
-            { id: "wait", label: "Leave waiting" },
+            {
+              id: "review",
+              label: "Review signing",
+              follows: "Its author takes it from here.",
+              default: true,
+            },
+            { id: "wait", label: "Leave waiting", follows: "Its author takes it from here." },
           ],
         });
         const decision = cardStore.listOpen().find((card) => card.taskId === "captain-action")!;

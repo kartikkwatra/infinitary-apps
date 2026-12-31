@@ -1,5 +1,6 @@
 import type { AccountView } from "@shared/accounts";
 import { readerSheetAccount } from "@shared/allowanceReader";
+import { budgetSheetAccount } from "@shared/budget";
 import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { AuthNotice, AuthPromptView, ProviderView } from "@shared/providers";
@@ -34,6 +35,7 @@ import { openReaderSheet, useReaderSheet } from "./AllowanceReaderSheet";
 import { HOME_GROUP } from "./accountArrival";
 import { ACCOUNT_DRAWS } from "./accountPresses";
 import { clockOf, computerTabWhy, groupRowView, rowView } from "./accountRows";
+import { openBudgetSheet } from "./BudgetSheet";
 import { CostLimitRow } from "./CostLimitRow";
 import { ComputerAccountGroups } from "./DeviceSignIns";
 import { DECISIONS_ITEM } from "./decisionsLanding";
@@ -278,6 +280,8 @@ export function SubscriptionsTab() {
   const snapshotPushes = useRef(0);
   const slotSave = useSettingSave(() => window.infinitary.models.slots());
   const decisionSave = useSettingSave(() => window.infinitary.models.decisions());
+  const { refresh: refreshAccounts } = accountsSave;
+  const { refresh: refreshSlots } = slotSave;
   const personalSave = useSettingSave(() => window.infinitary.settings.getPersonalResources());
   // The organization's policy turns the switch off, read-only (docs/managed-policy.md).
   const policy = useManagedPolicy();
@@ -302,10 +306,12 @@ export function SubscriptionsTab() {
   const slots = slotSave.value;
   const decisions = decisionSave.value;
   const routing = routingSave.value;
+  const { refresh: refreshRouting } = routingSave;
   // Firstmate's own seat: its account (beside the row menu's crew ✱) and the
   // model whose provider that account must belong to.
   const accountSave = useSettingSave(() => window.infinitary.settings.getFirstmateAccount());
   const flagshipAccountId = accountSave.value;
+  const { refresh: refreshSeatAccount } = accountSave;
   const [seatModel, setSeatModel] = useState<PiModelRefView | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [busyAccount, setBusyAccount] = useState<string | null>(null);
@@ -336,20 +342,20 @@ export function SubscriptionsTab() {
       .providers()
       .then(setProviders)
       .catch(() => {});
-    void accountsSave.refresh();
-    void accountSave.refresh();
+    void refreshAccounts();
+    void refreshSeatAccount();
     void window.infinitary.settings
       .getFirstmateModel()
       .then(setSeatModel)
       .catch(() => {});
     // The shortlist follows the routing pool, which moves when an account
     // attaches or the live catalog refreshes.
-    void slotSave.refresh();
+    void refreshSlots();
     // The Decisions group polls with the rest: a native model's row can
     // turn to `key rejected` from a background classification, and the row
     // is the only place that state is shown.
-    void decisionSave.refresh();
-  }, [accountsSave.refresh, accountSave.refresh, slotSave.refresh, decisionSave.refresh]);
+    void refreshDecisions();
+  }, [refreshAccounts, refreshSeatAccount, refreshSlots, refreshDecisions]);
 
   useEffect(() => {
     refresh();
@@ -366,16 +372,16 @@ export function SubscriptionsTab() {
         if (next) setSnapshot(next);
       })
       .catch(() => {});
-    void routingSave.refresh();
-    void personalSave.refresh();
+    void refreshRouting();
+    void refreshPersonal();
     // Status dots poll while the tab is open.
     const interval = setInterval(refresh, 10_000);
     const offSnapshot = window.infinitary.quota.onSnapshot((incoming) => {
       snapshotPushes.current += 1;
       setSnapshot(incoming);
       // The same reading can discover a changed Claude login and row label.
-      void accountsSave.refresh();
-      void slotSave.refresh();
+      void refreshAccounts();
+      void refreshSlots();
     });
     const offPrompt = window.infinitary.auth.onPrompt(setPrompt);
     const offNotice = window.infinitary.auth.onNotice((notice) => {
@@ -390,7 +396,7 @@ export function SubscriptionsTab() {
       offNotice();
       offModels();
     };
-  }, [refresh, routingSave.refresh, slotSave.refresh, personalSave.refresh, accountsSave.refresh]);
+  }, [refresh, refreshRouting, refreshSlots, refreshPersonal, refreshAccounts]);
 
   const saveRouting = (next: RoutingSettings, control: string) => {
     void routingSave.save(
@@ -623,6 +629,18 @@ export function SubscriptionsTab() {
     if (useReaderSheet.getState().open !== readerArrival) openReaderSheet(readerArrival);
   }, [readerArrival]);
 
+  // An account's budget sheet a card named (`budget:<id>`), opened under its row.
+  const budgetArrival = useShellStore((s) =>
+    s.settingsItem?.section === "subscriptions"
+      ? budgetSheetAccount(s.settingsItem.item)
+      : undefined,
+  );
+  useEffect(() => {
+    if (budgetArrival === undefined) return;
+    useShellStore.getState().clearSettingsItem();
+    openBudgetSheet(budgetArrival);
+  }, [budgetArrival]);
+
   /** An edit made in a form of its own, which stays open and says why it was not made. */
   const editInForm = (
     form: string,
@@ -712,6 +730,12 @@ export function SubscriptionsTab() {
         rowAt(account.id, "pin"),
       );
     },
+    tryAgain: (account) =>
+      editAccount(
+        () => window.infinitary.accounts.tryAgain(account.id),
+        ACCOUNT_DRAWS.tryAgain(account.id),
+        rowAt(account.id, "try-again"),
+      ),
     keepGoing: (account) => {
       const on = !account.keepGoingOnCredits;
       return editAccount(
@@ -992,7 +1016,7 @@ export function SubscriptionsTab() {
                 onSetDecisionUse={(request) => {
                   void decisionSave.save(
                     () => window.infinitary.models.setDecisionUse(request),
-                    DECISION_DRAWS.use(request.id, request.on),
+                    DECISION_DRAWS.switched(request.id, request.on),
                     rowAt("", `use:${request.id}`),
                   );
                 }}

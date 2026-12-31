@@ -334,12 +334,19 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
     );
   });
 
-  it("tells every agent what Save and defer keeps, who files the build, and what starts it", () => {
+  // The captain, 2026-12-29: saving a plan puts its own task back in the backlog, and starting
+  // it reactivates that task instead of a new one.
+  it("tells every agent what Save and defer keeps, what brings the plan back, and what builds it", () => {
     const facts = [
       "Save and defer keeps the agreed plan for later, starts nothing, and authorizes no build",
-      "reuses the plan's planned successor, or else files one with create_task, on request",
+      "puts the plan's own task back in the backlog with its card, so file nothing for it",
+      "call update_task start_now on that plan task in that turn: it builds nothing",
+      "Never answer them with a card asking whether to build",
+      "A question that changes nothing is answered from the plan's record and moves nothing",
+      "Words to build it approve it without reopening it: when its card declared parts, call start_plan on the plan",
+      "When it declared none, file its work as on an approval, after start_plan if it declared steps",
+      "Only when the save closed the plan instead, as on a card from an older version",
       'titled "Build the saved plan: …", with the plan as basis, kind implement, the implement constraint',
-      "never a second, and with no card or reminder",
       "Abandon files nothing.",
       "The captain's Start on a saved build, or their words to build it, authorizes it",
       "its basis's Save and defer choice is not a refusal",
@@ -347,10 +354,9 @@ describe("the plan-to-build handoff reaches every agent that acts on it", () => 
     for (const [name, served] of roles.firstmate) {
       for (const fact of facts) expect(served, `${name}: ${fact}`).toContain(fact);
     }
-    // The planned build waits for the captain: the sequences document says so
-    // where the Firstmate reads the implement step's line.
+    // The sequences document says so too, where the Firstmate reads the implement step's line.
     expect(firstmateAgent[1].replace(/\s+/g, " ")).toContain(
-      "on Save and defer it waits on request until I press Start or ask",
+      "on Save and defer the plan's own task waits in the backlog",
     );
   });
 
@@ -469,7 +475,7 @@ describe("the card contract is re-homed by kind (contract v3.6, captain lock 1)"
 
   it("gives every persona the authoring text exactly once", () => {
     const decisionFirst =
-      "End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose choices each say what follows; else a note naming the crew's step and owner.";
+      "End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose every option and button says what happens after it, in words that need nothing the card has not said; else a note naming the crew's step and owner.";
     expect(CARD_AUTHORING.split(decisionFirst).length - 1).toBe(1);
     for (const [name, prompt] of personas) {
       const text = name === "firstmate" ? FIRSTMATE_CARD_AUTHORING : CREWMATE_CARD_AUTHORING;

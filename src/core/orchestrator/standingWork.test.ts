@@ -7,8 +7,10 @@
  */
 
 import type { BatchChange, BatchRecord } from "@shared/batches";
+import type { Card } from "@shared/cards";
 import type { LoadRun } from "@shared/load";
 import type { QuotaSnapshotView } from "@shared/quota";
+import { SAVED_PLAN_ACTIVITY } from "@shared/taskQueue";
 import { describe, expect, it, vi } from "vitest";
 import { declareFirstmateSteps, RULE_STEP } from "../../../tests/helpers/firstmateStepStory";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
@@ -865,11 +867,41 @@ describe("work nobody began", () => {
     f.merge("asked");
     filed("saved", 2);
     f.tasks.updateFields("saved", { basis: "asked" }, "firstmate");
+    // A plan saved on its own task counts from its save; other parked work does not count. What the
+    // saved plan waits on closes after the save, and #471's approved plan reminds of no saved plan.
+    seedTask(f.tasks, { id: "groundwork", title: "groundwork", status: "queued" });
+    f.at(1 * DAY);
+    for (const id of ["kept", "parked"]) {
+      idle(f, id, { shape: { kind: "research", deliverable: "answer" } });
+      f.tasks.starts.setQueued(id, "unqueue-task", { actor: "captain", line: SAVED_PLAN_ACTIVITY });
+    }
+    f.cards.upsert({
+      id: "kept-plan",
+      taskId: "kept",
+      author: "crewmate",
+      priority: 30,
+      meta: "",
+      body: "",
+      title: "Build the sign-in in two parts",
+      actions: [{ id: "defer", label: "Save and defer" }],
+      status: "ready",
+      createdAt: T0,
+    } as Card);
+    f.cards.resolve("kept-plan", "defer");
+    f.cards.keepPutOff("kept-plan", {
+      action: "defer",
+      until: { kind: "word", backlog: true },
+      at: T0 + 1 * DAY,
+      task: "kept",
+    });
+    f.tasks.graph.link("groundwork", "kept", "blocks", "firstmate");
+    f.at(2 * DAY);
+    f.merge("groundwork");
     f.at(20 * DAY);
     const list = f.read();
     expect(list.rows).toEqual([]);
     expect(list.filedForLater).toEqual({ under3Days: 1, days3To14: 1, over14Days: 1 });
-    expect(list.savedPlans).toEqual({ count: 1, oldest: T0 + 2 * DAY });
+    expect(list.savedPlans).toEqual({ count: 2, oldest: T0 + 1 * DAY });
   });
 
   it("asks about parked work once when its last prerequisite closes, and never again without a new fact (INF-4734)", () => {

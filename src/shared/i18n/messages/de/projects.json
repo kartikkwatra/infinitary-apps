@@ -21,6 +21,7 @@
   "projectsFolderNotBundled": "{path} konnte nicht gebündelt werden: {reason}.",
   "projectsForgeAccountUpdate": "{name} muss aktualisiert werden, bevor er an einem Projekt arbeiten kann, das eines von mehreren Konten auf seinem Code-Host verwendet.",
   "projectsHost": "der Host des Projekts",
+  "projectsLeftCopyStays": "Die Arbeitskopie, die diese Aufgabe unter {copy} zurückließ, gehört zu einem anderen Repository und ließ sich nicht vorher sichern und entfernen, daher startete die Aufgabe nicht: {error}",
   "projectsMoveAfterNew": "Ein eigenes Projekt ({key})",
   "projectsMoveAfterRevive": "Wieder ein eigenes Projekt ({key})",
   "projectsMoveApply": "Verschiebung anwenden",

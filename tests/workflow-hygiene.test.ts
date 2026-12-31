@@ -402,10 +402,8 @@ describe("every workflow", () => {
       for (const [id, job] of Object.entries(load(file).jobs)) {
         if (noDemo.includes(`${file}:${id}`)) continue;
         const steps = job.steps ?? [];
-        const recorder = steps.findIndex(
-          (step) =>
-            /\bplaywright install ffmpeg\b/.test(step.run ?? "") ||
-            step.uses?.endsWith("/.github/actions/linux-desktop"),
+        const recorder = steps.findIndex((step) =>
+          step.uses?.endsWith("/.github/actions/window-recorder"),
         );
         if (recorder < 0) continue;
         recorders.push(`${file}:${id}`);
@@ -438,6 +436,50 @@ describe("every workflow", () => {
       const journeys = steps.findIndex((step) => step.run?.includes("scripts/journey-"));
       expect(chromium, `${file}:${id} installs Chromium`).toBeGreaterThanOrEqual(0);
       expect(journeys, `${file}:${id} runs journeys after it`).toBeGreaterThan(chromium);
+    }
+  });
+
+  // Batch run 48530850311's Mac confirm job on GitHub's Mac lost its three
+  // rounds at an uncached `playwright install ffmpeg`, when neither of
+  // Playwright's download hosts resolved. So every job installs Playwright's
+  // window recorder through the action that restores it from the Actions
+  // cache main saved (docs/testing.md, "One cache path on every runner").
+  it("installs Playwright's FFmpeg only through the window recorder action", () => {
+    const installs: string[] = [];
+    const record = (where: string, step: Step) => {
+      // A dry run only names where the build goes; it downloads nothing.
+      const downloads = (step.run ?? "")
+        .split("\n")
+        .filter(
+          (line) => /\bplaywright install\b.*\bffmpeg\b/.test(line) && !/--dry-run/.test(line),
+        );
+      if (downloads.length > 0) installs.push(where);
+    };
+    for (const file of workflows) {
+      for (const [id, job] of Object.entries(load(file).jobs)) {
+        for (const step of job.steps ?? []) record(`${file}:${id}`, step);
+      }
+    }
+    for (const action of actions) {
+      const { runs } = loadYamlFile(`.github/actions/${action}/action.yml`) as {
+        runs: { steps?: Step[] };
+      };
+      for (const step of runs.steps ?? []) record(`actions/${action}`, step);
+    }
+    expect(installs).toEqual(["actions/window-recorder"]);
+    // Linux journeys prepare their desktop and then the recorder, as one pair.
+    for (const file of workflows) {
+      for (const [id, job] of Object.entries(load(file).jobs)) {
+        const steps = job.steps ?? [];
+        const desktop = steps.findIndex((step) =>
+          step.uses?.endsWith("/.github/actions/linux-desktop"),
+        );
+        if (desktop < 0) continue;
+        expect(
+          steps[desktop + 1]?.uses?.endsWith("/.github/actions/window-recorder"),
+          `${file}:${id} installs the recorder after its desktop`,
+        ).toBe(true);
+      }
     }
   });
 

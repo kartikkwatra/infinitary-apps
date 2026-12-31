@@ -1,0 +1,11 @@
+reviewed ar/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed de/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed es/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed fr/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed ja/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed ko/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed pt-br/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed ru/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed vi/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed zh-hans/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52
+reviewed zh-hant/settings.md #community read=ed454bdc4a9008b5 lines=54a86751,c45a9b64,2fad0f52

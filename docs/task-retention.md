@@ -30,7 +30,7 @@ This document is what keeps that durable record honest at scale: what is bounded
   Every other kind stays with its full payload, provenance and specification receipts among them, so an evidence-heavy timeline may exceed the target (`docs/provenance-capture.md`).
   Of the kinds that fold, every line the app reads back later stays too:
   - a `created` line that says why the task was filed or the start policy it was filed with;
-  - a line holding a key of `KEPT_KEYS`, such as a held merge card's `reworkHeld`, where a closed task's work was `saved`, or a review's `reviewVerdict`;
+  - a line holding a key of `KEPT_KEYS`, such as the `commit` a turn saved, a held merge card's `reworkHeld`, where a closed task's work was `saved`, or a review's `reviewVerdict`;
   - the newest line of each key of `NEWEST_KEYS`,
     whose older lines nothing reads:
     a report a failed turn kept,

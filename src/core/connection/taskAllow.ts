@@ -1,6 +1,12 @@
 import { hasSince16, speaksSince } from "@shared/contractFeatures";
 import { isPhoneSystem } from "@shared/devices";
-import { INTERRUPT_FIRSTMATE_OP } from "@shared/hostOps";
+import {
+  ALLOW_CLOUD_OP,
+  CLOUD_TO_COMPUTER_OP,
+  INTERRUPT_FIRSTMATE_OP,
+  KEEP_SANDBOX_OP,
+  LEAVE_SANDBOX_OP,
+} from "@shared/hostOps";
 import { said, saidMark } from "@shared/i18n/said";
 import { SECRET_BRING_ELSEWHERE_HIDDEN, SECRET_BRING_ELSEWHERE_SHOWN } from "@shared/secretBring";
 import {
@@ -49,6 +55,12 @@ const SETTING_PRESS = contractChange("setting-press");
 
 /** Interrupt on the first mate's quiet card (`interrupt-first-mate.md`). */
 const INTERRUPT_FIRST_MATE = contractChange("interrupt-first-mate");
+
+/** Cloud sandbox in Runs on, and the card that asks before code goes there (`runs-on-cloud.md`). */
+export const RUNS_ON_CLOUD = contractChange("runs-on-cloud");
+
+/** The card that asks before a started task leaves its cloud sandbox (`leave-sandbox.md`). */
+const LEAVE_SANDBOX = contractChange("leave-sandbox");
 
 /** Major 15 includes this button; older read-only views still need its historical name. */
 export function readsTaskAllow(version: string, changes?: readonly string[]): boolean {
@@ -183,6 +195,25 @@ export function readsInterrupt(changes?: readonly string[], system?: string): bo
   return isPhoneSystem(system) || listsChange(changes, INTERRUPT_FIRST_MATE);
 }
 
+/**
+ * Whether a view reads the buttons of the card that asks before a project's
+ * code goes to a cloud account (`runs-on-cloud.md`): a desktop view that lists
+ * the change; the phone reads a host effect's operation as text. One without
+ * it gets both buttons with no `effect`, and the click acts at the home.
+ */
+export function readsCloudAsk(changes?: readonly string[], system?: string): boolean {
+  return isPhoneSystem(system) || listsChange(changes, RUNS_ON_CLOUD);
+}
+
+/**
+ * Whether a view reads the buttons of the card that asks before a started
+ * task leaves its cloud sandbox (`leave-sandbox.md`), as `readsCloudAsk` reads
+ * the card that asks before code goes there.
+ */
+export function readsSandboxAsk(changes?: readonly string[], system?: string): boolean {
+  return isPhoneSystem(system) || listsChange(changes, LEAVE_SANDBOX);
+}
+
 /** Which card buttons an older view reads strictly, and so must not be sent. */
 export interface ActionReads {
   /** Allow for the rest of this task (`readsTaskAllow`). */
@@ -213,6 +244,10 @@ export interface ActionReads {
   settingPress?: boolean;
   /** Interrupt on the first mate's quiet card (`readsInterrupt`); absent reads as true. */
   interrupt?: boolean;
+  /** Both buttons of the card that asks before code goes to a cloud account (`readsCloudAsk`); absent reads as true. */
+  cloudAsk?: boolean;
+  /** Both buttons of the card that asks before a task leaves its cloud sandbox (`readsSandboxAsk`); absent reads as true. */
+  sandboxAsk?: boolean;
 }
 
 /** Which buttons a view reads, from what its hello says. */
@@ -236,6 +271,8 @@ export function actionReadsFor(hello: {
     offerAnswers: readsOfferAnswers(hello.changes, hello.system),
     settingPress: readsSettingPress(hello.changes, hello.system),
     interrupt: readsInterrupt(hello.changes, hello.system),
+    cloudAsk: readsCloudAsk(hello.changes, hello.system),
+    sandboxAsk: readsSandboxAsk(hello.changes, hello.system),
   };
 }
 
@@ -253,6 +290,8 @@ const OPEN_WRAPPED_MARK = '"target":"wrapped"';
 const MOVE_BACK_STAY_MARK = '"op":"decline-move-back"';
 const OFFER_ANSWERS_MARK = '"op":"decline-offer"';
 const INTERRUPT_MARK = `"op":"${INTERRUPT_FIRSTMATE_OP}"`;
+const CLOUD_ASK_MARK = `"op":"${ALLOW_CLOUD_OP}"`;
+const SANDBOX_ASK_MARK = `"op":"${LEAVE_SANDBOX_OP}"`;
 const SETTING_PRESS_MARK = `"op":"${CHANGE_SETTING_OP}"`;
 
 function effectOf(action: unknown): {
@@ -312,7 +351,11 @@ function stripUnreadEffect(action: unknown, reads: ActionReads): unknown {
   if (
     effect.kind === "host" &&
     ((reads.offerAnswers === false && effect.op === "decline-offer") ||
-      (reads.interrupt === false && effect.op === INTERRUPT_FIRSTMATE_OP))
+      (reads.interrupt === false && effect.op === INTERRUPT_FIRSTMATE_OP) ||
+      (reads.cloudAsk === false &&
+        (effect.op === ALLOW_CLOUD_OP || effect.op === CLOUD_TO_COMPUTER_OP)) ||
+      (reads.sandboxAsk === false &&
+        (effect.op === LEAVE_SANDBOX_OP || effect.op === KEEP_SANDBOX_OP)))
   ) {
     const { effect: _stripped, ...rest } = action as Record<string, unknown>;
     return rest;
@@ -335,7 +378,9 @@ export function withoutUnreadActions(value: unknown, reads: ActionReads): unknow
     reads.moveBackStay !== false &&
     reads.offerAnswers !== false &&
     reads.settingPress !== false &&
-    reads.interrupt !== false
+    reads.interrupt !== false &&
+    reads.cloudAsk !== false &&
+    reads.sandboxAsk !== false
   )
     return value;
   if (Array.isArray(value)) return value.map((entry) => withoutUnreadActions(entry, reads));
@@ -387,7 +432,9 @@ export function frameWithoutUnreadActions(text: string, reads: ActionReads): str
     (reads.moveBackStay === false && text.includes(MOVE_BACK_STAY_MARK)) ||
     (reads.offerAnswers === false && text.includes(OFFER_ANSWERS_MARK)) ||
     (reads.settingPress === false && text.includes(SETTING_PRESS_MARK)) ||
-    (reads.interrupt === false && text.includes(INTERRUPT_MARK));
+    (reads.interrupt === false && text.includes(INTERRUPT_MARK)) ||
+    (reads.cloudAsk === false && text.includes(CLOUD_ASK_MARK)) ||
+    (reads.sandboxAsk === false && text.includes(SANDBOX_ASK_MARK));
   return carries ? JSON.stringify(withoutUnreadActions(JSON.parse(text), reads)) : text;
 }
 

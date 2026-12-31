@@ -28,11 +28,10 @@ export const cursorChar = (title = ANNOTATION_TITLE) =>
   inCardBody(title, () => document.querySelector("[data-inf-cursor]")?.textContent ?? "");
 export const strip = () => document.querySelector("[data-visual-keys]");
 
-/** The seeded home's card titled `title` under the Vim keys; `input` is the seed's (`seededHome`). */
-export async function vimWindow(
-  title = ANNOTATION_TITLE,
+/** The seeded home's window under the Vim keys, its card's body still to draw; `input` is the seed's (`seededHome`). */
+export async function openVimWindow(
   input?: unknown,
-): Promise<{ bridge: FakeBridge; frame: HTMLIFrameElement; home: Answers }> {
+): Promise<{ bridge: FakeBridge; home: Answers }> {
   const home = await seededHome(input);
   const bridge = fakeBridge(home);
   const vim = { saved: presetKeymap("vim"), unreadable: false };
@@ -43,9 +42,18 @@ export async function vimWindow(
   );
   await openSize();
   await openWindow(bridge);
+  return { bridge, home };
+}
+
+/** `openVimWindow`, once its card titled `title` has drawn its body. */
+export async function vimWindow(
+  title = ANNOTATION_TITLE,
+  input?: unknown,
+): Promise<{ bridge: FakeBridge; frame: HTMLIFrameElement; home: Answers }> {
+  const opened = await openVimWindow(input);
   const frame = await bodyDrawn(title);
   await stageAtRest();
-  return { bridge, frame, home };
+  return { ...opened, frame };
 }
 
 export const command = (bridge: FakeBridge, id: ShellCommandId) =>

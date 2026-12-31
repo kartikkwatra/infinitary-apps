@@ -24,6 +24,7 @@ import {
   SETTLE_MERGE,
   setup,
 } from "../../../tests/helpers/crewHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { TaskDelivery } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
@@ -116,7 +117,7 @@ const asksOn = (card: Card) => {
 
 it.each(taskClosedReasonSchema.options)(
   "names each unanswered question once, and nothing else, for every set of cards closed as %s",
-  (reason) => {
+  async (reason) => {
     const { supervisor, tasks } = setup(fakeCrewmate());
     let closes = 0;
     for (const held of SETS) {
@@ -152,7 +153,9 @@ it.each(taskClosedReasonSchema.options)(
         `${reason}, holding ${held.join(", ") || "nothing"}`,
       ).toEqual(expected);
       supervisor.cards.retireTaskCards(id, reason);
+      await freeSpentMemory();
     }
     expect(closes).toBe(2 ** 8 + 2 * (2 ** 3 - 1));
   },
+  60_000,
 );

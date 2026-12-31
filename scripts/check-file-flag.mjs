@@ -3,12 +3,13 @@
  * request runs the check files it carries, so an outside one that edits them
  * can send itself to the project's own machines once its run is approved.
  * This marks such a pull request before anyone approves a run: it reads the
- * pull request's changed files from GitHub, matches them against
- * CHECK_FILES, and
+ * files the pull request's own change edits from GitHub (`ownFiles`),
+ * matches them against CHECK_FILES, and
  *
  * - adds the label LABEL and one comment naming the check files it edits;
- * - labels a pull request GitHub lists only in part too, since its unlisted
- *   files may be check files, and says so in that comment;
+ * - labels a pull request whose files GitHub does not give whole and certain
+ *   too, since a file left out may be a check file, and says so in that
+ *   comment;
  * - removes the label, and says so in that comment, once a later version no
  *   longer edits check files;
  * - otherwise changes nothing.
@@ -26,7 +27,7 @@
  * the file names only as data.
  */
 
-import { NEEDS_TRIAGE, REGISTRY_BRANCH } from "./intake-labels.mjs";
+import { fileReads, NEEDS_TRIAGE, ownFiles, REGISTRY_BRANCH } from "./intake-labels.mjs";
 
 export const LABEL = "edits checks";
 const MARK = "<!-- check-file-flag -->";
@@ -80,8 +81,7 @@ export function asCode(path) {
 
 /**
  * The one comment a flagged pull request gets, kept up to date. `incomplete`
- * says GitHub listed fewer of its changed files than it has, so files it
- * did not list may be check files too.
+ * says `paths` may not be every check file it edits.
  */
 export function flagComment(paths, { incomplete = false } = {}) {
   if (paths.length === 0 && !incomplete)
@@ -97,7 +97,7 @@ export function flagComment(paths, { incomplete = false } = {}) {
     ...(incomplete
       ? [
           "",
-          "GitHub lists only part of this pull request's changed files, so the files it did not list may edit checks too.",
+          "GitHub's lists of this pull request's changed files are cut short or do not agree, so a file not named here may edit checks too.",
         ]
       : []),
   ].join("\n");
@@ -126,15 +126,9 @@ export async function flag({ github, context, core, pullNumber }) {
   if (!byHand && context.payload.action === "opened")
     await github.rest.issues.addLabels({ owner, repo, issue_number: number, labels: [NEEDS_TRIAGE] });
 
-  const files = await github.paginate(github.rest.pulls.listFiles, {
-    owner,
-    repo,
-    pull_number: number,
-    per_page: 100,
-  });
+  const { files, complete } = await ownFiles(pull, fileReads({ github, owner, repo, number }));
   const paths = checkFilesIn(files);
-  // GitHub lists at most 3,000 of a pull request's files; an unread rest may hold check files.
-  const incomplete = files.length < (pull.changed_files ?? 0);
+  const incomplete = !complete;
   const labeled = (pull.labels ?? []).some((label) => label.name === LABEL);
   const comment = (
     await github.paginate(github.rest.issues.listComments, {

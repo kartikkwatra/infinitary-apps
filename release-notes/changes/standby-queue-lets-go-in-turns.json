@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "standby-queue-lets-go-in-turns",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Infinitary no longer freezes when a copy of your first mate catches up after failing for a while",
+      "body": "When full copies to another computer had failed for hours or days and one then succeeded, the first mate's computer cleared every change it had kept for that copy in one go, and the whole app stopped answering until it was done. It now clears them in the background while you keep working. Turning off such a copy no longer holds the app up either.",
+      "noPicture": "Nothing on screen changes its look; the app now keeps answering while the kept changes are cleared.",
+      "noDocsSite": "Your other computers already says a computer takes one full copy and then each change; this fix only keeps the app answering while it does.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -569,7 +569,7 @@ describe("finding context is not starting code (INF-1964)", () => {
           expect(brief).toContain(
             recovery === "basis"
               ? `This work is grounded in ${origin.key}`
-              : `This task starts dropped work ${origin.key}`,
+              : `This task replaces ${origin.key}`,
           );
           expect(brief).not.toContain("Recover its saved work yourself");
           expect(brief).toContain(

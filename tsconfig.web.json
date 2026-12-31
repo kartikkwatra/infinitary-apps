@@ -51,6 +51,7 @@
     "src/web/**/*.ts",
     "tests/fixtures/cardAnnotations.ts",
     "tests/fixtures/crewmateTabFiles.ts",
+    "tests/fixtures/previewCard.ts",
     "tests/fixtures/waitingPictures.ts",
     "tests/fixtures/oversized-card/**/*.ts",
     // The key table with lists that the Settings rows test draws.
@@ -86,6 +87,8 @@
     "tests/helpers/phoneFiles.ts",
     // The seeded generator a panel's property test draws its cases from.
     "tests/helpers/seededRandom.ts",
+    // The collection a long bounded check runs between its cases.
+    "tests/helpers/spentMemory.ts",
     // The seeded themes and looks the theme rules draw their cases from.
     "tests/helpers/themeLooks.ts",
     // The 280-tool stand-in's tool names, which the group rules' browser test draws.

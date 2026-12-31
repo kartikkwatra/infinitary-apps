@@ -23,8 +23,13 @@ export type DoorOrigin = { origin: string; host: string };
 
 /** How long a challenge stays good: the page signs and dials at once. */
 export const CHALLENGE_MS = 30_000;
-/** The most challenges open at once; the oldest goes when a new one would pass it. */
-export const CHALLENGES_MAX = 64;
+/**
+ * The most challenges open at once; the oldest goes when a new one would pass
+ * it. High enough that a stranger at an address open to any device, who can
+ * ask for as many as they like, does not push out one a paired browser is
+ * about to sign.
+ */
+export const CHALLENGES_MAX = 10_000;
 
 /**
  * The door's open challenges, each for the origin that asked it. A challenge
@@ -37,7 +42,11 @@ export class Challenges {
 
   give(origin: string): string {
     const nonce = randomBytes(32).toString("base64url");
-    for (const [kept, { until }] of this.open) if (until <= this.now()) this.open.delete(kept);
+    // Each lasts as long as any other, so the first still good ends the look.
+    for (const [kept, { until }] of this.open) {
+      if (until > this.now()) break;
+      this.open.delete(kept);
+    }
     while (this.open.size >= CHALLENGES_MAX) {
       const oldest = this.open.keys().next().value;
       if (oldest === undefined) break;

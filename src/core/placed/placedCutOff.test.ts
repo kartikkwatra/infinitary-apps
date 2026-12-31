@@ -4,6 +4,7 @@ import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import { placementUseOnWait } from "@shared/placement";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import type { QuotaSnapshotView } from "@shared/quota";
 import { devicePlace } from "@shared/signIns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { computerSelectors, homeAttachment } from "../../../tests/helpers/accountSelectors";
@@ -577,12 +578,14 @@ async function world(options: { api?: boolean } = {}) {
         },
       }) as typeof computerVault)
     : computerVault;
+  /** The Mac mini's own reading of its Claude allowance, once it has one. */
+  let allowanceThere: QuotaSnapshotView | null = null;
   const computerAccounts: ComputerAccounts = {
     vault: signInVault,
     providers: () => [],
-    allowance: () => null,
+    allowance: () => allowanceThere,
     readAllowance: async () => null,
-    setKeepGoingOnCredits: () => {},
+    setKeepGoingOnCredits: (accountId, on) => computerVault.setKeepGoingOnCredits(accountId, on),
     noteCutOff,
     recordClaudeRateLimit: () => {},
     close: () => {},
@@ -600,14 +603,15 @@ async function world(options: { api?: boolean } = {}) {
   // What it tells the home of its sign-ins unasked can come late - its
   // Claude Code's own status read is slow - so a test can hold it back.
   let late: Promise<void> | undefined;
+  let signInsThere: Awaited<ReturnType<typeof startSignIns>> | undefined;
   let run: HelperRun | undefined;
   const started = startHelper({
     dataDir,
     say: () => {},
     retryMs: [20],
     // Its real SignInHost answers the home from this vault.
-    signIns: (start) =>
-      startSignIns({
+    signIns: async (start) => {
+      signInsThere = await startSignIns({
         ...start,
         tell: async (channel, args) => {
           if (channel === "inf:work:sign-ins") await late;
@@ -630,7 +634,9 @@ async function world(options: { api?: boolean } = {}) {
           git: { gitSignIn: async () => undefined, rejected: () => {} },
           close: () => {},
         }),
-      }),
+      });
+      return signInsThere;
+    },
     conversations: async ({ dataDir: dir, ask }) => {
       const copies = new WorkingCopies(dir, { pool: false });
       const host = new SessionHost({
@@ -740,6 +746,15 @@ async function world(options: { api?: boolean } = {}) {
         release();
         late = undefined;
       };
+    },
+    /** A new reading there, which it tells the home of as `startComputerAccounts`' `onAllowance` does. */
+    readsAllowanceThere: async (snapshot: QuotaSnapshotView) => {
+      allowanceThere = snapshot;
+      await signInsThere?.host.report();
+    },
+    /** The home's order to that Mac to turn an account's Keep going on credits switch. */
+    keepGoingThere: async (accountId: string, on: boolean) => {
+      await signInsThere?.host.answer("inf:sign-ins:keep-going", [{ accountId, on }]);
     },
     signInThere: async () => {
       credential.signInAgain();
@@ -1013,6 +1028,73 @@ describe("a task on another Mac while that Mac holds its model for usage credits
     expect(at.claude.turns).toHaveLength(1);
     await at.ticks(6 * MINUTE);
     expect(home.supervisor.facts.laneHold("t1")).toBeUndefined();
+    await expect.poll(() => at.claude.turns.length).toBe(2);
+    expect(at.claude.turns[1]?.text).toContain("Also the header.");
+  });
+});
+
+// Outside issues #2612 and #2372: the account's own switches and reading on that Mac hold
+// the task there, though its Claude refused nothing (docs/quota.md, "An account that takes no turn").
+describe("a task on another Mac while that Mac's account takes no turn", () => {
+  it("waits while the account is paused there, and takes its kept steer once the pause ends", async () => {
+    const at = await world();
+    const { home } = at;
+    await at.dispatch("t1", "website footer", "Fix the footer.");
+    at.computerVault.setEnabled(at.computerAccount, false);
+    await expect
+      .poll(() => postureOf(at, "t1").hold)
+      .toEqual({ class: "refused", paused: true, provider: "Claude", where: "on Mac mini" });
+    expect(await home.supervisor.steer.steerCrewmate("t1", "Also the header.", "captain")).toBe(
+      "recorded-held",
+    );
+    await at.ticks(5 * MINUTE);
+    expect(at.claude.turns).toHaveLength(1);
+
+    at.computerVault.setEnabled(at.computerAccount, true);
+    await expect.poll(() => at.claude.turns.length).toBe(2);
+    expect(at.claude.turns[1]?.text).toContain("Also the header.");
+  });
+
+  it("waits while the allowance reads used up there with its switch off, and goes on once the switch is on", async () => {
+    const at = await world();
+    const { home } = at;
+    await at.dispatch("t1", "website footer", "Fix the footer.");
+    const resetsAtMs = at.clock.now() + 60 * MINUTE;
+    await at.keepGoingThere(at.computerAccount, true);
+    await at.readsAllowanceThere({
+      generatedAt: new Date(at.clock.now()).toISOString(),
+      fetchedAt: at.clock.now(),
+      providers: [
+        {
+          provider: "claude",
+          label: "Claude",
+          accountId: at.computerAccount,
+          status: "ok",
+          stale: false,
+          windows: [{ id: "five_hour", label: "session", percentRemaining: 0, resetsAtMs }],
+          credits: { state: "available", usedPercent: 12 },
+        },
+      ],
+    } as QuotaSnapshotView);
+    await at.tick(MINUTE);
+    expect(home.supervisor.facts.laneHold("t1")).toBeUndefined();
+
+    await at.keepGoingThere(at.computerAccount, false);
+    await expect
+      .poll(() => postureOf(at, "t1").hold)
+      .toEqual({
+        class: "no_headroom",
+        provider: "Claude",
+        resetsAt: resetsAtMs,
+        where: "on Mac mini",
+      });
+    expect(await home.supervisor.steer.steerCrewmate("t1", "Also the header.", "captain")).toBe(
+      "recorded-held",
+    );
+    await at.ticks(5 * MINUTE);
+    expect(at.claude.turns).toHaveLength(1);
+
+    await at.keepGoingThere(at.computerAccount, true);
     await expect.poll(() => at.claude.turns.length).toBe(2);
     expect(at.claude.turns[1]?.text).toContain("Also the header.");
   });

@@ -23,6 +23,7 @@
   "projectsFolderNotBundled": "{path} n’a pas pu être empaqueté : {reason}.",
   "projectsForgeAccountUpdate": "{name} doit être mis à jour avant de pouvoir travailler sur un projet qui utilise l’un de plusieurs comptes sur son hébergeur de code.",
   "projectsHost": "l’hébergeur du projet",
+  "projectsLeftCopyStays": "La copie de travail que cette tâche a laissée dans {copy} appartient à un autre dépôt et n’a pas pu être enregistrée puis supprimée d’abord, la tâche n’a donc pas démarré : {error}",
   "projectsMoveAfterNew": "Un projet à part ({key})",
   "projectsMoveAfterRevive": "De nouveau son propre projet ({key})",
   "projectsMoveApply": "Appliquer le déplacement",

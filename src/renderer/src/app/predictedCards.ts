@@ -22,7 +22,7 @@ import {
   stepLedger,
   type ThreadLine,
 } from "./pressLedger";
-import { noteChange, sendWatched } from "./sentChanges";
+import { linkNow, noteChange, sendWatched } from "./sentChanges";
 import { heldEntryId, reconcileStack, shownEntry, stackOf } from "./stack";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 import { typingInShownCard } from "./typingInCard";
@@ -172,6 +172,7 @@ function keptFor(s: ShellState, homeCards: readonly Card[]): Partial<ShellState>
     unsentPicks: keyedBy(s.unsentPicks, has),
     broughtOver: keyedBy(s.broughtOver, has),
     cardDrags: keyedBy(s.cardDrags, hasEntry),
+    menuReads: keyedBy(s.menuReads, hasEntry),
     closedThreadIds: s.closedThreadIds.filter(has),
     openedThreadIds: s.openedThreadIds.filter(has),
     requestColumns: keyedBy(s.requestColumns, hasEntry),
@@ -325,6 +326,21 @@ export function predictionSlice(
     else requestCharacterNotice();
   };
 
+  /**
+   * Lets an accepted press go once `PRESS_WAIT_MS` pass with no list showing
+   * it. Its answer may have gone ahead of the very list that does, which a slow
+   * link takes minutes to bring, so while one is on its way the wait starts over,
+   * as it does while the window reads the cards again after a drop that ended
+   * with no replay, until that read lands or fails.
+   */
+  const waitForList = (id: number, sent: Sent): void => {
+    sent.timer = setTimeout(() => {
+      const { cardsSnapshotLoaded, cardsReadFailed } = get();
+      if (linkNow().behind || (!cardsSnapshotLoaded && !cardsReadFailed)) waitForList(id, sent);
+      else advance({ kind: "waited", id });
+    }, PRESS_WAIT_MS);
+  };
+
   /** What an earlier press on these cards was answered with no longer stands once they are pressed or answered again. */
   const clearWords = (sent: readonly { event: SentEvent }[]): void => {
     const again = new Set(
@@ -389,8 +405,7 @@ export function predictionSlice(
       }
       advance({ kind: "settled", id: event.id, outcome: event.outcome, readings });
       if (!waits()) return;
-      if (event.outcome === "accepted")
-        sent.timer = setTimeout(() => advance({ kind: "waited", id: event.id }), PRESS_WAIT_MS);
+      if (event.outcome === "accepted") waitForList(event.id, sent);
       else get().confirmLost();
     },
     applyCards: (cards, reading) => advance({ kind: "heard", reading }, { cards }),
@@ -438,6 +453,7 @@ export function predictionSlice(
         cards: [],
         threads: {},
         threadsLoaded: {},
+        menuReads: {},
       });
     },
   };

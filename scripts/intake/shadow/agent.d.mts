@@ -1,6 +1,6 @@
 export const METHOD_PATH: string;
 export const INPUT_DIR: string;
-export const ROLES: Record<"reader" | "drafter" | "judge" | "checker" | "reviewer" | "confirmer" | "closer", { model: string; tools: string[]; answer?: string; timeoutMs?: number; stream?: boolean; sections: string[] }>;
+export const ROLES: Record<"reader" | "drafter" | "judge" | "checker" | "reviewer" | "confirmer" | "states" | "callers" | "rules" | "closer", { model: string; tools: string[]; answer?: string; timeoutMs?: number; stream?: boolean; sections: string[]; prompts?: string[]; effort?: string }>;
 export const FORBIDDEN_TOOLS: string[];
 export const AGENT_TIMEOUT_MS: number;
 export function methodSections(markdown: string, titles: string[]): string;

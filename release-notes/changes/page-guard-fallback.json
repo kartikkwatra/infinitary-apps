@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "page-guard-fallback",
+      "reason": "Ordinary camera and microphone calls in a task's browser work as before, so there is nothing new to see."
+    }
+  ]
+}

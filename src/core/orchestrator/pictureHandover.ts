@@ -1,5 +1,6 @@
 import type { AttachmentRef } from "@shared/attachments";
 import { attachmentPath } from "../attachments";
+import { keptCopy } from "../keptFile";
 import type { MessageFile } from "../overflow";
 import type { CrewMachines } from "../placed/crewMachines";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -103,9 +104,9 @@ export async function handOverFile(
   host: PictureHandoverHost,
   file: MessageFile,
 ): Promise<HandedFile | undefined> {
-  const intact = (await sha256OfFile(file.path).catch(() => undefined)) === file.sha256;
-  if (!intact) return undefined;
-  const path = await host.deliver(file.path, file.name, file.sha256);
+  const copy = await keptCopy(file);
+  if (!copy) return undefined;
+  const path = await host.deliver(copy, file.name, file.sha256);
   return { name: file.name, bytes: file.bytes, path };
 }
 

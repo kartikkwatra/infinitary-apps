@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Estos mismos lugares, desde cualquier tarea, hasta que los quites en Configuración",
   "allowDetailMore": "Vuelve a preguntar al llegar a {amount}",
   "allowDetailNoLimit": "Termina sin volver a preguntar",
+  "allowDetailProject": "Cualquier tarea de {project}, hasta que lo termines en Configuración",
   "allowDetailShort": {
     "plural": "uses",
     "one": "Esta lectura exacta, hasta {uses} vez",
@@ -32,6 +33,7 @@
   "allowReachAlwaysAction": "Cubre cada uso de esta acción, desde cualquier tarea, hasta que lo quites en Configuración.",
   "allowReachAlwaysActions": "Cubre cada uso de estas acciones, desde cualquier tarea, hasta que lo quites en Configuración.",
   "allowReachAlwaysSecret": "Cubre cualquier programa de cualquier tarea, hasta que lo desactives en Configuración.",
+  "allowReachEachProject": "Cubre cualquier programa de cualquier tarea del proyecto de cada fila marcada, hasta que lo termines en Configuración.",
   "allowReachEachTask": "Cubre cualquier programa de la tarea de cada fila marcada, hasta que esa tarea se cierre.",
   "allowReachHere": "Cubre {place}, desde cualquier tarea, hasta que lo quites en Configuración.",
   "allowReachHereChanges": "Cubre cualquier adición o cambio en {project}, desde cualquier tarea, hasta que lo quites en Configuración.",
@@ -39,6 +41,7 @@
   "allowReachHereRows": "Cubre las solicitudes marcadas y las posteriores en los mismos lugares, desde cualquier tarea, hasta que lo quites en Configuración.",
   "allowReachMore": "Cubre esta tarea y sus partes, hasta {amount}.",
   "allowReachNoLimit": "Cubre esta tarea y sus partes, hasta que la tarea se cierre.",
+  "allowReachProjectSecret": "Cubre cualquier programa de cualquier tarea de {project}, hasta que lo termines en Configuración.",
   "allowReachRequest": "Cubre solo esta solicitud.",
   "allowReachRun": "Cubre esta ejecución.",
   "allowReachShort": {
@@ -61,9 +64,11 @@
   "allowReachTickedRuns": "Cubre cada ejecución marcada, solo esta vez.",
   "allowRowAlways": "Siempre",
   "allowRowAlwaysHere": "Siempre aquí",
+  "allowRowEachProject": "Para cada proyecto",
   "allowRowEachTask": "Para cada tarea",
   "allowRowMore": "{amount} más",
   "allowRowNoLimit": "Sin límite para esta tarea",
+  "allowRowProject": "Para este proyecto",
   "allowRowShort": {
     "plural": "minutes",
     "one": "Durante {minutes} minuto",
@@ -99,6 +104,9 @@
   "allowWhyAsksEach": "En Configuración elegiste que este secreto pregunte cada vez.",
   "allowWhyEnded": "Tu permiso anterior para esta tarea terminó.",
   "allowWhyEndedChanged": "Tu permiso para esta tarea terminó cuando cambió la acción.",
+  "allowWhyEndedProject": "Tu permiso anterior para este proyecto terminó.",
+  "allowWhyEndedProjectPolicy": "La directiva de tu administrador desactivó tu permiso para este proyecto.",
+  "allowWhyEndedProjectSettings": "Terminaste tu permiso para este proyecto en Configuración.",
   "allowWhyEndedRule": "Tu permiso para esta tarea terminó cuando cambiaste la regla de esta acción en Configuración.",
   "allowWhyEndedSettings": "Terminaste tu permiso para esta tarea en Configuración.",
   "allowWhyFirst": "Esta tarea no había pedido esto antes.",
@@ -109,10 +117,13 @@
     "other": "Esta tarea no había pedido esto antes. Tus permisos de hoy para {count} tareas más cubrían solo esas tareas."
   },
   "allowWhyOnce": "Tu último permiso para esta tarea fue «Solo esta vez».",
+  "allowWhyOnlyAnswers": "Te pregunta solo porque, en principio, esta tarea no tenía permiso para cambiar nada.",
   "allowWhyOtherComputer": "Tu permiso para esta tarea cubría otra computadora.",
   "allowWhyOtherPlace": "Tu permiso para esta tarea cubría otro lugar.",
   "allowWhyOtherRequest": "Tu permiso para esta tarea no cubría esta solicitud.",
+  "allowWhyOtherRequestProject": "Tu permiso para este proyecto no cubría esta solicitud.",
   "allowWhyOtherSecret": "Tu permiso para esta tarea cubría otro secreto.",
   "allowWhyReplaced": "Este secreto se reemplazó después de tu permiso para esta tarea.",
+  "allowWhyReplacedProject": "Este secreto se reemplazó después de tu permiso para este proyecto.",
   "allowWhyReviewed": "La revisión automática no lo aprobó, así que te pregunta."
 }

@@ -7,6 +7,7 @@
   "allowDetailHereRows": "These same places, from any task, until removed in Settings",
   "allowDetailMore": "It asks again at {amount}",
   "allowDetailNoLimit": "It finishes without asking again",
+  "allowDetailProject": "Any task in {project}, until you end it in Settings",
   "allowDetailShort": {
     "plural": "uses",
     "one": "This exact read, up to {uses} time",
@@ -31,6 +32,7 @@
   "allowReachAlwaysAction": "Covers every use of this action, from any task, until you remove it in Settings.",
   "allowReachAlwaysActions": "Covers every use of these actions, from any task, until you remove them in Settings.",
   "allowReachAlwaysSecret": "Covers any program in any task, until you switch it off in Settings.",
+  "allowReachEachProject": "Covers any program in any task of each ticked row's project, until you end it in Settings.",
   "allowReachEachTask": "Covers any program in each ticked row's task, until that task closes.",
   "allowReachHere": "Covers {place}, from any task, until you remove it in Settings.",
   "allowReachHereChanges": "Covers any add or change in {project}, from any task, until you remove it in Settings.",
@@ -38,6 +40,7 @@
   "allowReachHereRows": "Covers the ticked requests and later ones in the same places, from any task, until you remove them in Settings.",
   "allowReachMore": "Covers this task and its parts, up to {amount}.",
   "allowReachNoLimit": "Covers this task and its parts, until the task closes.",
+  "allowReachProjectSecret": "Covers any program in any task of {project}, until you end it in Settings.",
   "allowReachRequest": "Covers this one request.",
   "allowReachRun": "Covers this run.",
   "allowReachShort": {
@@ -59,9 +62,11 @@
   "allowReachTickedRuns": "Covers each ticked run, this once.",
   "allowRowAlways": "Always",
   "allowRowAlwaysHere": "Always here",
+  "allowRowEachProject": "For each project",
   "allowRowEachTask": "For each task",
   "allowRowMore": "{amount} more",
   "allowRowNoLimit": "No limit for this task",
+  "allowRowProject": "For this project",
   "allowRowShort": {
     "plural": "minutes",
     "one": "For {minutes} minute",
@@ -94,6 +99,9 @@
   "allowWhyAsksEach": "You set this secret to ask each time in Settings.",
   "allowWhyEnded": "Your earlier yes to this task has ended.",
   "allowWhyEndedChanged": "Your yes to this task ended when the action changed.",
+  "allowWhyEndedProject": "Your earlier yes to this project has ended.",
+  "allowWhyEndedProjectPolicy": "Your administrator's policy turned off your yes to this project.",
+  "allowWhyEndedProjectSettings": "You ended your yes to this project in Settings.",
   "allowWhyEndedRule": "Your yes to this task ended when you changed this action's rule in Settings.",
   "allowWhyEndedSettings": "You ended your yes to this task in Settings.",
   "allowWhyFirst": "This task has not asked for this before.",
@@ -103,10 +111,13 @@
     "other": "This task has not asked for this before. Your yes to {count} other tasks today covered only those tasks."
   },
   "allowWhyOnce": "Your last yes to this task was Only this time.",
+  "allowWhyOnlyAnswers": "It asks only because this task was not originally allowed to change anything.",
   "allowWhyOtherComputer": "Your yes to this task covered another computer.",
   "allowWhyOtherPlace": "Your yes to this task covered another place.",
   "allowWhyOtherRequest": "Your yes to this task did not cover this request.",
+  "allowWhyOtherRequestProject": "Your yes to this project did not cover this request.",
   "allowWhyOtherSecret": "Your yes to this task covered another secret.",
   "allowWhyReplaced": "This secret was replaced after your yes to this task.",
+  "allowWhyReplacedProject": "This secret was replaced after your yes to this project.",
   "allowWhyReviewed": "The automatic review did not pass it, so it asks you."
 }

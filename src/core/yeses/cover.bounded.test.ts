@@ -26,6 +26,14 @@ import { type ActionWrite, type ApiWrite, cover, type OutsideCaller } from "./ou
  *     Settings rule covers the whole action, so its place does not matter.
  * R5: a yes in words passes only the writes the captain's answer A allows:
  *     on the task's own project or through the github.com sign-in.
+ * R10 (the captain, of a task that only answers: "Always ask, whatever
+ *     lasting yes is saved", and "make it clear the ask is only triggered
+ *     because the task is not originally allowed to change anything"): a
+ *     task that only answers sends no change on any yes but Allow for this
+ *     task, and its answer says the task is the reason exactly when the
+ *     same write from a task meant to change things would have gone and the
+ *     crew's mode does not keep it, which gives its own reason first
+ *     (`mode.bounded.test.ts`).
  * R8 (part 3): a yes from the action gate passes no write named with it.
  * And the split part 3 closes: one write to another repository that goes
  * on a place yes as an action call now asks through that same connection
@@ -37,19 +45,21 @@ import { type ActionWrite, type ApiWrite, cover, type OutsideCaller } from "./ou
 const EFFECTS = ["reads", "changes", "sends"] as const;
 const BOOLS = [false, true] as const;
 
-/** Every caller of an action call: the first mate, a panel, a crewmate, a reader's crewmate. */
+/** Every caller of an action call: the first mate, a panel, a crewmate, a reader's, and one of a task that answers, with and without an outside action. */
 const ACTION_CALLERS: OutsideCaller[] = [
   { kind: "firstmate" },
   { kind: "panel" },
   { kind: "task", taskId: "t-1", reader: false, mode: "full" },
   { kind: "task", taskId: "t-1", reader: true, mode: "full" },
+  { kind: "task", taskId: "t-1", reader: false, mode: "full", answers: true },
+  { kind: "task", taskId: "t-1", reader: false, mode: "full", answers: true, sideEffect: true },
 ];
 
 /** The yeses an action call may hold, in the order the plan gives (typed yeses, step 3). */
 const TYPED_ORDER = ["always", "group", "place-asks", "place", "task"] as const;
 
 describe("one check for an action call", () => {
-  it("R1 and R3: goes on exactly the first typed yes that holds, and a reader's change or send never goes", () => {
+  it("R1, R3 and R10: goes on exactly the first typed yes that holds, a reader's change or send never goes, and an answer task's goes on its own task's yes alone", () => {
     let cases = 0;
     for (const caller of ACTION_CALLERS)
       for (const effect of EFFECTS)
@@ -105,6 +115,24 @@ describe("one check for an action call", () => {
                       ).toEqual([]);
                       continue;
                     }
+                    if (
+                      caller.kind === "task" &&
+                      caller.answers &&
+                      !caller.sideEffect &&
+                      effect !== "reads"
+                    ) {
+                      const lasting = rule || group || placeAsks || place;
+                      expect(answer, label).toEqual(
+                        task
+                          ? { goes: "task" }
+                          : {
+                              asks: true,
+                              screen: false,
+                              ...(lasting ? { onlyAnswers: true } : {}),
+                            },
+                      );
+                      continue;
+                    }
                     // Allow for this task covers only its own task's crewmate.
                     const first = TYPED_ORDER.find(
                       (source) => held[source] && (source !== "task" || caller.kind === "task"),
@@ -118,7 +146,7 @@ describe("one check for an action call", () => {
                       expect(read.at(-1), label).toBe(named);
                     }
                   }
-    expect(cases).toBe(4 * 3 * 2 * 2 * 2 * 2 * 2 * 2);
+    expect(cases).toBe(6 * 3 * 2 * 2 * 2 * 2 * 2 * 2);
   });
 });
 
@@ -136,7 +164,7 @@ const STANDING = {
 };
 
 describe("one check for an API write", () => {
-  it("R1, R3 and R5: goes on its own project or a standing yes in words only where answer A lets words pass", () => {
+  it("R1, R3, R5 and R10: goes on its own project or a standing yes in words only where answer A lets words pass, and on no words for a task that only answers", () => {
     let cases = 0;
     // A run start is always on the task's own project (`startsRun`), so only an own write varies it.
     for (const signIn of SIGN_INS)
@@ -184,9 +212,13 @@ describe("one check for an API write", () => {
                   const project = signIn.via === "project";
                   const heldOnOwn = (answers || sideEffect) && !runStart;
                   const goesAtOnce = !reader && project && own && !heldOnOwn;
-                  // Answer A: words pass on the task's own project or through the github.com sign-in, never for a reader.
+                  const onlyAnswers = answers && !sideEffect && !reader;
+                  // Answer A: words pass on the task's own project or through the github.com sign-in,
+                  // never for a reader or a task that only answers.
                   const wordsMayPass =
-                    !reader && (signIn.via === "account" || (project && own && heldOnOwn));
+                    !reader &&
+                    !onlyAnswers &&
+                    (signIn.via === "account" || (project && own && heldOnOwn));
 
                   if (reader) {
                     expect("goes" in answer, label).toBe(false);
@@ -197,6 +229,11 @@ describe("one check for an API write", () => {
                     expect(asked, label).toEqual([]);
                     continue;
                   }
+                  // A task meant to change things sends its own project's write at once, and one
+                  // through the github.com sign-in on a yes in words that still stands.
+                  const goesOtherwise =
+                    (project && own) || (signIn.via === "account" && allowance === STANDING.card);
+                  expect("onlyAnswers" in answer, label).toBe(onlyAnswers && goesOtherwise);
                   if (allowance === undefined) {
                     expect(answer, label).toMatchObject({
                       asks: true,
@@ -209,7 +246,8 @@ describe("one check for an API write", () => {
                       keep: { soft: false },
                       passedNothing: allowance,
                     });
-                    expect(asked, label).toEqual([]);
+                    // Read only to say why it asks.
+                    if (!onlyAnswers) expect(asked, label).toEqual([]);
                   } else if (allowance === STANDING.card) {
                     expect(answer, label).toEqual({
                       goes: "words",
@@ -273,7 +311,9 @@ describe("one check for an API write", () => {
                   }
                   expect("goes" in answer, label).toBe(false);
                   const wordsMayPass =
-                    !reader && (signIn.via === "account" || (project && own && heldOnOwn));
+                    !reader &&
+                    !(answers && !sideEffect) &&
+                    (signIn.via === "account" || (project && own && heldOnOwn));
                   if (wordsMayPass)
                     expect(answer, label).toEqual({
                       refused: "gate-yes",

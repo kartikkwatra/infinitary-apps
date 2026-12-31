@@ -19,6 +19,8 @@ import { WaitAnswers } from "./waitAnswers";
 const ADOPTER_PID = 1;
 export const CALLER_GONE = "The run's caller has ended, so the run left the line; nothing started.";
 // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+const NOT_RUNNING = "The run's process is not running; nothing started.";
+// i18n-exempt: a refusal the crewmate's command reads, served to a model in English
 export const MOVING_KEEPS_PLACE =
   "It keeps its place in line until the move ends, and you will be woken then.";
 /** What a run that leaves for its task's move prints through its wrapper; the crewmate reads it. */
@@ -108,6 +110,7 @@ export type LoadClaimHost = {
   snapshot: () => LoadSnapshot;
   runOf: (id: string) => LoadRun;
   rowsFor: (pid: number) => Promise<ProcessReading[] | null>;
+  groupExists: (group: number) => boolean;
   most: () => number | undefined;
   empty: () => LoadDemand | undefined;
   /** Whether this computer's System resource scheduler is on (`LoadLine` option `scheduler`). */
@@ -237,7 +240,9 @@ export class LoadClaims {
     this.host.check();
     // A Windows leader's group is set below in the sampler's shared table too,
     // which is what the job it now leads makes true for later readings.
-    const row = rows?.find((row) => row.pid === input.pid);
+    // An ask held here outlives a killed wrapper, which stays listed as exited until its
+    // parent reaps it: joining again for it would spend the place its run just kept.
+    const row = rows?.find((row) => row.pid === input.pid && !row.exited);
     if (!row) {
       // The move may have been asked during the read; a claim not yet told to start leaves.
       if (rows === null && !input.parent) this.refuseLeaving(taskId, input.pid);
@@ -268,7 +273,7 @@ export class LoadClaims {
         this.host.journal({ event: "unread", taskId, demand });
         return { answer: { state: "waiting", ahead: 0, reason: "unavailable" }, verified: false };
       }
-      throw new Error("The run's process is not running; nothing started.");
+      throw new Error(NOT_RUNNING);
     }
     if (input.parent) {
       const parent = this.host
@@ -292,7 +297,7 @@ export class LoadClaims {
     const most = this.host.scheduled() ? this.host.most() : undefined;
     if (most !== undefined && demand.memoryBytes > most && !this.host.options.overridden?.(taskId))
       throw new Error(
-        `This run declares ${Math.ceil(demand.memoryBytes / MIB)} MiB of memory, more than this computer can ever give one run. Declare at most ${Math.floor(most / MIB)} MiB, ${most === this.host.options.crewCeiling?.() ? "the memory ceiling every task's programs share here" : "its installed memory less the margin"}; nothing started.`,
+        `This run declares ${Math.ceil(demand.memoryBytes / MIB)} MiB of memory, more than this computer can ever give one run. Declare at most ${Math.floor(most / MIB)} MiB, ${most === this.host.options.crewCeiling?.() ? "the most every task's programs together can hold here before the system slows them or refuses them memory" : "its installed memory less the margin"}; nothing started.`,
       );
     const existing = this.host
       .held()
@@ -311,6 +316,9 @@ export class LoadClaims {
       );
     const gone = this.host.left.get(`${row.pid}:${row.started}`);
     if (gone) throw new Error(gone);
+    // The table may be seconds old (`rowsFor`), so it still lists a wrapper the line has just
+    // seen end: a new hold for it would spend the place its ended run keeps.
+    if (!existing && !this.host.groupExists(row.pid)) throw new Error(NOT_RUNNING);
     const byPid = new Map(rows?.map((row) => [row.pid, row]));
     // Only a leader with no parent the system can name takes the caller the wrapper names.
     const named =

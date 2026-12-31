@@ -1,6 +1,7 @@
 import { type Said, said, saidPart } from "@shared/i18n/said";
 import type { IntegrationAllowance } from "@shared/writeAsk";
 import { type IntegrationYeses, scopeOf } from "../yeses/integrationYeses";
+import type { ActionSource } from "../yeses/outsideYeses";
 import type { IntegrationAskStore } from "./askStore";
 import type { IntegrationActionSpec, IntegrationAnswer } from "./binding";
 import {
@@ -91,6 +92,43 @@ function declined(
   );
 }
 
+/** How a call that needed no click ended, as its timeline line closes. */
+function endedPart(name: string, answer: IntegrationAnswer, unknown: true | undefined) {
+  if (unknown) return saidPart("recordNoteHostJobCallUnknown");
+  if (answer.confirm) return saidPart("recordNoteHostJobCallAsks", { connection: name });
+  return saidPart(answer.refused ? "recordNoteHostJobCallRefused" : "recordNoteHostJobCallRan");
+}
+
+/** Each saved yes as the person met it: its rule in Settings, or the button they pressed. */
+const SAVED_YES = {
+  always: "recordNoteYesSettings",
+  group: "recordNoteYesSettings",
+  place: "integrationsAskAlwaysHere",
+  task: "integrationsAskTask",
+} as const;
+
+/**
+ * The task's timeline line for a change or send a saved yes let run with no
+ * card, naming that yes. Undefined for a read, and where the place asks the
+ * person itself (`place-asks`), which is no yes of theirs.
+ */
+export function savedYesLine(
+  yes: ActionSource,
+  at: { spec: IntegrationActionSpec; view: { name: string } },
+  input: unknown,
+  answer: IntegrationAnswer,
+  unknown: true | undefined,
+): Said | undefined {
+  if (yes === "place-asks" || yes === "reader" || at.spec.effect === "reads") return undefined;
+  return said("recordNoteSavedYes", {
+    yes: saidPart(SAVED_YES[yes]),
+    action: at.spec.name,
+    connection: at.view.name,
+    words: scopeOf(at.spec, input).words,
+    ended: endedPart(at.view.name, answer, unknown),
+  });
+}
+
 /** The task's timeline line for a placed call: the request, the yes's card and lines, and how it ended. */
 export function placedLine(
   placed: PlacedCall & { spec: { name: string }; view: { name: string } },
@@ -99,13 +137,6 @@ export function placedLine(
 ): Said {
   const { request, yes } = placed;
   const name = placed.view.name;
-  const ended = unknown
-    ? saidPart("recordNoteHostJobCallUnknown")
-    : answer.confirm
-      ? saidPart("recordNoteHostJobCallAsks", { connection: name })
-      : answer.refused
-        ? saidPart("recordNoteHostJobCallRefused")
-        : saidPart("recordNoteHostJobCallRan");
   return said("recordNoteHostJobCallPlaced", {
     action: placed.spec.name,
     connection: name,
@@ -114,6 +145,6 @@ export function placedLine(
     path: request.path,
     card: yes.card,
     words: yes.words,
-    ended,
+    ended: endedPart(name, answer, unknown),
   });
 }

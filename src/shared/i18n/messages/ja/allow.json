@@ -7,6 +7,7 @@
   "allowDetailHereRows": "これらと同じ場所。どのタスクからでも、設定で削除するまで",
   "allowDetailMore": "{amount} でもう一度確認します",
   "allowDetailNoLimit": "もう確認せずに最後まで進みます",
+  "allowDetailProject": "{project} のどのタスクでも、設定で終了するまで",
   "allowDetailShort": {
     "plural": "uses",
     "other": "この読み取りだけを {uses} 回まで"
@@ -30,6 +31,7 @@
   "allowReachAlwaysAction": "このアクションのすべての使用が対象です。どのタスクからでも、設定で削除するまで続きます。",
   "allowReachAlwaysActions": "これらのアクションのすべての使用が対象です。どのタスクからでも、設定で削除するまで続きます。",
   "allowReachAlwaysSecret": "どのタスクのどのプログラムも対象です。設定でオフにするまで続きます。",
+  "allowReachEachProject": "チェックした各行のプロジェクトの、どのタスクのどのプログラムも対象です。設定で終了するまで続きます。",
   "allowReachEachTask": "チェックした各行のタスク内のどのプログラムも対象です。そのタスクが閉じるまで続きます。",
   "allowReachHere": "{place} が対象です。どのタスクからでも、設定で削除するまで続きます。",
   "allowReachHereChanges": "{project} 内の追加や変更すべてが対象です。どのタスクからでも、設定で削除するまで続きます。",
@@ -37,6 +39,7 @@
   "allowReachHereRows": "チェックしたリクエストと、同じ場所への今後のリクエストが対象です。どのタスクからでも、設定で削除するまで続きます。",
   "allowReachMore": "このタスクとその各部分が対象です。{amount} まで続きます。",
   "allowReachNoLimit": "このタスクとその各部分が対象です。タスクが閉じるまで続きます。",
+  "allowReachProjectSecret": "{project} のどのタスクのどのプログラムも対象です。設定で終了するまで続きます。",
   "allowReachRequest": "このリクエストだけが対象です。",
   "allowReachRun": "今回の実行だけが対象です。",
   "allowReachShort": {
@@ -57,9 +60,11 @@
   "allowReachTickedRuns": "チェックした各実行が、今回だけ対象です。",
   "allowRowAlways": "常に",
   "allowRowAlwaysHere": "ここでは常に",
+  "allowRowEachProject": "各プロジェクトで",
   "allowRowEachTask": "各タスクで",
   "allowRowMore": "さらに {amount}",
   "allowRowNoLimit": "このタスクは上限なし",
+  "allowRowProject": "このプロジェクトで",
   "allowRowShort": {
     "plural": "minutes",
     "other": "{minutes} 分間"
@@ -89,6 +94,9 @@
   "allowWhyAsksEach": "設定で、このシークレットは毎回確認するようになっています。",
   "allowWhyEnded": "このタスクへの以前の許可は終了しました。",
   "allowWhyEndedChanged": "アクションが変わったため、このタスクへの許可は終了しました。",
+  "allowWhyEndedProject": "このプロジェクトへの以前の許可は終了しました。",
+  "allowWhyEndedProjectPolicy": "管理者のポリシーで、このプロジェクトへの許可がオフになりました。",
+  "allowWhyEndedProjectSettings": "設定でこのプロジェクトへの許可を終了しました。",
   "allowWhyEndedRule": "設定でこのアクションのルールを変更したため、このタスクへの許可は終了しました。",
   "allowWhyEndedSettings": "設定でこのタスクへの許可を終了しました。",
   "allowWhyFirst": "このタスクがこれを求めるのは初めてです。",
@@ -97,10 +105,13 @@
     "other": "このタスクがこれを求めるのは初めてです。今日ほかの {count} 件のタスクに出した許可は、それぞれのタスクだけが対象でした。"
   },
   "allowWhyOnce": "このタスクへの前回の許可は「今回のみ」でした。",
+  "allowWhyOnlyAnswers": "確認する理由は、このタスクにもともと変更が許可されていなかったことだけです。",
   "allowWhyOtherComputer": "このタスクへの許可は別のコンピューターが対象でした。",
   "allowWhyOtherPlace": "このタスクへの許可は別の場所が対象でした。",
   "allowWhyOtherRequest": "このタスクへの許可は、このリクエストを対象としていませんでした。",
+  "allowWhyOtherRequestProject": "このプロジェクトへの許可は、このリクエストを対象としていませんでした。",
   "allowWhyOtherSecret": "このタスクへの許可は別のシークレットが対象でした。",
   "allowWhyReplaced": "このタスクへの許可のあと、このシークレットは置き換えられました。",
+  "allowWhyReplacedProject": "このプロジェクトへの許可のあと、このシークレットは置き換えられました。",
   "allowWhyReviewed": "自動レビューを通らなかったため、確認します。"
 }

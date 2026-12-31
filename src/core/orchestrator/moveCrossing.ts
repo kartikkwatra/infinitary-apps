@@ -12,8 +12,10 @@ import type { MovedFolder } from "../workspace/workMove";
  *
  * Each row names one outcome for each way a task leaves a computer: off a
  * computer that runs work in reach (`computer`), off the first mate's own
- * computer (`home`), and off a computer out of reach (`away`, docs/helper.md,
- * "Moving a task off a computer that is out of reach"). A move hands the
+ * computer (`home`), off a computer out of reach (`away`, docs/helper.md,
+ * "Moving a task off a computer that is out of reach"), and out of a cloud
+ * sandbox onto the first mate's own computer (`cloud`,
+ * docs/helper/off-a-cloud-sandbox.md). A move hands the
  * task's first mate's own move (`joined`, docs/devices.md, "The work already
  * there") none of these: that one takes the work over where it already is.
  *
@@ -27,9 +29,14 @@ import type { MovedFolder } from "../workspace/workMove";
  */
 
 /** How a task leaves the computer it ran on. */
-export type MovePath = "computer" | "home" | "away";
+export type MovePath = "computer" | "home" | "away" | "cloud";
 
-export const MOVE_PATHS = ["computer", "home", "away"] as const satisfies readonly MovePath[];
+export const MOVE_PATHS = [
+  "computer",
+  "home",
+  "away",
+  "cloud",
+] as const satisfies readonly MovePath[];
 
 /**
  * One outcome for a move. `told` is what the new conversation's first
@@ -76,6 +83,10 @@ export type CrossingRow = {
   readonly where: StoreWhere;
 } & { readonly [P in MovePath]: Outcome };
 
+// i18n-exempt: an outcome for the build and its readers, never shown to a person
+const SECRET_PROJECT_CROSSES =
+  "the captain's yes names the task's project and no computer, so a run where the task lands needs no card (docs/secrets.md)";
+
 /**
  * What a move waits for, as the task's record says it ("Moves to Mac mini
  * once its crewmate's current turn ends"). Written out rather than built with
@@ -113,6 +124,10 @@ export const MOVE_CROSSING = {
         "nothing on a computer out of reach can be packed; the task continues from the commit the first mate's computer holds, and the copy is kept there until the task moves back or closes",
       told: "commits after the one you continue from, edits you had not committed and files git did not track, in the working copy kept there",
     },
+    cloud: {
+      crosses:
+        "brought by git to the task's clone on the first mate's computer, which is its working copy from then on",
+    },
   },
   keptIgnored: {
     store: "Ignored files the ask names in keep",
@@ -122,6 +137,7 @@ export const MOVE_CROSSING = {
     away: {
       staysBehind: "keep cannot name files on a computer out of reach, so the ask refuses it",
     },
+    cloud: { crosses: "brought file by file, as the ask's keep names them" },
   },
   ignoredFiles: {
     store: "Other files git ignores, such as build output",
@@ -138,6 +154,10 @@ export const MOVE_CROSSING = {
       staysBehind: "they stay in the working copy kept there",
       told: "files git ignores, in the working copy kept there",
     },
+    cloud: {
+      ends: "they go with the sandbox, deleted once the task runs on the first mate's computer",
+      told: "files git ignores that the move was not asked to keep, and what your commands installed, which went with the sandbox",
+    },
   },
   dependencies: {
     store: "Installed dependencies",
@@ -145,6 +165,7 @@ export const MOVE_CROSSING = {
     computer: { madeAgain: "installed again where it lands before its first turn there" },
     home: { madeAgain: "installed again where it lands before its first turn there" },
     away: { madeAgain: "installed again where it lands before its first turn there" },
+    cloud: { madeAgain: "installed again where it lands before its next turn there" },
   },
   createdBranches: {
     store: "Branches the task created through the computer's git endpoint",
@@ -161,6 +182,10 @@ export const MOVE_CROSSING = {
       staysBehind:
         "nothing on a computer out of reach can be read; where it lands, a push to one of them is refused until the task opens its change from it",
     },
+    cloud: {
+      crosses:
+        "the first mate's computer's git endpoint holds them already, so nothing has to move",
+    },
   },
   taskFolders: {
     store: "Task folders: evidence, card bodies, source cards, conversations, handed files",
@@ -173,6 +198,10 @@ export const MOVE_CROSSING = {
       staysBehind:
         "only what the first mate's computer held of them crosses; what was written there stays with the copy kept there",
       told: "the evidence, card bodies and handed files you wrote there that the first mate's computer did not hold",
+    },
+    cloud: {
+      crosses:
+        "brought whole to the same paths, where the first mate's computer keeps them already",
     },
   },
   temp: {
@@ -191,6 +220,10 @@ export const MOVE_CROSSING = {
       staysBehind: "they stay in the task's folder kept there",
       told: "the files in your temporary folder there",
     },
+    cloud: {
+      ends: "only the files a command of the app named came to the first mate's computer; the rest goes with the sandbox",
+      told: "the files in your temporary folder that no command of the app named, which went with the sandbox",
+    },
   },
   share: {
     store: "A panel or runbook drafted to share",
@@ -207,6 +240,7 @@ export const MOVE_CROSSING = {
     away: {
       madeAgain: "only the first mate's computer drafts one, so a computer out of reach holds none",
     },
+    cloud: { crosses: "its files are on the first mate's computer already" },
   },
   conversation: {
     store: "Conversation",
@@ -225,6 +259,9 @@ export const MOVE_CROSSING = {
     away: {
       madeAgain:
         "a new conversation opens there, told what stayed behind; the earlier one closes there once that computer is back",
+    },
+    cloud: {
+      crosses: "the same conversation goes on, since it was always on the first mate's computer",
     },
   },
   conversationState: {
@@ -247,6 +284,7 @@ export const MOVE_CROSSING = {
       madeAgain:
         "the new conversation keeps its own there; the old ones stay with the copy kept there",
     },
+    cloud: { crosses: "it was always on the first mate's computer" },
   },
   homeEventPlace: {
     store: "The first mate's computer's place in that computer's events",
@@ -262,6 +300,9 @@ export const MOVE_CROSSING = {
     away: {
       madeAgain:
         "the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start",
+    },
+    cloud: {
+      madeAgain: "a task on the first mate's own computer has none, before the move and after",
     },
   },
   stay: {
@@ -279,6 +320,10 @@ export const MOVE_CROSSING = {
       madeAgain:
         "the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped",
     },
+    cloud: {
+      madeAgain:
+        "the move takes the stay at its pause and its commit begins the task's next open stay on the first mate's computer, or gives the same one back open when the work did not come",
+    },
   },
   modelAccount: {
     store: "Model account",
@@ -286,6 +331,7 @@ export const MOVE_CROSSING = {
     computer: { madeAgain: "bound to an account of the destination that serves the task's model" },
     home: { madeAgain: "bound to an account of the destination that serves the task's model" },
     away: { madeAgain: "bound to an account of the destination that serves the task's model" },
+    cloud: { crosses: "the same conversation keeps its account" },
   },
   crewTurn: {
     store: "The crewmate's turn under way",
@@ -296,6 +342,7 @@ export const MOVE_CROSSING = {
       ends: "nothing on a computer out of reach can be waited for; a turn still running there ends when its conversation closes once that computer is back",
       told: "a turn of yours still running there, which ends once that computer is back",
     },
+    cloud: { waits: WAITS.turn },
   },
   runningCommands: {
     store: "Running commands and heavy runs",
@@ -309,6 +356,7 @@ export const MOVE_CROSSING = {
       ends: "nothing on a computer out of reach can be waited for; what still runs there ends when its conversation closes once that computer is back",
       told: "commands you started there that were still running, which end once that computer is back",
     },
+    cloud: { waits: WAITS.commands },
   },
   linePlaces: {
     store: "Heavy runs waiting in line, and their places",
@@ -322,6 +370,7 @@ export const MOVE_CROSSING = {
         "they leave this computer's line keeping their place, which goes to the destination's line",
     },
     away: { crosses: "their places go to the destination's line" },
+    cloud: { madeAgain: "a sandbox's runs take no place in a computer's line, so none is held" },
   },
   stops: {
     store: "Registered stops",
@@ -344,10 +393,14 @@ export const MOVE_CROSSING = {
       ends: "the close of the kept copy runs them once that computer is back",
       told: "the stops you registered there, which run once that computer is back",
     },
+    cloud: {
+      ends: "they run in the sandbox once the task has left it and before it is deleted; anything else that runs there ends with it",
+      told: "the stops you registered in the sandbox, which ran there before it went, and every program still running in it",
+    },
   },
   container: {
     store: "The container its commands run in",
-    where: { taskFolder: ["environment.json"] },
+    where: { taskFolder: ["environment.json", "environment-left.json", "environment-files.json"] },
     computer: {
       madeAgain:
         "a new one is opened where it lands; the close of the old copy there destroys the old one, and what a command installed outside the task's folders goes with it",
@@ -359,6 +412,10 @@ export const MOVE_CROSSING = {
     away: {
       madeAgain:
         "a new one is opened where it lands; the close of the kept copy destroys the old one once that computer is back, and what a command installed outside the task's folders goes with it",
+    },
+    cloud: {
+      madeAgain:
+        "one is opened on the first mate's computer when the project's Runs in names one; the sandbox is deleted once its stops have run, and what a command installed outside the task's folders goes with it",
     },
   },
   keptJobs: {
@@ -380,6 +437,7 @@ export const MOVE_CROSSING = {
       staysBehind: "the captain asked to keep it running; nothing reaches a computer out of reach",
       told: "the jobs the captain asked you to keep, which keep running there",
     },
+    cloud: { madeAgain: "no job is kept in a sandbox, so none is held" },
   },
   yeses: {
     store: "Already allowed yeses and policies",
@@ -393,6 +451,15 @@ export const MOVE_CROSSING = {
     away: {
       crosses: "the new conversation's first turn serves the task's current list and policies",
     },
+    cloud: { crosses: "they stay on the task's record" },
+  },
+  secretProjectYeses: {
+    store: "Secrets For this project",
+    where: { held: "the first mate's computer's project uses, each bound to a project" },
+    computer: { crosses: SECRET_PROJECT_CROSSES },
+    home: { crosses: SECRET_PROJECT_CROSSES },
+    away: { crosses: SECRET_PROJECT_CROSSES },
+    cloud: { crosses: SECRET_PROJECT_CROSSES },
   },
   secretAllowances: {
     store: "Secrets Allow for this task",
@@ -414,6 +481,11 @@ export const MOVE_CROSSING = {
         "the captain's yes named that computer, so a run where the task lands asks again (docs/secrets.md)",
       told: "any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again",
     },
+    cloud: {
+      staysBehind:
+        "the captain's yes named the sandbox, so a run on the first mate's computer asks again (docs/secrets.md)",
+      told: "any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again",
+    },
   },
   browserPage: {
     store: "The task browser's page",
@@ -423,6 +495,10 @@ export const MOVE_CROSSING = {
     away: {
       ends: "nothing on a computer out of reach can be waited for; its page closes there once that computer is back",
       told: "your task browser's page there, which closes once that computer is back",
+    },
+    cloud: {
+      crosses:
+        "the task's browser was always on the first mate's computer, and its page stays open",
     },
   },
   browserSignIns: {
@@ -443,6 +519,7 @@ export const MOVE_CROSSING = {
         "each computer keeps its own browser sign-ins, and nothing of them crosses (docs/task-browser.md)",
       told: "the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have",
     },
+    cloud: { crosses: "the task's browser was always on the first mate's computer" },
   },
   cardCopies: {
     store: "Card pictures staged for the first mate's computer",
@@ -459,6 +536,7 @@ export const MOVE_CROSSING = {
       madeAgain:
         "the first mate's computer holds every picture a card showed; the destination stages its own",
     },
+    cloud: { crosses: "they are on the first mate's computer already" },
   },
   moveRecord: {
     store: "The move's own record",
@@ -478,6 +556,10 @@ export const MOVE_CROSSING = {
       madeAgain:
         "the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes once the new conversation opens",
     },
+    cloud: {
+      madeAgain:
+        "the commit says once that the task runs on the first mate's computer, the step that ends the move writes its one ending, and the move's record goes when the sandbox is deleted",
+    },
   },
   homeCopy: {
     store: "The commit the first mate's computer holds of the task",
@@ -494,6 +576,9 @@ export const MOVE_CROSSING = {
       madeAgain:
         "cleared at the commit; the next turn's end where it lands brings the branch home again",
     },
+    cloud: {
+      madeAgain: "cleared at the commit; the working copy itself is on the first mate's computer",
+    },
   },
   awayCopies: {
     store: "Copies kept on a computer the task left while out of reach",
@@ -503,6 +588,9 @@ export const MOVE_CROSSING = {
     },
     home: { staysBehind: "each stays listed until the task moves back to that computer or closes" },
     away: { crosses: "the commit adds the copy it leaves there" },
+    cloud: {
+      staysBehind: "each stays listed until the task moves back to that computer or closes",
+    },
   },
   modelSwitch: {
     store: "A switch to another model waiting for the turn's end",
@@ -513,6 +601,7 @@ export const MOVE_CROSSING = {
       crosses:
         "nothing on a computer out of reach can be waited for; the switch waits on the task's record and goes on where the task lands",
     },
+    cloud: { waits: WAITS.modelSwitch },
   },
   effortSwitch: {
     store: "A change of reasoning effort waiting for the turn's end",
@@ -528,6 +617,10 @@ export const MOVE_CROSSING = {
     away: {
       crosses:
         "the task's own effort took the change at once; the first open where the task lands opens at it and spends the waiting change",
+    },
+    cloud: {
+      crosses:
+        "the task's own effort took the change at once; the next open spends the waiting change",
     },
   },
   computerChoice: {
@@ -545,6 +638,7 @@ export const MOVE_CROSSING = {
       staysBehind:
         "each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold",
     },
+    cloud: { staysBehind: "neither is kept of a task in a cloud sandbox" },
   },
   waitMoves: {
     store: "What the app's moves for a wait in line remember",
@@ -560,6 +654,9 @@ export const MOVE_CROSSING = {
     away: {
       crosses:
         "when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer",
+    },
+    cloud: {
+      crosses: "a stay the captain chose names one computer; the rest is read where the task lands",
     },
   },
 } as const satisfies Record<string, CrossingRow>;
@@ -591,7 +688,7 @@ export const NOT_ABOUT_A_STAY = {
   startNotice: "the words its start said",
   backlogSince: "whether it waits in the backlog, wherever it runs",
   runsIn:
-    "what its commands run in, on whichever computer it is: a move opens a new container there",
+    "what its commands run in, on whichever computer it is: a move opens a new container there, and one out of a cloud sandbox takes the project's Runs in",
 } as const satisfies Partial<Record<StayField, string>>;
 
 /** Fails the build when `T` names anything: each name is a record field with no row. */

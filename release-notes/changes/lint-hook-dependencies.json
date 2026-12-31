@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "lint-hook-dependencies",
+      "reason": "Eleven hook dependencies are named or held steady to satisfy a stricter linter; the app behaves the same."
+    }
+  ]
+}

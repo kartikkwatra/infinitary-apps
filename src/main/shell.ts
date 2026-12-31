@@ -1228,6 +1228,7 @@ export class Shell {
       name: this.options.deviceName,
       ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
       ...(this.options.findHome ? { find: this.options.findHome } : {}),
+      ...(this.options.waits ? { waits: this.options.waits } : {}),
       ...(this.options.view?.link ? { link: this.options.view.link } : {}),
       ...(this.options.privateNetwork ? { privateNetwork: this.options.privateNetwork } : {}),
       ...(carriedOn ? { carriedOn: carriedOn.at, from: carriedOn.from } : {}),

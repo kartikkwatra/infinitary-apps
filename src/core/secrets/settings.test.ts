@@ -1652,7 +1652,7 @@ describe("trusted Secrets settings", () => {
     type Work = Awaited<ReturnType<typeof work>>;
     type Reading = (settings: SecretsSettings, w: Work) => Promise<void>;
     const crew = (settings: SecretsSettings) => settings.commandFor({ task: "task-a" });
-    const use = (id: string) => ({
+    const asked = (id: string) => ({
       id,
       reason: "Read my next planning meeting",
       broker: "calendar",
@@ -1699,18 +1699,18 @@ describe("trusted Secrets settings", () => {
       [
         "an app service's broker",
         {
-          locked: async (s) => expect((await s.broker(use("before"))).state).toBe("unavailable"),
-          unlocked: async (s) => expect((await s.broker(use("after"))).state).toBe("waiting"),
+          locked: async (s) => expect((await s.broker(asked("before"))).state).toBe("unavailable"),
+          unlocked: async (s) => expect((await s.broker(asked("after"))).state).toBe("waiting"),
         },
       ],
       [
         "an app service's use",
         {
           locked: async (s) =>
-            expect(await s.use(use("before"))).toEqual({ state: "unavailable", why: "locked" }),
+            expect(await s.use(asked("before"))).toEqual({ state: "unavailable", why: "locked" }),
           unlocked: async (s, w) => {
             const raised = w.f.cards.length;
-            const using = s.use(use("after"));
+            const using = s.use(asked("after"));
             await vi.waitFor(() => expect(w.f.cards).toHaveLength(raised + 1));
             await w.f.click(SECRETS_WORDS.once, w.f.cards.at(-1), s);
             expect(await using).toMatchObject({ state: "completed" });

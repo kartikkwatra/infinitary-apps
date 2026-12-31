@@ -2,7 +2,12 @@ import { createServer, type Server } from "node:http";
 import type { CustomApiConnectInput, CustomApiView } from "@shared/customApi";
 import { type CustomHomeConnection, customHomeDefinition } from "@shared/customApiFile";
 import { afterEach, expect, it } from "vitest";
-import { customChatCall, customChatText } from "../../../tests/helpers/customApiDialect";
+import {
+  customChatCall,
+  customChatText,
+  customResponsesCall,
+  customResponsesText,
+} from "../../../tests/helpers/customApiDialect";
 import { vault } from "./customApiAccountsFixture";
 
 // INF-8364's plan, part 4, as the captain answered its question 2 ("Yes,
@@ -31,7 +36,7 @@ async function gateway(options: {
   pictures?: ReadonlySet<string>;
   held?: string;
 }) {
-  const checks: { model: string; key: string }[] = [];
+  const checks: { model: string; key: string; cache?: unknown }[] = [];
   let released = false;
   const holding: (() => void)[] = [];
   const server = createServer((req, res) => {
@@ -50,9 +55,13 @@ async function gateway(options: {
         res.end(JSON.stringify({ data: options.listed.map((id) => ({ id })) }));
         return;
       }
-      const body = JSON.parse(raw || "{}") as { model?: string };
+      const body = JSON.parse(raw || "{}") as { model?: string; prompt_cache_options?: unknown };
       const model = body.model ?? "";
-      checks.push({ model, key: req.headers.authorization?.split(" ")[1] ?? "" });
+      checks.push({
+        model,
+        key: req.headers.authorization?.split(" ")[1] ?? "",
+        cache: body.prompt_cache_options,
+      });
       if (model === options.held && !released)
         await new Promise<void>((resolve) => holding.push(resolve));
       if (options.refused?.has(model)) {
@@ -61,13 +70,18 @@ async function gateway(options: {
         return;
       }
       res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const responses = req.url?.endsWith("/responses");
+      const text = responses ? customResponsesText : customChatText;
       if (raw.includes("data:image/png;base64,"))
-        res.end(customChatText(options.pictures?.has(model) ? "47" : "unknown"));
+        res.end(text(options.pictures?.has(model) ? "47" : "unknown"));
       else
         res.end(
-          raw.includes('"role":"tool"')
-            ? customChatText(TOKEN)
-            : customChatCall("firstmate_echo", JSON.stringify({ text: TOKEN })),
+          raw.includes('"role":"tool"') || raw.includes('"type":"function_call_output"')
+            ? text(TOKEN)
+            : (responses ? customResponsesCall : customChatCall)(
+                "firstmate_echo",
+                JSON.stringify({ text: TOKEN }),
+              ),
         );
     });
   });
@@ -88,6 +102,9 @@ async function gateway(options: {
       ),
     ],
     sent: () => checks.length,
+    /** The cache options each check request for `model` sent with `key`. */
+    cacheSent: (model: string, key: string) =>
+      checks.filter((entry) => entry.model === model && entry.key === key).map((e) => e.cache),
     /** Answers the held model's requests, and every later one at once. */
     release: () => {
       released = true;
@@ -103,12 +120,17 @@ afterEach(async () => {
   }
 });
 
-function connection(baseUrl: string, key: string, models: Model[]) {
+function connection(
+  baseUrl: string,
+  key: string,
+  models: Model[],
+  protocol: CustomApiConnectInput["protocol"] = "openai-completions",
+) {
   return {
     label: "Team gateway",
     baseUrl,
     approvedDestination: baseUrl,
-    protocol: "openai-completions" as const,
+    protocol,
     key,
     noKey: false,
     headers: [],
@@ -120,10 +142,14 @@ function connection(baseUrl: string, key: string, models: Model[]) {
 }
 
 /** The first mate's computer saves `models`, checking each that its server does not refuse, and sends its definition. */
-async function homeSaves(baseUrl: string, models: Model[]): Promise<CustomHomeConnection> {
+async function homeSaves(
+  baseUrl: string,
+  models: Model[],
+  protocol?: CustomApiConnectInput["protocol"],
+): Promise<CustomHomeConnection> {
   const home = vault();
   const draft = home.vault.customPrepare({
-    ...connection(baseUrl, HOME_KEY, models),
+    ...connection(baseUrl, HOME_KEY, models, protocol),
     mode: "local",
   });
   for (const model of models) await home.vault.customCheck(draft.draftId ?? "", model.id);
@@ -448,4 +474,27 @@ it("marks a model checked on the home exactly when it is not the first model the
       ).toBe(fact.picturesHome);
     }
   }
+});
+
+// Review of the 12-hour cache lifetime at Long: the home's check may have
+// been made before that request existed, so a line at Long whose snapshot
+// asks for 12 hours is checked on the computer that uses it.
+it("checks there a line at Long that asks for 12 hours, and the home's check still serves the others", async () => {
+  const api = await gateway({ listed: ["alpha", "beta", "gamma"] });
+  const sol = (id: string, cacheRetention: "short" | "long"): Model => ({
+    ...line(id),
+    reasoningProfile: "openai/gpt-6.2-sol",
+    cacheRetention,
+  });
+  const models = [sol("alpha", "short"), sol("beta", "long"), sol("gamma", "short")];
+  const definition = await homeSaves(api.baseUrl, models, "openai-responses");
+  const from = api.sent();
+
+  const { after } = await connectThere(api.baseUrl, models, homeChecksOf(definition), {
+    there: vault(),
+    input: { protocol: "openai-responses" },
+  });
+  expect(api.checkedWith(THERE_KEY, from)).toEqual(["alpha", "beta"]);
+  expect(marks(after)).toEqual({ alpha: "here", beta: "here", gamma: "home" });
+  expect(api.cacheSent("beta", THERE_KEY)).toContainEqual({ ttl: "12h" });
 });

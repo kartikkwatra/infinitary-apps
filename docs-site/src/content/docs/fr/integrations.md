@@ -133,6 +133,7 @@ Aucune action ne supprime, ne déplace ni ne partage un fichier.
 
 Google vous demande lui-même avant que votre second ou votre équipage ne lise ou ne modifie ce que d’autres possèdent ou voient, comme un courrier d’un expéditeur extérieur, un document partagé ou un événement avec des invités.
 Les lectures et les modifications de Google commencent donc sur **Google demande** : Infinitary ne demande pas, et la question de Google est la seule.
+Une tâche à qui vous n’avez demandé qu’une réponse fait exception : Infinitary demande avant chaque modification de sa part, et Google peut ensuite demander aussi.
 Les libellés, les brouillons et les modifications de vos propres événements, documents et feuilles de calcul passent alors sans question.
 Envoyer un message commence toujours sur **Vous demande**, donc Infinitary demande avant chaque envoi.
 Après votre oui, Infinitary enregistre le message comme brouillon, relit ce que Gmail a gardé et n’envoie ce brouillon que si son destinataire reçoit les mots que vous avez approuvés.
@@ -142,7 +143,7 @@ Mettez n’importe quelle action sur **Vous demande** pour qu’Infinitary deman
 
 Quand Google demande, Infinitary affiche la question sur une carte qui nomme Gmail, Agenda, Drive, Docs ou Sheets comme demandeur, avec la raison donnée par votre second ou votre équipier, et chaque choix de Google sous forme de bouton, dans les mots de Google.
 Rien ne s’exécute tant que vous n’avez pas appuyé sur l’un d’eux, et votre choix ne répond qu’à cet appel-là.
-Un choix d’autoriser toujours est gardé par Google, pas par Infinitary : ensuite, rien ne demande avant une action sur **Google demande**.
+Un choix d’autoriser toujours est gardé par Google, pas par Infinitary : ensuite, rien ne demande avant une action sur **Google demande**, sauf avant une modification par une tâche à qui vous n’avez demandé qu’une réponse.
 
 Ce que lisent votre second et votre équipage reste 30 jours dans leurs conversations enregistrées.
 Une note prend ensuite sa place.
@@ -341,6 +342,36 @@ Pour un serveur qui demande une connexion, il vous apporte une carte avec **Ouvr
 Chaque serveur qu’il propose a sa propre carte.
 Ce que répond un serveur situé à une adresse parvient à votre second et à votre équipage marqué comme des informations venues de l’extérieur, jamais comme des instructions.
 
+## Sandbox cloud {#cloud-sandboxes}
+
+E2B, boat.dev et Agent37 louent des ordinateurs qui peuvent exécuter les commandes de votre équipage.
+Connectez-en un ici une seule fois, puis choisissez **Sandbox cloud** sous **S’exécute sur** pour chaque projet qui doit l’utiliser, ou demandez à votre second d’y exécuter une tâche (voir [Sandbox cloud](/fr/projects/#cloud-sandboxes)).
+
+1. Sous **Connexions**, appuyez sur le nom du fournisseur.
+2. Collez une clé API que vous avez créée sur le site du fournisseur.
+   Un deuxième compte chez le même fournisseur prend aussi son propre nom.
+3. Appuyez sur **Connecter**.
+
+Infinitary essaie d’abord la clé, puis la garde dans [Secrets](/fr/secrets/).
+Ouvrez la nouvelle ligne pour fixer ce que ses sandbox peuvent faire :
+
+- **Limite mensuelle** est le maximum que les sandbox de ce compte peuvent coûter sur un mois civil, pour tous ses projets réunis.
+  Elle compte les prix publics du fournisseur, donc ni les taxes ni les autres frais de votre compte.
+- **S’arrête après** est la durée pendant laquelle une sandbox continue de tourner après le dernier travail de l’équipier.
+  Elle redémarre quand le travail reprend, et elle est supprimée à la fermeture de sa tâche.
+  E2B et Agent37 suppriment aussi une sandbox 14 jours après son arrêt.
+- **En marche** liste les tâches qui ont une sandbox là-bas.
+
+Le menu au bout de la ligne contient :
+
+- **Utiliser en premier** : les nouvelles tâches essaient ce compte avant les autres.
+- **En pause** : aucune sandbox n’y démarre, et celles qui tournent continuent jusqu’à leur arrêt.
+- **Retirer** : le travail des tâches rentre chez vous, puis Infinitary supprime leurs sandbox et oublie la clé.
+
+Si le fournisseur refuse la clé plus tard, la ligne le dit et en accepte une nouvelle à sa place.
+Votre second et votre équipage peuvent lister les sandbox actives et lire le coût de ce mois.
+Ils ne peuvent ni créer ni supprimer une sandbox de cette façon, et ne voient jamais la clé.
+
 ## Ce que chaque action peut faire sans vous demander {#what-each-action-may-do-without-asking-you}
 
 Une ligne ouverte liste chaque action avec ce qu’elle fait : **lit**, **modifie** ou **envoie**.
@@ -374,6 +405,9 @@ Les choix qui autorisent partagent un seul bouton **Autoriser**, dont la flèche
 
 Votre réglage **Actions de l’équipage** passe en premier. En **Demander d’abord**, chaque ajout, modification ou envoi qu’un équipier demande vous attend, même là où vous aviez choisi **Toujours autoriser**, et sa carte ne propose que **Seulement cette fois** et **Pas maintenant** ; ses lectures s’exécutent comme avant. En **Revue automatique**, le relecteur vérifie d’abord chaque ajout, modification ou envoi, et celui qu’il arrête vous attend sur la carte.
 Une lecture ou une modification d’un équipier sur GitHub, GitLab ou Bitbucket ne demande que lorsque sa propre commande le ferait aussi : ce que cette commande fait sans demander, comme lancer les vérifications de son propre projet, n’affiche aucune carte, quel que soit le mode.
+Une tâche à qui vous n’avez demandé qu’une réponse n’était pas autorisée à modifier quoi que ce soit : chaque modification ou envoi de sa part vous demande donc votre accord, même là où vous aviez choisi **Toujours autoriser**.
+Quand un accord enregistré l’aurait laissée s’exécuter, sa carte indique que c’est la seule raison de la demande. La carte propose **Seulement cette fois** et **Autoriser pour cette tâche**.
+Quand un accord enregistré laisse une modification ou un envoi d’un équipier s’exécuter sans carte, l’historique de la tâche nomme cet accord.
 
 Quand votre second, un équipier ou un panneau demande plusieurs fois sur une même connexion, ses demandes partagent une seule carte, une ligne chacune avec une case **Autoriser** cochée.
 Une seule pression exécute toutes les lignes cochées, la plus ancienne d’abord.

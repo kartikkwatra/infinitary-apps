@@ -55,6 +55,11 @@ export type ForgeWriteAsk = {
   file?: string;
   validationEffect?: string;
   /**
+   * It asks only because its task was told to change nothing (`onlyAnswers`,
+   * src/core/yeses/outsideYeses.ts), which its strip says.
+   */
+  onlyAnswers?: true;
+  /**
    * A /feedback report's issue or comment (docs/feedback.md): the card's
    * strip draws its title and body as readable text, never JSON.
    */

@@ -1,6 +1,18 @@
 import * as m from "./i18n/messages.generated.ts";
 import type { WorkPosture } from "./workPosture.ts";
 
+/**
+ * The task waits only for a set time, the first mate's hold or its own
+ * check-back, so views draw and count it idle (issue #1174). The state is read
+ * too: a task put off until a date is idle under the same reason, and keeps its
+ * Continue after an interruption.
+ */
+export function waitsForTime(
+  posture: { state: string; reason: string } | null | undefined,
+): boolean {
+  return posture?.state === "active" && posture.reason === "timed-wait";
+}
+
 /** What a crewmate failing at its provider reads, on desktop and phone alike. */
 export function atProviderWords(state: NonNullable<WorkPosture["atProvider"]>): string {
   return state === "stuck" ? m.taskPostureProviderStuck() : m.taskPostureProviderRetrying();

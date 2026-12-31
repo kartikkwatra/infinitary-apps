@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,7 +9,10 @@ import {
   finishBoot,
   firstBootOver,
   readPictures,
+  shareOf,
 } from "../scripts/android-play-capture.ts";
+import { CLAIMED_PORTS } from "./helpers/claimedPort";
+import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 // The ask (INF-16913's answer, "fix six flakes nobody owns"): the Play listing capture failed twice in run 51301919616
 // at a moment the hosted emulator's adb link closed. The foldable_1_1 job's Android CLI gave up its boot wait at
@@ -111,7 +114,7 @@ describe("the emulator's boot after the Android CLI gave up its wait", () => {
       false,
     );
     await finishBoot(link, async () => {});
-    expect(asked).toEqual(Array(3).fill("shell getprop sys.boot_completed"));
+    expect(asked).toEqual(new Array(3).fill("shell getprop sys.boot_completed"));
   });
 
   it("fails when the emulator never says it booted within the CLI's own wait", async () => {
@@ -164,6 +167,22 @@ describe("the end of a new emulator's first boot", () => {
   });
 });
 
+// The ask: the Play listing's pictures in all 14 of its languages, taken by several jobs side by side.
+describe("the jobs of a capture", () => {
+  it("take every language once between them", () => {
+    const { jobs } = loadYamlFile(".github/workflows/android-play-pictures.yml") as {
+      jobs: { capture: { strategy: { matrix: { share: number[] } }; steps: { env?: object }[] } };
+    };
+    const { share: shares } = jobs.capture.strategy.matrix;
+    const asked = jobs.capture.steps.flatMap(({ env = {} }) =>
+      Object.entries(env).filter(([name]) => name === "SHARE"),
+    )[0]?.[1] as string;
+    const taken = shares.flatMap((share) => shareOf(workflowString(asked, { matrix: { share } })));
+    // One folder of words a language is what the listing holds (packaging/play-store/listings).
+    expect(taken.toSorted()).toEqual(readdirSync("packaging/play-store/listings").toSorted());
+  });
+});
+
 // The ask (INF-22998): "a failed capture keeps the evidence to say why". The foldable_4_3 job of run 52607056632 ended
 // at its first language with only "INSTRUMENTATION_RESULT: shortMsg=Process crashed." to go on.
 describe("what a failed capture keeps", () => {
@@ -200,10 +219,13 @@ describe("what a failed capture keeps", () => {
       {
         "shell pm clear": [answer("Success\n")],
         "shell cmd locale": [answer("")],
+        "shell cmd uimode": [answer("Night mode: yes\n")],
+        "shell wm user-rotation": [answer("")],
+        "shell am broadcast": [answer("Broadcast completed: result=0\n")],
         "shell rm -rf": [answer("")],
         push: [answer("")],
         "shell setsid": [answer("")],
-        "shell if [ -e /data/local/tmp/play-capture/done": [answer("done\n")],
+        "shell if [ -e /data/local/tmp/journey/done": [answer("done\n")],
         "shell cat": [answer(instrumented)],
         "shell run-as com.getinfinitary.app sh -c 'if [ -d files/play-listing": [answer("no\n")],
         "shell run-as com.getinfinitary.app sh -c 'if [ -d files/play-failure": [answer("no\n")],
@@ -215,12 +237,19 @@ describe("what a failed capture keeps", () => {
       },
       false,
     );
+  // The test home's answers, whose addresses the capture gives the app to join, on ports the emulator gives no app.
+  const home = {
+    link: `infinitary://phone?at=127.0.0.1:${CLAIMED_PORTS.first}`,
+    control: `http://127.0.0.1:${CLAIMED_PORTS.first + 1}`,
+    panel: "Club miles",
+    stop: async () => {},
+  };
   const run = async (link: AdbLink) => {
     const output = mkdtempSync(join(tmpdir(), "play-capture-"));
     folders.push(output);
-    await expect(capture(link, output, output, "phone", "phone-screenshots")).rejects.toThrow(
-      "en-US's phone capture did not pass",
-    );
+    await expect(
+      capture(link, output, output, { shape: "phone" }, ["en-US"], async () => home),
+    ).rejects.toThrow("en-US's phone capture did not pass");
     return join(output, "failure", "en-US-phone");
   };
   const text = (folder: string, name: string) => readFileSync(join(folder, name), "utf8");

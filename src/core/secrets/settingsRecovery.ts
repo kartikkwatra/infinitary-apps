@@ -272,6 +272,11 @@ export class SecretsRecovery {
     return (await this.openOwner())?.protected.standbyLocks();
   }
 
+  /** The lock file's locks that count while the record holds none (`ConfirmedLocks.trust`). */
+  async trustStandbyLocks(file: readonly StandbyLockEntry[]) {
+    return (await this.openOwner())?.protected.trustStandbyLocks(file);
+  }
+
   /** The copies' confirmed locks replaced (`ProtectedSecrets.saveStandbyLocks`); no card asks. */
   async saveStandbyLocks(locks: readonly StandbyLockEntry[]): Promise<boolean> {
     return (await this.openOwner())?.protected.saveStandbyLocks(locks) ?? false;

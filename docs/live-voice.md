@@ -160,7 +160,7 @@ A result for a request the old stream made is told to the new one in words.
 
 ### OpenRouter
 
-Grok Voice through OpenRouter speaks xAI's protocol at OpenRouter's realtime address, with the OpenRouter account's key in the connection's header.
+Grok Voice through OpenRouter speaks xAI's protocol at OpenRouter's realtime address, with the account's key and Infinitary's name (`openRouterApp.ts`) in the headers.
 Its approval screen says the call goes to OpenRouter, which passes it on to xAI.
 
 ## A call

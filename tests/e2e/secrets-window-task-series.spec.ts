@@ -15,6 +15,7 @@ import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
 import { showCard, shownCard, shownEntry } from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
 import { pressKey } from "./windowKeys";
+import { adoptProject } from "./workComputerSecrets";
 
 /**
  * INF-10968's approved plan, part 3, for the outside request #901 (approving
@@ -24,6 +25,9 @@ import { pressKey } from "./windowKeys";
  * task's series of seven runs of one script run; the home asks nothing and
  * holds the task's allowance, and another task's run of the same script
  * still asks (docs/secrets.md, "Allow for this task" and "Remote decisions").
+ * INF-18860's goal adds For this project, "signed by an approving Mac": one
+ * press in the window lets another task of that project run with no card, and
+ * the home asks nothing (docs/secrets.md, "For this project").
  * Data: two apps on `launchSecrets`' disposable custody with counting
  * confirmations, the window's own P-256 approval key, one invented secret,
  * two tasks and a shell script that notes each run.
@@ -39,6 +43,8 @@ const AIR = "MacBook Air";
 const LABEL = "Release signing key";
 const TASK = { id: "window-task-series", title: "Upload the nightly builds" };
 const OTHER = { id: "window-task-other", title: "Check the nightly upload" };
+const SITE = { id: "window-project-first", title: "Publish the site preview" };
+const SITE_NEXT = { id: "window-project-next", title: "Publish the site news" };
 const THIRD = { id: "window-task-third", title: "Mirror the nightly builds" };
 
 test("an approving Mac's window allows a task's series of seven runs with one press", {
@@ -49,7 +55,12 @@ test("an approving Mac's window allows a task's series of seven runs with one pr
   const cwd = realpathSync(scratchDir("secrets-window-task-series-"));
   const ran = join(cwd, "ran");
   writeFileSync(join(cwd, "upload.sh"), `test -n "$KEY" && echo "$1" >> "${ran}"\n`);
-  const runs = () => (existsSync(ran) ? readFileSync(ran, "utf8").trim().split("\n") : []);
+  const notes = (file: string) =>
+    existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+  const runs = () => notes(ran);
+  // The project's runs are noted apart from the task's series.
+  const published = join(cwd, "published");
+  writeFileSync(join(cwd, "publish.sh"), `test -n "$KEY" && echo "$1" >> "${published}"\n`);
   const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const own = {
     device: randomUUID(),
@@ -118,23 +129,49 @@ test("an approving Mac's window allows a task's series of seven runs with one pr
     });
 
     /** One run of the script from `task`, as a crewmate's tool asks it; answers its receipt's state. */
-    const run = (task: { id: string; title: string }, n: number) =>
+    const run = (
+      task: { id: string; title: string },
+      n: number,
+      { script, repoId }: { script: string; repoId: string | null } = {
+        script: "upload.sh",
+        repoId: null,
+      },
+    ) =>
       pro.app.evaluate(
-        (_electron, { ref, task, n, cwd }) =>
+        (_electron, { ref, task, n, cwd, script, repoId }) =>
           (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async ({ services }) => {
             if (!services.tasks.get(task.id))
-              services.tasks.create({ ...task, prompt: task.title, repoId: null });
+              services.tasks.create({ ...task, prompt: task.title, repoId });
             const receipt = await services.secrets.commandFor({ task: task.id }).inject({
               id: `${task.id}-${n}`,
               reason: task.title,
               cwd,
-              argv: ["/bin/sh", "upload.sh", `--run-${n}`],
+              argv: ["/bin/sh", script, `--run-${n}`],
               env: { KEY: ref },
             });
             return receipt.state;
           }),
-        { ref, task, n, cwd },
+        { ref, task, n, cwd, script, repoId },
       );
+
+    await test.step("one press of Allow for this project in the window covers the project's other task", async () => {
+      const site = { script: "publish.sh", repoId: await adoptProject(pro.page, "Harbor site") };
+      const [atHome, inWindow] = [await confirmations(pro.app), await confirmations(win.app)];
+      expect(await run(SITE, 1, site)).toBe("waiting");
+      const title = askTitle.secret(SITE.title, LABEL);
+      await expect(shownEntry(win.page)).toBeVisible({ timeout: 30_000 });
+      await showCard(win.page, title);
+      const card = shownCard(win.page, title);
+      await expectYeses(card, ["once", "task", "project", "always"]);
+      await pressAllow(card, "project");
+      await expect.poll(() => notes(published), { timeout: 30_000 }).toEqual(["--run-1"]);
+      expect(["executing", "completed"]).toContain(await run(SITE_NEXT, 2, site));
+      await expect
+        .poll(() => notes(published), { timeout: 30_000 })
+        .toEqual(["--run-1", "--run-2"]);
+      expect(await confirmations(win.app)).toBe(inWindow + 1);
+      expect(await confirmations(pro.app)).toBe(atHome);
+    });
 
     const homeBefore = await confirmations(pro.app);
     const windowBefore = await confirmations(win.app);

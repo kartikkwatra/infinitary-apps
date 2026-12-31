@@ -25,7 +25,9 @@ import { replacedFrame, WHOLE_LISTS } from "./journal";
  * click's answer does not wait behind a long read that has not started. A
  * frame already begun ends whole first, except that to a device that reads a
  * call between parts (`callsBetween`) a call's frame goes next, ahead of
- * every push and answer and between the parts of one already begun.
+ * every push and answer and between the parts of one already begun, and to
+ * one that reads a click's short answer there (`clicksBetween`) that answer
+ * goes the same way, behind the call.
  */
 export type OutboxOptions = {
   /** The smallest piece, and the least that may go ahead of an answer. */
@@ -73,6 +75,13 @@ export const LEAST_TRIP_MS = 25;
  * at a time.
  */
 export const PHONE_PART_BYTES = 16 * 1024;
+/**
+ * The longest click's answer that goes between another frame's parts. It goes
+ * whole, so what it holds up - the call's next word, the link's next ping -
+ * waits for all of it: about half a second at 36 KB/s. A longer one waits as
+ * any answer does.
+ */
+export const CLICK_ANSWER_MAX_BYTES = 16 * 1024;
 /** How long the shortest round trip stands before a newer, longer one may replace it, as a path can change. */
 const TRIP_SPAN_MS = 10_000;
 /** How many round trips back the window takes the highest rate from, so one late answer does not shrink it. */
@@ -82,19 +91,20 @@ const RATE_TRIPS = 10;
 export type PushAbout = { seq: number; channel: string; spelling: Spelling };
 /**
  * What a frame is, as its sender knows it, for the order frames wait in: a
- * numbered push, an answer to a request, a live frame, or a frame of a call
- * (`callFrames.ts`), which a delay would be heard in. A frame sent without
+ * numbered push, an answer to a request, a click's short answer, a live
+ * frame, or a frame of a call (`callFrames.ts` names both), which a delay
+ * would be seen or heard in. A frame sent without
  * one (a welcome, an order) keeps its place, and nothing sent after it goes
  * ahead of it.
  */
-export type FrameAbout = PushAbout | "result" | "live" | "call";
+export type FrameAbout = PushAbout | "result" | "click" | "live" | "call";
 
 type Piece = {
   data: Buffer;
   fin: boolean;
   /** Of a frame sent as an order (`sendOrder`), counted in `waitingOrder`. */
   order?: true;
-  /** Of a frame that answers the device's own request (`"result"`), counted in `waitingAnswers`. */
+  /** Of a frame that answers the device's own request (`"result"` or `"click"`), counted in `waitingAnswers`. */
   answer?: true;
   done?: (error?: Error) => void;
 };
@@ -191,6 +201,8 @@ export class Outbox {
   longestPart = Number.POSITIVE_INFINITY;
   /** Whether the device, which reads parts, also reads a call's frame between them (`readsCallBetweenParts`), from its hello. */
   callsBetween = false;
+  /** Whether it also reads a click's short answer there (`readsAnswersBetweenParts`), from its hello. */
+  clicksBetween = false;
 
   constructor(
     private readonly ws: WebSocket,
@@ -217,6 +229,18 @@ export class Outbox {
     return this.answerBytes;
   }
 
+  /**
+   * The number of the newest push waiting here, whole or in part, that a
+   * click's answer sent now goes ahead of; undefined when none waits, or the
+   * device reads no answer between parts.
+   */
+  get clickPasses(): number | undefined {
+    if (!this.clicksBetween) return undefined;
+    // Pushes keep their numbered order in line, so the last is the newest.
+    const newest = this.queue.findLast(({ about }) => typeof about === "object")?.about;
+    return typeof newest === "object" ? newest.seq : undefined;
+  }
+
   get unanswered(): number {
     return this.written - this.answered;
   }
@@ -226,7 +250,7 @@ export class Outbox {
     const by = { answers: 0, pushes: 0, live: 0, other: 0 };
     for (const frame of this.queue) {
       const kind =
-        frame.about === "result"
+        frame.about === "result" || frame.about === "click"
           ? "answers"
           : frame.about === "live" || frame.about === "call"
             ? "live"
@@ -236,6 +260,14 @@ export class Outbox {
       for (const piece of frame.pieces) by[kind] += piece.data.length;
     }
     return by;
+  }
+
+  /** Of `waiting`, the bytes of pushes on `channels` not yet begun, which a whole list would replace. */
+  waitingPushes(channels: ReadonlySet<string>): number {
+    let bytes = 0;
+    for (const { about, begun, bytes: frame } of this.queue)
+      if (!begun && typeof about === "object" && channels.has(about.channel)) bytes += frame;
+    return bytes;
   }
 
   /**
@@ -295,7 +327,7 @@ export class Outbox {
     text: string | Buffer,
     order: boolean,
     done?: (error?: Error) => void,
-    about?: FrameAbout,
+    asked?: FrameAbout,
   ): void {
     if (this.ws.readyState !== WebSocket.OPEN || this.ended) {
       const error = this.ended
@@ -306,12 +338,15 @@ export class Outbox {
     }
     const encoded = typeof text === "string" ? Buffer.from(text, "utf8") : text;
     // Whole however long it is: parts between another frame's parts could not be told apart.
-    const whole = about === "call" && this.callsBetween;
+    const passes =
+      asked === "click" && this.clicksBetween && encoded.length <= CLICK_ANSWER_MAX_BYTES;
+    const about = asked === "click" && !passes ? "result" : asked;
+    const whole = passes || (about === "call" && this.callsBetween);
     const data = whole ? Buffer.concat([BETWEEN_PARTS, encoded]) : encoded;
     const pieces: Piece[] = whole
       ? [{ data, fin: true, ...(done ? { done } : {}) }]
       : this.piecesOf(data, order, done);
-    if (about === "result") for (const piece of pieces) piece.answer = true;
+    if (about === "result" || about === "click") for (const piece of pieces) piece.answer = true;
     const frame: Frame = {
       pieces,
       begun: false,
@@ -335,7 +370,7 @@ export class Outbox {
     let at = 0;
     do {
       let end = Math.min(at + size, data.length);
-      // A piece ends between characters, so each one is whole UTF-8 text, and none starts as a call's frame does.
+      // A piece ends between characters, so each one is whole UTF-8 text, and none starts as a frame sent between parts does.
       while (
         end < data.length &&
         end > at + 1 &&
@@ -363,12 +398,15 @@ export class Outbox {
    * and nothing goes ahead of a frame that is not a long answer. A call's
    * frame, to a device that reads it between parts, goes ahead of everything
    * back to the call's own last frame or one sent with nothing said of it,
-   * and counts toward no answer's length.
+   * and counts toward no answer's length. A click's answer that may pass
+   * (`write`) goes the same way, behind the last of those and of the clicks
+   * before it.
    */
   private place(frame: Frame): void {
-    if (frame.about === "call" && this.callsBetween) {
+    if (frame.about === "click" || (frame.about === "call" && this.callsBetween)) {
       const after = this.queue.findLastIndex(
-        ({ about }) => about === "call" || about === undefined,
+        ({ about }) =>
+          about === "call" || about === undefined || (about === "click" && frame.about === "click"),
       );
       this.queue.splice(after + 1, 0, frame);
       return;
@@ -398,7 +436,8 @@ export class Outbox {
    * A whole list replaces every older push it covers (`WHOLE_LISTS`) still
    * waiting that has not begun, as a replay does: each goes as the empty push
    * under its own number, in its own place, so the device's numbering stays
-   * whole and it reads nothing from it.
+   * whole and it reads no list from it, only the newer one's number where it
+   * reads that (`by`).
    */
   private replaceOlder(push: PushAbout): void {
     const covers = WHOLE_LISTS.get(push.channel);
@@ -408,7 +447,11 @@ export class Outbox {
       if (frame.begun || typeof about !== "object" || about.seq >= push.seq) continue;
       if (!covers.has(about.channel)) continue;
       const data = Buffer.from(
-        replacedFrame(about.seq, channelIn(REPLACED_PUSH_CHANNEL, about.spelling)),
+        replacedFrame(
+          about.seq,
+          channelIn(REPLACED_PUSH_CHANNEL, about.spelling),
+          this.clicksBetween ? push.seq : undefined,
+        ),
         "utf8",
       );
       const done = frame.pieces.at(-1)?.done;
@@ -427,7 +470,7 @@ export class Outbox {
    * it, and pings still are, so `whenAnswered` hears the device has it.
    */
   last(text: string): void {
-    // A call's frame waits ahead of a begun one, so a wait for the begun one may cover a dropped frame too.
+    // A frame sent between parts waits ahead of a begun one, so a wait for the begun one may cover a dropped frame too.
     const firstDropped = this.queue.findIndex((frame) => !frame.begun);
     const waits = this.awaited.filter(
       (wait) => wait.after && firstDropped >= 0 && this.queue.indexOf(wait.after) >= firstDropped,

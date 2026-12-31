@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Tato stejná místa, z jakéhokoli úkolu, dokud to neodeberete v Nastavení",
   "allowDetailMore": "Znovu se zeptá při {amount}",
   "allowDetailNoLimit": "Dokončí se bez dalšího dotazu",
+  "allowDetailProject": "Jakýkoli úkol v projektu {project}, dokud to neukončíte v Nastavení",
   "allowDetailShort": {
     "plural": "uses",
     "one": "Přesně toto čtení, nejvýše {uses}krát",
@@ -33,6 +34,7 @@
   "allowReachAlwaysAction": "Platí pro každé použití této akce, z jakéhokoli úkolu, dokud to neodeberete v Nastavení.",
   "allowReachAlwaysActions": "Platí pro každé použití těchto akcí, z jakéhokoli úkolu, dokud to neodeberete v Nastavení.",
   "allowReachAlwaysSecret": "Platí pro jakýkoli program v jakémkoli úkolu, dokud to nevypnete v Nastavení.",
+  "allowReachEachProject": "Platí pro jakýkoli program v jakémkoli úkolu projektu každého zaškrtnutého řádku, dokud to neukončíte v Nastavení.",
   "allowReachEachTask": "Platí pro jakýkoli program v úkolu každého zaškrtnutého řádku, dokud tento úkol neskončí.",
   "allowReachHere": "Platí pro {place}, z jakéhokoli úkolu, dokud to neodeberete v Nastavení.",
   "allowReachHereChanges": "Platí pro jakékoli přidání nebo změnu v {project}, z jakéhokoli úkolu, dokud to neodeberete v Nastavení.",
@@ -40,6 +42,7 @@
   "allowReachHereRows": "Platí pro zaškrtnuté požadavky i pozdější na stejných místech, z jakéhokoli úkolu, dokud to neodeberete v Nastavení.",
   "allowReachMore": "Platí pro tento úkol a jeho části, až do {amount}.",
   "allowReachNoLimit": "Platí pro tento úkol a jeho části, dokud úkol neskončí.",
+  "allowReachProjectSecret": "Platí pro jakýkoli program v jakémkoli úkolu projektu {project}, dokud to neukončíte v Nastavení.",
   "allowReachRequest": "Platí jen pro tento jeden požadavek.",
   "allowReachRun": "Platí jen pro tento běh.",
   "allowReachShort": {
@@ -63,9 +66,11 @@
   "allowReachTickedRuns": "Platí pro každý zaškrtnutý běh, jen tentokrát.",
   "allowRowAlways": "Vždy",
   "allowRowAlwaysHere": "Tady vždy",
+  "allowRowEachProject": "Pro každý projekt",
   "allowRowEachTask": "Pro každý úkol",
   "allowRowMore": "O {amount} víc",
   "allowRowNoLimit": "Bez limitu pro tento úkol",
+  "allowRowProject": "Pro tento projekt",
   "allowRowShort": {
     "plural": "minutes",
     "one": "Na {minutes} minutu",
@@ -104,6 +109,9 @@
   "allowWhyAsksEach": "V Nastavení je u tohoto tajného údaje zvoleno, že se má ptát pokaždé.",
   "allowWhyEnded": "Vaše dřívější povolení pro tento úkol skončilo.",
   "allowWhyEndedChanged": "Vaše povolení pro tento úkol skončilo, když se akce změnila.",
+  "allowWhyEndedProject": "Vaše dřívější povolení pro tento projekt skončilo.",
+  "allowWhyEndedProjectPolicy": "Politika vašeho správce vypnula vaše povolení pro tento projekt.",
+  "allowWhyEndedProjectSettings": "Vaše povolení pro tento projekt bylo ukončeno v Nastavení.",
   "allowWhyEndedRule": "Vaše povolení pro tento úkol skončilo změnou pravidla této akce v Nastavení.",
   "allowWhyEndedSettings": "Vaše povolení pro tento úkol bylo ukončeno v Nastavení.",
   "allowWhyFirst": "Tento úkol o to zatím nežádal.",
@@ -115,10 +123,13 @@
     "other": "Tento úkol o to zatím nežádal. Vaše dnešní povolení pro {count} dalších úkolů platila jen pro ně."
   },
   "allowWhyOnce": "Vaše poslední povolení pro tento úkol bylo „Jen tentokrát“.",
+  "allowWhyOnlyAnswers": "Aplikace se ptá jen proto, že tento úkol původně neměl povoleno nic měnit.",
   "allowWhyOtherComputer": "Vaše povolení pro tento úkol platilo pro jiný počítač.",
   "allowWhyOtherPlace": "Vaše povolení pro tento úkol platilo pro jiné místo.",
   "allowWhyOtherRequest": "Vaše povolení pro tento úkol se na tento požadavek nevztahovalo.",
+  "allowWhyOtherRequestProject": "Vaše povolení pro tento projekt se na tento požadavek nevztahovalo.",
   "allowWhyOtherSecret": "Vaše povolení pro tento úkol platilo pro jiný tajný údaj.",
   "allowWhyReplaced": "Tento tajný údaj byl po vašem povolení pro tento úkol nahrazen.",
+  "allowWhyReplacedProject": "Tento tajný údaj byl po vašem povolení pro tento projekt nahrazen.",
   "allowWhyReviewed": "Neprošlo to automatickým posouzením, takže se ptá vás."
 }

@@ -602,15 +602,16 @@ export function SharingSection() {
  */
 export function useSharingSave(recoveryHint?: string) {
   const save = useSettingSave(() => window.infinitary.settings.getSharing(), recoveryHint);
+  const { refresh, apply } = save;
   const waits = useShellStore((s) => waitsForUpdate(s.thisMac));
   useEffect(() => {
-    if (!waits) void save.refresh();
+    if (!waits) void refresh();
     try {
-      return window.infinitary.settings.onSharing(save.apply);
+      return window.infinitary.settings.onSharing(apply);
     } catch {
       return undefined;
     }
-  }, [save.refresh, save.apply, waits]);
+  }, [refresh, apply, waits]);
   return save;
 }
 

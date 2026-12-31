@@ -95,6 +95,9 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/PhoneCardActions.swift",
     // A bring card's tick rows sit on every card's face beside its buttons (PhoneCardFoot.swift).
     "ios/Infinitary/InfinitaryApp/PhoneCardBring.swift",
+    // Share new version sits on every card's face beside its buttons too (PhoneCardFoot.swift).
+    "ios/Infinitary/InfinitaryApp/PhoneCardNewVersions.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneNewVersion.swift",
     "ios/Infinitary/InfinitaryApp/PhoneFont.swift",
     // The computer's own update under every part's message box and in Settings (MessageComposer.swift).
     "ios/Infinitary/InfinitaryApp/PhoneHomeUpdateViews.swift",

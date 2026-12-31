@@ -230,6 +230,35 @@ describe("the phone's Intelligence page with a computer that runs work", () => {
     expect(groups[1]?.rows[1]?.signIn).toBe("Anmelden auf Mac mini.");
   });
 
+  // Outside issue #2408, and the captain's answer on its two buttons: the
+  // phone names each way back the computer's row offers.
+  it("says an address that refused is tried again, or signed in to until a reading is accepted", () => {
+    const line = (accepted?: true) =>
+      intelligencePage({
+        accounts: [
+          account("acct_h1", "Personal", {
+            cutOff: {
+              class: "signed_out",
+              since: 1,
+              gateway: {
+                source: "claude-settings",
+                said: "Only its own key.",
+                ...(accepted ? { accepted } : {}),
+              },
+            },
+          }),
+        ],
+        snapshot: null,
+        providers,
+        devices: [],
+        firstmateAccount: null,
+        home: "Studio",
+        now: NOW,
+      }).groups[0]?.rows[0]?.signIn;
+    expect(line()).toMatch(/^Try again or sign in /);
+    expect(line(true)).toMatch(/^Try again (?!or)/);
+  });
+
   // INF-9589's approved plan, from the captain's ask to make clear that "active" holds within one
   // provider: the phone draws a one-at-a-time provider's accounts as the same read-only group as
   // Settings, with no Active mark, and keeps the crew-preference star for spread providers.
@@ -846,6 +875,10 @@ describe("the phone's Runbooks page for a runbook added from Community", () => {
       "By ana-r\u2003https://github.com/ana-r/desk/standup-notes\u2003version 1.0.0",
     );
     expect(marked?.notes).toEqual(["Version 1.1.0 is in Community."]);
+    // INF-21958's approved plan: the version's note shows "on the Update row of people who added it".
+    expect(row({ update: "1.1.0", updateNote: "Adds a reading list." })?.notes).toEqual([
+      "Version 1.1.0 is in Community. Adds a reading list.",
+    ]);
     expect(marked?.presses?.map((press) => [press.kind, press.label])).toEqual([
       ["update", "Update"],
       ["remove", "Remove"],

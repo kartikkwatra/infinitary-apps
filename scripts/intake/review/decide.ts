@@ -1,8 +1,9 @@
 /**
- * What GitHub's review says of one version, decided with no model from the reviewer's answer and the
- * second reader's (docs/outside-intake.md, "Reviewed on GitHub"). Only a finding both agree on that
- * names a line of the change is kept, and anything unfinished, doubted or left to a person is the
- * crew's: a missing or odd answer can hold a version back, never pass one.
+ * What GitHub's review says of one version, decided with no model from the reviewer's answer, the
+ * focused readers' and the second reader's (docs/outside-intake.md, "Reviewed on GitHub"). Only a
+ * finding the second reader holds too that names a line of the change is kept, and anything
+ * unfinished, doubted or left to a person is the crew's: a missing or odd answer, or a check of
+ * main's that refuses the change, can hold a version back, never pass one.
  */
 
 import { passMark } from "../../intake-labels.mjs";
@@ -10,11 +11,19 @@ import { DEFAULT_REPO, checkDraft, readMethodTemplates } from "../draft-check.mj
 import { hashOf } from "../shadow/gate.mjs";
 import { tokenShapes } from "../shadow/token-shape.mjs";
 import { holds } from "./change.ts";
+import type { Checked } from "./checks.ts";
 import type { Facts } from "./material.ts";
 import { reviewMark } from "./thread.mjs";
 
 /** The most comments that ask one pull request's author for changes, the crew's and GitHub's together. */
 export const MOST_REQUESTS = 2;
+/**
+ * The most changed lines of code in a version GitHub passes. On versions people had reviewed, readers
+ * who cannot run anything passed larger ones whose faults showed only once `main`'s own code was tried.
+ */
+export const MOST_PASSED = 20;
+/** The most commits of main it may lack: a file it never touches may have changed what it relies on, and no reader sees what main changed. */
+export const MOST_BEHIND = 1_500;
 const MOST_FINDINGS = 12;
 const MOST_WORDS = 1_200;
 
@@ -34,9 +43,12 @@ export type Review = {
   handOver: HandOver[];
   verdict: "pass" | "changes" | "hand-over";
 };
+/** What a focused reader found; it judges nothing else. */
+export type Look = { readAll: boolean; findings: Finding[] };
 export type Second = {
   readAll: boolean;
-  findings: { index: number; verdict: "holds" | "fails" | "cannot-tell"; serious: boolean }[];
+  /** `of` is the finding that one that `repeats` says again. */
+  findings: { index: number; verdict: "holds" | "fails" | "cannot-tell" | "repeats"; serious: boolean; of?: number }[];
   requests: { id: string; agrees: boolean }[];
   need: { agrees: boolean };
   criteria: { agrees: boolean };
@@ -50,6 +62,9 @@ const isText = (value: unknown): value is string => typeof value === "string";
 const isOneOf = (value: unknown, ...words: string[]) => isText(value) && words.includes(value);
 const isList = (value: unknown, each: (one: Record<string, unknown>) => boolean) => Array.isArray(value) && value.every((one) => isRecord(one) && each(one));
 const isHandOver = (one: Record<string, unknown>) => isText(one.reason) && isText(one.why);
+
+const isFinding = (one: Record<string, unknown>) =>
+  isText(one.file) && Number.isInteger(one.line) && isOneOf(one.severity, "serious", "ordinary") && isText(one.title) && isText(one.problem) && isText(one.change);
 
 /** The reviewer's answer when every part has the shape its prompt names, else null: a part that is missing is never read as nothing found. */
 export function readReviewAnswer(answer: unknown): Review | null {
@@ -65,10 +80,25 @@ export function readReviewAnswer(answer: unknown): Review | null {
     isOneOf(need.kind, "issue", "bug", "no") &&
     isList(review.requests, (one) => isText(one.id) && isOneOf(one.verdict, "met", "withdrawn", "open") && isText(one.why)) &&
     (review.reply === null || (isRecord(review.reply) && isOneOf(review.reply.kind, "disputes", "asks", "later", "thanks", "other") && (review.reply.answer === null || isText(review.reply.answer)))) &&
-    isList(review.findings, (one) => isText(one.file) && Number.isInteger(one.line) && isOneOf(one.severity, "serious", "ordinary") && isText(one.title) && isText(one.problem) && isText(one.change)) &&
+    isList(review.findings, isFinding) &&
     isList(review.handOver, isHandOver) &&
     isOneOf(review.verdict, "pass", "changes", "hand-over");
   return ok ? (review as unknown as Review) : null;
+}
+
+/** A focused reader's answer, held to its shape the same way. */
+export function readLookAnswer(answer: unknown): Look | null {
+  const look = isRecord(answer) ? answer.look : null;
+  if (!isRecord(look)) return null;
+  return typeof look.readAll === "boolean" && isList(look.findings, isFinding) ? (look as unknown as Look) : null;
+}
+
+/** Every reader's findings in the one order the second reader numbers them by, or null when a reader's answer is not whole. */
+export function allFindings(reviewed: unknown, looks: readonly unknown[]): Finding[] | null {
+  const review = readReviewAnswer(reviewed);
+  const read = looks.map(readLookAnswer);
+  if (!review || read.includes(null)) return null;
+  return [...review.findings, ...(read as Look[]).flatMap((look) => look.findings)];
 }
 
 /** The second reader's answer, held to its shape the same way. */
@@ -78,7 +108,7 @@ export function readSecondAnswer(answer: unknown): Second | null {
   const agrees = (value: unknown) => isRecord(value) && typeof value.agrees === "boolean";
   const ok =
     typeof second.readAll === "boolean" &&
-    isList(second.findings, (one) => Number.isInteger(one.index) && isOneOf(one.verdict, "holds", "fails", "cannot-tell") && typeof one.serious === "boolean") &&
+    isList(second.findings, (one) => Number.isInteger(one.index) && isOneOf(one.verdict, "holds", "fails", "cannot-tell", "repeats") && typeof one.serious === "boolean" && (one.verdict !== "repeats" || Number.isInteger(one.of))) &&
     isList(second.requests, (one) => isText(one.id) && typeof one.agrees === "boolean") &&
     agrees(second.need) &&
     agrees(second.criteria) &&
@@ -161,8 +191,17 @@ function render(said: Said, repo: string): { body: string } | { problems: string
   return { body: [text, "", hidden, ...(disposition ? [mark(disposition)] : []), ...(said.kind === "pass" ? [passMark(said.facts.head)] : [])].join("\n") };
 }
 
-/** Decides one reading. `review` and `second` are the agents' answers as parsed JSON, or null for one that never came. */
-export function decide({ facts, review: reviewed, second: checked, repo = DEFAULT_REPO }: { facts: Facts; review: unknown; second: unknown; repo?: string }): Decision {
+/** Why main's own checks and git keep a version nobody faults from passing. */
+function holdsBack(facts: Facts, checks: Checked): string[] {
+  if (!checks.merges) return ["it does not merge into main by itself, so GitHub would start no check"];
+  return [
+    ...checks.refused.map(({ check }) => `main's ${check} check refuses it, and no reader said so`),
+    ...(facts.unlinked.length > 0 ? [`GitHub credits ${facts.unlinked.length} of its commits to no account`] : []),
+  ];
+}
+
+/** Decides one reading. `review`, `looks` and `second` are the agents' answers as parsed JSON, null for one that never came, and `checks` is null when main's checks did not end. */
+export function decide({ facts, checks, review: reviewed, looks, second: checked, repo = DEFAULT_REPO }: { facts: Facts; checks: Checked | null; review: unknown; looks: readonly unknown[]; second: unknown; repo?: string }): Decision {
   const kept: Finding[] = [];
   const dropped: Decision["dropped"] = [];
   const ends = (outcome: Outcome, why: string[], more: Partial<Decision> = {}): Decision => ({
@@ -179,19 +218,27 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
     dropped,
     ...more,
   });
+  if (checks?.head !== facts.head) return ends("unfinished", ["main's checks did not end"]);
   const review = readReviewAnswer(reviewed);
   if (!review) return ends("unfinished", ["the reviewer gave no whole answer"]);
   // The second reader is not asked about a version the reviewer already leaves to a person.
   const handed = review.handOver.map(({ reason, why }) => `${reason}: ${why}`);
   if (handed.length > 0 || review.verdict === "hand-over") return ends("crew", handed.length > 0 ? handed : ["the reviewer leaves it to a person"]);
+  const findings = allFindings(reviewed, looks);
+  if (!findings) return ends("unfinished", ["a focused reader gave no whole answer"]);
   const second = readSecondAnswer(checked);
   if (!second) return ends("unfinished", ["the second reader gave no whole answer"]);
   if (second.handOver.length > 0) return ends("crew", second.handOver.map(({ reason, why }) => `${reason}: ${why}`));
-  if (!review.readAll || !second.readAll) return ends("crew", ["a reader did not read the whole change"]);
+  if (!review.readAll || !second.readAll || looks.some((look) => !readLookAnswer(look)?.readAll)) return ends("crew", ["a reader did not read the whole change"]);
 
   // Findings.
   const doubts: string[] = [];
-  for (const [at, finding] of review.findings.entries()) {
+  // Those left out as ordinary and about a line already read: each settles only its own line.
+  const settledLines = new Set<number>();
+  const standIns: { finding: (typeof findings)[number]; of: number }[] = [];
+  const alreadyRead = (finding: { file: string; line: number }) => facts.fresh !== null && !holds(facts.fresh, finding.file, finding.line);
+  const verdictAt = (at: number) => second.findings.find(({ index }) => index === at)?.verdict;
+  for (const [at, finding] of findings.entries()) {
     const drop = (why: string) => void dropped.push({ file: finding.file, line: finding.line, title: finding.title, why });
     const verdicts = second.findings.filter(({ index }) => index === at);
     const [verdict] = verdicts;
@@ -199,7 +246,14 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
     if (verdict.verdict === "fails") {
       drop("the second reader found it does not hold");
       // Words planted in a change may fool one reader, so a serious fault takes both to clear it.
-      if (finding.severity === "serious") doubts.push(`the second reader rejects a fault the review calls serious, at ${finding.file}:${finding.line}`);
+      if (finding.severity === "serious") doubts.push(`the second reader rejects a fault a reader calls serious, at ${finding.file}:${finding.line}`);
+    } else if (verdict.verdict === "repeats") {
+      drop("another finding says the same");
+      // Only one judged by itself carries it: two that name each other would drop the fault.
+      const judged = verdict.of === undefined || verdict.of === at ? undefined : verdictAt(verdict.of);
+      if (judged === undefined || judged === "repeats") doubts.push(`the second reader names no judged finding that ${finding.file}:${finding.line} repeats`);
+      else if (judged === "fails" && finding.severity === "serious") doubts.push(`the second reader rejects a fault a reader calls serious, at ${finding.file}:${finding.line}`);
+      else standIns.push({ finding, of: verdict.of as number });
     } else if (verdict.verdict === "cannot-tell") {
       drop("the second reader could not tell");
       doubts.push(`the readers differ on ${finding.file}:${finding.line}`);
@@ -209,13 +263,16 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
     } else {
       const serious = finding.severity === "serious" && verdict.serious;
       // With no version known to have been read, no line counts as read: a doubt here must never pass a fault.
-      const read = facts.fresh !== null && !holds(facts.fresh, finding.file, finding.line);
-      if (read && !serious) {
+      if (alreadyRead(finding) && !serious) {
+        settledLines.add(at);
         drop("it is new, about a line already read, and not serious to both readers");
         if (finding.severity === "serious" || verdict.serious) doubts.push(`the readers differ on whether a fault is serious, at ${finding.file}:${finding.line}`);
       } else kept.push({ ...finding, severity: serious ? "serious" : "ordinary" });
     }
   }
+  for (const { finding, of } of standIns)
+    if (settledLines.has(of) && (finding.severity === "serious" || !alreadyRead(finding)))
+      doubts.push(`a fault both readers hold, at ${finding.file}:${finding.line}, was left out as the repeat of one about a line already read`);
   if (doubts.length > 0) return ends("crew", doubts);
   if (second.missed.length > 0) return ends("crew", second.missed.map((each) => `the second reader found what the review left out, at ${each.file}:${each.line}: ${each.problem}`));
   if (review.verdict === "changes" && review.findings.length === 0 && !review.requests.some((each) => each.verdict === "open")) return ends("crew", ["the reviewer asks for changes and names none"]);
@@ -267,8 +324,14 @@ export function decide({ facts, review: reviewed, second: checked, repo = DEFAUL
     if (facts.asked >= MOST_REQUESTS) return ends("crew", ["it would be the third request on this pull request"]);
     return send({ kind: "request", findings: kept, stands, answer });
   }
-  if (facts.inGitHub.length > 0) {
-    const why = [`nothing to change, and it changes ${facts.inGitHub.join(", ")}, whose checks a maintainer starts`];
+  const held = holdsBack(facts, checks);
+  if (held.length > 0) return ends("crew", held);
+  const why = [
+    ...(facts.inGitHub.length > 0 ? [`nothing to change, and it changes ${facts.inGitHub.join(", ")}, whose checks a maintainer starts`] : []),
+    ...(facts.code > MOST_PASSED ? [`nothing to change, and it changes ${facts.code} lines of code, more than the ${MOST_PASSED} GitHub passes`] : []),
+    ...(facts.behind > MOST_BEHIND ? [`nothing to change, and it lacks ${facts.behind} commits of main, more than the ${MOST_BEHIND} GitHub passes`] : []),
+  ];
+  if (why.length > 0) {
     return yes ? send({ kind: "accept", findings: [], stands: [], answer }, why) : ends("crew", why);
   }
   return send({ kind: "pass", findings: [], stands: [], answer });

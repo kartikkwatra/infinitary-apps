@@ -29,6 +29,7 @@
   "projectsFolderNotBundled": "تعذّر تجميع {path}: {reason}.",
   "projectsForgeAccountUpdate": "يجب تحديث {name} قبل أن يتمكن من العمل على مشروع يستخدم أحد عدة حسابات على مستضيف الشيفرة الخاص به.",
   "projectsHost": "مستضيف المشروع",
+  "projectsLeftCopyStays": "نسخة العمل التي تركتها هذه المهمة في {copy} تابعة لمستودع آخر، وتعذّر حفظها وإزالتها أولًا، لذلك لم تبدأ المهمة: {error}",
   "projectsMoveAfterNew": "مشروع مستقل ({key})",
   "projectsMoveAfterRevive": "مشروعه المستقل مجددًا ({key})",
   "projectsMoveApply": "تطبيق النقل",

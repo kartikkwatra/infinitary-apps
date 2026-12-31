@@ -78,6 +78,7 @@ Hầu hết các quyết định còn có một nút **Từ chối** kín đáo,
 
 Nhấn một nút để chọn.
 ⌘1 (Ctrl+1 trên Linux và Windows) nhấn nút chính, và ⌘2 đến ⌘4 nhấn các nút còn lại.
+Đặt con trỏ lên một nút, hoặc chuyển đến nút đó bằng Tab, để đọc nút đó bắt đầu việc gì và việc gì chờ.
 
 Một số thẻ hỏi nhiều hơn một câu hỏi trong phần thân, đặt cạnh phần mà mỗi câu hỏi nói tới.
 Chọn một câu trả lời cho từng câu, rồi nhấn một nút để gửi tất cả cùng lúc.
@@ -160,7 +161,7 @@ Với các bộ phím khác, hãy tìm lệnh **Di chuyển con trỏ trong th�
 Trên thẻ quyết định, dùng `{` và `}` với Vim hoặc Tmux (hoặc **Câu hỏi tiếp theo** và **Câu hỏi trước** với các bộ phím khác) để chuyển giữa các câu hỏi và tới các nút ở chân thẻ sau câu hỏi cuối cùng; Space chọn một lựa chọn, Enter chọn một lựa chọn dạng nút radio và chuyển sang câu hỏi tiếp theo, `1` đến `9` chọn một lựa chọn theo số, và `i` hoặc Enter mở một ô nhập để gõ, với Escape để quay về con trỏ.
 Từ con trỏ, nhấn Shift cùng một phím mũi tên (hoặc `v` với Vim hoặc Tmux) để chọn từ, mở rộng vùng chọn bằng các phím di chuyển (`o` đổi chỗ hai đầu vùng chọn với Vim hoặc Tmux), rồi nhấn Enter để viết ghi chú, `y` để sao chép, hoặc `V` (Shift+V) với Vim hoặc Tmux để chỉ vào toàn bộ phần đó.
 Escape thoát vùng chọn về lại con trỏ và Escape lần thứ hai ẩn con trỏ; sau khi bạn xếp hàng một ghi chú, con trỏ trở về cuối những từ đó.
-Một dải ở cuối cửa sổ liệt kê các phím đang dùng được cho từng chế độ.
+Một dải ở cuối cửa sổ liệt kê các phím đang dùng được cho từng chế độ; trong cửa sổ cỡ máy tính xách tay, dải này nằm ngay trên ô tin nhắn, nên không bao giờ che những gì bạn gõ.
 
 Mỗi ghi chú chờ trong chuỗi trao đổi, được ghi **Chưa gửi**, với **Sửa** và **Gỡ bỏ**.
 **Chỉ vào** tắt sau mỗi ghi chú, nên hãy nhấn lại cho phần tiếp theo.
@@ -168,6 +169,7 @@ Khi có hai ghi chú đang chờ, **TrÃ² chuyá»n** đổi thành **Gửi 2
 Người viết thẻ đọc từng ghi chú cùng với phần mà nó chỉ vào, và với vị trí của nó bằng lời: lựa chọn hoặc dòng chứa những từ bạn đã chọn, câu hỏi hoặc tiêu đề phía trên, và trên thẻ của một tự động hóa là việc có dòng chứa những từ đó.
 Vì vậy, một ghi chú trên một từ mà thẻ lặp lại nhiều lần vẫn đến đúng câu hỏi bạn muốn nói.
 Thuyền phó của bạn chỉ chuyển ghi chú đến nhiệm vụ hoặc mục mà vị trí đó nêu tên; khi vị trí có thể chỉ nhiều mục, nó hỏi bạn trong chuỗi trao đổi của thẻ xem bạn muốn nói mục nào trước khi chuyển ghi chú.
+Sau này nó có thể xem lại một ghi chú, cùng với nơi bạn đã viết, kể cả ghi chú bạn gửi kèm một nút của thẻ.
 
 ### Chỉ vào một bức ảnh {#pointing-at-a-picture}
 
@@ -199,6 +201,14 @@ Khi đang tập trung vào một dự án, **Đặt mọi thẻ sang một bên 
 Thuyền phó của bạn chỉ đặt một thẻ sang một bên khi bạn yêu cầu, và có thể đưa một thẻ hoặc mọi thẻ trở lại.
 Bạn có thể gọi thẻ bằng lời của mình, kể cả thẻ đã đóng, thẻ đó trở lại ở chế độ chỉ đọc; khi lời bạn khớp với nhiều thẻ, thuyền phó sẽ hỏi bạn muốn nói thẻ nào.
 Thẻ hiện bên trong thẻ của một tự động hóa sẽ di chuyển cùng thẻ đó.
+
+## Đọc một thẻ dài {#reading-a-long-card}
+
+Thẻ lớn lên theo chỗ trống trong cửa sổ, và cửa sổ cỡ máy tính xách tay dành cho thẻ gần như toàn bộ khoảng giữa thanh trên cùng và ô tin nhắn.
+Cuộn một thẻ dài hơn để đọc tiếp: tiêu đề đi lên cùng phần chữ, nên hiện được nhiều chữ hơn.
+Khi tiêu đề đã khuất, tên của nó hiện ở dòng trên cùng của thẻ; nhấn vào tên để quay lại đầu thẻ.
+Các nút và ô nhập lời của bạn vẫn ở nguyên chỗ.
+Trên một thẻ hợp nhất dài hơn cửa sổ, các thông tin cạnh nút gói trong một dòng, với tên thay đổi được rút ngắn; trỏ vào tên, hoặc chuyển đến nó bằng Tab, để đọc đầy đủ.
 
 ## Phóng to một thẻ {#maximizing-a-card}
 
@@ -330,6 +340,7 @@ Công việc của bạn vẫn được lưu.
 Nếu sau đó Infinitary tự gộp thay đổi, các nút trên thẻ sẽ biến mất.
 Khi máy chủ dự án vẫn cần một người rà soát, nút ghi **Gộp ngay khi được phê duyệt**: lần nhấp của bạn được giữ lại, tác vụ chờ những người rà soát mà nó nêu tên, và thay đổi được gộp ngay khi họ phê duyệt. Nếu GitHub cho phép tài khoản đăng nhập của bạn gộp mà không cần rà soát, nút vẫn là **Gộp pull request**, dòng Phê duyệt cho biết tài khoản đăng nhập của bạn có thể gộp mà không cần rà soát, và lần nhấp của bạn gộp ngay lập tức.
 Khi việc gộp của một dự án cần rà soát, pull request của nó mở dưới dạng bản nháp, và nút ghi **Gửi đi rà soát**: lần nhấp của bạn đánh dấu nó sẵn sàng cho những người rà soát mà thẻ nêu tên, hoặc cho biết ai có thể phê duyệt khi máy chủ không yêu cầu ai cả, và thay đổi được gộp ngay khi được phê duyệt.
+Việc gộp chờ phê duyệt đó ngay cả khi máy chủ của dự án không bắt buộc; **Gộp mà không cần phê duyệt** ở bên cạnh sẽ gộp ngay, dành cho người làm việc một mình.
 Xem [Tác vụ đầu tiên của bạn](/vi/your-first-task/) để biết mỗi nút làm gì trong khi các kiểm tra đang chạy hoặc sau khi chúng thất bại.
 
 Nếu pull request của tác vụ đã tồn tại dưới dạng bản nháp, **Chỉ gửi đi rà soát** đánh dấu bản nháp là sẵn sàng mà không phê duyệt việc gộp, ngay cả khi các kiểm tra bỏ qua bản nháp.
@@ -427,9 +438,10 @@ Terminal hiện lại lệnh và chỉ chạy khi bạn nhấn Return; đóng c�
 Kết quả quay về luồng của thẻ cùng phần cuối đầu ra, và một bước hoàn tất khi lệnh thành công sẽ tự hoàn tất.
 Nếu bước này chỉ định máy Mac hoặc máy tính Linux của thuyền phó, bạn cũng có thể chọn **Chạy qua SSH** trong cửa sổ trên máy tính khác.
 Kiểm tra máy tính, tài khoản và lệnh, nhập mật khẩu quản trị viên nếu cần rồi chọn **Chạy lệnh**.
-Chỉ sudo nhận mật khẩu này, lệnh và thuyền phó đều không nhận được.
+Chỉ bước đăng nhập vào máy tính đó và sudo nhận mật khẩu này, lệnh và thuyền phó đều không nhận được.
 Thẻ chỉ biết lệnh có thành công hay không chứ không nhận nội dung đầu ra.
-Bạn cần khóa SSH để đăng nhập từ máy tính này và tính năng Đăng nhập từ xa trên máy Mac hoặc máy chủ SSH trên Linux.
+Máy tính đó cần bật Đăng nhập từ xa trên máy Mac hoặc máy chủ SSH trên Linux.
+Infinitary đăng nhập bằng khóa SSH mà máy tính đó đã chấp nhận, và bằng mật khẩu bạn đã nhập nếu máy không chấp nhận khóa nào; từ PC chạy Windows, bạn cần có khóa.
 Nếu máy đích chạy Windows, bạn đang dùng điện thoại hoặc không có SSH, hãy chọn **Sao chép** và tự chạy lệnh.
 Nếu bạn đã tự chạy lệnh, hãy chọn **Tôi đã tự chạy** trên thẻ, ở bất kỳ cửa sổ nào hoặc trên điện thoại, và bước đó hoàn tất theo lời bạn.
 Khi một thủy thủ cần một bước như vậy trước khi có gì được phê duyệt, chẳng hạn một báo cáo ổ đĩa mà chỉ quản trị viên mới chạy được, thẻ riêng của bước đó hiện ra ngay, và thẻ của thủy thủ cho biết thẻ đó đang hiển thị.

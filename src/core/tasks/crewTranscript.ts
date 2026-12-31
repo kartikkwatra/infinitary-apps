@@ -42,8 +42,9 @@ import {
 } from "../observe/hiddenText";
 import { hideObserveText, redactObserveText } from "../observe/redact";
 import { CAPTAIN_MESSAGE_OPENINGS, CAPTAIN_WORDS_HEAD } from "../orchestrator/captainWakes";
+import { withoutReaderMarks } from "../orchestrator/readerData";
 import { shortCallId } from "../session/shortCallId";
-import { withoutOutsideWords } from "../storage/outsideDataScrub";
+import { recordedSteerText } from "../storage/outsideDataScrub";
 import { holdsPicture } from "../storage/savedPictures";
 import { spanWords, steerFiles, steerTyped } from "../storage/sentFiles";
 import { steerPictures } from "../storage/sentPictureRead";
@@ -1110,8 +1111,9 @@ function sentLines(
     }
   }
   // The record keeps a steer's text as `TaskTurns.recordSteer` wrote it - outside words noted,
-  // then redacted - so it is found in the prompt written the same way.
-  const read = hideObserveText(withoutOutsideWords(text, at));
+  // then redacted - so it is found in the prompt written the same way, both without a reader's
+  // marks, which speak to agents.
+  const read = hideObserveText(withoutReaderMarks(recordedSteerText(text, at)));
   const prompt = read.text;
   // Where in the prompt a steer stands, each place read once, so two steers with the same words
   // (two lines of pictures or files alone) are two places, never one place twice.
@@ -1228,7 +1230,7 @@ function placeOf(
   const split = typeof at === "number" && at >= 0 && at <= steer.text.length;
   // The record left the files block out at `filesAt`; the prompt holds both sides around it.
   const head = steerHead(steer);
-  const tail = split ? withoutWordsMarks(steer.text.slice(at)).trim() : "";
+  const tail = split ? withoutWordsMarks(withoutReaderMarks(steer.text.slice(at))).trim() : "";
   if (!head && !tail) return undefined;
   for (
     let start = prompt.indexOf(head, from);
@@ -1295,8 +1297,8 @@ function matched(prompt: string, steers: readonly TaskEvent[], taken: Set<number
 function steerHead(steer: TaskEvent): string {
   const at = steer.data?.filesAt;
   const split = typeof at === "number" && at >= 0 && at <= steer.text.length;
-  // A prompt is read without its words marks (`userTextOf`), so the record's text is matched without them.
-  return withoutWordsMarks(split ? steer.text.slice(0, at) : steer.text).trim();
+  // A prompt is read without its words marks (`userTextOf`) and a reader's, so the record's text is matched without them.
+  return withoutWordsMarks(withoutReaderMarks(split ? steer.text.slice(0, at) : steer.text)).trim();
 }
 
 /** The host's lead of a captain's message, before their words; undefined for any other prompt. */
@@ -1329,7 +1331,7 @@ function steerLine(
   const text = kept(
     typed !== undefined && files
       ? wordsWithFiles(typed, files, sent?.pictures)
-      : (captainWords(steer) ?? steer.text),
+      : (captainWords(steer) ?? withoutReaderMarks(steer.text)),
   );
   return {
     kind: "sent",

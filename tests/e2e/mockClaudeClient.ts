@@ -103,8 +103,9 @@ export type MockClaudeTurns = (
    * carries and pushes its rate-limit readings, which an API key never
    * sees. Either one only ever reaches `baseUrl` or `proxy`. With `settings` the
    * box adds neither a credential nor `baseUrl`: the client keeps the token
-   * command and the address its session handed it, the way Claude Code set up
-   * by an organization or in a person's settings file signs in.
+   * command, the address and, for one on this computer, the key its session
+   * handed it, the way Claude Code set up by an organization or in a
+   * person's settings file signs in.
    */
   credential?: "api-key" | "subscription" | "settings";
   /** The client's own retries of a failed request; its default when absent. */
@@ -313,9 +314,9 @@ if (turns !== null && runsTurns) {
   mkdirSync(configDir, { recursive: true, mode: 0o700 });
   mkdirSync(tmp, { recursive: true });
   const env = { ...process.env };
-  for (const name of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN"]) {
-    delete env[name];
-  }
+  const keepsKey = turns.keepsAddress && (env.ANTHROPIC_BASE_URL ?? "").startsWith("http://127.0.0.1:");
+  for (const name of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) if (!keepsKey) delete env[name];
+  for (const name of ["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN"]) delete env[name];
   if (!turns.keepsAddress) delete env.ANTHROPIC_BASE_URL;
   Object.assign(env, turns.credential, turns.address, turns.retries, {
     CLAUDE_CONFIG_DIR: configDir,
@@ -505,7 +506,11 @@ if [ "$input" = 1 ] && [ "$turn" = 1 ]; then
   export CLAUDE_CODE_TMPDIR
   mkdir -p "$CLAUDE_CONFIG_DIR" "$TMPDIR" || exit 2
   chmod 700 "$CLAUDE_CONFIG_DIR" || exit 2
-  unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_OAUTH_REFRESH_TOKEN
+  case "$mock_credential $ANTHROPIC_BASE_URL" in
+    "settings http://127.0.0.1:"*) ;;
+    *) unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ;;
+  esac
+  unset CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_OAUTH_REFRESH_TOKEN
   if [ "$mock_credential" != settings ]; then unset ANTHROPIC_BASE_URL; fi
   if [ "$mock_credential" = subscription ]; then
     export CLAUDE_CODE_OAUTH_TOKEN=${shellLiteral(MOCK_CLAUDE_OAUTH_TOKEN)}

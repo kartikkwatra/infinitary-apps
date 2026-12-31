@@ -312,6 +312,31 @@ describe("renderReviewHandoff", () => {
     expect(unread).toContain(`git log --oneline ${HEAD}..${NEXT}`);
   });
 
+  // INF-12199: a change moved from one batch version to another between two rounds.
+  it("reads each head of a change rebuilt on another batch version from its own version", () => {
+    const FIRST = "0f3a9c1be27d4c8895a6b7c8d9e0f1a2b3c4d5e6";
+    const SECOND = "7b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d";
+    const now = facts({
+      headSha: NEXT,
+      onBatch: SECOND,
+      builderReport: "Rebuilt on the newer version.",
+      sinceRead: {
+        from: HEAD,
+        ancestor: false,
+        commits: [],
+        commitCount: 0,
+        paths: [],
+        pathCount: 0,
+      },
+    });
+    const text = handoff(readOf(facts({ onBatch: FIRST })), now);
+    expect(text).toContain(`git range-diff ${FIRST}..${HEAD} ${SECOND}..${NEXT} lines`);
+    expect(text).toMatch(new RegExp(`only ${HEAD} shows .* is out of scope`));
+    // INF-12199's review: a reviewer's own clone may hold neither version.
+    expect(text).toContain(`git range-diff <default>..${HEAD} <default>..${NEXT} does`);
+    expect(text).toContain(`git diff --name-only ${SECOND} ${NEXT} lists them all`);
+  });
+
   it("points at the host handoff for a report it carries, and serves one it does not", () => {
     const before = facts();
     const now = facts({ builderReport: "Answered the finding: the comment now names the source." });

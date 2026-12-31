@@ -331,13 +331,14 @@ function useCaptainInput(taskId: string, enabled: boolean) {
       send({ ...key, type: "up" });
     };
     document.addEventListener("paste", onPaste);
+    const held = keysDown.current;
     return () => {
       node.removeEventListener("wheel", onWheel);
       document.removeEventListener("paste", onPaste);
       cancelAnimationFrame(frame.current);
       pendingMove.current = null;
       pendingPaste.current = null;
-      keysDown.current.clear();
+      held.clear();
     };
   }, [enabled, pointOf, send]);
 

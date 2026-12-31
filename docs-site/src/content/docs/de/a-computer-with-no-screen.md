@@ -28,7 +28,7 @@ Diese Seite zeigt dieselbe Einrichtung von Hand, mit Befehlen.
 - **Ein gewöhnliches Konto dort, nicht root.**
   Melde dich für jeden der folgenden Schritte per SSH bei diesem Konto an.
 - **Ein Netzwerk, in dem beide Computer sind.**
-  Infinitary öffnet einen Computer nie zum Internet, also bring beide Computer in dasselbe private Netzwerk, etwa Tailscale, außer sie teilen sich ein lokales Netzwerk.
+  Deine anderen Computer erreichen ihn nicht über das Internet, also bring beide Computer in dasselbe private Netzwerk, etwa Tailscale, außer sie teilen sich ein lokales Netzwerk.
 - **Infinitary auf deinem anderen Computer, noch nicht eingerichtet.**
   Du trittst deinem ersten Offizier bei dessen erstem Start bei.
   Wenn du dort schon einen ersten Offizier eingerichtet hast, siehe [Wenn dein anderer Computer schon einen ersten Offizier hat](#if-your-other-computer-already-has-a-first-mate).
@@ -88,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 Nach dem Verbinden findest du diesen Befehl auch unter **Einstellungen → Geräte**, falls der Computer noch die Erlaubnis braucht, vor der Anmeldung zu starten.
-Wähle **Über SSH ausführen**, um ihn mit deinem eigenen SSH-Schlüssel in deinem Fenster auszuführen.
+Wähle **Über SSH ausführen**, um ihn in deinem Fenster auszuführen, angemeldet mit einem SSH-Schlüssel oder dem Passwort dieses Kontos.
 
 Ob Infinitary läuft, prüfst du mit `infinitary status`.
 

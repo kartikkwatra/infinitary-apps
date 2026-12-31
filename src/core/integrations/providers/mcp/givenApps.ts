@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { readSaved, saveWhile } from "../../savedFile";
 import type { IntegrationKeys } from "../../secrets";
-import { readSaved, saveWhile } from "./savedFile";
 import type { McpSavedSignIn } from "./store";
 
 const GIVEN_APPS_FILE = "mcp-given-apps.json";
@@ -88,12 +88,13 @@ export class McpGivenApps {
         now - app.givenAt > UNUSED_MS ||
         (app.server !== undefined && !servers.some((server) => server.id === app.server)),
     );
-    if (stale.length === 0) return;
-    this.write(this.all().filter((app) => !stale.includes(app)));
-    for (const app of stale)
-      await this.keys()
+    for (const app of stale) {
+      const gone = await this.keys()
         ?.forgetHidden(app.clientKey)
         .catch(() => false);
+      // One Secrets cannot forget now stays listed for a later sweep: nothing else names its secret.
+      if (gone) this.write(this.all().filter((entry) => entry !== app));
+    }
   }
 
   private read(): McpGivenApp[] | undefined {

@@ -3,13 +3,22 @@ import { z } from "zod";
 /**
  * A task's stay: one task's time on one computer (docs/helper.md, "A
  * task's stay"). Its home alone numbers it, from 1 at the task's first
- * start, one more at each move's commit and at a home move's take-over.
+ * start, one more at each move's commit, at a home move's take-over and when
+ * its work starts again in another repository.
  * The home names it on every order about the task to a computer that lists
  * `stay-numbers.md`, that computer keeps it with what it holds for the
  * task and names it on everything it sends about the task, and each side
  * reads a named stay through `judgeStay` alone.
  */
 export const staySchema = z.number().int().positive();
+
+/**
+ * The computer of a stay that began before its start chose one: started work
+ * that goes to another repository ends its stay there and then, and its next
+ * start takes the new one to its computer. Null already names the first
+ * mate's own computer, and no device has an empty id.
+ */
+export const NO_COMPUTER_YET = "";
 
 /**
  * What a side makes of a stay named to it, against the one it holds now:
@@ -114,6 +123,8 @@ export type MoveEnding = {
   hours?: true;
   /** A move the app asked because a heavy run waited in its line (`ComputerMove.waited`). */
   waited?: true;
+  /** A move the app asked because the sandbox Automatic picked lacks something (`ComputerMove.lacks`). */
+  lacks?: string;
   /** The card the move was asked from, when one was. */
   card?: string;
 };

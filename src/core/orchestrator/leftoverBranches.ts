@@ -12,8 +12,13 @@ import type { CrewCore } from "./crewCore";
  * is deleted (captain: "we should not bother users with things that the
  * crew can take care of and doesn't really need user judgment"). Nothing is
  * said about a branch that went; answers each one that stays, with why.
+ * One whose task's working copy stays because a program is using it
+ * (`inUse`, by task) is still checked out there and goes with it.
  */
-export async function retireLeftoverBranches(core: CrewCore): Promise<string[]> {
+export async function retireLeftoverBranches(
+  core: CrewCore,
+  inUse: ReadonlySet<string> = new Set(),
+): Promise<string[]> {
   const repoDirs = new Map<string, string>();
   if (existsSync(join(core.options.paths.defaultWorkspaceDir, ".git")))
     repoDirs.set(core.options.paths.defaultWorkspaceDir, "default workspace");
@@ -21,6 +26,7 @@ export async function retireLeftoverBranches(core: CrewCore): Promise<string[]> 
   const kept: string[] = [];
   for (const [repoDir, repoName] of repoDirs) {
     for (const { branch, taskId } of await core.options.workspace.listTaskBranches(repoDir)) {
+      if (inUse.has(taskId)) continue;
       const record = core.options.tasks.get(taskId);
       if (record && (record.status === "active" || record.workspaceState === "present")) continue;
       const outcome = await core.options.workspace.retireTaskBranch(repoDir, branch, taskId);

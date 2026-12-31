@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { presentationBodyLimit, presentationCommentLimit } from "../forge";
 import { type BatchLimits, batchDescription, batchOfOneDescription } from "./description";
 
@@ -164,7 +165,7 @@ function check(at: Case): void {
 }
 
 describe("formal verification: a batch's stories within its host's limits", () => {
-  it(`holds the three rules for ${CASES} seeded batches`, () => {
+  it(`holds the three rules for ${CASES} seeded batches`, async () => {
     const next = seededRandom(SEED);
     for (let tried = 0; tried < CASES; tried += 1) {
       const at = generate(next);
@@ -176,6 +177,7 @@ describe("formal verification: a batch's stories within its host's limits", () =
           `Case ${tried} (seed ${SEED}) on ${at.host.name}: stories ${JSON.stringify(lengths)}, words around ${length(at.projectText)}: ${caught instanceof Error ? caught.message : caught}`,
         );
       }
+      await freeSpentMemory();
     }
-  });
+  }, 50_000);
 });

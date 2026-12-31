@@ -11,10 +11,10 @@ import { claudeConfigFile, defaultClaudeConfigDir } from "./claudeQuota";
 
 /**
  * Claude access that is not a Claude subscription sign-in: a token command
- * (Claude Code's `apiKeyHelper`) and the address it is sent to (the
- * `ANTHROPIC_BASE_URL` of a settings file's `env`), set up for Claude Code
- * by an organization or by the person (docs/claude-client.md, "Access a
- * company set up").
+ * (Claude Code's `apiKeyHelper`), or an address with a fixed key of its own
+ * (`ANTHROPIC_BASE_URL` with `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`
+ * in a settings file's `env`), set up for Claude Code by an organization or
+ * by the person (docs/claude-client.md, "Access a company set up").
  *
  * They are read with the client library's own settings reader, the same
  * merge the client runs at start, so the organization's tier is the
@@ -30,14 +30,14 @@ import { claudeConfigFile, defaultClaudeConfigDir } from "./claudeQuota";
  * Infinitary never runs the command and never sees what it prints. The
  * organization's tier needs nothing from the app: the client reads it in
  * every session whatever `settingSources` says. Of the person's own
- * settings only these two keys, the custom headers a gateway asks for
- * (`ANTHROPIC_CUSTOM_HEADERS`, such as a team id) and the choice not to have
- * the client ask Anthropic about each site before it reads a page there
- * (`skipWebFetchPreflight`) reach a session (`accessSettings`), the first
- * three in the client's environment (`carriedAccess`). The only other parts
- * of that file read are a company's usage reporting setup, which the app's
- * receiver passes on (`claudeReporting.ts`), the Amazon Bedrock address,
- * region and profile the Bedrock sign-in starts from
+ * settings only the command, the address, its fixed key, the custom headers
+ * a gateway asks for (`ANTHROPIC_CUSTOM_HEADERS`, such as a team id) and the
+ * choice not to have the client ask Anthropic about each site before it reads
+ * a page there (`skipWebFetchPreflight`) reach a session (`accessSettings`),
+ * all but the last in the client's environment (`carriedAccess`). The only
+ * other parts of that file read are a company's usage reporting setup, which
+ * the app's receiver passes on (`claudeReporting.ts`), the Amazon Bedrock
+ * address, region and profile the Bedrock sign-in starts from
  * (`readClaudeBedrockSetup`), and the proxy, certificate authority and
  * privacy choices a client's environment carries (`claudePersonEnv.ts`);
  * everything else stays out. The headers may also come from the person's
@@ -48,8 +48,8 @@ import { claudeConfigFile, defaultClaudeConfigDir } from "./claudeQuota";
 export type ClaudeAccess = {
   source: ClaudeAccessSource;
   /**
-   * Which command and address are in use, as a digest compared for
-   * equality alone: a different one is a changed sign-in, which ends a
+   * Which command, fixed key and address are in use, as a digest compared
+   * for equality alone: a different one is a changed sign-in, which ends a
    * refusal recorded under the old one. Never what the command prints.
    */
   digest: string;
@@ -58,28 +58,56 @@ export type ClaudeAccess = {
 /** The keys of the person's own settings a session is handed, when they set any. */
 export type ClaudeAccessSettings = {
   apiKeyHelper?: string;
-  env?: { ANTHROPIC_BASE_URL?: string; ANTHROPIC_CUSTOM_HEADERS?: string };
+  env?: {
+    ANTHROPIC_BASE_URL?: string;
+    ANTHROPIC_CUSTOM_HEADERS?: string;
+    ANTHROPIC_AUTH_TOKEN?: string;
+    ANTHROPIC_API_KEY?: string;
+  };
   /** Theirs turned on: the client reads a page without first sending Anthropic the site's name. */
   skipWebFetchPreflight?: true;
+  /**
+   * Who set the address, when the subscription sign-in goes through it: a
+   * 401 there may be the gateway's own (`claudeGateway.ts`). A fact for the
+   * session, never handed to the client.
+   */
+  gateway?: ClaudeAccessSource;
+  /**
+   * The organization's own fixed keys, which the client reads by itself: known
+   * here only to be taken out of what it writes (`clientWordsShown`), never
+   * handed to it.
+   */
+  organizationKeys?: string[];
 };
 
 /** Those settings for one client start (`accessForClient`). */
 export type ClientClaudeAccess = ClaudeAccessSettings & {
-  /** The client's own configuration file may set another address or headers, over its environment's. */
+  /** The client's own configuration file may set another address, key or headers, over its environment's. */
   overridden?: true;
 };
 
 export type ClaudeAccessRead = {
-  /** Present when a token command is set: the client signs in with it, ahead of a subscription. */
+  /** Present when a token command or an address's own key is set: the client signs in with it, ahead of a subscription. */
   access?: ClaudeAccess;
   /** The person's own keys a session is handed, as `carriedAccess` hands them over. */
   settings?: ClaudeAccessSettings;
   /**
-   * Who set the address requests go to when no tier sets a token command:
-   * the subscription sign-in still serves, through that address.
+   * Who set the address requests go to when no tier sets a token command or
+   * a key: the subscription sign-in still serves, through that address.
    */
   gateway?: ClaudeAccessSource;
+  /** The organization's own fixed keys (`ClaudeAccessSettings.organizationKeys`). */
+  organizationKeys?: string[];
+  /**
+   * Where a subscription's requests go, as a digest of the address
+   * (`CLAUDE_DIRECT_ROUTE` for none), read only from settings that could be
+   * read: a different one ends a refusal the old address gave.
+   */
+  route?: string;
 };
+
+/** A subscription's requests go to Anthropic itself (`ClaudeAccessRead.route`). */
+export const CLAUDE_DIRECT_ROUTE = "direct";
 
 /** The settings reader's shape; production is the client library's own. */
 export type ResolveClaudeSettings = (options: ResolveSettingsOptions) => Promise<ResolvedSettings>;
@@ -228,7 +256,14 @@ export async function sessionPolicy(
   return bypassRefused ? { ...read, bypassOff: true } : read;
 }
 
-type TierKeys = { command?: string; address?: string; headers?: string; skipsSiteCheck?: true };
+type TierKeys = {
+  command?: string;
+  address?: string;
+  headers?: string;
+  token?: string;
+  apiKey?: string;
+  skipsSiteCheck?: true;
+};
 
 function tierKeys(settings: unknown): TierKeys {
   if (!settings || typeof settings !== "object") return {};
@@ -242,19 +277,36 @@ function tierKeys(settings: unknown): TierKeys {
   const address = typeof raw === "string" ? raw.trim() : "";
   const headers =
     typeof env.ANTHROPIC_CUSTOM_HEADERS === "string" ? env.ANTHROPIC_CUSTOM_HEADERS : "";
+  const text = (name: string) => {
+    const value = env[name];
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const token = text("ANTHROPIC_AUTH_TOKEN");
+  const apiKey = text("ANTHROPIC_API_KEY");
   return {
     ...(command ? { command } : {}),
     ...(address ? { address } : {}),
     ...(headers.trim() ? { headers } : {}),
     ...(record.skipWebFetchPreflight === true ? { skipsSiteCheck: true } : {}),
+    ...(token ? { token } : {}),
+    ...(apiKey ? { apiKey } : {}),
   };
+}
+
+/** Which tier's sign-in the client uses: the organization's own, else the person's. */
+function accessSource(organization: TierKeys, own: TierKeys): ClaudeAccessSource | undefined {
+  if (organization.command || organization.token || organization.apiKey) return "organization";
+  return own.command || own.token || own.apiKey ? "claude-settings" : undefined;
 }
 
 /**
  * What the client would sign in with, from the organization's tier and the
- * person's own. The organization's command wins over the person's, as it
- * does in the client. A reader that fails reads as no such access: the
- * account then reads its subscription sign-in as before.
+ * person's own. The organization's command or key wins over the person's, as
+ * it does in the client. The person's own key counts only beside an address,
+ * whoever set it, and with no token command: alone it is a key for
+ * Anthropic, and a connected subscription goes on serving. A reader that
+ * fails reads as no such access: the account then reads its subscription
+ * sign-in as before.
  */
 export async function readClaudeAccess(
   resolve: ResolveClaudeSettings = resolveSettings,
@@ -278,47 +330,76 @@ export async function readClaudeAccess(
     }
     if (tier.source === "user") own = { ...own, ...tierKeys(tier.settings) };
   }
+  const command = organization.command ?? own.command;
+  const address = organization.address ?? own.address ?? "";
+  if (command || !address) {
+    delete own.token;
+    delete own.apiKey;
+  }
   const env = {
     ...(own.address ? { ANTHROPIC_BASE_URL: own.address } : {}),
     ...(own.headers ? { ANTHROPIC_CUSTOM_HEADERS: own.headers } : {}),
+    ...(own.token ? { ANTHROPIC_AUTH_TOKEN: own.token } : {}),
+    ...(own.apiKey ? { ANTHROPIC_API_KEY: own.apiKey } : {}),
   };
   const settings: ClaudeAccessSettings = {
     ...(own.command ? { apiKeyHelper: own.command } : {}),
     ...(Object.keys(env).length > 0 ? { env } : {}),
     ...(own.skipsSiteCheck ? { skipWebFetchPreflight: true } : {}),
   };
-  const command = organization.command ?? own.command;
-  const source: ClaudeAccessSource | undefined = organization.command
-    ? "organization"
-    : own.command
-      ? "claude-settings"
-      : undefined;
-  const address = organization.address ?? own.address ?? "";
+  const source = accessSource(organization, own);
+  const handed = Object.keys(settings).length > 0 ? { settings } : {};
+  if (source) {
+    const keys = [organization.token ?? own.token ?? "", organization.apiKey ?? own.apiKey ?? ""];
+    const organizationKeys = [organization.token, organization.apiKey].filter(
+      (key) => key !== undefined,
+    );
+    return {
+      access: { source, digest: accessDigest(source, command ?? "", address, keys) },
+      ...handed,
+      ...(organizationKeys.length > 0 ? { organizationKeys } : {}),
+    };
+  }
   const gateway: ClaudeAccessSource | undefined = organization.address
     ? "organization"
     : own.address
       ? "claude-settings"
       : undefined;
   return {
-    ...(source && command
-      ? { access: { source, digest: accessDigest(source, command, address) } }
-      : gateway
-        ? { gateway }
-        : {}),
-    ...(Object.keys(settings).length > 0 ? { settings } : {}),
+    ...(gateway ? { gateway } : {}),
+    route: address ? shortDigest(address) : CLAUDE_DIRECT_ROUTE,
+    ...handed,
   };
 }
 
-function accessDigest(source: ClaudeAccessSource, command: string, address: string): string {
-  return createHash("sha256")
-    .update(`${source}\0${command}\0${address}`)
-    .digest("hex")
-    .slice(0, 16);
+function accessDigest(
+  source: ClaudeAccessSource,
+  command: string,
+  address: string,
+  keys: readonly string[],
+): string {
+  // With no key the text is the one earlier versions hashed, so an update
+  // does not read an unchanged token command as a changed sign-in.
+  const keyed = keys.some(Boolean) ? `\0${keys.join("\0")}` : "";
+  return shortDigest(`${source}\0${command}\0${address}${keyed}`);
 }
 
-/** What a session is handed of the person's own settings (`ClaudeAccessSettings`), and nothing else. */
+function shortDigest(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+/**
+ * What a session is handed of the person's own settings
+ * (`ClaudeAccessSettings`), with who set the address a subscription goes
+ * through and the organization's keys to keep out of its words, and nothing
+ * else.
+ */
 export function accessFlagSettings(read: ClaudeAccessRead | undefined): ClaudeAccessSettings {
-  return read?.settings ?? {};
+  return {
+    ...read?.settings,
+    ...(read?.gateway ? { gateway: read.gateway } : {}),
+    ...(read?.organizationKeys ? { organizationKeys: read.organizationKeys } : {}),
+  };
 }
 
 /**
@@ -364,11 +445,11 @@ const TOKEN_COMMAND_FROM_ENV = `eval "$${CLAUDE_TOKEN_COMMAND_ENV}"`;
 
 /**
  * How each client start carries the person's access settings: the token
- * command, address and gateway headers in the client's environment, with one
- * flag setting that runs the command from there. On Windows that setting is
- * the command itself: `cmd.exe` expands variables once, so those a command
+ * command, address, its key and gateway headers in the client's
+ * environment, with one flag setting that runs the command from there. On
+ * Windows that setting is the command itself: `cmd.exe` expands variables once, so those a command
  * names would stay as written if it came out of another. Where the client's
- * own configuration file would replace the address or a header, both are flag
+ * own configuration file would replace one of these, they are all flag
  * settings too, which puts that start's flag settings in a file
  * (`handedSettings`). The choice about the check of each site has no
  * variable, so it is always a flag setting. The client lays its

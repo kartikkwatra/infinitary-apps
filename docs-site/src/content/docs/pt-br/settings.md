@@ -60,6 +60,8 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
   Ele começa desativado; ativado, lista cada hook das suas configurações de usuário do Claude Code, das configurações `.claude` dos seus projetos e os que você adiciona ali, com o comando exato e os arquivos que ele executa.
   Nenhum é executado até você pressionar o **Ativar** dele, e um hook pode parar uma chamada ou marcar o resultado dela como falha.
   Se o comando ou os arquivos de um hook mudarem depois, ele mostra **Alterado**, e a versão que você ativou continua sendo executada até você pressionar **Ativar de novo**.
+  Um programa na sua pasta pessoal ou na do projeto, como o Python, é executado onde está instalado, e não a partir de uma cópia; se ele mudar, o hook para todas as chamadas que cobre até você pressionar **Ativar de novo**.
+  Nos seus outros computadores, a mesma versão precisa estar instalada no mesmo lugar; caso contrário, o hook para lá todas as chamadas que cobre.
   Cada arquivo que um comando executa tem um botão **Ler** que mostra o texto dele, e a linha diz que os hooks são executados no computador que executa o tripulante, na cópia de trabalho dele.
   Em um computador que a sua organização gerencia, os hooks dela aparecem primeiro em **Definidos pela sua organização**, com onde cada um foi definido; eles são executados antes dos seus em qualquer modelo, com Hooks ativado ou não, e você não pode alterá-los.
   Em um tripulante do Claude, um hook que as configurações gerenciadas do próprio Claude Code também têm fica a cargo do Claude Code, que responde a ele pelas próprias regras e o executa junto com os seus.
@@ -154,7 +156,7 @@ Ela fica desligada até você ligá-la.
   Ele começa em **Infinitary**.
 - **Sua própria música** tem **Descrever a sua**, que começa uma mensagem para o seu imediato.
   Descreva a música que você quer, e seu imediato a escreve como um estilo, listado em **Seus**, em **Estilo**.
-  **Remover** aparece enquanto um dos seus próprios estilos está escolhido, e o tira da lista.
+  **Remover** aparece enquanto um dos seus próprios estilos está escolhido. Antes, ele pergunta na mesma linha: só o **Remover** ao lado de **Cancelar** tira o estilo da lista.
   Seus estilos também estão em todos os seus computadores, então **Remover** tira um de todos, e um computador que o tocava passa a tocar **Infinitary**.
 - **Volume** define o quanto a música toca alto.
 - **Pausar quando você sair**, em um Mac ou um PC com Windows, pausa a música enquanto sua tela está desligada ou bloqueada, para que ela não mantenha seu computador acordado.
@@ -192,8 +194,15 @@ Comunidade tem quatro abas e abre na última que você usou, até você fechar a
   A página também traz as versões, a licença, o repositório, **Denunciar** e mais da mesma pessoa; o botão de voltar ou Esc leva você de volta aonde estava na lista.
   **Adicionar** abre o mesmo cartão que um pedido ao seu imediato, e nada é adicionado até você pressionar **Adicionar** nele.
 - **Adicionados** lista cada manual e painel que você adicionou de outro lugar, com **Remover**, e com **Atualizar** quando há uma versão mais nova na lista.
+  O que a nova versão traz, nas palavras de quem a fez, aparece ao lado de **Atualizar** e na página do item.
 - **Meus** lista cada manual e painel que você criou, e se cada um está compartilhado.
+  Um item compartilhado diz qual cópia mudou desde a última vez que você o compartilhou: a sua, a do GitHub ou as duas.
+  **O que mudou** conta isso com as palavras dos relatórios da sua tripulação e das mudanças no GitHub, e **Guardar para mim** deixa uma mudança sua fora das próximas versões.
   **Compartilhar**, **Compartilhar nova versão** e **Retirar** colocam um tripulante para trabalhar, e nada fica público nem é retirado antes de você pressionar o botão no cartão dele.
+  Quando um tripulante termina uma mudança em algo que você compartilhou, o cartão que conta isso também traz **Compartilhar nova versão**; o **Entendi** funciona como antes.
+  Uma nova versão parte da cópia no GitHub como ela está agora e acrescenta o que mudou na sua, então não desfaz a mudança de ninguém; o cartão dela diz em palavras o que mudou, o que ela mantém do GitHub e o que deixa de fora.
+  **Trazer mudanças** acrescenta à sua cópia o que mudou no GitHub, e **Juntar as duas** faz isso quando as duas cópias mudaram.
+  O cartão de um tripulante diz em palavras o que essas mudanças fazem e se elas leem ou alteram mais do que antes, e a sua cópia fica como está até você escolher ali trazê-las, ou trazê-las e compartilhar o resultado como nova versão.
 - **GitHub, Discord e X** reúne os lugares onde se encontra quem usa o Infinitary.
 
 Cada botão dessa última aba abre uma página no seu navegador.

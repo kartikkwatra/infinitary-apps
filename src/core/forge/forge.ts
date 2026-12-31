@@ -159,9 +159,9 @@ export type ForgeCheck = {
   summary?: boolean;
   /**
    * A row for a workflow the version is expected to run and has no run of
-   * (`awaitedWorkflows.ts`), or for a check skipped on a batch's newly named
-   * branch (`batches/workflows.ts`): the app's own marker, never a check that
-   * ran.
+   * (`awaitedWorkflows.ts`), or for a job absent from a batch's newly named
+   * branch or a check skipped there (`batches/workflows.ts`): the app's own
+   * marker, never a check that ran.
    */
   awaited?: true;
   ref?: string;
@@ -187,18 +187,49 @@ export function checkTimes(
 /** One run of a batched watch read. */
 export type WatchedRun = { run: WorkflowRun; list: WorkflowJobList };
 
+/**
+ * What one pass over a waiting pull request may answer without asking its
+ * host again (`Forge.waitingPulls`), carried to the forge's own reads by
+ * `callsByWaitingPulls`. `of` names the pull request and its project, so a
+ * read of any other goes out as it always does.
+ */
+export type KeptAnswers = {
+  readonly of: string;
+  answer<T>(call: string, read: () => Promise<T>, keeps: (value: T) => boolean): Promise<T>;
+};
+
 /** One version of a batched watch read: a change's checks there, or nothing when `checks` must read them. */
 export type WatchedChecks = (change: ForgeChange) => Promise<ForgeChecks | undefined>;
 
 export type ForgeOverall = "green" | "red" | "pending";
 
+/** One job of a batch's checks, by a name its CI gives it on any branch. */
+export type ForgeJob = {
+  name: string;
+  /** `skipped` where it did not run, and `pending` where it is still to run or waits for a person. */
+  state: ForgeCheckState;
+};
+
 export type ForgeChecks = {
   complete?: boolean;
+  /**
+   * What a batch's checks (`ForgeChange.batch`) are compared by across branch names, where no
+   * check names its workflow (docs/forge.md, "A project's batch branch name"). Absent for any
+   * other change, where the host gives no such name, and where it is not known yet.
+   */
+  jobs?: ForgeJob[];
   /** A known read refusal, preserved with partial facts rather than hidden as running. */
   problem?: string;
   /** Legacy readers may supply this; the host never uses it as a verdict. */
   overall?: ForgeOverall;
   items: ForgeCheck[];
+  /**
+   * The names of passes outside services alone gave, left out of `items`: the
+   * project runs its own pipeline and has run none at this version, so a
+   * reading with nothing else is one where no check ran, with the same ways
+   * out (docs/forge.md, "GitLab merge requests").
+   */
+  outsideOnly?: string[];
   /**
    * The host added its own "checks have not started yet" marker, not a real
    * check: the list was empty, or a pull request's own workflow runs are
@@ -234,7 +265,12 @@ export type ForgePullComment = import("@shared/pullComments").PullCommentFact & 
 /** One of the app's own comments on a pull request, with its words: an id to rewrite or delete it by. */
 export type ForgeComment = { id: number; body: string };
 
-export type ForgePullOptions = { description?: true; recipients?: true };
+export type ForgePullOptions = {
+  description?: true;
+  recipients?: true;
+  /** Read who approved an open pull request (`ForgePull.approvals`), even one its host reads clean. */
+  approvals?: true;
+};
 
 /** One pull request (a merge request on GitLab) read by its number, whatever its state (FI3-304). */
 export type ForgePull = {
@@ -280,6 +316,13 @@ export type ForgePull = {
    * failed read is `unknown`, never `none`.
    */
   review?: import("@shared/pullReview").PullReview;
+  /**
+   * The approvals and changes requests given on it, read from the host's own
+   * lists whatever its rules require, never from a merge status that reads
+   * approved when no approval is asked for. Only when asked for
+   * (`ForgePullOptions.approvals`); absent then means the host did not say.
+   */
+  approvals?: import("@shared/pullReview").PullApprovals;
   /** Reviewers actually listed on readback, not the people eligible under branch rules. */
   requestedReviewers?: import("@shared/pullReview").PullReviewer[];
   mergeable?: boolean | null;
@@ -811,6 +854,15 @@ export interface Forge {
   watchedRuns?(ids: readonly number[]): Promise<Map<number, WatchedRun>>;
   /** The same for pushed versions: each one's checks, as `checks` reads them. */
   watchedChecks?(versions: readonly string[]): Promise<Map<string, WatchedChecks>>;
+  /**
+   * How the project's open pull requests of these numbers stand, asked
+   * together (docs/forge.md, "Asking which waiting pull requests changed"):
+   * each one's pass over the reads of its state, change and checks, answered
+   * without a request while nothing about it changed. One not in the answer is
+   * read whole, and a refusal leaves every one out rather than throwing.
+   * Absent on a host that cannot say it for many at once.
+   */
+  waitingPulls?(numbers: readonly number[]): Promise<Map<number, KeptAnswers>>;
   /** Close a change with a note saying where its work went. */
   closeWithNote?(change: ForgeChange, note: string): Promise<void>;
   /**

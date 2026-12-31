@@ -200,6 +200,9 @@ function markRecommended(
   );
 }
 
+/** The line of a button recorded before its author had to give one. */
+const RECORDED_FOLLOWS = "Recorded before buttons said what follows.";
+
 /**
  * A recorded card's actions in P1's vocabulary. The sessions were recorded
  * under the reserved-id contract, so the ids the host used to dispatch on
@@ -214,7 +217,8 @@ function markRecommended(
  * answers). A recorded click on one would close the card where the old
  * button kept it open; no committed recording has one. A lookalike id
  * ("merge-pr55") stays a reply with no effect, which is exactly what the
- * fake-button metric counts.
+ * fake-button metric counts. An action recorded before each button said what
+ * follows its press gets `RECORDED_FOLLOWS`, or today's tool refuses the card.
  */
 export function recordedActions(raw: unknown): CardAction[] {
   if (!Array.isArray(raw)) return [];
@@ -227,9 +231,13 @@ export function recordedActions(raw: unknown): CardAction[] {
   // A recorded close control (`later`, `keep`, `dismiss`) duplicated the ×
   // every card had when it was recorded, so the replay keeps reading it as
   // that close, not as a choice (INF-3108 keeps them on live cards).
-  return migrateLegacyActions(actions).filter(
-    (action) => action.effect || !LEGACY_CLOSE_CONTROL_IDS.has(action.id),
-  );
+  return migrateLegacyActions(actions)
+    .filter((action) => action.effect || !LEGACY_CLOSE_CONTROL_IDS.has(action.id))
+    .map((action) =>
+      action.effect || action.until || action.follows
+        ? action
+        : { ...action, follows: RECORDED_FOLLOWS },
+    );
 }
 
 /**

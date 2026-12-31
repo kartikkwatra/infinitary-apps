@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { RUN_CARD_PREFIX } from "../orchestrator/cardIds";
 import { taskFeedLine } from "../tasks/taskFeed";
+import { choiceLineCard, isChoiceLine } from "./choiceLine";
 import type { TaskEvent } from "./taskEventStore";
 import type { TaskRecord } from "./taskRecords";
 
@@ -838,12 +839,21 @@ const FILED_FROM =
 const RUN_CARD = (card: string) =>
   `substr(${card}.id, 1, ${RUN_CARD_PREFIX.length}) = '${RUN_CARD_PREFIX}'`;
 // A card the captain's reply typed under it carries a reader's words from:
-// a held task's card or a run card. The timeline's ask line and the
-// messages view both read this one rule.
+// a held task's card or a run card. The timeline's ask line, the line of work
+// filed from a choice and the messages view all read this one rule. It takes in
+// more than `readerWroteCard`: the first mate's card on a reader's task too, and
+// any card on a task whose title a reader wrote.
 const READER_CARD = (card: string) => `(${ANY_HELD(`${card}.task_id`)} OR ${RUN_CARD(card)})`;
 // i18n-exempt: SQL, never words a person reads
 const TYPED_UNDER_READER_CARD = `(e.kind = 'ask' AND EXISTS (SELECT 1 FROM captain_asks a JOIN cards c ON c.id = a.typed_card_id
       WHERE a.id = e.ref AND ${READER_CARD("c")}))`;
+// The line of work filed from a choice quotes the button's label and the
+// card's title. It is held unless the record names a card outside
+// `READER_CARD`, so it goes wherever the by-key read marks it
+// (`servedChoiceLines`).
+// i18n-exempt: SQL, never words a person reads
+const CHOSE_ON_READER_CARD = `(${isChoiceLine("e")} AND NOT EXISTS (SELECT 1 FROM cards c
+      WHERE c.id = ${choiceLineCard("e")} AND NOT ${READER_CARD("c")}))`;
 
 /**
  * Whether a card's value holds a reader's words: every value on a reader's
@@ -870,7 +880,9 @@ const heldOnCard = (value: string) =>
  * the captain's message typed under a reader's card - a held task's card,
  * or a run card, which may draw a reader's card in a row - goes
  * on whichever task it reached, since its saved text carries the excerpts of
- * that card the captain pointed at and its settings' labels (`CardReplies`).
+ * that card the captain pointed at and its settings' labels (`CardReplies`);
+ * and so does the line of work filed from the captain's choice on such a
+ * card, which quotes its title and the button's label.
  */
 const FOR_AGENTS: Held = {
   // i18n-exempt: SQL, never words a person reads
@@ -881,7 +893,7 @@ const FOR_AGENTS: Held = {
   [TASK_BRANCH]: `CASE WHEN ${TITLE_HELD("t.id")} THEN ${readerWords("t.key")} ELSE NULLIF(t.branch, '') END`,
   // i18n-exempt: SQL, never words a person reads
   [EVENT_TEXT]: `CASE
-    WHEN ${WORDS_HELD("e.task_id")} OR ${ANY_HELD("e.ref")} OR ${ANY_HELD(FILED_FROM)} OR ${TYPED_UNDER_READER_CARD} THEN ${readerWords("t.key")}
+    WHEN ${WORDS_HELD("e.task_id")} OR ${ANY_HELD("e.ref")} OR ${ANY_HELD(FILED_FROM)} OR ${TYPED_UNDER_READER_CARD} OR ${CHOSE_ON_READER_CARD} THEN ${readerWords("t.key")}
     WHEN e.kind IN ('linked', 'unlinked') AND ${TITLE_HELD(LINKED_FROM)} THEN ${readerWords("t.key")}
     WHEN ${TITLE_HELD("e.task_id")} AND length(t.title) > 0 AND instr(e.text, t.title) > 0 THEN ${readerWords("t.key")}
     ELSE ${STORED[EVENT_TEXT]} END`,

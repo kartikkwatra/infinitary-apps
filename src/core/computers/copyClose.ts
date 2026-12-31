@@ -11,11 +11,12 @@ export type CopyCloseRecord = Pick<TaskService, "get" | "note"> & {
 
 /**
  * Why a closed task's working copy is still there: its work could not be
- * saved, so nothing was deleted, its work is saved and the copy itself could
- * not be removed, or something is, or may be, mounted in it.
+ * saved, so nothing was deleted, a program is using it, so nothing was
+ * deleted either and its work is saved, its work is saved and the copy
+ * itself could not be removed, or something is, or may be, mounted in it.
  */
 export type StayingCopy = {
-  why: "unsaved" | "not-removed" | "mounts";
+  why: "unsaved" | "in-use" | "not-removed" | "mounts";
   reason: string;
   /** With `mounts`, whether the computer's mounts were read. */
   mounts?: UnremovedMounts;
@@ -28,7 +29,7 @@ export type StayingCopy = {
 export type ClosedCopy =
   | { outcome: "removed" }
   /** It stays as it was, and `reason` says why; the record still names it. */
-  | { outcome: "kept"; reason: string; mounts?: UnremovedMounts }
+  | { outcome: "kept"; reason: string; mounts?: UnremovedMounts; inUse?: true }
   /** The record no longer names a copy: another close removed it meanwhile. */
   | { outcome: "none" };
 
@@ -67,12 +68,18 @@ export async function retireClosedCopy(
     // Git was awaited: a concurrent close may have removed it meanwhile.
     if (tasks.get(taskId)?.workspaceState !== "present") return { outcome: "none" };
     const mounts = retired.outcome === "kept" ? retired.mounts : undefined;
+    const inUse = retired.outcome === "kept" && retired.inUse;
     options.stays?.({
-      ...(mounts ? { why: "mounts", mounts } : { why: "unsaved" }),
+      ...(mounts ? { why: "mounts", mounts } : { why: inUse ? "in-use" : "unsaved" }),
       reason,
       ...(options.there ? { computer: options.there.name } : {}),
     });
-    return { outcome: "kept", reason, ...(mounts ? { mounts } : {}) };
+    return {
+      outcome: "kept",
+      reason,
+      ...(mounts ? { mounts } : {}),
+      ...(inUse ? { inUse } : {}),
+    };
   }
   releaseThere(tasks, taskId, options.there);
   const record = tasks.get(taskId);

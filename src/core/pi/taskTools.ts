@@ -217,7 +217,11 @@ export type TaskToolsDelegate = NamedWords & {
   /** Correct a required action's words, keeping its filing (docs/required-actions.md). */
   reviseRequiredAction?(input: RequiredActionRevisionInput): string;
   /** File an approved plan's parts and steps in one write (docs/task-graph.md, "An approved plan's chain"). */
-  startPlan?(input: { task: string; changes: PlanChange[]; careful?: string[] }): string;
+  startPlan?(input: {
+    task: string;
+    changes: PlanChange[];
+    careful?: string[];
+  }): string | Promise<string>;
   /**
    * Record the captain's override (docs/delivery-rigor.md, "The holds"):
    * his words from this turn, or from the message `from` cites - his reply
@@ -685,7 +689,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       runs_on: Type.Optional(
         Type.String({
           description:
-            "Before start, for task and parts: computer name/id, this-mac, automatic, or project to reset. Name a computer only when the captain names one for this task or crew reports a need; a direction about where work runs keeps automatic, which follows it while the computer decision use is on. Never pin for a computer's hours: set its device-hours.",
+            "Before start, for task and parts: computer name/id, this-mac, automatic, cloud (a cloud sandbox), or project to reset. Name a computer or cloud only when the captain names one for this task or crew reports a need; a direction about where work runs keeps automatic, which follows it while the computer decision use is on. Never pin for a computer's hours: set its device-hours.",
         }),
       ),
       direction: Type.Optional(
@@ -929,10 +933,17 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       }
       if (params.start_plan) {
         if (!delegate.startPlan) return { text: "A plan cannot be started here." };
+        const beside = (["into", "branch", "branch_from"] as const).filter((field) =>
+          params[field]?.trim(),
+        );
+        if (beside.length)
+          return {
+            text: `Nothing was filed. start_plan files several tasks, so ${beside.join(" and ")} beside it names none of them. For the branch a part's work goes into, give {id, into} for that part in start_plan's changes, one entry for each part the captain's words cover; the start-plan guide says how a new branch is made.`,
+          };
         const changes = parsePlanChanges(params.start_plan.changes ?? []);
         if ("refused" in changes) return { text: `Nothing was filed. ${changes.refused}` };
         return {
-          text: delegate.startPlan({
+          text: await delegate.startPlan({
             task: params.task,
             changes,
             ...(params.start_plan.careful ? { careful: params.start_plan.careful } : {}),
@@ -1008,6 +1019,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         into: params.into ?? "",
         task: params.task,
         ...(params.branch ? { branch: params.branch } : {}),
+        ...(policies.delivery !== undefined ? { delivery: policies.delivery } : {}),
       });
       if (into && "refused" in into) return { text: `Nothing changed. ${into.refused}` };
       const edits = {

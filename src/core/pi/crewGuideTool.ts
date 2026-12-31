@@ -24,13 +24,14 @@ export const CREW_GUIDE_TOOL = crewmateTool({
   label: "Open a guide",
   description:
     // i18n-exempt: served to agents in English
-    "Read one guide whole: the rules for writing cards, recording demos, keeping evidence, keychain work or the risk radar. Your instructions name the moment each is for.",
+    "Read one guide whole: the rules for writing cards, recording demos, asking consent, keeping evidence, keychain work or the risk radar. Your instructions name the moment each is for.",
   parameters: PARAMETERS,
   bind: ({ guides, evidenceDir, tempDir, cardBodiesDir }) =>
     guides
       ? ({ name }: Static<typeof PARAMETERS>) => ({
           text: crewGuideText(name, {
             folders: { evidenceDir, tempDir, cardBodiesDir },
+            builder: guides === "builder",
           }),
         })
       : undefined,

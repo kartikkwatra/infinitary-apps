@@ -532,7 +532,7 @@ describe("a refused launch's copy that shows a word", () => {
       `import { writeFileSync } from "node:fs";
       import { tmpdir } from "node:os";
       writeFileSync(${JSON.stringify(join(marks, "args"))}, JSON.stringify(process.argv.slice(2)));
-      writeFileSync(${JSON.stringify(join(marks, "env"))}, JSON.stringify([process.env.TEMP, process.env.TMP, process.env.TMPDIR, tmpdir()]));
+      writeFileSync(${JSON.stringify(join(marks, "env"))}, JSON.stringify([process.env.TEMP, process.env.TMP, process.env.TMPDIR, process.env.MAC_CHROMIUM_TMPDIR, tmpdir()]));
       process.stdout.write("pressed:0\\n", () => process.exit(0));`,
     );
     const dataDir = dataFolder();
@@ -559,6 +559,12 @@ describe("a refused launch's copy that shows a word", () => {
     // Its temporary files go in that profile, never where this launch's own go, by every setting
     // that names them and as the copy itself finds its temporary folder.
     const temp = join(profile, WORD_TEMP_DIR);
-    expect(JSON.parse(readFileSync(join(marks, "env"), "utf8"))).toEqual([temp, temp, temp, temp]);
+    expect(JSON.parse(readFileSync(join(marks, "env"), "utf8"))).toEqual([
+      temp,
+      temp,
+      temp,
+      temp,
+      temp,
+    ]);
   });
 });

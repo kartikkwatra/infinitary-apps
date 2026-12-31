@@ -13,14 +13,13 @@ import { ShareGitHub } from "./shareGitHub";
 /** The home's readings behind `infinitary-share-axi` (docs/listing-share.md), each from its owner. */
 export function homeShareHost(parts: {
   paths: AppPaths;
-  /** The person's panels' workspace. */
-  workspaceDir: string;
   builtinRunbooksDir: string;
   runbooks: Pick<Runbooks, "list">;
   forgeSignIns: Pick<HomeForges["signIns"], "isSignedIn" | "loginOf">;
   accountForge: HomeForges["accountForge"];
-  githubGateway: Pick<GithubGatewayService, "keepShare" | "shareOf" | "finishShare">;
+  githubGateway: Pick<GithubGatewayService, "keepShare" | "shareOf" | "bringOf" | "finishShare">;
   held: DraftHost["held"];
+  isTaskKey: DraftHost["isTaskKey"];
   drawPreview: ShareHost["drawPreview"];
   now: () => number;
 }): ShareHost {
@@ -29,6 +28,7 @@ export function homeShareHost(parts: {
     registry: releaseSource.repository,
     builtinRunbooksDir: parts.builtinRunbooksDir,
     held: parts.held,
+    isTaskKey: parts.isTaskKey,
     drawPreview: parts.drawPreview,
     now: parts.now,
     github: () => {
@@ -39,7 +39,7 @@ export function homeShareHost(parts: {
     },
     login: () => parts.forgeSignIns.loginOf(GITHUB_COM) ?? undefined,
     items: async () => [
-      ...(await personalPanelFolders(parts.workspaceDir)).map(({ id, title, folder }) => ({
+      ...(await personalPanelFolders(paths.personalWorkspaceDir)).map(({ id, title, folder }) => ({
         kind: "panel" as const,
         id,
         name: title,
@@ -57,6 +57,7 @@ export function homeShareHost(parts: {
       keepPictureFile(file, { dir: crewmateCardPicturesDir(paths, taskId), taskId })?.src,
     keep: (taskId, share) => githubGateway.keepShare(taskId, share),
     shareOf: (taskId) => githubGateway.shareOf(taskId),
+    bringOf: (taskId) => githubGateway.bringOf(taskId),
     finish: (taskId) => githubGateway.finishShare(taskId),
   };
 }

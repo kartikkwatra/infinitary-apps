@@ -35,7 +35,7 @@ describe("the figures' beat", () => {
       beat.ask();
       return refresh(i + 1);
     });
-    expect(dragged).toEqual(Array(24).fill(true));
+    expect(dragged).toEqual(new Array(24).fill(true));
     const after = Array.from({ length: 24 }, (_, i) => refresh(i + 25));
     expect(after.filter(Boolean)).toHaveLength(12);
   });

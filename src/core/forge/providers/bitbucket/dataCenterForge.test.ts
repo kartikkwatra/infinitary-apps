@@ -506,6 +506,37 @@ describe("Bitbucket Data Center pull requests", () => {
     expect(await review([])).toEqual({ state: "unknown" });
   });
 
+  // Outside issue #2536: a project whose merges need a review reads who
+  // approved a pull request the server itself would merge.
+  it("lists who approved a mergeable pull request and who marked it needs work, when asked", async () => {
+    const reviewer = (slug: string | undefined, status: string) => ({
+      user: slug ? { name: slug, slug } : {},
+      role: "REVIEWER",
+      approved: status === "APPROVED",
+      status,
+    });
+    const reviewers = [
+      reviewer("alice", "APPROVED"),
+      reviewer("bob", "UNAPPROVED"),
+      reviewer(undefined, "NEEDS_WORK"),
+    ];
+    const { fetcher } = server({
+      [`GET ${REPO}/pull-requests/7`]: () => Response.json(pullRequest({ reviewers })),
+      [`GET ${REPO}/pull-requests/7/merge`]: () =>
+        Response.json({ canMerge: true, conflicted: false, outcome: "CLEAN", vetoes: [] }),
+    });
+    const forge = forgeWith(fetcher);
+    expect(await forge.pull(7, { approvals: true })).toMatchObject({
+      readiness: "clean",
+      approvals: {
+        by: [{ name: "alice" }],
+        // A changes request still counts once its account is gone.
+        changesBy: [{ name: "former-user" }],
+      },
+    });
+    expect((await forge.pull(7)).approvals).toBeUndefined();
+  });
+
   // INF-8759 (review finding bitbucket-default-reviewers): marking a draft
   // ready reaches the reviewers it lists; with none listed, the strip names
   // the default reviewers the server's conditions name for its source and

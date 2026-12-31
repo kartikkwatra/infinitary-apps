@@ -15,6 +15,12 @@ It drives the Secrets owners over the real task environments and a stand-in clou
 `tests/worker-environments/execNames.integration.test.ts` keeps the runner's 5 s.
 It starts the container driver's exec script over a stand-in runtime, about 15 short programs a case.
 
+`tests/worker-environments/cloudExecFace.integration.test.ts` keeps the runner's 5 s.
+It starts the cloud driver's exec script once or twice a case, about 25 short programs each time.
+
+`src/core/environments/cloudTask.integration.test.ts` has a budget of 60 s.
+It takes a task through a cloud machine's life with the real driver, gate and git over a stand-in for E2B's requests, some hundred processes a case.
+
 `src/core/homeMove/joinedContainers.integration.test.ts` has a budget of 15 s.
 It lays out a work service's folder with real git and hands it over; its one case took 0.6 s on a Mac.
 

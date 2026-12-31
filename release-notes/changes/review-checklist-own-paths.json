@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "review-checklist-own-paths",
+      "reason": "A review of a change built on a batch's or a practice version is now handed only that change's own files and the commands that read them, where it was handed the other changes' files too; the list and commands are read by the reviewer in its brief, and no view a person sees changes."
+    }
+  ]
+}

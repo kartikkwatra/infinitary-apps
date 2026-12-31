@@ -4,8 +4,10 @@ import type { CardAction } from "@shared/cards";
 import { formatList, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { SWITCH_MISS_MESSAGES } from "@shared/modelSwitch";
+import { CLOUD } from "@shared/runsIn";
 import type React from "react";
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
+import type { MenuView } from "../app/menuReads";
 import { useShellStore } from "../app/store";
 import { Button } from "../design/core/Button";
 import { Input } from "../design/core/Input";
@@ -13,12 +15,10 @@ import type { CascadeItem } from "../design/core/MenuCascade";
 import { MENU_FIELD, type RowMenuItem } from "../design/core/MenuPanel";
 import { slotWords } from "../design/quota/SlotBadge";
 import { MenuSplit, type SplitHalf } from "./MenuSplit";
+import { useMenuRead } from "./useMenuRead";
 
 /** The time the Start row's field opens at before one is picked. */
 const FIRST_TIME = "03:00";
-
-/** What the menu read: the host's answer, or a read that failed with its raw error. */
-type MenuRead = BuildMenu | { ok: false; error: string };
 
 /** A 24-hour clock reading in the person's own form, such as 3:00 AM, whatever zone it was picked in. */
 function clockWords(time: string): string {
@@ -46,7 +46,9 @@ function pickedValue(picks: StoredBuildSettings, setting: BuildSetting): string 
   const { settings, names } = picks;
   switch (setting) {
     case "computer":
-      return settings.computer && (names?.computer ?? settings.computer);
+      return settings.computer === CLOUD
+        ? m.recordRunsOnCloud()
+        : settings.computer && (names?.computer ?? settings.computer);
     case "start":
       return settings.start && clockWords(settings.start.time);
     case "model":
@@ -90,10 +92,11 @@ function withSetting<K extends BuildSetting>(
  * The menu's rows: Usual settings first, checked while nothing is picked,
  * then each setting with its value now, opening its choices, whose first is
  * what an approval with nothing picked does. A row with nothing to choose,
- * such as Computer on the only one, is left out.
+ * such as Computer on the only one, is left out. The models are the picked
+ * computer's own: while they are not read, every other row still stands.
  */
 export function buildMenuItems(
-  read: MenuRead | null,
+  { read, latest }: Pick<MenuView<BuildMenu>, "read" | "latest">,
   actionId: string,
   picks: StoredBuildSettings | undefined,
   choose: (next: StoredBuildSettings | null) => void,
@@ -104,22 +107,14 @@ export function buildMenuItems(
     chosen: picks === undefined,
     onSelect: () => choose(null),
   };
-  if (read === null)
+  const why = read && !read.ok ? ("reason" in read ? m.buildMenuNone() : read.error) : undefined;
+  if (!latest)
     return [
       usual,
       { separator: true },
-      { id: "reading", label: m.buildMenuReading(), disabled: true },
-    ];
-  if (!read.ok)
-    return [
-      usual,
-      { separator: true },
-      {
-        id: "unread",
-        label: m.buildMenuUnread(),
-        detail: "reason" in read ? m.buildMenuNone() : read.error,
-        disabled: true,
-      },
+      why === undefined
+        ? { id: "reading", label: m.buildMenuReading(), disabled: true }
+        : { id: "unread", label: m.buildMenuUnread(), detail: why, disabled: true },
     ];
   const set = <K extends BuildSetting>(
     setting: K,
@@ -164,15 +159,15 @@ export function buildMenuItems(
   return [
     usual,
     { separator: true },
-    ...(read.computers.length > 0 || settings?.computer
+    ...(latest.computers.length > 0 || settings?.computer
       ? [
           row(
             "computer",
             m.buildMenuComputer(),
             m.buildMenuAutomatic(),
-            read.computers.map(({ id, name }) => ({
+            latest.computers.map(({ id, name }) => ({
               id: `computer:${id}`,
-              label: name,
+              label: id === CLOUD ? m.recordRunsOnCloud() : name,
               chosen: settings?.computer === id,
               onSelect: () => set("computer", id, name),
             })),
@@ -192,14 +187,25 @@ export function buildMenuItems(
       "model",
       m.uiTaskFactsModel(),
       m.buildMenuAutomatic(),
-      read.models.map(({ key, name, level, miss }) => ({
-        id: `model:${key}`,
-        label: name,
-        chosen: settings?.model === key,
-        trailing: <span style={{ color: "var(--fg-3)" }}>{slotWords(level)}</span>,
-        ...(miss ? { disabled: true, detail: m[SWITCH_MISS_MESSAGES[miss]]() } : {}),
-        onSelect: () => set("model", key, name),
-      })),
+      read?.ok
+        ? read.models.map(({ key, name, level, miss }) => ({
+            id: `model:${key}`,
+            label: name,
+            chosen: settings?.model === key,
+            trailing: <span style={{ color: "var(--fg-3)" }}>{slotWords(level)}</span>,
+            ...(miss ? { disabled: true, detail: m[SWITCH_MISS_MESSAGES[miss]]() } : {}),
+            onSelect: () => set("model", key, name),
+          }))
+        : [
+            why === undefined
+              ? { id: "model:reading", label: m.recordModelMenuReading(), disabled: true }
+              : {
+                  id: "model:unread",
+                  label: m.recordModelMenuUnread(),
+                  detail: why,
+                  disabled: true,
+                },
+          ],
     ),
     row(
       "priority",
@@ -212,7 +218,7 @@ export function buildMenuItems(
         onSelect: () => set("priority", priority),
       })),
     ),
-    ...(read.merging || settings?.merging
+    ...(latest.merging || settings?.merging
       ? [
           row(
             "merging",
@@ -302,24 +308,11 @@ export function BuildSplit({
   const stored = useShellStore((s) => s.buildSettings[cardId]);
   const picks = stored?.actionId === action.id ? stored : undefined;
   const setPicks = useShellStore((s) => s.setBuildSettings);
-  const [read, setRead] = useState<MenuRead | null>(null);
-  const asked = useRef(0);
   const computer = picks?.settings.computer ?? null;
-
-  const ask = useCallback(() => {
-    setRead(null);
-    const at = ++asked.current;
-    const buildMenu = window.infinitary.cards.buildMenu;
-    if (!buildMenu) return;
-    buildMenu(cardId, action.id, computer)
-      .then((answer) => {
-        if (asked.current === at) setRead(answer);
-      })
-      .catch((caught: unknown) => {
-        if (asked.current === at)
-          setRead({ ok: false, error: caught instanceof Error ? caught.message : String(caught) });
-      });
-  }, [cardId, action.id, computer]);
+  const { view, onOpen, onPointed } = useMenuRead(
+    { entry: cardId, kind: "build", about: computer ?? "" },
+    () => window.infinitary.cards.buildMenu?.(cardId, action.id, computer),
+  );
 
   const choose = (next: StoredBuildSettings | null) => setPicks(cardId, next);
 
@@ -335,10 +328,11 @@ export function BuildSplit({
           : m.buildMenuChevron({ button: label })
       }
       menuLabel={m.buildMenuHead({ button: label })}
-      items={buildMenuItems(read, action.id, picks, choose)}
+      items={buildMenuItems(view, action.id, picks, choose)}
       picked={picks !== undefined}
       onClear={() => choose(null)}
-      onOpen={ask}
+      onOpen={onOpen}
+      onPointed={onPointed}
     >
       {children}
     </MenuSplit>

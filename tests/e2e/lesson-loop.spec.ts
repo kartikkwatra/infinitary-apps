@@ -53,6 +53,7 @@ type TaskRow = {
   id: string;
   title: string;
   status: string;
+  activity: string | null;
   shape: string | null;
   reason: string | null;
 };
@@ -61,7 +62,7 @@ function tasksOf(userDataDir: string): TaskRow[] {
   return readSavedData(userDataDir, (db) =>
     db
       .prepare(
-        "SELECT id, title, status, shape_json AS shape, closed_reason AS reason FROM task_records WHERE kind = 'work' ORDER BY created_at",
+        "SELECT id, title, status, activity, shape_json AS shape, closed_reason AS reason FROM task_records WHERE kind = 'work' ORDER BY created_at",
       )
       .all(),
   ) as TaskRow[];
@@ -149,6 +150,14 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
     await test.step("answers, hints and a worked example are judged in the card with no model turn", async () => {
       const { page } = launched;
       const body = cardBody(page, LESSON_ROUND_ONE_TITLE);
+      // The round's card shows while the teacher's turn still owes a request:
+      // the one that answers its report's result.
+      await expect
+        .poll(
+          () => tasksOf(userDataDir).find((task) => task.title === LESSON_CHESS_TITLE)?.activity,
+          { message: "the teacher's turn has ended", timeout: 60_000 },
+        )
+        .toBe("idle");
       const before = launched.mockProvider?.requestBodies().length ?? 0;
       const items = chessItems(1);
       const positions: number[] = [];

@@ -1,10 +1,11 @@
 /**
- * One outside pull request as GitHub's review reads it, and both readers' answers, for
+ * One outside pull request as GitHub's review reads it, and every reader's answers, for
  * tests/outside-review*.test.ts. The change is the one #2160 made: a shorter wait before an idle
  * reader closes, in one file, with its test.
  */
 
-import { decide, type Review, type Second } from "../../scripts/intake/review/decide";
+import type { Checked } from "../../scripts/intake/review/checks";
+import { decide, type Look, type Review, type Second } from "../../scripts/intake/review/decide";
 import type { Facts } from "../../scripts/intake/review/material";
 
 export const HEAD = "b".repeat(40);
@@ -27,6 +28,9 @@ export const facts = (more: Partial<Facts> = {}): Facts => ({
   lines: { [FILE]: [[30, 52]], "tests/reader.test.ts": [[1, 40]] },
   fresh: null,
   inGitHub: [],
+  code: 12,
+  behind: 300,
+  unlinked: [],
   words: [],
   ...more,
 });
@@ -71,10 +75,32 @@ export const FINDING: Review["findings"][number] = {
 };
 export const HOLDS: Second["findings"][number] = { index: 0, verdict: "holds", serious: false };
 
-/** Decides both answers in the shape each reader's prompt has it give. */
-export const decideOn = (given: { facts: Facts; review: Review | null; second: Second | null }) =>
+/** Main's own checks ran over the version and none refuses it. */
+export const checked = (more: Partial<Checked> = {}): Checked => ({
+  head: HEAD,
+  main: "a".repeat(40),
+  merges: true,
+  passed: ["biome", "page-notes", "typecheck"],
+  refused: [],
+  notRun: [],
+  ...more,
+});
+
+/** A focused reader finds nothing. */
+export const look = (more: Partial<Look> = {}): Look => ({ readAll: true, findings: [], ...more });
+
+/** Decides every answer in the shape each reader's prompt has it give; what is left out found nothing. */
+export const decideOn = (given: {
+  facts: Facts;
+  checks?: Checked | null;
+  review: Review | null;
+  looks?: (Look | null)[];
+  second: Second | null;
+}) =>
   decide({
     facts: given.facts,
+    checks: given.checks === undefined ? checked({ head: given.facts.head }) : given.checks,
     review: { review: given.review },
+    looks: (given.looks ?? [look(), look(), look()]).map((each) => ({ look: each })),
     second: { second: given.second },
   });

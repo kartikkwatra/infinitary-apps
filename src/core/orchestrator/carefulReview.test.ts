@@ -25,6 +25,7 @@ import {
   noSurfaceProof,
 } from "../../../tests/helpers/liveValidation";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
@@ -430,6 +431,7 @@ describe("Careful work committed with no review open", () => {
           }
         }
       }
+      await freeSpentMemory();
     }
   }, 240_000);
 

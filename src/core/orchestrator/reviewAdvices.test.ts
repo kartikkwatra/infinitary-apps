@@ -10,6 +10,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { EMPTY_BATCH_RECORD } from "@shared/batches";
 import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import { onStage } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
@@ -43,6 +44,9 @@ import { REVIEW_ADVICE_OPENING } from "./reviewAdviceWords";
 fakeCrewTimersEachTest();
 // The card an adviser reads is kept where pasted files are.
 initOverflowDir(scratchDir("review-advice-overflow-"));
+
+/** The open batch's version the builder's change is built on. */
+const BATCH_VERSION = "3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d";
 
 const offersAdvise = (card: { actions: { advise?: true }[] } | undefined) =>
   card?.actions.some((action) => action.advise) ?? false;
@@ -160,6 +164,60 @@ describe("Advise on a Review finding card", () => {
     const file =
       /Attached file review-finding-card\.html: (.+) \(the full copy/.exec(brief)?.[1] ?? "";
     expect(readFileSync(file, "utf8")).toContain("What should the board do?");
+  });
+
+  // INF-12199: a change built on a batch version was read with that version's other changes. Where
+  // it starts is read at the change's newest commit, so it says nothing of an earlier finding.
+  it.each([
+    {
+      now: "still at the version the findings read",
+      head: FINDING_HEAD,
+      reads: [
+        `Read what it changes with git diff ${BATCH_VERSION} ${FINDING_HEAD},`,
+        `if ${BATCH_VERSION} is not in your working copy, use git diff against its merge base`,
+      ],
+    },
+    {
+      now: "moved on since",
+      head: "9e8d7c6b5a49382716051423f3e2d1c0b9a8f7e6",
+      reads: ["Read what it changes with git diff against its merge base with the default branch."],
+    },
+  ])("reads a change built on a batch version from that version, $now", async ({ head, reads }) => {
+    const h = await reviewedFinding();
+    const member = {
+      taskId: "tides",
+      branch: "inf/tides",
+      head: BATCH_VERSION,
+      commit: BATCH_VERSION,
+      title: "Read the tides",
+      body: "Read the tides.",
+      at: 1,
+    };
+    h.repos.recordBatch("harbor", {
+      ...EMPTY_BATCH_RECORD,
+      open: {
+        branch: "infinitary-batch/one",
+        head: BATCH_VERSION,
+        base: "main",
+        since: 1,
+        members: [member],
+      },
+    });
+    vi.mocked(h.workspace.branchHead).mockResolvedValue(head);
+    vi.mocked(h.workspace.changeLines).mockResolvedValue({
+      base: BATCH_VERSION,
+      added: 1,
+      deleted: 0,
+    });
+    Object.assign(h.workspace, {
+      changeOnBatch: async (_repo: string, _head: string, counted: { base: string }) => ({
+        from: counted.base,
+        changedFiles: ["src/board.ts"],
+      }),
+    });
+    h.press();
+    const brief = await h.briefed();
+    for (const words of reads) expect(brief).toContain(words);
   });
 
   it("tells the reviewer once, and brings the card back unread at the turn that answers", async () => {

@@ -67,6 +67,7 @@
   "refuseThisCardHasNoButtons": "このカードにはボタンがありません",
   "refuseThisCardHasNoChangeLinks": "このカードには変更箇所へのリンクがありません",
   "refuseThisCardHasNoDoneOrGot": "このカードには「完了」も「了解」もありません",
+  "refuseThisCardHasNoNewVersion": "このカードには共有できる新しいバージョンがありません",
   "refuseThisCardHasNoSections": "このカードには移動できるセクションがありません",
   "refuseThisCardHasNoSuchChoice": "このカードにその選択肢はありません",
   "refuseThisCardHasNoSuchTab": "このカードにそのタブはありません",

@@ -11,6 +11,7 @@ import {
   type ReviewGateRecord,
   readsPullRequestChecks,
 } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
 import { runsInLabel } from "@shared/runsInWords";
 import { type DeviceSignIns, devicePlace, wordedPlace } from "@shared/signIns";
 import { AUTONOMY_WORDS, PROJECT_DELIVERY_WORDS, RIGOR_WORDS } from "@shared/vocabulary";
@@ -417,9 +418,11 @@ export function projectRowWords(
   if (repo.decisionCards === "recommend") words.push(PROJECT_ROW_WORDS.recommends);
   if (repo.decisionCards === "choose") words.push(PROJECT_ROW_WORDS.chooses);
   if (repo.noChecks && readsPullRequestChecks(repo)) words.push(PROJECT_ROW_WORDS.noChecks);
-  if (runsWhere && repo.runsOn && repo.runsOn !== AUTOMATIC_COMPUTER)
+  if (repo.runsOn === CLOUD) words.push(m.settingsProjectsRowRunsInCloud());
+  else if (runsWhere && repo.runsOn && repo.runsOn !== AUTOMATIC_COMPUTER)
     words.push(PROJECT_ROW_WORDS.runs(runsWhere));
-  if (repo.runsIn) words.push(m.settingsProjectsRowRunsIn({ runtime: runsInLabel(repo.runsIn) }));
+  if (repo.runsIn && repo.runsOn !== CLOUD)
+    words.push(m.settingsProjectsRowRunsIn({ runtime: runsInLabel(repo.runsIn) }));
   return words;
 }
 
@@ -434,7 +437,7 @@ export function runsOnWhere(
   repo: Pick<RepoView, "runsOn">,
   computers: readonly Pick<DeviceSignIns, "deviceId" | "name" | "user" | "onThisMac">[],
 ): string | null {
-  if (!repo.runsOn) return null;
+  if (!repo.runsOn || repo.runsOn === CLOUD) return null;
   if (repo.runsOn === AUTOMATIC_COMPUTER) return m.settingsRunsOnAutomatically();
   return wordedPlace(
     devicePlace(

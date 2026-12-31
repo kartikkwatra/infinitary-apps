@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "mcp-sign-in-ending",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Removing a web MCP server ends its sign-in even when the app closes first",
+      "body": "If Infinitary closed while you removed a web MCP server or signed in to one again in Settings → Integrations, the service could keep the sign-in open, and a key could stay in Secrets. Now the next start finishes the job: it asks the service to end that sign-in and takes its keys out of Secrets, once Secrets is unlocked. Removing a server while its key was being renewed no longer leaves the renewed key behind either.",
+      "noPicture": "The fix ends a sign-in at the service and in Secrets; no screen changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

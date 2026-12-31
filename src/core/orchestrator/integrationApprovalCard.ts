@@ -1,4 +1,4 @@
-import { ALLOW_LINE, type AllowYes, type AskingTask, askingTaskOf } from "@shared/allowMenu";
+import { ALLOW_LINE, type AllowYes, askingTaskOf } from "@shared/allowMenu";
 import type { Card } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { said, wordSaid } from "@shared/i18n/said";
@@ -18,6 +18,7 @@ import {
 import { placeOf } from "@shared/placeFacts";
 import { type IntegrationAsk, revisionOf, type SavedScope, type WriteAsk } from "@shared/writeAsk";
 import { WHOLE_ACTION } from "../integrations/scopes";
+import { changesNothing, shapeFacts } from "../yeses/outsideYeses";
 import { inputLines } from "./callInput";
 import { escapeCardText } from "./cardText";
 import { STANDING_YES_ACTION_ID, standingStrip } from "./cardYeses";
@@ -109,7 +110,7 @@ export function integrationApprovalCard(
     body:
       changedLine(ask) +
       (scope
-        ? scopedAskBody(ask, scope, asking)
+        ? scopedAskBody(ask, scope, task)
         : [
             asking ? `<dl class="inf-grants">${askerRows(asking, [ask])}</dl>` : "",
             `<p>${asker} wants to use this action. ${effect}</p>`,
@@ -159,6 +160,8 @@ export type CardTask = {
   title: string;
   shortTitle?: string | null;
   key?: string | null;
+  /** What it was filed to give back; one told to change nothing is never screened (`changesNothing`). */
+  shape?: Parameters<typeof shapeFacts>[0];
 };
 
 function yesField(yes: AllowYes | undefined): { yes?: AllowYes } {
@@ -229,11 +232,8 @@ export function moreWaitingFold(more: number | undefined): string {
  * task's yes leaves asking. No method or path text shows until the fold
  * opens, except the path inside the plain words.
  */
-function scopedAskBody(
-  ask: IntegrationAsk,
-  scope: SavedScope,
-  asking: AskingTask | undefined,
-): string {
+function scopedAskBody(ask: IntegrationAsk, scope: SavedScope, task: CardTask | undefined): string {
+  const asking = task && askingTaskOf(task);
   const text = escapeCardText;
   const words = INTEGRATION_ASK_WORDS;
   const place = placeOf(scope);
@@ -275,12 +275,12 @@ function scopedAskBody(
     "</dl>",
     '<dl class="inf-asks-buttons" data-inf-ask-reach>',
     `<dt>${text(integrationApprovalLabel("once"))}</dt><dd>${text(words.onceLine)}</dd>`,
-    ...(ask.once ? ["</dl>", askFirstParagraph()] : [onceLater(ask, reach)]),
+    ...(ask.once ? ["</dl>", askFirstParagraph()] : [onceLater(ask, reach, task)]),
   ].join("");
 }
 
 /** The lasting yeses' lines on a scoped ask's card, and what its task yes leaves asking. */
-function onceLater(ask: IntegrationAsk, reach: string): string {
+function onceLater(ask: IntegrationAsk, reach: string, task: CardTask | undefined): string {
   const text = escapeCardText;
   const words = INTEGRATION_ASK_WORDS;
   return [
@@ -291,7 +291,7 @@ function onceLater(ask: IntegrationAsk, reach: string): string {
         ? `<dt>${text(words.alwaysHere)}</dt><dd>${text(words.alwaysHereLine)}</dd>`
         : `<dt>${text(integrationApprovalLabel("always"))}</dt><dd>${text(words.alwaysLine)}</dd>`,
     "</dl>",
-    stillNote([ask.scope]),
+    stillNote([ask.scope], task),
   ].join("");
 }
 
@@ -305,9 +305,12 @@ function onceLater(ask: IntegrationAsk, reach: string): string {
  * above the footer says the first part, so a window that draws it hides that
  * part here.
  */
-function stillNote(scopes: readonly (SavedScope | undefined)[]): string {
+function stillNote(
+  scopes: readonly (SavedScope | undefined)[],
+  task: CardTask | undefined,
+): string {
   const still = `<span ${ALLOW_LINE}>${escapeCardText(wordSaid(said(stillWords(scopes))) ?? "")} </span>`;
-  return `<p class="inf-grants-note" data-inf-ask-still>${still}${escapeCardText(screenedWords("", scopes).trim())}</p>`;
+  return `<p class="inf-grants-note" data-inf-ask-still>${still}${escapeCardText(screenedWords("", scopes, task).trim())}</p>`;
 }
 
 function stillWords(scopes: readonly (SavedScope | undefined)[]): StillAsks {
@@ -322,10 +325,14 @@ function stillWords(scopes: readonly (SavedScope | undefined)[]): StillAsks {
  * declare a place, the only ones whose yes a decision model screens against
  * (docs/integrations.md, "Inside a job you allowed"). The qualification names the switch it depends on, so a card
  * that waits while the captain turns Screen approval requests on or off stays
- * true either way.
+ * true either way. A task told to change nothing is never screened.
  */
-export function screenedWords(still: string, scopes: readonly (SavedScope | undefined)[]): string {
-  return scopes.some((scope) => placeOf(scope))
+export function screenedWords(
+  still: string,
+  scopes: readonly (SavedScope | undefined)[],
+  task: CardTask | undefined,
+): string {
+  return !changesNothing(shapeFacts(task?.shape)) && scopes.some((scope) => placeOf(scope))
     ? `${still} ${INTEGRATION_ASK_WORDS.stillScreened}`
     : still;
 }
@@ -499,7 +506,14 @@ function integrationApprovalsCard(
       ),
       "</dl>",
       ...(once ? [askFirstParagraph()] : []),
-      ...(scoped ? [stillNote(listed.map((ask) => ask.scope))] : []),
+      ...(scoped
+        ? [
+            stillNote(
+              listed.map((ask) => ask.scope),
+              task,
+            ),
+          ]
+        : []),
       `<p class="inf-muted">${text(m.cardAsksOrder({ place: first.place }))}</p>`,
     ].join(""),
     actions: choices.map((choice) => ({

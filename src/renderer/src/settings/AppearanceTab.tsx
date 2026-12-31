@@ -5,7 +5,7 @@ import { loadLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
 import { choosableLanguages, FOLLOWS_COMPUTER } from "@shared/i18n/start";
 import { ambientStyleIn, UI_SIZES, type UiSize } from "@shared/preferences";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePresence } from "../ambient/presence";
 import { describeOwnStyle, STYLE_GROUPS, STYLE_WORDS, styleWords } from "../ambient/styleList";
 import type { AppearanceChoice } from "../app/appearance";
@@ -14,7 +14,7 @@ import { useCommandKeys } from "../app/keyHints";
 import { notePickerChange, takePickerFocus, windowDefaultLanguage } from "../app/language";
 import { useShellStore } from "../app/store";
 import { CREW_NAMES_UP_TO } from "../character/crew/orbitalPlanes";
-import { Button, GroupedPills, Switch } from "../design";
+import { Button, focusWithRing, GroupedPills, Switch } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { isView } from "../devices/viewWords";
 import { FontRows } from "./FontRows";
@@ -375,6 +375,24 @@ function SoundRows() {
   const removeOwnStyle = useShellStore((s) => s.removeAmbientOwnStyle);
   const playsWhenAway = useShellStore((s) => s.ambientPlaysWhenAway);
   const setPlaysWhenAway = useShellStore((s) => s.setAmbientPlaysWhenAway);
+  const [asking, setAsking] = useState<string | null>(null);
+  // Forgotten, not hidden: picking the style again must not reopen an old question.
+  if (asking !== null && asking !== ownChosen?.id) setAsking(null);
+  const styleRef = useRef<HTMLSelectElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const answered = useRef(false);
+  useLayoutEffect(() => {
+    if (asking !== null || !answered.current) return;
+    answered.current = false;
+    // Confirm takes Remove away with its style; the Style picker is the nearest control left.
+    const back = removeRef.current ?? styleRef.current;
+    if (back) focusWithRing(back);
+  }, [asking]);
+  const asked = asking === null ? undefined : ownChosen;
+  const close = () => {
+    answered.current = true;
+    setAsking(null);
+  };
   // Offered only where this computer can tell nobody is at it.
   const watched = usePresence((s) => s.watched);
   const appearanceError = useShellStore((s) => s.appearanceError);
@@ -404,6 +422,7 @@ function SoundRows() {
           description={styleWords(style, own).description}
           control={
             <select
+              ref={styleRef}
               aria-label={m.settingsSoundStyle()}
               value={style}
               onChange={(event) => setAmbientStyle(event.target.value)}
@@ -435,29 +454,68 @@ function SoundRows() {
           error={errorFor("ambientOwnStyles")}
           title={m.settingsSoundOwn()}
           description={
-            own.length > 0
-              ? `${m.settingsSoundOwnDescription()} ${m.settingsSoundOwnEveryComputer()}`
-              : m.settingsSoundOwnDescription()
+            asked ? (
+              <span style={{ color: "var(--fg-2)" }}>
+                {m.settingsSoundOwnRemoveAsk({ name: asked.name })}
+              </span>
+            ) : own.length > 0 ? (
+              `${m.settingsSoundOwnDescription()} ${m.settingsSoundOwnEveryComputer()}`
+            ) : (
+              m.settingsSoundOwnDescription()
+            )
           }
           control={
-            <div style={{ display: "flex", gap: "var(--space-2)" }}>
-              {ownChosen && (
-                <span data-ambient-own-remove="">
-                  <Button
-                    variant="secondary"
-                    aria-description={m.settingsSoundOwnRemoveNamed({ name: ownChosen.name })}
-                    onClick={() => removeOwnStyle(ownChosen.id)}
-                  >
-                    {m.settingsSoundOwnRemove()}
+            asked ? (
+              // biome-ignore lint/a11y/noStaticElementInteractions: Escape bubbles from the question's buttons.
+              <div
+                style={{ display: "flex", gap: "var(--space-2)" }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  close();
+                }}
+              >
+                <Button
+                  variant="secondary"
+                  autoFocus
+                  aria-description={m.settingsSoundOwnRemoveAsk({ name: asked.name })}
+                  onClick={close}
+                >
+                  {m.settingsProjectsRemoveCancel()}
+                </Button>
+                <Button
+                  variant="danger"
+                  aria-description={m.settingsSoundOwnRemoveNamed({ name: asked.name })}
+                  onClick={() => {
+                    removeOwnStyle(asked.id);
+                    close();
+                  }}
+                >
+                  {m.settingsSoundOwnRemove()}
+                </Button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                {ownChosen && (
+                  <span data-ambient-own-remove="">
+                    <Button
+                      ref={removeRef}
+                      variant="secondary"
+                      aria-description={m.settingsSoundOwnRemoveNamed({ name: ownChosen.name })}
+                      onClick={() => setAsking(ownChosen.id)}
+                    >
+                      {m.settingsSoundOwnRemove()}
+                    </Button>
+                  </span>
+                )}
+                <span data-ambient-own-describe="">
+                  <Button variant="secondary" onClick={describeOwnStyle}>
+                    {m.settingsSoundOwnDescribe()}
                   </Button>
                 </span>
-              )}
-              <span data-ambient-own-describe="">
-                <Button variant="secondary" onClick={describeOwnStyle}>
-                  {m.settingsSoundOwnDescribe()}
-                </Button>
-              </span>
-            </div>
+              </div>
+            )
           }
         />
         <SettingRow

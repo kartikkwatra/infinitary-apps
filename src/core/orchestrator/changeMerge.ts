@@ -80,6 +80,7 @@ import {
   reasonOf,
   withdrawnOutcome,
 } from "./mergeOutcome";
+import { goesElsewhere, isOwnRequest, mergeElsewhereWords } from "./otherBranch";
 import { approveOnce } from "./outsideApproval";
 import {
   pinnedRequestRepo,
@@ -376,6 +377,17 @@ export class ChangeMerge {
         };
       }
     }
+    // Every merge reads where the task's own request goes, a project that merges by itself included:
+    // the host can move an open request onto another branch after it was approved.
+    const task = this.options.tasks.get(taskId);
+    const elsewhere =
+      task && checked && !target?.repoId && isOwnRequest(task, checked.change)
+        ? goesElsewhere(task, { ...checked.change, head: checked.change.headSha })
+        : undefined;
+    if (checked && elsewhere) {
+      const words = mergeElsewhereWords(elsewhere, checked.forge.label(checked.change));
+      return { ok: false, text: inSeatCommands(words.text), ...reasonOf(words.said) };
+    }
     // Every merge reads it, an unapproved one sent on the captain's words included.
     const unpushed =
       checked && (await this.unpushedPast(taskId, guard?.head ?? checked.change.headSha, guard));
@@ -421,6 +433,18 @@ export class ChangeMerge {
         : undefined;
     if (sent === "sent") return this.mergeOnce(taskId, guard, boundary, settle, previousSend);
     if (sent) return sent;
+    // An approval the project asks for is read before every merge, the
+    // captain's own click included, since the host may hold nothing for it, or
+    // let an administrator's sign-in past the review it requires;
+    // one that said to merge without it goes to the host as before.
+    const readsFirst =
+      guard?.unattended ||
+      boundary?.unattended ||
+      settle ||
+      checked?.forge.mergeNamesNoVersion ||
+      (checked?.change.number !== undefined &&
+        !guard?.withoutApproval &&
+        this.context.needsProjectReview(taskId, guard?.prNumber ?? checked.change.number));
     // Actual check results are a soft hold: the captain's override on
     // the checks passes them at the version it covers. GitHub's own rules
     // still decide whether it merges.
@@ -444,12 +468,7 @@ export class ChangeMerge {
     // while it conflicts (#544). The captain's own click with checks
     // otherwise passed still goes to the host, whose refusal names the
     // conflict in its own words.
-    if (
-      checked &&
-      status.conflict &&
-      (guard?.unattended || boundary?.unattended || settle || checked.forge.mergeNamesNoVersion)
-    )
-      return conflictStop(checked.forge, status.text);
+    if (checked && status.conflict && readsFirst) return conflictStop(checked.forge, status.text);
     const green =
       reading?.overall === "green" ||
       (checked !== undefined &&
@@ -521,10 +540,7 @@ export class ChangeMerge {
       // A host whose merge names no version is read this way on every merge,
       // the captain's own click included: its merge would not hold to the
       // version or, for an owner's sign-in, to the branch's rules.
-      if (
-        hasChangeRequests(forge.kind) &&
-        (guard?.unattended || boundary?.unattended || settle || forge.mergeNamesNoVersion)
-      ) {
+      if (hasChangeRequests(forge.kind) && readsFirst) {
         if (change.number === undefined)
           return {
             ok: false,
@@ -534,7 +550,7 @@ export class ChangeMerge {
         const number = guard?.prNumber ?? change.number;
         const head = guard?.head ?? change.headSha;
         const { pull } = await readDecided(
-          () => this.context.pullOf(forge, number),
+          () => this.context.readPull(taskId, forge, number),
           head,
           settle ? UNDECIDED_REREAD_MS : [],
         );
@@ -543,7 +559,12 @@ export class ChangeMerge {
         if (pull.merged) return alreadyMerged(forge, pull, head, previousAttempt());
         this.checks.observeReview(taskId, pull);
         const kept = this.options.tasks.get(taskId)?.delivery?.pullReview;
-        const held = readinessStop(forge, pull, { head }, kept);
+        const held = readinessStop(
+          forge,
+          pull,
+          { head, ...(guard?.withoutApproval ? { withoutApproval: true } : {}) },
+          kept,
+        );
         if (held) return held;
       }
       // The review this merge's own checks read just now, not the one the card
@@ -551,7 +572,9 @@ export class ChangeMerge {
       // it, so an approval since, or a read the host could not answer, gives
       // the plain line (INF-8780 f18).
       const skippedReview =
-        reviewHolds(checked.review) && checked.review?.signInMaySkip ? checked.review : undefined;
+        reviewHolds(checked.review) && checked.review?.signInMaySkip && !checked.review.projectRule
+          ? checked.review
+          : undefined;
       // The change's saved story, the same way a continuing merge reads it.
       // A saved-story card names no review: its ordinary merge still reads
       // the selected fork by number and uses the crew's title, not the
@@ -1503,7 +1526,10 @@ export class ChangeMerge {
     if (
       outcome.ok ||
       (outcome.stop !== "protected" && outcome.stop !== "review") ||
-      guard?.prNumber === undefined
+      guard?.prNumber === undefined ||
+      // Only a host's rules can be skipped there; the project's own have their button.
+      (outcome.stop === "review" &&
+        this.options.tasks.get(taskId)?.delivery?.pullReview?.projectRule)
     )
       return outcome;
     const skip = await this.protectedSkip(taskId, guard.prNumber, guard.head, on);
@@ -1575,7 +1601,10 @@ export class ChangeMerge {
     }
     try {
       if (guard.prNumber !== undefined) {
-        const pull = await this.context.pullOf(forge, guard.prNumber);
+        const pull =
+          taskId === undefined
+            ? await this.context.pullOf(forge, guard.prNumber)
+            : await this.context.readPull(taskId, forge, guard.prNumber);
         if (taskId !== undefined) this.checks.observeReview(taskId, pull);
         const kept =
           taskId === undefined ? undefined : this.options.tasks.get(taskId)?.delivery?.pullReview;

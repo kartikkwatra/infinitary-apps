@@ -5,6 +5,7 @@ import { fetchFailureKind } from "../workspace/fetchFailure";
 import type { BatchesOptions } from "./batches";
 import { type Combined, pushBatch } from "./combine";
 import { retitled, sameCommitWords } from "./commitWords";
+import { whileAt } from "./failedRead";
 import type { SentAhead } from "./sentAhead";
 import { stackReady } from "./stackPractice";
 
@@ -97,12 +98,37 @@ export type PushOwner = {
 };
 
 /**
+ * Git's words for a host that answered and refused: each ref it names, any 4xx, a sign-in or
+ * key that is missing or not let in, and the `ERROR:` line hosts write over SSH. Git ends these
+ * and a dropped connection with the same exit codes.
+ */
+const REFUSED =
+  // i18n-exempt: git's, SSH's and the host's own words, matched and never shown
+  /^ ! \[(remote )?rejected\]|The requested URL returned error: 4\d\d\b|repository '[^']+' not found|^(remote: )?ERROR:|Permission denied \(|Authentication failed for|could not read (Username|Password) for/m;
+
+/**
+ * Whether the host never said what it did with a push: the time limit or a signal cut it, git
+ * could not start, the connection dropped or the host itself failed.
+ */
+function unanswered(caught: unknown): boolean {
+  const { code, stderr } = caught as { code?: unknown; stderr?: unknown };
+  if (fetchFailureKind(caught) === "timeout") return true;
+  const words = typeof stderr === "string" ? stderr : "";
+  if (REFUSED.test(words)) return false;
+  // i18n-exempt: git's own words, matched and never shown
+  return (
+    (code !== undefined && code !== 1) || words.includes("the remote end hung up unexpectedly")
+  );
+}
+
+/**
  * Push a combined batch the record already keeps (`BatchRecord.pushing`). A push whose answer
  * never came can still have landed, so a failed one is read back first: at this version, it
- * counts as sent. Cut at its time limit and not there, it goes again up to `tries` times, and
- * past them it stays kept for the next pass. Refused by the host, it is forgotten, and the
- * next pass combines again over what the host holds. Only the first try takes the commit kept
- * beside the branch along (`SentAhead.beside`): cut or refused, the branch goes again alone.
+ * counts as sent. Unanswered and not there, it goes again up to `tries` times, and past them it
+ * stays kept for the next pass, as it does while the branch cannot be read. Refused by the host,
+ * it is forgotten, and the next pass combines again over what the host holds. Only the first try
+ * takes the commit kept beside the branch along (`SentAhead.beside`): after it the branch goes
+ * alone.
  */
 export async function sendPush(
   owner: PushOwner,
@@ -126,10 +152,19 @@ export async function sendPush(
       if (beside) await owner.ahead.arrived(repo, beside).catch(() => {});
       return;
     } catch (caught) {
-      if ((await owner.pushedHead(forge, pushing.branch)) === pushing.head) return;
+      const kept = () =>
+        whileAt(
+          caught,
+          // i18n-exempt: for the app's log, never shown to a person
+          `the push of ${pushing.branch} at ${pushing.head} was not answered yet, so the next pass reads that branch and sends the same version again if it is not there`,
+        );
+      const there = await owner.pushedHead(forge, pushing.branch).catch(() => {
+        throw kept();
+      });
+      if (there === pushing.head) return;
       const accompanied = beside !== undefined;
       beside = undefined;
-      if (fetchFailureKind(caught) !== "timeout") {
+      if (!unanswered(caught)) {
         // A host may refuse a whole push over the ref beside the branch, so the branch goes alone.
         if (accompanied) {
           left += 1;
@@ -138,7 +173,7 @@ export async function sendPush(
         owner.save(repo.id, withoutPushing(owner.record(repo.id)));
         throw caught;
       }
-      if (left <= 1) throw caught;
+      if (left <= 1) throw kept();
     }
 }
 

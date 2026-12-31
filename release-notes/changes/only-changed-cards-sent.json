@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "only-changed-cards-sent",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Clicks answer quickly on a slow connection with many cards open",
+      "body": "Each time one card changed, every open card was sent again to your other computers and phones. With about 100 cards open on a slow connection, that could hold up a click for more than a minute. Now only the cards that changed are sent, once a device has the full list. This starts when both the computer your first mate lives on and the other device have this update.",
+      "noPicture": "Cards look the same; they arrive sooner.",
+      "noDocsSite": "The docs site does not describe how cards travel between computers, and nothing a person does changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -4,7 +4,7 @@ import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { changeNumberLabel, forgeOf, GITHUB_COM } from "@shared/forge";
 import { pullIsTheirs } from "@shared/forgeAccounts";
 import { changePageUrl } from "@shared/forgeKinds";
-import { fixedHoldWords, overridePasses } from "@shared/holds";
+import { fixedHoldWords, overridePasses, softHoldWords } from "@shared/holds";
 import type {
   AbsentChecksDeclaration,
   AuthorCarefulRecord,
@@ -28,6 +28,7 @@ import { wayToSend } from "../forge/mergeWays";
 import { readPipelineAttestation } from "../forge/pipelineAttestation";
 import { type MergeSend, sendMerge } from "../forge/sendMerge";
 import { mergeResult } from "../storage/mergeReceipt";
+import type { TaskRecord } from "../storage/taskRecords";
 import type { ChangeChecks } from "./changeChecks";
 import {
   type ChangeContext,
@@ -61,6 +62,7 @@ import { MERGE_CHECKS_HOLD_REASON, standingAuthorization } from "./mergeAuthoriz
 import { guardedSend, mergedReceipt } from "./mergeHostState";
 import { approvalOwner } from "./mergeIssuerWords";
 import { reasonOf, withdrawnOutcome } from "./mergeOutcome";
+import { goesElsewhere, isOwnRequest } from "./otherBranch";
 import { mergedPastRulesLine } from "./settleWords";
 import { samePull } from "./theirChange";
 import { mergesInOwnBatch, taskContributesUpstream } from "./workShape";
@@ -514,7 +516,7 @@ export class MergeReviews {
       return { ok: false, text: "this host cannot merge past its branch rules." };
     }
     const read = forge.pull.bind(forge);
-    const reread = await this.reread(review, async () => ({
+    const reread = await this.reread(located.record, review, async () => ({
       pull: await read(review.number),
       waited: 0,
     }));
@@ -547,10 +549,12 @@ export class MergeReviews {
 
   /**
    * A review's pull request read again by its number (`read`): still the
-   * one reviewed, open, and at the reviewed version. Otherwise why not, with
-   * `already-merged` for one merged since.
+   * one reviewed, open, at the reviewed version, and going where the task's
+   * own work goes. Otherwise why not, with `already-merged` for one merged
+   * since.
    */
   private async reread(
+    record: TaskRecord,
     review: MergeReview,
     read: () => Promise<{ pull: ForgePull; waited: number }>,
   ): Promise<
@@ -598,6 +602,16 @@ export class MergeReviews {
         stop: "moved",
       };
     }
+    const elsewhere =
+      !review.repoId && isOwnRequest(record, review)
+        ? goesElsewhere(record, { ...review, head: pull.headSha })
+        : undefined;
+    if (elsewhere)
+      return {
+        ok: false,
+        // i18n-exempt: served to the agents in the merge answer
+        text: `it goes into ${elsewhere.base}, but this task's work goes into ${elsewhere.into}, the branch set for it. Nothing merged. ${softHoldWords("other-branch", "firstmate")}`,
+      };
     return { ok: true, pull, waited };
   }
 
@@ -765,8 +779,11 @@ export class MergeReviews {
     if (!forge.pull) {
       return { ok: false, text: "this host cannot read a pull request by its number." };
     }
-    const read = forge.pull.bind(forge);
-    const reread = await this.reread(review, () =>
+    const own = !review.repoId || review.repoId === this.options.tasks.get(taskId)?.repoId;
+    const read = own
+      ? (number: number) => this.context.readPull(taskId, forge, number)
+      : forge.pull.bind(forge);
+    const reread = await this.reread(located.record, review, () =>
       readDecided(() => read(review.number), review.headSha, click ? UNDECIDED_REREAD_MS : []),
     );
     if (!reread.ok) return reread;
@@ -1037,7 +1054,13 @@ export class MergeReviews {
       const held = guard?.held?.();
       if (held) return { ok: false, stop: "guidance", text: held };
       if (isForkReview(review)) {
-        const last = await this.reread(candidate, async () => ({
+        if ("said" in located)
+          return {
+            ok: false,
+            // i18n-exempt: served to the agents in the merge answer
+            text: `Cannot merge: ${located.said}`,
+          };
+        const last = await this.reread(located.record, candidate, async () => ({
           pull: await this.context.pullOf(forge, review.number),
           waited: 0,
         }));

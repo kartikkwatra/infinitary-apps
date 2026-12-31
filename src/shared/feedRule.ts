@@ -57,7 +57,10 @@ export function writesFeedLine(event: FeedEvent): boolean {
       // A cut-off the seat paused on is a designed path, not a problem: the
       // seat's own line says what stopped it and what is kept ("Firstmate
       // paused: ..."). One that paused nothing is an ordinary failure.
-      return event.taskId === FIRSTMATE_SESSION_ID && !event.paused;
+      // A conversation the provider refused to summarize is told once too: by
+      // the line of the new conversation that takes over, or, when that one
+      // already failed the same way, by its failure card.
+      return event.taskId === FIRSTMATE_SESSION_ID && !event.paused && !event.summaryRefused;
     default:
       return true;
   }

@@ -101,7 +101,7 @@
     {
       "name": "worker environments",
       "path": "worker-environments",
-      "about": "The draft standard for the places workers run, its container and Tart drivers and its check kit"
+      "about": "The draft standard for the places workers run, its container, Tart and cloud drivers and its check kit"
     }
   ],
   "outside": [
@@ -148,6 +148,10 @@
     {
       "name": "Installed browsers",
       "about": "Google Chrome first, then Microsoft Edge, before the built-in engine"
+    },
+    {
+      "name": "cloud sandbox providers",
+      "about": "E2B, boat.dev and Agent37, whose machines run a task's commands on the person's own account"
     },
     {
       "name": "push relay",
@@ -405,7 +409,7 @@
     {
       "from": "tailscale helper",
       "to": "Tailscale",
-      "why": "joins the person's Tailscale network and routes peer connections while enabled"
+      "why": "joins the person's Tailscale network and routes peer connections while enabled, and takes any device's through Funnel while the person's switch is on"
     },
     {
       "from": "core",
@@ -475,7 +479,7 @@
     {
       "from": "core",
       "to": "Tailscale",
-      "why": "serves the browser door with the Tailscale app's certificate"
+      "why": "serves the browser door with the Tailscale app's certificate, and through its Funnel while any device may open it"
     },
     {
       "from": "core",
@@ -486,13 +490,18 @@
       "from": "worker environments",
       "to": "container runtimes",
       "why": "creates, runs commands in, pauses and removes containers and virtual machines"
+    },
+    {
+      "from": "worker environments",
+      "to": "cloud sandbox providers",
+      "why": "creates, renews, runs commands in and deletes machines there"
     }
   ],
   "machines": [
     {
       "name": "an environment",
       "in": "worker environments",
-      "about": "One container or virtual machine a driver made for a caller's id",
+      "about": "One container, virtual machine or cloud machine a driver made for a caller's id",
       "states": ["creating", "ready", "paused", "failed", "stopped", "destroyed"],
       "moves": [
         {

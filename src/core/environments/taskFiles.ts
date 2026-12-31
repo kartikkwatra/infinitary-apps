@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -8,11 +18,14 @@ import {
   listFilesInside,
   markFilesInside,
   readFilesInside,
+  ScriptFailed,
   type Start,
+  scriptInside,
   writeFileInside,
 } from "../../../worker-environments/lib/files.ts";
 import { kindAt, plainFiles } from "../files/noFollow";
 import { KeyedTurns } from "../keyedTurns";
+import { UnsupportedWork } from "../workspace/workMove";
 
 /**
  * The files of a task whose working copy is inside its environment
@@ -52,6 +65,32 @@ const LEVELS_OF_NAMES = 3;
 const MOST_NAMES = 2_000;
 const SENT_AT_ONCE = 4;
 
+/** Ends with this when a path named is not in the copy. */
+const NOT_THERE = 66;
+/**
+ * The files git ignores at and below the paths named, three words each: a
+ * kind (`l` a link, `x` a file that runs, `f` any other), the path in the
+ * copy, and where a link leads.
+ */
+// i18n-exempt: a shell script
+const IGNORED = `
+cd -- "$1" || exit 1
+shift
+for path do
+  [ -e "$path" ] || [ -L "$path" ] || { printf %s "$path" >&2; exit ${NOT_THERE}; }
+done
+list=$(mktemp) || exit 1
+trap 'rm -f "$list"' EXIT
+git -c 'safe.directory=*' ls-files -z --others --ignored --exclude-standard -- "$@" >"$list" || exit 1
+[ -s "$list" ] || exit 0
+xargs -0 sh -c 'for path do
+  if [ -L "$path" ]; then printf "l\\0%s\\0%s\\0" "$path" "$(readlink "$path")"
+  elif [ -x "$path" ]; then printf "x\\0%s\\0\\0" "$path"
+  else printf "f\\0%s\\0\\0" "$path"
+  fi
+done' sh <"$list"
+`;
+
 export class TaskFiles {
   readonly #at: FilesPlace;
   readonly #roots: readonly string[];
@@ -78,6 +117,60 @@ export class TaskFiles {
   /** Brings the folders the app keeps, as they stand inside; a file deleted there goes here too. */
   bringKept(): Promise<void> {
     return this.#inTurn((files) => this.#bringKept(files));
+  }
+
+  /**
+   * Brings the files git ignores at and below each path of `named`, relative
+   * to the working copy, as a move that keeps them does (`packWork`): each
+   * whole, with its right to run and a link as a link. Any that does not
+   * arrive throws.
+   */
+  bringIgnored(named: readonly string[]): Promise<void> {
+    return this.#inTurn(async (files) => {
+      const { cwd, start } = this.#at;
+      for (const path of named)
+        if (!isWithin(cwd, resolve(cwd, path)) && resolve(cwd, path) !== resolve(cwd))
+          // i18n-exempt: why a move stopped, quoted in its own words as every other cause is (`workMove.ts`)
+          throw new UnsupportedWork(
+            `${path}, named to move with it, is not inside its working copy`,
+          );
+      const said = await scriptInside(start, IGNORED, [cwd, ...named]).catch((caught: unknown) => {
+        if (caught instanceof ScriptFailed && caught.code === NOT_THERE)
+          // i18n-exempt: why a move stopped, quoted in its own words as every other cause is
+          throw new UnsupportedWork(
+            `${caught.message}, named to move with it, is not in its working copy`,
+          );
+        throw caught;
+      });
+      const words = said.split("\0");
+      const plain: string[] = [];
+      const runs: string[] = [];
+      const links: { path: string; to: string }[] = [];
+      for (let at = 0; at + 2 < words.length; at += 3) {
+        const [kind, name = "", to = ""] = words.slice(at, at + 3);
+        const path = resolve(cwd, name);
+        if (kind === "l") links.push({ path, to });
+        else plain.push(path);
+        if (kind === "x") runs.push(path);
+      }
+      // i18n-exempt: why a move stopped, quoted in its own words as every other cause is
+      const didNot = (path: string) =>
+        new UnsupportedWork(`${relative(cwd, path)}, named to move with it, could not be brought`);
+      const marks = await markFilesInside(start, plain);
+      await this.#bring(files, marks);
+      for (const path of plain) {
+        const here = files.get(path)?.here;
+        if (!marks.has(path) || !here || (await stampOf(path)) !== here) throw didNot(path);
+      }
+      for (const path of runs) await chmod(path, 0o700);
+      for (const { path, to } of links) {
+        if (!to || !(await this.#mayCross(path, true))) throw didNot(path);
+        if ((await kindAt(path)) === "folder") throw didNot(path);
+        await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+        await rm(path, { force: true });
+        await symlink(to, path);
+      }
+    });
   }
 
   /** Gives the inside every file the app wrote in the task's folders since it last did. */
@@ -267,7 +360,7 @@ export class TaskFiles {
   }
 
   /** Whether a file here at `path` would be the task's own: no link on the way leads elsewhere, and no git folder is in it. */
-  async #mayCross(path: string): Promise<boolean> {
+  async #mayCross(path: string, asLink = false): Promise<boolean> {
     const root = this.#roots.find((one) => isWithin(one, path));
     if (!root) return false;
     const parts = relative(root, path).split(sep);
@@ -275,7 +368,7 @@ export class TaskFiles {
     let at = root;
     for (const part of parts) {
       at = join(at, part);
-      if ((await kindAt(at)) === "link") return false;
+      if ((await kindAt(at)) === "link") return asLink && at === path;
     }
     return true;
   }

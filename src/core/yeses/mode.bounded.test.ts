@@ -31,7 +31,7 @@ const EFFECTS = ["reads", "changes", "sends"] as const;
 const BOOLS = [false, true] as const;
 const TYPED = ["always", "group", "place-asks", "place", "task"] as const;
 
-/** Every caller of an action call: the first mate, a panel, and a crewmate or reader's crewmate in each mode. */
+/** Every caller of an action call: the first mate, a panel, and a crewmate, a reader's or an answer task's in each mode. */
 const CALLERS: OutsideCaller[] = [
   { kind: "firstmate" },
   { kind: "panel" },
@@ -44,6 +44,9 @@ const CALLERS: OutsideCaller[] = [
         mode,
       }),
     ),
+  ),
+  ...APPROVAL_MODES.map(
+    (mode): OutsideCaller => ({ kind: "task", taskId: "t-1", reader: false, mode, answers: true }),
   ),
 ];
 
@@ -145,7 +148,7 @@ describe("the crew's mode for an action call", () => {
                 expect(read, label).toEqual([]);
               }
             }
-    expect(cases).toBe(8 * 3 * 2 * 6 * 32);
+    expect(cases).toBe(11 * 3 * 2 * 6 * 32);
   });
 
   it("step 3: the answer that cannot wait for the reviewer treats it as giving no answer, so the write asks", () => {
@@ -315,6 +318,8 @@ describe("the crew's mode for an API write", () => {
                             keep: { soft: false },
                             ...through,
                           });
+                          // R10: Ask first is the reason, on its own project too, never that the task only answers.
+                          expect(answer, label).not.toHaveProperty("onlyAnswers");
                           if (allowance === undefined)
                             expect("passedNothing" in answer, label).toBe(false);
                           else
@@ -327,7 +332,14 @@ describe("the crew's mode for an API write", () => {
                         }
                         // Automatic review: the reviewer reads only a write a standing yes in words would let go.
                         if (!("goes" in full)) {
-                          expect(answer, label).toEqual(full);
+                          // A task told to change nothing has no yes in words for the reviewer to read here,
+                          // so with no connection to ask it later, its verdict is unknown and the answer
+                          // names "only answers" as the reason only for a write the reviewer never reads.
+                          const { onlyAnswers, ...rest } = { onlyAnswers: undefined, ...full };
+                          const known = (project && own) || connection !== undefined;
+                          expect(answer, label).toEqual(
+                            onlyAnswers && known ? { ...rest, onlyAnswers } : rest,
+                          );
                           expect(asked, label).toEqual([]);
                           continue;
                         }

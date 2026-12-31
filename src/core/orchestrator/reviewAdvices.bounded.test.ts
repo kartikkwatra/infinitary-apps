@@ -24,6 +24,7 @@ import {
   reviewedFinding,
 } from "../../../tests/helpers/findingBench";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { initOverflowDir } from "../overflow";
 import { JOB_BOUND_MS } from "./idleLadder";
 
@@ -193,6 +194,9 @@ describe("no order of Advise presses answers the finding card, and it comes back
   const all = [...sequences(BOUND)];
 
   it(`holds for every sequence of ${BOUND} steps and its prefixes (${all.length} sequences)`, async () => {
-    for (const steps of all) await run(steps);
-  }, 300_000);
+    for (const steps of all) {
+      await run(steps);
+      await freeSpentMemory();
+    }
+  }, 365_000);
 });

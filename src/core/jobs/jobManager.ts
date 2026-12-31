@@ -17,7 +17,7 @@ import type { AppDatabase } from "../storage/db";
 import { JobStore } from "../storage/jobStore";
 import { asTaskProgram } from "../taskPrograms";
 import { isExecutable } from "../userBin";
-import { atUtilityQos } from "../utilityQos";
+import { atWorkPriority } from "../workPriority";
 
 /**
  * Background jobs for the event-driven bash tool (R2): a command that
@@ -70,6 +70,8 @@ export type JobExit = {
   unseen?: true;
   /** With `interrupted`: Infinitary's pause for an update stopped it, before anything quit. */
   paused?: true;
+  /** With `interrupted`: its task's move to another account or model ended the client it ran in. */
+  moved?: true;
   /** When it started, on the clock of the computer that ran it, which tells one run of a resumed subagent from the next. */
   startedAt?: number;
 };
@@ -189,11 +191,9 @@ export type JobManagerOptions = {
    */
   now?: () => number;
   /**
-   * Whether its commands run below the UI (`atUtilityQos`), as they do on
-   * the Mac whose window draws the character: the home's own, and another
-   * user's work there. A separate Mac that runs work draws none, so its
-   * crewmates' builds and tests run at the run's own priority instead
-   * (docs/helper.md, "Holding a conversation"). Absent means below.
+   * Whether its commands run below the UI (tests); absent follows the
+   * process's one answer (`atWorkPriority`; docs/helper.md, "Holding a
+   * conversation").
    */
   belowUi?: boolean;
   /** The system it runs on (tests); absent reads this computer's. */
@@ -354,8 +354,7 @@ export class JobManager {
     if (!bash) return Promise.resolve({ kind: "done", exitCode: 127, output: NO_BASH });
     const sh = gitBash ?? "/bin/sh";
     const shell = ["-c", 'exec "$@" 2>&1', "sh", bash, "-c", input.script ?? input.command];
-    const qos =
-      this.options.belowUi === false ? { file: sh, args: shell } : atUtilityQos(sh, shell);
+    const qos = atWorkPriority(sh, shell, this.options.belowUi);
     // On Linux the system's out-of-memory killer picks it before the app, and it
     // runs in its task's group under the crew's ceiling (../taskPrograms.ts).
     const command = asTaskProgram(qos.file, qos.args, platform, {
@@ -910,6 +909,7 @@ export function jobExitWake(exit: JobExit, to: WakeLane): TypedWake {
       ...(exit.outcome ? { outcome: exit.outcome } : {}),
       ...(exit.unseen ? { unseen: exit.unseen } : {}),
       ...(exit.paused ? { paused: exit.paused } : {}),
+      ...(exit.moved ? { moved: exit.moved } : {}),
     },
   };
 }

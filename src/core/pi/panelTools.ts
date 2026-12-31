@@ -64,7 +64,9 @@ export function renderPreviewText(result: PanelPreviewResult): string {
   if (!result.ok)
     return [`Nothing was saved: ${result.reason.replace(/\.$/, "")}.`, ...unanswered].join("\n");
   return [
-    "Drew the panel from your made-up answers alone and saved both pictures in its folder. Look at each as someone choosing a panel would: it should look in use, and nothing in it may be real.",
+    result.same
+      ? "Drew the panel from your made-up answers alone. Both pictures came out as the folder already had them, so nothing was replaced."
+      : "Drew the panel from your made-up answers alone and saved both pictures in its folder. Look at each as someone choosing a panel would: it should look in use, and nothing in it may be real.",
     ...(result.cut
       ? [
           "The panel is taller than a picture goes, so each is cut at the bottom; shorter samples show it whole.",

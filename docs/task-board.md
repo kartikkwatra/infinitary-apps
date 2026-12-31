@@ -291,7 +291,7 @@ A move counts only from the captain's own click or key in the board's page, and 
 - Queued, or Queue it on a Backlog row's menu, takes never-started work with no parts: `queue-task`, at once while a blocker or hold stands, and after asking once when it could start at once.
 - Working, or Start now on a Backlog row's menu, is the record's Start (`start-task`): it asks once, and refuses blocked, held, parent, queued, started and closed work.
   Queued work that waits for a computer with room is the first exception ("Start now on a task that waits for room").
-  Started work in the backlog is the second: Start asks once and picks it up again.
+  Started work in the backlog is the second: Start asks once and picks it up again, and on a saved plan it asks to reopen the plan.
 - Waiting on you is never a target: only a reachable ready decision puts a task there.
 - Done, 7d is not a column on the Board, so it takes no drop.
   Show the card, on a waiting tile's menu, brings the task's waiting card forward, its merge card included; the card's own button merges, the board never does.
@@ -331,8 +331,27 @@ and a reopen does not carry its turn on.
 Words the captain or the first mate send still reach it, with a line that it waits in the backlog and stays there; that turn carries whatever waited on its lane with it, except a review handoff to a change its crew stopped (below).
 `Reviews.returnToReview` returns none of its versions to its reviewer while it waits, and the builder's report wake says so (`backlog`).
 Unless the captain moved it there, the first mate recorded that the captain asked for the wait, or the captain put off a card of it until a moment, it is begun work with no next move: the next-move check wakes the first mate, again each time a wake goes unanswered, and shows the captain one card only after two unanswered wakes on a wait nobody else owns (`docs/report-sort.md`, "The next-move check" and "Who owns a wait").
-Start, from the board, the record or `start_now`, takes it out (`TaskService.starts.leaveBacklog`) and delivers what waited, with one line that it left the backlog, in the same conversation; a task whose turn is crash-held delivers nothing, and its Start says the turn stays held (`docs/inbox.md`, "A turn the app stops under twice").
-The board lists it under Backlog, its status "Started", with how long it has waited; `crew_status` lists it with status `backlog`.
+Start,
+from the board,
+the record or `start_now`,
+takes it out (`TaskService.starts.leaveBacklog`) and delivers what waited,
+with one line that it left the backlog,
+in the same conversation;
+that line gives the reason of its move there,
+which can hold a limit the start does not lift,
+and the goal when an edit changed it since the crewmate last started (`backlogLeftLine`,
+outside request #3666);
+a task whose turn is crash-held delivers nothing,
+and its Start says the turn stays held (`docs/inbox.md`,
+"A turn the app stops under twice").
+A plan the captain saved waits here the same way,
+moved by the write that keeps its put-off:
+its status reads "Saved until you reopen the plan",
+its Start reads Reopen the plan and brings its card back,
+what waited on its lane raises no `backlog-news`,
+and it is never queued (`docs/sequences.md`,
+"A plan saved for later").
+The board lists any other under Backlog, its status "Started", with how long it has waited; `crew_status` lists it with status `backlog`.
 
 ### A stop the crew declared
 

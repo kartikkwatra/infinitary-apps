@@ -716,8 +716,9 @@ try {
         workPosture: { state: "active", reason: "job" } }),
       keyed(16, "WEB", "p-web", "Swap the hero copy", { ...started(8), activity: "idle", blockedBy: ["INF-2"],
         workPosture: { state: "idle", reason: "dependency" } }),
+      // Issue #1174: a wait for a time, active for older views, counts as idle.
       keyed(17, "INF", "p-inf", "Retry the tide table", { ...started(7), activity: "idle",
-        workPosture: { state: "idle", reason: "timed-wait" } }),
+        workPosture: { state: "active", reason: "timed-wait" } }),
       keyed(18, "HAR", "p-har", "Answer the guidance", { ...started(6), activity: "idle",
         workPosture: { state: "active", reason: "guidance" } }),
       keyed(19, "INF", "p-inf", "Plan the next pier", { status: "open", firstmate: "handed" }),
@@ -740,8 +741,13 @@ try {
       { kind: "spawn", taskKey: "INFRA-3", text: "Started: a key that only begins with INF", at: now - 6 * min },
       { kind: "done", taskKey: "INF-77", text: "Merged: a task the board no longer lists", at: now - 5 * min },
     ];
+    // Two tasks waiting for a time on a board of their own, so the header's totals read them alone.
+    const waits = ["Publish after review", "Watch the download"].map((title, i) => keyed(20 + i, "INF", "p-inf", title, {
+      ...started(7), activity: "idle", workPosture: { state: "active", reason: "timed-wait" } }));
+    const tallied = { seq: 1, tasks: waits, projects: projects.slice(0, 1) };
     return {
       board, one, lines,
+      tallied: { board: tallied, pills: projectPillsOf(tallied) },
       pills, shown: pillShown(pills),
       lights: tasks.map((task) => ({ id: task.id, light: workingLightOf(task) })), oneShown: pillShown(projectPillsOf(one)),
       held: ["p-inf", "p-old", "p-gone", null].map((saved) => ({ saved, held: heldFocus(saved, pills),
@@ -1124,6 +1130,9 @@ try {
       ["held by a gate after starting", { activity: "idle", workPosture: { state: "idle", reason: "inactive" }, hold: { title: "Held for the tide", text: "It goes on at high tide." } }, null],
       ["standing waits with no times", { activity: "idle", workPosture: { state: "idle", reason: "timed-wait" },
         waits: [wait("w-1", "job", "Sounding job"), wait("w-2", "start", "Start at the tide")] }, null],
+      ["waiting for a time", { activity: "idle", workPosture: { state: "active", reason: "timed-wait" } }, null],
+      ["waiting for a time after an interruption", { activity: "interrupted", workPosture: { state: "active", reason: "timed-wait" } }, null],
+      ["put off until a date after an interruption", { activity: "interrupted", workPosture: { state: "idle", reason: "timed-wait", putOff: "date" } }, null],
       ["a lone job wait", { activity: "idle", workPosture: { state: "active", reason: "job" }, waits: [wait("w-3", "job", "Sounding job")] }, null],
       ["a decision wait beside its card", { activity: "idle", workPosture: { state: "idle", reason: "captain" }, waitingCardId: "card-3001-b",
         waits: [wait("w-4", "decision", "Your answer")] }, null],
@@ -1141,6 +1150,8 @@ try {
         queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } }, null],
       ["back in the backlog, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
         startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
+      ["a saved plan, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
+        savedPlan: true, startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
       ["its browser in your hands", { activity: "idle", workPosture: { state: "idle", reason: "inactive" },
         browser: { state: "open", site: "localhost:5173", url: "http://localhost:5173/", title: "Chart", control: "captain" } }, null],
       ["merged as a pull request", { status: "done", activity: null, workPosture: undefined, closedReason: "landed", closedAt: now - 31 * min,
@@ -1274,6 +1285,8 @@ try {
         workPosture: { state: "idle", reason: "inactive" }, backlogSince: now - 15 * min })],
       ["backlog, started and waiting on a task", row(3109, "Repair the winch", { ...started(50), activity: "idle",
         workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min, blockedBy: ["INF-3101"] })],
+      ["backlog, a saved plan", row(3149, "Plan the new breakwater", { ...started(50), activity: "idle",
+        workPosture: { state: "idle", reason: "inactive" }, backlogSince: now - 15 * min, savedPlan: true })],
       ["queued", row(3110, "Count the buoys", { startPolicy: "when-ready" })],
       ["queued, waiting on a task", row(3111, "Light the buoys", { startPolicy: "when-ready", ...flags(true, false), blockedBy: ["INF-3110"] })],
       // Each shortage Start now can name, since the phone words the question itself.

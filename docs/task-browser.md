@@ -403,7 +403,7 @@ The page hears `ended` on each, as when a device is unplugged; a track of no dev
 A device still opening at the return is stopped before the page gets it, and the page's call ends as `NotAllowedError`.
 The guard of the document that opened a device keeps its tracks,
 since the browser ends them when that document goes:
-`getUserMedia` borrowed from a frame runs the guard of the page it is called on,
+`getUserMedia` borrowed from a frame runs the guard of the page it is called on and never opens a device itself,
 and a copy made with another document's `clone` comes out ended.
 On the built-in engine the permission handler opens a device once for each call the guard asked about and was let run (`AskGrants.takeCapture`), so a call no guard asked about opens none.
 A window the page opens has its own guard before the page goes on ("A second page"), which keeps the tracks opened there.
@@ -1060,6 +1060,12 @@ A watch without options, as every window's is, gets the page's stream as it come
   that still is dropped and another is taken once the page rests,
   and each picture of a page gets its still once (`src/main/host/pageStill.bounded.test.ts`).
   A page whose text cursor blinks rests in two pictures, and each gets one still.
+  Chrome mostly refuses or never answers a screenshot it was taking as the page's document was replaced,
+  so a navigation ends the still at once, whose inputs and stream go on,
+  and the new page gets its own still once it rests, even when it looks the same.
+  A still that Chrome refuses on a page that stayed is not asked for again until the page's picture changes.
+  A page too busy to answer holds each input for a second at most and its stream for five,
+  and a still with no answer after a minute is given up (`STILL_HELD_MS`, `STILL_LOST_MS`).
   Linux and Windows send none, since a hidden window there may leave a screenshot unanswered.
 - `field` on each picture says what the page's focus is in: an editable field by its kind (`TASK_BROWSER_FIELD_KINDS`) and its box on the page, or null when it is in none.
   It is absent when the page did not answer in time, as one stopped on a dialog.
@@ -1177,11 +1183,19 @@ The host keeps the command, the folder the command's shell was in, the page's or
 At that open, if the address answers, the start is only kept; if nothing answers, the host runs it at once and opens the page once it answers, and the answer says which happened.
 That wait for the build is outside the task's command queue, so the captain's moves on the browser and every other command still answer within 30 seconds; only the crewmate's open waits, its answer kept for its next command once its shell's limit passes, and the open itself then joins the queue.
 The host runs it with the person's environment (`hostEnv`), below the window's priority (`atUtilityQos`), in the kept folder, in a process group of its own that counts to the task, with its output in `temp/page-start.log` in the task's folder.
+On Windows the start also leads a Windows job of its own outside the crew job (`docs/windows.md`, "Task programs under one memory ceiling").
 It is not a crewmate's job: its exit wakes nobody by itself, and it is no proof of life for the idle ladder.
 The task's shell is not laid over it, since that shell is lent to a crewmate's conversation and a restart may have none, so a start command cannot reach the task's own commands.
 When a check during an outage finds a start kept for that origin, the host runs it instead of waking the crewmate: the open fact carries `starting` beside `unanswered`, the view's line reads `Nothing answers at <site>, so Infinitary is starting it again. The page shows here once it answers.`, and the page loads once the address answers, with no model asked; the check that started it loads it, once, and only while the page is still on that origin, so a page moved on meanwhile stays where it is.
 When the program exits before the address answers, or the wait runs out (the host then stops it), the outage's one wake goes to the crewmate with the command, its exit code or that the wait ran out, and the log's path, and the view says the crewmate was asked; the same outage runs it no more.
 A build the host started stops when its task's browser stops, for any reason (the captain's Stop browser, the crewmate's stop, or 30 minutes unused), unless a turn of its crewmate is running: then it is left alone, and it stops at that turn's end if the browser is still stopped (`PageStarts.stopWithBrowser`, `PageStarts.turn`).
+On Windows the build leads a Windows job of its own,
+so that stop ends exactly the programs it started,
+even after the shell that started them exited,
+without `taskkill /T` reaching an unrelated program that reused a PID (`docs/windows.md`,
+"Task programs under one memory ceiling").
+On other systems the host drops its record when the shell exits,
+so a stop signals only a process group whose shell it still holds and never a process-group id the system reused for an unrelated program.
 The crew's turn owner tells the task's browsers when each turn begins and wherever it goes idle, an ongoing personal turn included (`CrewTurns`, through the supervisor's `browsers.turn`).
 It always stops at the task's close and when Infinitary quits, whatever turn runs; the host never stops a program it did not start, and it cannot tell whose program answers at an address, so if anything answers, the page loads and nothing is started.
 A crewmate's `emit_card` with `browser_button` on a page this computer serves, with no start saved for that page's origin, goes up as asked, and its answer adds one line saying a stopped server will wake the crewmate and how to save a start instead (`startWords.missing`); a page Infinitary serves from the project and every other address add nothing.
@@ -1274,6 +1288,10 @@ Both are core requests every view may ask (`inf:browser:take`, `inf:browser:retu
 
 `BrowserControl.takeControl` (`src/core/browser/browserControl.ts`) marks the browser `taking` at once, so every crewmate command that starts from then on refuses, including one already queued behind the command running.
 The running command finishes, or fails within its 30-second bound, and its answer goes to the crewmate as usual; then the browser is `captain`.
+A take that opens a sign-in in the kept profile ("Signed-in sites") hands the page over only once the kept page has replaced the one it shows,
+before that page loads its address,
+or on the page as it is when no kept page opened (`SavedSignInGrants.openForSignIn`):
+the kept profile's own Chrome may take seconds to start, and a tap or a typed word sent meanwhile would go with the page it replaces.
 The host's own steps on the task's queue hold it no longer than that for a page's load:
 a sign-in's or a kept sign-in's reopen in the kept profile,
 Open again,
@@ -1282,7 +1300,7 @@ a page from the project and a page loaded again once its saved start answers (`l
 Past the bound the page stays open and goes on loading,
 and the step ends as if it had opened,
 so a page that never finishes loading never keeps the captain's next move or the crewmate's next command waiting.
-While it is `taking` the view's row reads `finishing the crewmate's current action…`.
+While it is `taking` the view's row reads `finishing the crewmate's current action…`, and the captain's input is refused.
 Nothing the captain opens or downloads while the browser is `captain` goes on the audit stream (`docs/audit-stream.md`, "The captain's hold").
 
 While the captain holds it:
@@ -1530,7 +1548,10 @@ Every browser opened in the kept profile shares it, and one kept connection guar
 
 **Signing in.**
 A crewmate that asks the captain to sign in, or to create an account, marks its request with `emit_card`'s top-level `browser_sign_in` true, beside `browser_handoff` ("Asking for help").
-The captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`, `SavedSignInGrants.openForSignIn`), so what the captain signs in to stays.
+The captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`,
+`SavedSignInGrants.openForSignIn`),
+so what the captain signs in to stays;
+the page is the captain's from there ("Taking control").
 Take control with no request opens there too after Infinitary itself refused one of that browser's pages in the kept profile (`blockedKept`,
 "What a task may open there"),
 since what the captain then signs in to is what the refused page needed.
@@ -1554,11 +1575,16 @@ the core checks the site again,
 and when the site's cookies and its own origins' page storage hold something,
 it lists the sign-in with that rule and the pages passed through,
 and the browser may use it from then on (`SavedSignInGrants.keep`).
-The entry is the whole site the sign-in's cookies cover: the widest name among the cookies the page's parent shares with every name under it, such as `apple.com` for a sign-in made at `idmsa.apple.com`, otherwise the page's own host and port (`signedInSiteOf`).
+The entry is the whole site the sign-in's cookies cover:
+the widest name among the cookies the page's parent shares with every name under it,
+such as `apple.com` for a sign-in made at `idmsa.apple.com`,
+with the page's own port on a local page,
+otherwise the page's own host and port (`signedInSiteOf`).
 The engine never accepts a cookie on a public suffix, so this stops at the registrable domain, as a browser groups one site; the page signed in at stays among the pages passed through.
 The entry is never wider than the site the question named: a session cookie that arrived after the question last read the cookies, with no page opened since, keeps the page's own name, as the captain agreed to.
 Return control keeps no entry for the page when it no longer lies at or under the named site,
-and a named site other than the page's own covers it only when the page's host lies strictly under it and the name carries no port (`namesPage`),
+and a named site other than the page's own covers it only when the page's host lies strictly under it and the name carries no port,
+or on a local page the page's own (`namesPage`),
 so another port of the same host is never kept under the rule chosen for the first.
 An entry for a name under the new one, kept before by a page's exact name, folds into it with its id and pages, so a task allowed it keeps its allowance.
 A site that holds nothing is not listed, and the answer says so.
@@ -1609,11 +1635,21 @@ whoever drove the browser and whether or not the site is signed in, until Remove
 Remove needs it, since a browser keeps what a site stored inside another site's page apart and Chrome never tells whose page that was (`docs/saved-data/sites-shown.md`).
 A file from before, a copy of a site's cookies and page storage (version 1), retires: the list deletes it unread the first time it meets it, and Settings never shows it.
 `TaskBrowsers` is its only caller, and each computer keeps its own.
+One rule matches ports for every use of a kept sign-in (`portsAgree`):
+on a local page the port must be the one the sign-in was kept for or passed through,
+whenever the entry was written,
+so a local app that changes its port needs a new sign-in and each port is its own entry with its own rule;
+a public name matches at any port.
+Remove matches by name alone (`nameAtOrUnder`), as cookies do, so removing one local port signs that host out at its other ports too.
 One lookup finds the entry for a page (`WebSignIns.find`): one whose site is the page's or a name above it, or whose pages passed through hold the page's site, the one also covering the browser's first address first, then one the page lies under, then the newest.
 The offer, the grant, the Return control rule and a use by the rule all read it, so a later task stopped on a sign-in page or a sibling page of a kept site finds it.
 
 **What a task may open there.**
-A browser in the kept profile may open only the sites it was allowed and the sign-in pages their entries passed through on the way to them (`SavedSignInGrants.allows`); a site is one with a name under it or above it, whatever the port.
+A browser in the kept profile may open only the sites it was allowed and the sign-in pages their entries passed through on the way to them (`SavedSignInGrants.allows`);
+a site is one with a name under it or above it,
+a public name at every port and a local page (`localhost`,
+a name under it,
+`127.0.0.0/8` or `[::1]`) only at the exact port it was kept for.
 While the captain holds it, every page the captain passes through joins them until Return control.
 The crewmate's own open of a passed-through page that has an entry of its own goes by that entry instead:
 the browser stays for one it was allowed,
@@ -2473,6 +2509,12 @@ the folder its page served and the sites its task may use.
 `taskBrowsers.starts.test.ts` holds a page's saved start against a stand-in: the open with `--start` keeping it and running it when nothing answers, only keeping it when something does, its wait for the build outside the task's queue so the captain's press answers meanwhile, its failure's words, its refusal off this computer; the captain's press running it instead of waking the crewmate and loading the page once it answers, once and only while the page is still on that address, a failure waking the crewmate once with how it failed, and the build stopped with the browser, forgotten at the close and stopped at the quit; each turn's begin and end told to the start owner with whether the browser is open again; and `emit_card`'s line said for a page this computer serves until a start is saved for it, and never for another site or on a computer that keeps no starts.
 `cardActions.browser.test.ts` holds that the crew's turn owner tells the task's browsers when a turn begins and ends, and that `emit_card` puts the card up with that one line.
 `pageStarts.integration.test.ts` runs a start through a real shell: the owner-only kept file read again by a new run, a loopback server in the saved folder answering and stopped on request, a start that exits first with its code, and a wait that runs out stopping its group, and a start whose folder is gone failing at once with the reason in its log, the corrected start then running; a build left alone when its browser stops during a turn, kept when the browser opened again by the turn's end and stopped at the end of a turn it is still stopped at, and one stopped at once with no turn running or at a close mid-turn.
+`pageStarts.windows.integration.test.ts` runs the same start on Windows in the Windows check's tests job:
+a real Node loopback listener under Git Bash,
+its Windows job and Windows' own process table,
+a stop during a crewmate's turn leaving the listener until the turn ends and then ending only that job,
+a shell exiting before the turn ends and the listening job still ending at the turn's end,
+and a listener still ended after its shell exits.
 `browsers.starts.integration.test.ts` runs a start on a computer that runs work, heard at the home: the crewmate's open running it there, the captain's Stop browser stopping it, Try it starting it again with the home's view reading it as starting, a stop during the crewmate's turn at the home leaving the build until that turn ends, a turn's end reaching that computer after the home forgot the turn and when it comes back in reach, the home reading that a page served there has no saved start, and a start that fails reaching the crewmate's wake at the home with its exit code.
 `tests/e2e/task-browser-start.spec.ts` has a crewmate open its build's page with `--start` while nothing answers, the captain's Stop browser stop the build, and the captain's Try it start it again by keys, the view saying Infinitary is starting it until the page loads, with no wake reaching the crewmate.
 `cardActions.browser.test.ts` holds the `page-unanswered` wake,
@@ -2537,6 +2579,14 @@ and that the captain's row never says the crewmate read the hidden page.
 `chromeEngine.integration.test.ts` holds a hidden page through a move within it, going back to it and a reload in real Chrome.
 `tests/browser/task-browser-hide-page.test.tsx` holds the tick in the row: absent without `canHide`, unticked at first, ticked and sent by keys, and cleared by another page and by a new take.
 `taskBrowsers.handoff.test.ts` holds taking and returning control against the stand-in page: a take while a command runs lets it finish and refuses the one queued behind it, the captain's input reaches the page and nothing records it, what the page said in the captain's time never reaches the crewmate, a return during a reload waits for it and refuses every older ref, each return is one named wake, a stale handle is refused, a crash or a quit in the captain's hands wakes not the browser's own crewmate, and a request pauses the browser only on the site it names.
+`taskBrowsers.takenPage.bounded.test.ts` holds that no order gives the captain a page its take then replaces:
+every order of up to two takes,
+returns,
+resizes,
+page moves,
+crewmate reads and stops around a sign-in's move to the kept profile,
+whether its page opens or cannot,
+with a tap after each step that reaches the page only while the fact says `captain`.
 `taskBrowsers.dialogs.test.ts` holds a page's dialog against the stand-in page: the captain's OK and a prompt's answer reaching the page, a press refused while one waits and an answer to one gone, Cancel for a window that does not draw it and while the crewmate drives, which the crewmate is told, and a paired view of the home with and without the change; its bounded check runs every sequence of up to four takes, returns, dialogs, answers, closes and presses on the real core and checks each dialog's answer and the fact against the rule.
 `browsers.dialogs.test.ts` (`src/core/helper/`) holds the same across computers: the captain's OK at the home reaching the page on a computer that runs work, a paired view with and without the change, and a computer without it answering Cancel while the home refuses the answer in words.
 `tests/e2e/task-browser-dialogs.spec.ts` has the captain take a local page and answer its confirm by Enter and by Escape with the focus back on the page, its alert with OK alone, and Return control end a confirm still waiting as Cancel, with the page's window hidden and no box attached to it throughout.

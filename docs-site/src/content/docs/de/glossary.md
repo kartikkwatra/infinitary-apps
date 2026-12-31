@@ -73,7 +73,7 @@ Siehe [Tastatur](/de/keyboard/#command-search).
 ### Computer, der Arbeit ausführt {#computer-that-runs-work}
 
 Ein weiterer Computer, den du hinzugefügt hast und der die Arbeit deiner Projekte erledigt, ohne dass dort ein Fenster offen ist, und mit eigenen Abos.
-**Läuft auf** in den Einstellungen → **Projekte** wählt den Computer für jedes Projekt.
+**Läuft auf** in den Einstellungen → **Projekte** wählt für jedes Projekt den Computer oder eine Cloud-Sandbox.
 Siehe [Deine anderen Computer](/de/your-other-computers/#a-computer-that-runs-work).
 
 ### Computer, auf dem dein erster Offizier lebt {#computer-where-your-first-mate-lives}
@@ -207,6 +207,7 @@ Siehe [Wissen](/de/knowledge/#tell-your-first-mate-about-yourself).
 
 Eine Karte, die ein Crewmitglied bringt, bevor es etwas Größeres baut, und die nur die Entscheidungen fragt, die deine sind.
 **Freigeben und bauen** startet die Arbeit, und **Speichern und zurückstellen** hebt den Plan für später auf.
+Drück bei einem gespeicherten Plan auf **Plan wieder öffnen** oder bitte darum, und dieselbe Karte kommt zurück, auf der deine früheren Antworten schon gewählt sind.
 Siehe [Worum du bitten kannst](/de/what-you-can-ask-for/#a-plan-before-building).
 
 ### Private Websites {#private-sites}

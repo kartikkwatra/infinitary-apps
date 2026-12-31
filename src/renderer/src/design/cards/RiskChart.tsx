@@ -19,9 +19,8 @@ import { RISK_CHART_GAP, type RiskRadarGeometry, radarPoint, riskRadarGeometry }
  * or the keyboard's focus, lights its label on the outer ring and opens its
  * note beside the chart - the dimension and its level in words, the
  * crewmate's line - and leaving, Esc or a scroll
- * of the body lets it go. The chart scrolls away with the body it sits
- * over, clipped at the headline's top; a dot the keyboard reaches brings it
- * back.
+ * of the body lets it go. The chart scrolls away with the headline it stands
+ * beside; a dot the keyboard reaches brings it back.
  */
 
 /** How wide a note is, and how far it stands left of the chart. */
@@ -31,8 +30,6 @@ const NOTE_GAP = 10;
 const DOT = 4;
 const DOT_LIT = 6;
 const TARGET = 10;
-/** How far above the chart a note may rise: never into the head row. */
-const NOTE_RISE = 8;
 
 /** The chart's box, for the chrome that places it and the body that keeps clear of it. */
 export function riskChartBox(): Pick<RiskRadarGeometry, "width" | "height"> {
@@ -68,9 +65,9 @@ export function RiskChart({ risk }: { risk: RiskAssessment }) {
   const [active, setActive] = useState<RiskDimension | null>(null);
   const [noteTop, setNoteTop] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
-  const movingRef = useRef<HTMLDivElement>(null);
   /** The body is scrolling back for a dot the keyboard reached: its note stays. */
   const returningRef = useRef(false);
+  const scrolledRef = useRef(0);
   const noteRef = useRef<HTMLDivElement>(null);
   const noteId = useId();
   const { cx, cy, radius, axes, width, height } = geometry;
@@ -84,27 +81,26 @@ export function RiskChart({ risk }: { risk: RiskAssessment }) {
     ),
   }));
 
-  // The chart moves with the body under it, and a scroll lets a note go.
+  // A scroll lets a note go.
   useEffect(() => {
     const scroller = bodyScrollerOf(rootRef.current);
-    const moving = movingRef.current;
-    if (!scroller || !moving) return;
+    if (!scroller) return;
+    scrolledRef.current = scroller.scrollTop;
     const follow = () => {
-      moving.style.transform = scroller.scrollTop ? `translateY(${-scroller.scrollTop}px)` : "";
+      scrolledRef.current = scroller.scrollTop;
       if (returningRef.current) returningRef.current = false;
       else setActive(null);
     };
-    follow();
     scroller.addEventListener("scroll", follow, { passive: true });
     return () => scroller.removeEventListener("scroll", follow);
   }, []);
 
-  // A note stands level with its dot, never rising into the head row.
+  // A note stands level with its dot, never above the headline's top, where the card's scroller cuts it.
   const lit = points.find((point) => point.dimension === active);
   const litY = lit?.at[1];
   useLayoutEffect(() => {
     if (litY === undefined || !noteRef.current) return;
-    setNoteTop(Math.max(-NOTE_RISE, Math.round(litY - noteRef.current.offsetHeight / 2)));
+    setNoteTop(Math.max(0, Math.round(litY - noteRef.current.offsetHeight / 2)));
   }, [litY]);
 
   const shape = points.map((point) => point.at.join(",")).join(" ");
@@ -118,118 +114,117 @@ export function RiskChart({ risk }: { risk: RiskAssessment }) {
       style={{ position: "relative", width, height, pointerEvents: "none" }}
     >
       <div style={{ position: "absolute", inset: 0, overflow: "clip" }}>
-        <div ref={movingRef} style={{ position: "absolute", inset: 0 }}>
-          <svg
-            width={width}
-            height={height}
-            viewBox={`0 0 ${width} ${height}`}
-            aria-hidden="true"
-            style={{ display: "block", overflow: "visible" }}
-          >
-            {[1, 2, 3].map((step) => (
-              <polygon
-                key={step}
-                points={ring(step)}
-                fill="none"
-                style={{ stroke: "var(--line-1)" }}
-              />
-            ))}
-            {axes.map((axis) => {
-              const [x, y] = radarPoint({ cx, cy }, radius, axis.angle);
-              return (
-                <line
-                  key={axis.dimension}
-                  x1={cx}
-                  y1={cy}
-                  x2={x}
-                  y2={y}
-                  style={{ stroke: "var(--line-1)" }}
-                />
-              );
-            })}
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          aria-hidden="true"
+          style={{ display: "block", overflow: "visible" }}
+        >
+          {[1, 2, 3].map((step) => (
             <polygon
-              points={shape}
-              strokeWidth={1.25}
-              strokeLinejoin="round"
-              style={{ fill: "var(--accent-dim)", stroke: "var(--accent)" }}
+              key={step}
+              points={ring(step)}
+              fill="none"
+              style={{ stroke: "var(--line-1)" }}
             />
-            {axes.map((axis) => (
-              <text
-                key={axis.dimension}
-                data-risk-axis={axis.dimension}
-                data-lit={active === axis.dimension ? "" : undefined}
-                x={axis.label.x}
-                y={axis.label.y}
-                textAnchor={axis.label.anchor}
-                style={{
-                  fill: "var(--fg-1)",
-                  fontFamily: "var(--font-ui)",
-                  fontSize: "var(--text-xs)",
-                  opacity: active === axis.dimension ? 1 : 0,
-                }}
-              >
-                {RISK_LABELS[axis.dimension].label}
-              </text>
-            ))}
-            {points.map((point) => (
-              <circle
-                key={point.dimension}
-                cx={point.at[0]}
-                cy={point.at[1]}
-                r={active === point.dimension ? DOT_LIT : DOT}
-                strokeWidth={1.5}
-                style={{ fill: `var(--${riskTone(point.level)})`, stroke: "var(--bg-2)" }}
-              />
-            ))}
-          </svg>
-          {points.map((point) => {
-            const words = RISK_LABELS[point.dimension];
+          ))}
+          {axes.map((axis) => {
+            const [x, y] = radarPoint({ cx, cy }, radius, axis.angle);
             return (
-              <button
-                key={point.dimension}
-                type="button"
-                data-risk-dot={point.dimension}
-                data-risk-level={point.level}
-                aria-label={`${words.label}: ${words.levels[point.level]}`}
-                aria-describedby={active === point.dimension ? noteId : undefined}
-                onPointerEnter={() => setActive(point.dimension)}
-                onPointerLeave={() =>
-                  setActive((shown) => (shown === point.dimension ? null : shown))
-                }
-                onFocus={() => {
-                  // The keyboard reaching a dot brings the chart back in view.
-                  const scroller = bodyScrollerOf(rootRef.current);
-                  if (scroller?.scrollTop) {
-                    returningRef.current = true;
-                    scroller.scrollTop = 0;
-                  }
-                  setActive(point.dimension);
-                }}
-                onBlur={() => setActive((shown) => (shown === point.dimension ? null : shown))}
-                onKeyDown={(event) => {
-                  // Esc lets the note go, and nothing under it.
-                  if (event.key !== "Escape" || active !== point.dimension) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setActive(null);
-                }}
-                style={{
-                  position: "absolute",
-                  left: point.at[0] - TARGET,
-                  top: point.at[1] - TARGET,
-                  width: TARGET * 2,
-                  height: TARGET * 2,
-                  padding: 0,
-                  border: 0,
-                  borderRadius: "50%",
-                  background: "transparent",
-                  cursor: "default",
-                  pointerEvents: "auto",
-                }}
+              <line
+                key={axis.dimension}
+                x1={cx}
+                y1={cy}
+                x2={x}
+                y2={y}
+                style={{ stroke: "var(--line-1)" }}
               />
             );
           })}
-        </div>
+          <polygon
+            points={shape}
+            strokeWidth={1.25}
+            strokeLinejoin="round"
+            style={{ fill: "var(--accent-dim)", stroke: "var(--accent)" }}
+          />
+          {axes.map((axis) => (
+            <text
+              key={axis.dimension}
+              data-risk-axis={axis.dimension}
+              data-lit={active === axis.dimension ? "" : undefined}
+              x={axis.label.x}
+              y={axis.label.y}
+              textAnchor={axis.label.anchor}
+              style={{
+                fill: "var(--fg-1)",
+                fontFamily: "var(--font-ui)",
+                fontSize: "var(--text-xs)",
+                opacity: active === axis.dimension ? 1 : 0,
+              }}
+            >
+              {RISK_LABELS[axis.dimension].label}
+            </text>
+          ))}
+          {points.map((point) => (
+            <circle
+              key={point.dimension}
+              cx={point.at[0]}
+              cy={point.at[1]}
+              r={active === point.dimension ? DOT_LIT : DOT}
+              strokeWidth={1.5}
+              style={{ fill: `var(--${riskTone(point.level)})`, stroke: "var(--bg-2)" }}
+            />
+          ))}
+        </svg>
+        {points.map((point) => {
+          const words = RISK_LABELS[point.dimension];
+          return (
+            <button
+              key={point.dimension}
+              type="button"
+              data-risk-dot={point.dimension}
+              data-risk-level={point.level}
+              aria-label={`${words.label}: ${words.levels[point.level]}`}
+              aria-describedby={active === point.dimension ? noteId : undefined}
+              onPointerEnter={() => setActive(point.dimension)}
+              onPointerLeave={() =>
+                setActive((shown) => (shown === point.dimension ? null : shown))
+              }
+              onFocus={() => {
+                // The keyboard reaching a dot brings the chart back in view.
+                const scroller = bodyScrollerOf(rootRef.current);
+                // Read where it last stood: the browser may have scrolled to the dot already.
+                if (scroller && (scroller.scrollTop || scrolledRef.current)) {
+                  returningRef.current = true;
+                  scroller.scrollTop = 0;
+                }
+                setActive(point.dimension);
+              }}
+              onBlur={() => setActive((shown) => (shown === point.dimension ? null : shown))}
+              onKeyDown={(event) => {
+                // Esc lets the note go, and nothing under it.
+                if (event.key !== "Escape" || active !== point.dimension) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setActive(null);
+              }}
+              style={{
+                position: "absolute",
+                left: point.at[0] - TARGET,
+                top: point.at[1] - TARGET,
+                width: TARGET * 2,
+                height: TARGET * 2,
+                padding: 0,
+                border: 0,
+                borderRadius: "50%",
+                background: "transparent",
+                cursor: "default",
+                pointerEvents: "auto",
+              }}
+            />
+          );
+        })}
       </div>
       {lit && (
         <div

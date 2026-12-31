@@ -126,8 +126,13 @@ describe("the Antigravity crewmate evaluation", { timeout: 15_000 }, () => {
         title: "How many days of backups?",
         body: "<p>Choose how many days of nightly copies to keep.</p>",
         actions: [
-          { id: "keep-30", label: "Keep 30 days", default: true },
-          { id: "keep-7", label: "Keep 7 days" },
+          {
+            id: "keep-30",
+            label: "Keep 30 days",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "keep-7", label: "Keep 7 days", follows: "Its author takes it from here." },
         ],
       });
       expect(card.result).toBe("success");

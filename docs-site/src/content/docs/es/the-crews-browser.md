@@ -138,6 +138,7 @@ La tarjeta desaparece, el tripulante continúa, y las palabras que hayas dejado 
 
 Cuando un tripulante te pide que inicies sesión o que crees una cuenta, aquello en lo que inicias sesión se queda en el propio perfil de navegador de esa computadora.
 Cubre todo el sitio, así que un inicio de sesión hecho en la página de inicio de sesión aparte de example.com también sirve para sus otras páginas, como developer.example.com.
+En una página local, como localhost:5173, un inicio de sesión guardado solo funciona en el puerto exacto para el que lo guardaste, así que una app local que cambia de puerto necesita un nuevo inicio de sesión.
 Cuando presionas **Devolver el control**, una pregunta sobre la página te pide qué pueden hacer las tareas posteriores, como «Tu inicio de sesión en example.com se queda en esta computadora. Tareas posteriores:»:
 
 - **Usarla sin preguntar** va primero y está elegida para un sitio nuevo.

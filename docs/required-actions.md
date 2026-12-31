@@ -79,7 +79,15 @@ A step may carry the same optional `when` as a part (`requiredActionWhenSchema`)
 A merge card's required action never carries one: emit_card refuses it off a plan card, the first mate's cards refuse it (`refuseStepWhen`), and a change story's steps offer none.
 On a plan that declared parts, `start_plan`'s answer names each filed step no filed part needs, so a step for work the approval left out is read before its card goes up.
 A step's card goes up only once the first mate's turn that started it has ended (`holdStepsForTurn`), and every task blocking it is done and its own waits cleared (`captainActionReady`, "A step's waits" below); a card already shown when a later link arrives comes back down until that work is done (`holdRequiredAction`), and activating the step again drops only a prerequisite the replaced declaration named, never a link made since.
-A plan saved for later starts its steps only when the captain starts its saved build, with the first mate's `start_plan` (`docs/task-graph.md`, "An approved plan's chain"), and an abandoned one never does; only a plan, an answer task, takes the call, and a change's required actions still wait for its merge.
+A plan saved for later starts its steps only when the captain approves it after reopening it,
+asks to build it or starts its separate saved build,
+with the first mate's `start_plan` (`docs/task-graph.md`,
+"An approved plan's chain"),
+and an abandoned one never does;
+only a plan,
+an answer task,
+takes the call,
+and a change's required actions still wait for its merge.
 
 A step's own card repeats why only the captain can do it.
 A step's card names the open work that waits on it, one catalog line each (`cardRequiredActionWaits`), and the gate sweep redraws the shown card's body when that work changes, since the pieces are filed after the step's card went up.
@@ -205,22 +213,54 @@ The press is checked again before the card closes (`TerminalSteps.check`): the s
 ### Running from another computer
 
 Run over SSH in a controlling window shows the first mate's name, SSH account and address, the exact command, and any folder and pinned version.
-Only Run command starts it; the optional masked field takes the administrator password, not an SSH sign-in password.
+Only Run command starts it; the optional masked field takes that account's password, which signs in there when no key does and answers `sudo`.
 For a Mac, enable Remote Login in System Settings → General → Sharing; for Linux, enable the SSH server.
-Allow the controlling computer's SSH key for the first mate's account.
-Windows can control a Mac or Linux computer with its OpenSSH client but cannot run these Unix commands as the target.
+No key has to be let in first, and none is placed.
+Windows can control a Mac or Linux computer with its OpenSSH client,
+but only with a key already let in there,
+since nothing hands `ssh.exe` a password;
+it cannot run these Unix commands as the target.
 The manual alternatives stay available without SSH and across versions that do not both list `admin-steps`.
 
-The window program uses the computer's own SSH in batch mode at the paired address, without forwarding, a terminal or a shared connection.
+The window program uses the computer's own SSH at the paired address, without forwarding, a terminal or a shared connection.
+It signs in with the first of these the first mate's computer takes (`sshStep`, `src/core/terminalStep/sshStep.ts`), each on a connection of its own:
+
+1. Infinitary's own keys on the window's computer, in `sign-in/` and `devices/` (`ownKeysHere`), whatever address they were let in at, with no agent.
+2. The person's own keys and agent, as their SSH settings name them, in batch mode.
+3. The typed password alone,
+   only after every key was refused and only where passwords are taken:
+   one method,
+   asked once,
+   no key,
+   agent or proxy (`passwordSshOptions`;
+   `docs/devices.md`,
+   "The password,
+   once",
+   for how SSH is handed it).
+
+Only a refused key moves on to the next; a connection that ends any other way ends the try.
 It pins the public server key the first mate reads on its own loopback over the paired connection, not a key the address alone supplies.
 The first mate shares one successful key reading for up to 30 seconds across reviews and grants; it forgets a failed reading immediately.
 This avoids OpenSSH temporarily refusing repeated unauthenticated lookups.
-Every new SSH connection must still match the reviewed key before it can take a password.
+Every one of these connections must match the reviewed key before it offers a key or takes a password.
 The local field clears on submission; the window, preload and main process erase their mutable password bytes, and no password enters a card, command argument, pairing message, log or saved setting.
-Only the session's `sudo -S -v` password prompt takes those bytes, at most once; a blank field skips authentication.
+Only that sign-in and the session's `sudo -S -v` password prompt take those bytes, each at most once: a second question, such as a one-time code, ends the connection unanswered.
+A blank field leaves out the password sign-in and sudo's check.
 Classic sudo asks with the session's random marker alone; sudo-rs includes the marker and PAM's question, so the verifier uses the C locale and waits for the whole password prompt.
-The connection and verification phase has 30 seconds, separate from the command's time limit.
-If sudo stalls or asks for another kind of input, the window points to the password check rather than suggesting that SSH is off.
+Each connection has 30 seconds to sign in and verify, separate from the command's time limit.
+
+A step that did not run names its own reason (`adminResultSchema`, `src/shared/adminStep.ts`), and the window's log keeps that one word, never SSH's output:
+
+| Result | What happened |
+| --- | --- |
+| `refused` | No key was let in, and no password was tried: the field was blank, or the window is on Windows. |
+| `password` | The sign-in or sudo did not take the password, or sudo stalled or asked for something else. |
+| `no-passwords` | No key was let in, and a password alone does not sign in there: that computer takes none over SSH, asks for more, such as a one-time code, or answers only through the person's SSH proxy. |
+| `offline` | Nothing answered at the address. Only this one, and a first mate that could not read its own host key, names Remote Login. |
+| `host-key` | Another host key answered, so nothing was sent. |
+| `changed` | The offer changed since the review, or the shell that signed in belongs to another account. |
+| `timeout` | That computer answered, but the sign-in did not finish, as when OpenSSH turns a computer away for a while after several refused sign-ins. |
+
 The same shell runs the command without standard input, so a command that needs an interactive terminal or whose sudo policy requires a terminal still needs the manual route.
 
 After authentication the window checks it still controls the same first mate and asks that computer to check the exact offer again (`HomeAdminSteps`).

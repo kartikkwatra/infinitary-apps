@@ -44,7 +44,7 @@ it("keeps all cases together and adds only negatives to varied", () => {
         false,
       ]);
       const [yes, no] = group;
-      if (!yes || !no) throw Error(`Missing contrast ${commit}`);
+      if (!yes || !no) throw new Error(`Missing contrast ${commit}`);
       expect(changedFacts(yes.input, no.input)).toBe(1);
       if (split === "training") {
         for (const r of group.slice(0, 2)) {
@@ -105,7 +105,7 @@ it("uses disjoint directions, with every exception on both sides and no old froz
       );
       for (const other of previous) {
         const shared = [...words].filter((word) => other.has(word)).length;
-        if (shared / words.size >= 0.8 || shared / other.size >= 0.8) throw Error(text);
+        if (shared / words.size >= 0.8 || shared / other.size >= 0.8) throw new Error(text);
       }
       current.push(words);
     }
@@ -131,7 +131,7 @@ it("rebuilds the frozen datasets and rejects a single vote or a dissent on any s
   for (const row of sets.fresh)
     expect(manifest.votes[row.id]).toEqual([row.expected, row.expected]);
   const [yes, no] = sets.fresh;
-  if (!yes || !no) throw Error("Missing fresh pair");
+  if (!yes || !no) throw new Error("Missing fresh pair");
   for (const ballot of [[yes.expected], [yes.expected, no.expected], [no.expected, yes.expected]]) {
     const votes = { ...manifest.votes, [yes.id]: ballot };
     expect(() => verifyLabels(sets.fresh, { ...manifest, votes }, pools)).toThrow(

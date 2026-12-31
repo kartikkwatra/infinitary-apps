@@ -1,6 +1,7 @@
-import { cardReplyText } from "@shared/cardAnswerLines";
-import type { CardNote } from "@shared/cardNotes";
-import type { Card, CardAnswer, CardMessage } from "@shared/cards";
+import { attachmentWords } from "@shared/attachments";
+import { cardAnswerLines, cardReplyText } from "@shared/cardAnswerLines";
+import { type CardNote, pointedAtLines } from "@shared/cardNotes";
+import type { Card, CardAnswer, CardMessage, ChoiceCarriedRecord } from "@shared/cards";
 import {
   answersWithAuthorWordsMarked,
   notesWithAuthorWordsMarked,
@@ -52,6 +53,49 @@ export function replyUnder(
  */
 export function replyMark(cardId: string): (words: string) => string {
   return (words) => readerSavedLine(`card:${cardId}`, words);
+}
+
+/** A card as what the captain sent on it quotes it, and whether a reader's words reach it (`readerWroteCard`). */
+export type QuotedCard = { id: string; reader: boolean };
+
+export function quotedCard(tasks: ReplyOrigins, card: ReplyCard): QuotedCard {
+  return { id: card.id, reader: readerWroteCard(tasks, card) };
+}
+
+/** The card's own words in a line: marked when a reader's words reach it, else as written. */
+export function quotedWords(card: QuotedCard): (words: string) => string {
+  return card.reader ? replyMark(card.id) : (words) => words;
+}
+
+/** The captain's answers on the card, a line each, with its own words in them as `quotedWords` gives them. */
+export function quotedAnswerLines(card: QuotedCard, answers: readonly CardAnswer[]): string[] {
+  return cardAnswerLines(
+    card.reader ? answersWithAuthorWordsMarked(answers, replyMark(card.id)) : answers,
+  );
+}
+
+/** The captain's notes on the card as their Pointed at block, with its own words in them as `quotedWords` gives them. */
+export function quotedNoteLines(card: QuotedCard, notes: readonly CardNote[]): string[] {
+  return pointedAtLines(
+    card.reader ? notesWithAuthorWordsMarked(notes, replyMark(card.id)) : [...notes],
+  );
+}
+
+/**
+ * What the captain's field sent with a choice besides its words, as every
+ * agent reads it (`choice-attachments.md`): the files, the Pointed at block
+ * for the notes and the pictures by name. This is the one writer of those
+ * lines, and it takes the card the choice was made on, so the notes on a
+ * reader's card are marked in each message, brief and history that holds
+ * them. The caller ends its text or list with the one reminder.
+ */
+export function carriedLines(card: QuotedCard, carried: ChoiceCarriedRecord | undefined): string[] {
+  if (!carried) return [];
+  return [
+    ...(carried.files ? [carried.files] : []),
+    ...quotedNoteLines(card, carried.notes ?? []),
+    ...(carried.pictures?.length ? [`[attached: ${attachmentWords(carried.pictures)}]`] : []),
+  ];
 }
 
 /**

@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Te same miejsca, z dowolnego zadania, do czasu usunięcia w Ustawieniach",
   "allowDetailMore": "Zapyta ponownie przy {amount}",
   "allowDetailNoLimit": "Skończy bez ponownego pytania",
+  "allowDetailProject": "Dowolne zadanie w projekcie {project}, dopóki nie zakończysz tego w Ustawieniach",
   "allowDetailShort": {
     "plural": "uses",
     "one": "Dokładnie ten odczyt, do {uses} razu",
@@ -33,6 +34,7 @@
   "allowReachAlwaysAction": "Obejmuje każde użycie tego działania, z dowolnego zadania, do czasu usunięcia w Ustawieniach.",
   "allowReachAlwaysActions": "Obejmuje każde użycie tych działań, z dowolnego zadania, do czasu usunięcia w Ustawieniach.",
   "allowReachAlwaysSecret": "Obejmuje dowolny program w dowolnym zadaniu, dopóki nie wyłączysz tego w Ustawieniach.",
+  "allowReachEachProject": "Obejmuje dowolny program w dowolnym zadaniu projektu każdego zaznaczonego wiersza, dopóki nie zakończysz tego w Ustawieniach.",
   "allowReachEachTask": "Obejmuje dowolny program w zadaniu każdego zaznaczonego wiersza, do zamknięcia tego zadania.",
   "allowReachHere": "Obejmuje: {place}, z dowolnego zadania, do czasu usunięcia w Ustawieniach.",
   "allowReachHereChanges": "Obejmuje każde dodanie lub zmianę w {project}, z dowolnego zadania, do czasu usunięcia w Ustawieniach.",
@@ -40,6 +42,7 @@
   "allowReachHereRows": "Obejmuje zaznaczone żądania i późniejsze w tych samych miejscach, z dowolnego zadania, do czasu usunięcia w Ustawieniach.",
   "allowReachMore": "Obejmuje to zadanie i jego części, do {amount}.",
   "allowReachNoLimit": "Obejmuje to zadanie i jego części, do zamknięcia zadania.",
+  "allowReachProjectSecret": "Obejmuje dowolny program w dowolnym zadaniu projektu {project}, dopóki nie zakończysz tego w Ustawieniach.",
   "allowReachRequest": "Obejmuje to jedno żądanie.",
   "allowReachRun": "Obejmuje to uruchomienie.",
   "allowReachShort": {
@@ -63,9 +66,11 @@
   "allowReachTickedRuns": "Obejmuje każde zaznaczone uruchomienie, tylko tym razem.",
   "allowRowAlways": "Zawsze",
   "allowRowAlwaysHere": "Zawsze tutaj",
+  "allowRowEachProject": "Dla każdego projektu",
   "allowRowEachTask": "Dla każdego zadania",
   "allowRowMore": "{amount} więcej",
   "allowRowNoLimit": "Bez limitu dla tego zadania",
+  "allowRowProject": "Dla tego projektu",
   "allowRowShort": {
     "plural": "minutes",
     "one": "Na {minutes} minutę",
@@ -104,6 +109,9 @@
   "allowWhyAsksEach": "W Ustawieniach wybrano, aby ten sekret pytał za każdym razem.",
   "allowWhyEnded": "Twoja wcześniejsza zgoda dla tego zadania wygasła.",
   "allowWhyEndedChanged": "Twoja zgoda dla tego zadania wygasła, gdy zmieniło się działanie.",
+  "allowWhyEndedProject": "Twoja wcześniejsza zgoda dla tego projektu wygasła.",
+  "allowWhyEndedProjectPolicy": "Zasady twojego administratora wyłączyły twoją zgodę dla tego projektu.",
+  "allowWhyEndedProjectSettings": "Twoja zgoda dla tego projektu została zakończona w Ustawieniach.",
   "allowWhyEndedRule": "Twoja zgoda dla tego zadania wygasła po zmianie reguły tego działania w Ustawieniach.",
   "allowWhyEndedSettings": "Twoja zgoda dla tego zadania została zakończona w Ustawieniach.",
   "allowWhyFirst": "To zadanie jeszcze o to nie prosiło.",
@@ -115,10 +123,13 @@
     "other": "To zadanie jeszcze o to nie prosiło. Twoje dzisiejsze zgody dla {count} innego zadania obejmowały tylko te zadania."
   },
   "allowWhyOnce": "Twoja ostatnia zgoda dla tego zadania to „Tylko tym razem”.",
+  "allowWhyOnlyAnswers": "Pyta tylko dlatego, że to zadanie pierwotnie nie miało zgody na zmienianie czegokolwiek.",
   "allowWhyOtherComputer": "Twoja zgoda dla tego zadania obejmowała inny komputer.",
   "allowWhyOtherPlace": "Twoja zgoda dla tego zadania obejmowała inne miejsce.",
   "allowWhyOtherRequest": "Twoja zgoda dla tego zadania nie obejmowała tego żądania.",
+  "allowWhyOtherRequestProject": "Twoja zgoda dla tego projektu nie obejmowała tego żądania.",
   "allowWhyOtherSecret": "Twoja zgoda dla tego zadania obejmowała inny sekret.",
   "allowWhyReplaced": "Ten sekret zastąpiono po twojej zgodzie dla tego zadania.",
+  "allowWhyReplacedProject": "Ten sekret zastąpiono po twojej zgodzie dla tego projektu.",
   "allowWhyReviewed": "Automatyczna recenzja tego nie przepuściła, więc pyta ciebie."
 }

@@ -49,8 +49,17 @@ const CONSENT = {
   title: "Publish the test package once?",
   body: "<p>The check needs the package on the registry.</p>",
   actions: [
-    { id: "yes", label: "Publish it once", default: true },
-    { id: "no", label: "Leave it unpublished" },
+    {
+      id: "yes",
+      label: "Publish it once",
+      follows: "The package goes out once. Any later publish asks again.",
+      default: true,
+    },
+    {
+      id: "no",
+      label: "Leave it unpublished",
+      follows: "Nothing goes out, and the package stays built.",
+    },
   ],
 };
 const COVERS = "Publishing the test package once";

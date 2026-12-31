@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, sep } from "node:path";
 import { preparedPublicationRemote } from "@shared/contributions";
@@ -18,6 +18,7 @@ import { type LeftoversReport, reportsAnything } from "@shared/leftoverPrograms"
 import { AUTOMATIC_COMPUTER, type ComputerMove } from "@shared/placement";
 import { agoWords, leftBehindSaid, moveOutOfReach } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
 import type { MoveAnswer, MoveDestination, MoveOptions, TaskView } from "@shared/tasks";
 import type { MoveEnding, StayHold } from "@shared/workStay";
 import { seatTool } from "../axi/appToolWords";
@@ -45,7 +46,7 @@ import {
   refusedKept,
   refusedNoLonger,
 } from "../placed/moveReasons";
-import { waitMoveLine } from "../placed/waitingMoves";
+import { lacksMoveLine, waitMoveLine } from "../placed/waitingMoves";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { conversationOf } from "../session/tokenFile";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -59,7 +60,7 @@ import { bringTaskBranch } from "../workspace/taskClone";
 import { type MovedFolders, packHomeCopy, packWork, unpackWork } from "../workspace/workMove";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { pathExists } from "../workspace/worktreeLink";
-import { ANSWER_BOUND, ComputerMoveEligibility } from "./computerMoveEligibility";
+import { ANSWER_BOUND, ComputerMoveEligibility, heldHere } from "./computerMoveEligibility";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { type MovePath, outcomeKind } from "./moveCrossing";
 import { ModelWaitError } from "./moveErrors";
@@ -189,7 +190,7 @@ export class ComputerMoves {
     if (!record) return { ok: false, text: `Unknown task "${taskId}".` };
     const refused = this.moveRefusal(record);
     if (refused) return refusalOf(refused);
-    const from = this.computerOf(record);
+    const from = this.eligibility.placeOf(record);
     const away = this.eligibility.isAway(from, record.id) ? await this.awayLine(record) : undefined;
     if (away && "refused" in away) return refusalOf(away.refused);
     const ids = [RUNS_ON_THIS_MAC, ...(this.options.machines?.computers() ?? [])].filter(
@@ -265,7 +266,8 @@ export class ComputerMoves {
     /**
      * Why the app asks it itself: the work hours of the computer it runs on
      * ended (`ComputerMove.hours`), or its heavy run waited in that computer's
-     * line (`ComputerMove.waited`), in minutes.
+     * line (`ComputerMove.waited`), in minutes, or the sandbox Automatic
+     * picked lacks what its crewmate named (`ComputerMove.lacks`).
      */
     own?: AppMoveCause,
   ): Promise<MoveAnswer> {
@@ -284,7 +286,13 @@ export class ComputerMoves {
     }
     if (to === AUTOMATIC_COMPUTER)
       return { ok: false, text: `Name the computer ${handle} moves to.` };
-    const from = this.computerOf(record);
+    if (to === CLOUD)
+      return {
+        ok: false,
+        // i18n-exempt: served only to the first mate, whose text stays English
+        text: `${handle} has started, and only a task that has not started can go to a cloud sandbox. Name a computer instead.`,
+      };
+    const from = this.eligibility.placeOf(record);
     if (to === from)
       return refusalOf(
         saidLine(
@@ -309,7 +317,7 @@ export class ComputerMoves {
     const toName = this.computerName(to);
     // The captain's yes to leaving work behind asks that computer first: one
     // that is connected but refuses every order is as out of reach as one gone.
-    if (leaveBehind && from !== RUNS_ON_THIS_MAC && !this.eligibility.isAway(from, record.id))
+    if (leaveBehind && !heldHere(from) && !this.eligibility.isAway(from, record.id))
       await this.options.machines?.answers?.(from);
     // Off a computer out of reach, it continues from what this Mac holds,
     // and only once what stays behind was said and the move leaves it.
@@ -354,7 +362,7 @@ export class ComputerMoves {
     const who = whoAsked(by);
     const at = this.host.now();
     // A computer out of reach cannot answer; its move leaves it as it is.
-    const answers = Boolean(this.options.moveChangedLine) && !away;
+    const answers = Boolean(this.options.moveChangedLine) && !away && from !== CLOUD;
     this.options.tasks.placement.setComputerMove(
       record.id,
       {
@@ -370,18 +378,20 @@ export class ComputerMoves {
           : {}),
         ...(away && SourceConfirmations.mayList(now, from) ? { listed: true as const } : {}),
         ...(card ? { card } : {}),
-        ...(own ? ("waited" in own ? own : { hours: own }) : {}),
+        ...(own ? ("workHours" in own ? { hours: own } : own) : {}),
       },
       own
         ? {
-            ...("waited" in own
-              ? waitMoveLine(
-                  own.waited,
-                  computerSaid(from, fromName),
-                  computerSaid(to, toName),
-                  "asked",
-                )
-              : hoursMoveAskedLine(computerSaid(from, fromName), computerSaid(to, toName))),
+            ...("lacks" in own
+              ? lacksMoveLine(own.lacks, computerSaid(to, toName), "asked")
+              : "waited" in own
+                ? waitMoveLine(
+                    own.waited,
+                    computerSaid(from, fromName),
+                    computerSaid(to, toName),
+                    "asked",
+                  )
+                : hoursMoveAskedLine(computerSaid(from, fromName), computerSaid(to, toName))),
             actor: "host",
             feed: true,
           }
@@ -392,6 +402,7 @@ export class ComputerMoves {
             actor: by,
           },
     );
+    if (from === CLOUD) this.host.leavesSandbox(record.id);
     this.host.broadcastCrewCounts();
     if (!(await this.confirmations.move(record.id, from, at)))
       return { ok: true, text: SourceConfirmations.unconfirmedMove(handle, toName, fromName) };
@@ -403,7 +414,12 @@ export class ComputerMoves {
         ? `Asked to move ${handle} to ${toName}; it has not moved yet and moves once ${waiting.join(" and ")}. Messages to it wait from when its work starts crossing until it is open on ${toName}.`
         : away
           ? `Asked to move ${handle} to ${toName} from commit ${away.head.slice(0, 7)}, which ${HERE.this} holds; it has not moved yet, keeps its key, cards and branch, and leaves what only ${fromName} holds there.`
-          : `Asked to move ${handle} to ${toName}; it has not moved yet, and keeps its key, branch, working copy and files.`,
+          : `Asked to move ${handle} to ${toName}; it has not moved yet, and keeps its key, branch, working copy and files${
+              // i18n-exempt: a receipt served to the first mate; the window draws the move itself
+              from === CLOUD
+                ? ", with the same conversation, and its sandbox is deleted once they arrived"
+                : ""
+            }.`,
     };
   }
 
@@ -555,7 +571,7 @@ export class ComputerMoves {
    * it holds (`waitsOnAwaySource`), and goes once that computer answers.
    */
   private async sourceSilent(move: ComputerMove, taskId: string): Promise<boolean> {
-    if (move.away || move.from === RUNS_ON_THIS_MAC) return false;
+    if (move.away || heldHere(move.from)) return false;
     // A sweep meanwhile waits for the ask in flight rather than packing past it.
     if (this.sourceAsking.has(taskId)) return true;
     const machines = this.options.machines;
@@ -698,6 +714,7 @@ export class ComputerMoves {
       this.refuseMove(taskId, move, refusal);
       return true;
     }
+    if (move.from === CLOUD) return this.leaveSandbox(taskId, record, move);
     const machines = this.options.machines;
     const attempt = String(this.host.now());
     const pack = join(this.options.paths.crewmatesDir, taskId, "move", `move-${attempt}.pack`);
@@ -906,6 +923,87 @@ export class ComputerMoves {
   }
 
   /**
+   * The move of a task out of its cloud sandbox
+   * (docs/helper/off-a-cloud-sandbox.md), whose stay it holds and whose rehearsal passed: what the
+   * sandbox holds comes to the task's working copy here, the record says once
+   * that it runs here, and only then may the sandbox be deleted
+   * (`retireMovedSource`). The conversation was always here, so the same one
+   * goes on. Work that does not come ends the move with the sandbox, the
+   * conversation and the record's word of where it runs as they were.
+   */
+  private async leaveSandbox(
+    taskId: string,
+    record: TaskRecord,
+    move: ComputerMove,
+  ): Promise<boolean> {
+    let committed = false;
+    try {
+      const runtime = this.host.runtime(taskId);
+      if (runtime) {
+        this.host.releaseSession(runtime);
+        this.host.forgetRuntime(taskId);
+        await runtime.session?.closed().catch(() => {});
+      }
+      this.options.tasks.placement.setComputerMove(
+        taskId,
+        withProblem({ ...move, phase: "moving" }, undefined),
+      );
+      this.host.broadcastCrewCounts();
+      await this.sandboxes().bringHome(taskId, move.keep);
+      const who = whoAsked(move.by);
+      const fromName = this.computerName(move.from);
+      const toName = this.computerName(move.to);
+      this.options.tasks.placement.commitComputerMove(taskId, {
+        deviceId: null,
+        repoDir: record.repoDir,
+        branch: record.branch ?? "",
+        leavesCloud: { runsIn: this.eligibility.landsIn(record) },
+        move: { ...withProblem(move, undefined), phase: "retiring", preparing: true },
+        ...(move.lacks !== undefined
+          ? {
+              actor: "host" as const,
+              ...lacksMoveLine(move.lacks, computerSaid(move.to, toName), "moved"),
+            }
+          : {
+              actor: move.by,
+              // i18n-exempt: a timeline line in the words every move somebody asked keeps
+              text: `${who} moved it from ${fromName} to ${toName}; it keeps its key, branch, working copy, files and conversation`,
+            }),
+        ending: endingOf(move, "landed"),
+      });
+      committed = true;
+      this.host.broadcastCrewCounts();
+      await this.reopenMovedTask(taskId, true);
+    } catch (caught) {
+      if (!committed) {
+        this.computerMoving.delete(taskId);
+        await this.endUnfinishedMove(taskId, failureSaid(caught));
+      } else
+        this.options.tasks.note(
+          taskId,
+          said("recordNoteCrewMovedNotReopened", { error: errorText(caught) }),
+          { news: true },
+        );
+    } finally {
+      this.computerMoving.delete(taskId);
+      if (!committed) this.giveBackTaken(taskId);
+      this.host.broadcastCrewCounts();
+    }
+    if (committed) {
+      this.goOnAfterMove(taskId);
+      await this.retireMovedSource(taskId);
+    }
+    return true;
+  }
+
+  /** This computer's cloud sandboxes, which only the first mate's own computer has. */
+  private sandboxes(): NonNullable<CrewSupervisorOptions["environments"]> {
+    const { environments } = this.options;
+    if (!environments) throw new Error(`${HERE.this} cannot reach the task's cloud sandbox`);
+    return environments;
+  }
+
+  /**
    * A moved task's crewmate goes on at once where it runs now, as one
    * after a model switch does (`carryOn`): its new conversation's restart
    * words ride the next full turn and never start one of their own
@@ -961,6 +1059,13 @@ export class ComputerMoves {
     // turn under way there or not, so it takes no turn of its own here.
     const handedOver = joined && before?.shape?.computer_move?.restartFrom === undefined;
     try {
+      const offCloud = before?.shape?.computer_move?.from === CLOUD;
+      if (offCloud && !this.host.runtime(taskId)) {
+        // Before anything opens the task again: its record beside the sandbox would still name it.
+        await this.sandboxes().leaveCloud(taskId);
+        // Before what it runs in here registers stops of its own beside them.
+        await this.options.leftovers?.stopInLeft?.(taskId);
+      }
       const resumed =
         this.host.runtime(taskId) ?? (await this.host.resumeTask(taskId, "move-reopen"));
       const machine = this.host.machineOf(taskId);
@@ -969,7 +1074,10 @@ export class ComputerMoves {
         : machine !== LOCAL_MACHINE_ID
           ? this.options.machines?.install(machine, taskId)
           : resumed.workspace?.cwd
-            ? this.options.workspace.installDependencies(resumed.workspace.cwd)
+            ? this.options.workspace.installDependencies(
+                resumed.workspace.cwd,
+                offCloud && !before.runsIn,
+              )
             : undefined;
       const install = await installing?.catch(
         (caught): DependencyInstall => ({ outcome: "failed", ms: 0, error: errorText(caught) }),
@@ -1069,11 +1177,16 @@ export class ComputerMoves {
       ending: endingOf(move, "stayed", refusal.text),
       line: {
         ...saidLine(
-          said("crewmateMoveNotStarted", {
-            to: movePlace(move.to, to),
-            reason: refusal.said ?? refusal.text,
-            from: movePlace(move.from, from),
-          }),
+          move.from === CLOUD
+            ? said("crewmateMoveSandboxNotStarted", {
+                to: movePlace(move.to, to),
+                reason: refusal.said ?? refusal.text,
+              })
+            : said("crewmateMoveNotStarted", {
+                to: movePlace(move.to, to),
+                reason: refusal.said ?? refusal.text,
+                from: movePlace(move.from, from),
+              }),
         ),
         actor: "host",
         feed: true,
@@ -1114,6 +1227,7 @@ export class ComputerMoves {
           by: ending.by,
           ...(ending.hours ? { hours: true as const } : {}),
           ...(ending.waited ? { waited: true as const } : {}),
+          ...(ending.lacks !== undefined ? { lacks: ending.lacks } : {}),
           ...(ending.card ? { card: ending.card } : {}),
           at: ending.move,
         },
@@ -1143,11 +1257,13 @@ export class ComputerMoves {
       ending: endingOf(move, "stayed", reason),
       line: {
         ...saidLine(
-          said("crewmateMoveNotFinished", {
-            to: movePlace(move.to, to),
-            reason: why,
-            from: movePlace(move.from, from),
-          }),
+          move.from === CLOUD
+            ? said("crewmateMoveSandboxNotFinished", { to: movePlace(move.to, to), reason: why })
+            : said("crewmateMoveNotFinished", {
+                to: movePlace(move.to, to),
+                reason: why,
+                from: movePlace(move.from, from),
+              }),
         ),
         actor: "host",
         feed: true,
@@ -1171,30 +1287,51 @@ export class ComputerMoves {
     if (!record || move?.phase !== "undoing" || this.clearingMoves.has(taskId)) return;
     this.clearingMoves.add(taskId);
     try {
+      let saved: string | undefined;
       if (move.to === RUNS_ON_THIS_MAC) {
         const cwd = join(this.options.paths.worktreesDir, taskId);
         // The branch here is the copy this Mac holds of a task on another
         // computer, and an away move's only one in reach: only the tree goes.
-        if (existsSync(cwd) && cwd !== record.worktreeDir)
-          await this.options.workspace.removeTaskWorktree(
+        if (cwd !== record.worktreeDir)
+          saved = await this.options.workspace.removeMovedCopy(
             {
               taskId,
               cwd,
               branch: record.branch || defaultTaskBranch(taskId),
               repoDir: record.repoDir,
             },
+            move.at,
             { keepBranch: move.from !== RUNS_ON_THIS_MAC },
           );
       } else {
-        await this.options.machines?.retireMoved?.(move.to, taskId, move.at);
+        saved = await this.options.machines?.retireMoved?.(move.to, taskId, move.at);
       }
-      if (this.sameMove(taskId, move)) this.options.tasks.placement.setComputerMove(taskId, null);
+      if (this.sameMove(taskId, move))
+        this.options.tasks.placement.setComputerMove(
+          taskId,
+          null,
+          saved ? this.removedWithSave(move.to, saved) : undefined,
+        );
     } catch (caught) {
       // Kept, and tried again on the next tick.
       console.warn("[crew] a moved copy could not be removed yet:", caught);
     } finally {
       this.clearingMoves.delete(taskId);
     }
+  }
+
+  /** The line of a moved copy that stayed for a while and is gone now, naming where what it held is saved. */
+  private removedWithSave(computer: string, ref: string) {
+    return {
+      ...saidLine(
+        said("recordNoteAwayCopyRemovedSaved", {
+          computer: computerSaid(computer, this.computerName(computer)),
+          here: PLACE_SAID.here,
+          ref,
+        }),
+      ),
+      actor: "host" as const,
+    };
   }
 
   /** The task's move is still `move` in the same phase: a newer ask is never cleared by an older one's end. */
@@ -1227,31 +1364,48 @@ export class ComputerMoves {
     }
     this.clearingMoves.add(taskId);
     try {
-      if (move.from === RUNS_ON_THIS_MAC) {
+      let saved: string | undefined;
+      if (move.from === CLOUD) await this.sandboxes().deleteLeft(taskId);
+      else if (move.from === RUNS_ON_THIS_MAC) {
         const left = await this.options.leftovers?.leave?.(taskId);
         if (left && reportsAnything(left))
           this.tellLeftComputer(taskId, RUNS_ON_THIS_MAC, left, String(move.at));
-        if (move.fromDir && (await pathExists(move.fromDir)))
-          await this.options.workspace.removeTaskWorktree({
-            taskId,
-            cwd: move.fromDir,
-            branch: record.branch || defaultTaskBranch(taskId),
-            repoDir: record.repoDir,
-          });
+        if (move.fromDir)
+          saved = await this.options.workspace.removeMovedCopy(
+            {
+              taskId,
+              cwd: move.fromDir,
+              branch: record.branch || defaultTaskBranch(taskId),
+              repoDir: record.repoDir,
+            },
+            move.at,
+          );
       } else {
         if (!this.options.machines?.retireMoved)
           throw new Error(`${this.computerName(move.from)} cannot remove it`);
-        await this.options.machines.retireMoved(move.from, taskId, move.at);
+        saved = await this.options.machines.retireMoved(move.from, taskId, move.at);
       }
       if (this.sameMove(taskId, move))
-        this.options.tasks.placement.setComputerMove(taskId, null, {
-          text: `the working copy it left on ${this.computerName(move.from)} was removed`,
-          actor: "host",
-        });
+        this.options.tasks.placement.setComputerMove(
+          taskId,
+          null,
+          saved
+            ? this.removedWithSave(move.from, saved)
+            : {
+                ...(move.from === CLOUD
+                  ? saidLine(said("crewmateMoveSandboxDeleted"))
+                  : {
+                      text: `the working copy it left on ${this.computerName(move.from)} was removed`,
+                    }),
+                actor: "host",
+              },
+        );
     } catch (caught) {
       const error = failureSaid(caught);
       const problem = saidLine(
-        leftCopyStays(nameUnlessHome(move.from, this.computerName(move.from)), error),
+        move.from === CLOUD
+          ? said("crewmateMoveSandboxStays", { error })
+          : leftCopyStays(nameUnlessHome(move.from, this.computerName(move.from)), error),
       );
       if (move.problem !== problem.text && this.sameMove(taskId, move))
         this.options.tasks.placement.setComputerMove(taskId, withProblem(move, problem));
@@ -1268,6 +1422,7 @@ export class ComputerMoves {
  * when that computer is back since.
  */
 function committedPath(move: ComputerMove): MovePath {
+  if (move.from === CLOUD) return "cloud";
   if (move.away) return "away";
   return move.from === RUNS_ON_THIS_MAC ? "home" : "computer";
 }
@@ -1288,12 +1443,17 @@ function endingOf(move: ComputerMove, outcome: MoveEnding["outcome"], reason?: s
     ...(reason !== undefined ? { reason } : {}),
     ...(move.hours ? { hours: true as const } : {}),
     ...(move.waited !== undefined ? { waited: true as const } : {}),
+    ...(move.lacks !== undefined ? { lacks: move.lacks } : {}),
     ...(move.card ? { card: move.card } : {}),
   };
 }
 
-/** Why the app asks a move itself: the computer's work hours ended, or a heavy run waited there, in minutes. */
-export type AppMoveCause = { workHours: true } | { waited: number };
+/**
+ * Why the app asks a move itself: the computer's work hours ended, a heavy
+ * run waited there, in minutes, or the sandbox Automatic picked lacks what
+ * the crewmate named.
+ */
+export type AppMoveCause = { workHours: true } | { waited: number } | { lacks: string };
 
 /**
  * Whether a move the app asked itself may still land: `kept` once its computer

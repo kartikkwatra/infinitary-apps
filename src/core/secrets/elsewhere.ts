@@ -145,7 +145,7 @@ export class SecretUsesElsewhere {
             undefined,
             this.host.revisable(owner, handed.request, context.task),
           );
-        // A run the task's allowance or the Always allowed setting covers runs
+        // A run a task or project yes or the Always allowed setting covers runs
         // in place there, so the files beside its script load (docs/secrets.md,
         // "Allow for this task", "Always allowed").
         // Only a computer marked `inPlace` is covered by one, so an older
@@ -153,11 +153,15 @@ export class SecretUsesElsewhere {
         const described = owner.protected.describe(handed.request);
         const bySetting = described?.evaluation.allowedBy === "setting";
         const covered =
-          context.computer.inPlace === true && (described?.allowance !== undefined || bySetting);
+          context.computer.inPlace === true && (described?.covered !== undefined || bySetting);
         return {
           receipt: receipt(owner.requests.status(handed.request) ?? handed),
           ...(covered ? { inPlace: true as const } : {}),
-          ...(bySetting ? { allowedBy: "setting" as const } : {}),
+          ...(bySetting
+            ? { allowedBy: "setting" as const }
+            : described?.covered === "project"
+              ? { allowedBy: "project" as const }
+              : {}),
         };
       }
       case "status": {
@@ -300,6 +304,21 @@ export function withoutTaskAllowedBy(answer: PlacedSecretUseAnswer): PlacedSecre
     return { check };
   }
   return answer;
+}
+
+/**
+ * The same answer for a computer whose build lists no `secret-project-yes`:
+ * its strict schema has no word for a project's yes, so a run one covers is a
+ * plain `allow` there and its crew still asks the check's yes on its own card.
+ */
+export function withoutProjectAllowedBy(answer: PlacedSecretUseAnswer): PlacedSecretUseAnswer {
+  const by =
+    "check" in answer && "allowedBy" in answer.check
+      ? answer.check.allowedBy
+      : "allowedBy" in answer
+        ? answer.allowedBy
+        : undefined;
+  return by === "project" ? withoutAllowedBy(answer) : answer;
 }
 
 /**

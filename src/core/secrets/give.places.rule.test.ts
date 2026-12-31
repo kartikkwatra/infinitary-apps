@@ -21,7 +21,7 @@ import type { Fixture } from "./settingsTestKit";
  * Allow was pressed, and no card, answer, view or saved setting holds its
  * value.
  *
- * Bound: two of the nine places. Two gives wait at once: the first is one
+ * Bound: two of the ten places. Two gives wait at once: the first is one
  * secret for one field of each place, the second each of the seven others over
  * two secrets and four fields (two headers of one connection and two services
  * of one place), so 14 of the 56 ordered pairs; one of five

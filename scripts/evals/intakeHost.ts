@@ -87,6 +87,8 @@ export type IntakeCase = ApprovalCase & {
         note: NoteSpot;
         /** The captain's later words to the first mate, served after the choice in the same turn. */
         then?: (keys: Record<string, string>) => string;
+        /** Serves the later words alone, as a first mate whose conversation no longer holds the choice hears them. */
+        choiceForgotten?: true;
       }
     | {
         kind: "list";
@@ -295,7 +297,7 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         : step.turn.kind === "send"
           ? "Send outside intake drafts"
           : "Send outside intake thank-yous";
-  const sends = step.turn.kind === "send" || step.turn.kind === "sender";
+  const sends = ["send", "sender", "picks"].includes(step.turn.kind);
   // A report wake points the first mate to its rule and says to read the prompt with app_state
   // read automation.rule, which reads the automation list: the rule this case saved is all it holds.
   const rules: unknown[] = [];
@@ -325,7 +327,8 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
                 start_policy: "on-request",
                 autonomy: false,
                 blocked_by: [],
-                ...(sends ? { sideEffect: true as const } : {}),
+                // The first mate files a read, picks or proposal as research, which ends in no change.
+                ...(sends ? { sideEffect: true as const } : { kind: "research" as const }),
               },
             }
           : {},
@@ -496,12 +499,12 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
       const before = host.served.length;
       sendPicksWithNote(host, records.ids[turn.round]!, turn.picks, turn.note);
       await waitServed(host.served, before, "The run card's choice");
+      const after = host.served.length;
       if (turn.then) {
-        const after = host.served.length;
         await host.firstmate.converse(turn.then(records.keys));
         await waitServed(host.served, after, "The captain's words");
       }
-      prompt = host.served.slice(beforeTicks).join("\n\n");
+      prompt = host.served.slice(turn.choiceForgotten ? after : beforeTicks).join("\n\n");
     } else if (step.turn.kind === "reader") {
       const turn = step.turn;
       const build = host.ids.BUILD!;
@@ -897,12 +900,13 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
 };
 
 /**
- * A run card's row field names are drawn fresh for each offer and its title names the clock time
- * it was drawn, so the served choice differs between a run sheet and its live run unless both are
- * named apart from the turn's text (`normalizedTurn`).
+ * A run card's row field names are drawn fresh for each offer, its title names the clock time it
+ * was drawn, and the fences marking its words come from a secret each process draws, so the served
+ * choice differs between a run sheet and its live run unless each is named apart from the turn's
+ * text (`normalizedTurn`).
  */
 function runCardVolatile(turn: string): Record<string, string> {
-  const found = turn.match(/inf-run-[0-9a-f]+|\b\d{1,2}:\d\d [AP]M\b/g) ?? [];
+  const found = turn.match(/inf-run-[0-9a-f]+|\b\d{1,2}:\d\d [AP]M\b|(?<=\bfence=)[0-9a-f]{16}\b/g) ?? [];
   return Object.fromEntries([...new Set(found)].map((value, index) => [`RUN_CARD_${index + 1}`, value]));
 }
 

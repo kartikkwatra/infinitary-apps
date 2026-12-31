@@ -47,6 +47,7 @@ beforeAll(async () => {
       registry: REGISTRY,
       builtinRunbooksDir: join(process.cwd(), "resources/runbooks"),
       held: async () => [],
+      isTaskKey: () => false,
       now: () => CLICKED_AT,
     },
   );

@@ -191,10 +191,11 @@ describe("an MCP server the administrator's allowlist leaves out", () => {
     const signInAgain = setup.binding.signInAgain;
     if (!signInAgain) throw new Error("the MCP binding signs in again from its row");
     await expect(
-      signInAgain(id, {
-        signal: new AbortController().signal,
-        opened: (page) => opened.push(page),
-      }),
+      signInAgain(
+        id,
+        { signal: new AbortController().signal, opened: (page) => opened.push(page) },
+        (save) => save(),
+      ),
     ).rejects.toThrow(m.integrationsMcpPolicyNone());
     expect(opened).toEqual([]);
     expect(setup.reached()).toBe(sent);

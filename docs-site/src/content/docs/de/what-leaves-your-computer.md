@@ -54,6 +54,13 @@ Nichts anderes aus deinem Projekt geht mit.
 Schalte **Videoerzeugung** in den Einstellungen → **Intelligenz** aus, und nichts geht raus.
 Siehe [Videoerzeugung](/de/subscriptions-and-quota/#video-generation).
 
+## Code in einer Cloud-Sandbox {#code-in-a-cloud-sandbox}
+
+Wenn du die Aufgaben eines Projekts oder eine davon in einer Cloud-Sandbox laufen lässt, gehen der Code des Projekts, die Dateien der Aufgabe und die Befehle an den Anbieter, den du erlaubt hast: E2B, boat.dev oder Agent37.
+Sie gehen in dein eigenes Konto dort, und erst, nachdem du es für dieses Projekt erlaubt hast.
+Deine Anmeldungen bleiben auf deinem Computer, und ein Geheimnis kommt nur für einen Lauf in eine Sandbox, den du erlaubst.
+Siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes).
+
 ## Deine Projekte gehen dorthin, wo sie liegen {#your-projects-go-where-they-live}
 
 Ein Crewmitglied arbeitet in einer Arbeitskopie deines Projekts auf deinem Computer.
@@ -66,7 +73,8 @@ Wenn ein Crewmitglied eine Arbeitskopie vorbereitet oder seine Aufgabe erledigt,
 
 Die Computer und Telefone, die du hinzufügst, sprechen mit dem Computer, auf dem dein erster Offizier lebt.
 Einstellungen → **Geräte** sagt, wie sie ihn finden.
-**Über das Internet** steht auf „Nie. Infinitary öffnet diesen Computer nicht für das Internet.“
+**Über das Internet** sagt, dass Infinitary diesen Computer nur dann für das Internet öffnet, wenn **Jedes Gerät darf deine Webadresse öffnen** an ist.
+Das ist aus, bis du es einschaltest. Solange es an ist, können Fremde diese Seite erreichen, aber hinein kommt nur ein Browser, den du mit einem Einmalcode verbindest.
 
 Wenn du in einem gekoppelten Browser Benachrichtigungen einschaltest, sendet dein Computer den Titel und die ersten Worte jeder neuen Karte an den Push-Dienst dieses Browsers, den Google, Mozilla, Microsoft oder Apple betreibt.
 Sie sind Ende-zu-Ende-verschlüsselt, sodass nur dieser Browser sie lesen kann: Der Dienst sieht, dass eine angekommen ist, aber nie, was darin steht.

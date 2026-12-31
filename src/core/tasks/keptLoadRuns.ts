@@ -4,6 +4,7 @@ import {
   type LoadEndedRun,
   type LoadEnding,
   loadDemandSchema,
+  peakCommittedSchema,
   peakFootprintSchema,
 } from "@shared/load";
 import type { LinePlace } from "@shared/placement";
@@ -35,6 +36,7 @@ export const keptLoadRunSchema = z.object({
   demand: loadDemandSchema,
   peakBytes: wholeMs.optional(),
   peakFootprint: peakFootprintSchema,
+  peakCommitted: peakCommittedSchema,
   readings: z.number().int().nonnegative(),
   /** The app restarted while it ran (`LoadEndedRun.countedSinceRestart`). */
   countedSinceRestart: z.literal(true).optional(),
@@ -63,6 +65,7 @@ export function keptLoadRunOf(run: LoadEndedRun, computer: string | null, at: nu
     demand: run.demand,
     ...(run.peakBytes === undefined ? {} : { peakBytes: run.peakBytes }),
     ...(run.peakFootprint ? { peakFootprint: true } : {}),
+    ...(run.peakCommitted ? { peakCommitted: true } : {}),
     readings: run.readings,
     ...(run.countedSinceRestart ? { countedSinceRestart: true } : {}),
     ...(joined !== undefined && joined >= 0 ? { joined } : {}),

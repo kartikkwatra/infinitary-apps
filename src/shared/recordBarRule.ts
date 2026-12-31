@@ -19,7 +19,8 @@ import type { TaskView } from "./tasks.ts";
  *   that began no crewmate now leaves it never started, `returnStart`).
  * - `next`: `start` on open work that waits for the captain's word - on
  *   request, held or not - and on started work back in the backlog
- *   (INF-2062), with no parts (`blocked`, and disabled, while
+ *   (INF-2062), with no parts; `reopen-plan` in its place on a plan the
+ *   captain saved, which that same start brings back and builds nothing (`blocked`, and disabled, while
  *   something it waits on is still open; blocked work offers it whatever its
  *   policy), `continue` on Interrupted work, except a turn held after the app stopped
  *   under it twice, `show-card` while a decision
@@ -33,6 +34,7 @@ import type { TaskView } from "./tasks.ts";
 export type RecordBarEnd = "drop-task" | "stop-task" | "dismiss-question";
 export type RecordBarNext =
   | "start"
+  | "reopen-plan"
   | "try-again"
   | "starting"
   | "start-again"
@@ -57,6 +59,7 @@ export type RecordBarInput = TaskStatusInput &
     | "startAttempt"
     | "startNotice"
     | "awayCardId"
+    | "savedPlan"
   >;
 
 export function recordBarOf(task: RecordBarInput): RecordBar | null {
@@ -108,7 +111,9 @@ export function recordBarOf(task: RecordBarInput): RecordBar | null {
             : startable
               ? task.startNotice
                 ? "try-again"
-                : "start"
+                : task.savedPlan
+                  ? "reopen-plan"
+                  : "start"
               : task.status === "open" &&
                   task.startPolicy === "when-ready" &&
                   !parent &&

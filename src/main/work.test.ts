@@ -73,6 +73,11 @@ vi.mock("./host/localDialProcess", () => ({ createLocalDialProcessSpawner: vi.fn
 vi.mock("./host/setAsideProcess", () => ({ createSetAsideProcessSpawner: vi.fn() }));
 vi.mock("./host/silenceGuardProcess", () => ({ createSilenceGuardSpawner: vi.fn() }));
 vi.mock("./host/resourceMemory", () => ({ readResourceMemory: vi.fn() }));
+// This user's own systemd answers no display; the reading of the start's environment is the app's.
+vi.mock("./host/sessionScreen", async (importOriginal) => {
+  const { sessionScreen } = await importOriginal<typeof import("./host/sessionScreen")>();
+  return { sessionScreen: (env: NodeJS.ProcessEnv) => sessionScreen(env, () => null) };
+});
 vi.mock("./host/nativeSecrets", () => ({ nativeStandbyLock: vi.fn() }));
 vi.mock("./userDataDir", () => ({ packagedFlavor: vi.fn(), readPackageJsonAt: vi.fn() }));
 vi.mock("./ownDisplay", async (importOriginal) => ({
@@ -81,6 +86,7 @@ vi.mock("./ownDisplay", async (importOriginal) => ({
 }));
 
 import { frameScheme } from "./frames/frameScheme";
+import { nativeStandbyLock } from "./host/nativeSecrets";
 import { startOwnDisplay } from "./ownDisplay";
 import { installMainProcessErrorHandlers } from "./processErrors";
 import { STOP_SIGNALS } from "./stopSignals";
@@ -306,7 +312,12 @@ it.each([
  * left no reason behind when an error ended it, or when one nothing caught
  * left it going without its home.
  */
-function runOn(dataDir: string, args: string[], on: NodeJS.Platform = "darwin") {
+function runOn(
+  dataDir: string,
+  args: string[],
+  on: NodeJS.Platform = "darwin",
+  run: typeof runWorkMode = runWorkMode,
+) {
   // One start on every host: Linux's own reads a keyring, which only its own test checks.
   platform.current = on;
   vi.mocked(workContext).mockReturnValueOnce({
@@ -321,7 +332,7 @@ function runOn(dataDir: string, args: string[], on: NodeJS.Platform = "darwin") 
     writable: true,
   });
   const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
-  runWorkMode(args, "/main");
+  run(args, "/main");
   return { stderr, log: () => readFileSync(join(dataDir, "work.log"), "utf8") };
 }
 
@@ -368,3 +379,34 @@ it("a note about a locked keyring goes to the work log, never to the terminal", 
     vi.unstubAllEnvs();
   }
 });
+
+/**
+ * Outside issue 2922: the secret store of a Linux computer that runs work is
+ * chosen by whether a person's screen is there (docs/secrets.md, "Linux TPM
+ * custody"), and the display the work mode opens for itself is not one.
+ */
+it.each([
+  { display: "", screen: false },
+  { display: ":0", screen: true },
+])(
+  "work started with DISPLAY '$display' tells the secret store a person's screen is there: $screen",
+  async ({ display, screen }) => {
+    platform.current = "linux";
+    vi.stubEnv("DISPLAY", display);
+    vi.stubEnv("WAYLAND_DISPLAY", "");
+    vi.mocked(startOwnDisplay).mockImplementation(async ({ env }) => {
+      env.DISPLAY = ":7";
+      return { kind: "started", display: ":7", stop: () => {} };
+    });
+    try {
+      vi.resetModules();
+      const started = await import("./work");
+      expect(await started.prepareWorkMode(["run"])).toBe(true);
+      runOn(scratchDir("infinitary-work-screen-"), ["run"], "linux", started.runWorkMode);
+      const read = vi.mocked(nativeStandbyLock).mock.calls[0]?.[0].screen;
+      expect(await read?.()).toBe(screen);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);

@@ -54,8 +54,9 @@ describe.runIf(process.platform === "win32")("deleting past links in the app's E
   }, 60_000);
 
   // Bounded: a junction at the top and one, two and three folders deep, to
-  // five kinds of target, alone and beside files.
-  it("a delete takes every link and nothing it leads to, wherever it sits", () => {
-    expect(run("every-link")).toEqual({ cases: 40, wrong: [] });
+  // five kinds of target, alone, beside files and beside read-only ones, which
+  // that rmSync refuses (issue #2801).
+  it("a delete takes every link and file, read-only ones too, and nothing they lead to", () => {
+    expect(run("every-link")).toEqual({ cases: 60, wrong: [] });
   }, 60_000);
 });

@@ -120,17 +120,12 @@ describe("ResponseCard chrome", () => {
     expect(reader.match(/data-card-unsafe-data="" style="[^"]*">([^<]*)<\/div>/)?.[1]).toBe(
       m.cardReaderUnsafeData(),
     );
-    // The card's middle is a reversed column, so a higher order draws higher:
-    // the line sits under the You asked line and above the body, and the
-    // markup reads in that same order.
-    const order = (row: string) =>
-      Number(reader.match(new RegExp(`${row}="" style="[^"]*order:(\\d+)`))?.[1] ?? 0);
-    expect(order("data-card-asked-row")).toBeGreaterThan(order("data-card-unsafe-data"));
-    expect(order("data-card-unsafe-data")).toBeGreaterThan(order("data-card-body"));
-    expect(reader.indexOf("data-card-asked-row")).toBeLessThan(
-      reader.indexOf("data-card-unsafe-data"),
-    );
-    expect(reader.indexOf("data-card-unsafe-data")).toBeLessThan(reader.indexOf("data-card-body"));
+    // One scroller, read from its top: the You asked line, the unsafe data
+    // line, then the body's own words.
+    const at = (words: string) => reader.indexOf(words);
+    expect(at("data-card-body")).toBeLessThan(at("data-card-asked-row"));
+    expect(at("data-card-asked-row")).toBeLessThan(at("data-card-unsafe-data"));
+    expect(at("data-card-unsafe-data")).toBeLessThan(at("Issue 12 asks"));
     const plain = renderToStaticMarkup(
       <ResponseCard kind="note" title="Two issues need a reply" meta="INF-6391">
         Issue 12 asks for a Windows build.

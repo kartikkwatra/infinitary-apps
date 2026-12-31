@@ -35,6 +35,7 @@ import {
   type AskTypedUnder,
   askReceipt,
 } from "../storage/askStore";
+import { ORIGIN_CARD_KEY } from "../storage/choiceLine";
 import { readConversation } from "../storage/conversationRead";
 import { readConversationWindow } from "../storage/conversationWindow";
 import { steerReceipt } from "../storage/sentFiles";
@@ -398,6 +399,7 @@ export class TaskCapture {
         data: {
           ...(run ? { [RUN_NOTE_KEY]: run } : {}),
           ...(marked ? { [HOST_MARK_KEY]: true } : {}),
+          ...(origin.kind === "chose" ? { [ORIGIN_CARD_KEY]: origin.cardId } : {}),
           said: line.said,
         },
         feed: false,

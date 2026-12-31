@@ -44,6 +44,9 @@ export function accountTrail(
   };
   if (name === "account-pause")
     return { value, step: { target, from: !account?.enabled, to: !args[1] } };
+  // Every save stands on the record with its amount, so none settles into another.
+  if (name === "account-budget")
+    return { value: { accountId: value.accountId, budget: args[1] ?? null } };
   if (name === "account-use-on") {
     // Use on as the trail keeps it: null is All projects.
     const listed = (list: AccountView[]) => list.find((a) => a.id === args[0])?.useOn ?? null;

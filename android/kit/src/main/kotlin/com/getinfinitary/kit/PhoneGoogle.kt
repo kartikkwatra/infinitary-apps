@@ -287,6 +287,10 @@ class PhoneGoogle(private val session: PhoneSession, private val scope: Coroutin
         /** The person's own Google client for the row the setup and sign-in are for, or the next account's. */
         val client: PhoneIntegrations.Client?
             get() = if (target == null) addClient else rows.firstOrNull { it.id == target }?.client
+
+        /** The notice offers another client file in place of the kept one: only while its account is not connected. */
+        val clientReplaceable: Boolean
+            get() = client?.kept == true && (target == null || rows.firstOrNull { it.id == target }?.health == "needs_reauth")
     }
 
     private val _state = MutableStateFlow(State())
@@ -333,6 +337,10 @@ class PhoneGoogle(private val session: PhoneSession, private val scope: Coroutin
 
     /** Google signs in only as the person's own client: with none kept, or one Google refused, a sign-in is its setup. */
     val needsSetup: Boolean get() = needsSetup(current.client)
+
+    /** The notice also removes the kept file: for an account not added yet, on a computer that knows the request. */
+    val clientRemovable: Boolean
+        get() = current.target == null && current.client?.kept == true && session.homeForgetsClient
 
     /** The next account to add has no client of the person's kept yet. */
     val addNeedsSetup: Boolean get() = needsSetup(current.addClient)
@@ -449,6 +457,28 @@ class PhoneGoogle(private val session: PhoneSession, private val scope: Coroutin
         }
 
     fun declineNotice() { if (current.stage == Stage.Notice) current = current.copy(stage = Stage.Idle) }
+
+    /** The notice's Replace client file: the setup for the same account, whose Cancel keeps the file kept now. */
+    fun replaceClient() { if (current.stage == Stage.Notice) current = current.copy(stage = Stage.Setup, problem = null) }
+
+    /**
+     * The notice's Remove client file: the computer forgets the file and its secret, and the setup opens. Refused, the
+     * notice stays and says why.
+     */
+    suspend fun removeClient() {
+        if (current.stage != Stage.Notice) return
+        current = current.copy(busy = true, problem = null)
+        try {
+            take(PhoneIntegrations.read(session.ask(PhoneRequest.`forgetClient`, listOf(JsonPrimitive(PhoneGoogleWords.kind)))))
+            if (current.stage == Stage.Notice) current = current.copy(stage = Stage.Setup)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            current = current.copy(problem = error.message)
+        } finally {
+            current = current.copy(busy = false)
+        }
+    }
 
     fun declineSetup() { if (current.stage == Stage.Setup) current = current.copy(stage = Stage.Idle) }
 

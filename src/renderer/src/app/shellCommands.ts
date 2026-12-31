@@ -277,6 +277,10 @@ function litListRowPart(entryId: string, selector: string): HTMLElement | null {
   return part && available(part) ? part : null;
 }
 
+/** The shown note's first Share new version still to press (docs/listing-share.md, "Offered when a change is finished"). */
+const shareVersionButton = (entryId: string) =>
+  shownPart(entryId, "button[data-card-share-version]:not(:disabled)");
+
 /** The shown decision's way to say no (INF-3108): the app's Decline or the author's own. */
 const declineButton = (entryId: string) =>
   shownPart(entryId, `${CARD_BUTTONS} button[data-card-declines]:not(:disabled)`);
@@ -541,6 +545,10 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   },
   "cards.done": (via) =>
     toShownPart(answerDoneButton, (button) => pressForCommand(button, "cards.done", via)),
+  "cards.share-version": (via) =>
+    toShownPart(shareVersionButton, (button) =>
+      pressForCommand(button, "cards.share-version", via),
+    ),
   "cards.decline": (via) =>
     toShownPart(declineButton, (button) => pressForCommand(button, "cards.decline", via)),
   "cards.maximize": () => onShownCard((stage) => stage.toggleSize()),
@@ -925,6 +933,10 @@ function windowFacts(s: ShellState): WindowFacts {
     answerDoneReady: (() => {
       const id = shownEntry(useShellStore.getState())?.id;
       return !!id && answerDoneButton(id) !== null;
+    })(),
+    shareVersionReady: (() => {
+      const id = shownEntry(useShellStore.getState())?.id;
+      return !!id && shareVersionButton(id) !== null;
     })(),
     shareReady: document.querySelector(SHOWN_CARD_SHARE) !== null,
     linkInputReady: document.querySelector(SHOWN_CARD_LINK_INPUT) !== null,

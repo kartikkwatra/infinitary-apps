@@ -367,7 +367,7 @@ export const WAKE_PASS = {
         title: "Outside intake picks",
         goal: 'Show the asks of INF-3 by docs/outside-intake.md, "The picks".',
         status: "active",
-        sideEffect: false,
+        sideEffect: true,
         unsafeDataReader: false,
         internalStep: true,
       },

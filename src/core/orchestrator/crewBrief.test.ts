@@ -551,6 +551,7 @@ describe("CrewSupervisor: the captain's pictures ride the crewmate's brief", () 
 
   it("refuses a changed text attachment before starting the model", async () => {
     // INF-1389 friction 3: never pass off a truncated or changed file as the attachment.
+    // Issue #3663: the refusal names the text and asks for it again.
     vi.useRealTimers();
     initOverflowDir(scratchDir("infinitary-task-text-"));
     const crewmate = fakeCrewmate();
@@ -574,7 +575,7 @@ describe("CrewSupervisor: the captain's pictures ride the crewmate's brief", () 
       "could not start",
     );
     expect(ops.find((line) => line.includes(`task ${taskId} "Read the notes"`))).toContain(
-      "notes.txt changed",
+      "The saved copy of an attached text is gone or changed: notes.txt. Send the text again so a crewmate can read it.",
     );
     expect(tasks.get(taskId)?.status).not.toBe("active");
     expect(crewmate.promptCalls).toEqual([]);

@@ -209,7 +209,7 @@ it("hands a waiting client no prompt once its session closes, and lets the clien
 
 // The same intent wherever the close lands: at each of the first event-loop turns of a start, and
 // as the client itself starts.
-it.each([...Array(13).keys(), "as its client starts"])(
+it.each([...new Array(13).keys(), "as its client starts"])(
   "starts nothing and sends nothing after a close (%s)",
   async (when) => {
     let close: () => void = () => {};
@@ -550,6 +550,66 @@ it("announces a failed first-mate result before its queued usage boundary", asyn
     await session.closed();
   }
 });
+
+/**
+ * Outside issue #2408's review: a refused session reads Claude Code's settings
+ * again at its next prompt. The client is reopened only where they give it
+ * something, since a reopen ends the background work a subscription's client holds.
+ */
+it.each([
+  { settings: "none", given: {}, clients: 1 },
+  { settings: "only the site check off", given: { skipWebFetchPreflight: true }, clients: 1 },
+  {
+    settings: "an address",
+    given: { env: { ANTHROPIC_BASE_URL: "https://gateway.example.com" } },
+    clients: 2,
+  },
+] as const)(
+  "opens $clients client(s) over a refused sign-in with $settings in the settings",
+  async ({ given, clients }) => {
+    const { factory, attachments } = scriptedClaudeQuery({
+      onInput: (message, emit) => {
+        const refused = message.message.content === "Start the work.";
+        emit({ type: "system", subtype: "session_state_changed", state: "running" });
+        emit({ type: "user", isReplay: true, uuid: message.uuid, message: message.message });
+        if (refused)
+          emit({
+            type: "assistant",
+            error: "authentication_failed",
+            message: { content: [{ type: "text", text: "API Error: 401 Unauthorized" }] },
+          });
+        emit({
+          type: "result",
+          subtype: "success",
+          is_error: refused,
+          result: refused ? "API Error: 401 Unauthorized" : "Continued.",
+          ...(refused ? { api_error_status: 401 } : {}),
+        });
+        emit({ type: "system", subtype: "session_state_changed", state: "idle" });
+      },
+    });
+    const session = await scriptedClaudeFactory({
+      configDir: scratchDir("claude-refused-sign-in-"),
+      query: factory,
+      accessSettings: async () => given,
+    }).open(codingSpec({ binding: { backend: "claude", accountId: "claude" }, cwd: "/worktree" }));
+    const events: SessionEvent[] = [];
+    session.subscribe((event) => events.push(event));
+    try {
+      await session.prompt("Start the work.");
+      expect(events.find((event) => event.type === "turn_failed")).toMatchObject({
+        cutOff: { class: "signed_out" },
+      });
+      await session.prompt("Continue the work.");
+      expect(attachments).toHaveLength(clients);
+      await session.prompt("Go on.");
+      expect(attachments, "a served prompt reopens nothing more").toHaveLength(clients);
+    } finally {
+      session.dispose();
+      await session.closed();
+    }
+  },
+);
 
 /**
  * INF-17886's approved part, point 3: a message the client took is delivered

@@ -357,7 +357,10 @@ export class StartSettle {
       return told(
         placedCutOffStartRefusal(
           handle,
-          place?.who ?? "the computer it runs on",
+          {
+            who: place?.who ?? "the computer it runs on",
+            label: place?.label ?? now.deviceId,
+          },
           signIn,
           this.core.now(),
         ),

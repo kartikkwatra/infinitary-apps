@@ -1,5 +1,4 @@
 import { generateKeyPairSync, type KeyObject, randomBytes, sign } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
 import { type ClientRequest, request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { createServer, type Socket } from "node:net";
@@ -14,6 +13,7 @@ import { CONNECTION_PATH } from "@shared/connection";
 import type { TailscaleCaller } from "@shared/tailscale";
 import { afterEach, describe, expect, it } from "vitest";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
+import { writeDoorBuild } from "../../../tests/helpers/doorBuild";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { BrowserPairing } from "../browsers/browserPairing";
 import { createKeyIdentity } from "../devices/identity";
@@ -24,15 +24,19 @@ import { startBrowserDoor } from "./browserDoor";
  * The rule the approved plan for opening the first mate in a browser asks to
  * be checked by machine: through the built-in Tailscale device a browser gets
  * in exactly when it would at the door directly, whatever Tailscale says of
- * who calls.
+ * who calls. The switch that lets any device open the address
+ * (docs/browser-door.md, "Any device") asks the same of that way in: only a
+ * browser connected with a one-use code gets in, under both settings.
  *
  * A bounded check: every case below is asked over real sockets of one real
- * door with the real pairing, once at this computer's own address and once
- * through the built-in device for each caller, and both must answer what the
- * case's own flags say.
+ * door with the real pairing, once at this computer's own address, once
+ * through the built-in device for each caller and once as any device on the
+ * internet, and all must answer what the case's own flags say.
  */
 
 const NAME = "infinitary-studio.tail4f2a9c.ts.net";
+/** The Tailscale app's name, which any device opens at an origin no other way in has. */
+const ANY_DEVICE_NAME = "studio-mac.tail4f2a9c.ts.net";
 
 /** What Tailscale may say of the device a connection comes from. */
 const CALLERS: Record<string, TailscaleCaller> = {
@@ -119,11 +123,7 @@ afterEach(async () => {
 
 async function opened() {
   const root = scratchDir("browser-door-tailnet-");
-  mkdirSync(join(root, "renderer"));
-  writeFileSync(
-    join(root, "renderer", "index.html"),
-    '<!doctype html><html><head><script type="module" src="./assets/index-Bx1.js"></script></head><body></body></html>',
-  );
+  const files = await writeDoorBuild(root);
   const pairing = new BrowserPairing({ dir: join(root, "browsers") });
   closing.push(async () => {
     await pairing.saved();
@@ -145,9 +145,21 @@ async function opened() {
   closing.push(() => new Promise((done) => device.close(() => done())));
   const devicePort = (device.address() as { port: number }).port;
 
+  // Any device's end: Tailscale passes the bytes on as they came and names nobody.
+  const anyDevice = createKeyIdentity(ANY_DEVICE_NAME);
+  let takeAny: ((socket: Socket) => void) | undefined;
+  const internet = createServer((socket) => {
+    tagTailscaleCaller(socket, {});
+    if (takeAny) takeAny(socket);
+    else socket.destroy();
+  });
+  await new Promise<void>((done) => internet.listen(0, "127.0.0.1", done));
+  closing.push(() => new Promise((done) => internet.close(() => done())));
+  const internetPort = (internet.address() as { port: number }).port;
+
   const door = startBrowserDoor({
     browsers: pairing,
-    files: () => ({ renderer: join(root, "renderer"), web: join(root, "web") }),
+    files: () => files,
     // The connection's own end is connection.test.ts's; here being handed over is getting in.
     accept: (_request, socket, _head, browser) =>
       socket.end(
@@ -160,6 +172,18 @@ async function opened() {
       listen: async (accept) => {
         take = accept;
         return { close: () => (take = undefined), ended: new Promise<void>(() => {}) };
+      },
+    }),
+    anyDevice: () => ({
+      certificate: {
+        name: ANY_DEVICE_NAME,
+        key: anyDevice.key,
+        cert: anyDevice.cert,
+        validTo: Date.now() + 90 * 24 * 60 * 60_000,
+      },
+      listen: async (accept) => {
+        takeAny = accept;
+        return { close: () => (takeAny = undefined), ended: new Promise<void>(() => {}) };
       },
     }),
     facts: () => ({ protocolVersion: "1.0.0", appVersion: "0.8.23" }),
@@ -195,10 +219,25 @@ async function opened() {
       },
     }),
   );
+  through.push({
+    label: "as any device on the internet",
+    origin: `https://${ANY_DEVICE_NAME}`,
+    host: ANY_DEVICE_NAME,
+    dial: (path, options) =>
+      httpsRequest({
+        ...options,
+        host: "127.0.0.1",
+        port: internetPort,
+        path,
+        agent: false,
+        servername: ANY_DEVICE_NAME,
+        ca: anyDevice.cert,
+      }),
+  });
   return { door, pairing, direct, through };
 }
 
-describe("the browser door through the built-in Tailscale device, every case up to the bound", () => {
+describe("the browser door through Tailscale, every case up to the bound", () => {
   it("lets a browser in exactly when it would directly, whatever Tailscale says of the caller", async () => {
     const { door, pairing, direct, through } = await opened();
     const pair = (name: string, k: Keys) => {
@@ -221,6 +260,7 @@ describe("the browser door through the built-in Tailscale device, every case up 
     pair("Safari on an iPad", other);
     expect(pairing.remove(ids.removed)).toBe(true);
     await door.reconcile();
+    await door.followAnyDevice();
 
     const nonceAt = async (way: Way) => {
       const answer = await ask(way, BROWSER_CHALLENGE_PATH, {
@@ -318,6 +358,7 @@ describe("the browser door through the built-in Tailscale device, every case up 
     const { door, pairing, direct, through } = await opened();
     pairing.invite();
     await door.reconcile();
+    await door.followAnyDevice();
     let paired = 0;
     for (const host of HOSTS)
       for (const origin of ORIGIN_CASES)
@@ -362,7 +403,7 @@ describe("the browser door through the built-in Tailscale device, every case up 
           }
           expect(new Set(statuses).size, `${host} ${origin} ${code}`).toBe(1);
         }
-    // Each of the door's two names, on each way in: directly, and through the device for each caller.
-    expect(paired).toBe(2 * 4);
+    // Two of the door's names, on each way in: directly, through the device for each caller, and as any device.
+    expect(paired).toBe(2 * 5);
   }, 60_000);
 });

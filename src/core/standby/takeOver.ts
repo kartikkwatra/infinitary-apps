@@ -22,6 +22,7 @@ import { z } from "zod";
 import { writePrivate } from "../devices/identity";
 import { handedOver, readNames } from "../devices/pairingNames";
 import { type FolderWatcher, watchFolder } from "../folderWatch";
+import { arriveNeeds } from "../homeMove/arrivingState";
 import { hashFile, KEPT_JOBS_RECORD } from "../homeMove/record";
 import { privateCopyApart } from "../storage/privateCopyApart";
 import { readStandbyHome, readStandbyState, STANDBY_COPY, STANDBY_DIR } from "./keeper";
@@ -411,7 +412,7 @@ export class TakeOverHere {
     } catch (error) {
       if (signal.aborted) return;
       this.options.log(`could not take over: ${String(error)}`);
-      rmSync(dirname(files), { recursive: true, force: true });
+      await this.dropFiles(ask.id);
       this.answer(
         ask.id,
         "refused",
@@ -422,6 +423,15 @@ export class TakeOverHere {
     }
   }
 
+  /**
+   * Removes the takeover's folder, unless its undo is not done yet: how far
+   * that went is kept there alone, and it removes the folder itself.
+   */
+  private async dropFiles(id: string): Promise<void> {
+    if (await arriveNeeds(this.options.workDir, id)) return;
+    rmSync(dirname(this.options.filesOf(id)), { recursive: true, force: true });
+  }
+
   /** Settles or undoes a takeover a restart cut short, and answers it. */
   private async recover(ask: TakeOverAsk, signal: AbortSignal): Promise<void> {
     const words = TAKE_OVER_WORDS;
@@ -429,7 +439,7 @@ export class TakeOverHere {
       const recovered = this.options.recover ? await this.options.recover(ask.id, signal) : null;
       if (!recovered) {
         if (signal.aborted) return;
-        rmSync(dirname(this.options.filesOf(ask.id)), { recursive: true, force: true });
+        await this.dropFiles(ask.id);
         this.answer(ask.id, "refused", words.cutShort);
         return;
       }

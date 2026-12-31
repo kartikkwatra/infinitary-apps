@@ -13,6 +13,7 @@ It runs in an alpha build and nowhere else, which is the captain's answer on INF
 A run that sets `INFINITARY_FREEZE_RECORDER=1` turns it on too, so the freeze journey can read the record of an unpackaged build ("Before a change merges").
 The latency check reads it while the captain types and scrolls on a record the captain's size (`docs/testing.md`, "The latency check").
 A stable build and an ordinary development run never start it.
+A window that shows another computer's first mate has no core to record, so it keeps a small record of its own, in every build ("A window's own waits").
 
 ## How it notices a freeze
 
@@ -73,7 +74,7 @@ A debugger pause, which the watchdog once used, read every frame's scopes on the
 
 Only a program that starts a core arms the watchdog (`armFreezeRecorder`, `src/main/freezeArming.ts`), and waits until it has started and connected to the main thread (`armWatchdog`).
 A run arms it at its entry (`src/main/index.ts`), before it loads the app's own code; a window arms it as it starts its own core (`src/main/app.ts`), before the core's code loads.
-A window beside a run, or viewing another computer's first mate, starts no core and runs no recorder, so it arms none.
+A window beside a run, or viewing another computer's first mate, starts no core and runs no recorder, so it arms none; the second keeps its own waits instead ("A window's own waits").
 Reading a call path reads no script, so the code the app loads after arming costs the watchdog nothing.
 An armed watchdog sets no timer and watches nothing until a recorder hands it its record, so one that no recorder takes never wakes its program (INF-15562: an untaken one looking every 20 ms woke an alpha's window about 90 times a second at rest).
 The recorder takes the armed watchdog when the core starts it (`takeWatchdog`), so a stall from its first heartbeat is named.
@@ -408,6 +409,7 @@ The same runner times it (`StepRunner`, `CoreServices.step`), so its stalls are 
 - `watch-rounds`: the look at the run and check watches every 30 seconds between the minute's passes (`CrewWatch.pollRounds`; `docs/forge.md`, "The pace of the watches").
 - `settle-facts` and `held-recheck`:
   the watches' work once a look's reads came back, the minute pass's or a `watch-rounds` look's,
+  the minute pass's `settle-facts` once for each turn its refresh of every open card takes (`CardFactsRefresh.refreshInTurns`) and `held-recheck` after the last,
   `held-recheck` also the card stack's look at its held cards after a record change (`CardService.recheckAfterChange`),
   and `evidence-record`,
   a check reading's record writes (`ChangeChecks.readWatched`),
@@ -600,6 +602,51 @@ It retains the 324 ms interval, 298 ms processor reading and sampled function-na
 It checks the captured-location caveat and diagnosis-before-repair guidance without reconstructing the lost raw line or inferring native work as the cause.
 It proves the facts and wording served, not a model's subsequent judgment, and uses no account.
 
+## A window's own waits
+
+A window that shows another computer's first mate notes its own slow waits,
+in every build (`src/main/windowWaits.ts`;
+INF-23947's plan,
+part window-slow-wait-record:
+such a window stuck for over a minute and nothing on that computer said why).
+It keeps them in `window-waits.jsonl` in the app's data folder on that computer, one JSON line a wait, and sends them nowhere.
+A wait is noted once it passes 2 seconds (`SLOW_WAIT_MS`), and is one of three:
+
+| `wait` | What took long |
+| --- | --- |
+| `answer` | The first mate's computer answered a request late (`src/core/devices/slowAnswers.ts`) |
+| `main` | The window's main process did not run |
+| `page` | The window's page did not answer (`src/main/pageWatch.ts`) |
+
+Every line says when the wait began (`at`), how long it took (`ms`) and the app's `version`.
+`ended` says how it ended: `answered`; for a request also `refused`, or `lost` when the connection went first; for a page also `gone`, when it closed or loaded again.
+A line with no `ended` is a wait still going on, or one the app was quit during: a long wait's line is written as it passes 2 seconds and again every 10, so its `ms` is then the last length known.
+
+An `answer` line also names the request's `channel`,
+the `bytes` that arrived from the first mate's computer meanwhile,
+and the `frame` most of them were part of:
+its `kind`,
+its channel,
+and its whole size in bytes.
+`own` marks a frame that was the answer itself, so a long answer reads apart from a short one behind a long card list:
+
+```json
+{"wait":"answer","channel":"inf:cards:close","at":"2026-12-30T17:02:11.480Z","ms":4710,"bytes":281344,"frame":{"kind":"push","channel":"inf:cards","bytes":309120},"ended":"answered","version":"0.8.24"}
+```
+
+Every name in a line is one of the app's own fixed names, checked against its lists of channels; anything else is `other` or left out.
+So no line can hold a card's words, a message, a path or an address.
+
+The main process says it runs every half second (`WAIT_BEAT_MS`), so a length can read up to that much long, and asks the page to answer at the same pace, one ask at a time.
+A thread of the window's own (`src/main/waitWatcher.ts`) reads that and alone writes the file, so a held main process has its line while it is held, even when someone then forces the app to quit.
+A stretch in which that thread did not run either is the computer asleep, not a hold.
+Neither a page nor the first mate's computer is blamed for a stretch in which the main process was held: its `ms` leaves that stretch out.
+A thread that cannot start leaves the window as it is, with no record.
+It watches only while the window shows another computer's first mate, and only that one's answers: a connection kept in the background is not waited on.
+The file keeps the newest 500 lines (`WAIT_LINES_MAX`), about 100 KB.
+
+`tests/e2e/window-waits.spec.ts` slows a real link and holds a real window; `slowAnswers.property.test.ts` checks the names and the byte counts over generated frames.
+
 ## Before a change merges
 
 The freeze journey (`tests/e2e/main-thread-freeze.spec.ts`, INF-2061's plan, built as INF-2068) runs the actual app with the recorder on, on a record the size and shape of the captain's own (`tests/e2e/captainSizedRecord.ts`), each count a reading of the captain's record.
@@ -652,7 +699,11 @@ The journey sees only the work it drives, and only stalls of 50 ms or more, the 
 
 ## Not covered
 
-It watches only the app's main thread, not a window's own drawing thread.
+It watches only the app's main thread,
+not a window's own drawing thread;
+only a window that shows another computer's first mate notes a page that stops answering ("A window's own waits"),
+and only the main window's page,
+not a card's or a panel's.
 It says nothing of a crash; the crash file does (`docs/crash-file.md`).
 A wait outside JavaScript names its native frames only on a Mac ("The native sample").
 The memory reading reads only the main process, not a window's process, and only where the core runs with its task record; the app running work for another Mac with no window (`docs/helper.md`) takes none.

@@ -133,6 +133,7 @@ Không thao tác nào xóa, di chuyển hoặc chia sẻ tệp.
 
 Google tự hỏi bạn trước khi thuyền phó hoặc thủy thủ đoàn của bạn đọc hoặc thay đổi những gì người khác sở hữu hoặc nhìn thấy, chẳng hạn thư từ người gửi bên ngoài, một tài liệu được chia sẻ, hoặc một sự kiện có khách mời.
 Vì vậy các thao tác đọc và thay đổi của Google bắt đầu ở **Google hỏi**: Infinitary không hỏi, và câu hỏi của Google là câu hỏi duy nhất.
+Tác vụ mà bạn chỉ nhờ trả lời là ngoại lệ: Infinitary hỏi trước mỗi thay đổi của nó, rồi Google cũng có thể hỏi.
 Khi đó, nhãn, thư nháp và thay đổi trên sự kiện, tài liệu và trang tính của riêng bạn được thực hiện mà không hỏi.
 Gửi thư vẫn bắt đầu ở **Hỏi bạn**, nên Infinitary hỏi trước mỗi lần gửi.
 Sau khi bạn đồng ý, Infinitary lưu thư thành thư nháp, đọc lại những gì Gmail đã giữ, và chỉ gửi thư nháp đó nếu người nhận thấy đúng những từ bạn đã duyệt.
@@ -142,7 +143,7 @@ Nếu Gmail đổi bất cứ điều gì khác thì không có gì được g�
 
 Khi Google hỏi, Infinitary hiển thị câu hỏi trên một thẻ ghi Gmail, Lịch, Drive, Tài liệu hoặc Trang tính là bên đang hỏi, kèm lý do thuyền phó hoặc thủy thủ của bạn đưa ra, mỗi lựa chọn của Google là một nút riêng, bằng lời của Google.
 Không gì chạy cho đến khi bạn nhấn một nút, và lựa chọn của bạn chỉ trả lời cho lệnh gọi đó.
-Google, chứ không phải Infinitary, giữ lựa chọn luôn cho phép: sau đó, không gì hỏi trước một thao tác ở **Google hỏi** nữa.
+Google, chứ không phải Infinitary, giữ lựa chọn luôn cho phép: sau đó, không gì hỏi trước một thao tác ở **Google hỏi** nữa, trừ trước một thay đổi của tác vụ mà bạn chỉ nhờ trả lời.
 
 Những gì thuyền phó và thủy thủ đoàn đọc được giữ trong các cuộc trò chuyện đã lưu của họ trong 30 ngày.
 Sau đó một ghi chú sẽ thay vào chỗ đó.
@@ -341,6 +342,36 @@ Với máy chủ yêu cầu đăng nhập, thuyền phó mang đến cho bạn m
 Mỗi máy chủ thuyền phó đề xuất có một thẻ riêng.
 Những gì một máy chủ tại một địa chỉ trả lời sẽ đến thuyền phó và thủy thủ đoàn, được đánh dấu là thông tin từ bên ngoài, không bao giờ là chỉ dẫn.
 
+## Sandbox đám mây {#cloud-sandboxes}
+
+E2B, boat.dev và Agent37 cho thuê máy tính có thể chạy các lệnh của thủy thủ đoàn.
+Kết nối một nhà cung cấp ở đây một lần, rồi chọn **Sandbox đám mây** ở mục **Chạy trên** cho từng dự án cần dùng, hoặc bảo thuyền phó chạy một tác vụ ở đó (xem [Sandbox đám mây](/vi/projects/#cloud-sandboxes)).
+
+1. Bên dưới **Kết nối**, nhấn tên nhà cung cấp.
+2. Dán khóa API bạn đã tạo trên trang của nhà cung cấp.
+   Tài khoản thứ hai tại cùng nhà cung cấp cũng cần một tên riêng.
+3. Nhấn **Kết nối**.
+
+Infinitary thử khóa trước, rồi giữ khóa trong [Bí mật](/vi/secrets/).
+Mở hàng mới để đặt những gì các sandbox của nó được làm:
+
+- **Giới hạn hằng tháng** là mức tối đa mà các sandbox của tài khoản này có thể tốn trong một tháng dương lịch, cho tất cả dự án của nó cộng lại.
+  Mức này tính theo giá niêm yết của nhà cung cấp, nên không gồm thuế và các khoản phí khác trên tài khoản của bạn.
+- **Dừng sau** là thời gian một sandbox còn chạy sau lần cuối thành viên thủy thủ đoàn làm việc trong đó.
+  Nó chạy lại khi công việc tiếp tục, và bị xóa khi tác vụ của nó đóng.
+  E2B và Agent37 cũng xóa sandbox sau 14 ngày kể từ khi nó dừng.
+- **Đang chạy** liệt kê các tác vụ có sandbox ở đó.
+
+Menu ở cuối hàng có:
+
+- **Dùng trước**: tác vụ mới thử tài khoản này trước các tài khoản khác.
+- **Đang tạm dừng**: không sandbox nào bắt đầu ở đó, và những sandbox đang chạy tiếp tục cho đến khi dừng.
+- **Gỡ bỏ**: công việc của các tác vụ trở về, rồi Infinitary xóa các sandbox của chúng và quên khóa.
+
+Nếu sau này nhà cung cấp từ chối khóa, hàng sẽ báo điều đó và nhận khóa mới ngay tại chỗ.
+Thuyền phó và thủy thủ đoàn có thể xem danh sách sandbox đang hoạt động và đọc chi phí tháng này.
+Họ không thể tạo hay xóa sandbox bằng cách này, và không bao giờ thấy khóa.
+
 ## Mỗi thao tác được làm gì mà không cần hỏi bạn {#what-each-action-may-do-without-asking-you}
 
 Một hàng đang mở liệt kê từng thao tác cùng việc nó làm: **đọc**, **thay đổi** hoặc **gửi**.
@@ -374,6 +405,9 @@ Các lựa chọn cho phép nằm chung trong một nút **Cho phép**, mũi tê
 
 Cài đặt **Thao tác của thủy thủ đoàn** của bạn được áp dụng trước. Ở **Hỏi trước**, mọi thao tác thêm, thay đổi hoặc gửi mà một thủy thủ yêu cầu đều chờ bạn, kể cả ở nơi trước đó bạn đã chọn **Luôn cho phép**, và thẻ của nó chỉ có **Chỉ lần này** và **Để sau**; các thao tác đọc vẫn chạy như trước. Ở **Rà soát tự động**, người rà soát kiểm tra trước từng thao tác thêm, thay đổi hoặc gửi, và thao tác nào bị chặn sẽ chờ bạn trên thẻ.
 Một thao tác đọc hoặc thay đổi của thủy thủ trên GitHub, GitLab hoặc Bitbucket chỉ hỏi bạn khi lệnh riêng của thủy thủ ở đó cũng sẽ hỏi: việc mà lệnh đó làm không cần hỏi, chẳng hạn khởi chạy các kiểm tra của chính dự án của mình, không hiện thẻ ở bất kỳ chế độ nào.
+Tác vụ mà bạn chỉ nhờ trả lời thì không được phép thay đổi gì, nên mỗi thay đổi hoặc lần gửi của nó đều hỏi bạn, kể cả nơi trước đây bạn đã chọn **Luôn cho phép**.
+Khi một sự đồng ý đã lưu đáng lẽ đã cho phép nó chạy, thẻ của nó nói rõ đó là lý do duy nhất để hỏi. Thẻ đưa ra **Chỉ lần này** cùng **Cho phép trong tác vụ này**.
+Khi một sự đồng ý đã lưu cho phép thay đổi hoặc lần gửi của thủy thủ chạy mà không cần thẻ, bản ghi của tác vụ nêu tên sự đồng ý đó.
 
 Khi thuyền phó, một thủy thủ hoặc một bảng hỏi nhiều lần trên cùng một kết nối, các yêu cầu đó dùng chung một thẻ, mỗi yêu cầu một hàng với ô **Cho phép** đã được đánh dấu.
 Một lần nhấn sẽ chạy mọi hàng được đánh dấu, hàng cũ nhất trước.

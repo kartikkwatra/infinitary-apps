@@ -577,6 +577,19 @@ describe("the failed-check note", () => {
       expect(await note(ci.id, "success")).toBe("cleared");
     });
 
+    it("clears nothing while the version's Mac run is still held", async () => {
+      const held = {
+        id: 45095093701,
+        name: "contributors-mac",
+        event: "pull_request",
+        status: "completed",
+        conclusion: "action_required",
+      };
+      const { api, said } = await namedThenRerun({ runs: [{ ...forkCi }, held] });
+      expect(said).toBe("still running");
+      expect(api.labels.get(35)?.has(WAITING)).toBe(true);
+    });
+
     it("puts its label back when a later run of that version fails", async () => {
       const { api } = await namedThenRerun();
       api.setJobs({ [forkCi.id]: forkCiJobs });
@@ -754,6 +767,16 @@ describe("the failed-check note", () => {
       Object.assign(docsSite, { status: "completed", conclusion: "success" });
       expect(await passed(api)).toBe("cleared after the crew's update");
       expect(api.labels.get(519)?.has(WAITING)).toBe(false);
+    });
+
+    // outside-start.yml deletes the Mac run of an update that needs none only once its other runs passed.
+    it("waits while the update's Mac run is still held", async () => {
+      const runs = [passing(51026309556, "ci"), passing(51026309589, "contributors")];
+      const held = { ...passing(51026309590, "contributors-mac"), conclusion: "action_required" };
+      const api = crewUpdated({ runs: [...runs, held] });
+      expect(await passed(api)).toBe("no failed checks");
+      expect(api.labels.get(519)?.has(WAITING)).toBe(true);
+      expect(await passed(crewUpdated({ runs }))).toBe("cleared after the crew's update");
     });
 
     it("keeps the label for marks from an account that cannot write", async () => {
@@ -1032,6 +1055,7 @@ describe("failed-checks.yml", () => {
     for (const [file, name] of [
       ["ci.yml", "ci"],
       ["contributors.yml", "contributors"],
+      ["contributors-mac.yml", "contributors-mac"],
       ["docs-site.yml", "docs-site"],
     ])
       expect((loadYamlFile(`.github/workflows/${file}`) as { name: string }).name).toBe(name);

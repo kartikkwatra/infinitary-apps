@@ -39,6 +39,20 @@ describe("CardService", () => {
     );
   });
 
+  // INF-24026: a window draws a card listed with no thread before it reads the thread.
+  it("lists each card as having a thread from its first line on", () => {
+    const { tasks, make } = setup();
+    seedTask(tasks, { id: "t1", title: "Build it", status: "idle" });
+    const cards = make();
+    const quiet = cards.emitCrewmateCard("t1", decision, "m");
+    const talked = cards.emitCrewmateCard("t1", { ...decision, title: "Which berth?" }, "m");
+    const listed = () =>
+      Object.fromEntries(cards.ended.stack().map((card) => [card.id, card.hasThread]));
+    expect(listed()).toEqual({ [quiet]: false, [talked]: false });
+    cards.addMessage(talked, "captain", "which berth is deeper?");
+    expect(listed()).toEqual({ [quiet]: false, [talked]: true });
+  });
+
   // The captain's choice on handoff-ends-question: "Only a line that says it
   // answers it; a handoff stays open".
   it("takes the Firstmate's closing words under a note its closed task kept as a line that leaves the wait, and its named reply clears it", () => {

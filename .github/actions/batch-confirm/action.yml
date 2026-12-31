@@ -63,10 +63,10 @@ runs:
       shell: bash
       working-directory: Application Support/firstmate
       run: pnpm build
-    - if: steps.journeys.outputs.any == 'true' && inputs.platform == 'mac'
-      shell: bash
-      working-directory: Application Support/firstmate
-      run: pnpm exec playwright install ffmpeg
+    - if: steps.journeys.outputs.any == 'true'
+      uses: ./Application Support/firstmate/.github/actions/window-recorder
+      with:
+        working-directory: Application Support/firstmate
     - if: steps.journeys.outputs.any == 'true'
       uses: ./Application Support/firstmate/.github/actions/demo-encoder
       with:

@@ -12,7 +12,13 @@ import { RUN_EVENT, RUN_NUMBER, RUN_RULE } from "./runTasks";
 export { hasQueryIndex, indexedBy };
 
 import { savedWorkNote } from "./savedWork";
-import { OUTSIDE_ASK, UNFILED_CHAIN, UNRESOLVED_SEND, UNTOLD_PRESS } from "./taskDeliveryStore";
+import {
+  OUTSIDE_ASK,
+  SHARE_ASK,
+  UNFILED_CHAIN,
+  UNRESOLVED_SEND,
+  UNTOLD_PRESS,
+} from "./taskDeliveryStore";
 import { ORIGIN_EVENT, START_GO_LINE, STEER_READS } from "./taskEventStore";
 import { EVERY_STATUS, everyTask, MISSING_INVARIANTS } from "./taskInvariants";
 import { STOP_LINE } from "./taskStopLine";
@@ -365,6 +371,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "task_permissions_unfiled_chain",
     table: "task_permissions",
     sql: `CREATE INDEX task_permissions_unfiled_chain ON task_permissions ((${UNFILED_CHAIN}), task_id) WHERE (${UNFILED_CHAIN}) = 1`,
+  },
+  {
+    name: "task_permissions_share",
+    table: "task_permissions",
+    sql: `CREATE INDEX task_permissions_share ON task_permissions ((${SHARE_ASK}), task_id) WHERE (${SHARE_ASK}) = 1`,
   },
   {
     name: "task_permissions_untold_press",

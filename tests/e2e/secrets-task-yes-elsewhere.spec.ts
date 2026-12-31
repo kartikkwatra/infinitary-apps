@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { SECRET_APPROVAL_CARD_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
-import { allowButton, askTitle } from "./allowMenu";
+import { allowButton, askTitle, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { resizeWindow } from "./layout";
 import { heroShot, regionShot } from "./pictures";
@@ -16,6 +16,7 @@ import { settingsSection } from "./settings";
 import { showCard, shownCard } from "./stack";
 import { pressKey, runFromSearch } from "./windowKeys";
 import {
+  adoptProject,
   ask,
   homeAndComputer,
   MINI,
@@ -34,6 +35,11 @@ import {
  * captain asked for, that later run is another program. The card line, the
  * secret's End access row and the use history name that computer, and
  * neither names a program.
+ *
+ * INF-18860's goal adds For this project, whose yes covers "any program in any
+ * task of that project, on any of the person's computers": given for the run
+ * on the computer that runs work, it covers that task's next run there and
+ * another task's run on the home, and Settings names no computer for it.
  *
  * The home is the built app with disposable Secrets custody and a
  * confirmation stand-in (`launchSecrets`); the computer that runs work is the
@@ -180,4 +186,78 @@ test("Allow for this task on a computer that runs work covers the task's later r
   const history = section.locator('details[data-secrets-area="history"]');
   await expect(history).toContainText(m.settingsSecretsAllowedForItsTaskOn({ computer: MINI }));
   if (evidence) await regionShot(history, join(evidence, "history-after.png"));
+});
+
+test("Allow for this project, given for a run on a computer that runs work, covers its next run there and another task's run on the home", async () => {
+  test.setTimeout(240_000);
+  const f = scripts();
+  const { app: launched, deviceId } = await homeAndComputer([taskYesElsewhere(f.cwd, ENTRY.ref)]);
+  const { app, page, userDataDir } = launched;
+  await resizeWindow(app, page, { width: 1280, height: 860 });
+  // Trusted fixture entry only; the crewmate's command, the card and the runs stay real.
+  await app.evaluate(
+    (_electron, input) =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+        await core.services.secrets.put(input);
+      }),
+    { ...ENTRY, value: TOKEN, expectedVersion: 0, expectedRevision: null },
+  );
+  const repoId = await adoptProject(page, "website");
+  await page.evaluate(({ repo, device }) => window.infinitary.devices.runsOn(repo, device), {
+    repo: repoId,
+    device: deviceId,
+  });
+  // e2e-typed-words: the captain asks for a task in the project that runs on the Mac mini
+  await ask(launched, "Upload the release from website.", [
+    {
+      name: "spawn_crewmate",
+      args: {
+        title: TASK_TITLE,
+        goal: TASK_YES_GOAL,
+        user_words: "Upload the release from website.",
+        repo_id: repoId,
+        shape: { skipped_plan_because: "One protected upload and its check" },
+      },
+    },
+  ]);
+  const title = askTitle.secret(TASK_TITLE, ENTRY.label);
+  await expect.poll(() => secretsView(app).then((v) => v.uses.length), { timeout: 90_000 }).toBe(1);
+  await showCard(page, title);
+  await pressAllow(shownCard(page, title), "project");
+
+  // Both runs there went on the one press, the second by another program.
+  await expect.poll(f.ran, { timeout: 90_000 }).toEqual(["upload", "check"]);
+  const receipt = await app.evaluate(
+    (_electron, { ref, cwd, repoId }) =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async ({ services }) => {
+        const task = { id: "website-check-here", title: "Check the website" };
+        services.tasks.create({ ...task, prompt: task.title, repoId });
+        const run = await services.secrets.commandFor({ task: task.id }).inject({
+          id: "check-here",
+          reason: task.title,
+          cwd,
+          argv: ["/bin/sh", "upload.sh"],
+          env: { DEPLOY_KEY: ref },
+        });
+        return run.state;
+      }),
+    { ref: ENTRY.ref, cwd: f.cwd, repoId },
+  );
+  expect(["executing", "completed"]).toContain(receipt);
+  await expect.poll(f.ran, { timeout: 30_000 }).toEqual(["upload", "check", "upload"]);
+  expect(
+    await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations),
+  ).toBe(1);
+  const view = await secretsView(app);
+  expect(view.uses.filter((use) => use.state === "waiting")).toEqual([]);
+  expect(view.history.filter((item) => item.forProject).map((item) => item.computer)).toEqual(
+    expect.arrayContaining([MINI, undefined]),
+  );
+  for (const { file, text } of savedText(userDataDir)) expect(text, file).not.toContain(TOKEN);
+
+  await runFromSearch(app, page, "settings.secrets");
+  const row = settingsSection(page, "secrets").locator(`[data-secret-row="${ENTRY.ref}"]`);
+  await expect(row.locator("[data-secret-project-yes]")).toHaveText(
+    new RegExp(m.settingsSecretsAllowedForProjectRow({ project: "website" })),
+  );
 });

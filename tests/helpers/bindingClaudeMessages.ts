@@ -12,11 +12,11 @@ import {
 
 /**
  * An Anthropic Messages server that runs Claude's prefix check on thinking
- * (outside issue #1393): it signs each thinking block it sends for every
- * message of the request that asked for it, and refuses a later request whose
- * thinking block follows a different conversation, in the API's own words
- * ("Fix a thinking block bound to a different conversation", Claude's docs).
- * Only the messages count here; cache markers are left out, as Claude leaves
+ * (outside issues #1393 and #3133): it signs each thinking block it sends for
+ * the instructions, the tools and every message of the request that asked for
+ * it, and refuses a later request whose thinking block follows anything else,
+ * in the API's own words ("Fix a thinking block bound to a different
+ * conversation", Claude's docs). Cache markers are left out, as Claude leaves
  * them out. Adaptive thinking alone is checked: budget thinking, the models
  * without preserved thinking, carries no binding.
  *
@@ -68,14 +68,19 @@ function withoutCacheMarkers(value: unknown): unknown {
   );
 }
 
-function conversation(messages: Record<string, unknown>[], end: number): string {
-  const before = messages.slice(0, end).map((message) => ({
-    role: message.role,
-    content:
-      typeof message.content === "string"
-        ? [{ type: "text", text: message.content }]
-        : withoutCacheMarkers(message.content),
-  }));
+const blocks = (content: unknown) =>
+  typeof content === "string" ? [{ type: "text", text: content }] : withoutCacheMarkers(content);
+
+/** What Claude binds a thinking block to: the instructions, the tools and the messages before `end`. */
+function conversation(body: Record<string, unknown>, end?: number): string {
+  const messages = (body.messages ?? []) as Record<string, unknown>[];
+  const before = {
+    system: blocks(body.system ?? []),
+    tools: withoutCacheMarkers(body.tools ?? []),
+    messages: messages
+      .slice(0, end)
+      .map(({ role, content }) => ({ role, content: blocks(content) })),
+  };
   return createHash("sha256").update(JSON.stringify(before)).digest("hex");
 }
 
@@ -117,7 +122,7 @@ export async function startBindingMessages(
         request.thinking.push({
           at: `messages.${i}.content.${j}`,
           ...(issuedBy !== undefined ? { issuedBy } : {}),
-          bound: signature === sign(conversation(messages, i), String(part.thinking ?? "")),
+          bound: signature === sign(conversation(body, i), String(part.thinking ?? "")),
         });
       }
     }
@@ -134,7 +139,7 @@ export async function startBindingMessages(
     let index = 0;
     if (mode !== undefined && mode !== "disabled") {
       const thought = `Thought ${id}: read the next part.`;
-      const signature = sign(conversation(messages, messages.length), thought);
+      const signature = sign(conversation(body), thought);
       issued.set(signature, id);
       writeAnthropicEvent(res, "content_block_start", {
         type: "content_block_start",

@@ -119,13 +119,13 @@ export class RecoverySealing {
       createdAt: this.host.now(),
       sourceHome: ready.authority.authority.home,
       values: [],
-      // A build that predates runs elsewhere, brings, copies or counted lines
-      // reads an archive strictly, so the computer a use ran on, the tool a
-      // bring read, the mark of a copy and each counted line stay with this
-      // home's own history.
+      // A build that predates runs elsewhere, brings, copies, project yeses or
+      // counted lines reads an archive strictly, so the computer a use ran on,
+      // the tool a bring read, the marks of a copy and of a use its project's
+      // yes covered, and each counted line stay with this home's own history.
       history: structuredClone(ready.journal.history())
         .filter((item) => !item.counted)
-        .map(({ computer: _, brought: __, copied: ___, ...item }) => item),
+        .map(({ computer: _, brought: __, copied: ___, forProject: ____, ...item }) => item),
     };
     return collectRecoveryValues(ready.vault, contents);
   }
@@ -144,18 +144,6 @@ export class RecoverySealing {
       home: ready.authority.authority.home,
       revisions: entries.map((entry) => `${entry.ref}:${entry.revision}`).sort(),
     };
-  }
-
-  /**
-   * The locks the captain confirmed for the computers that keep a copy, as
-   * this owner's protected record holds them (`Authority.standbyLocks`):
-   * `unset` for a record from before the list moved there, undefined while
-   * Secrets are not open here.
-   */
-  standbyLocks(): StandbyLockEntry[] | "unset" | undefined {
-    const ready = this.ready;
-    if (!ready || this.host.stopped()) return undefined;
-    return ready.authority.authority.standbyLocks ?? "unset";
   }
 
   /**
@@ -182,7 +170,7 @@ export class RecoverySealing {
       const ready = this.ready;
       if (!ready || !(await this.host.current())) return "unavailable";
       const locks = ready.authority.authority.standbyLocks ?? (unsetAsNone ? [] : undefined);
-      // Unset until the one trust of the record's file has saved them here.
+      // Unset until the locks of the record's file that count are saved here (`ConfirmedLocks`).
       if (!locks) return "unavailable";
       const contents = await this.recoveryContents(ready);
       if (!contents) return "unavailable";

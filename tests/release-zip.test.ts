@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findSignedZip, SIGNING_JOB, ZIP_ARTIFACT } from "../scripts/release-zip.mjs";
+import { findKeptZip, findSignedZip, SIGNING_JOB, ZIP_ARTIFACT } from "../scripts/release-zip.mjs";
 import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 /**
@@ -145,5 +145,50 @@ describe("finding the signing job's checked zip", () => {
     await expect(found.result).rejects.toThrow(
       `The signing job ended cancelled with no checked zip listed since it started at ${SECOND}.`,
     );
+  });
+});
+
+/**
+ * docs/alpha.md, "The update check": a signing job run again hands over the zip
+ * an earlier attempt kept. The readings are alpha run 302's own: its first
+ * attempt lost its Mac after uploading its zip, and GitHub lists both attempts'
+ * artifacts on the second.
+ */
+describe("finding the zip an earlier attempt kept", () => {
+  const artifact = (id: number, name: string, created_at: string, expired = false): Artifact => ({
+    id,
+    name,
+    expired,
+    created_at,
+  });
+  const first = artifact(7001, "release-handoff-1-zip", "2026-12-30T21:34:10Z");
+  const second = artifact(7002, "release-handoff-2-zip", "2026-12-30T22:19:22Z");
+  const image = artifact(7003, "release-handoff-2", "2026-12-30T22:30:02Z");
+  const packages = artifact(7004, "linux-packages-x64", "2026-12-30T21:20:00Z");
+  const kept = (artifacts: Artifact[], attempt: number) =>
+    findKeptZip({
+      github: {
+        rest: { actions: { listWorkflowRunArtifacts: Symbol("artifacts") } },
+        paginate: async (_method: symbol, parameters: Record<string, unknown>) => {
+          expect(parameters).toMatchObject({ repo: "infinitary-apps", run_id: 52839913254 });
+          return artifacts;
+        },
+      },
+      repo: { owner: "infinitary-labs", repo: "infinitary-apps" },
+      runId: 52839913254,
+      attempt,
+      log: () => {},
+    });
+
+  it("answers the earlier attempt's zip, never this attempt's or another file", async () => {
+    await expect(kept([packages, first], 2)).resolves.toBe(7001);
+    await expect(kept([image, second, packages, first], 2)).resolves.toBe(7001);
+    await expect(kept([first, second, image], 3)).resolves.toBe(7002);
+  });
+
+  it("answers none when no earlier attempt kept one or GitHub no longer holds it", async () => {
+    await expect(kept([packages], 2)).resolves.toBeNull();
+    await expect(kept([packages, second], 2)).resolves.toBeNull();
+    await expect(kept([packages, { ...first, expired: true }], 2)).resolves.toBeNull();
   });
 });

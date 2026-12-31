@@ -1,5 +1,6 @@
 import type { MineItem } from "@shared/listingShare";
 import type { ListedAsk, ListedLook, Listing } from "@shared/listings";
+import type { LinkedItem } from "@shared/sharedCopies";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { useShellStore } from "../../src/renderer/src/app/store";
@@ -104,7 +105,8 @@ test("Find's Order puts the most added or the last updated first, with each item
     "inf:settings:listings:look",
     (id): ListedLook => ({ state: "refused", why: "unfetched", about: aboutIn(list, id) }),
   );
-  bridge.answer("inf:settings:listings:mine", () => MINE);
+  let mine: LinkedItem[] = MINE;
+  bridge.answer("inf:settings:listings:copies", () => ({ items: mine, unmatched: [] }));
   await openSize();
   await openWindow(bridge);
   const openCommunity = async () => {
@@ -178,6 +180,22 @@ test("Find's Order puts the most added or the last updated first, with each item
     (await shown(`[data-setting="community-mine-panel-${id}"] [data-mine-stands]`)).textContent;
   expect(await stands("build-watch")).toBe("Shared as version 1.0.0, added 12 times.");
   expect(await stands("tokyo-clock")).toBe("Shared as version 1.0.0, added fewer than 10 times.");
+
+  // Once a copy changed, its line says that, and the adds stand beside it.
+  const yours = { files: ["panel.tsx"], moreFiles: 0, changes: [], moreChanges: 0, seen: "one" };
+  mine = MINE.map((one) =>
+    one.id === "build-watch" ? { ...one, copy: { stands: "yours", yours } } : one,
+  );
+  await userEvent.click(page.getByRole("tab", { name: "Added", exact: true }));
+  await userEvent.click(page.getByRole("tab", { name: "Mine", exact: true }));
+  await expect
+    .poll(() => stands("build-watch"))
+    .toBe("Shared as version 1.0.0. Yours has changed since.");
+  const beside = (id: string) =>
+    document.querySelector(`[data-setting="community-mine-panel-${id}"] [data-mine-adds]`)
+      ?.textContent;
+  expect(beside("build-watch")).toBe("12 adds");
+  expect(beside("tokyo-clock")).toBeUndefined();
 
   // No totals were ever read: nothing says adds, and Most added is not offered.
   list = { ...LISTED, adds: null };

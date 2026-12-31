@@ -1,6 +1,7 @@
 {
   "crewAPart": "パート",
   "crewFirstmateLabel": "一等航海士 - {state}",
+  "crewGatewayCannotStart": "今これを始められる Claude アカウントがありません。{refusal}{way}",
   "crewLabelReview": "レビュー: {name}",
   "crewLabels": "乗組員のラベル",
   "crewNextComputers": "次のコンピューター",

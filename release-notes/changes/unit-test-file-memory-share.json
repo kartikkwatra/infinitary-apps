@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unit-test-file-memory-share",
+      "reason": "Changes only the project's own tests and the pages on how they run: a unit test file that holds more memory than its share of the check machine now fails by name, and the longest test files free what they let go of between cases. Nothing in the app changes."
+    }
+  ]
+}

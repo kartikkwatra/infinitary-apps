@@ -212,7 +212,12 @@ export class CrewmateCardMerges {
    * taken - its crewmate put up another, or it already has buttons - stays
    * as it is.
    */
-  giveBack(taskId: string, ended: MergeAuthorization, why: string | SaidPart): void {
+  giveBack(
+    taskId: string,
+    ended: MergeAuthorization,
+    why: string | SaidPart,
+    directionRevision?: number,
+  ): void {
     const current = this.takenCard(taskId, ended.card.id, ended.card.lifecycleId);
     if (!current) return;
     const actions = this.options.cardStore.offer(current.id, ended.card.offerId)?.payload.actions;
@@ -221,7 +226,7 @@ export class CrewmateCardMerges {
       taskId,
       {
         ...current,
-        body: `${withoutApprovalEndedLine(withoutMergeLine(current.body))}${approvalEndedLine(why)}`,
+        body: `${withoutApprovalEndedLine(withoutMergeLine(current.body))}${approvalEndedLine(why, directionRevision)}`,
         actions,
       },
       ended.card.offerId,

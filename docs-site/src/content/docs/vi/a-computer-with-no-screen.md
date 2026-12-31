@@ -28,7 +28,7 @@ Trang này làm cùng việc thiết lập đó bằng tay, với các lệnh.
 - **Một tài khoản thông thường ở đó, không phải root.**
   Đăng nhập vào tài khoản đó qua SSH cho từng bước bên dưới.
 - **Một mạng mà cả hai máy tính cùng ở trên.**
-  Infinitary không bao giờ mở một máy tính ra internet, nên hãy đặt cả hai máy tính trên cùng một mạng riêng, chẳng hạn Tailscale, trừ khi chúng dùng chung một mạng cục bộ.
+  Các máy tính khác của bạn không thể kết nối tới máy này qua internet, nên hãy đặt cả hai máy tính trên cùng một mạng riêng, chẳng hạn Tailscale, trừ khi chúng dùng chung một mạng cục bộ.
 - **Infinitary trên máy tính kia của bạn, chưa được thiết lập.**
   Bạn tham gia thuyền phó từ lần mở đầu tiên của nó.
   Nếu bạn đã thiết lập một thuyền phó ở đó, xem [Nếu máy tính kia của bạn đã có thuyền phó](#if-your-other-computer-already-has-a-first-mate).
@@ -88,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 Sau khi kết nối, bạn cũng có thể tìm thấy lệnh này trong **Cài đặt → Thiết bị** nếu máy tính vẫn cần quyền khởi động trước khi bạn đăng nhập.
-Chọn **Chạy qua SSH** để chạy từ cửa sổ của bạn bằng khóa SSH của chính bạn.
+Chọn **Chạy qua SSH** để chạy từ cửa sổ của bạn, đăng nhập bằng khóa SSH hoặc mật khẩu của tài khoản đó.
 
 Để kiểm tra Infinitary có đang chạy không, dùng `infinitary status`.
 

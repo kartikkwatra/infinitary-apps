@@ -30,7 +30,7 @@ it("reads only unresolved close outcomes on their recorded computer after reopen
     ],
     holders: "checked",
   };
-  noteLeftovers(tasks, record.id, report, "work");
+  noteLeftovers(tasks, record.id, report, { computer: "work", order: "close:t" });
   // A task may have both local stops and a remote conversation. The event's
   // computer, never its current placement, owns each close report.
   noteLeftovers(tasks, record.id, {
@@ -42,7 +42,7 @@ it("reads only unresolved close outcomes on their recorded computer after reopen
     tasks,
     record.id,
     { stops: [{ label: "finished machine", outcome: "ran" }], programs: [], holders: "checked" },
-    "work",
+    { computer: "work", order: "close:t" },
   );
   tasks.note(record.id, "An older close report without computer provenance", {
     news: true,
@@ -81,7 +81,7 @@ it("reads only unresolved close outcomes on their recorded computer after reopen
       data: { leftoversComputerId: "work", leftoversUnresolved: true, leftoverPrograms: {} },
     });
     const open = seedTask(saved, { id: "open", title: "Work in progress", status: "idle" });
-    noteLeftovers(saved, open.id, report, "work");
+    noteLeftovers(saved, open.id, report, { computer: "work", order: "close:t" });
     expect(recordedPressureLeftovers(saved, "work")).toHaveLength(1);
   } finally {
     reopened.close();
@@ -114,10 +114,10 @@ it("marks a close report resolved once the computer's list shows its task keeps 
       holders: "checked",
       keptInFile: true,
     };
-    noteLeftovers(tasks, kept.id, report, "work");
-    noteLeftovers(tasks, cleared.id, report, "work");
+    noteLeftovers(tasks, kept.id, report, { computer: "work", order: "close:t" });
+    noteLeftovers(tasks, cleared.id, report, { computer: "work", order: "close:t" });
     const { keptInFile: _kept, ...beforeTheFile } = report;
-    noteLeftovers(tasks, older.id, beforeTheFile, "work");
+    noteLeftovers(tasks, older.id, beforeTheFile, { computer: "work", order: "close:t" });
 
     resolveClearedLeftovers(tasks, "work", [kept.id]);
     expect(recordedPressureLeftovers(tasks, "work").map((leftover) => leftover.taskId)).toEqual([

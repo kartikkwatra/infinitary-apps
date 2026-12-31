@@ -78,7 +78,9 @@ The captain's click alone is no ground: a control with none of these is a catalo
   and the card stays up and names the computer to choose it on.
   The first mate refuses that click from any paired window, an older one or a phone included, so the card stays up wherever it was sent from.
   A computer card is offered only where its row shows the act, read by the row's own checks (`src/shared/deviceActs.ts`).
-- Catalog writes are ordered, so overlapping Settings calls cannot duplicate a change or attribute the next value to the previous call.
+- Catalog writes are ordered,
+  so overlapping Settings calls cannot duplicate a change or attribute the next value to the previous call;
+  one with no answer in two minutes lets the next go (`docs/change-lines.md`).
 
 ## A card whose press changes the setting
 

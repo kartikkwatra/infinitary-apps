@@ -99,6 +99,7 @@ test("keeps node globals out of the page and exposes a tamper-proof bridge", asy
   expect(probe.repoKeys.sort()).toEqual([
     "applyFileSettings",
     "batchAnswer",
+    "batchNameFiles",
     "configure",
     "folder",
     "list",

@@ -188,6 +188,12 @@ Each frame from the computer is parsed, and its board, delta, card, feed and pre
 While a page of the computer's panels hears its pushes, a push it hears, the board among them, is also read into the form the panels take there, so the panels' copy of a large board is not read again on the main thread at every task write (INF-8811).
 A read waits on the connection from the greeting until the connection ends, also while earlier frames are still being read, because URLSession keeps the computer's close code only for a read already waiting when the close arrives: a send after the close with no read waiting fails the connection without its code (INF-6476).
 A payload that cannot decode fails only where the session reads it, as decoding in place did.
+Once a connection's first card list is held,
+the computer sends only the cards that changed (`docs/connection.md`,
+"Changed cards"):
+`PhoneFrame` puts the whole list back together off the main thread and hands the session and the panels an ordinary `inf:cards`,
+each unchanged card the one already held.
+A change it cannot place ends the connection with the phone's place before it, and the catch-up brings the list whole (`PhonePushHoldTests`).
 Only a delta whose base is not the board held requests a coalesced full board, the published resynchronization path.
 While a board read is out, such a delta waits and folds onto that read's answer, which a push can reach the phone ahead of, and only a gap it leaves there reads the board again (INF-14706), so a large board is not read twice at the start, and no second read still out when the connection ends changes the board again after the next catch-up shows.
 `PhoneCatchUpTests` pushes a task change while the phone's first board read is held (`board-task-pushed`) and checks the phone reads the board once.
@@ -217,7 +223,28 @@ Reopening the app, or a change of network once the path has kept still for `Phon
 A kept connection that does not answer in time but is still receiving is answering, so the check goes on from the last thing it heard; one silent for a whole window is doubted, never cut at once: the phone dials a replacement and cuts the kept connection only once the replacement opened, unless the kept one is heard first.
 A replacement that does not open leaves the kept connection to the watchdog, and the next reopen checks it again.
 `PhoneReopenTests` reopens against the test home through a route that goes silent under a kept connection, and during a wait between rounds.
-`PhoneWeakLinkTests` holds INF-2666's seven checks of a weak link, INF-2669's catch-up of four card lists of about 20 KB cards and the task board pushed with each, on a link of at least 1 KB/s that carries the lighter of the replay and the phone's own re-read, the catch-up the home sends, in about 85 s (`heavy-away`), and INF-2832's reload whose card list of over 80 KB takes about a minute to arrive (`heavy-card`) beside a read the home holds unanswered, still cut 40 s after it was asked (`hold-card-action`), INF-14320's card list of that heavy card arriving in about 25 s on one connection, on a link that slowed once the phone had nothing out after a card list of a megabyte went out on it fast (`heavy-archive`, `heavy-archive-close`), and INF-6476's removal heard right behind a feed line the phone answers with a read (`remove` with `feedFirst`), through the test home's relay, which can slow, delay, stall and drop the path or take it away (`relay-shape`, `relay-stall`, `relay-drop`, `relay-offline`, `relay-online`, `relay-readings`).
+`PhoneWeakLinkTests` holds INF-2666's seven checks of a weak link,
+INF-2669's catch-up of four card lists of about 20 KB cards and the task board pushed with each,
+on a link of at least 1 KB/s that carries the lighter of the replay and the phone's own re-read,
+the catch-up the home sends,
+in about 85 s (`heavy-away`),
+and INF-2832's reload whose card list of over 80 KB takes about a minute to arrive (`heavy-card`) beside a read the home holds unanswered,
+still cut 40 s after it was asked (`hold-card-action`),
+INF-14320's changed cards,
+that heavy card written anew as the megabyte card beside it closes,
+arriving in about 25 s on one connection,
+on a link that slowed once the phone had nothing out after that megabyte went out on it fast (`heavy-archive`,
+`heavy-archive-close`),
+and INF-6476's removal heard right behind a feed line the phone answers with a read (`remove` with `feedFirst`),
+through the test home's relay,
+which can slow,
+delay,
+stall and drop the path or take it away (`relay-shape`,
+`relay-stall`,
+`relay-drop`,
+`relay-offline`,
+`relay-online`,
+`relay-readings`).
 The app keeps only its in-memory view while out of reach and shows its last-heard time.
 Out of reach is said once, by the reach line under the top bar with since when the computer was last heard, naming the day when that was not today (`PhoneFormats.since`); what the message capsule holds and a card's reply row dim, while the capsule's glass stays whole so it still blurs the crew scene behind it, and `changesOffLine` puts the Mac's own words (`changesOffWords`, `src/renderer/src/devices/viewWords.ts`) under the message box.
 `ReadOnlySession.returns` counts the times the computer came back in reach after the reach line said Out of reach, so the app marks a return without mistaking a redial the line never showed, or the ordinary reconnection when it opens, for one.
@@ -976,6 +1003,13 @@ then what sits on an earlier version.
 Use in my reply puts the quoted note after what is typed in the card's own reply field, or in the message box on a past card or one with no field; nothing is sent.
 A shared card's body is mounted with the author's vote drawing and draws the counts beside its options; a card shared while its body shows loads its page again to add it.
 The session keeps the open links and each shared card's counts, read when the computer comes in reach and followed through the `inf:card-links` and `inf:card-link-input` pushes; the words and rules are the kit's `PhoneCardLinks.swift`.
+A note about a finished change to something the person shared draws one row per item between the body and the buttons,
+its line and Share new version,
+as the Mac does (`PhoneCardNewVersions.swift`,
+words in the kit's `PhoneNewVersion.swift`;
+`docs/listing-share.md`,
+"Offered when a change is finished").
+On an iPad the View menu's Share a new version of what this card changed presses the shown note's button.
 On an iPad the View menu lists Share card as a link and Show what came in from the link with no key of their own (`docs/keyboard.md`).
 
 ### Files on a card
@@ -1026,6 +1060,13 @@ Its hello lists the `card-drafts` change; a computer whose welcome does not list
   which puts each of those questions back as its author wrote it (`PhoneCardDrafts.clearBroughtOver`).
   The line leaves with the captain's own change to the last of them.
   The hello lists the `brought-over-picks` change; from a computer that does not know it, no line shows.
+
+### What follows a button's press
+
+A card's button says what its press starts, what stays and what waits (`docs/card-authoring.md`).
+The desktop shows it as the button's label on rest; a phone has no pointer, so it draws nothing and gives the line to the screen reader:
+VoiceOver reads it as the button's hint, and TalkBack after the button's name, as its state (`PhoneCard.follows` in each kit).
+A past card's button, and one written before the line, gives none.
 
 ### The review button's model menu
 
@@ -1875,7 +1916,18 @@ A group's files are the card's own rows with Open ("Files on a card" above), wit
 A sound clip is a row with its caption, its length and Listen, which plays it in a strip under the row; showing another tab or closing the record stops it.
 `PhoneTaskFiles` in the shared package ports the list's rule (`taskFilesOf`), and `PhoneRecordRulesTests` replays the Mac's own lists for the same cards.
 Activity takes the old timeline's place: the task's activity oldest first, the last eight with Show earlier for the rest, each row with its age, its words, the task it came from and the events folded under it.
-Info, Cards and Activity end with the Mac's record bar (`recordBarOf`): Drop task, or Decline for a first mate question, at the leading edge, and Start, Try again, Starting, Start again, Continue, Show the card or Done at the trailing edge.
+Info,
+Cards and Activity end with the Mac's record bar (`recordBarOf`):
+Drop task,
+or Decline for a first mate question,
+at the leading edge,
+and Start,
+Reopen the plan,
+Try again,
+Starting,
+Start again,
+Continue,
+Show the card or Done at the trailing edge.
 A start that could not begin says Could not start and its reason above the bar's buttons, where the Mac says it between Drop task and Try again, and never beside the pill; both read it, and the pill's reason while a start is in flight, from the Mac's `recordStartOf` (`src/shared/recordStart.ts`).
 The reason is the computer's own words, so where it says this computer the phone names the computer, as a window on another computer does (`docs/i18n.md`, "On the phone").
 Drop task asks once in the Mac's words before it drops, naming the tasks still waiting on the work and the ones already working, and says why instead when the record changed or a part is still open.
@@ -2219,7 +2271,17 @@ After either button, on a phone that can make changes, the row checks the comput
 While a refusal still stands it says Google has not switched them on yet, and reads the computer's connections again on the computer's follow-up schedule (`PhoneGoogleWords.followUpWaits`, written from `GOOGLE_FOLLOW_UP_WAITS_MS`), since nothing tells the phone when a follow-up clears it; when it clears, the row announces what came back on, as the computer's row does, and the phone has no Check now of its own.
 A phone that only reads arms no check, and its buttons only open Google Cloud's page.
 With no client of the person's kept, or one Google refused, Sign in is Set up (INF-6342, the captain's choice setup-on-phone): the setup sheet, in the computer's Settings words, opens Google's page in the browser and takes the client file Google gives, chosen from Files or pasted, and hands it whole to the computer (`inf:integrations:client`), which keeps its secret in Secrets; kept, the same sheet shows Google's notice.
-A computer from before that change sends no `client`, so the row offers its sign-in as before and never asks it to keep a client.
+While that file is kept and its account is not connected,
+the notice also offers Replace client file,
+which opens the setup again and keeps the earlier file until another is taken (`PhoneGoogle.clientReplaceable`),
+as the computer's notice does.
+For an account not added yet,
+on a computer that lists the `integration-forget-client` change,
+it also offers Remove client file,
+which removes the file and its secret there and opens the setup (`PhoneGoogle.removeClient`);
+refused,
+the notice stays and says why.
+A computer from before the `google-own-client-setup` change sends no `client`, so the row offers its sign-in as before and never asks it to keep a client.
 The phone check's computer names no client of its own, as a released build, so its google part sets up the stand-in's own client by pasting its file (`tests/helpers/phoneGoogle.ts`); its first sign-in leaves Drive unticked on the stand-in's page, as a client in Production with no end date, so the row shows the sign-in without Drive before Sign in again adds it.
 The isolated phone check opens no browser: the simulator shares its computer's loopback address, where the sign-in itself listens, so its google part pastes the address the stand-in Google sends the browser to (`tests/helpers/phoneGoogle.ts`), and `PhoneSignInReturnTests` drives the real listener with a real request.
 
@@ -2316,6 +2378,8 @@ A press the computer refuses says why on its row, and on the item's page.
 
 A shared item opens on its own page over the side it was opened from, which Back names and returns to with its words and place kept (`PhoneCommunityItemPage.swift`, `phoneCommunityItem.ts`).
 It holds what the desktop page holds (`docs/personal-panels.md`, "An item's page"), Report included: the app stores ask for a report on content other people made.
+It leaves out Your copy, which only the desktop page has.
+From Mine it opens by the listing's id, which may differ from the item's own (`minePage`, `communityWords.ts`), and both apps follow the row by that id.
 A skill, card part or file opens over the page as plain text that never runs, and another item by the same person opens in the page's place.
 Report and the repository open in the phone's browser.
 
@@ -2535,7 +2599,7 @@ A submission is confirmed from the submit job's Apple API readback and its journ
    App Store Connect refuses What's New on an app's first version, so there the tool neither writes nor checks it in any language; the record and the language files still carry it, and the record's digests still cover it.
 3. **assemble** attaches the version to a review submission and stops.
 4. **submit** submits it for Apple's review, then records `submission_completed` in its public journal to arm the watch.
-   The crewmate that submitted it then starts the Android build that goes with it (`docs/android/release-steps.md`, "What starts a build").
+   The hourly Android check reads that record and starts the Android build that goes with it (`docs/android/soak-check.md`).
 
 Every mode first opens or resumes the submission's journal, a public issue the tool keeps, so a stopped run resumes where it stopped.
 The tool finds the journal, and the watch's review issues, among issues labelled `automation`, which it sets on each one it opens, so the search holds however many issues and pull requests the repository has; removing that label by hand hides the journal, and the next run opens a new one.
@@ -2708,6 +2772,7 @@ INF-5531),
 `cards-end` (a long note scrolled to its end slowly and by a fast swipe,
 with and without a focused project's row under the top bar,
 its button whole wherever the bars are back),
+`cards-new-version` (a tap on Share new version of a crewmate's note, then the line that takes the button's place),
 `cards-copy` (a tap on a card's Copy putting its whole block of text to take out on the clipboard,
 pasted into the card's reply field to read it,
 outside request #501),

@@ -30,6 +30,7 @@ export default function seed(userDataDir: string, { title }: { title: string }):
           variant: "primary",
           default: true,
           builds: true,
+          follows: "Two builds start now; the old meter stays until the first merges.",
         },
       ],
     });

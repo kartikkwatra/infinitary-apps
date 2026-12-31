@@ -11,7 +11,7 @@ import { configureGitRoute } from "../../src/core/hostEnv";
 import { ContainerDriver } from "../../worker-environments/drivers/container/driver.ts";
 import { MemoryComputer } from "../worker-environments/memoryRuntime";
 
-/** Runs what follows `--`, and says which variables crossed, as the real script would pass them. */
+/** Runs what follows `--` with a temporary folder of its own, and says which variables crossed, as the real script would pass them. */
 const EXEC = `#!/bin/sh
 state=$2
 shift 3
@@ -22,7 +22,8 @@ while [ "$1" != -- ]; do
 done
 shift
 echo "$crossed" >>"$state.crossed"
-exec "$@"
+mkdir -p "$state.tmp"
+TMPDIR=$state.tmp exec "$@"
 `;
 
 export const RUNTIME_HERE = "docker" as const;

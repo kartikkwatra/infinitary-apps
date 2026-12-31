@@ -14,7 +14,7 @@ import { FACT_GAP } from "@shared/factGap";
 import { currentLanguage } from "@shared/i18n/current";
 import { formatDate, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { FRAME_BRIDGE_VERSION, frameMessageSchema } from "@shared/plugins/bridge";
+import { FRAME_BRIDGE_VERSION, frameMessageSchema, selectedWords } from "@shared/plugins/bridge";
 import { FRAME_SANDBOX, SRCDOC_FRAME_CSP } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
 import { SHARED_NAME_MAX } from "@shared/share/noteLimits";
@@ -667,8 +667,8 @@ function PreviewFrame({
         const border = 2;
         setHeight(Math.ceil(message.height) + border);
         if (message.initialized) setDrawn(srcdoc);
-      } else if (message.type === "annotate" && message.target.span) {
-        const text = message.target.excerpt.trim();
+      } else if (message.type === "annotate") {
+        const text = selectedWords(message)?.trim();
         if (text) selected.current(text, message.focus);
         send({ type: "annotation", document: documentId, mode: false, queued: [] });
       } else if (message.type === "selection-cleared") {

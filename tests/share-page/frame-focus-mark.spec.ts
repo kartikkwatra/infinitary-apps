@@ -13,8 +13,8 @@ import { FRAME_BRIDGE_SCRIPT } from "../../src/shared/plugins/frameScript";
 
 // Chromium refuses a script the focus itself from version 158, and Playwright's own Firefox loses focus between frames.
 test.use({
-  launchOptions: async ({ browserName }, use) =>
-    use(
+  launchOptions: async ({ browserName }, provide) =>
+    provide(
       browserName === "chromium"
         ? { args: ["--disable-blink-features=BlockingFocusWithoutUserActivation"] }
         : browserName === "firefox"

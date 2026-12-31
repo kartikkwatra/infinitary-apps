@@ -53,6 +53,18 @@ export function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
+/** A work service's sign-ins and grant in the destination's work folder, as `world` lays them, with no git. */
+export function serviceFolder(workDir: string): void {
+  writeJson(join(workDir, "accounts", "registry.json"), {
+    version: 1,
+    accounts: [row("svc-codex", CODEX, "b@x")],
+    pins: {},
+  });
+  writeJson(join(workDir, "accounts", CODEX, "svc-codex", "auth.json"), {});
+  writeJson(join(workDir, "forges", "gitlab.com", "sign-in.json"), { from: "service" });
+  writeJson(join(workDir, "home.json"), { grant: "kept until the first mate starts" });
+}
+
 /** A copy's commit, branch, index tree and whole working tree, read through a copy of its index. */
 export async function reading(copy: string) {
   const gitDir = await git(copy, ["rev-parse", "--absolute-git-dir"]);

@@ -1,9 +1,12 @@
 import {
+  chmodSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmdirSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -120,13 +123,13 @@ function personalLeftOvers() {
   return [kept(copy, second), kept(copy, set("three"))];
 }
 
-/** Every place a link can sit, down to three folders deep, with every kind of target. */
+/** Every place a link can sit, down to three folders deep, with every kind of target, alone, beside files and beside read-only ones. */
 function everyLink() {
   const wrong: string[] = [];
   let cases = 0;
   for (const depth of [0, 1, 2, 3])
     for (const target of ["outside", "sibling", "own-parent", "through-a-link", "gone"])
-      for (const beside of ["alone", "beside files"]) {
+      for (const beside of ["alone", "beside files", "beside read-only files"]) {
         const at = join(root, `case-${cases++}`);
         const outside = project(join(at, "outside"));
         const tree = join(at, "tree");
@@ -137,6 +140,16 @@ function everyLink() {
           project(join(holder, "z-own"));
           writeFileSync(join(holder, "a-own.txt"), "own\n");
         }
+        const shared = join(outside, "notes.txt");
+        if (beside === "beside read-only files") {
+          chmodSync(shared, 0o444);
+          if (depth > 0) {
+            chmodSync(join(holder, "a-own.txt"), 0o444);
+            chmodSync(join(holder, "z-own", "src", "work.txt"), 0o444);
+            linkSync(shared, join(holder, "z-own", "shared.txt"));
+          }
+        }
+        const sharedMode = statSync(shared).mode;
         const second = join(at, "second-link");
         symlinkSync(outside, second, "junction");
         const sibling = join(depth === 0 ? at : holder, "sibling");
@@ -160,6 +173,8 @@ function everyLink() {
         if (!removeAll(tree)) wrong.push(`${name}: not removed`);
         else if (readdirSync(at).includes("tree")) wrong.push(`${name}: still there`);
         if (filesIn(outside).length !== 3) wrong.push(`${name}: emptied the folder outside`);
+        else if (statSync(shared).mode !== sharedMode)
+          wrong.push(`${name}: changed a file outside that shares its data`);
         if (depth === 0 && filesIn(sibling).length !== 1)
           wrong.push(`${name}: emptied the folder beside it`);
         if (!readdirSync(at).includes("second-link")) wrong.push(`${name}: took the other link`);

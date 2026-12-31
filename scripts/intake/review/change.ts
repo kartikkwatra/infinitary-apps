@@ -30,11 +30,17 @@ export type ReadChange = {
   fresh: Lines | null;
   /** Its paths under `.github/`. */
   inGitHub: string[];
+  /** Its lines added and taken out, tests and words left out: what a pass by GitHub is limited by. */
+  code: number;
+  /** How many commits of main it lacks. */
+  behind: number;
   blocked: Blocked[];
 };
 
 const PICTURE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|icns|heic|svg|tiff?|mp4|mov|webm|pdf)$/i;
 const LICENSE = /(^|\/)(licen[sc]es?|notices?|copying|third[-_ ]?party[^/]*)([.-][^/]*)?$/i;
+/** Tests, pages, release notes and the word catalogs; any path not named here counts as code, a runbook or a prompt's own file included, and so does the one page whose sections go into the readers' prompts (../shadow/agent.mjs). */
+const NOT_CODE = /^(?!docs\/outside-intake\.md$)(tests|docs|release-notes|docs-site\/(words|reviews|fingerprints|src\/content\/i18n)|src\/shared\/i18n\/messages)\/|^(docs-site|primitives)\/.*\.md$|^(README[^/]*|CHANGELOG)\.md$|\.(test|spec)\.tsx?$|^android\/.*\/src\/(test|androidTest)\/|^ios\/.*Tests\//;
 const IN_GITHUB = /^\.github(\/|$)/i;
 /**
  * Characters that show as nothing, turn text around or break a line where git sees none, so a reader
@@ -133,6 +139,8 @@ export async function readChange(objects: Objects, { main, head, previous = null
     lines: {},
     fresh: null,
     inGitHub: paths.filter((path) => IN_GITHUB.test(path)),
+    code: 0,
+    behind: Number(await objects.read("rev-list", "--count", `${base}..${main}`)),
     blocked,
   };
   if (files.length === 0) name("unreadable", "it changes nothing");
@@ -159,6 +167,7 @@ export async function readChange(objects: Objects, { main, head, previous = null
     lines[path] = status === "D" ? was : now;
     const what = { A: "added", D: "deleted" }[status] ?? "changed";
     parts.push(`File ${JSON.stringify(shown(path))}, ${what}${mode === "100755" ? ", executable" : ""}\n${text}`);
+    if (!NOT_CODE.test(path)) found.code += text.split("\n").filter((line) => /^[+-]\d+\|/.test(line)).length;
     size += (parts.at(-1) as string).length;
     if (size > MOST_TEXT) {
       name("size", `it holds more than ${MOST_TEXT.toLocaleString("en-US")} characters`);

@@ -503,7 +503,11 @@ describe("a task that runs on a computer that runs work", () => {
     await expect.poll(() => home.tasks.get("t-told")?.sessionFile).not.toBe(earlier);
     await steer("And the header.");
     expect(said()).toContain("Fix the footer.");
-    expect(said()).not.toContain("Make it blue too.");
+    // Only a new conversation is told again what its brief lacks (#3666), once.
+    const told = said().split("What you were told on this task since its brief");
+    expect(told).toHaveLength(2);
+    expect(told[0]).not.toContain("Make it blue too.");
+    expect(told[1]?.split("Make it blue too.")).toHaveLength(2);
     expect(copies()).toBe(1);
     await steer("And the links.");
     expect(copies()).toBe(1);

@@ -78,6 +78,7 @@ La plupart des décisions ont aussi un discret bouton **Refuser**, pour mettre f
 
 Appuyez sur un bouton pour choisir.
 ⌘1 (Ctrl+1 sous Linux et Windows) appuie sur le bouton principal, et ⌘2 à ⌘4 sur les autres.
+Laissez le pointeur sur un bouton, ou allez-y avec Tab, pour lire ce qu’il lance et ce qui attend.
 
 Certaines cartes posent plusieurs questions dans leur corps, à côté de la partie que concerne chaque question.
 Choisissez une réponse pour chacune, puis appuyez sur un bouton pour les envoyer toutes ensemble.
@@ -160,7 +161,7 @@ Avec d’autres touches, cherchez **Déplacer un curseur dans la carte** dans le
 Sur une carte de décision, utilisez `{` et `}` avec Vim ou Tmux (ou **Question suivante** et **Question précédente** avec d’autres touches) pour passer d’une question à l’autre et aux boutons du bas après la dernière ; Espace choisit une option, Entrée choisit une option unique et passe à la question suivante, `1` à `9` choisissent par numéro, et `i` ou Entrée ouvrent un champ texte où Échap ramène au curseur.
 Depuis le curseur, appuyez sur Maj avec une flèche (ou `v` avec Vim ou Tmux) pour sélectionner des mots, étendez la sélection avec les touches de déplacement (`o` échange ses bouts avec Vim ou Tmux), puis appuyez sur Entrée pour écrire une note, `y` pour copier ou `V` (Maj+V) avec Vim ou Tmux pour désigner la partie entière.
 Échap quitte la sélection pour revenir au curseur et un second Échap masque le curseur ; après avoir mis une note en attente, le curseur revient à la fin de ces mots.
-Une bande en bas de la fenêtre liste les touches actives de chaque mode.
+Une bande en bas de la fenêtre liste les touches actives de chaque mode ; dans une fenêtre de la taille d’un ordinateur portable, elle se place juste au-dessus de la zone de message, pour ne jamais cacher ce que vous écrivez.
 
 Chaque note attend dans le fil, marquée **Non envoyée**, avec **Modifier** et **Retirer**.
 **Désigner** se désactive après chaque note : appuyez de nouveau dessus pour la partie suivante.
@@ -168,6 +169,7 @@ Avec deux notes en attente, **Discuter** indique **Envoyer 2 notes**, et les env
 L’auteur de la carte lit chaque note avec la partie qu’elle désigne, et avec son emplacement en mots : l’option ou la ligne qui contient les mots choisis, la question ou le titre au-dessus, et sur la carte d’une automatisation la tâche dont la ligne les contient.
 Ainsi, une note sur un mot que la carte répète souvent atteint quand même la seule question que vous visiez.
 Votre second ne transmet une note qu’à la tâche ou à l’élément que cet endroit désigne ; quand l’endroit peut en désigner plusieurs, il vous demande dans le fil de la carte lequel vous visiez avant de transmettre la note.
+Il peut retrouver une note plus tard, avec l’endroit où vous l’avez écrite, y compris une note envoyée avec un bouton de la carte.
 
 ### Désigner un endroit sur une image {#pointing-at-a-picture}
 
@@ -199,6 +201,14 @@ Pour ramener une carte, cliquez sur sa tâche dans Tâches.
 Votre second ne met une carte de côté que lorsque vous le lui demandez, et peut ramener une carte ou toutes les cartes.
 Vous pouvez désigner la carte avec vos propres mots, même une carte fermée, qui revient en lecture seule ; quand vos mots correspondent à plusieurs cartes, il vous demande laquelle vous voulez dire.
 Une carte affichée dans la carte d’une automatisation se déplace avec cette carte.
+
+## Lire une longue carte {#reading-a-long-card}
+
+Une carte grandit avec la place de votre fenêtre, et une fenêtre de la taille d’un ordinateur portable lui donne presque tout ce qui sépare la barre du haut de la zone de message.
+Faites défiler une carte plus longue pour continuer à lire : son titre monte avec son texte, qui a ainsi plus de place.
+Une fois le titre hors de vue, son nom apparaît dans la ligne du haut de la carte ; appuyez sur ce nom pour revenir en haut.
+Les boutons et le champ pour vos mots restent en place.
+Sur une carte de fusion trop longue pour la fenêtre, les faits près des boutons tiennent sur une ligne, avec le nom de la modification raccourci ; pointez ce nom, ou atteignez-le avec Tab, pour le lire en entier.
 
 ## Agrandir une carte {#maximizing-a-card}
 
@@ -330,6 +340,7 @@ Votre travail reste enregistré.
 Si Infinitary fusionne ensuite la modification lui-même, les boutons de la carte disparaissent.
 Quand l’hébergeur du projet attend encore la revue d’une personne, le bouton indique **Fusionner une fois approuvée** : votre clic est conservé, la tâche attend les relecteurs qu’il nomme, et la modification est fusionnée dès qu’ils l’approuvent. Si GitHub laisse votre connexion fusionner sans la revue, le bouton reste **Fusionner la demande de tirage**, la ligne **Approbation** indique que votre connexion peut fusionner sans elle, et votre clic fusionne aussitôt.
 Quand les fusions d’un projet demandent une revue, sa demande de tirage s’ouvre en brouillon, et le bouton indique **Envoyer en revue** : votre clic la marque comme prête pour les personnes que la carte nomme, ou la carte indique qui peut l’approuver quand l’hébergeur ne sollicite personne, et la modification est fusionnée une fois approuvée.
+La fusion attend cette approbation même si l’hébergeur du projet n’en exige aucune ; **Fusionner sans approbation**, à côté, fusionne aussitôt, pour qui travaille seul.
 Voir [Votre première tâche](/fr/your-first-task/) pour ce que fait chaque bouton pendant que les vérifications tournent ou après leur échec.
 
 Si la demande de tirage de la tâche existe déjà à l’état de brouillon, **Envoyer en revue uniquement** la marque comme prête sans approuver sa fusion, même si les vérifications ignorent les brouillons.
@@ -427,9 +438,10 @@ Votre terminal affiche à nouveau la commande et ne l’exécute que lorsque vou
 Son issue revient dans le fil de la carte avec la fin de sa sortie, et une étape terminée par la réussite de sa commande se termine d’elle-même.
 Si l’étape indique le Mac ou l’ordinateur Linux de votre second, vous pouvez aussi choisir **Exécuter via SSH** dans une fenêtre sur un autre ordinateur.
 Vérifiez l’ordinateur, le compte et la commande, saisissez le mot de passe administrateur si nécessaire, puis choisissez **Exécuter la commande**.
-Seul sudo reçoit ce mot de passe, pas la commande ni votre second.
+Seuls la connexion à cet ordinateur et sudo reçoivent ce mot de passe, pas la commande ni votre second.
 La carte sait si la commande a réussi, mais ne reçoit pas sa sortie.
-Il vous faut une clé SSH qui vous permet de vous connecter depuis cet ordinateur et la Session à distance sur le Mac ou un serveur SSH sous Linux.
+Cet ordinateur doit avoir la Session à distance activée sur Mac ou un serveur SSH sous Linux.
+Infinitary se connecte avec une clé SSH que cet ordinateur accepte déjà et, s’il n’en accepte aucune, avec le mot de passe saisi ; depuis un PC Windows, il vous faut la clé.
 Si l’ordinateur cible tourne sous Windows, si vous êtes sur votre téléphone ou si vous n’avez pas SSH, choisissez **Copier** et exécutez la commande vous-même.
 Si vous avez exécuté la commande vous-même, choisissez **Je l’ai exécutée moi-même** sur la carte, dans n’importe quelle fenêtre ou sur votre téléphone, et l’étape se termine sur votre parole.
 Quand un équipier a besoin d’une telle étape avant toute approbation, comme un rapport du disque que seul un administrateur peut lancer, la carte propre à l’étape s’affiche aussitôt, et la carte de l’équipier indique qu’elle est affichée.

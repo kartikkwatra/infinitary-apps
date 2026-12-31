@@ -4,12 +4,17 @@ import type {
   KnowledgeDirectionChanged,
   KnowledgeDirectionHeard,
   KnowledgeDirectionRead,
+  KnowledgeDirectionRef,
   KnowledgeDirectionRow,
   KnowledgeDirections,
   KnowledgeDirectionUntil,
 } from "@shared/knowledge";
 import { servedUntil } from "@shared/knowledge";
-import type { KnowledgeDirectionArgs, KnowledgeDirectionsArgs } from "@shared/knowledgeReadArgs";
+import type {
+  KnowledgeDirectionArgs,
+  KnowledgeDirectionAsk,
+  KnowledgeDirectionsArgs,
+} from "@shared/knowledgeReadArgs";
 import type { AppDatabase } from "../storage/db";
 import type { DirectionMark, DirectionRow } from "../storage/knowledgeStore";
 import {
@@ -269,6 +274,49 @@ export class StandingDirections {
     let id = this.handle.newId("d");
     while (rows.some((row) => row.id.startsWith(id))) id = this.handle.newId("d");
     return id;
+  }
+
+  /**
+   * The directions a card body names, as its links show them (docs/
+   * knowledge.md, "Directions a card names"), in the order asked. An id is
+   * matched as `resolveId` matches it, among only what the reader may see;
+   * one that names nothing, or more than one, is left out.
+   */
+  refs(
+    asks: readonly KnowledgeDirectionAsk[],
+    actor: KnowledgeActor = WINDOW,
+  ): KnowledgeDirectionRef[] | { state: "unavailable"; reason: string } {
+    return this.handle.browsing((store) => {
+      const rows = (store?.directions() ?? []).filter(
+        (row) => this.known(row.scope) && this.visible(actor, row),
+      );
+      return asks.flatMap((asked): KnowledgeDirectionRef[] => {
+        const named = matchId(rows, asked.id.slice("d:".length));
+        const row = named.ok && rows.find((entry) => entry.id === named.id);
+        if (!store || !row) return [];
+        const history = asked.revision ? store.directionHistory(row.id) : [];
+        const read = history.find((entry) => entry.revision === asked.revision);
+        const { id, scope, scopeName, authority } = this.row(
+          // A revision for a project removed since is named as the direction is now.
+          read && this.known(read.scope) ? { ...row, scope: read.scope, origin: read.origin } : row,
+        );
+        return [
+          {
+            asked,
+            id,
+            scope,
+            scopeName,
+            authority,
+            revision: read?.revision ?? row.revision,
+            text: read?.text ?? row.text,
+            revised: history.some(
+              (entry) => read && entry.revision > read.revision && entry.op === "revise",
+            ),
+            retired: row.retired,
+          },
+        ];
+      });
+    });
   }
 
   read(args: KnowledgeDirectionArgs, actor: KnowledgeActor = WINDOW): KnowledgeDirectionRead {

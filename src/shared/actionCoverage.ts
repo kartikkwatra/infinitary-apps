@@ -190,6 +190,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "consent",
     "The captain's own key or click on the first mate's turn, which no agent may end; nothing is set",
   ],
+  "inf:accounts:try-again": [
+    "consent",
+    "The captain's own Try again on an account an address refused; only their word ends a refusal, and it starts no sign-in",
+  ],
   "inf:firstmate:try-again": [
     "consent",
     "The captain's own click on a message whose turn they interrupted; nothing is set",
@@ -416,6 +420,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "consent",
     "The captain's press after the notice that this computer's Tailscale name appears in public certificate logs",
   ],
+  "inf:browsers:any-device": [
+    "consent",
+    "The captain's own switch beside the words that strangers can then reach this computer's page",
+  ],
   "inf:browsers:frame-mount": [
     "window",
     "A paired browser's own window drawing a card or panel; nothing is set",
@@ -522,6 +530,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:settings:listings:add": [
     "consent",
     "The captain's own Add on a listed item in Community puts up its consent card, whose click alone adds it; the first mate starts the same add through install_plugin",
+  ],
+  "inf:settings:listings:link": [
+    "consent",
+    "The captain's own word on their shared copies in Community: which item a listing is, or that a change stays theirs alone, which holds it back from a later share",
   ],
   "inf:settings:runbooks:remove": [
     "destructive",
@@ -686,6 +698,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:work:silent": [
     "other-computer",
     "A computer's own server woken or restarted by its guard, told to its home; no one asks it in the app",
+  ],
+  "inf:work:memory-stopped": [
+    "other-computer",
+    "A program a computer's guard stopped, told to its home; no one asks it in the app",
   ],
   "inf:work:policy": [
     "other-computer",

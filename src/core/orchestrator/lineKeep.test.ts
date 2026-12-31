@@ -45,8 +45,8 @@ const CARD = {
   title: "Move waiting work off the Mac mini",
   body: "<p>INF-11061 and INF-12185 have waited 30 minutes in the Mac mini's heavy-run line.</p>",
   actions: [
-    { id: "move", label: "Move them to this computer" },
-    { id: "keep", label: "Keep both", default: true },
+    { id: "move", label: "Move them to this computer", follows: "Its author takes it from here." },
+    { id: "keep", label: "Keep both", follows: "Its author takes it from here.", default: true },
   ],
 };
 

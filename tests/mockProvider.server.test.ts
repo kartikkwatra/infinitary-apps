@@ -58,6 +58,7 @@ import {
   THREAD_REVISE_ANSWER,
   THREAD_REVISE_REPLY,
 } from "./e2e/crewScripts";
+import { MOCK_RISK } from "./e2e/mockCardFields";
 import { MOCK_MODEL_ID } from "./e2e/mockModels";
 import {
   ANSWER_PROMPT_MARKER,
@@ -84,7 +85,6 @@ import {
   MOCK_FM_DONE_TEXT,
   MOCK_FM_NOD_TEXT,
   MOCK_FOLLOWUP_TITLE,
-  MOCK_RISK,
   type MockProviderServer,
   REACT_PROMPT_MARKER,
   RETRIEVAL_TASK_GOAL,
@@ -1397,8 +1397,17 @@ describe("the crewmate that keeps a thread", () => {
           title: THREAD_CARD_TITLE,
           body: expect.any(String),
           actions: [
-            { id: "mock-clock", label: "Mock the clock" },
-            { id: "await-queue", label: "Await the queue", default: true },
+            {
+              id: "mock-clock",
+              label: "Mock the clock",
+              follows: "Mock the clock goes to its author.",
+            },
+            {
+              id: "await-queue",
+              label: "Await the queue",
+              default: true,
+              follows: "Await the queue goes to its author.",
+            },
           ],
         },
       },
@@ -1577,8 +1586,17 @@ describe("the Claude crewmate", () => {
           title: MOCK_CLAUDE_CARD_TITLE,
           body: expect.any(String),
           actions: [
-            { id: "port", label: "Inspect the port hatch", default: true },
-            { id: "starboard", label: "Inspect the starboard hatch" },
+            {
+              id: "port",
+              label: "Inspect the port hatch",
+              default: true,
+              follows: "Inspect the port hatch goes to its author.",
+            },
+            {
+              id: "starboard",
+              label: "Inspect the starboard hatch",
+              follows: "Inspect the starboard hatch goes to its author.",
+            },
           ],
         },
       },

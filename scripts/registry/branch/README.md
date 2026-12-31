@@ -11,9 +11,9 @@ Each item's files stay in its author's own public GitHub repository; a listing n
 1. Put it in a public GitHub repository of your own, with its licence in a `LICENSE` file beside it.
    The review reads every file, so each is text or a picture, and the text holds at most 300,000 characters.
    A picture is a still PNG, JPEG, GIF or WebP, at most 2000 pixels on its long side, 3.7 million pixels or so and 500 KB; at most 20.
-   A panel can bring pictures of itself, `preview-dark.png` and `preview-light.png`, at the top of its folder.
+   A first panel listing or a new panel version needs both pictures of itself, `preview-dark.png` and `preview-light.png`, at the top of its folder.
    Each is a still PNG exactly 640 pixels wide, at most 300 KB, in sRGB colors, with no color profile or other hidden details such as an author or a place, and shows what the panel draws with made-up values.
-   A panel without them is still listed.
+   If either picture is missing, update Infinitary and share again. Already-listed versions without pictures stay listed.
 2. Fork this repository and make a branch from `registry`, not from `main`.
 3. Add one file, `listings/<id>.json`:
 
@@ -37,7 +37,7 @@ Each item's files stay in its author's own public GitHub repository; a listing n
 5. Accept the [Contributor License Agreement](https://github.com/infinitary-labs/infinitary-apps/blob/main/CLA.md) once, as the pull request's comment asks.
 
 GitHub checks it with the app's own add checks and an automated review reads every file and looks at every picture.
-When both pass it is listed, with no person in between. When either refuses, a comment says why. Taking a listing back needs no review.
+When both pass it is listed, with no person in between. When either refuses, a comment says why. Taking a listing back needs no pictures or review.
 Reply `/appeal` to ask a maintainer to look.
 
 ## Change or take back a listing

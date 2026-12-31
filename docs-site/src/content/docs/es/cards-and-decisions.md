@@ -78,6 +78,7 @@ La mayoría de las decisiones también tienen un discreto botón **Rechazar**, p
 
 Presiona un botón para elegir.
 ⌘1 (Ctrl+1 en Linux y Windows) presiona el botón principal, y de ⌘2 a ⌘4 los demás.
+Deja el puntero sobre un botón, o llega a él con Tab, para leer qué empieza y qué espera.
 
 Algunas tarjetas hacen más de una pregunta en su cuerpo, junto a la parte a la que se refiere cada pregunta.
 Elige una respuesta para cada una y luego presiona un botón para enviarlas todas juntas.
@@ -160,7 +161,7 @@ Con otras teclas, busca en los comandos **Mover un cursor en la tarjeta** (o **S
 En una tarjeta de decisión, usa `{` y `}` con Vim o Tmux (o **Pregunta siguiente** y **Pregunta anterior** con otras teclas) para pasar entre preguntas y a los botones del pie al pasar la última; Espacio elige una opción, Intro elige una opción única y pasa a la siguiente pregunta, `1` a `9` eligen por número, e `i` o Intro abren un campo de texto para escribir y Escape vuelve al cursor.
 Desde el cursor, pulsa Mayús con una flecha (o `v` con Vim o Tmux) para seleccionar palabras, amplía la selección con las teclas de movimiento (`o` intercambia sus extremos con Vim o Tmux) y pulsa Intro para escribir una nota, `y` para copiar o `V` (Mayús+V) con Vim o Tmux para señalar la parte entera.
 Escape sale de la selección y vuelve al cursor, y un segundo Escape oculta el cursor; al poner una nota en cola, el cursor vuelve al final de esas palabras.
-Una franja al pie de la ventana muestra las teclas activas de cada modo.
+Una franja al pie de la ventana muestra las teclas activas de cada modo; en una ventana del tamaño de un portátil se coloca justo encima del cuadro de mensaje, para no tapar nunca lo que escribes.
 
 Cada nota espera en el hilo, marcada **Sin enviar**, con **Editar** y **Quitar**.
 **Señalar** se desactiva después de cada nota, así que presiónalo otra vez para la parte siguiente.
@@ -168,6 +169,7 @@ Con dos notas en espera, **Conversar** dice **Enviar 2 notas**, y las envía jun
 El autor de la tarjeta lee cada nota con la parte que señala, y con dónde está dicho en palabras: la opción o la línea que contiene las palabras que elegiste, la pregunta o el encabezado que tienen encima y, en la tarjeta de una automatización, la tarea en cuya fila están.
 Así, una nota sobre una palabra que la tarjeta repite muchas veces llega igualmente a la única pregunta que querías.
 Tu primer oficial pasa una nota solo a la tarea o el punto que nombra ese lugar; cuando el lugar puede referirse a varios, te pregunta en el hilo de la tarjeta cuál querías antes de pasar la nota.
+Más adelante puede volver a consultar una nota, con el lugar donde la escribiste, incluida una que enviaste con un botón de la tarjeta.
 
 ### Señalar un lugar en una imagen {#pointing-at-a-picture}
 
@@ -199,6 +201,14 @@ Para traer de vuelta una tarjeta, haz clic en su tarea en Tareas.
 Tu primer oficial aparta una tarjeta solo cuando se lo pides, y puede traer de vuelta una tarjeta o todas.
 Puedes nombrar la tarjeta con tus propias palabras, incluso una cerrada, que vuelve solo para leer; cuando tus palabras encajan con más de una tarjeta, te pregunta a cuál te refieres.
 Una tarjeta que se muestra dentro de la tarjeta de una automatización se mueve con esa tarjeta.
+
+## Leer una tarjeta larga {#reading-a-long-card}
+
+Una tarjeta crece con el espacio de tu ventana, y una ventana del tamaño de un portátil le da casi todo lo que hay entre la barra superior y el cuadro de mensaje.
+Desplaza una tarjeta más larga para seguir leyendo: su título sube con sus palabras, así que caben más.
+Cuando el título deja de verse, su nombre aparece en la línea superior de la tarjeta; pulsa el nombre para volver arriba.
+Los botones y el campo para tus palabras se quedan en su sitio.
+En una tarjeta de fusión demasiado larga para la ventana, los datos junto a los botones ocupan una línea, con el nombre del cambio acortado; señala el nombre, o llega a él con Tab, para leerlo entero.
 
 ## Maximizar una tarjeta {#maximizing-a-card}
 
@@ -330,6 +340,7 @@ Tu trabajo queda guardado.
 Si después Infinitary fusiona el cambio por su cuenta, los botones de la tarjeta desaparecen.
 Cuando el servidor del proyecto todavía necesita la revisión de una persona, el botón dice **Fusionar cuando se apruebe**: tu clic se guarda, la tarea espera a los revisores que nombra, y el cambio se fusiona en cuanto lo aprueban. Si GitHub permite a tu sesión fusionar sin la revisión, el botón sigue diciendo **Fusionar la solicitud de incorporación de cambios**, la línea **Aprobación** dice que tu sesión puede fusionar sin ella, y tu clic fusiona en el acto.
 Cuando las fusiones de un proyecto necesitan revisión, su solicitud de incorporación de cambios se abre como un borrador, y el botón dice **Enviar a revisión**: tu clic la marca como lista para las personas que nombra la tarjeta, o la tarjeta dice quién puede aprobarla cuando el servicio no pide revisión a nadie, y el cambio se fusiona cuando se aprueba.
+Espera esa aprobación aunque el host del proyecto no la exija; **Fusionar sin aprobación**, al lado, fusiona de inmediato, para quien trabaja en solitario.
 Consulta [Tu primera tarea](/es/your-first-task/) para saber qué hace cada botón mientras las comprobaciones están en curso o después de que fallan.
 
 Si la solicitud de incorporación de cambios de la tarea ya existe como borrador, **Enviar solo para revisión** la marca como lista sin aprobar la fusión, incluso si las comprobaciones omiten los borradores.
@@ -427,9 +438,10 @@ Tu terminal vuelve a mostrar el comando y solo lo ejecuta cuando pulsas Return; 
 Cómo terminó vuelve al hilo de la tarjeta con el final de su salida, y un paso que se completa cuando su comando tiene éxito se completa solo.
 Si el paso indica el Mac o el ordenador Linux de tu primer oficial, también puedes elegir **Ejecutar por SSH** en una ventana de otro ordenador.
 Comprueba el ordenador, la cuenta y el comando, escribe la contraseña de administrador si hace falta y elige **Ejecutar comando**.
-Solo sudo recibe esa contraseña, no el comando ni tu primer oficial.
+Solo el inicio de sesión de ese ordenador y sudo reciben esa contraseña, no el comando ni tu primer oficial.
 La tarjeta sabe si el comando se ejecutó correctamente, pero no recibe su salida.
-Necesitas una clave SSH que te permita iniciar sesión desde este ordenador y Sesión remota en el Mac o un servidor SSH en Linux.
+Ese ordenador necesita Sesión remota en un Mac o un servidor SSH en Linux.
+Infinitary inicia sesión con una clave SSH que ese ordenador ya acepte y, si no acepta ninguna, con la contraseña que escribiste; desde un PC con Windows necesitas la clave.
 Si el equipo de destino usa Windows, estás en el teléfono o no tienes SSH, elige **Copiar** y ejecuta el comando por tu cuenta.
 Si ejecutaste el comando por tu cuenta, elige **Lo ejecuté por mi cuenta** en la tarjeta, en cualquier ventana o en tu teléfono, y el paso se completa con tu palabra.
 Cuando un tripulante necesita un paso así antes de que se apruebe nada, como un informe del disco que solo un administrador puede ejecutar, la propia tarjeta del paso aparece enseguida, y la tarjeta del tripulante dice que ya está a la vista.

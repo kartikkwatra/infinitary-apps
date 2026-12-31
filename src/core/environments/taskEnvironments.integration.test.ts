@@ -614,7 +614,10 @@ describe.skipIf(process.platform === "win32")("a container's git", () => {
     const relayPort = await freePort();
     const inside = new RelayInside(resolve("worker-environments/helpers"));
     const [program = "", ...args] = await inside.carry("git", relayPort);
-    const relay = spawn(program, args, { stdio: ["pipe", "pipe", "inherit"] });
+    const relay = spawn(program, args, {
+      stdio: ["pipe", "pipe", "inherit"],
+      env: { ...process.env, TMPDIR: root },
+    });
     const ended = new Promise((done) => relay.once("close", done));
     const carrier = gitCarrier({ port, keyFile: join(root, "key") });
     const carried = carryServices(

@@ -1,5 +1,5 @@
 import { type CardResolved, withdrawsAsk } from "@shared/cardLeave";
-import type { Card } from "@shared/cards";
+import { asksSideStep, type Card } from "@shared/cards";
 import { asksSecondRead } from "@shared/reviewAdvice";
 import type { TaskRecord } from "../storage/taskRecords";
 import { asksPermission } from "./automaticChoice";
@@ -41,8 +41,7 @@ export function endingAnswers(
   if (by !== "captain" && by !== "host" && !signedOff && !settled) return false;
   if (card.continues || card.awaiting === "answer") return false;
   if (asksPermission(delivery, card)) return false;
-  if (card.actions.some((entry) => entry.effect?.kind === "request_write")) return false;
-  if (card.attachment?.kind === "browser" && card.attachment.handoff) return false;
+  if (asksSideStep(card)) return false;
   if (signedOff) return card.answering === true;
   if (settled) return true;
   if (how === "answer-done") return card.answering === true && card.actions.length === 0;

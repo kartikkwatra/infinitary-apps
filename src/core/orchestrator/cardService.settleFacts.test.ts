@@ -278,4 +278,20 @@ describe("a merge card's facts", () => {
     expect(cardStore.get(id2)?.body).toContain("pr-8");
     cards.dispose();
   });
+
+  // The branch a card names is read from git, which can answer once the app is closing (outside issue #2427).
+  it("reads no record for a fact that lands after the app closed", () => {
+    const { tasks, make } = setup();
+    seedTask(tasks, { id: "t1", title: "Fix the meter", status: "idle" });
+    const facts = vi.fn(() => `${SETTLE_FACTS_OPEN}</div>`);
+    const cards = make(facts);
+    cards.emitCrewmateCard("t1", completion, "Fix the meter", "model");
+    facts.mockClear();
+    cards.refreshSettleFacts(["t1"]);
+    expect(facts).toHaveBeenCalled();
+    facts.mockClear();
+    cards.dispose();
+    cards.refreshSettleFacts(["t1"]);
+    expect(facts).not.toHaveBeenCalled();
+  });
 });

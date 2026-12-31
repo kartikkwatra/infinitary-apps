@@ -47,6 +47,11 @@ export function integrationRowSub(
   const runsAt = integration.runsAt;
   return [
     integration.paused ? m.settingsIntegrationsPaused() : null,
+    integration.cloud
+      ? m.integrationsCloudRunning({
+          count: integration.cloud.tasks.filter((task) => task.running).length,
+        })
+      : null,
     // A server's row names its kind; a kind's public host listed among its servers (gitlab.com) needs none.
     integration.host && !changeRequestHostAt(integration.host)?.publicHostIsServerRow
       ? INTEGRATION_KIND_NAMES[integration.kind]
@@ -99,7 +104,12 @@ function integrationRowView(
     const panel = m.settingsIntegrationsYourPanel();
     return { tone: "ok", label: panel, reauth: false, badge: panel, problem: null };
   }
-  if (integration.kind !== "mcp") {
+  // A key, not a sign-in: its field stands under the row, so the row offers no button.
+  if (integration.cloud && integration.health === "needs_reauth") {
+    const refused = m.integrationsCloudRefused();
+    return { tone: "danger", label: refused, reauth: false, badge: refused, problem: refused };
+  }
+  if (integration.kind !== "mcp" && !integration.cloud) {
     const row = forgeRowView({ name: integration.name, state: integration.health });
     return {
       ...row,
@@ -124,7 +134,8 @@ function integrationRowView(
       problem: signedOut,
     };
   }
-  const problem = integration.health === "unavailable" ? m.settingsIntegrationsUnreachable() : null;
+  const problem =
+    integration.health === "unavailable" ? m.settingsIntegrationsCouldNotConnect() : null;
   return {
     tone:
       integration.health === "ok" ? "ok" : integration.health === "unavailable" ? "danger" : "ring",
@@ -149,6 +160,7 @@ export function IntegrationRow({
   onCheck,
   onPause,
   onRemove,
+  onFirst,
   onEditCommand,
   useOn,
   place,
@@ -172,6 +184,8 @@ export function IntegrationRow({
   onCheck: () => void;
   onPause: (paused: boolean) => void;
   onRemove: () => void;
+  /** Use first: new tasks try this account before the others; absent on the first one. */
+  onFirst?: (() => void) | undefined;
   onEditCommand?: ((trigger: HTMLButtonElement) => void) | undefined;
   /**
    * Use on (docs/integrations.md, "Use on"): the menu item opens the
@@ -296,7 +310,9 @@ export function IntegrationRow({
               id: "pause",
               label: m.settingsMenuPaused(),
               checked: integration.paused === true,
-              detail: m.settingsIntegrationsPauseDetail(),
+              detail: integration.cloud
+                ? m.integrationsCloudPauseDetail()
+                : m.settingsIntegrationsPauseDetail(),
               onSelect: () => onPause(!integration.paused),
             },
             ...(useOn && integration.takesUseOn
@@ -307,6 +323,16 @@ export function IntegrationRow({
                         detail: m.settingsIntegrationsUseOnUnread(),
                       }
                     : menuItemForUseOn(integration.useOn, useOn.onOpen),
+                ]
+              : []),
+            ...(onFirst
+              ? [
+                  {
+                    id: "use-first",
+                    label: m.integrationsCloudUseFirst(),
+                    detail: m.integrationsCloudUseFirstDetail(),
+                    onSelect: onFirst,
+                  },
                 ]
               : []),
             ...(fromPanel ? [] : [{ separator: true as const }]),
@@ -337,7 +363,7 @@ export function IntegrationRow({
                   {
                     id: "remove",
                     label:
-                      integration.kind === "mcp"
+                      integration.kind === "mcp" || integration.cloud
                         ? INTEGRATIONS_MCP_WORDS.remove
                         : m.settingsIntegrationsSignOutRemove(),
                     tone: "danger" as const,

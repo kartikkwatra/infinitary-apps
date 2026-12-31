@@ -19,6 +19,7 @@
   "projectsFolderNotBundled": "{path}을(를) 번들로 만들 수 없습니다: {reason}.",
   "projectsForgeAccountUpdate": "코드 호스트에서 여러 계정 중 하나를 쓰는 프로젝트에서 작업하려면 먼저 {name}을(를) 업데이트해야 해요.",
   "projectsHost": "프로젝트 호스트",
+  "projectsLeftCopyStays": "이 작업이 {copy}에 남긴 작업 사본은 다른 저장소의 것인데, 먼저 저장하고 제거하지 못해서 작업이 시작되지 않았어요: {error}",
   "projectsMoveAfterNew": "별도 프로젝트({key})",
   "projectsMoveAfterRevive": "다시 별도 프로젝트({key})",
   "projectsMoveApply": "이동 적용",

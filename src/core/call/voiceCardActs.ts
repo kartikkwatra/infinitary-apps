@@ -8,9 +8,9 @@ import {
 } from "@shared/cardAnswers";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "@shared/cardDrafts";
 import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
-import { type QuestionForm, type QuestionOption, questionForms } from "@shared/cardQuestions";
+import { type QuestionForm, questionForms, untouchedAnswers } from "@shared/cardQuestions";
 import { opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
-import type { Card, CardAction, ShellEffect } from "@shared/cards";
+import { type Card, type CardAction, passesHold, type ShellEffect } from "@shared/cards";
 import { cardVersionOf } from "@shared/cardVersion";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { asksSecondRead } from "@shared/reviewAdvice";
@@ -85,7 +85,7 @@ export function heldForClick(action: CardAction): boolean {
   return Boolean(
     action.effect ||
       action.care ||
-      action.passes ||
+      passesHold(action) ||
       asksSecondRead(action) ||
       action.until ||
       action.sendDraft,
@@ -299,45 +299,6 @@ function hasAnswer(answers: readonly FrameAnswer[], name: string): boolean {
 }
 
 /**
- * What a press sends for each question the captain left untouched, as the
- * card's frame sends it on a click (`frameFormScript.ts`, `answerOf`): the
- * answer the body opens with (a checked option, a select's opening value, a
- * field's prefilled words), unchanged; else, for a question the captain may
- * skip (not required, with options its author marked), those options as its
- * Default, marked skipped (INF-4425). The draft holds only the captain's own
- * changes, so a question absent from it is untouched.
- */
-function untouchedAnswers(forms: readonly QuestionForm[], draft: CardDraft): FrameAnswer[] {
-  return forms.flatMap((question): FrameAnswer[] => {
-    if (draft.answers.some((answer) => answer.name === question.name)) return [];
-    const labelled = (options: QuestionOption[]) =>
-      options.some((option) => option.label !== "")
-        ? { labels: options.map((option) => option.label) }
-        : {};
-    if (question.opening.length > 0)
-      return [
-        {
-          name: question.name,
-          values: question.opening.map((option) => option.value),
-          ...labelled(question.opening),
-          changed: false,
-        },
-      ];
-    const marked = question.options.filter((option) => option.recommended);
-    if (question.required || marked.length === 0) return [];
-    return [
-      {
-        name: question.name,
-        values: marked.map((option) => option.value),
-        ...labelled(marked),
-        changed: false,
-        skipped: true,
-      },
-    ];
-  });
-}
-
-/**
  * A button the card in front shows at the version the voice read. One held
  * for the click arms unless the call `confirmed` it; a click-only one never
  * presses.
@@ -373,7 +334,7 @@ function press(
     if (open) return refused(CARD_ACT_REFUSALS.unanswered(open.label || open.name));
   }
   const answers = withAnythingElse(
-    [...draft.answers, ...untouchedAnswers(forms, draft)],
+    [...draft.answers, ...untouchedAnswers(forms, draft.answers)],
     draft.words,
   );
   const submission: CardSubmission = {

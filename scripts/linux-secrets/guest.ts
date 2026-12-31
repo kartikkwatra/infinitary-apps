@@ -71,8 +71,8 @@ async function checkStandby(saved: StandbyProof, token: string) {
   assert(half && half !== "unavailable" && half.publicKey === saved.half);
   assert.deepEqual(await useSignIn(saved.signIn, token), { value: true });
 }
-function useSignIn(kept: KeptSignIn, token: string) {
-  return sealedSignInValues(standby()).use({
+function useSignIn(kept: KeptSignIn, token: string, custody: SecretCustody = standby()) {
+  return sealedSignInValues(custody).use({
     host: "github.com",
     name: "GitHub",
     kept,
@@ -161,6 +161,20 @@ if (phase === "no-chip") {
   const saved = await keepStandby("before-clear.json", "old-work-sign-in");
   await checkStandby(saved, "old-work-sign-in");
   console.log("No session store: the standalone seal reopened all standby slots.");
+} else if (phase === "no-keyring") {
+  // Outside issue 2922: a real GNOME Keyring that never made a keyring, on a store of its own.
+  const name = "Infinitary Standby Secrets (no keyring)";
+  const program = createLinuxSecretCustody(api, { store: name });
+  const start = (screen: boolean) =>
+    linuxSealedCustody({ name, standby: true, keyring: program, screen: async () => screen });
+  assert.equal(await program.setup?.(), "no-keyring");
+  assert.equal(await sealedSignInValues(start(true)).keep("first-work-sign-in", "GitHub"), undefined);
+  const kept = await sealedSignInValues(start(false)).keep("first-work-sign-in", "GitHub");
+  assert(kept);
+  assert.deepEqual(await useSignIn(kept, "first-work-sign-in", start(false)), { value: true });
+  assert.equal((await program.read("forge-sign-ins")).kind, "absent");
+  assert.equal(await start(false).remove?.("forge-sign-ins"), "removed");
+  console.log("No keyring made: without a screen the TPM kept the work sign-in's key.");
 } else if (phase === "migrate") {
   const desktop = store(true);
   const original = await desktop.read("root");

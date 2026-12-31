@@ -321,6 +321,47 @@ describe("a task for a computer that runs work", () => {
     expect(h.tasks.get(h.taskId)).toMatchObject({ status: "open", startNotice: null });
   });
 
+  // INF-24110, a spent OpenRouter limit is named as spent and held until its reset:
+  // the approved plan's line reads "Work goes on at 4:00 PM."
+  it.each([
+    {
+      limit: "that resets today",
+      resetsAt: new Date(2027, 0, 14, 16).getTime(),
+      waits:
+        "its spending limit at OpenRouter is used up until 16:00. It starts by itself then, or once you raise the limit.",
+    },
+    {
+      limit: "that resets another day",
+      resetsAt: new Date(2027, 1, 1, 16, 30).getTime(),
+      waits:
+        "its spending limit at OpenRouter is used up until Feb 1, 16:30. It starts by itself then, or once you raise the limit.",
+    },
+    {
+      limit: "that never resets",
+      waits:
+        "its spending limit at OpenRouter is used up. It starts by itself once you raise the limit.",
+    },
+  ])("says when work goes on behind a spending limit there $limit", async ({ resetsAt, waits }) => {
+    const spent = {
+      account: "openrouter",
+      provider: "OpenRouter",
+      class: "no_headroom",
+      spendingLimit: true,
+      ...(resetsAt !== undefined ? { resetsAt } : {}),
+    };
+    const h = await placedTask(
+      { signInWait: () => spent },
+      { now: () => new Date(2027, 0, 14, 9).getTime() },
+    );
+    await h.supervisor.starts.dispatchQueuedTask(h.taskId);
+    expect(
+      h.events.flatMap((event) => (event.type === "firstmate_note" ? [event.text] : [])),
+    ).toEqual([`"Fix the ledger footer" waits for ${NAME}: ${waits}`]);
+    expect(await h.supervisor.starts.startQueuedNow(h.taskId, { audience: "captain" })).toBe(
+      `LEDG-1 "Fix the ledger footer" waits for ${NAME}: ${waits} It never runs on this computer instead.`,
+    );
+  });
+
   it("counts as queued once that computer says it has no sign-in", async () => {
     const h = await placedTask(
       { signInsOf: async () => ({ providers: [], accounts: [], quota: null }) },

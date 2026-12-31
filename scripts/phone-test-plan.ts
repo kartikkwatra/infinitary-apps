@@ -160,6 +160,8 @@ export const PHONE_PARTS = [
   { name: "cards-share", test: "testCardShare", photos: false, devices: ["ipad"], why: "the iPad shows the system share sheet as a popover from Create link, which iOS refuses to show without a place to point at" },
   // Outside request #501: a tap on Copy puts a card's whole block of text to take out on the device's clipboard.
   { name: "cards-copy", test: "testCardBlockCopy", photos: false },
+  // The note of a finished change offers a new version of the shared runbook it changed, on the home that lists it as shared.
+  { name: "cards-new-version", test: "testCardOffersNewVersion", photos: false },
   // INF-2568: the message box and a card's reply with the keyboard up; each launches fresh and the merge fixture runs once a home.
   { name: "keyboard-pinned", test: "testKeyboardOverPinnedCard", photos: false, devices: ["ipad"], why: "the iPad's keyboard and its taller suggestion row, upright and turned, over the message box and a reply" },
   { name: "keyboard-scrolling", test: "testKeyboardOverScrollingCard", photos: false, devices: ["ipad"], why: "a card that scrolls on the iPhone fits whole above the iPad's keyboard (INF-2737 held back a phone release)" },

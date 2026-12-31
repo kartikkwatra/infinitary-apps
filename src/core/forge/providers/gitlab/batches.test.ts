@@ -209,6 +209,45 @@ describe("a pushed branch with no merge request on GitLab", () => {
     expect(calls.some((call) => call.path.includes("/merge_requests/"))).toBe(false);
   });
 
+  // Intent: INF-23517's approved plan, "on GitLab, compare job names ... without the added
+  // pipeline kind": two pipelines on one version add their kind to each check's name, and a
+  // batch under another name may run only one. A manual job is to run while a person may start
+  // it, and one the project lets be left out did not run.
+  it("names a batch's jobs without the kind of pipeline each ran in, and no other change's", async () => {
+    const pipelines = [
+      { id: 61, sha: head, ref: branch.branch, status: "manual", source: "push" },
+      {
+        id: 62,
+        sha: head,
+        ref: "refs/merge-requests/4/head",
+        status: "success",
+        source: "merge_request_event",
+      },
+    ];
+    const { forge } = forgeAnswering(({ path }) => {
+      if (path === `${API}/pipelines`) return Response.json(pipelines);
+      if (path === `${API}/merge_requests/4/pipelines`) return Response.json(pipelines.slice(1));
+      if (path === `${API}/pipelines/61/jobs`)
+        return Response.json([
+          { id: 1, name: "unit", status: "success", allow_failure: false },
+          { id: 2, name: "release", status: "manual", allow_failure: false },
+          { id: 3, name: "preview", status: "manual", allow_failure: true },
+        ]);
+      if (path === `${API}/pipelines/62/jobs`)
+        return Response.json([{ id: 4, name: "lint", status: "failed", allow_failure: false }]);
+      return notFound();
+    });
+    const read = await forge.checks({ ...branch, number: 4, batch: true });
+    expect(read.items.map((item) => item.name)).toContain("lint [merge request]");
+    expect(read.jobs).toEqual([
+      { name: "unit", state: "success" },
+      { name: "release", state: "pending" },
+      { name: "preview", state: "skipped" },
+      { name: "lint", state: "failure" },
+    ]);
+    expect((await forge.checks({ ...branch, number: 4 })).jobs).toBeUndefined();
+  });
+
   it("reads a branch whose project runs no pipeline there as having no checks", async () => {
     const { forge } = forgeAnswering(({ path }) =>
       path === `${API}/pipelines` || path === `${API}/repository/commits/${head}/statuses`

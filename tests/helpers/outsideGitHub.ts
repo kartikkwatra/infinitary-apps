@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { SETTING_FILE } from "../../scripts/intake/sending.mjs";
 import { REQUIRED } from "../../scripts/intake-labels.mjs";
+import { type Commits, changedBy, comparison, type Row, topFolder } from "./gitHubChanges";
 
 export const project = { owner: "infinitary-labs", repo: "infinitary-apps" };
 export const PROJECT = `${project.owner}/${project.repo}`;
@@ -37,6 +38,8 @@ export type Run = {
   triggering_actor: { login: string };
   /** When attempt 2 started, once there is one. */
   allowed_at?: string;
+  /** Whether it holds the batch's Mac lanes. */
+  macs?: boolean;
 };
 export type Pull = {
   number: number;
@@ -44,7 +47,8 @@ export type Pull = {
   draft: boolean;
   user: { login: string; type: string };
   labels: { name: string }[];
-  base: { ref: string };
+  /** The branch it goes onto, and the commit of it GitHub keeps for the pull request. */
+  base: { ref: string; sha: string };
   head: { sha: string; ref: string; repo: { full_name: string } | null };
   changed_files: number;
 };
@@ -54,7 +58,12 @@ export type World = {
   pulls: Pull[];
   runs: Run[];
   comments: Record<number, Comment[]>;
-  files: Record<number, { filename: string; previous_filename?: string }[]>;
+  /** GitHub's file list for each pull request. */
+  files: Record<number, Row[]>;
+  /** The project's commits, and each version whose own change is not what `files` lists: any other is MAIN with that change. */
+  commits: Commits;
+  /** The newest commit of main. */
+  main: string;
   /** The required statuses of each version, in REQUIRED's order. */
   states: Record<string, string[]>;
   /** The failed jobs of each run, by name. */
@@ -71,9 +80,14 @@ const WORKFLOWS: Record<string, { id: number; path: string }> = {
   batch: { id: 4, path: ".github/workflows/batch-pull-request.yml" },
   release: { id: 5, path: ".github/workflows/release.yml" },
   main: { id: 6, path: ".github/workflows/main.yml" },
+  "contributors-mac": { id: 7, path: ".github/workflows/contributors-mac.yml" },
 };
+/** The runs GitHub makes for a new version, and the ones it made before the Mac lanes got a run of their own. */
+export const SPLIT = ["ci", "contributors", "contributors-mac"];
+export const WHOLE = ["ci", "contributors"];
 export const iso = (ms: number) => new Date(ms).toISOString();
 export const MAINTAINER = "maintainer";
+export const MAIN = "d".repeat(40);
 
 export const emptyWorld = (): World => ({
   now: NOW,
@@ -81,6 +95,13 @@ export const emptyWorld = (): World => ({
   runs: [],
   comments: {},
   files: {},
+  commits: {
+    [MAIN]: {
+      parents: [],
+      files: { ".github/workflows/ci.yml": "main's", ".github/workflows/old.yml": "main's" },
+    },
+  },
+  main: MAIN,
   states: {},
   jobs: {},
   permissions: { [MAINTAINER]: "admin" },
@@ -114,7 +135,7 @@ export function addRun(world: World, name: string, given: Partial<Run>): Run {
 }
 
 /** Puts a new version on a pull request: its runs wait, and both required checks pass. */
-export function addVersion(world: World, pull: Pull, sha: string, names = ["ci", "contributors"]) {
+export function addVersion(world: World, pull: Pull, sha: string, names = SPLIT) {
   pull.head.sha = sha;
   world.states[sha] = REQUIRED.map(() => "success");
   for (const name of names)
@@ -122,6 +143,7 @@ export function addVersion(world: World, pull: Pull, sha: string, names = ["ci",
       head_sha: sha,
       head_branch: pull.head.ref,
       head_repository: pull.head.repo,
+      macs: name === (names.includes("contributors-mac") ? "contributors-mac" : "contributors"),
     });
 }
 
@@ -130,7 +152,7 @@ export function addPull(
   world: World,
   number: number,
   login: string,
-  { sha = number.toString(16).padStart(40, "a"), ref = `fix-${number}` } = {},
+  { sha = number.toString(16).padStart(40, "a"), ref = `fix-${number}`, names = SPLIT } = {},
 ): Pull {
   const pull: Pull = {
     number,
@@ -138,14 +160,14 @@ export function addPull(
     draft: false,
     user: { login, type: "User" },
     labels: [{ name: "accepted" }],
-    base: { ref: "main" },
+    base: { ref: "main", sha: MAIN },
     head: { sha, ref, repo: { full_name: `${login}/infinitary-apps` } },
     changed_files: 1,
   };
   world.pulls.push(pull);
   world.files[number] = [{ filename: "src/core/tasks/board.ts" }];
   world.comments[number] = [];
-  addVersion(world, pull, sha);
+  addVersion(world, pull, sha, names);
   return pull;
 }
 
@@ -162,7 +184,18 @@ export function bringUpToDate(world: World, pull: Pull, sha: string) {
   addVersion(world, pull, sha);
 }
 
+/** The commits GitHub knows, one version among them. */
+const commitsWith = (world: World, sha: string): Commits => {
+  const pull = world.pulls.find((each) => each.head.sha === sha);
+  if (world.commits[sha] || !pull) return world.commits;
+  return {
+    ...world.commits,
+    [sha]: changedBy(world.commits, MAIN, world.files[pull.number] ?? []),
+  };
+};
+
 type Asked = Record<string, unknown>;
+type Write = "approve" | "rerun" | "delete";
 /** A comment as GraphQL answers `query`: only the fields it names, with a bot's login cut short. */
 const answerTo = (query: string) => (comment: Comment) =>
   Object.fromEntries(
@@ -178,16 +211,18 @@ const answerTo = (query: string) => (comment: Comment) =>
 /**
  * GitHub's API over `world`. `onWrite` runs just before a write lands, `refuse` answers one with 403,
  * every write is kept in `writes`, each workflow started by name in `woke`, and `reads` counts the
- * requests.
+ * requests. `unread` answers a read of the files of one version, or of one pull request, with 502.
  */
 export function outsideGitHub(
   world: World,
   {
     onWrite = () => {},
     refuse = () => false,
+    unread = () => false,
   }: {
-    onWrite?: (kind: "approve" | "rerun", run: Run) => void;
-    refuse?: (kind: "approve" | "rerun", run: Run) => boolean;
+    onWrite?: (kind: Write, run: Run) => void;
+    refuse?: (kind: Write, run: Run) => boolean;
+    unread?: (read: "comparison" | "list" | "folder", of: string) => boolean;
   } = {},
 ) {
   const writes: string[] = [];
@@ -233,6 +268,16 @@ export function outsideGitHub(
     renumbering.set(run.id, 2);
     return { data: {} };
   };
+  const remove = (id: unknown) => {
+    const run = runOf(id);
+    if (refuse("delete", run)) throw Object.assign(new Error("Forbidden"), { status: 403 });
+    onWrite("delete", run);
+    writes.push(`delete ${run.id}`);
+    world.runs.splice(world.runs.indexOf(run), 1);
+  };
+  const mustRead = (read: "comparison" | "list" | "folder", of: string) => {
+    if (unread(read, of)) throw Object.assign(new Error("Bad Gateway"), { status: 502 });
+  };
   const pullOf = (number: unknown) => {
     const pull = world.pulls.find((each) => each.number === number);
     if (!pull) throw Object.assign(new Error("Not Found"), { status: 404 });
@@ -246,13 +291,22 @@ export function outsideGitHub(
           data: Object.assign(runs(asked), { workflow_runs: runs(asked) }),
         }),
         listJobsForWorkflowRun: async ({ run_id }: Asked) => ({
-          data: (world.jobs[run_id as number] ?? []).map((name, index) => ({
-            id: index + 1,
-            run_id,
-            name,
-            status: "completed",
-            conclusion: "failure",
-          })),
+          data: [
+            ...(world.jobs[run_id as number] ?? []).map((name) => ({
+              name,
+              conclusion: "failure",
+              labels: ["ubuntu-24.04"],
+            })),
+            ...(["success", "failure"].includes(String(runOf(run_id).conclusion))
+              ? [
+                  {
+                    name: "One that passed",
+                    conclusion: "success",
+                    labels: [runOf(run_id).macs ? "macos-15" : "ubuntu-24.04"],
+                  },
+                ]
+              : []),
+          ].map((job, index) => ({ id: index + 1, run_id, status: "completed", ...job })),
         }),
         getWorkflowRun: async ({ run_id }: Asked) => {
           const run = runOf(run_id);
@@ -269,20 +323,37 @@ export function outsideGitHub(
         },
         approveWorkflowRun: async ({ run_id }: Asked) => go("approve", run_id),
         reRunWorkflowFailedJobs: async ({ run_id }: Asked) => go("rerun", run_id),
+        deleteWorkflowRun: async ({ run_id }: Asked) => remove(run_id),
       },
       issues: {
         listComments: async ({ issue_number }: Asked) => ({
           data: world.comments[issue_number as number] ?? [],
         }),
       },
+      git: {
+        getTree: async ({ tree_sha }: Asked) => {
+          const sha = String(tree_sha);
+          mustRead("folder", sha);
+          return { data: topFolder(commitsWith(world, sha), sha) };
+        },
+      },
       pulls: {
         list: async () => ({ data: world.pulls.filter((pull) => pull.state === "open") }),
         get: async ({ pull_number }: Asked) => ({ data: structuredClone(pullOf(pull_number)) }),
-        listFiles: async ({ pull_number }: Asked) => ({
-          data: world.files[pull_number as number] ?? [],
-        }),
+        listFiles: async ({ pull_number }: Asked) => {
+          mustRead("list", String(pull_number));
+          return { data: world.files[pull_number as number] ?? [] };
+        },
       },
       repos: {
+        compareCommitsWithBasehead: async (asked: Asked) => {
+          const basehead = String(asked.basehead);
+          const [, head = ""] = basehead.split("...");
+          mustRead("comparison", head);
+          return {
+            data: comparison(commitsWith(world, head), world.main, basehead, Number(asked.page)),
+          };
+        },
         getContent: async (asked: Asked) => {
           if (asked.path !== SETTING_FILE || asked.ref !== "main")
             throw new Error(

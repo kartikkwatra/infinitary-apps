@@ -45,7 +45,9 @@ export function raisedReserves(
 ): Map<string, LoadDemand> {
   const raised = new Map<string, LoadDemand>();
   for (const run of held) {
-    const bytes = use.memory.get(run.id)?.residentBytes ?? 0;
+    // In the count its declaration is in: Windows' ceiling refuses by committed memory.
+    const size = use.memory.get(run.id);
+    const bytes = size?.committedBytes ?? size?.residentBytes ?? 0;
     const reserve = reserveOf(run);
     if (run.state !== "running" || use.exited.has(run.id) || bytes <= reserve.memoryBytes) continue;
     raised.set(run.id, {

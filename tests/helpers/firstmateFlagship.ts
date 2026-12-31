@@ -54,7 +54,7 @@ export type FlagshipAccount = {
   /** The client issue's one sentence, when that is what withholds it. */
   detail?: string;
   /** A standing cut-off, as the vault records it (`noteCutOff`). */
-  cutOff?: { class: "signed_out" | "no_headroom" | "refused"; resetsAt?: number };
+  cutOff?: CutOff;
   /** Claude access set up for Claude Code, as the vault reads it (`accessSync`). */
   access?: ClaudeAccessSource;
   /** Its Keep going on credits switch, laid over its quota row as the home lays it. */
@@ -203,7 +203,7 @@ export function setupWithFlagship(options: {
     tryAgain: (accountId) => {
       tryAgains.push(accountId);
       const account = find(accountId);
-      if (account?.cutOff?.class !== "refused") return false;
+      if (account?.cutOff?.class !== "refused" && !account?.cutOff?.gateway) return false;
       account.cutOff = undefined;
       return true;
     },

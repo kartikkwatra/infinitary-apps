@@ -5,7 +5,7 @@ import { loadSplit, render } from "../scripts/merge-study/inputs";
 // The study keeps labels out of model inputs, including the older benchmark's development rows.
 it("exposes targets only in the training envelope, never in the prompt", () => {
   const [example] = loadSplit("held-out").examples;
-  if (!example) throw Error("No public merge fixture");
+  if (!example) throw new Error("No public merge fixture");
   for (const split of ["training", "development", "held-out", "diagnostic", "private"]) {
     const { expected, ...input } = render({ ...example, split });
     expect(expected).toBe(split === "training" ? example.row.expected : undefined);
@@ -27,12 +27,12 @@ it("rejects confidence ties with any wrong merge, keeping higher safe scores", (
       row.input.directions.length > 1 &&
       Object.values(readings).every((r) => r === "none"),
   );
-  if (!example) throw Error("No public merge fixture with multiple directions");
+  if (!example) throw new Error("No public merge fixture with multiple directions");
   const { criteria } = render(example);
   const other = Object.keys(criteria).find(
     (key) => key.startsWith("merge:") && key !== example.row.expected,
   );
-  if (!other) throw Error("Fixture does not offer another merge");
+  if (!other) throw new Error("Fixture does not offer another merge");
   // A common score for all remaining options makes the winning margin order
   // independent of the fitted temperature. Only which direction won varies.
   for (const a of [1, 2, 3])

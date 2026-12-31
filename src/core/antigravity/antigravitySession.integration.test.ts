@@ -394,6 +394,32 @@ describe("an Antigravity crewmate", () => {
     expect(kept()).toEqual([]);
   });
 
+  // INF-24056's approved plan: of an Antigravity crewmate "only that command's programs are
+  // stopped", so the memory limit is told when the program's commands begin, its helpers before.
+  it("tells the memory limit when the program runs its first command, and not before", async () => {
+    const run = setUp({
+      version: "1.5.4",
+      models: [GEMINI],
+      currentModel: GEMINI.id,
+      turns: [[{ say: "Ready." }], [{ shell: { command: "pnpm test", output: "12 passed" } }]],
+    });
+    const heard: unknown[] = [];
+    const stop = processRoots.follow(({ root }) => {
+      if (root?.kind === "session") heard.push(root.commandsSince);
+    });
+    try {
+      const session = await run.start();
+      await session.prompt("Say when you are ready.");
+      expect(heard).toEqual([undefined]);
+      const before = Math.floor(Date.now() / 1_000);
+      await session.prompt("Test it.");
+      expect(heard).toEqual([undefined, expect.any(Number)]);
+      expect(heard[1]).toBeGreaterThanOrEqual(before);
+    } finally {
+      stop();
+    }
+  });
+
   it("runs a turn through the program, serves the app's tools and keeps a record the app reads", async () => {
     const run = setUp({
       version: "1.5.4",

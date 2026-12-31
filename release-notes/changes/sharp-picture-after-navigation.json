@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "sharp-picture-after-navigation",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task's browser stays sharp on your phone when the page moves on",
+      "body": "On a Mac, when a page in a task's browser moved to another just as its sharp picture was being taken, your phone kept showing a soft picture until that page closed, and taps could lag. The new page now turns sharp as soon as it rests, and taps and live pictures no longer wait.",
+      "noPicture": "The browser's view looks as before; the page in it turns sharp where it stayed soft.",
+      "noDocsSite": "The docs site does not say how a page's picture sharpens, and nothing a person does changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

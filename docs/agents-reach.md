@@ -214,6 +214,7 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
   button and option labels and the words in what a button does or waits for,
   stay as written on the captain's screens and are marked where an agent reads them:
   a card read,
+  the notes a card read says were sent with a choice (`servedChoiceNotes`),
   the open-work read,
   the `tasks` query by key with its card,
   the captain's closing choice and the wake that answers or undoes it,
@@ -232,15 +233,68 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
   In the captain's answers on its cards, the reader's words are marked: each question's name, each option label and the value it labels (an option with no words bound to it is labelled by its value), a value the card proposed and the captain left as it was, and a settings snapshot the card carries; what the captain wrote in or typed stays as written (`answersWithAuthorWordsMarked`).
   That split rests on the frame's own report, so a reader's card carries no script, which could set a field or rewrite the answers the frame sends (`CrewmateCards.crewmateCardWrite`).
 - A reply the captain types under one of its cards carries the card's words beside theirs: the excerpts their notes picked, the line, question, heading or run card row each sits in, and the labels and proposals in the card's settings.
-  Every agent read of the reply marks those words, as `answersWithAuthorWordsMarked` marks them, and leaves the captain's words and comments as written (`servedReply`, `servedTypedReply` in `src/core/orchestrator/readerReplies.ts`, `notesWithAuthorWordsMarked`): the first mate's own turn when the reply goes to it, such as one under a card whose task has closed, a card read and the line it waits on, the open-work read of the card and of the message, its own `timeline` field, a brief built on its answer, and the `tasks` query's `timeline` field on every task the first mate takes the message to (`servedAskLines`).
+  Every agent read of the reply marks those words,
+  as `answersWithAuthorWordsMarked` marks them,
+  and leaves the captain's words and comments as written (`servedReply`,
+  `servedTypedReply` in `src/core/orchestrator/readerReplies.ts`,
+  `notesWithAuthorWordsMarked`):
+  the message its crewmate gets,
+  the first mate's own turn when the reply goes to it,
+  such as one under a card whose task has closed,
+  a card read and the line it waits on,
+  the open-work read of the card and of the message,
+  its own `timeline` field,
+  a brief built on its answer,
+  and the `tasks` query's `timeline` field on every task the first mate takes the message to (`servedAskLines`).
   The record keeps the reply as typed, and the captain's screens show it so.
-  An automation run's card counts whole as a reader's card (`readerWroteCard`), so its words, answers, thread lines and the replies typed under it are marked the same way.
-  A reader's row leaves its body once answered, at the tightest fold and on a restart, while the card keeps that row's words.
+  An automation run's card,
+  and each card the app raises on a reader's task,
+  such as the approval card its kept calls wait on,
+  count whole as a reader's card (`readerWroteCard`),
+  so their words, answers, thread lines and the notes and replies sent on them are marked the same way;
+  a card the first mate puts on a reader's task holds the first mate's words and is served as written.
+  A reader's row leaves a run card's body once answered, at the tightest fold and on a restart, while the card keeps that row's words.
   A message that no longer reads as written from its thread line, or whose card or line the record no longer holds, is marked whole, and so is its summary when it names a note rather than the captain's first line; a start cut from such a reply, in the first mate's thread activity or the open-work list, is marked whole after the cut, so no cut splits a mark.
   A `text` search's snippet of such a message is a cut that no longer tells the card's words from the captain's,
   so it is marked whole when the timeline would mark any of the message's words,
   by the same rule (`askHoldsReaderWords`).
+- Notes the captain sends with a choice on one of its cards are marked as a reply's are,
+  their comments as written,
+  in every message, brief, review history and record read.
+  One owner writes their lines (`carriedLines` in `src/core/orchestrator/readerReplies.ts`),
+  and it takes the card the choice was made on and whether a reader's words reach it.
+  A message knows that only from `readerCard`,
+  which whoever sends the choice sets from `readerWroteCard`:
+  a new sender sets it too,
+  since a message without it serves the card's words as written.
+  A read of the saved notes marks them through `carriedWithAuthorWordsMarked`.
+  The saved copy of a message to a crewmate keeps a reader's words between their marks (`recordedSteerText`),
+  and the Crewmate tab shows them without.
+  Its `timeline` field marks whole the saved message that brought its crewmate a choice or a reply,
+  since that text runs the card's words and the captain's together;
+  the choice's own event and the reply's thread line beside it keep them apart (`readerCardEvent`).
 - A card's saved words are marked the same way on every read: the fence is a keyed digest under a secret the process draws once (`readerSavedAnswer`), so the context, which sends only what changed, leaves an unchanged reader card out, and the by-key read still shows a body its newest card and closing choice share once.
+- The line on work filed from the captain's choice on a card,
+  `Filed from your choice "<button>" on "<card>"`,
+  quotes the button's label and the card's title.
+  When that card is a reader's,
+  an automation run's or one the app raises on a reader's task (`readerWroteCard`),
+  or the record no longer holds it,
+  the `tasks` query's `timeline` field marks both in the line,
+  its summary and its saved origin (`servedChoiceLines`),
+  and leaves what the captain wrote with the choice as written.
+  The copy Start again files names its card too,
+  and a copy that names none is marked whoever's card it was.
+  The captain's choice that a reader's report passes on (`captain_words_from`) is marked whole on the report and in the origin of work filed from it;
+  a reply or a Crewmate tab line it passes on stays as written.
+  Each read that asks `readerWroteCard` counts the app's card on a reader's task as the reader's,
+  such as a read of that card,
+  the open-work list and the first mate's context.
+  An agents' SQL query holds back every line the `timeline` field marks,
+  and also the line on work filed from a choice on the first mate's card on a reader's task,
+  or on any card of a task whose title a reader wrote (`docs/ui-plugins.md`,
+  "The agents' form of the views").
+  The captain's screens show the words alone.
 - Its report refuses `recovery_ways`, `work_wait`, `result` and `check_back`, and a reader takes no `result_schema`: each is free text the host would pass on unmarked, so what it would say goes in the report's own words.
 - Its `file_followup` refuses `priority` high,
   and the host keeps each of its follow-ups at normal,

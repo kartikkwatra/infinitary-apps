@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "Anulowano: {name}"
+  "attachCancelled": "Anulowano: {name}",
+  "attachTextGone": "Zapisana kopia załączonego tekstu zniknęła lub się zmieniła: {files}. Wyślij tekst ponownie, aby członek załogi mógł go przeczytać."
 }

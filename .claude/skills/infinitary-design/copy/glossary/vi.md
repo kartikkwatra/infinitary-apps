@@ -17,7 +17,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | account | tài khoản | |
 | action (an integration's) | thao tác | "Các thao tác của {name}"; kept apart from "tác vụ" (task). |
 | administrative template (Windows) | mẫu quản trị | The Group Policy editor's own folder names (Administrative Templates, Computer Configuration, Enabled) stay in English, as most administrators see them. |
-| administrator password | Mật khẩu quản trị viên | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Mật khẩu quản trị viên | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | tư vấn | The Advise button: "Tư vấn". |
 | adviser (the model an Advise press asks) | người tư vấn | On its finding card's Advice block. |
 | agent plugins | plugin tác nhân | Only the plugins turned on in the person's coding agent; a panel stays "bảng". |
@@ -29,6 +29,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | allowance reading (one measurement of an allowance) | lần đọc hạn mức | “Chưa đọc hạn mức” when none was read. |
 | Always allow (secrets approval button) | Luôn cho phép | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | “Luôn cho phép” | Quoted mid-sentence; the status line writes it bare. |
+| any device (who the web address's switch lets in to the page) | mọi thiết bị | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Giao diện | |
 | approval mode (`allowedApprovalModes`) | chế độ phê duyệt | One of the Crew actions modes an organization's policy allows. |
 | Approve and build / Save and defer (a plan card's buttons) | Duyệt và xây dựng / Lưu và để sau | |
@@ -71,6 +72,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | claim (a recorded relationship) | nhận định | "Đã ghi nhận nhận định". |
 | clipboard | bộ nhớ tạm | Where Copy value puts a secret's value. |
 | clone | sao chép kho (clone) | "đã clone", never "sao chép tệp". |
+| cloud sandbox (a provider's, where a task's commands run) | sandbox đám mây | "sandbox" alone once it is clear. |
 | code host (where a project's repositories live, such as GitHub) | máy chủ mã nguồn | Matches "máy chủ dự án". |
 | collector (an organization's OpenTelemetry collector) | bộ thu thập | "bộ thu thập OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | tìm kiếm lệnh | |
@@ -205,6 +207,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | Notifications (the phone's Settings row) | Thông báo | Under This phone. |
 | offline, disconnected (never said) | ngoài tầm với | |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Theo yêu cầu / Khó / Thường / Đơn giản, Độ khó | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | mã dùng một lần | |
 | Only this time (secrets approval button) | Chỉ lần này | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | Thứ tự | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | ngoài tầm với | Never "ngoại tuyến" or "mất kết nối". |
@@ -296,6 +299,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | sign-in | đăng nhập | "tài khoản đăng nhập GitHub của bạn", "đăng nhập {place} của ứng dụng". |
 | skills (an agent's) | kỹ năng | |
 | Something else (a card question's last option) | Điều khác | |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | giới hạn chi tiêu | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | Stable, Alpha (the update channels) | Ổn định, Alpha | Quoted in a sentence, as in: trên kênh “Ổn định”. |
 | standing direction | chỉ dẫn cố định | As the card's "Có, và đặt làm chỉ dẫn cố định". |

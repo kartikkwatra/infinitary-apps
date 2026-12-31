@@ -596,7 +596,8 @@ struct PhoneTasks: View {
     /// the Mac.
     @ViewBuilder private func swipeable(_ line: some View, task: PhoneTask, start: PhoneRowMoves.Start?) -> some View {
         if let start {
-            let held: CGFloat = swiped == task.id ? -Self.startWidth : 0
+            let width = Self.startWidth(start.label)
+            let held: CGFloat = swiped == task.id ? -width : 0
             let x = swiping.flatMap { $0.id == task.id ? $0.x : nil } ?? held
             line.offset(x: x)
                 .background(alignment: .trailing) {
@@ -617,10 +618,10 @@ struct PhoneTasks: View {
                 .clipped()
                 .gesture(PhoneRowSwipe { dx in
                     if swiped != nil && swiped != task.id { swiped = nil }
-                    swiping = (task.id, min(0, max(held + dx, -Self.startWidth - PhoneTheme.space5)))
+                    swiping = (task.id, min(0, max(held + dx, -width - PhoneTheme.space5)))
                 } ended: { dx, speed in
                     let x = held + dx
-                    let open = speed < -300 || (x < -Self.startWidth / 2 && speed <= 300)
+                    let open = speed < -300 || (x < -width / 2 && speed <= 300)
                     withAnimation(.snappy) {
                         swiping = nil
                         swiped = open ? task.id : nil
@@ -684,8 +685,13 @@ struct PhoneTasks: View {
     }
 
     private static let markWidth: CGFloat = 12
-    /// How wide a Backlog row's Start shows once a swipe holds it open: room for Try again.
-    private static let startWidth: CGFloat = 104
+    /// How wide a Backlog row's Start shows once a swipe holds it open: room for Try again, and for the longer Reopen the
+    /// plan at the person's text size, since a cut label would hide what the press does.
+    private static func startWidth(_ label: String) -> CGFloat {
+        let base = UIFont(name: "SpaceGrotesk-Light", size: 17) ?? .systemFont(ofSize: 17) // i18n-exempt: a font's name, never shown
+        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: base)
+        return max(104, ceil((label as NSString).size(withAttributes: [.font: font]).width) + PhoneTheme.space4 * 2)
+    }
     private static let label = PhoneFont.caption.weight(.medium)
 
     /// A move from a row's long press that asks once: the Mac's sentence, its button, and Drop task's review.

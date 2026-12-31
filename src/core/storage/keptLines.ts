@@ -75,6 +75,9 @@ export const KEPT_KEYS = {
     // A merge approval, one line for each: when its merge began to wait
     // (`mergeSpans`).
     "mergeAuthorization",
+    // A workspace commit a turn made, one line for each (`commitLiveTurn`):
+    // whose card offers a new version of what it changed (`NewVersionOffers`).
+    "commit",
     // Every field edit: the policies a crewmate was not told of yet, and who
     // set the internal step mark (`updateTaskFields`).
     "changes",

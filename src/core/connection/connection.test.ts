@@ -542,7 +542,7 @@ describe("the home's connection", () => {
     measuring.mockRestore();
 
     const heard = await Promise.all(windows.map((one) => one.push(() => true)));
-    expect(heard).toEqual(Array(3).fill({ seq: 1, channel: "inf:cards", payload: [] }));
+    expect(heard).toEqual(new Array(3).fill({ seq: 1, channel: "inf:cards", payload: [] }));
     expect({ encoded, measured }).toEqual({ encoded: 1, measured: 1 });
   });
 

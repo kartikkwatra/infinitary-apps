@@ -187,6 +187,8 @@ The copy starts off, so copying alone changes no served guidance.
 Existing ids and folders are never overwritten, and a linked personal runbooks root is refused.
 
 Edit the copy's files in the personal workspace, directly or through a crewmate working there.
+A copy of Testing rules, Rigor levels or Commit and PR naming keeps the separate sections a builder is served, in the files whose names start with `builder`:
+an edit to the full section alone changes nothing for builders, so the `runbook-copy` line tells the first mate to make it in both.
 The global reader validates these plain folders through the same guidance-only boundary used for installed runbooks.
 The reads the core asks on its own main thread answer from the last walk: the offers, asked for every project list; the runbook list behind the app panels' gates and the Programs switch, asked on every feed line, every project event and every crew brief; the wakes, asked on every pull request read; and a card section ("Card sections"), asked for each open card each time the fact strip is drawn again and for each section each time a story is drawn.
 The last walk is dropped when the added runbooks differ,
@@ -255,9 +257,12 @@ backend,
 project id,
 whether the task is a side-effect task (`sideEffect`,
 `shape.side_effect`,
-`docs/task-graph.md`) and whether it is an unsafe data reader (`reader`,
+`docs/task-graph.md`),
+whether it is an unsafe data reader (`reader`,
 `shape.unsafe_data_reader`,
-`docs/agents-reach.md`),
+`docs/agents-reach.md`) and whether its crewmate is served a builder's short text (`builder`,
+`docs/orchestrator-contract.md`,
+"What a builder is served"),
 all known at dispatch,
 and,
 for a review,
@@ -267,6 +272,9 @@ read each round.
 Each supplied selector must match; an omitted selector is unrestricted, and an empty selector matches nothing.
 The kinds selected by the testing runbook are data: plan, reproduce, implement, fix and chore on a project.
 Research, retrieval, review and the personal workspace receive none of that section.
+Testing rules, Rigor levels and Commit and PR naming hold a shorter section for a builder beside the full one, and each task is served one of the two.
+A section with no `builder` selector, such as one in a copy a person made before builders had their own, reaches both;
+a copy made since keeps the two apart ("Making a built-in yours").
 A runbook's optional projects list restricts its crew reach by project id.
 Its skills remain available on demand throughout that reach, independently of the narrower crew-section selectors.
 A manifest with several crew sections serves each one whose selector the facts match, in manifest order, so one runbook says one thing at Quick and another at Careful.
@@ -318,6 +326,7 @@ Plain skill files travel in the work session specification, so a work computer s
 Every work computer on the Secrets major supports these skills, and the existing work-major boundary refuses an older computer before it receives the task.
 Pi lists them through its existing resource loader, and Claude stages them through its existing explicit local-skill plugin door with settings sources off.
 Each session writes them in a staging folder of its own beside its record, so no session removes the files another open session of the task still reads (`src/core/session/stagingFolders.ts`, INF-2054).
+On Pi the folder is named after the conversation, so a reopened session's instructions name the same paths and Claude keeps accepting its earlier thinking (`docs/custom-api.md`).
 HTML parts stay beside their skill and can be read through the same file access.
 Only the folders a manifest lists in `panels` show as panels; panel source or parts anywhere else in a runbook show nothing.
 

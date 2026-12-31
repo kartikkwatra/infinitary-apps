@@ -1,4 +1,4 @@
-export type IntakeRule = "round" | "thank-yous" | "discord-feedback" | "discord-feedback-answers";
+export type IntakeRule = "round" | "thank-yous" | "discord-feedback" | "discord-feedback-answers" | "android-soak" | "android-build";
 export const PROMPTS: Record<IntakeRule, readonly string[]>;
 export const RULES: readonly IntakeRule[];
 export function ruleHash(lines: readonly string[]): string;

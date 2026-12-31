@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "你的帳號沒有權限",
+  "pathFaultFileMessage": "Infinitary 無法讀取 {file}：{cause}。你儲存的工作沒有被變更。",
+  "pathFaultFileNext": "請允許你的帳號讀取該檔案，然後重新開啟 Infinitary。",
+  "pathFaultFileTitle": "Infinitary 無法讀取你儲存的工作",
+  "pathFaultFolderMessage": "Infinitary 無法使用資料夾 {folder} 存放暫存檔案：{cause}。你儲存的工作沒有被變更。",
+  "pathFaultFolderNext": "請確認該資料夾存在、有可用空間，並且允許你的帳號寫入，然後重新開啟 Infinitary。",
+  "pathFaultFolderTitle": "Infinitary 無法使用它的暫存資料夾",
+  "pathFaultFull": "沒有可用空間",
+  "pathFaultMissing": "不存在",
+  "pathFaultReadOnly": "唯讀"
+}

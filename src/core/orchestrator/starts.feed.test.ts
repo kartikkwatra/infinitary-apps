@@ -15,6 +15,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import type { TaskGate } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
+import { downgradeLine } from "./starts";
 
 fakeCrewTimersEachTest();
 
@@ -85,5 +86,24 @@ describe("a cleared wait in the start feed", () => {
     expect(events.filter((event) => event.type === "firstmate_note")).toEqual([
       { type: "firstmate_note", text: `Starting "Read the meter" - ${ended}.` },
     ]);
+  });
+});
+
+// Outside issue #2408: the feed asked for a sign-in the address would refuse again.
+describe("a weaker model's start in the feed", () => {
+  it("names the address that refused when that is what holds the stronger one", () => {
+    const line = downgradeLine(
+      "Hull fittings",
+      "medium",
+      {
+        bucket: "high",
+        withheld: { provider: "anthropic-claude", reason: "signed_out" },
+      },
+      { source: "organization", said: "Only our own key works here.", accepted: true },
+    );
+    expect(line).toContain(
+      "Your organization's address for Claude refused the request. It said: “Only our own key works here.”",
+    );
+    expect(line).not.toContain("sign in again");
   });
 });

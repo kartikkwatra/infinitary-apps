@@ -83,7 +83,7 @@ describe("a story the host moves to a repaired version", () => {
     );
     expect(
       confirmed?.views.flatMap((shown) => shown.after.map((media) => media.applicability)),
-    ).toEqual(Array(19).fill(undefined));
+    ).toEqual(new Array(19).fill(undefined));
   });
 
   // Bounded check of the rule: the limit counts every word the author wrote and

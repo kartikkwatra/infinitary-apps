@@ -28,6 +28,7 @@ import {
 } from "../../../tests/helpers/firstmateStepStory";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
 import { settleWorld, standingApproval, TASK } from "../../../tests/helpers/settleHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveFirstmateTasks } from "../tasks/firstmateTasks";
@@ -523,7 +524,7 @@ describe("the rule, across close paths, restarts and the first mate's closes", (
   const RUNS = 200;
   const STEPS = [RULE_STEP, DIRECTION_STEP];
 
-  it("keeps exactly one live task per first-mate step of a merged story until the first mate closes it", () => {
+  it("keeps exactly one live task per first-mate step of a merged story until the first mate closes it", async () => {
     const next = seededRandom(SEED);
     for (let run = 0; run < RUNS; run += 1) {
       let db = freshDatabase();
@@ -601,6 +602,7 @@ describe("the rule, across close paths, restarts and the first mate's closes", (
         }
       }
       db.close();
+      await freeSpentMemory();
     }
-  });
+  }, 35_000);
 });

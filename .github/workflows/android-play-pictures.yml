@@ -101,7 +101,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   capture:
-    name: ${{ inputs.trigger }} · Capture ${{ matrix.profile }} Play pictures
+    name: ${{ inputs.trigger }} · Capture ${{ matrix.profile }} Play pictures (${{ matrix.share }}/3)
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -109,6 +109,8 @@ jobs:
       fail-fast: false
       matrix:
         profile: [medium_phone, medium_tablet, foldable_1_1, foldable_4_3]
+        # A phone's language takes about five minutes, so each job captures a third of the languages.
+        share: [1, 2, 3]
     steps:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -149,16 +151,26 @@ jobs:
           dpkg-deb -x "$package" "$RUNNER_TEMP/play-cli"
           echo "$RUNNER_TEMP/play-cli/usr/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Capture and export the localized sample
+      # Every language joins a disposable test home, which runs the desktop's real core (scripts/phone-test-home.ts).
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/electron-download
+      - name: Install the test home's packages
+        run: |
+          home="$RUNNER_TEMP/android-install-home"
+          mkdir -p "$home"
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
+          HOME="$home" node scripts/phone-files.ts
+      - name: Capture the app beside its test home
         env:
           PROFILE: ${{ matrix.profile }}
+          SHARE: ${{ matrix.share }}/3
         run: |
           android --version
           android sdk update emulator
-          node scripts/android-play-capture.ts "$PROFILE" "$RUNNER_TEMP/play-pictures"
+          node scripts/android-play-capture.ts "$PROFILE" "$RUNNER_TEMP/play-pictures" "$SHARE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: play-sample-${{ matrix.profile }}
+          name: play-sample-${{ matrix.profile }}-${{ matrix.share }}
           path: ${{ runner.temp }}/play-pictures
           retention-days: 3
           if-no-files-found: warn
@@ -167,7 +179,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ failure() }}
         with:
-          name: play-partial-${{ matrix.profile }}-attempt-${{ github.run_attempt }}
+          name: play-partial-${{ matrix.profile }}-${{ matrix.share }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/play-pictures
           retention-days: 3
           if-no-files-found: warn
@@ -202,6 +214,21 @@ jobs:
           pattern: play-sample-*
           merge-multiple: true
           path: packaging/play-store
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/electron-download
+      - name: Install the packages the pictures are drawn with
+        run: |
+          home="$RUNNER_TEMP/android-install-home"
+          mkdir -p "$home"
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
+      - uses: ./.github/actions/browser-chromium
+      # The headlines' Chinese, Japanese, Korean, Arabic and Cyrillic letters, which Space Grotesk does not draw.
+      - name: Install the other scripts' typefaces
+        run: bash scripts/apt-install.sh fonts-noto-cjk fonts-noto-core
+      - name: Draw the phone pictures' headlines above their screens
+        run: |
+          node scripts/play-store-pictures.ts packaging/play-store
+          rm -r packaging/play-store/screens
       - name: Check the localized words and every picture
         run: node scripts/android-release.ts check-listing packaging/play-store --move
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

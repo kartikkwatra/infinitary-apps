@@ -213,8 +213,8 @@ export async function googleWorld(
           allowsUse: () => false,
           switchMark: () => 0,
         }),
-        note: (taskId, text) =>
-          tasks.note(taskId, text, { news: false, feed: true, actor: "host" }),
+        note: (taskId, text, as) =>
+          tasks.note(taskId, text, { news: as?.news ?? false, feed: true, actor: "host" }),
       },
       now: () => clock.now,
       push: (view) => pushed.push(JSON.stringify(view)),

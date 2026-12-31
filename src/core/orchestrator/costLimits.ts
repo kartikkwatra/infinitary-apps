@@ -15,6 +15,7 @@ import { taskShortTitle } from "@shared/taskTitle";
 import type { CostHold, CostLimitStore } from "../storage/costLimitStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
+import { stopTurnSafely } from "./accountTurnStops";
 import type { InterruptSource, TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { HOST_CARD_PRIORITY } from "./hostCards";
@@ -346,30 +347,8 @@ export class CostLimits {
     for (const task of [...this.host.runtimes()]) {
       if (!task.turn.running || task.turn.closing || task.turn.pause) continue;
       if (!this.chain(task.id).some((record) => record.id === rootId)) continue;
-      this.stopSafely(task);
+      stopTurnSafely(this.options.inbox, task, "cost-limit");
     }
-  }
-
-  /**
-   * One crewmate's turn stops where nothing is lost, as for an update: the
-   * calls it runs finish and keep their results, and a lane row carries it
-   * on once the captain lets it go on (`turn-resumed`, stopped at the cost
-   * limit). Its end is a pause, never a failure (`turnComplete`). This Mac
-   * cannot ask a session on another computer for its safe stop: its abort
-   * ends a call still waiting on this Mac, as Interrupt does (docs/helper.md,
-   * "Lost contact").
-   */
-  private stopSafely(task: TaskRuntime): void {
-    const session = task.session;
-    if (!session) return;
-    const row = this.options.inbox.enqueue(task.id, {
-      facts: { kind: "turn-resumed", stopped: "cost-limit" },
-    });
-    task.turn.hold({ row, cost: true });
-    const stopped = session.stopSafely ? session.stopSafely() : session.abort();
-    void Promise.resolve(stopped).catch((caught: unknown) => {
-      console.warn("[crew] a turn at its cost limit could not be stopped:", caught);
-    });
   }
 
   private chain(taskId: string): TaskRecord[] {

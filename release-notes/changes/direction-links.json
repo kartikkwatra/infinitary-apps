@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "direction-links",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Cards link to your directions instead of quoting them",
+      "body": "A card that merges under one of your standing directions, or leaves a merge to you because of one, now names the direction by its id, as a link. Rest on it, or reach it with Tab, to read the whole direction beside the card. Click it or press Enter to open it in Knowledge. If the direction changes later, a new card's link still shows the words it went by. Cards you already have get the link too.",
+      "picture": {
+        "dark": "direction-links-dark.webp",
+        "light": "direction-links-light.webp",
+        "alt": "A card's merge line naming a standing direction by its id, with the direction's whole words open beside the card"
+      },
+      "docsSite": ["knowledge"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

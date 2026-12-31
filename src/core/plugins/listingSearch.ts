@@ -8,6 +8,7 @@ import {
   sameLogin,
 } from "@shared/listings";
 import { newestListed } from "@shared/newestListed";
+import { versionNote } from "@shared/versionNotes";
 
 /**
  * The one search of the public list (docs/personal-panels.md, "Finding one"):
@@ -204,10 +205,15 @@ export function listedRow(listing: Listing) {
   };
 }
 
-/** What an item's page says of its listing beyond the row: its versions newest first, and a withdrawal. */
-export function listedHistory({ versions, withdrawn }: Listing) {
+/** What an item's page says of its listing beyond the row: its versions newest first with their notes, and a withdrawal. */
+export function listedHistory({ versions, withdrawn }: Listing, changes = "") {
   return {
-    versions: versions.map(({ version, listedOn }) => ({ version, listedOn })).reverse(),
+    versions: versions
+      .map(({ version, listedOn }) => {
+        const note = versionNote(changes, version);
+        return { version, listedOn, ...(note ? { note } : {}) };
+      })
+      .reverse(),
     ...(withdrawn ? { withdrawn } : {}),
   };
 }

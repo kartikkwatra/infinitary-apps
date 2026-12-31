@@ -209,12 +209,18 @@ test("a card maximizes into the window and comes back with its page, answers, re
       // Point at leads a replyable card's head, before the menu (INF-9039).
       await page.keyboard.press("Shift+Tab");
       await expect(sizeControl(page, POINT_AT)).toBeFocused();
+      // Read past its title, the card's head holds the title's name, which goes back to it (INF-23114).
+      const backToTitle = shownEntry(page).locator("[data-card-back-to-title]");
+      await page.keyboard.press("Shift+Tab");
+      await expect(backToTitle).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await expect
         .poll(() =>
           page.evaluate(() => document.activeElement?.closest("[data-card-pager]") !== null),
         )
         .toBe(true);
+      await page.keyboard.press("Tab");
+      await expect(backToTitle).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(sizeControl(page, POINT_AT)).toBeFocused();
       await page.keyboard.press("Tab");

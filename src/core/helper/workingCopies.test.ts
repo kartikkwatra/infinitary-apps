@@ -374,6 +374,36 @@ describe("the working copies a computer that runs work keeps", () => {
     expect(copies.list()).toEqual(["t-one", "t-two"]);
   });
 
+  // Outside issue #3589, part 1: the copy was rerouted to the second project
+  // instead, so its history and clone stayed the first project's.
+  it("makes a new copy in the second project when a task prepared for the first moved there before it ran, and saves the first one's work", async () => {
+    const first = await project();
+    const second = await project();
+    writeFileSync(join(second.seed, "README.md"), "# relay\n");
+    const secondMain = await commitAll(second.seed, "docs: name the relay");
+    await git(second.seed, ["push", "--quiet", "origin", "HEAD:main"]);
+    const { copies } = computer();
+    const branch = "feat/send-pushes";
+    const prepare = (origin: string) =>
+      copies.prepare("t-moved", { origin }, undefined, undefined, branch);
+    const { dir } = await prepare(first.origin);
+    const firstClone = await git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    writeFileSync(join(dir, "draft.ts"), "export const draft = 1;\n");
+
+    expect(await prepare(second.origin)).toMatchObject({ dir, branch });
+
+    expect(await git(dir, ["rev-parse", "HEAD"])).toBe(secondMain);
+    expect(await git(dir, ["status", "--porcelain"])).toBe("");
+    expect(await git(firstClone, ["show", "refs/infinitary/kept/t-moved:draft.ts"])).toBe(
+      "export const draft = 1;",
+    );
+    await git(dir, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
+    expect(await git(second.origin, ["rev-parse", `refs/heads/${branch}`])).toBe(secondMain);
+    expect(await git(first.origin, ["for-each-ref", "--format=%(refname)"])).toBe(
+      "refs/heads/main",
+    );
+  });
+
   // INF-18976's goal: "A missing runtime refuses the start, says what passes and never falls back
   // to a working copy", on every computer that runs work.
   it("makes nothing for a task whose container runtime is not ready, and a clone of its own once it is", async () => {
@@ -560,6 +590,28 @@ describe("the working copies a computer that runs work keeps", () => {
     const read = await copies.revision("t-part", approved, later);
     expect(read.builtOn).toBeUndefined();
     expect(read).toMatchObject({ changedFiles: ["export.ts"], changeLines: { base: main } });
+  });
+
+  // INF-12199: the checklist of a review here named every file of the batch version under the change.
+  it("answers what a change built on a batch version changed, and the commit to read it from", async () => {
+    const { origin, main } = await project();
+    const { copies } = computer();
+    const { dir } = await copies.prepare("t-batch", { origin });
+    writeFileSync(join(dir, "readings.ts"), "export const readings = 1;\n");
+    const version = await commitAll(dir, "feat: add the readings");
+    writeFileSync(join(dir, "meter.ts"), "export const meter = 'short';\n");
+    const head = await commitAll(dir, "fix: trim the meter words");
+    expect((await copies.revision("t-batch", head, undefined, [version])).onBatch).toEqual({
+      from: version,
+      changedFiles: ["meter.ts"],
+    });
+    // A change that does not hold the version is read from the default branch.
+    await git(dir, ["reset", "--quiet", "--hard", main]);
+    writeFileSync(join(dir, "meter.ts"), "export const meter = 'short';\n");
+    const apart = await commitAll(dir, "fix: trim the meter words");
+    const read = await copies.revision("t-batch", apart, undefined, [version]);
+    expect(read.onBatch).toBeUndefined();
+    expect(read.changedFiles).toEqual(["meter.ts"]);
   });
 
   it("starts a later task from the origin's newest commit, fetched first", async () => {

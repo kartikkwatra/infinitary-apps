@@ -1,0 +1,6 @@
+A hook in a crewmate's `hooks` (`personal-hooks.md`) may carry `args`: the arguments of a person's hook in Claude Code's exec form, each a text or a kept copy's place, while its `parts` hold the one program they start.
+Such a computer starts that program with exactly those arguments and no shell.
+The home sends no message to a computer without the change while the task has such a hook turned on, since that computer would run the hook's command alone, so the task waits there until it updates.
+A person's hook turned on before the home read its `args` or `shell` carries `refuse`, as one turned on with no copy of its script does (`hook-bare-script.md`).
+`inf:settings:hooks:get` and `inf:settings:hooks:change` answer a hook with `args`, each as written with the place of its kept copy, `if`, Claude Code's rule as written, which Infinitary does not read, and `notRunField`, the field that keeps a hook from running as written (`args` or `shell`) beside `notRun: "type"`; an approved copy may carry `fieldMissed`, the field the person was not shown when they turned it on.
+A view without the change shows such a hook's command with none of these, and one that does not run with the reason for `type`.

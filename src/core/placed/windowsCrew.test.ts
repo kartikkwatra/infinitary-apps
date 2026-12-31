@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { appProcesses, savedTasks, WindowsCrew, type WindowsCrewHost } from "./windowsCrew";
-import type { CrewTask, SavedCrewTask } from "./windowsProcesses";
+import type { CrewRefusal, CrewTask, SavedCrewTask } from "./windowsProcesses";
 
 /**
  * #480 (INF-11789's plan, part 3): every task program on a Windows PC is held
@@ -33,7 +33,7 @@ function lab() {
   const state = {
     now: 1_797_530_000_000,
     limits: [] as number[],
-    refusals: [] as { pid: number; task: CrewTask }[],
+    refusals: [] as CrewRefusal[],
     commits: new Map<number, number>([
       ...APP_COMMITS,
       [HOG_SHELL, 41_000_000],
@@ -132,6 +132,21 @@ describe("the Windows crew's memory limit", () => {
     state.refusals.push({ pid: HOG, task: HOG_TASK });
     crew.look();
     expect(crew.reading()?.events.map(({ id }) => id)).toEqual(["lab-1", "lab-2"]);
+  });
+});
+
+describe("what a refused run had committed (#3556)", () => {
+  it("is in the refusal's event, at the figure Windows had counted by its last refusal", () => {
+    const { state, crew } = lab();
+    crew.open();
+
+    state.refusals.push(
+      { pid: HOG, task: HOG_TASK, peakBytes: 5_300_000_000 },
+      { pid: HOG, task: HOG_TASK, peakBytes: 5_458_886_656 },
+    );
+    crew.look();
+
+    expect(crew.reading()?.events).toMatchObject([{ committedPeakBytes: 5_458_886_656 }]);
   });
 });
 

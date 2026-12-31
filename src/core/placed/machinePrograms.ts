@@ -23,6 +23,23 @@ export const MACHINE_PROGRAMS: readonly string[] = [
   "launchd_sim",
 ];
 
+/**
+ * The programs that start a guest system on a Mac and stay above it, by their
+ * whole names: ending one can end its machine.
+ */
+export const MACHINE_HOSTS: readonly string[] = [
+  "tart",
+  "limactl",
+  "colima",
+  "UTM",
+  "VBoxHeadless",
+  "vmware-vmx",
+  "prl_vm_app",
+];
+
+/** A Mac lists a program's name cut at 31 characters. */
+export const MAC_NAME_LENGTH = 31;
+
 /** Linux lists a program's name cut at 15 characters. */
 const LINUX_NAME_LENGTH = 15;
 
@@ -67,7 +84,7 @@ export async function readMachinePrograms(
   const platform = hostPlatform();
   if (platform === "darwin") {
     const uid = process.getuid?.();
-    const pattern = `/^(${programs.map((program) => escapeRegex(program.slice(0, 31))).join("|")})/`;
+    const pattern = `/^(${programs.map((program) => escapeRegex(program.slice(0, MAC_NAME_LENGTH))).join("|")})/`;
     const listed = await readLsof(
       ["-a", ...(uid === undefined ? [] : ["-u", String(uid)]), "-c", pattern, "-F", "pn"],
       { timeoutMs: RESOURCE_READ_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },

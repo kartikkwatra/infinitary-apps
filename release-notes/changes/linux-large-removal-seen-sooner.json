@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "linux-large-removal-seen-sooner",
+      "kind": "fix",
+      "area": "other",
+      "title": "Infinitary notices sooner when you delete a large panel's folder on Linux",
+      "body": "When your first mate runs on Linux and you delete a folder with many thousands of files from the workspace that holds your panels, Infinitary now sees it is gone in about half a second. Before, it took several seconds, and longer on a busy computer.",
+      "noPicture": "Nothing on screen looks different: the same change is seen sooner.",
+      "noDocsSite": "No docs site page describes how soon a folder removed from the workspace is seen.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

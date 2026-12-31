@@ -245,10 +245,10 @@ export type ClaudeAuthBackendOptions = {
   pasteCode?: boolean;
   /**
    * Claude access an organization or the person set up for Claude Code (a
-   * token command, `claudeAccess.ts`). Production reads it with the client
-   * library's own settings reader; a test that injects `readStore` or
-   * `available` and not this gets none, so no unit test reads the
-   * developer's own Claude settings.
+   * token command or an address's own key, `claudeAccess.ts`). Production
+   * reads it with the client library's own settings reader; a test that
+   * injects `readStore` or `available` and not this gets none, so no unit
+   * test reads the developer's own Claude settings.
    */
   access?: () => Promise<ClaudeAccessRead>;
   /**
@@ -320,9 +320,9 @@ export class ClaudeAuthBackend implements AccountBackend {
   }
 
   /**
-   * The token command the client would sign in with, when an organization
-   * or the person set one up for Claude Code. It comes ahead of a
-   * subscription sign-in, as it does in the client.
+   * The token command, or the address's own key, the client would sign in
+   * with, when an organization or the person set one up for Claude Code. It
+   * comes ahead of a subscription sign-in, as it does in the client.
    */
   async access(): Promise<ClaudeAccess | undefined> {
     return (await this.readAccess()).access;
@@ -879,8 +879,9 @@ export class ClaudeAuthBackend implements AccountBackend {
   private async renewOnce(
     account: AccountRef,
   ): Promise<RenewalOutcome & { step?: ClaudeRenewalStep }> {
-    // The client runs the token command again itself after a refusal; the
-    // app has nothing of its own to renew.
+    // The client runs the token command again itself after a refusal, and an
+    // address's own key changes only in the settings; the app has nothing of
+    // its own to renew.
     if (await this.access()) return { outcome: "unsupported" };
     const dir = this.folderOf(account);
     const claimed = await tryExclusiveStoreTask(
@@ -954,11 +955,12 @@ export class ClaudeAuthBackend implements AccountBackend {
   async health(account: AccountRef): Promise<CredentialHealth> {
     const client = await this.client();
     const version = client.state === "missing" ? undefined : client.version;
-    const { access, gateway } = await this.readAccess();
-    // A token command set up for Claude Code is what the client signs in
-    // with, ahead of any subscription in the store: the store is not read,
-    // and the access's digest is the login a refusal is recorded under. An
-    // address alone leaves the subscription serving, through that address.
+    const { access, gateway, route } = await this.readAccess();
+    // A token command or an address's own key set up for Claude Code is what
+    // the client signs in with, ahead of any subscription in the store: the
+    // store is not read, and the access's digest is the login a refusal is
+    // recorded under. An address alone leaves the subscription serving,
+    // through that address.
     const health: CredentialHealth = access
       ? {
           state: "healthy",
@@ -966,7 +968,7 @@ export class ClaudeAuthBackend implements AccountBackend {
           access: access.source,
           stamp: { login: `access:${access.digest}`, ...(version ? { client: version } : {}) },
         }
-      : await this.subscriptionHealth(account, version, gateway);
+      : await this.subscriptionHealth(account, version, gateway, route);
     // The client is a fact beside the credential (F14): a live login with
     // no client to run it is degraded with the sentence, never a sign-out,
     // and a sign-out stays a sign-out whatever the client's state.
@@ -987,9 +989,12 @@ export class ClaudeAuthBackend implements AccountBackend {
     account: AccountRef,
     version: string | undefined,
     gateway: ClaudeAccessSource | undefined,
+    route: string | undefined,
   ): Promise<CredentialHealth> {
+    const stored = await this.storeHealth(this.folderOf(account), version);
     const health = {
-      ...(await this.storeHealth(this.folderOf(account), version)),
+      ...stored,
+      ...(route ? { stamp: { ...stored.stamp, route } } : {}),
       ...(gateway ? { gateway } : {}),
     };
     return { ...health, claudeLogin: readOwnFolder(account.dir) ? "own-folder" : "terminal" };

@@ -26,6 +26,9 @@ import { projectBlockSchema } from "./projectBlocks";
 import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
 import { computerSignInsSchema } from "./signIns";
 
+/** How long a crewmate's words on what its sandbox lacks may be: they are quoted inside one line. */
+export const SANDBOX_LACKS_MAX = 300;
+
 /** Work platforms only; a paired phone or an unsupported OS is not a worker. */
 export const placementSystemSchema = z.enum(["macos", "linux"]);
 export type PlacementSystem = z.infer<typeof placementSystemSchema>;
@@ -416,6 +419,33 @@ export function placementSignInWait(provider: string): PlacementWait {
  */
 export function placementSourceHomeWait(task: string, computer: string): PlacementWait {
   return waitSaid("other", saidPart("placeSourceHomeWait", { task, computer }));
+}
+/** Each refusal of a cloud sandbox as a task whose Runs on names one waits it out. */
+const CLOUD_WAITS = {
+  crewmateCloudNone: "placeCloudNoneWait",
+  crewmateCloudWindowsHere: "placeCloudWindowsWait",
+  crewmateCloudNotServed: "placeCloudNotServedWait",
+  crewmateCloudNotAllowed: "placeCloudNotAllowedWait",
+  crewmateCloudPaused: "placeCloudPausedWait",
+  crewmateCloudKeyRefused: "placeCloudKeyRefusedWait",
+  crewmateCloudLimit: "placeCloudLimitWait",
+} as const;
+/**
+ * The wait of a task whose Runs on names a cloud sandbox that cannot take it
+ * now (docs/helper.md, "Runs on"): it never runs on a computer instead, and
+ * starts by itself once `refused`, the words of a start stopped for the same
+ * reason, no longer holds.
+ */
+export function placementCloudWait(refused: SaidPart): PlacementWait {
+  const wait = CLOUD_WAITS[refused.m as keyof typeof CLOUD_WAITS];
+  return waitSaid("other", wait ? ({ ...refused, m: wait } as SaidPart) : refused);
+}
+/** The same wait for the model the captain named, or, with none named, for any that works there. */
+export function placementCloudModelWait(model: string | undefined): PlacementWait {
+  return waitSaid(
+    "model",
+    model ? saidPart("placeCloudNamedModelWait", { model }) : saidPart("placeCloudModelWait"),
+  );
 }
 /** Room on the computers that could take a task, all of it set aside for other tasks that are starting. */
 export const HELD_ROOM_WAIT = waitSaid("room", saidPart("placeHeldRoomWait"));
@@ -978,6 +1008,10 @@ export function placementCandidateLines(snapshot: PlacementSnapshot): string[] {
  * `waited`: the app asked it itself, because the task's heavy run had waited
  * that many whole minutes in `from`'s line and `to` had room
  * (docs/heavy-runs.md, "Waiting work that moves"); `by` is then `firstmate` too.
+ * `lacks`: the app asked it itself, because the task's crewmate said the cloud
+ * sandbox Automatic picked lacks this
+ * (docs/helper/off-a-cloud-sandbox.md); `by` is then `firstmate` too.
+ * `from` is `cloud` for a task that leaves its cloud sandbox.
  */
 export const computerMoveSchema = z.object({
   from: z.string().min(1),
@@ -1003,6 +1037,7 @@ export const computerMoveSchema = z.object({
     })
     .optional(),
   waited: z.number().int().nonnegative().optional(),
+  lacks: z.string().min(1).max(SANDBOX_LACKS_MAX).optional(),
 });
 export type ComputerMove = z.infer<typeof computerMoveSchema>;
 

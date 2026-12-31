@@ -6,6 +6,11 @@ import * as m from "@shared/i18n/messages.generated";
 import { isTailscaleDialTarget } from "@shared/tailscale";
 import type { ReachResult, ReachWhy } from "./reach";
 
+/** A path longer than its line has room for keeps its end, which names the program, file or folder. */
+function endOf(path: string): string {
+  return path.length > 300 ? `…${path.slice(-299)}` : path;
+}
+
 /** A size as the Ready list writes it: gigabytes of 1024 cubed bytes to one place, megabytes below one. */
 function size(bytes: number): string {
   const gb = bytes / 1024 ** 3;
@@ -216,13 +221,8 @@ export const HOME_MOVE_WORDS = {
       integrations: formatList(kinds),
       computer: name,
     }),
-  /** A path longer than the line has room for keeps its end, which names the program. */
   programMissing: (server: string, program: string, computer: string) =>
-    m.devicesMoveProgramMissing({
-      server,
-      program: program.length > 300 ? `…${program.slice(-299)}` : program,
-      computer,
-    }),
+    m.devicesMoveProgramMissing({ server, program: endOf(program), computer }),
   uncommitted: (path: string) => m.devicesMoveReadyUncommitted({ path }),
   started: (name: string) => `Moving your first mate to ${name}.`,
   cancelling: "Cancelling the move.",
@@ -273,6 +273,24 @@ export const HOME_MOVE_WORDS = {
   notStarted: (name: string) => `${name} could not start your first mate.`,
   taskStopped: (handle: string) =>
     `The move of ${handle} stopped before it reached the other computer.`,
-  failedAfterStop: (name: string, why: string) =>
-    `Your first mate could not move to ${name}. It starts again on ${HERE.this} with nothing lost. ${why}`,
+  /** The undo there waits for a file it cannot move or remove. */
+  undoHeld: (name: string, path: string) =>
+    homeMoveText(m.devicesMoveUndoHeld({ computer: name, path: endOf(path) })),
+  /**
+   * `kept` is the folder there with what a first mate wrote before the undo,
+   * null when it wrote nothing, and absent from a computer that cannot say.
+   * `why` is null when an app that started again never heard it.
+   */
+  failedAfterStop: (name: string, why: string | null, kept: { dir: string } | null | undefined) => {
+    const ended = { computer: name, why: why ?? "" };
+    const text =
+      kept === null
+        ? `Your first mate could not move to ${name}. It starts again on ${HERE.this} with nothing lost. ${ended.why}`
+        : homeMoveText(
+            kept
+              ? m.devicesMoveUndoneKept({ ...ended, folder: endOf(kept.dir) })
+              : m.devicesMoveUndone(ended),
+          );
+    return text.trimEnd();
+  },
 };

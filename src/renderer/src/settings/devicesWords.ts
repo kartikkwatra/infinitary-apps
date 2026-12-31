@@ -65,6 +65,9 @@ export const WAYS_WORDS = {
   get internetLine() {
     return m.settingsDevicesWaysInternetLine();
   },
+  get internetOpen() {
+    return m.settingsDevicesWaysInternetOpen();
+  },
   get foot() {
     return m.settingsDevicesWaysFoot();
   },

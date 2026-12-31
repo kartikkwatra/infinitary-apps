@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
 import type { Plugin } from "vite";
 import { asciiSourcePlugin } from "./scripts/ascii-source";
+import { browserCopyPlugin } from "./scripts/browser-copy";
 import {
   buildFolderWatchHelper,
   buildFseventsdRestartHelper,
@@ -14,6 +15,7 @@ import { bundleCatalogFencePlugin } from "./scripts/bundle-catalog-fence";
 import { BUNDLED_PACKAGES, bundledPackagesPlugin } from "./scripts/bundled-packages";
 import { frameLibPlugin } from "./scripts/frame-lib";
 import { writeCompiledMessages } from "./scripts/generate-messages";
+import { completeMigrationOrder } from "./scripts/migration-list";
 import { minifyMainPlugin } from "./scripts/minify-main";
 import { pageBundleFencePlugin } from "./scripts/page-bundle-fence";
 import { webBridgePlugin } from "./scripts/web-bridge";
@@ -24,6 +26,8 @@ import { PRODUCTION_CSP } from "./src/shared/csp";
 // The catalogs' compiled modules are built, never committed (docs/i18n.md,
 // "The catalog"): every build and dev run compiles the catalogs first.
 writeCompiledMessages(__dirname);
+// Before the bundler reads the core (scripts/migration-list.ts).
+completeMigrationOrder(__dirname);
 
 /**
  * Injects the section 4 CSP as a meta fallback into each built page.
@@ -226,6 +230,8 @@ export default defineConfig({
       ]),
       // The browser door's page entry, built on its own into out/web (scripts/web-bridge.ts).
       webBridgePlugin(__dirname, resolve(__dirname, "out/web")),
+      // The door's packed copy of both, which only a browser gets (scripts/browser-copy.ts).
+      browserCopyPlugin(__dirname),
     ],
   },
 });

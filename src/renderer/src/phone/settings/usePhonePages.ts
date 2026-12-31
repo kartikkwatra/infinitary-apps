@@ -84,13 +84,14 @@ export function usePhonePages(mac: ViewMac) {
   if (usage && usage !== lastUsage) setLastUsage(usage);
 
   const { refresh: readRepos } = repos;
+  const { events } = api;
   useEffect(
     () =>
-      api.events.on((event) => {
+      events.on((event) => {
         if (/^repo_(setup|unregistered|configured|runs_on|batch)$/.test(event.type))
           void readRepos();
       }),
-    [readRepos],
+    [events, readRepos],
   );
 
   return {

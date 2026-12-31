@@ -654,6 +654,8 @@ export async function startGoogleStandIn() {
     },
     /** The keys Google issued and has not revoked; a test asserts none reaches a reader. */
     issued: () => [...live.keys(), ...grants.keys()],
+    /** The lasting keys Google would still renew. */
+    lasting: () => [...grants.keys()],
     /** A message arrives in the inbox; answers its id. */
     deliver(arriving: Arriving): string {
       const id = hexId();

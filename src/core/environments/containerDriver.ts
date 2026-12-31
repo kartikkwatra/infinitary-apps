@@ -15,6 +15,7 @@ import {
 } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { SIZES, Tart } from "../../../worker-environments/drivers/tart/tart.ts";
 import type { Platform } from "../../../worker-environments/lib/protocol.ts";
+import type { Handlers } from "../../../worker-environments/lib/serve.ts";
 import { hostEnv } from "../hostEnv";
 import { type Connection, DriverHost } from "./driverHost";
 
@@ -67,8 +68,9 @@ export type ContainerHostOptions = {
 };
 
 /** A driver's serve face without its process: the same methods, called here. */
-export function inProcess(driver: ContainerDriver): Connection {
-  const handlers = driver.handlers();
+export const inProcess = (driver: ContainerDriver) => handled(driver.handlers());
+
+export function handled(handlers: Handlers): Connection {
   return {
     lost: false,
     request: (method, params) => {

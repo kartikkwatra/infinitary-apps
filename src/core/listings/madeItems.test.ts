@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
-import { madeItems } from "./madeItems";
-import { shareMarker, TAKE_BACK_MARKER } from "./shareFromApp";
+import { type ItemLink, madeItems } from "./madeItems";
+import { BRING_MARKER, shareMarker, TAKE_BACK_MARKER } from "./shareFromApp";
 
 /**
  * Settings, Community's Mine (the approved plan for tabs there): "a listing
@@ -37,6 +37,7 @@ function world() {
     listings: Listing[] | null,
     login: string | undefined = "octo-cat",
     adds?: ListedAdds,
+    links: ItemLink[] = [],
   ) => {
     const [made] = await madeItems({
       items: async () => [CLOCK],
@@ -44,6 +45,7 @@ function world() {
       held: async () => listings,
       facts: async () => ({ adds: null, of: () => (adds ? { adds } : {}) }),
       tasks,
+      links: () => links,
     });
     return made as MineItem;
   };
@@ -97,6 +99,7 @@ describe("What the person made, as it stands in the public list", () => {
             held: async () => listings,
             facts: async () => ({ adds: null, of: () => ({}) }),
             tasks,
+            links: () => [],
           }).then(([made]) => made as MineItem);
           const said = JSON.stringify({ login, kind, id, author, reason });
           expect(version, said).toBe(own ? "1.1.0" : undefined);
@@ -137,6 +140,36 @@ describe("What the person made, as it stands in the public list", () => {
     expect(await read([listing()])).not.toHaveProperty("adds");
   });
 
+  // The approved plan for linked copies: "leaves ownListing the one owner; it reads the record first, then the name".
+  it("follows the item's saved link before its name, signed in or not", async () => {
+    const { read } = world();
+    const link: ItemLink = {
+      listing: "octo-clock",
+      kind: "panel",
+      item: CLOCK.id,
+      repositoryId: 123_456_789,
+      author: "octo-cat",
+    };
+    const linked = listing({ id: "octo-clock" });
+    const named = listing({ repositoryId: 5 });
+    for (const login of ["octo-cat", undefined])
+      expect(await read([named, linked], login, undefined, [link])).toMatchObject({
+        stands: "shared",
+        listing: "octo-clock",
+      });
+    // GitHub's number says whose it is, whatever the account is called now.
+    const renamed = listing({ id: "octo-clock", author: "octo" });
+    expect((await read([renamed], "octo", undefined, [link])).listing).toBe("octo-clock");
+    const elses = listing({ id: "octo-clock", author: "sam-r", repositoryId: 6 });
+    expect((await read([elses], "octo-cat", undefined, [link])).stands).toBe("unshared");
+    // A listing linked to another item, or to none of them, is not this one's by name.
+    for (const item of ["other-clock", null])
+      expect(
+        (await read([listing()], "octo-cat", undefined, [{ ...link, listing: CLOCK.id, item }]))
+          .stands,
+      ).toBe("unshared");
+  });
+
   it("says what the item's open share task was asked for, until it closes", async () => {
     const { tasks, read } = world();
     seedTask(tasks, { id: "sharing", title: "Share Tokyo", status: "running" });
@@ -144,6 +177,9 @@ describe("What the person made, as it stands in the public list", () => {
     expect(await read([])).toMatchObject({ stands: "unshared", open: "share" });
     tasks.replaceMarkers("sharing", [shareMarker(CLOCK), TAKE_BACK_MARKER], "host");
     expect(await read([listing()])).toMatchObject({ stands: "shared", open: "take-back" });
+    tasks.replaceMarkers("sharing", [shareMarker(CLOCK), BRING_MARKER], "host");
+    // An app from before Bring it in knows only the two older words, so the new one stands beside them.
+    expect(await read([listing()])).toMatchObject({ open: "share", bringing: true });
     tasks.close("sharing", { status: "dropped", reason: "discarded", actor: "captain" });
     expect(await read([listing()])).not.toHaveProperty("open");
     // Another item's share is not this one's.

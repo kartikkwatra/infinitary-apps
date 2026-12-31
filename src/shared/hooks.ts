@@ -4,8 +4,8 @@ import { z } from "zod";
  * A person's own hooks for crew work (docs/hooks.md): commands written for
  * Claude Code's hooks that Infinitary runs itself at the action gate, before
  * and after each crewmate call on every model. Off until the person turns
- * Hooks on in Settings, General, and only a kept copy of what they approved
- * there runs.
+ * Hooks on in Settings, General, and only what they approved there runs: a
+ * kept copy, or a native program where it is installed while it is unchanged.
  */
 
 /** The moments a hook runs at: before a call, which it may stop, and after one, whose result it may fail. */
@@ -44,13 +44,19 @@ export const hookFileSchema = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   size: z.number().int().nonnegative(),
   exec: z.boolean(),
+  /**
+   * A native program, which runs where it is installed, since it loads the
+   * libraries beside it, and only while its bytes have this fingerprint.
+   * Absent for a file that runs from its kept copy.
+   */
+  program: z.literal(true).optional(),
 });
 export type HookFile = z.infer<typeof hookFileSchema>;
 
 /**
  * A hook's command line as it runs: its text, with each file it names
- * replaced by that file's kept copy (`{ file }` is an index into the
- * hook's files).
+ * replaced by that file's kept copy, or by a program's own path (`{ file }`
+ * is an index into the hook's files).
  */
 export const hookPartSchema = z.union([
   z.string().max(HOOK_COMMAND_MAX),
@@ -73,6 +79,23 @@ export const HOOK_NOT_RUN = [
 export const hookNotRunSchema = z.enum(HOOK_NOT_RUN);
 export type HookNotRun = z.infer<typeof hookNotRunSchema>;
 
+/**
+ * A field of a hook that Infinitary cannot run as written: `args` that is
+ * not a list of texts, or a `shell` other than `bash`. A field of its own
+ * beside `notRun`, since a new member of that closed list would break the
+ * views built before it.
+ */
+export const hookFieldSchema = z.enum(["args", "shell"]);
+export type HookField = z.infer<typeof hookFieldSchema>;
+
+/** One of a hook's arguments as written, and the kept copy of the file it names, which runs in its place. */
+export const hookArgSchema = z.object({
+  text: z.string().max(HOOK_COMMAND_MAX),
+  /** An index into the hook's files. */
+  file: z.number().int().nonnegative().optional(),
+});
+export type HookArg = z.infer<typeof hookArgSchema>;
+
 /** One hook as a source holds it now. */
 export const foundHookSchema = z.object({
   /** Stable while the hook keeps its source, project, moment, matcher and place among its matcher's hooks. */
@@ -86,21 +109,39 @@ export const foundHookSchema = z.object({
   matcher: z.string().max(1024),
   type: z.string().max(64),
   command: z.string().max(HOOK_COMMAND_MAX),
+  /**
+   * Claude Code's exec form: `command` is one program, started with exactly
+   * these and no shell. Absent for a command line; empty is a program
+   * started with none.
+   */
+  args: z.array(hookArgSchema).optional(),
+  /** Claude Code's `if` rule as written, which Infinitary does not read, so the hook runs on every call its matcher covers. */
+  if: z.string().max(HOOK_COMMAND_MAX).optional(),
   /** Its time limit in seconds, its own or the default. */
   timeout: z.number().int().positive(),
   files: z.array(hookFileSchema),
+  /** The command line, or the one program of a hook with `args`. */
   parts: z.array(hookPartSchema),
   /** Absent when it runs; otherwise why it does not. */
   notRun: hookNotRunSchema.optional(),
+  /** The field Infinitary cannot run as written; `notRun` is then `type`, which a view that does not know this field shows. */
+  notRunField: hookFieldSchema.optional(),
   /** What it holds now, which Turn on names, so the home refuses one that changed since it was shown. */
   fingerprint: z.string().min(1).max(128),
 });
 export type FoundHook = z.infer<typeof foundHookSchema>;
 
 /** A hook the person turned on: the copy that runs, as they saw it. */
-export const approvedHookSchema = foundHookSchema
-  .omit({ notRun: true })
-  .extend({ event: hookEventSchema, approvedAt: z.number() });
+export const approvedHookSchema = foundHookSchema.omit({ notRun: true, notRunField: true }).extend({
+  event: hookEventSchema,
+  approvedAt: z.number(),
+  /**
+   * The field its source held when Infinitary did not read it yet, so the
+   * person was shown, and turned on, the command alone. It never runs: it
+   * stops every call it covers until they turn the hook on again, or off.
+   */
+  fieldMissed: hookFieldSchema.optional(),
+});
 export type ApprovedHook = z.infer<typeof approvedHookSchema>;
 
 /** A hook written in Settings. */
@@ -130,20 +171,30 @@ export const hookRunSchema = z.object({
    */
   organization: z.literal(true).optional(),
   /**
-   * Why an organization's hook cannot run as written: it stops every call
-   * it covers before a call, and fails every result after one, with these
-   * words, as a hook that cannot start does.
+   * Why an organization's hook cannot run as written, or a person's was
+   * turned on before Infinitary read its `args` or `shell`, or with no copy
+   * of a script it runs: it stops every call it covers before a call, and
+   * fails every result after one, with these words, as a hook that cannot
+   * start does.
    */
   refuse: z.string().max(512).optional(),
   event: hookEventSchema,
   matcher: z.string().max(1024),
   timeout: z.number().int().positive().max(HOOK_TIMEOUT_MAX_SECONDS),
   parts: z.array(hookPartSchema),
+  /**
+   * The arguments of a hook in Claude Code's exec form, whose `parts` hold
+   * its one program: it starts with exactly these, with no shell
+   * (`hook-args.md`).
+   */
+  args: z.array(hookPartSchema).optional(),
   files: z.array(
     z.object({
       sha256: z.string().regex(/^[0-9a-f]{64}$/),
       name: z.string().min(1).max(255),
       exec: z.boolean(),
+      /** A native program's path, where it is installed and runs; no copy of it is kept (`hook-programs-in-place.md`). */
+      program: z.string().min(1).max(4096).optional(),
     }),
   ),
 });
@@ -181,22 +232,43 @@ export const organizationHookRowSchema = z.object({
   notRun: z.enum(["event", "type"]).optional(),
   /** Why it stops every call it covers. */
   problem: organizationHookProblemSchema.optional(),
+  /**
+   * The hook asks for a shell Infinitary does not use; `problem` is then
+   * `args`, which a view that does not know this field shows. A field of
+   * its own, since a new member of that closed list would break those views.
+   */
+  problemField: z.literal("shell").optional(),
   /** Claude Code's `if` rule as the policy writes it, which Infinitary does not read. */
   if: z.string().max(HOOK_COMMAND_MAX).optional(),
 });
 export type OrganizationHookRow = z.infer<typeof organizationHookRowSchema>;
 
-/** A row's state in the list: off, on (its approved copy runs), or on with a source that changed since. */
+/** A row's state in the list: off, on, or on with a source that changed or went since. */
 export const HOOK_STATES = ["off", "on", "changed", "removed"] as const;
 export type HookState = (typeof HOOK_STATES)[number];
 
 export const hookRowSchema = z.object({
   hook: foundHookSchema,
   state: z.enum(HOOK_STATES),
-  /** The copy that runs, when it differs from what the source holds now. */
+  /** What was turned on, when it differs from what the source holds now. */
   approved: approvedHookSchema.optional(),
+  /** That copy names a script it was turned on with no copy of, so it stops every call it covers. */
+  stops: z.literal(true).optional(),
+  /**
+   * The approved hook stops every call it covers on the home, since a
+   * program it runs changed or is gone.
+   */
+  stopsCalls: z.literal(true).optional(),
 });
 export type HookRow = z.infer<typeof hookRowSchema>;
+
+/**
+ * How a row reads: Not run only while the person has not turned the hook on.
+ * An approved copy runs, or stops its calls, even when its source cannot run.
+ */
+export function hookRowState({ hook, state }: HookRow): HookState | "not-run" {
+  return hook.notRun && state === "off" ? "not-run" : state;
+}
 
 /** Settings, General's Hooks row. */
 export const hooksViewSchema = z.object({
@@ -250,5 +322,15 @@ export const savedHooksSchema = z.object({
   enabled: z.boolean(),
   approved: z.array(z.unknown()),
   written: z.array(z.unknown()),
+  /** Absent while its approvals were saved by a build that read no `args` or `shell`. */
+  fieldsRead: z.literal(true).optional(),
+  /** The approvals whose settings file could not be read for that yet, by their ids. */
+  fieldsUnread: z.array(z.string()).optional(),
 });
-export type SavedHooks = { enabled: boolean; approved: ApprovedHook[]; written: WrittenHook[] };
+export type SavedHooks = {
+  enabled: boolean;
+  approved: ApprovedHook[];
+  written: WrittenHook[];
+  fieldsRead?: true | undefined;
+  fieldsUnread?: string[] | undefined;
+};

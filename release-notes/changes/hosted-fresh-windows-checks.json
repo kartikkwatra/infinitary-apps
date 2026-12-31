@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "hosted-fresh-windows-checks",
+      "reason": "CI routing only: the Windows installer's two checks and the batch's watch run on GitHub's hosted machines. The app is unchanged."
+    }
+  ]
+}

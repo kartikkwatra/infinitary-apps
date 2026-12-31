@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { importChosenFile, inspectPath } from "@core/attachments";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
+import { ownKeysHere } from "@core/devices/addressSignIn";
 import { setUpHere, setUpStandIns } from "@core/devices/setUpHere";
 import { systemSsh } from "@core/devices/ssh";
 import {
@@ -250,7 +251,9 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:admin-step:run", rendererSource, async (_event, offer, password) => {
     try {
       const ssh = standIns.ssh ? { program: standIns.ssh, args: [] } : systemSsh();
-      return await runAdminStep(shell.adminConnection(), ssh, offer, password);
+      return await runAdminStep(shell.adminConnection(), ssh, offer, password, () =>
+        ownKeysHere(dataDir),
+      );
     } catch {
       return "unknown" as const;
     } finally {

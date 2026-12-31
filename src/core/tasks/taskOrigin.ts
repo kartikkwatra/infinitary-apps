@@ -2,6 +2,7 @@ import type { KeptFileRef } from "@shared/attachments";
 import type { CardAsked } from "@shared/cards";
 import { type Said, said } from "@shared/i18n/said";
 import { type AskRecord, askReceipt } from "../storage/askStore";
+import { CHOICE_LINE } from "../storage/choiceLine";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 
@@ -115,7 +116,7 @@ export function originNoteSaid(origin: SavedOrigin, reporter?: string): Said {
         ? said("recordNoteTaskFiledForAutomation", { name: origin.name })
         : said("recordNoteTaskFiledForAnAutomation");
     case "chose":
-      return said("recordNoteTaskFiledFromChoice", { choice: origin.choice, card: origin.card });
+      return said(CHOICE_LINE, { choice: origin.choice, card: origin.card });
     case "report":
       if (reporter === undefined)
         return origin.words

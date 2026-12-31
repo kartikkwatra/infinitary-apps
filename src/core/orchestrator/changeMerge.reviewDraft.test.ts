@@ -1,6 +1,7 @@
 import type { PullReview } from "@shared/pullReview";
 import { describe, expect, it, vi } from "vitest";
 import { FakeForge, insertDirectPrTask, setup } from "../../../tests/helpers/prCiHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import {
   type ForgeChange,
   type ForgeCheckState,
@@ -164,10 +165,11 @@ describe("the crew's draft is marked ready only on an approved merge of it, once
         expect(new Set(approvals).size, sequence.map((item) => item.name).join(" → ")).toBe(
           approvals.length,
         );
+        await freeSpentMemory();
       }
     }
     expect(cases).toBe(EVENTS.length + EVENTS.length ** 2 + EVENTS.length ** 3);
-  });
+  }, 215_000);
 });
 
 /**

@@ -159,12 +159,19 @@ function attachVisualHandlers(
 ): void {
   const controller = controllerOf(frame);
   if (!controller) return;
+  const ended = () => {
+    if (pendingRequest?.frame === frame) clearPendingRequest();
+    if (useCardVisual.getState().frame === frame) {
+      useCardVisual.setState({ frame: null, mode: "off", options: 0, onField: false });
+    }
+  };
   controller.update({
-    onVisualExit: () => {
-      if (pendingRequest?.frame === frame) clearPendingRequest();
-      if (useCardVisual.getState().frame === frame) {
-        useCardVisual.setState({ frame: null, mode: "off", options: 0, onField: false });
-      }
+    onVisualExit: ended,
+    // A body drawn again, as a theme change can draw it, starts with no mode and no words selected. The frame's own
+    // `load` event is no sign of that: it waits for every picture, so it can come after the cursor was placed.
+    onVisualGone: () => {
+      if (typingFromCursor === frame) typingFromCursor = null;
+      ended();
     },
     onVisualMoved: (box) => {
       const entry = shownStageEntry();
@@ -244,18 +251,6 @@ function attachVisualHandlers(
       }
     },
   });
-  // A body drawn again, as a theme change can draw it, starts with no mode and no words selected.
-  frame.addEventListener(
-    "load",
-    () => {
-      if (pendingRequest?.frame === frame) clearPendingRequest();
-      if (typingFromCursor === frame) typingFromCursor = null;
-      if (useCardVisual.getState().frame === frame) {
-        useCardVisual.setState({ frame: null, mode: "off", options: 0, onField: false });
-      }
-    },
-    { once: true },
-  );
 }
 
 /**
@@ -288,12 +283,14 @@ export function startCardCursor(initialMove?: string): void {
     options: 0,
     onField: false,
   });
-  requestCursor(frame);
-  controller.visual({
-    mode: "cursor",
-    vim,
-    ...sightIn(frame),
-    ...(initialMove ? { initialMove } : {}),
+  controller.visual(() => {
+    requestCursor(frame);
+    return {
+      mode: "cursor",
+      vim,
+      ...sightIn(frame),
+      ...(initialMove ? { initialMove } : {}),
+    };
   });
 }
 
@@ -325,12 +322,9 @@ export function startCardCursorAtWordsEnd(frame: HTMLIFrameElement | null): bool
     options: 0,
     onField: false,
   });
-  requestCursor(frame);
-  controller.visual({
-    mode: "cursor",
-    vim,
-    atWordsEnd: true,
-    ...sightIn(frame),
+  controller.visual(() => {
+    requestCursor(frame);
+    return { mode: "cursor", vim, atWordsEnd: true, ...sightIn(frame) };
   });
   return true;
 }
@@ -343,7 +337,9 @@ export function startCardCursorAtWordsEnd(frame: HTMLIFrameElement | null): bool
 export function selectCardWords(): void {
   const state = useCardVisual.getState();
   if (state.frame && state.mode === "visual") {
-    if (state.frame.isConnected) {
+    if (controllerOf(state.frame)?.visualWaits()) {
+      startCardCursor();
+    } else if (state.frame.isConnected) {
       requestCursor(state.frame, ["card"], true);
       controllerOf(state.frame)?.visual({ leaveToCursor: true });
     } else {
@@ -372,8 +368,10 @@ export function selectCardWords(): void {
     onField: false,
   });
   if (document.activeElement !== frame) frame.focus({ preventScroll: true });
-  requestCursor(frame, ["frame"], true);
-  controller.visual({ mode: "visual", vim, ...sightIn(frame) });
+  controller.visual(() => {
+    requestCursor(frame, ["frame"], true);
+    return { mode: "visual", vim, ...sightIn(frame) };
+  });
 }
 
 /** Ends cursor or visual mode with its selection cleared. */
@@ -675,7 +673,8 @@ export function useCardVisualStage(entryKey: string | undefined): void {
         clearPendingRequest();
       }
       const { frame, mode } = useCardVisual.getState();
-      if (!frame || mode !== "cursor") return;
+      // Selected words end with their page's own focus, which a page still loading has yet to take.
+      if (!frame || (mode !== "cursor" && !controllerOf(frame)?.visualWaits())) return;
       if (!entry || !(target instanceof Node)) {
         endCardVisual();
         return;

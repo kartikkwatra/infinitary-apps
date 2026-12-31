@@ -36,19 +36,25 @@ export function servedCardParts(
 /** A choice's fields that say only how its button is drawn or confirmed. */
 const DRAWN_FIELDS: ReadonlySet<string> = new Set([
   "labelSaid",
+  "followsSaid",
   "variant",
   "keepsOpen",
   "confirmDiscard",
 ] satisfies (keyof CardAction)[]);
 
 /**
- * A card's choice and what pressing it does: every field but `DRAWN_FIELDS`,
+ * A card's choice and what pressing it does: every field but `DRAWN_FIELDS`
+ * and the app's own line, which the effect beside it already tells an agent,
  * so a mark added to `CardAction` reaches the first mate until it is named there.
  */
 export function servedChoice(action: CardAction, served: Served): Partial<CardAction> {
   return Object.fromEntries(
     Object.entries(choiceWithAuthorWordsMarked(action, served)).filter(
-      ([field, value]) => value !== undefined && value !== false && !DRAWN_FIELDS.has(field),
+      ([field, value]) =>
+        value !== undefined &&
+        value !== false &&
+        !DRAWN_FIELDS.has(field) &&
+        !(field === "follows" && action.followsSaid),
     ),
   );
 }

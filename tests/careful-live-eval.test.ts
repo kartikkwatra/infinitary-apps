@@ -494,5 +494,10 @@ describe("Careful's bounded ordinary-session fixture", () => {
       expect(brief).toContain("infinitary-change-axi merge-card");
       expect(brief).not.toMatch(/show_merge_card|emit_card/);
     }
+    // The approved plan proves the short text on Careful work too, so its builder must be served it.
+    const builder = await readFile(join(packet, "local", "brief.md"), "utf8");
+    expect(builder).toContain("Work autonomously, in few, full steps");
+    expect(builder).toContain("once it passed its review and live proof");
+    expect(builder).toContain("Validation may use what it truly needs");
   }, 15_000);
 });

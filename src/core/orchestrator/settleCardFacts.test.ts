@@ -618,7 +618,12 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
     pullReview?: Parameters<typeof seedDelivery>[2]["pullReview"];
   }) => {
     const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true, now: () => now });
-    seedTask(tasks, { id: "t1", title: "Show the card's pictures", status: "completed" });
+    seedTask(tasks, {
+      id: "t1",
+      title: "Show the card's pictures",
+      status: "completed",
+      repoId: "meter",
+    });
     seedDelivery(tasks, "t1", {
       mode: "direct-pr",
       prNumber: 412,
@@ -628,7 +633,10 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
       ...delivery,
     });
     const facts = new SettleFacts(
-      { tasks, repos: { get: () => undefined } } as unknown as CrewSupervisorOptions,
+      {
+        tasks,
+        repos: { get: () => ({ id: "meter", name: "meter", reviewGate: { state: "on" } }) },
+      } as unknown as CrewSupervisorOptions,
       { now: () => now, taskDelivery: () => "direct-pr", reviewOpen: () => false },
     );
     const html = facts.strip("t1") ?? "";
@@ -663,7 +671,9 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
   it("says no one would be asked automatically, and never reads an unknown as no one", () => {
     expect(
       line({ reviewDraft: draft, pullReview: { state: "none", asks: [], ...at } }).approval,
-    ).toBe("Approval no one would be asked automatically; name a reviewer in a reply");
+    ).toBe(
+      "Approval your click sends it for review, asks no one and merges once someone approves; name a reviewer in a reply",
+    );
     expect(line({ reviewDraft: draft, pullReview: { state: "unknown", ...at } }).approval).toBe(
       "Approval your click sends it for review, then merges once approved",
     );
@@ -705,7 +715,7 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
   it("drops the draft words once it is ready, and for another pull request's draft", () => {
     expect(line({ reviewDraft: { number: 412, draft: false } })).toEqual({
       change: "#412",
-      approval: undefined,
+      approval: "Approval required; who has approved could not be read yet",
     });
     expect(line({ reviewDraft: { number: 7, draft: true } }).change).toBe("#412");
   });

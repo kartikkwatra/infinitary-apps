@@ -145,6 +145,7 @@ function fixture(seat: string = CLAUDE_PROVIDER_ID) {
           } as unknown as IdleLadderHost),
           repos: { list: () => projects },
           capacity: { plans: () => [], computers: () => [] },
+          savedPlans: () => new Set(),
         },
         at,
         line,
@@ -499,6 +500,7 @@ describe("what a check reads", () => {
               waits: new IdleLadder({ tasks: f.tasks } as IdleLadderHost),
               repos: { list: () => [] },
               capacity: { plans: () => [], computers: () => [] },
+              savedPlans: () => new Set(),
             };
             const answer = heartbeatDue(heartbeatFacts(host, newRow), now);
             // docs/automation.md, "The heartbeat": 55 minutes since the last beat, then a new

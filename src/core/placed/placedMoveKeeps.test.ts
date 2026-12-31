@@ -45,11 +45,9 @@ const TASK = "t-keeps";
 /**
  * A task started on Mac mini whose crewmate registered a stop for its dev
  * server and kept a nightly backup there, as `infinitary-stops-axi add` and
- * `keep` record them in its folder, then moved home by the captain.
- * `losing` loses that computer's first answer to the move's close on the
- * way, as a dropped link does, once the computer has run it.
+ * `keep` record them in its folder.
  */
-async function movedHome({ losing = false } = {}) {
+async function startedThere() {
   const project = await gitProject();
   const at = await world(() => project.forge(Buffer.from("")), {
     runsHere: true,
@@ -79,7 +77,16 @@ async function movedHome({ losing = false } = {}) {
   const job = kept.kept;
   if (!job) throw new Error(`The keep was refused: ${kept.text}`);
   writeFileSync(join(job.folder, "backup.log"), "backed up 112 files\n");
+  return { at, home, repo, server, entry, check, remove, job };
+}
 
+/**
+ * That task moved home by the captain. `losing` loses that computer's first
+ * answer to the move's close on the way, as a dropped link does, once the
+ * computer has run it.
+ */
+async function movedHome({ losing = false } = {}) {
+  const { at, home, server, entry, check, remove, job } = await startedThere();
   const ask = home.devices.ask.bind(home.devices);
   const asked = vi.spyOn(home.devices, "ask").mockImplementation(async (device, channel, args) => {
     const answer = await ask(device, channel, args);
@@ -268,5 +275,110 @@ describe("the stops and keeps a first mate's move left on the computer it moved 
       'Leftovers at close: job "the nightly backup" keeps running; stop "the dev server" ran.',
     ]);
     await expect.poll(() => at.holds().tasks).not.toContain(TASK);
+  });
+});
+
+// Outside issue #2585, and docs/leftover-programs.md ("A task carried on by another"): what a
+// task retried on a stronger model registered on a computer that runs work goes to its retry,
+// which has no computer yet as the first attempt closes. nextTaskKeeps.bounded.test.ts owns
+// every case of the rule; here the real contacts, leftover rule and starts carry it.
+describe("a stronger-model retry of a task on a computer that runs work", () => {
+  const RETRY = "t-keeps-again";
+
+  /** The retry filed and the first attempt closed, before the retry has a computer. */
+  async function retried() {
+    const there = await startedThere();
+    const { home, repo } = there;
+    seedTask(home.tasks, {
+      id: RETRY,
+      title: "website, again",
+      prompt: "Serve the site and back it up nightly.",
+      repoId: repo.id,
+      startPolicy: "on-request",
+      status: "queued",
+    });
+    const keyed = (id: string) => ({ id, key: home.tasks.get(id)?.key ?? id });
+    home.tasks.turns.recordEscalation({
+      from: keyed(TASK),
+      to: keyed(RETRY),
+      attempt: 2,
+      tier: "high",
+    });
+    home.tasks.close(TASK, { status: "dropped", reason: "superseded", actor: "host" });
+    await expect.poll(() => home.placed.keptJobs.list(), { timeout: 15_000 }).toHaveLength(1);
+    await expect.poll(() => there.at.holds().tasks).toContain(RETRY);
+    return there;
+  }
+
+  it("keeps its stops waiting there through a new contact, and runs them once when it is discarded unstarted", async () => {
+    const { at, home, server, entry, job } = await retried();
+    await at.stopComputer();
+    // Until the home hears it go, the contact it already had still reads as ready.
+    await expect.poll(() => home.devices.inReach(at.deviceId)).toBe(false);
+    await at.restartComputer();
+    await expect.poll(() => home.placed.ready(at.deviceId, "none"), { timeout: 15_000 }).toBe(true);
+    await home.placed.settled();
+
+    expect(existsSync(server)).toBe(true);
+    expect(at.holds().tasks).toContain(RETRY);
+    expect(home.placed.keptJobs.list()).toEqual([
+      expect.objectContaining({
+        computer: at.deviceId,
+        folder: job.folder,
+        task: RETRY,
+        untilClose: true,
+      }),
+    ]);
+
+    const dropped = await home.supervisor.settling.drops.drop(RETRY, {
+      actor: "captain",
+      reason: "discarded",
+    });
+    expect(dropped.ok).toBe(true);
+    await expect.poll(() => existsSync(server), { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => home.placed.keptJobs.list(), { timeout: 15_000 }).toEqual([]);
+    expect(existsSync(entry)).toBe(false);
+  });
+
+  it("holds them as its own once it starts there, and its close runs them and keeps the job", async () => {
+    const { at, home, server, entry, job } = await retried();
+    model([{ text: "Carried the site on." }]);
+    home.tasks.placement.setDevice(RETRY, at.deviceId);
+    await home.supervisor.starts.dispatchQueuedTask(RETRY);
+    await expect.poll(() => home.tasks.get(RETRY)?.activity, { timeout: 15_000 }).toBe("idle");
+    expect(existsSync(server)).toBe(true);
+
+    const finished = await home.supervisor.settling.done.close(RETRY, {
+      why: "finished",
+      evidence: "The site serves.",
+      captainWords: "that's done",
+    });
+    expect(finished.ok).toBe(true);
+    await expect.poll(() => existsSync(server), { timeout: 15_000 }).toBe(false);
+    await expect
+      .poll(() => home.placed.keptJobs.list()[0]?.untilClose, { timeout: 15_000 })
+      .toBeUndefined();
+    expect(home.placed.keptJobs.list()).toEqual([
+      expect.objectContaining({ computer: at.deviceId, folder: job.folder, task: RETRY }),
+    ]);
+    expect(existsSync(entry)).toBe(true);
+  });
+
+  it("runs them there as soon as it starts at the home, telling its crewmate nothing of them", async () => {
+    const { at, home, server, entry } = await retried();
+    const before = api.requests.length;
+    model([{ text: "Carried the site on here." }, { text: "Noted." }]);
+    await home.supervisor.starts.dispatchQueuedTask(RETRY);
+    await expect.poll(() => home.tasks.get(RETRY)?.activity, { timeout: 15_000 }).toBe("idle");
+    await expect.poll(() => existsSync(server), { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => at.holds().tasks, { timeout: 15_000 }).not.toContain(RETRY);
+    expect(existsSync(entry)).toBe(true);
+    expect(home.placed.keptJobs.list()).toHaveLength(1);
+
+    await home.supervisor.steer.steerCrewmate(RETRY, "How is the site?", "captain");
+    await expect.poll(() => home.tasks.get(RETRY)?.activity).toBe("idle");
+    const heard = api.requests.slice(before).map((request) => said(request));
+    expect(heard.at(-1)).toContain("How is the site?");
+    expect(heard.at(-1)).not.toContain("no longer runs on Mac mini");
   });
 });

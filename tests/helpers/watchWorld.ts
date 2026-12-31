@@ -74,6 +74,8 @@ export function watchWorld(
     since?: number;
     pulls?: true;
     upstream?: true;
+    /** Each task waits with its own pull request's checks failed and no watch on them. */
+    waiting?: true;
     /** Another host in GitHub's place, for run watches alone. */
     forge?: (
       runs: readonly WatchedRunFixture[],
@@ -82,8 +84,11 @@ export function watchWorld(
     ) => Forge;
     /** What a woken crewmate's turn does while the wake is being sent. */
     onWake?: () => Promise<void>;
+    /** What a kept merge does once the refresh reads its pull request clean. */
+    onKept?: (forge: Forge) => Promise<void>;
   } = {},
 ) {
+  const pulls = options.pulls ?? options.waiting;
   const perTask = options.runsATask ?? 1;
   const since = options.since ?? START - 5 * MINUTE;
   const db = freshDatabase();
@@ -121,14 +126,17 @@ export function watchWorld(
         head,
         branch,
         workflow: 1 + at,
-        ...(options.pulls ? { pull: FIRST_PULL + n, event: "pull_request" } : {}),
-        jobs: [unitTests(FIRST_JOB + n * perTask + at)],
+        ...(pulls ? { pull: FIRST_PULL + n, event: "pull_request" } : {}),
+        ...(options.waiting ? { status: "completed", conclusion: "failure" } : {}),
+        jobs: [
+          unitTests(FIRST_JOB + n * perTask + at, options.waiting ? ended("failure", STEP) : {}),
+        ],
       }),
     );
     runs.push(...own);
     seedDelivery(tasks, id, {
       headSha: head,
-      ...(options.pulls
+      ...(pulls
         ? {
             prNumber: FIRST_PULL + n,
             prUrl: `https://github.com/${OWNER}/${PROJECT}/pull/${FIRST_PULL + n}`,
@@ -142,8 +150,10 @@ export function watchWorld(
         : {}),
       ci: "pending",
       ciAt: since,
-      ...(options.forge ? {} : { ciWatch: { head, since, nextAt: START, tries: 0 } }),
-      runWatches: own.map((run) => ({
+      ...(options.forge || options.waiting
+        ? {}
+        : { ciWatch: { head, since, nextAt: START, tries: 0 } }),
+      runWatches: (options.waiting ? [] : own).map((run) => ({
         runId: run.id,
         name: "ci",
         attempt: 1,
@@ -153,7 +163,8 @@ export function watchWorld(
       })),
     });
   }
-  const calls = new HostCalls({ now: () => now, log: () => {} });
+  const callsLog: string[] = [];
+  const calls = new HostCalls({ now: () => now, log: (line) => callsLog.push(line) });
   const signIn = () => "acme-sign-in";
   const hearing = (fetcher: typeof fetch) =>
     calls.hearing("github", signIn, "https://api.github.com", fetcher);
@@ -206,10 +217,23 @@ export function watchWorld(
     ask: (due, at) => round.askRuns(due, at),
     joins: (taskId, at) => round.runsJoin(taskId, at),
   });
+  const merged: string[] = [];
   const checkWatcher = new CheckWatcher({
     tasks,
     inbox,
     steer,
+    ...(options.waiting
+      ? {
+          reconcileMerged: async (taskId: string) => {
+            const number = tasks.get(taskId)?.delivery?.prNumber as number;
+            const pull = await delivery.merges.pullState(taskId, number);
+            if (pull?.merged) merged.push(taskId);
+            return pull?.merged === true;
+          },
+        }
+      : {}),
+    runKept: () => void options.onKept?.(watched),
+    askWaiting: (due) => round.askWaiting(due),
     read: (taskId, afterTurn, asked) =>
       delivery.checks.readWatched(taskId, afterTurn, round, asked),
     othersRunning: (taskId, own, at) => delivery.checks.othersRunning(taskId, own, at),
@@ -223,6 +247,9 @@ export function watchWorld(
     runs,
     taskIds,
     tasks,
+    callsLog,
+    /** The tasks whose pull request a pass read merged, in order. */
+    merged,
     /** The wakes a task got of one kind, in order. */
     woken: (taskId: string, kind: "run-watch" | "checks-settled") =>
       (wakes.get(taskId) ?? []).filter((facts) => facts?.kind === kind),

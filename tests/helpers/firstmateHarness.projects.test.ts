@@ -13,7 +13,7 @@ fakeClockEachTest();
 /** The policies a crewmate's brief serves, as the crewmate reads them. */
 function servedPolicies(brief: string) {
   const line = /Current task policies: (\{.*?\})\. Read current policies/.exec(brief);
-  if (!line?.[1]) throw Error(`The brief serves no policies:\n${brief}`);
+  if (!line?.[1]) throw new Error(`The brief serves no policies:\n${brief}`);
   return JSON.parse(line[1]) as { autonomy: unknown; rigor: unknown };
 }
 
@@ -25,7 +25,7 @@ it("starts each project's crewmate under that project's merging, care and decisi
   h.repos.configure(lighthouse.id, { autonomy: true, rigor: "quick", decisionCards: "choose" });
   await h.agent.converse("Fix the harbor log and the lighthouse docs.");
   const spawn = toolsOf(h.specs).get("spawn_crewmate");
-  if (!spawn) throw Error("Missing tool spawn_crewmate");
+  if (!spawn) throw new Error("Missing tool spawn_crewmate");
   const briefOf = async (goal: string, repoId: string) => {
     await spawn.execute("spawn_crewmate", {
       title: goal,

@@ -20,11 +20,11 @@ describe("single active orbit labels", () => {
   // choice: "actually let's increase the threshold to 12".
   it("hides labels once the one orbit holds more than twelve crew", () => {
     const first = { plane: 0, phase: "orbiting" as const };
-    expect(crewModelLabelsVisible(Array(12).fill(first))).toBe(true);
-    expect(crewModelLabelsVisible(Array(13).fill(first))).toBe(false);
-    expect(crewModelLabelsVisible([...Array(12).fill(first), { ...first, phase: "leaving" }])).toBe(
-      true,
-    );
+    expect(crewModelLabelsVisible(new Array(12).fill(first))).toBe(true);
+    expect(crewModelLabelsVisible(new Array(13).fill(first))).toBe(false);
+    expect(
+      crewModelLabelsVisible([...new Array(12).fill(first), { ...first, phase: "leaving" }]),
+    ).toBe(true);
   });
 });
 

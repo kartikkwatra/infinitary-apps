@@ -74,7 +74,7 @@ describe("generateVideo", () => {
     expect(answer.text).toBe(
       'generate_video made "waves.mp4" with Grok: 3.0 seconds, 480 x 270 MP4; it cost $0.48. The pictures are its start, middle and end: look at them before you use it. The middle one is saved as "waves-poster.jpg", to be the poster when a card shows the video.',
     );
-    expect(answer.images?.map((image) => image.mimeType)).toEqual(Array(3).fill("image/jpeg"));
+    expect(answer.images?.map((image) => image.mimeType)).toEqual(new Array(3).fill("image/jpeg"));
     expect(readFileSync(join(at.cwd, "waves.mp4")).equals(CLIP)).toBe(true);
     expect(readFileSync(join(at.cwd, "waves-poster.jpg")).equals(readFileSync(STILL))).toBe(true);
     expect(at.booked).toEqual([

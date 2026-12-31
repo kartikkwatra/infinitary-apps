@@ -582,4 +582,8 @@ The line gives the estimate in dollars, "No estimate this month" when nothing wa
 A custom connection's model that neither the person nor the catalog prices for input or output is `unpriced` in its view (`customApiAccounts.ts`); the line names it, or counts several, and on a connection whose prices are edited here its **Add prices** button opens Edit with that model's Name and price open and its first price focused.
 A connection a file or the first mate's computer defines keeps its prices locked, so its line names the model and offers no button.
 The estimate is a guide to what the work cost, never the provider's bill.
-A month spending budget takes this same read; a day or week budget reads the same sum over its own period, from its start each refresh, at most seven days of records (`UsageStore.spendBetween`); the row adds what it spent of the budget (`docs/quota.md`, "A spending budget").
+A month spending budget takes this same read;
+a day or week budget keeps the same kind of read over its own period (`UsageStore.spendBetween`),
+so comparing a budget as each reply is recorded reads only the new records;
+the row adds what it spent of the budget (`docs/quota.md`,
+"A spending budget").

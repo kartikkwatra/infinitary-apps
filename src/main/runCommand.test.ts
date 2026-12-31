@@ -28,6 +28,7 @@ import {
   holderIsWindow,
   keepsStarterBesideGrant,
   lastUnaskedStop,
+  lockHeldByAnother,
   lockHolder,
   lockHolderKind,
   markRunning,
@@ -270,6 +271,23 @@ describe("a window opened beside a run", () => {
     markRunning(earlier, 4242, new Date("2026-10-25T17:00:00Z"), undefined, true);
     symlinkSync(`${hostname()}-4242`, join(earlier, "SingletonLock"));
     expect(commandHolding(earlier, reused).running).toBe(true);
+  });
+
+  // INF-19546 point 5, for outside issue #2897: Chromium for Linux leaves its lock link naming this
+  // process when it could not make the socket, and that is nobody else running.
+  it("tells a lock another program holds from one this program could not take", () => {
+    const folder = scratchDir("infinitary-run-lock-holder-");
+    const link = join(folder, "SingletonLock");
+    const naming = (pid: number) => {
+      rmSync(link, { force: true });
+      symlinkSync(`${hostname()}-${pid}`, link);
+      return lockHeldByAnother(folder);
+    };
+    expect(lockHeldByAnother(folder)).toBe(false);
+    expect(naming(process.pid)).toBe(false);
+    expect(naming(process.ppid)).toBe(true);
+    // No Mac or Linux kernel gives a process this number.
+    expect(naming(99_999_999)).toBe(false);
   });
 
   // The review of INF-5409: the open window reads the run by the same identity its startup does.

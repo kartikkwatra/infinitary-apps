@@ -2,6 +2,7 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { Said } from "@shared/i18n/said";
 import { backendForProvider, CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
+import type { RunsIn } from "@shared/runsIn";
 import { antigravityReasoningCapabilities } from "../antigravity/antigravityModels";
 import { claudeReasoningCapabilities } from "../claude/reasoning";
 import { AccountSelectors, SelectionMarks, withheldModelsOf } from "../computers/accountChoice";
@@ -69,7 +70,7 @@ export function startHomeRouting(options: {
   ledger: DecisionStore;
   /** The task record each task's project is read from, for Use on (`taskProjects`). */
   tasks: ProjectTasks;
-  contained: (taskId: string) => boolean;
+  contained: (taskId: string) => RunsIn;
   /**
    * The read projection every computer's selector runs a resume's or a
    * pick's reads in (`AccountSelectorOptions.readFacts`).

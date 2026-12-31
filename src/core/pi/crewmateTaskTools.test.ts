@@ -99,7 +99,7 @@ const CALLS: Record<string, { params: Record<string, unknown>; callback: string 
       body: "<p>Green on the head.</p>",
       actions: [
         { id: "merge", label: "Merge", default: true, effect: { kind: "merge", after: "close" } },
-        { id: "hold", label: "Hold" },
+        { id: "hold", label: "Hold", follows: "Its author takes it from here." },
       ],
       risk: RISK,
     },
@@ -814,8 +814,18 @@ describe("the crewmate tool spec", () => {
         title: "Plan the cache",
         body: "<p>Cache the keys.</p><ul><li>Reads halve.</li></ul>",
         actions: [
-          { id: "revise", label: "Revise the plan", keeps_open: true },
-          { id: "approve", label: "Approve and build", default: true },
+          {
+            id: "revise",
+            label: "Revise the plan",
+            follows: "Its author takes it from here.",
+            keeps_open: true,
+          },
+          {
+            id: "approve",
+            label: "Approve and build",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
         ],
       },
     };
@@ -845,8 +855,13 @@ describe("the crewmate tool spec", () => {
     const plain = {
       ...call.arguments,
       actions: [
-        { id: "later", label: "Not now" },
-        { id: "approve", label: "Approve and build", default: true },
+        { id: "later", label: "Not now", follows: "Its author takes it from here." },
+        {
+          id: "approve",
+          label: "Approve and build",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
       ],
     };
     await runPi(piTool, plain);
@@ -863,8 +878,13 @@ describe("the crewmate tool spec", () => {
       title: "Use your meter account for one check",
       body: "<p>The check signs in once and reads one page.</p>",
     };
-    const yes = { id: "yes", label: "Allow", default: true };
-    const no = { id: "no", label: "Not now" };
+    const yes = {
+      id: "yes",
+      label: "Allow",
+      follows: "Its author takes it from here.",
+      default: true,
+    };
+    const no = { id: "no", label: "Not now", follows: "Its author takes it from here." };
     const misplaced = { ...card, actions: [{ ...yes, allows }, no] };
     const placed = { ...card, actions: [yes, no], allows };
     const refusal = /action "yes" holds allows, .*beside actions, not inside one/;

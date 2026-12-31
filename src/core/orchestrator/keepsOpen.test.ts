@@ -430,7 +430,7 @@ describe("a builder briefed from a task whose cards were answered one by one", (
     await settle();
     const brief = h.crewmate.promptCalls
       .map(String)
-      .find((call) => call.includes(`grounded in ${key}`));
+      .find((call) => new RegExp(`This (work is grounded in|task names) ${key} `).test(call));
     if (!brief) throw new Error("no builder was briefed on the task");
     return { key, brief, cards: brief.split(`Another card answered ${key} too`) };
   }

@@ -27,9 +27,12 @@ import type {
 
 const SEC_SUCCESS = 0;
 const SEC_ITEM_NOT_FOUND = -25300;
+const SEC_INTERACTION_NOT_ALLOWED = -25308;
+/** kSecUnlockStateStatus in SecKeychainGetStatus's bit field. */
+const SEC_UNLOCKED = 1;
 /** What a locked store, or a dialog the person dismissed or could not see, answers. */
 const SEC_LOCKED = new Set([
-  -25308, // errSecInteractionNotAllowed
+  SEC_INTERACTION_NOT_ALLOWED,
   -25293, // errSecAuthFailed
   -128, // errSecUserCanceled
   -60008, // errAuthorizationInternal: the dialog could not be shown
@@ -90,7 +93,7 @@ export function createDarwinSecretCustody(
             return { kind: "value", bytes: decoded };
           }
           if (status === SEC_ITEM_NOT_FOUND) return { kind: "absent" };
-          return { kind: SEC_LOCKED.has(status) ? "locked" : "unavailable" };
+          return { kind: SEC_LOCKED.has(status) ? "locked" : "unavailable", status };
         } catch {
           return { kind: "unavailable" };
         }
@@ -130,6 +133,33 @@ export function createDarwinSecretCustody(
 }
 
 /**
+ * The binding as every caller gets it: while no dialog is allowed, a locked
+ * store is answered for here and no call reaches it. Turning dialogs off does
+ * not do that in the app's own process: Chromium's https checks touch the login
+ * keychain with dialogs allowed, and macOS then shows its unlock dialog to a
+ * silent read too, which holds the main thread until someone answers
+ * (docs/architecture.md, "The latch"). Reading the lock never asks.
+ */
+export function silentWhileLocked(api: DarwinCustodyApi & { locked(): boolean }): DarwinCustodyApi {
+  let mayAsk = true;
+  const held = () => !mayAsk && api.locked();
+  return {
+    setUserInteractionAllowed: (allowed) => {
+      mayAsk = allowed;
+      api.setUserInteractionAllowed(allowed);
+    },
+    read: (service, account) =>
+      held() ? { status: SEC_INTERACTION_NOT_ALLOWED } : api.read(service, account),
+    readOffThread: async (service, account) =>
+      held() ? { status: SEC_INTERACTION_NOT_ALLOWED } : api.readOffThread(service, account),
+    write: (service, account, bytes) =>
+      held() ? SEC_INTERACTION_NOT_ALLOWED : api.write(service, account, bytes),
+    remove: (service, account) =>
+      held() ? SEC_INTERACTION_NOT_ALLOWED : api.remove(service, account),
+  };
+}
+
+/**
  * The Security.framework binding. `keychainPath` aims every call at one
  * keychain file - the account's own login keychain in the app, a scratch one
  * in a probe - instead of the default search list and default keychain.
@@ -138,13 +168,13 @@ export function createDarwinSecretCustody(
 export function loadDarwinCustodyApi(keychainPath?: string): DarwinCustodyApi | undefined {
   if (hostPlatform() !== "darwin") return undefined;
   try {
-    return bindKeychain(keychainPath);
+    return silentWhileLocked(bindKeychain(keychainPath));
   } catch {
     return undefined;
   }
 }
 
-function bindKeychain(keychainPath?: string): DarwinCustodyApi {
+function bindKeychain(keychainPath?: string): DarwinCustodyApi & { locked(): boolean } {
   const security = koffi.load("/System/Library/Frameworks/Security.framework/Security");
   const coreFoundation = koffi.load(
     "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
@@ -180,6 +210,10 @@ function bindKeychain(keychainPath?: string): DarwinCustodyApi {
   const freeContent = security.func("SecKeychainItemFreeContent", "int32", ["void *", "void *"]);
   const deleteItem = security.func("SecKeychainItemDelete", "int32", ["void *"]);
   const setInteraction = security.func("SecKeychainSetUserInteractionAllowed", "int32", ["uint8"]);
+  const getStatus = security.func("SecKeychainGetStatus", "int32", [
+    "void *",
+    koffi.out(koffi.pointer("uint32")),
+  ]);
   const cfRelease = coreFoundation.func("CFRelease", "void", ["void *"]);
 
   // null is the default search list; the app and the probe name a file.
@@ -223,6 +257,12 @@ function bindKeychain(keychainPath?: string): DarwinCustodyApi {
   return {
     setUserInteractionAllowed: (allowed) => {
       setInteraction(allowed ? 1 : 0);
+    },
+    // A store whose lock cannot be read, such as a missing file, is not called
+    // locked: the call itself then says what is wrong with it.
+    locked: () => {
+      const bits = [0];
+      return getStatus(keychain, bits) === SEC_SUCCESS && (Number(bits[0]) & SEC_UNLOCKED) === 0;
     },
     read: (service, account) => {
       const found = lookup(service, account, false);

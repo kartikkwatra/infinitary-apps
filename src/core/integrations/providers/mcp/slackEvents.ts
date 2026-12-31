@@ -246,9 +246,11 @@ export type SlackLookOptions = {
         token: () => Promise<string | undefined>;
         // Its argument is the MCP client's context, which a renewal here does not read.
         onUnauthorized?: (...context: never[]) => Promise<void>;
+        /** This key's own sign-in ended: its error, the row turned signed out unless another took its place. */
+        signedOut: () => Error;
       }
     | undefined;
-  /** The row's sign-in ended: its error, the row turned signed out. */
+  /** The row has no sign-in to ask with: its error, the row turned signed out. */
   signedOut: (id: string) => Error;
 };
 
@@ -302,9 +304,13 @@ export function slackEventLooks(
     const held = waits.get(waitKey(id, method));
     if (held !== undefined && held > options.now())
       throw new SlackLookError(waitWords(id, method, held));
+    // Once for the whole call: a refusal is then its own sign-in's, and one
+    // that took its place meanwhile neither ends with it nor asks for it.
+    const auth = options.auth(id);
+    if (!auth) throw options.signedOut(id);
     for (let attempt = 0; ; attempt += 1) {
-      const token = await options.auth(id)?.token();
-      if (!token) throw options.signedOut(id);
+      const token = await auth.token();
+      if (!token) throw auth.signedOut();
       const { fetch, base } = options.reach(id);
       const url = new URL(method, base);
       const headers: Record<string, string> = {
@@ -341,9 +347,9 @@ export function slackEventLooks(
             ? answer.error
             : "";
       if (SIGNED_OUT.has(error)) {
-        if (attempt > 0) throw options.signedOut(id);
+        if (attempt > 0) throw auth.signedOut();
         me.delete(id);
-        await options.auth(id)?.onUnauthorized?.();
+        await auth.onUnauthorized?.();
         continue;
       }
       if (response.ok && answer?.ok === true) return answer;

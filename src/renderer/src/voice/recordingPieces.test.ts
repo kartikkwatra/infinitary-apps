@@ -83,7 +83,7 @@ describe("a recording's pieces", () => {
       verdicts.push(verdict);
       if (verdict === "limit") limitAt = ((index + 1) * FRAME) / RATE;
     }
-    expect(verdicts).toEqual([...Array(9).fill("piece"), "limit"]);
+    expect(verdicts).toEqual([...new Array(9).fill("piece"), "limit"]);
     expect(limitAt).toBeGreaterThanOrEqual(1200);
     expect(limitAt).toBeLessThan(1200 + FRAME / RATE);
   });

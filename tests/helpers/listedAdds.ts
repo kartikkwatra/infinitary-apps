@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { AddedListings } from "@core/plugins/addedListings";
+import { AddedListings, type AddedListingsOptions } from "@core/plugins/addedListings";
 import { ListingIndex } from "@core/plugins/listingIndex";
 import { readTitle } from "@core/plugins/pluginInstaller";
 import { fetchPluginSource, type PluginFetchRequest } from "@core/plugins/pluginSource";
@@ -106,7 +106,9 @@ export function listed(
  */
 export async function listedHarness(
   dir: string,
-  options: Pick<NonNullable<Parameters<typeof harness>[0]>, "policy" | "counted"> = {},
+  options: Pick<NonNullable<Parameters<typeof harness>[0]>, "policy" | "counted"> & {
+    noteOf?: AddedListingsOptions["noteOf"];
+  } = {},
 ) {
   const state: {
     index: unknown;
@@ -152,6 +154,7 @@ export async function listedHarness(
     },
     broadcast: (event) => h.events.push(event),
     changed: () => {},
+    noteOf: options.noteOf ?? (async () => undefined),
   });
   heard.by = added;
   /** The index is asked for and answered, as the daily read or an open window does. */

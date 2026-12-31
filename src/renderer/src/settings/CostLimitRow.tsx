@@ -14,9 +14,10 @@ import { useSettingSave } from "./useSettingSave";
  */
 export function CostLimitRow() {
   const save = useSettingSave(() => window.infinitary.settings.getCostLimit());
+  const { refresh } = save;
   useEffect(() => {
-    void save.refresh();
-  }, [save.refresh]);
+    void refresh();
+  }, [refresh]);
   const view = save.value;
   const on = view !== null && "usd" in view.limit;
   const saved = view && "usd" in view.limit ? view.limit.usd : COST_LIMIT_DEFAULT_USD;

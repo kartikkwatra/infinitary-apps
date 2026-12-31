@@ -394,6 +394,12 @@ export class PlacedRequests {
         this.options.tasks.resumeObservations(placed.task, event.stream, event.sequence);
       await session.take(event);
       placed.through = record.seq;
+      if (event.type === "turn_started")
+        placed.turn = {
+          seq: record.seq,
+          running: { turn: event.turn, orderId: event.orderId },
+        };
+      else if (event.type === "turn_ended") placed.turn = { seq: record.seq, running: undefined };
       if (placed.placeFrom === "count") placed.ledger.keepCounted(false);
       placed.placeFrom = "events";
       if (type === "tool_observation") placed.resumeObservations = false;

@@ -22,9 +22,8 @@ import { guidanceOutcome, type MergeGuard, reasonOf } from "./mergeOutcome";
  * before the ready request goes out, and the send is kept from that moment:
  * one whose answer never came is never sent again under the same approval.
  * Activity names who the host says it asked once ready. "sent" and
- * undefined let the merge go on: its checks and the review the host
- * requires hold it as for any pull request, and a sign-in the host lets
- * skip the review merges.
+ * undefined let the merge go on: its checks and its review then hold it,
+ * whether the host or only the project asks for that review.
  */
 export async function sendForReview(
   context: ChangeContext,
@@ -39,7 +38,7 @@ export async function sendForReview(
   if (!forge.markReady || !forge.pull || !guard.approval) return undefined;
   const approval = guard.approval;
   const label = forge.label(change);
-  const pull = await forge.pull(change.number);
+  const pull = await context.readPull(taskId, forge, change.number);
   checks.observeReview(taskId, pull);
   const sentHere = kept.sent?.approval === approval ? kept.sent : undefined;
   if (pull.readiness !== "draft") {
@@ -83,7 +82,7 @@ export async function sendForReview(
         : {}),
     };
   }
-  const after = await forge.pull(change.number).catch(() => undefined);
+  const after = await context.readPull(taskId, forge, change.number).catch(() => undefined);
   if (after) checks.observeReview(taskId, after);
   noteSent(context, taskId, forge, label, kept.number, attempt, after);
   return "sent";

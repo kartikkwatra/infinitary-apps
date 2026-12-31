@@ -78,6 +78,7 @@ Die meisten Entscheidungen haben außerdem eine dezente Schaltfläche **Ablehnen
 
 Drück eine Schaltfläche, um zu wählen.
 ⌘1 (Ctrl+1 unter Linux und Windows) drückt die Hauptschaltfläche, und ⌘2 bis ⌘4 die anderen.
+Halte den Zeiger auf eine Schaltfläche oder geh mit Tab zu ihr, um zu lesen, was sie startet und was wartet.
 
 Manche Karten stellen in ihrem Text mehr als eine Frage, jeweils neben dem Teil, auf den sich die Frage bezieht.
 Wähl für jede eine Antwort und drück dann eine Schaltfläche, um alle zusammen zu senden.
@@ -160,7 +161,7 @@ Mit anderen Tasten suchst du in den Befehlen nach **Cursor in der Karte bewegen*
 Auf einer Entscheidungskarte springst du mit `{` und `}` unter Vim oder Tmux (oder **Nächste Frage** und **Vorherige Frage** mit anderen Tasten) zwischen Fragen und nach der letzten auf die unteren Schaltflächen; Leertaste wählt eine Option, Eingabetaste wählt eine Einzeloption und geht zur nächsten Frage, `1` bis `9` wählen nach Nummer, und `i` oder Eingabetaste öffnen ein Textfeld, aus dem Escape zurück zum Cursor führt.
 Vom Cursor aus startet Umschalt mit einem Pfeil (oder `v` unter Vim oder Tmux) die Wortauswahl, Bewegungstasten erweitern sie (`o` tauscht die Enden unter Vim oder Tmux), und Eingabetaste schreibt eine Notiz, `y` kopiert und `V` (Umschalt+V) unter Vim oder Tmux zeigt auf den ganzen Teil.
 Escape kehrt aus der Auswahl zum Cursor zurück und ein zweites Escape blendet den Cursor aus; nachdem du eine Notiz eingereiht hast, kehrt der Cursor an das Ende dieser Worte zurück.
-Ein Streifen unten im Fenster nennt die aktiven Tasten jedes Modus.
+Ein Streifen unten im Fenster nennt die aktiven Tasten jedes Modus; in einem Fenster in Laptopgröße steht er stattdessen direkt über dem Nachrichtenfeld, damit er nie verdeckt, was du schreibst.
 
 Jede Notiz wartet im Verlauf, mit **Nicht gesendet** gekennzeichnet, mit **Bearbeiten** und **Entfernen**.
 **Zeigen auf** schaltet sich nach jeder Notiz aus, drück es also für den nächsten Teil noch einmal.
@@ -168,6 +169,7 @@ Warten zwei Notizen, zeigt **Chat** **2 Notizen senden** und sendet sie zusammen
 Der Verfasser der Karte liest jede Notiz mit dem Teil, auf den sie zeigt, und mit ihrer Stelle in Worten: die Option oder Zeile mit den gewählten Wörtern, die Frage oder Überschrift darüber und auf der Karte einer Automatisierung die Aufgabe, in deren Zeile sie stehen.
 So erreicht eine Notiz auf einem Wort, das die Karte oft sagt, trotzdem die eine Frage, die du meinst.
 Dein erster Offizier gibt eine Notiz nur an die Aufgabe oder den Punkt weiter, den diese Stelle nennt; kann die Stelle mehrere meinen, fragt er dich im Verlauf der Karte, welchen du meinst, bevor er die Notiz weitergibt.
+Er kann eine Notiz später wieder nachschlagen, mit der Stelle, an der du sie geschrieben hast, auch eine, die du mit einer Schaltfläche der Karte gesendet hast.
 
 ### Auf ein Bild zeigen {#pointing-at-a-picture}
 
@@ -199,6 +201,14 @@ Um eine Karte zurückzuholen, klick in „Aufgaben“ auf ihre Aufgabe.
 Dein erster Offizier legt eine Karte nur beiseite, wenn du ihn darum bittest, und kann eine Karte oder alle Karten zurückholen.
 Du kannst die Karte mit deinen eigenen Worten nennen, auch eine geschlossene, die dann nur zum Lesen zurückkommt; passen deine Worte zu mehr als einer Karte, fragt er, welche du meinst.
 Eine Karte, die in der Karte einer Automatisierung gezeigt wird, bewegt sich mit dieser Karte.
+
+## Eine lange Karte lesen {#reading-a-long-card}
+
+Eine Karte wächst mit dem Platz in deinem Fenster, und ein Fenster in Laptopgröße gibt ihr fast alles zwischen der oberen Leiste und dem Nachrichtenfeld.
+Scrolle eine längere Karte, um weiterzulesen: Ihr Titel wandert mit den Worten nach oben, sodass mehr davon hineinpasst.
+Sobald der Titel außer Sicht ist, steht sein Name in der obersten Zeile der Karte; drücke auf den Namen, um wieder nach oben zu kommen.
+Die Schaltflächen und das Feld für deine Worte bleiben an ihrem Platz.
+Auf einer Merge-Karte, die zu lang für das Fenster ist, stehen die Fakten bei den Schaltflächen in einer Zeile, mit gekürztem Namen der Änderung; zeige auf den Namen oder gehe mit Tab zu ihm, um ihn ganz zu lesen.
 
 ## Eine Karte maximieren {#maximizing-a-card}
 
@@ -330,6 +340,7 @@ Deine Arbeit bleibt gespeichert.
 Führt Infinitary die Änderung danach selbst zusammen, verschwinden die Schaltflächen der Karte.
 Wenn der Host des Projekts noch das Review einer Person braucht, heißt die Schaltfläche **Zusammenführen, sobald genehmigt**: Dein Klick bleibt bestehen, die Aufgabe wartet auf die genannten Reviewer, und die Änderung wird zusammengeführt, sobald sie zustimmen. Wenn GitHub deiner Anmeldung erlaubt, ohne das Review zusammenzuführen, bleibt die Schaltfläche **Pull Request zusammenführen**, die Zeile **Genehmigung** sagt, dass deine Anmeldung ohne sie zusammenführen darf, und dein Klick führt sofort zusammen.
 Wenn das Zusammenführen in einem Projekt ein Review braucht, öffnet sich sein Pull Request als Entwurf, und die Schaltfläche lautet **Zum Review senden**: Dein Klick markiert ihn als bereit für die Reviewer, die die Karte nennt, oder die Karte sagt, wer zustimmen darf, wenn der Host niemanden fragt, und die Änderung wird zusammengeführt, sobald sie genehmigt ist.
+Das gilt auch, wenn der Host des Projekts keine Genehmigung verlangt; **Ohne Genehmigung zusammenführen** daneben führt sofort zusammen, für alle, die allein arbeiten.
 Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche tut, während die Überprüfungen laufen oder nachdem sie fehlgeschlagen sind.
 
 Besteht der Pull Request der Aufgabe bereits als Entwurf, markiert **Nur zum Review senden** ihn als bereit, ohne das Zusammenführen zu genehmigen. Das gilt auch, wenn Überprüfungen Entwürfe überspringen.
@@ -427,9 +438,10 @@ Dein Terminal zeigt den Befehl noch einmal und führt ihn erst aus, wenn du Retu
 Wie er endete, kommt mit dem Ende seiner Ausgabe in den Verlauf der Karte zurück, und ein Schritt, der mit dem Erfolg seines Befehls erledigt ist, wird von selbst erledigt.
 Nennt der Schritt den Mac oder Linux-Computer deines ersten Offiziers, kannst du auch in einem Fenster auf einem anderen Computer **Über SSH ausführen** wählen.
 Prüfe Computer, Konto und Befehl, gib bei Bedarf das Administratorpasswort ein und wähle **Befehl ausführen**.
-Nur sudo erhält das Passwort, weder der Befehl noch dein erster Offizier.
+Nur die Anmeldung an diesem Computer und sudo erhalten das Passwort, weder der Befehl noch dein erster Offizier.
 Die Karte erfährt, ob der Befehl erfolgreich war, erhält aber nicht seine Ausgabe.
-Du brauchst einen SSH-Schlüssel, mit dem du dich von diesem Computer aus anmelden kannst, und auf dem Mac die „Entfernte Anmeldung“ oder unter Linux einen SSH-Server.
+Der andere Computer braucht auf dem Mac die „Entfernte Anmeldung“ oder unter Linux einen SSH-Server.
+Infinitary meldet sich mit einem SSH-Schlüssel an, den dieser Computer schon annimmt, und mit dem eingegebenen Passwort, wenn er keinen annimmt; von einem Windows-PC aus brauchst du den Schlüssel.
 Auf einem Windows-Zielcomputer, am Telefon oder ohne SSH wählst du **Kopieren** und führst den Befehl selbst aus.
 Hast du den Befehl selbst ausgeführt, wähle auf der Karte **Ich habe ihn selbst ausgeführt**, in jedem Fenster oder auf deinem Telefon, und der Schritt ist auf dein Wort hin erledigt.
 Braucht ein Crewmitglied einen solchen Schritt, bevor etwas freigegeben ist, etwa einen Bericht über die Festplatte, den nur ein Administrator ausführen kann, erscheint die eigene Karte des Schritts sofort, und die Karte des Crewmitglieds sagt, dass sie jetzt da ist.

@@ -40,7 +40,13 @@
  * with the words each reference is read by and the mark its standing takes
  * - and the bridge wraps each where text writes it in `<a data-inf-entry>`
  * (role link, in the tab order), and posts the one-way `entry` message on a
- * click or Enter. A reference only opens: it has no rest.
+ * click or Enter. A concept or a finding only opens: it has no rest.
+ *
+ * A STANDING DIRECTION's id (`d:d-k0ymxe`) is such a reference too
+ * (docs/knowledge.md, "Directions a card names"), marked `data-inf-direction`
+ * with the revision its host line read, if one did. It rests, leaves and lets
+ * go as a task key does, on `entry` messages of its own, and takes no dot and
+ * no title: the window draws its words, which the document is never told.
  *
  * Its ADDRESSES written as words are linked on a card's mount alone, once the
  * host's `keys` message says `addresses` (INF-7045): each https address, and
@@ -68,6 +74,18 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
   }
   function entryLink(target) {
     return target && target.closest ? target.closest("a[data-inf-entry]") : null;
+  }
+  function restLink(target) {
+    return keyLink(target) || (target && target.closest ? target.closest("a[data-inf-direction]") : null);
+  }
+  // What the host named for this id here: a direction at the revision its host line read, else the id alone.
+  function entryNamed(id, within) {
+    if (!entries.known) return null;
+    var own = Object.prototype.hasOwnProperty;
+    var line = within && within.closest("[" + DIRECTION_REVISION_MARK + "]");
+    var read = line ? id + "@" + line.getAttribute(DIRECTION_REVISION_MARK) : "";
+    if (read && own.call(entries.known, read)) return entries.known[read];
+    return own.call(entries.known, id) ? entries.known[id] : null;
   }
   // The address the words start with, its trailing punctuation and any
   // closing bracket it did not open left out (linkify's trimTrailingUrlPunctuation).
@@ -162,7 +180,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     KEY_IN_TEXT.lastIndex = 0;
     while ((match = KEY_IN_TEXT.exec(text))) {
       var task = keys.known && keys.known[match[0]];
-      var entry = !task && entries.known && Object.prototype.hasOwnProperty.call(entries.known, match[0]) ? entries.known[match[0]] : null;
+      var entry = !task ? entryNamed(match[0], node.parentElement) : null;
       if (!task && !entry) continue;
       parts = parts || document.createDocumentFragment();
       if (match.index > at) parts.appendChild(document.createTextNode(text.slice(at, match.index)));
@@ -175,7 +193,8 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
       link.setAttribute("data-inf-entry", match[0]);
       link.setAttribute("data-inf-standing", entry.tone);
       link.setAttribute("aria-label", entry.label);
-      link.setAttribute("title", entry.label);
+      if (entry.direction === null) link.setAttribute("title", entry.label);
+      else link.setAttribute("data-inf-direction", entry.direction);
       link.setAttribute("role", "link");
       link.setAttribute("tabindex", "0");
       link.textContent = match[0];
@@ -211,7 +230,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     var changed = false;
     document.querySelectorAll("a[data-inf-entry]").forEach(function (link) {
       var id = link.getAttribute("data-inf-entry");
-      var entry = Object.prototype.hasOwnProperty.call(entries.known, id) ? entries.known[id] : null;
+      var entry = entryNamed(id, link);
       if (!entry) return;
       if (link.getAttribute("data-inf-standing") !== entry.tone) {
         link.setAttribute("data-inf-standing", entry.tone);
@@ -219,7 +238,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
       }
       if (link.getAttribute("aria-label") !== entry.label) {
         link.setAttribute("aria-label", entry.label);
-        link.setAttribute("title", entry.label);
+        if (entry.direction === null) link.setAttribute("title", entry.label);
         changed = true;
       }
     });
@@ -245,7 +264,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (var node = walker.nextNode(); node; node = walker.nextNode()) {
       var words = node.nodeValue;
-      if (!(named && words.indexOf("-") >= 0) && !(addresses.on && words.indexOf("://") >= 0)) continue;
+      if (!(named && (words.indexOf("-") >= 0 || words.indexOf("d:") >= 0)) && !(addresses.on && words.indexOf("://") >= 0)) continue;
       if (!node.parentElement || node.parentElement.closest(UNLINKED)) continue;
       found.push(node);
     }
@@ -310,24 +329,31 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     return link.getAttribute("data-inf-key-part") === "project" ? "project" : "number";
   }
   function sameKey(one, other) {
-    return !!one && !!other && one !== other && keyOf(one) === keyOf(other) && one.parentNode === other.parentNode;
+    return !!one && !!other && one !== other && !!keyOf(one) && keyOf(one) === keyOf(other) && one.parentNode === other.parentNode;
   }
   function openKey(link) {
     post({ type: "task", gesture: "open", key: keyOf(link), part: partOf(link) });
   }
-  function openEntry(link) {
-    post({ type: "entry", id: link.getAttribute("data-inf-entry") });
+  function postEntry(link, gesture, box) {
+    var message = { type: "entry", gesture: gesture, id: link.getAttribute("data-inf-entry") };
+    var revision = Number(link.getAttribute("data-inf-direction"));
+    if (revision) message.revision = revision;
+    if (box) message.box = box;
+    post(message);
   }
   function leaveKey() {
     var link = keys.rested;
     if (!link) return;
     keys.rested = null;
-    post({ type: "task", gesture: "leave", key: keyOf(link) });
+    if (keyLink(link)) post({ type: "task", gesture: "leave", key: keyOf(link) });
+    else postEntry(link, "leave");
   }
   function restKey(link) {
     keys.rested = link;
-    var box = link.getBoundingClientRect();
-    post({ type: "task", gesture: "rest", key: keyOf(link), part: partOf(link), box: { top: box.top, right: box.right, bottom: box.bottom, left: box.left } });
+    var at = link.getBoundingClientRect();
+    var box = { top: at.top, right: at.right, bottom: at.bottom, left: at.left };
+    if (keyLink(link)) post({ type: "task", gesture: "rest", key: keyOf(link), part: partOf(link), box: box });
+    else postEntry(link, "rest", box);
   }
   function quietKey() {
     if (!keys.rested) return false;
@@ -336,7 +362,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     return true;
   }
   document.addEventListener("pointerover", function (event) {
-    var link = keyLink(event.target);
+    var link = restLink(event.target);
     // Coming in from outside the frame: the host has let go of whatever
     // rested, and the pointer has left any key it was asked to keep quiet.
     if (!event.relatedTarget) keys.quiet = null;
@@ -346,7 +372,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     restKey(link);
   });
   document.addEventListener("pointerout", function (event) {
-    var link = keyLink(event.target);
+    var link = restLink(event.target);
     if (!link || (event.relatedTarget && link.contains(event.relatedTarget))) return;
     if (link === keys.quiet) keys.quiet = null;
     // Onto the key's other part, whose pointerover rests there instead.
@@ -354,7 +380,7 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     if (link === keys.rested) leaveKey();
   });
   document.addEventListener("pointerdown", function (event) {
-    if (keyLink(event.target)) quietKey();
+    if (restLink(event.target)) quietKey();
   }, true);
   var quieted = null;
   document.addEventListener("keydown", function (event) {
@@ -367,6 +393,6 @@ export const FRAME_LINK_SCRIPT = `  function keyLink(target) {
     var reference = entryLink(event.target);
     if (event.key === "Enter" && reference && reference === event.target) {
       event.preventDefault();
-      openEntry(reference);
+      postEntry(reference, "open");
     }
   }, true);`;

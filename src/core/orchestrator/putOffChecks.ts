@@ -1,4 +1,4 @@
-import type { PutOffUntil } from "@shared/putOff";
+import { type PutOffUntil, savesToBacklog } from "@shared/putOff";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import type { PutOffs } from "./putOffs";
@@ -30,14 +30,17 @@ export function putOffCheckHostOf(
  * emit_card offers and a put-off by the captain's reply both pass, so
  * neither waits on a moment that cannot come. A close of the card's own
  * task is refused (#1000): a put-off is let go when its own task closes, so
- * the card would never come back. `subject` names what carries the moment
- * in the refusal, which says what passes; a close keeps the task's id.
+ * the card would never come back. A save to the backlog moves the card's own
+ * started task, so only a crewmate's card on its own work takes one.
+ * `subject` names what carries the moment in the refusal, which says what
+ * passes; a close keeps the task's id.
  */
 export function checkPutOffUntil(
   until: PutOffUntil,
   host: PutOffCheckHost,
   subject: string,
   ownTask?: string,
+  author?: "crewmate" | "firstmate" | "host",
 ): { until: PutOffUntil } | { refusal: string } {
   switch (until.kind) {
     case "date":
@@ -81,7 +84,15 @@ export function checkPutOffUntil(
         };
       }
       return { until };
-    case "word":
-      return { until };
+    case "word": {
+      if (!savesToBacklog(until)) return { until };
+      const own = ownTask === undefined ? undefined : host.resolveTask(ownTask);
+      if (author === "crewmate" && own?.kind === "work" && own.status === "active")
+        return { until };
+      return {
+        // i18n-exempt: a refusal served only to the author's model
+        refusal: `${subject} backlog saves the card's own started task to the backlog, and only a crewmate's card on its own work has one. Leave backlog out: the captain's word alone brings this card back.`,
+      };
+    }
   }
 }

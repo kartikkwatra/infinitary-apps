@@ -36,6 +36,16 @@ class PhoneProjectFocusTest {
         assertEquals(mac["oneShown"].bool, PhoneProjectFocus.pills(one).shown)
     }
 
+    // Issue #1174: the header counts a task waiting for a time as idle.
+    @Test fun tasksWaitingForATimeCountIdle() {
+        val tallied = mac["tallied"]
+        val pills = PhoneProjectFocus.pills(PhoneBoard.read(tallied["board"]!!))
+        val want = tallied["pills"]
+        fun count(key: String) = want[key].numeric!!.toInt()
+        assertEquals(listOf(count("waiting"), count("working"), count("idle")), listOf(pills.waiting, pills.working, pills.idle))
+        assertEquals(listOf(0, 0, 2), listOf(pills.waiting, pills.working, pills.idle))
+    }
+
     /**
      * INF-9261, the captain's "Split by color: ember counts crew working now, cyan the rest": each task reads working
      * now, idle or neither as the Mac's `workingLightOf` reads it.

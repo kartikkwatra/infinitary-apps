@@ -13,7 +13,7 @@ import { pressKey } from "./windowKeys";
  * find its button by its own words.
  */
 
-type JourneyYes = Exclude<AllowKind, "more" | "project"> | "each-task";
+type JourneyYes = Exclude<AllowKind, "more"> | "each-task" | "each-project";
 
 /** Each yes's menu row and the words the button carries while it is picked. */
 const words = (yes: JourneyYes): { row: string; button: string } =>
@@ -25,6 +25,8 @@ const words = (yes: JourneyYes): { row: string; button: string } =>
     },
     task: { row: m.allowRowTask(), button: SECRETS_WORDS.task },
     "each-task": { row: m.allowRowEachTask(), button: m.secretsAllowEachTask() },
+    project: { row: m.allowRowProject(), button: SECRETS_WORDS.project },
+    "each-project": { row: m.allowRowEachProject(), button: SECRETS_WORDS.eachProject },
     "no-limit": { row: m.allowRowNoLimit(), button: m.allowButtonNoLimit() },
     place: { row: m.allowRowAlwaysHere(), button: INTEGRATION_ASK_WORDS.alwaysHere },
     always: { row: m.allowRowAlways(), button: SECRETS_WORDS.always },

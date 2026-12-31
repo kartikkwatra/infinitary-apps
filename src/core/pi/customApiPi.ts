@@ -13,7 +13,7 @@ import { streamSimple as streamMessages } from "@earendil-works/pi-ai/api/anthro
 import { streamSimple as streamCompletions } from "@earendil-works/pi-ai/api/openai-completions";
 import { streamSimple as streamResponses } from "@earendil-works/pi-ai/api/openai-responses";
 import { calculateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
-import { CUSTOM_REMOVED_REQUEST_KEYS, customDefaultCacheRetention } from "@shared/customApi";
+import { customDefaultCacheRetention } from "@shared/customApi";
 import type { CustomReplyRule } from "@shared/customReplyRules";
 import { CUSTOM_PI_BASE, CUSTOM_PI_MESSAGES_BASE, customPiModel } from "./customApiModels";
 import { CustomApiError } from "./customApiPolicy";
@@ -61,6 +61,7 @@ export async function readCustomApiWithPi(
   };
   const counts = reportedCounts();
   const presence = new Set<UsageCount>();
+  let longWrites = 0;
   const model = customPiModel(input);
   if (
     input.capabilities?.reasoning &&
@@ -105,6 +106,7 @@ export async function readCustomApiWithPi(
     onProviderStreamEvent: (event) => {
       observeUsagePresence(event, presence);
       readReportedCounts(input.protocol, event, counts);
+      if (input.protocol === "openai-responses") longWrites = longCacheWrites(event) ?? longWrites;
     },
     fetch: async (request, init) => {
       try {
@@ -155,7 +157,7 @@ export async function readCustomApiWithPi(
   validateReply(message, input);
   // Signatures, thinking, tool arguments and all other retained fields are checked too.
   transport.assertSafeOutput([message]);
-  restoreUnknownUsage(message.usage, model, presence, message.stopReason === "length");
+  restoreUnknownUsage(message.usage, model, presence, message.stopReason === "length", longWrites);
   // The session's ledger reads these facts, never the raw reply. A count only
   // the protocol reader saw (usage inside a choice) is unknown in the usage
   // above, so it is no measurement either.
@@ -232,13 +234,21 @@ function enforcePolicy(input: CustomGeneration, payload: unknown): Record<string
     delete body.metadata;
     delete body.service_tier;
   }
-  // The connection's compat never lets Pi send these, so only a file's
-  // sampling fields could; they would choose a cache the person did not.
-  for (const key of CUSTOM_REMOVED_REQUEST_KEYS) delete body[key];
-  if ((input.cacheRetention ?? customDefaultCacheRetention(input.protocol)) === "none") {
+  const retention = input.cacheRetention ?? customDefaultCacheRetention(input.protocol);
+  // A line checked before \`longCacheTtl\` existed was checked with no cache
+  // option, so it keeps sending none; Pi's 30 minutes is OpenAI's default.
+  if (retention === "long" && body.prompt_cache_options) {
+    if (input.capabilities?.longCacheTtl)
+      body.prompt_cache_options = { ttl: input.capabilities.longCacheTtl };
+    else delete body.prompt_cache_options;
+  }
+  if (retention === "none") {
+    // Pi's {mode: "explicit"} at none would switch the server's automatic
+    // caching off for a line saved at none; a file's sampling fields never
+    // reach here (customPiModel drops them), so Pi's own field is the only one.
+    delete body.prompt_cache_options;
     delete body.prompt_cache_key;
     delete body.prompt_cache_retention;
-    // Pi's explicit off is allowed: it requests no caching, never server storage.
   }
   return body;
 }
@@ -322,11 +332,22 @@ function observeUsagePresence(event: unknown, present: Set<UsageCount>): void {
     if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
       present.add(key as UsageCount);
 }
+/** The 12-hour cache writes a Responses reply's terminal usage counts, if it counts them. */
+function longCacheWrites(event: unknown): number | undefined {
+  const raw = record(event);
+  if (raw.type !== "response.completed" && raw.type !== "response.incomplete") return undefined;
+  const written = record(
+    record(record(record(raw.response).usage).input_tokens_details),
+  ).cache_write_tokens_details;
+  const count = record(written).ttl_12h_tokens;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
 function restoreUnknownUsage(
   usage: Usage,
   model: Model<CustomGeneration["protocol"]>,
   present: Set<UsageCount>,
   lengthStop = false,
+  longWrites = 0,
 ): void {
   // A rate absent from the catalog is not zero. A missing rate only matters
   // for a nonzero normalized category; do arithmetic before unknown markers.
@@ -334,6 +355,27 @@ function restoreUnknownUsage(
   for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const)
     if (usage[key] === 0 && !Number.isFinite(rates[key])) rates[key] = 0;
   calculateCost({ ...model, cost: rates }, usage);
+  // Pi prices every write at the listed cacheWrite rate, OpenAI's 30-minute
+  // one (1.25 times input); OpenAI bills a 12-hour write at 2.5 times input.
+  // The rates are the line's own, never the zero-filled ones above: an unknown
+  // input price leaves 12-hour writes unknown, and an unknown cacheWrite price
+  // touches only the 30-minute share. Pi's tier rule picks the rates.
+  const long = Math.min(longWrites, usage.cacheWrite);
+  if (long > 0) {
+    const tokens = usage.input + usage.cacheRead + usage.cacheWrite;
+    let active: { input: number; cacheWrite: number } = model.cost;
+    let above = -1;
+    for (const tier of model.cost.tiers ?? [])
+      if (tokens > tier.inputTokensAbove && tier.inputTokensAbove > above) {
+        active = tier;
+        above = tier.inputTokensAbove;
+      }
+    const short = usage.cacheWrite - long;
+    usage.cost.cacheWrite =
+      ((short > 0 ? short * active.cacheWrite : 0) + long * active.input * 2.5) / 1_000_000;
+    usage.cost.total =
+      usage.cost.input + usage.cost.output + usage.cost.cacheRead + usage.cost.cacheWrite;
+  }
   const totalCost = usage.cost.total;
   // Keep Pi's context total before filling missing categories. NaN is falsy,
   // so `totalTokens || input + output + …` stays NaN when a missing count was

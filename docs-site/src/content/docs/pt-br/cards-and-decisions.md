@@ -78,6 +78,7 @@ A maioria das decisões também tem um botão discreto, **Recusar**, para encerr
 
 Pressione um botão para escolher.
 ⌘1 (Ctrl+1 no Linux e no Windows) pressiona o botão principal, e ⌘2 a ⌘4, os outros.
+Deixe o ponteiro sobre um botão, ou vá até ele com Tab, para ler o que ele começa e o que espera.
 
 Alguns cartões fazem mais de uma pergunta no corpo, ao lado da parte de que cada pergunta trata.
 Escolha uma resposta para cada uma e depois pressione um botão para enviar todas juntas.
@@ -160,7 +161,7 @@ Com outras teclas, procure **Mover um cursor no cartão** nos comandos (ou **Sel
 Em um cartão de decisão, use `{` e `}` com Vim ou Tmux (ou **Próxima pergunta** e **Pergunta anterior** com outras teclas) para passar entre perguntas e para os botões do rodapé depois da última; Espaço escolhe uma opção, Enter escolhe uma opção única e passa à próxima pergunta, `1` a `9` escolhem por número, e `i` ou Enter abrem um campo de texto onde Esc volta ao cursor.
 A partir do cursor, pressione Shift com uma seta (ou `v` com Vim ou Tmux) para selecionar palavras, amplie a seleção com as teclas de movimento (`o` troca as pontas com Vim ou Tmux) e pressione Enter para escrever uma nota, `y` para copiar ou `V` (Shift+V) com Vim ou Tmux para apontar para a parte inteira.
 Esc sai da seleção de volta ao cursor e um segundo Esc oculta o cursor; depois de colocar uma nota na fila, o cursor volta ao fim dessas palavras.
-Uma faixa no pé da janela lista as teclas ativas de cada modo.
+Uma faixa no pé da janela lista as teclas ativas de cada modo; em uma janela do tamanho de um notebook, ela fica logo acima da caixa de mensagem, para nunca cobrir o que você digita.
 
 Cada nota espera na conversa do cartão, marcada **Não enviada**, com **Editar** e **Remover**.
 **Apontar para** se desliga depois de cada nota, então pressione de novo para a próxima parte.
@@ -168,6 +169,7 @@ Com duas notas esperando, **Chat** mostra **Enviar 2 notas**, e as envia juntas 
 O autor do cartão lê cada nota com a parte para a qual ela aponta, e com onde ela está em palavras: a opção ou a linha que contém as palavras escolhidas, a pergunta ou o título acima delas e, no cartão de uma automação, a tarefa em cuja linha elas estão.
 Assim, uma nota sobre uma palavra que o cartão repete muitas vezes ainda chega à única pergunta que você quis dizer.
 Seu imediato passa uma nota só para a tarefa ou o item que esse lugar nomeia; quando o lugar pode indicar vários, ele pergunta na conversa do cartão qual você quis dizer antes de passar a nota.
+Mais tarde, ele pode consultar uma nota de novo, com o lugar onde você a escreveu, inclusive uma que você enviou com um botão do cartão.
 
 ### Apontar para um lugar em uma imagem {#pointing-at-a-picture}
 
@@ -199,6 +201,14 @@ Para trazer um cartão de volta, clique na tarefa dele em Tarefas.
 Seu imediato só deixa um cartão de lado quando você pede, e pode trazer de volta um cartão ou todos.
 Você pode citar o cartão com suas próprias palavras, até um cartão fechado, que volta só para leitura; quando suas palavras servem para mais de um cartão, ele pergunta qual você quer dizer.
 Um cartão mostrado dentro do cartão de uma automação se move junto com esse cartão.
+
+## Ler um cartão longo {#reading-a-long-card}
+
+Um cartão cresce com o espaço da sua janela, e uma janela do tamanho de um notebook dá a ele quase tudo entre a barra superior e a caixa de mensagem.
+Role um cartão mais longo para continuar lendo: o título sobe com o texto, então cabe mais texto.
+Quando o título sai de vista, o nome dele aparece na linha de cima do cartão; pressione o nome para voltar ao topo.
+Os botões e o campo para as suas palavras ficam no lugar.
+Em um cartão de merge longo demais para a janela, os fatos ao lado dos botões ocupam uma linha, com o nome da alteração encurtado; aponte para o nome, ou chegue a ele com Tab, para lê-lo inteiro.
 
 ## Maximizar um cartão {#maximizing-a-card}
 
@@ -330,6 +340,7 @@ Seu trabalho fica salvo.
 Se depois o Infinitary mesclar a mudança por conta própria, os botões do cartão somem.
 Quando o servidor do projeto ainda precisa da revisão de uma pessoa, o botão diz **Mesclar quando for aprovada**: seu clique fica guardado, a tarefa espera pelos revisores indicados, e a mudança é mesclada assim que eles aprovam. Se o GitHub deixa sua conta conectada mesclar sem a revisão, o botão continua **Mesclar a solicitação de pull**, a linha **Aprovação** diz que sua conta pode mesclar sem ela, e seu clique mescla na hora.
 Quando as mesclagens de um projeto precisam de revisão, a solicitação de pull abre como um rascunho, e o botão diz **Enviar para revisão**: seu clique a marca como pronta para quem o cartão nomeia, ou o cartão diz quem pode aprovar quando o serviço não chama ninguém, e a mudança é mesclada quando aprovada.
+Ela espera essa aprovação mesmo quando o host do projeto não exige nenhuma; **Mesclar sem aprovação**, ao lado, mescla na hora, para quem trabalha só.
 Veja [Sua primeira tarefa](/pt-br/your-first-task/) para saber o que cada botão faz enquanto as verificações rodam ou depois que elas falham.
 
 Se a solicitação de pull da tarefa já existe como rascunho, **Enviar apenas para revisão** a marca como pronta sem aprovar a mesclagem, mesmo quando as verificações ignoram rascunhos.
@@ -427,9 +438,10 @@ Seu terminal mostra o comando de novo e só o executa quando você pressiona Ret
 Como terminou volta para a conversa do cartão com o final da saída, e uma etapa concluída pelo sucesso do comando se conclui sozinha.
 Se a etapa indicar o Mac ou o computador Linux do seu imediato, você também pode escolher **Executar via SSH** na janela de outro computador.
 Confira o computador, a conta e o comando, digite a senha de administrador se necessário e escolha **Executar comando**.
-Só o sudo recebe essa senha, não o comando nem seu imediato.
+Só o login naquele computador e o sudo recebem essa senha, não o comando nem seu imediato.
 O cartão fica sabendo se o comando deu certo, mas não recebe a saída dele.
-Você precisa de uma chave SSH que permita iniciar sessão a partir deste computador e do Login Remoto no Mac ou de um servidor SSH no Linux.
+Aquele computador precisa do Login Remoto no Mac ou de um servidor SSH no Linux.
+O Infinitary faz login com uma chave SSH que aquele computador já aceite e, se ele não aceitar nenhuma, com a senha que você digitou; de um PC com Windows, você precisa da chave.
 Se o computador de destino usa Windows, se você estiver no celular ou se não tiver SSH, escolha **Copiar** e execute o comando por conta própria.
 Se você executou o comando por conta própria, escolha **Executei por conta própria** no cartão, em qualquer janela ou no seu celular, e a etapa é concluída pela sua palavra.
 Quando um tripulante precisa de uma etapa assim antes de qualquer aprovação, como um relatório do disco que só um administrador pode executar, o cartão próprio da etapa aparece na hora, e o cartão do tripulante diz que ele já está à vista.

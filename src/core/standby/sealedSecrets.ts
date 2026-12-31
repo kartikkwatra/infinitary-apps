@@ -44,7 +44,7 @@ export const SEALED_SECRETS_FILE = "devices/standby-secrets.json";
  * Each computer's lock the captain confirmed there, by its id, as the home's
  * Secrets hold them (`Authority.standbyLocks`). The home seals to its
  * Secrets' list, never to this file: it is written for versions from
- * before, and read once, when that list does not exist yet.
+ * before, and read only while that list does not exist (`ConfirmedLocks`).
  */
 export const STANDBY_LOCKS_FILE = "devices/standby-locks.json";
 

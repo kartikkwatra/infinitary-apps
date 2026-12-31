@@ -16,6 +16,7 @@ import {
 import { CHOICE_ATTACHMENTS } from "@shared/choiceCarried";
 import { OWN_SPELLING } from "@shared/codeNames";
 import { setCurrentLanguage } from "@shared/i18n/current";
+import { PROTOCOL_VERSION } from "@shared/protocolVersion";
 import { THROUGH_THE_COMMAND } from "@shared/through";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -40,6 +41,7 @@ import {
   threadLinesFor,
   withoutFileKinds,
 } from "./cardCompatibility";
+import { cardReadsFor } from "./viewHello";
 
 /** Intent: the approved desktop annotation must not break strict older desktop readers or leave phone replies blank. */
 function thread() {
@@ -1242,6 +1244,22 @@ describe("app note compatibility", () => {
       JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, appNote })).payload;
     expect(pushed(false)).toEqual([unmarked]);
     expect(pushed(true)).toEqual([note]);
+  });
+});
+
+// INF-24026 (`card-has-thread.md`): the list says whether a card has a thread, and an older desktop
+// view reads a card strictly, so a home sends it the card without that word.
+describe("whether a card has a thread", () => {
+  it("is left out of a listed card for a view without the change, and kept for one with it", () => {
+    const listed = [
+      { id: "card-t1-berth", actions: [], hasThread: false },
+      { id: "card-t1-tide", actions: [], hasThread: true },
+    ];
+    const reads = (changes: string[]) =>
+      cardReadsFor({ protocolVersion: PROTOCOL_VERSION, changes });
+    const without = legacyCardSnapshot(listed, reads([])) as object[];
+    expect(without.map((card) => "hasThread" in card)).toEqual([false, false]);
+    expect(legacyCardSnapshot(listed, reads(["card-has-thread"]))).toMatchObject(listed);
   });
 });
 

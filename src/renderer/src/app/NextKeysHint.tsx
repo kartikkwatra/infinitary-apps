@@ -6,12 +6,13 @@ import { useCardVisual } from "../cards/cardVisual";
 import { thisDesktop } from "../design/core/desktop";
 import { useInstalledKeymap } from "../design/core/installedKeys";
 import { KeyCap } from "../design/core/KeyCap";
+import { KeyHintBox } from "./KeyHintBox";
 import { useCommandKeys } from "./keyHints";
 
 /**
  * The next-keys hint (design skill `components/core/NextKeysHint.prompt.md`,
  * docs/keyboard.md "Two-key shortcuts"): while the window waits for a
- * two-key shortcut's second key, a quiet strip at the bottom of the window
+ * two-key shortcut's second key, a quiet strip (./KeyHintBox)
  * lists each key that may follow and what the pair does. The main process
  * says which pairs; the strip only draws them, and takes no pointer.
  */
@@ -146,37 +147,15 @@ function VisualStrip() {
   );
 }
 
-/** A quiet strip at the bottom of the window that takes no pointer. */
+/** A quiet strip that takes no pointer (./KeyHintBox). */
 function Strip({
   label,
   children,
   ...data
 }: { label: string; children: React.ReactNode } & Record<`data-${string}`, string>) {
   return (
-    <div
-      role="status"
-      aria-label={label}
-      {...data}
-      style={{
-        position: "absolute",
-        left: "var(--space-4)",
-        right: "var(--space-4)",
-        bottom: "var(--space-3)",
-        display: "flex",
-        alignItems: "baseline",
-        flexWrap: "wrap",
-        columnGap: "var(--space-4)",
-        rowGap: "var(--space-2)",
-        padding: "var(--space-2) var(--space-3)",
-        background: "var(--bg-1)",
-        border: "1px solid var(--line-1)",
-        borderRadius: "var(--radius-m)",
-        boxShadow: "var(--shadow-2)",
-        pointerEvents: "none",
-        fontSize: "var(--text-sm)",
-      }}
-    >
+    <KeyHintBox wide role="status" aria-label={label} {...data}>
       {children}
-    </div>
+    </KeyHintBox>
   );
 }

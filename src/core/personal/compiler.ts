@@ -73,6 +73,23 @@ export type CompileOptions = {
   extensionDir: string;
   kind: PersonalModuleKind;
   cacheRoot: string;
+  /** This panel's `ParsedFiles`; without it every file is parsed. */
+  parsed?: ParsedFiles;
+};
+
+/**
+ * What TypeScript made of a panel's files, by kind and path, for the next
+ * compile of the same panel to use for each file whose text is the same. It
+ * holds only what a file's own text decides: where an import leads depends
+ * on the files around it, so every compile looks that up again. A compile
+ * that succeeds drops the files its graph no longer reaches.
+ */
+export type ParsedFiles = Map<string, ParsedFile>;
+
+type ParsedFile = {
+  source: string;
+  output: string;
+  imports: ImportSite[];
 };
 
 export type CompiledModule = {
@@ -150,18 +167,25 @@ export async function compilePersonalModule(options: CompileOptions): Promise<Co
       });
       continue;
     }
-    const transpiled = transpile(source, path, options.extensionId, rel);
+    const key = `${options.kind}:${rel}`;
+    const held = options.parsed?.get(key);
+    const file = held?.source === source ? held : parseFile(source, path, options.extensionId, rel);
+    options.parsed?.set(key, file);
     const rewritten = await rewriteImports({
       ...options,
       extensionRoot,
       filePath: path,
       fileRelative: rel,
-      output: transpiled,
+      file,
     });
     modules.set(path, { path, relative: rel, source, output: rewritten.output });
     for (const local of rewritten.locals) {
       if (!modules.has(local)) queue.push(local);
     }
+  }
+  const reached = new Set([...modules.values()].map((m) => `${options.kind}:${m.relative}`));
+  for (const key of options.parsed?.keys() ?? []) {
+    if (key.startsWith(`${options.kind}:`) && !reached.has(key)) options.parsed?.delete(key);
   }
   const ordered = [...modules.values()].sort((a, b) => a.relative.localeCompare(b.relative));
   const hash = contentHash(options.kind, ordered);
@@ -270,33 +294,69 @@ type RewriteInput = CompileOptions & {
   extensionRoot: string;
   filePath: string;
   fileRelative: string;
-  output: string;
+  file: ParsedFile;
 };
 
-type Replacement = { start: number; end: number; text: string };
+type Span = { start: number; end: number };
+type Replacement = Span & { text: string };
 
 type ImportSite = {
-  node: TypeScript.ImportDeclaration | TypeScript.ExportDeclaration;
-  specifierNode: TypeScript.StringLiteral;
   specifier: string;
+  statementAt: Span;
+  specifierAt: Span;
+  exports: boolean;
+  defaultName?: string;
+  namespaceName?: string;
+  names?: string[];
 };
 
-/**
- * Walks the emitted JS for every static import/export-from and refuses,
- * admits, or rewrites each. Works on the AST, not a regex, so a `from "x"`
- * inside a string or comment is never touched. A local import is resolved
- * on the SOURCE tree and rewritten to the resolved file's output path
- * (`./lib` reaching `lib/index.tsx` becomes `./lib/index.mjs`), so the
- * emitted graph mirrors the source tree one to one.
- */
+function parseFile(source: string, path: string, extensionId: string, rel: string): ParsedFile {
+  const output = transpile(source, path, extensionId, rel);
+  const file = ts.createSourceFile(path, output, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const imports: ImportSite[] = [];
+  const spanOf = (node: TypeScript.Node): Span => ({
+    start: node.getStart(file),
+    end: node.getEnd(),
+  });
+  const visit = (node: TypeScript.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const specifier = node.moduleSpecifier;
+      if (!specifier || !ts.isStringLiteral(specifier)) return;
+      const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
+      const bindings = clause?.namedBindings;
+      imports.push({
+        specifier: specifier.text,
+        statementAt: spanOf(node),
+        specifierAt: spanOf(specifier),
+        exports: ts.isExportDeclaration(node),
+        defaultName: clause?.name?.text,
+        namespaceName: bindings && ts.isNamespaceImport(bindings) ? bindings.name.text : undefined,
+        names:
+          bindings && ts.isNamedImports(bindings)
+            ? bindings.elements.map((element) =>
+                element.propertyName
+                  ? `${element.propertyName.text}: ${element.name.text}`
+                  : element.name.text,
+              )
+            : undefined,
+      });
+      return;
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const where = `${extensionId}/${rel}`;
+      throw new PersonalCompileError(
+        extensionId,
+        where,
+        `${where} uses a dynamic import(); import at the top of the file instead`,
+      );
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(file, visit);
+  return { source, output, imports };
+}
+
 async function rewriteImports(input: RewriteInput): Promise<{ output: string; locals: string[] }> {
-  const file = ts.createSourceFile(
-    input.filePath,
-    input.output,
-    ts.ScriptTarget.ES2022,
-    true,
-    ts.ScriptKind.JS,
-  );
   const where = `${input.extensionId}/${input.fileRelative}`;
   const refuse = (message: string): never => {
     throw new PersonalCompileError(input.extensionId, where, message);
@@ -306,34 +366,18 @@ async function rewriteImports(input: RewriteInput): Promise<{ output: string; lo
       ? `react, @infinitary/ui, and files inside ${input.extensionId}/`
       : `node:* built-ins and files inside ${input.extensionId}/`;
 
-  const sites: ImportSite[] = [];
-  const visit = (node: TypeScript.Node): void => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      const specifierNode = node.moduleSpecifier;
-      if (specifierNode && ts.isStringLiteral(specifierNode)) {
-        sites.push({ node, specifierNode, specifier: specifierNode.text });
-      }
-      return;
-    }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      refuse(`${where} uses a dynamic import(); import at the top of the file instead`);
-    }
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(file, visit);
-
   const replacements: Replacement[] = [];
   const locals: string[] = [];
   let hostImportIndex = 0;
-  for (const { node, specifierNode, specifier } of sites) {
+  for (const site of input.file.imports) {
+    const { specifier } = site;
     if (isLocal(specifier) && extname(specifier) === STYLESHEET_EXTENSION) {
       if (input.kind === "server") {
         refuse(
           `${where} imports "${specifier}"; a stylesheet belongs to the panel, not server code`,
         );
       }
-      const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
-      if (!clause?.name || clause.namedBindings) {
+      if (!site.defaultName || site.namespaceName || site.names) {
         refuse(
           `${where} imports "${specifier}" without a name; a stylesheet is text: import styles from "${specifier}"`,
         );
@@ -349,8 +393,7 @@ async function rewriteImports(input: RewriteInput): Promise<{ output: string; lo
         .join("/");
       if (!rel.startsWith(".")) rel = `./${rel}`;
       replacements.push({
-        start: specifierNode.getStart(file),
-        end: specifierNode.getEnd(),
+        ...site.specifierAt,
         text: JSON.stringify(rel),
       });
       continue;
@@ -368,30 +411,19 @@ async function rewriteImports(input: RewriteInput): Promise<{ output: string; lo
     if (!key) {
       refuse(`${where} imports "${specifier}", which a panel cannot use (${allowed})`);
     }
-    if (ts.isExportDeclaration(node)) {
+    if (site.exports) {
       refuse(`${where} re-exports "${specifier}"; import it and export your own names`);
     }
-    const importNode = node as TypeScript.ImportDeclaration;
     const local = `__fm_host${hostImportIndex++}`;
     const url = frameLibHostModuleUrl(key as HostModuleKey);
     const lines = [`import ${local} from ${JSON.stringify(url)};`];
-    const clause = importNode.importClause;
-    if (clause?.name) lines.push(`const ${clause.name.text} = ${local};`);
-    const bindings = clause?.namedBindings;
-    if (bindings && ts.isNamespaceImport(bindings)) {
-      lines.push(`const ${bindings.name.text} = ${local};`);
-    } else if (bindings && ts.isNamedImports(bindings)) {
-      const names = bindings.elements.map((element) =>
-        element.propertyName
-          ? `${element.propertyName.text}: ${element.name.text}`
-          : element.name.text,
-      );
-      if (names.length > 0) lines.push(`const { ${names.join(", ")} } = ${local};`);
-    }
-    replacements.push({ start: node.getStart(file), end: node.getEnd(), text: lines.join("\n") });
+    if (site.defaultName) lines.push(`const ${site.defaultName} = ${local};`);
+    if (site.namespaceName) lines.push(`const ${site.namespaceName} = ${local};`);
+    if (site.names?.length) lines.push(`const { ${site.names.join(", ")} } = ${local};`);
+    replacements.push({ ...site.statementAt, text: lines.join("\n") });
   }
 
-  let output = input.output;
+  let output = input.file.output;
   for (const replacement of replacements.sort((a, b) => b.start - a.start)) {
     output = output.slice(0, replacement.start) + replacement.text + output.slice(replacement.end);
   }

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { previewArgsFor } from "@core/connection/automationCompatibility";
 import { HOME_ADDED_ADDRESSES } from "@core/connection/cardCompatibility";
@@ -11,6 +12,7 @@ import { computerName } from "@core/devices/computerName";
 import { dialHome } from "@core/devices/dial";
 import { HomeLink, type HomeLinkOptions, type HomeLinkState } from "@core/devices/homeLink";
 import type { Joined, JoinedHome } from "@core/devices/joinedHome";
+import { KeptCopies } from "@core/files/keptCopies";
 import { answerReachAsk, pinnedReach, pinnedReachThrough } from "@core/homeMove/reach";
 import type { HostNotifications, HostSecretsRecovery } from "@core/host";
 import { hostPlatform } from "@core/platform";
@@ -29,6 +31,7 @@ import {
   APP_UPDATE_LIVE,
   appUpdateAskSchema,
 } from "@shared/appFollow";
+import type { CardFilePiece } from "@shared/cardFiles";
 import {
   type FoldedInto16,
   hasSince16,
@@ -78,6 +81,7 @@ import {
   WINDOW_ONLY_CHANNELS,
   type WindowDictationChannel,
 } from "@shared/windowAsks";
+import { placedTaskFolders } from "@shared/work";
 import {
   type DeviceWorkSetup,
   deviceWorkSetupSchema,
@@ -88,6 +92,7 @@ import {
 import type { MacApproverHost } from "../../core/secrets/approverKey";
 import type { SecretClipboard } from "../../core/secrets/clipboard";
 import { CallsOverLink } from "../callsHere";
+import type { FollowedWaits, WindowWaits } from "../windowWaits";
 import { BrowserPicks } from "./browserPicks";
 import { BrowserWatches, isBrowserWatchChannel } from "./browserWatches";
 import { skippedAnswersFor } from "./cardAnswerSkipped";
@@ -218,6 +223,8 @@ export type ViewBackendOptions = ViewNetworkOptions & {
    * and the window carries on as the other.
    */
   fold?: DeviceFold;
+  /** This window's record of its own slow waits (docs/freeze-recorder.md, "A window's own waits"). */
+  waits?: Pick<WindowWaits, "follow">;
   /** Opens the link to the other Mac; tests stand in their own. */
   link?: (options: HomeLinkOptions) => Link;
   /**
@@ -259,8 +266,9 @@ export type ViewBackendOptions = ViewNetworkOptions & {
   from?: ViewBackend;
   /**
    * This Mac's own work folder, where it keeps a copy of the first mate's
-   * record when the captain named it (docs/devices.md, "Taking over"); none
-   * for a Mac that runs no work.
+   * record when the captain named it (docs/devices.md, "Taking over") and
+   * the card files made here (docs/card-authoring.md, "Files for the
+   * captain"); none for a Mac that runs no work.
    */
   workDir?: string;
   /**
@@ -346,6 +354,8 @@ export class ViewBackend {
   private readonly pairedClipboard: PairedClipboard | undefined;
   private pairedCopyView: SecretsView | undefined;
   private readonly cardsHeard = new HeardCards((cards) => this.approver.shown(cards));
+  /** The card files this Mac's own work keeps; none for a Mac that runs no work. */
+  private readonly keptCopies: KeptCopies | undefined;
   private readonly joined: JoinedHome;
   private readonly record: Joined;
   /**
@@ -358,6 +368,7 @@ export class ViewBackend {
   private caughtUp = 0;
   /** The times the link came back after a drop, replayed or not (`ThisMac`'s `linkBack`). */
   private linkBack = 0;
+  private readonly whenLanded: (() => void)[] = [];
   /** Whether the link was welcomed before, so the next welcome is a return. */
   private welcomedOnce = false;
   /** A return counted that the window has not been told yet. */
@@ -400,6 +411,7 @@ export class ViewBackend {
   private homeSaid: string | null = null;
   /** The window shows another first mate (`ViewBackendOptions.background`). */
   private background: boolean;
+  private readonly waits: FollowedWaits | undefined;
 
   private picks: BrowserPicks;
 
@@ -431,6 +443,10 @@ export class ViewBackend {
       },
       { background: () => this.background, disposed: () => this.disposed },
     );
+    const { workDir } = options;
+    this.keptCopies = workDir
+      ? new KeptCopies((task) => placedTaskFolders(join(workDir, "tasks"), task).cards)
+      : undefined;
     this.pictures = new HomePictures((channel, args) => this.link.invoke(channel, args));
     this.pages = new HomePages({
       invoke: async (channel, args) => {
@@ -522,8 +538,10 @@ export class ViewBackend {
       (callId) => this.link.invoke("inf:call:end", [callId]),
     );
     const open = options.link ?? ((linkOptions) => new HomeLink(linkOptions));
+    this.waits = options.waits?.follow(!this.background);
     this.link = open({
       grant: options.record.grant,
+      ...(this.waits ? { slowAnswers: this.waits.answers } : {}),
       // A Mac that also runs this home's work says this connection controls it.
       as: "view",
       ...(options.appVersion ? { appVersion: options.appVersion } : {}),
@@ -826,6 +844,7 @@ export class ViewBackend {
       caughtUp: this.caughtUp,
       ...(this.linkBack > 0 ? { linkBack: this.linkBack } : {}),
       ...(this.replaying ? { replaying: true as const } : {}),
+      ...(state.behind ? { behind: true as const } : {}),
       ...(this.record.grant.kind === "mac" ? { runsWork: true } : {}),
       ...(state.controlOff || this.record.grant.via === "ssh"
         ? {}
@@ -918,6 +937,10 @@ export class ViewBackend {
     }
     if (!isViewInvokeChannel(channel))
       throw new Error(`${channel} is answered only on ${HOME.the}.`);
+    if (channel === "inf:cards:file") {
+      const kept = await this.keptHere(...parseInvokeRequest("inf:cards:file", rawArgs));
+      if (kept) return kept as InvokeResponse<C>;
+    }
     // An Allow on a Secrets use is this Mac's own signed answer, never a press there.
     if (
       channel === "inf:cards:act" &&
@@ -925,6 +948,9 @@ export class ViewBackend {
       typeof rawArgs[1] === "string"
     ) {
       const answered = await this.approver.act(rawArgs[0], rawArgs[1], rawArgs[3]);
+      // A refusal said here brings the card back, and rests on the home's approvals, whose answer
+      // may have gone ahead of the very push that took the card down.
+      if (answered?.refusal) await this.passedLanded();
       // A stale button can survive reconnecting to a home that no longer lists its format.
       if (answered?.reason === "older") {
         void this.approver.refresh();
@@ -1082,6 +1108,7 @@ export class ViewBackend {
         if (copied) this.pairedCopyView = answer as SecretsView;
       }
       const named = namedHere(channel, answer, name);
+      this.cardsHeard.answered(channel, named);
       // The window's first drawing is shaped as a push's: a use card offers only this Mac's answers,
       // a setup card carries this Mac's code and Confirm here, a key bring card where to set it up.
       return (
@@ -1090,6 +1117,21 @@ export class ViewBackend {
     } catch (caught) {
       throw namedHereError(caught, name);
     }
+  }
+
+  /**
+   * A piece of a card's file from the copy this Mac's own work keeps, for a
+   * card that carries it as this window last heard: every Save and View reads
+   * through here, so none asks the home for bytes this Mac has. Undefined,
+   * and the home is asked.
+   */
+  private async keptHere(
+    cardId: string,
+    fileId: string,
+    offset: number,
+  ): Promise<CardFilePiece | undefined> {
+    const file = this.keptCopies && this.cardsHeard.file(cardId, fileId);
+    return file && this.keptCopies?.piece(file, offset);
   }
 
   /**
@@ -1106,6 +1148,7 @@ export class ViewBackend {
     this.pairedClipboard?.close();
     if (this.disposed) return;
     this.disposed = true;
+    for (const landed of this.whenLanded.splice(0)) landed();
     this.unsubLocalTailscale?.();
     this.unfollowNetwork?.();
     this.taking?.dispose();
@@ -1117,6 +1160,7 @@ export class ViewBackend {
     this.calls.dropped();
     this.pages.dispose();
     this.link.close();
+    this.waits?.close();
   }
 
   /**
@@ -1127,6 +1171,17 @@ export class ViewBackend {
   private homeHas(name: FoldedInto16): boolean {
     const state = this.link.state();
     return hasSince16(state.homeVersion, state.homeChanges, name);
+  }
+
+  private awaitsPassed(): boolean {
+    const { behind, contact } = this.link.state();
+    return !this.disposed && behind === true && contact === "in-reach";
+  }
+
+  /** Settles once every push an answer went ahead of was handed to the window, or the home is out of reach. */
+  private passedLanded(): Promise<void> {
+    if (!this.awaitsPassed()) return Promise.resolve();
+    return new Promise((landed) => this.whenLanded.push(landed));
   }
 
   /**
@@ -1151,6 +1206,7 @@ export class ViewBackend {
   showing(shown: boolean): void {
     if (this.background !== shown || this.disposed) return;
     this.background = !shown;
+    this.waits?.showing(shown);
     if (!shown) {
       this.releasePicks();
       this.follows.stepAside();
@@ -1301,6 +1357,7 @@ export class ViewBackend {
   }
 
   private followed(state: HomeLinkState): void {
+    if (!this.awaitsPassed()) for (const landed of this.whenLanded.splice(0)) landed();
     if (state.removed) {
       this.options.onRemoved();
       return;

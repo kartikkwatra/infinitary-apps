@@ -5,7 +5,7 @@ import { isPlayableBody } from "../../../src/shared/cardBodyShape";
 import { takesTaskFacts } from "../../../src/shared/cardStanding";
 import { decodedPiece, readCardLibraryPieces } from "../../../src/shared/cardLibraryRead";
 import { cardDataName, cardDataNames, cardLibraryName, demoSources, isReadableLogSource, logSources, parseCardLibraryFileName, playableSoundKind, soundSources, viewablePictures } from "../../../src/shared/cardPictures";
-import { ACTION_VALUE_MAX_BYTES, filledAnswersSchema, frameMessageSchema, frameRequestSchema, type FrameAnswers, type FrameMessage } from "../../../src/shared/plugins/bridge";
+import { ACTION_VALUE_MAX_BYTES, filledAnswersSchema, frameMessageSchema, frameRequestSchema, type FrameAnswers, type FrameMessage, selectedWords } from "../../../src/shared/plugins/bridge";
 import { FRAME_SANDBOX, frameCsp } from "../../../src/shared/plugins/containment";
 import { buildFrameDocument, type FrameTheme } from "../../../src/shared/plugins/frameDocument";
 import { cardLibraryNames, guardFrameScripts } from "../../../src/shared/plugins/frameBodyGuard";
@@ -428,8 +428,9 @@ function heed(message: FrameMessage) {
       void native({ type: "mac-only" }).catch(() => {}); break;
     case "annotate": {
       // A selection the captain has not asked to annotate yet only lit itself: the phone's Annotate in its menu asks.
-      const asked = message.target.span ? message.focus === true && selectionAsked : pointing;
-      if (message.target.span && message.focus) selectionAsked = false;
+      const words = selectedWords(message) !== undefined;
+      const asked = words ? message.focus === true && selectionAsked : pointing;
+      if (words && message.focus) selectionAsked = false;
       if (!notes || !asked) { if (notes) native({ type: "annotation-idle" }).catch(() => {}); break; }
       const note = pickedNote({ picked: message.target, parts: notes.parts, source: notes.source, queued: notes.queued, originalToRendered: notes.toRendered });
       if (note) void native({ type: "annotate", note, box: message.box }).catch(() => {});
@@ -518,8 +519,9 @@ function previewHeard(message: FrameMessage) {
     if (message.width === 0 || !frame) return;
     frame.style.height = `${Math.max(48, Math.min(1_000_000, message.height))}px`;
     if (message.initialized) void native({ type: "drawn", revision: previewRevision, height: message.height }).catch(() => {});
-  } else if (message.type === "annotate" && message.target.span) {
-    void native({ type: "preview-selection", text: message.target.excerpt.trim() }).catch(() => {});
+  } else if (message.type === "annotate") {
+    const text = selectedWords(message)?.trim();
+    if (text) void native({ type: "preview-selection", text }).catch(() => {});
     send({ type: "annotation", document: documentID, mode: false, queued: [] });
   } else if (message.type === "selection-cleared") {
     void native({ type: "preview-selection", text: "" }).catch(() => {});

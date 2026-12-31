@@ -130,8 +130,7 @@ import {
 /** Sentences only the phone says: where the things it leaves to the computer are done. */
 export const PHONE_SETTINGS_WORDS = {
   /** Where a waiting account signs in: "Sign in on Mac mini.", with the row's own action where it has one. */
-  signIn: (where: string, action = m.settingsPhoneSignInAction()) =>
-    m.settingsPhoneSignIn({ action, where }),
+  signIn: (where: string, action: string) => m.settingsPhoneSignIn({ action, where }),
   accountsThere: (home: string) => m.settingsPhoneAccountsThere({ home }),
   get noAccounts() {
     return m.settingsPhoneNoAccounts();
@@ -269,6 +268,14 @@ function accountRow(
       : undefined;
   const stateText = [view.stateText, month].filter(Boolean).join(" ");
   const stale = view.kind === "stale";
+  // An address that refused is tried again there, or signed in to while that may be the way back.
+  const way = view.tryAgain
+    ? view.signIn
+      ? m.settingsPhoneTryAgainOrSignIn()
+      : m.accountsGatewayTryAgain()
+    : view.signIn
+      ? (view.signInLabel ?? m.settingsPhoneSignInAction())
+      : undefined;
   // The first-run sentence already says where to sign in; every other waiting row gets the line.
   const saysWhere = view.stateText === SUBSCRIPTIONS_WORDS.claudeFirstRun;
   return {
@@ -316,8 +323,8 @@ function accountRow(
           },
         }
       : {}),
-    ...(view.signIn && !saysWhere
-      ? { signIn: PHONE_SETTINGS_WORDS.signIn(place.where, view.signInLabel) }
+    ...(way !== undefined && !saysWhere
+      ? { signIn: PHONE_SETTINGS_WORDS.signIn(place.where, way) }
       : {}),
     ...(seat
       ? {

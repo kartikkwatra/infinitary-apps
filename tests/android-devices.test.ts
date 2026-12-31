@@ -39,7 +39,7 @@ describe("the emulator shapes", () => {
     ]);
     // Measured on the runner's software renderer (docs/android.md): no shape holds more than Lean there.
     expect(ANDROID_TIERS.map((shape) => ANDROID_SHAPE_SPECS[shape].emulatorScene)).toEqual(
-      Array(5).fill("lean"),
+      new Array(5).fill("lean"),
     );
   });
 

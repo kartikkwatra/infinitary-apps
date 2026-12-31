@@ -229,6 +229,17 @@ export class CardThreadStore {
     return new Map(rows.map(({ cardId, ...stat }) => [cardId, stat]));
   }
 
+  /** Those of `cardIds` whose thread holds a line. */
+  cardsWithThread(cardIds: readonly string[]): Set<string> {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT asked.value AS id FROM json_each(?) AS asked
+       WHERE EXISTS (SELECT 1 FROM card_messages WHERE card_id = asked.value)`,
+    ).all(JSON.stringify(cardIds)) as { id: string }[];
+    return new Set(rows.map(({ id }) => id));
+  }
+
   threadStat(cardId: string): ThreadSummary | undefined {
     const row = this.db
       .prepare("SELECT COUNT(*) AS count, MAX(id) AS last_id FROM card_messages WHERE card_id = ?")

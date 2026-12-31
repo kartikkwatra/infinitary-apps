@@ -86,6 +86,8 @@ fun PhoneButton(
     armed: Boolean = false,
     /** What a screen reader names the button, where its word alone does not say what it acts on. */
     spoken: String? = null,
+    /** What follows the press, which only a screen reader hears. */
+    follows: String? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -93,7 +95,7 @@ fun PhoneButton(
     Box(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .then(if (chosenWords != null) Modifier.semantics { stateDescription = chosenWords } else Modifier)
+            .then(described(chosenWords, follows))
             .then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -106,6 +108,15 @@ fun PhoneButton(
             Text(label, style = PhoneFonts.callout.ownDirection(), color = choiceWords(palette, primary, danger, muted), textAlign = TextAlign.Center)
         }
     }
+}
+
+/**
+ * A choice's state and what follows its press, read after its label. Not the click's own label, which TalkBack reads
+ * inside "double-tap to", where a whole sentence does not fit.
+ */
+internal fun described(state: String?, follows: String?): Modifier {
+    val words = listOfNotNull(state, follows).joinToString("\n")
+    return if (words.isEmpty()) Modifier else Modifier.semantics { stateDescription = words }
 }
 
 /** A choice's drawn face, which [PhoneButton] and a review button with its model menu ([ReviewModelButton]) share. */

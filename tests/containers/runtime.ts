@@ -89,3 +89,16 @@ export function mountCount(name: string): number {
   }[];
   return (found?.Mounts ?? found?.configuration?.mounts ?? []).length;
 }
+
+/** The files in a container's own folders that hold `text`, one to a line. */
+export const searchInside = (name: string, text: string): string =>
+  run(
+    "exec",
+    name,
+    "sh",
+    "-c",
+    // grep ends with 1 for finding nothing.
+    'grep -rslF -- "$1" /etc /home /opt /root /run /tmp /var /Users /private 2>/dev/null || [ $? -le 2 ]',
+    "search",
+    text,
+  );

@@ -54,6 +54,13 @@ Không có gì khác từ dự án của bạn đi kèm.
 Tắt **Tạo video** trong Cài đặt → **Trí tuệ** thì không có gì được gửi đi.
 Xem [Tạo video](/vi/subscriptions-and-quota/#video-generation).
 
+## Mã trong sandbox đám mây {#code-in-a-cloud-sandbox}
+
+Khi bạn để các tác vụ của một dự án, hoặc một trong số đó, chạy trong sandbox đám mây, mã của dự án, các tệp của tác vụ và các lệnh đến nhà cung cấp bạn đã cho phép: E2B, boat.dev hoặc Agent37.
+Chúng đến tài khoản của chính bạn ở đó, và chỉ sau khi bạn cho phép điều này cho dự án ấy.
+Các lần đăng nhập của bạn ở lại trên máy tính của bạn, và một bí mật chỉ vào sandbox cho một lần chạy bạn cho phép.
+Xem [Sandbox đám mây](/vi/projects/#cloud-sandboxes).
+
 ## Dự án của bạn đến nơi lưu trữ dự án {#your-projects-go-where-they-live}
 
 Thủy thủ làm việc trong một bản sao làm việc của dự án trên máy tính của bạn.
@@ -66,7 +73,8 @@ Khi thủy thủ chuẩn bị bản sao làm việc hoặc làm tác vụ, thủ
 
 Các máy tính và điện thoại bạn thêm sẽ liên lạc với máy tính nơi thuyền phó của bạn ở.
 Cài đặt → **Thiết bị** cho biết cách chúng tìm thấy máy đó.
-**Qua internet** hiển thị “Không bao giờ. Infinitary không mở máy tính này ra internet.”
+**Qua internet** cho biết Infinitary chỉ mở máy tính này ra internet khi **Cho phép mọi thiết bị mở địa chỉ web của bạn** đang bật.
+Mục này tắt cho đến khi bạn bật; khi bật, người lạ có thể vào được trang đó, nhưng chỉ trình duyệt bạn kết nối bằng mã dùng một lần mới vào được bên trong.
 
 Khi bạn bật thông báo trong một trình duyệt đã ghép nối, máy tính của bạn gửi tiêu đề và những từ đầu của mỗi thẻ mới đến dịch vụ thông báo đẩy của chính trình duyệt đó, do Google, Mozilla, Microsoft hoặc Apple vận hành.
 Chúng được mã hóa đầu cuối, nên chỉ trình duyệt đó đọc được: dịch vụ biết có một thông báo đã đến, nhưng không bao giờ biết nội dung.

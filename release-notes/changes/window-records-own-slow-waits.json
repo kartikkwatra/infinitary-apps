@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "window-records-own-slow-waits",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "A window controlling another computer notes what made it wait",
+      "body": "When a window that controls the first mate on another computer waits over two seconds for an answer, or stops responding, it now notes how long and what was arriving, so a slow spell can be explained afterwards. The note stays on that computer, holds none of your words and is sent nowhere.",
+      "noPicture": "The note is a file on the computer; nothing in the window looks different.",
+      "noDocsSite": "Nothing a person does or sees changes; the record is for finding the cause of a slow spell.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

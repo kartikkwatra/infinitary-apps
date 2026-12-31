@@ -56,6 +56,8 @@
   "keptReview": "Čeká se na posouzení: sloučení čeká, až ho {who} schválí. Vaše sloučení zůstává naplánované a proběhne po schválení.",
   "keptReviewChanges": "Požadovány změny: posuzovatel {who} žádá o změny a sloučení čeká na jeho posouzení. Vaše sloučení zůstává naplánované a proběhne po schválení.",
   "keptReviewChangesUnnamed": "Požadovány změny: posuzovatel žádá o změny a sloučení čeká na jeho posouzení. Vaše sloučení zůstává naplánované a proběhne po schválení.",
+  "keptReviewProject": "Čeká se na posouzení: sloučení v tomto projektu vyžaduje posouzení a toto zatím nikdo neschválil. Vaše sloučení zůstává naplánované a proběhne, až ho někdo schválí.",
+  "keptReviewProjectUnread": "Čeká se na posouzení: sloučení v tomto projektu vyžaduje posouzení a {place} neuvádí, kdo toto schválil. Vaše sloučení zůstává naplánované a proběhne, až aplikace načte schválení.",
   "keptReviewUnnamed": "Čeká se na posouzení: {place} zadržuje sloučení kvůli povinnému schválení. Vaše sloučení zůstává naplánované a proběhne po schválení.",
   "keptSignIn": "Zatím nelze sloučit: aplikace potřebuje přihlášení ke službě {place}. Vaše sloučení zůstává naplánované a proběhne, jakmile se znovu přihlásíte.",
   "keptUnclear": "Zatím nelze sloučit: {place} nedal jasnou odpověď. Vaše sloučení zůstává naplánované a aplikace to brzy zkusí znovu."

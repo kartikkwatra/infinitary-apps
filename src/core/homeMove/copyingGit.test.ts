@@ -202,7 +202,10 @@ describe("when the destination's app stops while git copies a project", () => {
         copying: { pid: other.pid, at: minuteAgo },
       }),
     );
-    expect(await to.incoming.answer("inf:home:abandon", [{ move }])).toEqual({ dropped: true });
+    expect(await to.incoming.answer("inf:home:abandon", [{ move }])).toEqual({
+      dropped: true,
+      kept: null,
+    });
     expect(other.signalCode).toBe(null);
     expect(programsWith("sleep 30").map(({ pid }) => pid)).toContain(other.pid);
   });

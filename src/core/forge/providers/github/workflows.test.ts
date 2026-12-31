@@ -321,7 +321,7 @@ describe("workflow evidence through crewmate tools and the app's sign-in", () =>
     expect(readFileSync(extracted.path)).toEqual(original.get("ipad/rest/1-plutil.log"));
     const upstream = seen.filter(({ path }) => path.startsWith(PREFIX));
     expect(upstream.map(({ path }) => path)).toEqual(
-      Array(7).fill(`${PREFIX}/actions/runs/${RUN.id}`),
+      new Array(7).fill(`${PREFIX}/actions/runs/${RUN.id}`),
     );
     expect(
       seen

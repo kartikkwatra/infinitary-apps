@@ -1,6 +1,7 @@
 import type { ChangePresentationDraft } from "@shared/changePresentation";
 import type { MergeReview } from "@shared/mergeReview";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
+import type { WorkShape } from "@shared/routingPolicy";
 import { expect, vi } from "vitest";
 import type { Batches } from "../../src/core/batches/batches";
 import {
@@ -55,7 +56,7 @@ export const SKIPPABLE: ForgeRuleset = {
  * `host` between calls. A shape puts the project's delivery ask on the task.
  */
 export async function onGitHub(
-  shape?: { delivery_ask: "queue-pr" },
+  shape?: Pick<WorkShape, "delivery_ask" | "into">,
   prepareContribution?: (taskId: string) => Promise<string | undefined>,
   batches?: () => Batches | undefined,
   theirs?: Pick<ChangeDeliveryOptions, "forgeAccounts" | "theirStories">,

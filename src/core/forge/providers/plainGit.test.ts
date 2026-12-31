@@ -278,7 +278,7 @@ describe("PlainGitForge", () => {
       });
       await expect(forge.changeFor("fm/task-1")).rejects.toMatchObject({
         failure: "sign-in",
-        message: expect.stringContaining("could not read Password for 'http://octo@127.0.0.1:"),
+        message: expect.stringContaining("could not read Password for 'http://127.0.0.1:"),
       });
     } finally {
       await new Promise<void>((resolve) => host.close(() => resolve()));

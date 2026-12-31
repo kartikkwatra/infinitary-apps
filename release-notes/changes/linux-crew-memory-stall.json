@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-crew-memory-stall",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Linux tasks get more protection from a program using too much memory",
+      "body": "One program could leave other tasks on a Linux computer stuck for over an hour. On supported systems the app looks for signs of a memory stall over 30 seconds. It can limit the task using the most memory and tighten that limit again. The system may stop a program to free memory. The run queue normally limits reservations to 90% of the shared memory ceiling. Programs outside the queue can still use some of that space.",
+      "noPicture": "The change affects memory limits and scheduling, not the interface.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

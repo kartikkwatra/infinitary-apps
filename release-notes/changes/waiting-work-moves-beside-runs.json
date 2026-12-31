@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "waiting-work-moves-beside-runs",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Waiting work also moves to a computer that is already busy but has room",
+      "body": "A task whose heavy run has waited 30 minutes now also moves to another computer that already runs something, when that computer's System resource scheduler is on, no run waits there and the room left holds it. Before, only a computer running no heavy run took it, so work could wait for hours beside a computer with room to spare. A computer whose hours end within 30 minutes is passed over, since unfinished work would only have to move back. Each of your computers needs this update to take work while it is busy.",
+      "noPicture": "The same line in a task's Activity says the move; no view looks different.",
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

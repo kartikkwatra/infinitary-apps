@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useState } from "react";
@@ -43,6 +44,12 @@ export type ButtonProps = {
    * focus (./restLabel), and its accessible description.
    */
   note?: string | undefined;
+  /**
+   * A second fact the page already shows beside the button, such as the
+   * settings its press carries: a screen reader hears it after the note, and
+   * the label on rest leaves it out.
+   */
+  alsoDescribed?: string | undefined;
   /** The button itself, for a popover that hangs from it. */
   ref?: React.Ref<HTMLButtonElement>;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "style">;
@@ -153,6 +160,7 @@ export function Button({
   keys: namedKeys,
   off = false,
   note,
+  alsoDescribed,
   ref,
   onClick,
   onPointerEnter,
@@ -196,7 +204,9 @@ export function Button({
       disabled={unavailable}
       aria-busy={pending || undefined}
       aria-disabled={off || ariaDisabled || undefined}
-      aria-description={note ?? ariaDescription}
+      aria-description={
+        [note ?? ariaDescription, alsoDescribed].filter(Boolean).join(FACT_GAP) || undefined
+      }
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={(event) => {

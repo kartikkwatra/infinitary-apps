@@ -47,6 +47,8 @@ const messages: Record<CustomApiFailure, string> = {
  * can say what DNS answered; they are addresses, never part of the message.
  * A refused request keeps a short excerpt of the server's reason, cut, cleaned
  * and checked for echoed secrets by the transport; it too stays off the message.
+ * Only OpenRouter's refusal of a turn keeps its body, on `openRouterBody`,
+ * checked the same way and never part of the message.
  */
 export class CustomApiError extends Error {
   constructor(
@@ -67,6 +69,13 @@ export class CustomApiError extends Error {
     readonly timedOutAt?: CustomCheckTimeout,
     /** A check request was refused with a 4xx, and the same one without its cache marks was answered. */
     readonly cacheRefused?: true,
+    /** Claude refused a thinking block because what came before it changed (`refusesBoundThinking`). */
+    readonly boundThinking?: true,
+    /**
+     * What OpenRouter answered a turn it refused with a 402 or 403, whose
+     * fields say why (`openRouterTransport`); empty when it echoed a secret.
+     */
+    readonly openRouterBody?: string,
   ) {
     super(messages[category]);
     this.name = "CustomApiError";

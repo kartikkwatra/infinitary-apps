@@ -70,7 +70,10 @@ This is a transport lifetime, not the account Pause policy.
   Private keys, remote downloads and client certificates are refused.
   There is no certificate bypass.
 - The only request operations are `models` and `model/info` (GET), `chat/completions`, `responses` and `messages` (POST).
-  Callers cannot supply request headers or an alternate URL; the only extra headers are the connection's own, captured at construction ("Extra request headers" below).
+  Callers cannot supply request headers or an alternate URL;
+  the only extra headers are the connection's own,
+  captured at construction ("Extra request headers" below),
+  and the ones OpenCode and OpenRouter read ("Checked reasoning and cache settings" below).
   A no-key connection sends no Authorization header of its own, in any mode.
   A bearer key is printable ASCII, at most 8 KiB, without outer whitespace; shell/environment-looking values stay literal.
   No auth file, environment lookup or other account is read.
@@ -90,12 +93,14 @@ This is a transport lifetime, not the account Pause policy.
   Stream cancellation destroys the native request.
   Fixed keys have no automatic retries; token commands have the one 401 renewal described below.
 - Redirects, 401 key rejection, 403 access refusal, 404 path/model and 429 rate limit are translated before their bodies are read, and a 429's only header read is Retry-After: whole seconds or a date to come, kept as `retryAfterMs` on the error and on the checked model (`customRetryAfterMs`).
-  A generation request's other server failure is read only far enough to tell whether it is a context overflow, at most 16 KiB, and the text is then discarded.
+  A generation request's other server failure is read only far enough to tell whether it is a context overflow or Claude's refusal of earlier thinking, at most 16 KiB, and the text is then discarded.
   An overflow becomes the context refusal a rolling session already compacts and retries on, and any other wording stays a server failure.
+  Claude's refusal of earlier thinking is also a server failure, marked so that the request goes once more without that thinking (`resendingWithoutThinking`, below).
   A 4xx among them is a refusal, and it also keeps the server's own reason, read from a JSON error's message or a plain-text body: one line, without control or direction marks, cut to `CUSTOM_API_REASON_MAX` characters, and dropped whole when it or the reason it was cut from carries the key, a token or a secret header value, raw or JSON-escaped (the transport's echo guard).
   A checked model carries the answer's HTTP `status` and that `reason` beside its `category`, never in the error's message (`custom-check-refusal-reason.md`).
   A turn such a refusal fails records "The server refused the request (<status>).", with the status and never the reason, so the crew reads it as a refusal and three alike hold the task as stuck at its provider ([the inbox](inbox.md), "Stuck at its provider"); every other failed turn records its category's words (`customApiStream`).
   The turn carries that reason beside its words (`customRefusalReason`, `turn_failed`'s `serverReason`): the task's timeline keeps it, the failure's feed line closes with it in the reader's language around it (`feedServerReason`), the first mate's wake quotes it, and the stuck count compares it with the words, so refusals that share a status but not a cause count apart.
+  For a connection whose address is `openrouter.ai`, a 402 or 403 is instead read for OpenRouter's documented fields and named by them ([allowances](quota.md#a-limit-set-at-openrouter)).
   A model-list error is not read.
   Raw network/TLS errors and abort reasons are also discarded, without a raw `cause`.
   Successful replies expose only a validated JSON/SSE content type, not arbitrary headers, links or request IDs.
@@ -193,6 +198,10 @@ This is a transport lifetime, not the account Pause policy.
    A reply that reasoned to a request whose body carried no reasoning field (no level and no explicit off, `sendsReasoning`), the first try and the retry alike, marks that model **Reasons on its own**, saved beside the check and bound to its fingerprint like the picture result.
    The last sends a tiny synthetic picture of two digits through a tool result; only an exact answer marks that model **Reads pictures**.
    It replays the model's own first reply from the first level that passed, its signed thinking included, so a gateway that requires signed thinking before a tool call reads the picture too; the picture request itself names no level.
+   When Claude refuses that reply's thinking,
+   since the picture request's instructions differ from the ones it answered,
+   the picture is asked about once more with the reply's thinking left out,
+   inside the same 60 seconds.
    A refused, incorrect or timed-out picture answer keeps the successful text check, so Save still succeeds.
    Cancellation still prevents activation.
    The picture result is saved beside the check, bound to its fingerprint; older picture-less checks remain text-only until the next Save, with no startup request.
@@ -397,6 +406,11 @@ Pi resolves supported levels, then the first mate applies its existing visible l
 Cache retention is opt-in and independent of Responses storage consent; no-cache requests carry no retention key, though the server may cache automatically.
 A requested session cache key never becomes server-saved conversation continuation or an affinity header.
 The one routing header sent is OpenCode's: a connection whose address is `opencode.ai` or one of its subdomains sends `x-opencode-session` on every check and chat request, carrying the conversation's ID (the check's own fingerprint during Save), because OpenCode refuses generation requests without it; a header of that name the person added is sent instead, and the model list never carries it.
+A connection whose address is `openrouter.ai` or one of its subdomains also names Infinitary to OpenRouter's app rankings on every request,
+the model list included (`src/core/pi/openRouterApp.ts`):
+`HTTP-Referer`,
+`X-OpenRouter-Title` and `X-OpenRouter-Categories`.
+When the person's own headers hold any header OpenRouter reads an app from, `X-Title` and `X-OpenRouter-App-Visibility` included, theirs are sent alone.
 
 ## Organization certificates
 
@@ -467,6 +481,17 @@ On Chat, a LiteLLM-style gateway in front of Claude sends Claude's thinking as `
 Pi's Chat adapter, as this project patches it (`patches/@earendil-works__pi-ai@1.10.0.patch`), reads those blocks, streamed one entry per delta or whole in one entry, into the thinking block's saved signature, and sends them back unchanged as `thinking_blocks` on that assistant message, beside the `reasoning_content` replay.
 It merges streamed entries as LiteLLM's own stream builder does: text until a signature ends a block, a redacted block whole, thinking never signed dropped and the stream-only `index` not kept.
 Only an assistant message whose reply carried `thinking_blocks` sends them, so a server that never sends them sees no new field; a saved session keeps them, so a reopened session's next tool turn sends them too.
+On Chat,
+Google's own address puts a Gemini 3 or 4 tool call's thought signature at `tool_calls[].extra_content.google.thought_signature`,
+on the first call alone when a reply holds several,
+and refuses a turn's later requests whose first call of any step comes back without it ("Function call is missing a thought_signature in functionCall parts").
+The same patch keeps that signature on the saved tool call and sends it back unchanged in the same place, only on a call that came with one (`src/core/pi/chatToolCallSignatures.test.ts`).
+Google checks only the calls after the newest user message.
+So a conversation that moves to a Gemini model needs no stand-in signature for its earlier calls:
+a move waits for the turn to end,
+the next turn opens with a user message,
+and Pi drops the signatures another model made.
+Google sends a signature with some plain replies too, which it does not ask back; the app does not keep those.
 The wrapper retains paired-history checks,
 safe tool names,
 the tool call id rule below,
@@ -523,6 +548,11 @@ A reply that did not stop at its output limit keeps a zero token count, so a lon
 A reply that stopped at its output limit and reported no count stays unknown, so it is kept and does not become the size of the chat.
 Chat's checked profile is `pi-capabilities-v4` and Responses' is `pi-capabilities-v3`, so saved models need one fresh check before use; a server rejecting the usage field fails that check without a fallback.
 A saved check never counts for another profile.
+A change that only sends back what the server's own reply carried,
+such as Claude's `thinking_blocks` or Google's thought signature,
+keeps the profile:
+a server that sends neither gets the same requests its check proved,
+and one that needs them back could not pass the check before.
 When the first mate was chosen on a connection whose saved checks no longer count, the first-launch gate names that connection and runs its fresh check in place (`docs/first-launch.md`).
 That check, `CustomApiAccountOwner.recheck` over `inf:accounts:custom:recheck`, sends Check model's text and optional picture requests for each unchecked model to the saved address, key and settings, which the person already approved, and changes only the proofs.
 It checks the models several at once, as Save does ("Checking several models at once" above), saves each passing model at once, starts no further check after the first failure and returns that model's reason, and gives the connection its runtime once every model passes, as a checked replacement does.
@@ -556,11 +586,21 @@ The rolling session tries each summary with an output budget of four fifths of t
 If the capped attempt fails or stops at its output limit, the session discards that result and tries once at the model's normal output limit, unless the request was cancelled, ran out of time or was refused as too large: a larger limit fits no prompt the window refused and wakes no silent server, so those two end the summary (`docs/firstmate-runaway-hardening.md`, "Conversation length").
 A summary that stops at the connection's own limit too ends the conversation, and a fresh one opens (the same page).
 An earlier compaction trigger for price or conversation length does not increase the first attempt's output budget; ordinary requests keep their own limits.
-On Anthropic Messages the assistant turns kept from before the summary are sent without their thinking blocks, signed and redacted alike, and keep every other block (`withoutCompactedThinking`, `src/core/pi/customCompactedThinking.ts`).
+On Anthropic Messages the assistant turns kept from before the summary are sent without their thinking blocks,
+signed and redacted alike,
+and keep every other block (`withoutStaleThinking`,
+`src/core/pi/customCompactedThinking.ts`).
 Claude binds a thinking block to everything before it, and the summary replaced that conversation, so it would refuse each kept block as "bound to a different conversation" on every retry; Pi's own guard, `thinking.block_binding`, needs an `anthropic-beta` header the connection never forwards.
 Thinking produced after the summary is sent back as usual.
+Claude binds a block to the instructions and the tools too, so an update, a setting or a tool that changes either has it refuse every earlier block with a 400 (outside issue #3133).
+On that exact refusal,
+which the transport reads from the server's whole message by the one sentence Claude's docs name for it (`refusesBoundThinking`),
+the session sends the same request once more with no thinking in it and saves a `thinking-refused` mark in its record (`resendingWithoutThinking`),
+so nothing is shown as failed and a conversation already refused goes on.
+Every later request, a reopened session's included, leaves out the thinking from before the latest summary or mark, whichever is later; a second refusal fails the turn as any refusal does.
+The signature check stays on: the app never asks Claude to skip it.
 The session's record decides which turns follow the summary, never the turns' stamps: Pi stamps the summary and each turn in whole milliseconds, and the first turn after a summary often starts in the summary's own millisecond.
-A turn keeps its thinking when it matches, by value, an assistant message the record holds after its latest compaction, and any other turn loses it, the remedy Claude's refusal names.
+A turn keeps its thinking when it matches, by value, an assistant message the record holds after its latest compaction or mark, and any other turn loses it, the remedy Claude's refusal names.
 Budget thinking (`type: "enabled"`, a profile without adaptive thinking) keeps the kept turns' thinking, since its final tool turn must start with it and those models bind none.
 A model whose window is larger still summarizes at the summary point chosen in Settings,
 by default the app's own limit (300,000 tokens,
@@ -648,7 +688,16 @@ On `anthropic-messages`, Pi ignores sampling settings and they stay listed as no
 
 A key the request policy owns is dropped and listed as not used, named with its path, such as `samplingParams.messages`: `model`, `stream`, `stream_options`, `messages`, `input`, `instructions`, `prompt`, `tools`, `tool_choice`, `max_tokens`, `max_completion_tokens`, `max_output_tokens`, `store`, `previous_response_id`, `conversation`, `background`, `service_tier`, `metadata`, `prompt_cache_key` and `prompt_cache_retention` (`CUSTOM_RESERVED_REQUEST_KEYS`).
 Pi merges sampling fields over the named request fields, so without this a file could replace the conversation or the output limit.
-`prompt_cache_options` is dropped and listed the same way, and the request policy also removes it from every request (`CUSTOM_REMOVED_REQUEST_KEYS`): the app's Responses policy never lets Pi send it, so only a sampling field could choose a cache the person did not.
+`prompt_cache_options` is dropped and listed the same way, and `customPiModel` drops it from a saved connection's sampling fields too, so a file never chooses a cache the person did not.
+The one Pi builds itself is sent on a profile with `supportsExplicitPromptCacheMode`, such as `openai/gpt-6.2-sol`.
+There Short sends none, and Long sends `{ "ttl": "12h" }` in place of Pi's `{ "ttl": "30m" }`.
+These models already cache for 30 minutes unasked, so Pi's value would make Long the same as Short.
+OpenAI bills a 12-hour cache write at 2.5 times the input price, and the listed `cacheWrite` price is the 30-minute one.
+So the writes a Responses reply counts in `input_tokens_details.cache_write_tokens_details.ttl_12h_tokens` are priced at 2.5 times the line's input price, and the rest at `cacheWrite`.
+The 12-hour lifetime comes from the capability snapshot (`longCacheTtl`).
+A line saved before it was added sends no cache option at Long, as its check did, until it is saved again or its cache setting changes.
+The request policy removes Pi's `{ "mode": "explicit" }` at None, so a line saved at None keeps the server's automatic caching.
+A connection with no profile never has the mode on, so it sends nothing.
 It is not refused in a saved connection, so one saved with it before still loads.
 
 The account owner (`CustomApiAccountOwner.applyDefinition`) compares each good reading with what was approved:
@@ -677,6 +726,7 @@ Each definition the home sends, in that order's `homeChecks` and in `inf:sign-in
 On Save there, from Use or from **Approve again**, that computer reads its model list with its own key, then checks the first model whose home check counts first, in full (`CustomApiAccountOwner.connect` and `check`).
 Once that check passes, each other model takes a proof bound to that computer's own fingerprint and marked as checked on the home (`customHomeProof`), when the home's check counts for it, its line there is the home's (no size typed differently there; the reasoning choice aside, since a connection from the home never looks for reasoning there) and that computer's list names it.
 A model the list does not name, a server with no model list, a differing line or a failed first check leaves that model to its own check there, as before.
+So does a line at Long whose snapshot asks for a 12-hour lifetime (`longCacheTtl`), since the home's check may predate that request.
 So does a model that computer's own check already failed on, in that Save or the one it retries.
 Save there checks that first model alone and waits for it before the others start (`checkForSave`, `src/renderer/src/accounts/customSaveChecks.ts`), then sends no check for a model that took the home's check and checks the rest several at once, as in "Checking several models at once" above; a model whose own check is still in flight as the first model passes keeps the result of that check.
 An **Edit** there, a new key or a Save with nothing changed among them, sends no home checks and checks every model there, as before; only Approve again of a connection the home's change holds takes them again.

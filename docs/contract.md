@@ -357,7 +357,11 @@ A placed crewmate's `inf:work:github-write` may name an `allowance`, the captain
 A placed crewmate's `inf:work:followup` may carry `issue` and `startAs` (`followup-build-rows`), its `inf:work:report` `waitsOn` (`report-waits-on`) and its `inf:work:tasks` `tag` (`tasks-tag`); an older home would drop each, so the computer refuses the call in words before sending it.
 
 The read-only `inf:working-copy:revision` order reads a task's committed revision.
-It accepts optional `batchBases` for measuring the merge card's text line count; these do not change the revision's review evidence.
+It accepts optional `batchBases` for measuring the merge card's text line count.
+Where that count starts at one of them,
+the answer's `onBatch` names the commit it starts at and the paths changed since,
+which a review reads in place of `changedFiles` (`revision-change-on-batch`),
+unless that commit still holds the change's own earlier work (`changeLines.ownLeftIn`).
 Its answer names the commits under that revision that the default branch does not hold (`commitsUnder`),
 and the home sends the approved versions among them back as `countFrom`,
 which only the line count leaves out (`stacked-line-count.md`).

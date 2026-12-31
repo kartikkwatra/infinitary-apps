@@ -1,7 +1,14 @@
 import { arch } from "node:os";
-import { backendForProvider } from "@shared/providers";
+import { providerEnters } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
-import { type ContainerRuntime, isGuest, RUNTIME_APPS, type RuntimeFact } from "@shared/runsIn";
+import {
+  CLOUD,
+  type ContainerRuntime,
+  type EnvironmentKind,
+  isGuest,
+  RUNTIME_APPS,
+  type RuntimeFact,
+} from "@shared/runsIn";
 import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { type SaidPart, saidPart } from "../../shared/i18n/said";
 import { SaidError } from "../../shared/i18n/saidError";
@@ -9,6 +16,7 @@ import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
 import { onSearchPath } from "../userBin";
 import { PROGRAMS } from "./containerDriver";
+import type { TaskEnvironments } from "./taskEnvironments";
 
 /** How long a runtime's own program may take to say how it is before it counts as not answering. */
 export const FACT_MS = 10_000;
@@ -55,28 +63,26 @@ export const runtimeFactAmong =
     runtimeFact(runtime, () => PROGRAMS[runtime].runtime("", questions).host());
 
 /**
- * Refuses a task its runtime cannot hold, before anything of it is made: a
- * provider whose program cannot work there, or a runtime not ready here.
- * Without `environments`, another computer answers for its own runtime.
+ * Refuses a task its environment cannot hold, before anything of it is made:
+ * a provider that does not work there (`backendEnters`), or an environment that
+ * is not ready here. Without `environments`, another computer answers for its
+ * own runtime.
  */
 export async function refuseUncontained(
-  runtime: ContainerRuntime,
+  runtime: EnvironmentKind,
   provider: string | undefined,
-  environments: { fact: (runtime: ContainerRuntime) => Promise<RuntimeFact> } | undefined,
+  environments: Pick<TaskEnvironments, "refusal"> | undefined,
+  taskId: string,
 ): Promise<void> {
-  const kept = provider && backendRefusal(runtime, backendForProvider(servedProviderOf(provider)));
-  if (kept) throw new SaidError(kept);
-  const refused = environments && runtimeRefusal(await environments.fact(runtime), null);
+  if (provider && !providerEnters(servedProviderOf(provider)))
+    throw new SaidError(notEntered(runtime));
+  const refused = await environments?.refusal(runtime, taskId);
   if (refused) throw new SaidError(refused);
 }
 
-/**
- * Why a backend cannot work in this runtime. Antigravity's program runs its
- * own commands on this computer (docs/worker-environments.md, "What is inside
- * and what stays out").
- */
-export function backendRefusal(runtime: ContainerRuntime, backend: string): SaidPart | undefined {
-  if (backend !== "antigravity") return undefined;
+/** What a person reads when Antigravity's model is asked to work in the task's environment (`backendEnters`). */
+export function notEntered(runtime: EnvironmentKind): SaidPart {
+  if (runtime === CLOUD) return saidPart("crewmateCloudNoAntigravity");
   return saidPart(
     isGuest(runtime) ? "crewmateGuestNoAntigravity" : "crewmateContainerNoAntigravity",
   );

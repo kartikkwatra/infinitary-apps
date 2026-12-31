@@ -38,9 +38,28 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
   forever (`INBOX_BACKOFF_MS`).
   Nothing is ever parked for a provider failure; the row is delivered on the first attempt after the provider answers.
   A crewmate's client the system had no room to start (`ClientStartShortage`, `docs/claude-client.md`, "The client's process") takes the same retry: no model read its rows, and the task stays open.
+  So does a turn that failed while the task's folder is missing (`docs/task-record.md`, "A folder that is away").
   The captain's guidance marks are read in the order of their marks, whatever wraps them - pictures, a tracked answer's request or its cancellation (`guidanceMarkOf`) - and whatever their row order: a marked row waits behind a lower mark the conversation has not taken - one waiting out its backoff, spent, stuck at its provider, or carried by a native steer the session has not read yet, one still being sent (`CrewSteer.steering`) or one a computer that runs work answered undelivered, whose rows go back only at the turn's end (`CrewTurn.carriesUnread`) - both in the sweep (`CrewFacts.deliverableRows`) and as a new steer is recorded (`CrewFacts.markedBehind`), so a crewmate never declares a newer mark first; unmarked rows go on as before.
-  One delivery takes what one prompt or steer carries as a prefix of that order, and the rest stays due for the next: the pending selection's 50 rows, the pictures one model request takes (`oneRequestOfRows`, below), and, for a computer that runs work, the rows' words and base64 pictures up to its link's 64 MiB frame less the room the order's envelope keeps (`SESSION_ORDER_ROOM`); a session on this Mac takes no frame limit.
-  A prompt to a computer that runs work is then measured whole, the turn's context and the invoke envelope included (`ModelSession.promptOverflow`): while it would pass the frame, its last row leaves it unspent and stays due for the next prompt, down to its first row.
+  One delivery takes what one prompt or steer carries,
+  and the rest stays due for the next (`oneDelivery`,
+  `src/core/orchestrator/laneSelection.ts`):
+  first the rows that may start a turn,
+  as a prefix of that order,
+  then the standing notices that still fit ("The standing notices" below),
+  up to 50 rows,
+  the pictures one model request takes (`oneRequestOfRows`,
+  below),
+  and,
+  for a computer that runs work,
+  the rows' words and base64 pictures up to its link's 64 MiB frame less the room the order's envelope keeps (`SESSION_ORDER_ROOM`);
+  a session on this Mac takes no frame limit.
+  A prompt to a computer that runs work is then measured whole,
+  the turn's context and the invoke envelope included (`ModelSession.promptOverflow`):
+  while it would pass the frame,
+  its last standing notice,
+  or with none its last row,
+  leaves it unspent and stays due for the next prompt,
+  down to one row (`leavesFirst`).
   The connection refuses an order longer than one frame before sending it (`Connection.ask`, `OrderTooLongError`), so it never cuts the link; a refused steer's rows go back on their retry ladder.
   A refused prompt ends its turn with the task open, and its rows spend an attempt as a refusal does rather than wait on the provider backoff, since the same words are refused however long a retry waits: a row no frame can carry is set aside, whole, after its last attempt, and the rows beside it go meanwhile.
   A Crewmate tab line or card reply always fits a frame; the first mate's message has no such bound.
@@ -84,9 +103,17 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
   as a local model's always were (`localInputFits`).
   One that cannot fit is shortened by Pi's compactor first; one that still cannot fit, or whose conversation alone already passes the window, ends the turn as the context limit with no request built (`contextOverflow`), since a summary request would carry the whole conversation.
   When the provider fails the summary request itself,
+  such as in an outage,
   the turn ends with that request's own failure and no context limit,
-  so it takes the same retry or sign-in path as any provider failure;
-  only Pi's refusal to compact (nothing older to fold,
+  so it takes the same retry or sign-in path as any provider failure.
+  One the provider refuses,
+  however it words that,
+  ends the conversation instead,
+  once one small question shows that the model still answers this account;
+  an account refused everything keeps its conversation (`SummaryRefusals`,
+  [runaway hardening](firstmate-runaway-hardening.md),
+  "A refused summary").
+  Only Pi's refusal to compact (nothing older to fold,
   or already folded),
   a summary request the provider refuses as too long (Pi's `isContextOverflow`,
   or a connection closed as too big,
@@ -96,9 +123,20 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
   whose retry would send the same request again,
   count as the context limit (`summaryAtLimit`,
   `src/core/pi/summaryLimit.ts`).
-  A prompt that fits is still preceded by a summary when Pi's next summary would no longer have room to be written (`summaryCrowded`, `docs/firstmate-runaway-hardening.md`, "Conversation length"); that summary failing fails nothing, and one failing at the limit, or cut by the first mate's watched request bound, lets that prompt be answered and ends the conversation as the context limit at the next one (`SummaryGuard.early`, `src/core/pi/summaryLimit.ts`).
+  A prompt that fits is still preceded by a summary when Pi's next summary would no longer have room to be written (`summaryCrowded`,
+  `docs/firstmate-runaway-hardening.md`,
+  "Conversation length");
+  that summary failing fails nothing,
+  and one failing at the limit,
+  refused by the provider or cut by the first mate's watched request bound lets that prompt be answered and ends the conversation as the context limit at the next one (`SummaryGuard.early`,
+  `src/core/pi/summaryLimit.ts`).
   A model with no known window is not measured.
-- A turn that failed on the model's context limit (`contextOverflow`) takes no honest retry: its conversation would only fail again, with its rows appended once more each time.
+- A turn that failed on the model's context limit,
+  or on a summary its provider refuses (`contextOverflow`,
+  `summaryRefused`),
+  takes no honest retry and counts as no refusal of the model:
+  its conversation would only fail again,
+  with its rows appended once more each time.
   Its crewmate continues once in a fresh conversation, and a second such failure there wakes the first mate instead, and the task's next wake opens a new conversation (`docs/firstmate-runaway-hardening.md`, "Conversation length").
   A model whose window cannot hold the crewmate's instructions,
   tools and output limit (`windowTooSmall`,
@@ -125,6 +163,12 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
   The still-down wake is once per outage even across a restart (its once-identity, "The wake envelope" below).
   A lane whose model has answered since its last failure is not still down, though its outage ends only when that turn does: a retry that is working now, such as one a computer that runs work took up again after it quit, sends no still-down wake (`IdleLadder.checkStillDown` reads the runtime's `answeredAt` against its `failedAt`).
   A spent allowance gets no still-down wake: a lane whose newest failure reads as its plan's allowance running out (`isSpentAllowance`, the feed line's own reading of a typed class or a prose backend's words, `TaskTurns.lastFailure`) waits for the reset, so its first wake says it is told again only when it answers (outside issue #2037).
+  When the lane's last failure was its missing folder (`folderMissing`),
+  all three name the folder and where it belongs in place of the provider ("A folder that is away",
+  `docs/task-record.md`).
+  The timeline line that says the crewmate goes on then says its folder is back,
+  and until then the task's state says a reply is queued,
+  not that it is retrying at its provider.
   Each failure is still its own line on the task's timeline, and identical repeats keep deduping as they always have.
 - The feed says what happened and that the app tries again on its own, never asking anyone to try again: each failure the retry takes records its outage on its timeline row (`data.retry`: how many tries failed and since when), and the outage's rows share one fold (`providerOutageFold`, by when it began), so Activity shows one line per outage, updated by each failure and by the crewmate answering again (`answeringAgainLine`).
   A crewmate's turn the provider refused, its 400, reads "the provider refused the crewmate's request" (`crewProblem`); the first mate's own failure and a forge's answer keep `plainProblem`'s words.
@@ -610,6 +654,11 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
 
 - **Held before delivery, on one predicate.**
   A task lane is held while a typed cut-off stands on its account (`AccountHolds.cutOffHolds` in `src/core/orchestrator/idleAccountHolds.ts`, over `AccountVault.cutOff`): a refusal, a lost sign-in, or a spent allowance until the vault clears it at its reset.
+  It is held the same way while the account is paused,
+  or its reading says its allowance is used up with Keep going on credits off,
+  before any request is refused (`docs/quota.md`,
+  "An account that takes no turn");
+  a running turn then stops at its next safe point.
   The wakes below read the same predicate, so a lane is held exactly when the first mate has been told.
   A held lane is not attempted at all - no attempt spent, no backoff advanced, no session resumed.
   Every path that delivers a lane checks it: the idle boundary, the tick's sweep, a steer (which answers `recorded-held`: kept, goes out when the account answers again, and the first mate will hear it; a captain reply's card thread says so in its waiting line, `docs/card-threads.md`), a job's result, and a resume.
@@ -622,7 +671,16 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
   A task whose crewmate runs on a computer that runs work is held while that computer is out of reach or back and not yet caught up (`CrewFacts.outOfReach`, read inside the same `laneHeld`), on every path above; a steer to its running turn answers `recorded-held` too, and goes into that turn once it is back (`docs/helper.md`, "The home's side").
   The boot's `resetInFlight` leaves such a task's in-flight rows in flight, because its turn went on there; once that computer is back and caught up, a row no turn there took goes back on the lane.
 - **A kept steer names its hold.**
-  A lane is held for one of several reasons: a cut-off on its account, its computer out of reach, an update, a move to another computer, a hand-over of files still crossing, or a cost limit on it or a task above it (`docs/usage.md`, "The cost limit").
+  A lane is held for one of several reasons:
+  a cut-off on its account,
+  its account paused,
+  its account's allowance used up,
+  its computer out of reach,
+  an update,
+  a move to another computer,
+  a hand-over of files still crossing,
+  or a cost limit on it or a task above it (`docs/usage.md`,
+  "The cost limit").
   `CrewFacts.laneHold` names which one, and `laneHeld` is only whether it names any.
   A first mate steer that answers `recorded-held` says that hold (`heldSteerText`), and for a cost limit the task it stands on and the card whose answer releases it, so a spending limit is never reported as an account that is not answering.
 - **A task on another computer is held by that computer's own account.**
@@ -640,7 +698,7 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
   A Claude client may start a turn of its own when background work it runs finishes (`startAutonomousTurn`); the host observes it rather than delivering it, so one refused request can still go out.
   It spends no inbox attempt and folds into the standing fact.
 - **One wake when it starts, one when it ends** (`AccountHolds.checkCutOffs`).
-  `provider-cut-off {provider, class, since, resetsAt?, waitMs?, tasks, moving?}` goes out once per cut-off (`once: cut-off:<account>:<since>`) while a cut-off stands on an account with open tasks,
+  `provider-cut-off {provider, class, since, resetsAt?, waitMs?, budget?, tasks, moving?}` goes out once per cut-off (`once: cut-off:<account>:<since>`) while a cut-off stands on an account with open tasks,
   naming every one:
   `tasks` wait,
   and `moving` move by themselves to another account (`AccountServeability.movesByItself`),
@@ -653,7 +711,12 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
   Each writes one `sort` row per task it names, with its facts (`rule:provider-cut-off`, `rule:provider-back`).
   A hold on one model goes out the same way, once per held model, with `model` in both wakes' facts and the model beside the account in their once-names (`<account>#<model>`), naming only the tasks on that model; its end - at its reset, or when a reading shows usage credits again - makes those lanes' kept rows due and delivers them.
 - **When it runs.**
-  On every tick, when a turn records a cut-off, when the vault records or clears one (`AccountVault.onCutOffChange`), and when a computer that runs work says anything new of its sign-ins (`DeviceSignIns`), so a held lane goes on the moment a fact changes rather than at the next tick.
+  On every tick,
+  when a turn records a cut-off,
+  when the vault records or clears one or an account is paused or resumed (`AccountVault.onCutOffChange`),
+  when an account's switches or reading change (`CrewSupervisor.reconcileCutOffs`),
+  and when a computer that runs work says anything new of its sign-ins (`DeviceSignIns`),
+  so a held lane goes on the moment a fact changes rather than at the next tick.
 - **Nothing moves a crewmate to another model on its own.**
   The first mate decides any re-routing with its own tools:
   a follow-up on another model for a refused or lost sign-in,
@@ -733,6 +796,41 @@ Correlated responses ride the work contract's current major: a computer takes wo
 Both model backends use the same tool schema and writer.
 Shared card answers will use this same writer when card collaboration is implemented; existing card ownership and consent remain unchanged here.
 
+## The standing notices
+
+A standing notice is guidance a turn carries and never a reason to start one (`isStandingNotice`,
+`src/core/orchestrator/standingNotices.ts`):
+a change of the task's policies,
+its standing override or its Already allowed list,
+a kept copy,
+what a computer the task left did,
+a quiet hand-over,
+and what became of a Review carefully press.
+
+- **They never hide a message.**
+  Every reader of a task lane's due rows reads all of them (`dueLaneRows`), and only the delivery itself is cut to its limit, once every rule has said which rows may go.
+  So a row that may start a turn - a message,
+  a card reply,
+  a job's end,
+  a review's findings,
+  a timed wait's end,
+  the ten-minute nudge - goes however many notices wait before it,
+  and the notices left over wait for a later turn.
+- **Unread ones fold by what they mean.**
+  Before each delivery reads the lane, `foldStandingNotices` makes one row of the notices about the same thing, saved ones included, so a full lane needs no migration or restart.
+  A policy notice carries every policy as it stands,
+  so the newest replaces the older ones and keeps each runbook section only they added under a heading of its own (`guidanceBefore`),
+  since the policies as they stand may no longer call for it.
+  An allowed-list notice carries the whole list, so the newest replaces the older ones and keeps each yes they said was taken back (`takenBackBefore`).
+  An override notice is about one override, so only notices of the same words, holds, length and direction fold, into the last word on it; a different override keeps its own.
+  The other kinds go once per event and do not fold.
+- **What a fold leaves alone.**
+  A row in flight, one set aside, one whose attempts are spent, one that holds its lane, and, while a send's own rows go from the backlog, any row after that send.
+  A row a turn already carried is never rewritten,
+  since its conversation can hold its words and be served none of them again (`HeldWords`):
+  the newest row no turn carried takes what the others add,
+  and with none such each row that adds something stays.
+
 ## Taking back a message
 
 A sender may take back or rewrite a message no turn was handed yet, and never one a turn holds.
@@ -746,6 +844,7 @@ The first mate's close as done is another (`docs/task-record.md`, "One close as 
 The captain's own take back of their newest message is a third (`docs/task-capture.md`, "Taking back a message"): its words leave the first mate's lane while no turn was handed them, and its undo wake rides `InboxStore.enqueueCaptainOnce`, with the captain's origin and a once-name.
 A crewmate's priority notice is a fourth (`docs/report-sort.md`, "The priority notice"): a later change of its task's priority rewrites the unread notice, and a change back takes it off the lane.
 A review's findings verdict is a fifth (`docs/delivery-rigor.md`): it takes back the handoff of the very version it read, still waiting for the reviewer's turn to end (`Reviews.takeBackRead`).
+A standing notice is a sixth: a newer one about the same thing replaces it unread ("The standing notices" above).
 
 ## The wake envelope
 

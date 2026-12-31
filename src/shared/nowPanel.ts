@@ -2,6 +2,7 @@ import * as m from "./i18n/messages.generated.ts";
 import { waitsOnCaptain } from "./stepWaits.ts";
 import { taskStatusOf } from "./taskPresentation";
 import type { TaskView } from "./tasks";
+import { waitsForTime } from "./workPostureWords";
 
 /**
  * The now panel's one rule (task-system design section 10, P4): which
@@ -194,7 +195,10 @@ export function workingLightOf(task: NowGroupInput): WorkingLight | null {
   const posture = task.workPosture;
   // Open work counts as working only while the first mate holds it.
   if (task.status === "open") return "now";
-  if (posture) return posture.state === "active" && posture.reason !== "checks" ? "now" : "idle";
+  if (posture)
+    return posture.state === "active" && posture.reason !== "checks" && !waitsForTime(posture)
+      ? "now"
+      : "idle";
   return task.activity === "running" || task.activity === "starting" ? "now" : "idle";
 }
 

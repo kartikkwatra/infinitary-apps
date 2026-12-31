@@ -112,6 +112,11 @@ export function* resultParts(
   return { text: `${head}${pieces.join("")}}`, wholeBytes };
 }
 
+/** An answer's frame that also names the push it went ahead of (`after`, `answers-between-parts.md`). */
+export function passingText(text: string, after: number): string {
+  return `${text.slice(0, -1)},"after":${after}}`;
+}
+
 /** The frame that says why request `id` was refused. */
 export function refusalText(id: string | number, error: string) {
   return bareFrame({ t: "result", id, ok: false, error });

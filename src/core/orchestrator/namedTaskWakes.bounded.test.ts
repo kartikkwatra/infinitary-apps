@@ -25,6 +25,7 @@
 import type { Card } from "@shared/cards";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { namedTaskHarness, seedAuthorAndNamed } from "../../../tests/helpers/namedTaskHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 
 type Step =
@@ -130,11 +131,13 @@ type Looks = "every step" | "at the end";
 
 function run(sequence: readonly Step[], writer: Author, looks: Looks) {
   const h = namedTaskHarness();
-  // Thousands of cases each open a database; an unclosed one stays in memory
-  // until the worker ends, which filled a 16 GB hosted runner.
+  // Thousands of cases each open a database, and V8, which does not count what
+  // one holds, collects an unclosed one late: they filled a 16 GB hosted runner.
   try {
     return runOn(h, sequence, writer, looks);
   } finally {
+    // What a case leaves on the fake clock, such as a card's broadcast, would keep it to the end.
+    vi.clearAllTimers();
     h.db.close();
   }
 }
@@ -253,7 +256,7 @@ describe("NamedTaskWakes, every order up to five steps", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("wakes the author exactly once per change after the last revision while the card is open", () => {
+  it("wakes the author exactly once per change after the last revision while the card is open", async () => {
     const start: Model = { task: "queued", card: "open", revisedAt: 0 };
     let count = 0;
     const mismatches: string[] = [];
@@ -267,6 +270,7 @@ describe("NamedTaskWakes, every order up to five steps", () => {
               `${writer}, looking ${looks}, ${sequence.join(",")}: told ${told.join(" ")}; owed ${owed.join(" ")}`,
             );
         }
+      await freeSpentMemory();
     }
     expect(mismatches.slice(0, 5)).toEqual([]);
     expect(count).toBeGreaterThan(1_000);

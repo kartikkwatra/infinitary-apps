@@ -4,17 +4,19 @@ import type { ResourceObservation } from "@shared/resources";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { KEPT_PLACE_MS, LoadLine } from "./loadLine";
+import { MOVED_PLACE_MS } from "./loadPlaces";
 import { type ProcessReading, processesFromPs } from "./processResources";
 
 // Outside request #2120 and its approved plan (INF-15829, "keep its place until its task runs
 // it again"): a waiting run an app restart ended rejoins ahead of every run that joined after it,
 // with its first join time, when its task asks again with the same processors and memory, however
 // long after; while away it holds nothing in the line. A wrapper that ends while the app runs
-// keeps its place for 2 minutes only (INF-8949).
+// keeps its place for 2 minutes only (INF-8949), and one its task's move to another account ended,
+// for 30 (outside request #3600: a heavy run still waiting keeps its place through the move).
 //
 // Bounded check: every sequence of 4 events, each one of a restart, task A asking again with its
 // first declaration or another one, a newcomer task asking, task A's oldest waiting wrapper
-// ending while the app runs, and 3 minutes passing, run on the real line after R runs and A then
+// ending while the app runs, by itself or as the task moves, and 3 minutes passing, run on the real line after R runs and A then
 // B wait. After every event the waiting runs must read in the order and with the waits worked
 // out by the plain rule below, and after the sequence a reading with room for one more run must
 // start the first of them, so no place away holds room. The spent passing window is the example
@@ -60,8 +62,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-type Event = "restart" | "same" | "other" | "newcomer" | "end" | "wait";
-const EVENTS: readonly Event[] = ["restart", "same", "other", "newcomer", "end", "wait"];
+type Event = "restart" | "same" | "other" | "newcomer" | "end" | "move" | "wait";
+const EVENTS: readonly Event[] = ["restart", "same", "other", "newcomer", "end", "move", "wait"];
 type Place = { task: string; demand: LoadDemand; joined: number };
 
 /** The rule, kept apart from the line: who waits, in which order, and since when. */
@@ -91,11 +93,21 @@ class Expected {
     this.brief = [];
   }
 
-  end(task: string, now: number): number | undefined {
+  /** The task moves: each of its waiting wrappers ends with its client. */
+  move(task: string, now: number): number[] {
+    const ended: number[] = [];
+    for (let pid = this.end(task, now, MOVED_PLACE_MS); pid !== undefined; ) {
+      ended.push(pid);
+      pid = this.end(task, now, MOVED_PLACE_MS);
+    }
+    return ended;
+  }
+
+  end(task: string, now: number, keptMs = KEPT_PLACE_MS): number | undefined {
     const run = this.waiting().find((each) => each.task === task);
     if (!run) return undefined;
     this.live = this.live.filter((each) => each !== run);
-    this.brief.push({ task, demand: run.demand, joined: run.joined, until: now + KEPT_PLACE_MS });
+    this.brief.push({ task, demand: run.demand, joined: run.joined, until: now + keptMs });
     return run.pid;
   }
 
@@ -164,6 +176,9 @@ async function play(events: readonly Event[]): Promise<void> {
     else if (event === "end") {
       const ended = expected.end("A", clock.now);
       if (ended !== undefined) groups.delete(ended);
+    } else if (event === "move") {
+      line.accountMoved("A");
+      for (const ended of expected.move("A", clock.now)) groups.delete(ended);
     } else step(3 * minute);
     // A restart's line sees its ended groups only at its first pass, after the next event.
     if (event !== "restart") line.observe(reading, rows(), clock.now);
@@ -199,12 +214,79 @@ async function play(events: readonly Event[]): Promise<void> {
 }
 
 describe("a waiting run an app restart ended", () => {
-  it("rejoins in first-join order after every sequence of 4 restarts, claims, ends and waits", async () => {
+  it("rejoins in first-join order after every sequence of 4 restarts, claims, ends, moves and waits", async () => {
     const all = sequences(4);
-    expect(all).toHaveLength(6 ** 4);
+    expect(all).toHaveLength(7 ** 4);
     for (const events of all) {
       await play(events);
       for (const line of lines.splice(0)) line.dispose();
     }
-  }, 25_000);
+  }, 45_000);
+});
+
+// Outside request #3600, the same rule from the real app's order of events: the move kills the
+// wrapper while the line holds its repeated ask, and the killed wrapper stays listed as exited
+// until its parent reaps it, or, reaped at once, stays in the line's last process table until the
+// next reading while the line's own two-second pass finds its group gone.
+describe("a waiting run whose task moves to another account while its ask is held", () => {
+  it.each(["listed as exited by the next reading", "gone before the next reading"])(
+    "keeps its place for the new conversation's first turns, its wrapper %s",
+    async (ends) => {
+      const clock = { now: 0 };
+      const wall = Date.parse("2026-12-19T15:00:00-08:00");
+      const groups = new Map<number, ProcessReading[]>(
+        [5003, 5005, 5007].map((n) => [n, leader(n)]),
+      );
+      const rows = () => [...groups.values()].flat();
+      const line = new LoadLine({
+        stateFile: join(scratchDir("moved-ask-"), "holds.json"),
+        now: () => clock.now,
+        wallClock: () => wall + clock.now,
+        processes: async () => rows(),
+        groupExists: (pid) => groups.has(pid),
+      });
+      lines.push(line);
+      const waiting = () =>
+        line
+          .snapshot()
+          .runs.filter((run) => run.state === "waiting")
+          .sort((a, b) => a.ahead - b.ahead)
+          .map((run) => [run.taskId, run.ageMs]);
+      line.observe(reading, rows());
+      await line.forTask("R").claim({ pid: 5003, demand: first });
+      await line.forTask("A").claim({ pid: 5005, demand: first });
+      clock.now += 1_000;
+      await line.forTask("B").claim({ pid: 5007, demand: first });
+      const held = line.forTask("A").claim({ pid: 5005, demand: first }, {});
+      // The ask is held once its identity check, over the readings above, has settled.
+      await new Promise((resolve) => setImmediate(resolve));
+
+      line.accountMoved("A");
+      clock.now += 1_000;
+      if (ends === "gone before the next reading") {
+        groups.delete(5005);
+        vi.advanceTimersByTime(2_000);
+      } else {
+        groups.set(
+          5005,
+          leader(5005)
+            .filter((row) => row.pid === 5005)
+            .map((row) => ({ ...row, exited: true })),
+        );
+        line.observe({ ...reading, sequence: 2 }, rows(), clock.now);
+      }
+      await expect(held).rejects.toThrow("not running");
+      expect(waiting()).toEqual([["B", 1_000]]);
+
+      // Past the 2 minutes an ended wrapper's place lasts, within the move's 30.
+      clock.now += 10 * minute;
+      groups.set(5009, leader(5009));
+      line.observe({ ...reading, sequence: 3 }, rows(), clock.now);
+      await line.forTask("A").claim({ pid: 5009, demand: first });
+      expect(waiting()).toEqual([
+        ["A", 10 * minute + 2_000],
+        ["B", 10 * minute + 1_000],
+      ]);
+    },
+  );
 });

@@ -9,6 +9,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeClockEachTest, tick } from "../../../tests/helpers/firstmateHarness";
 import { refusedInstall, SOL } from "../../../tests/helpers/firstmateRefusal";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { CustomReplyRefusedError } from "../pi/customApiReplyRefused";
 
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -143,6 +144,7 @@ describe("the first mate on a custom connection whose replies the app refuses", 
       }
       t.agent.dispose();
       checked++;
+      await freeSpentMemory();
     }
     expect(wrong).toEqual([]);
     // Counted by hand from the rule above: every distinct run of up to four endings.

@@ -190,7 +190,12 @@ export function mcpOwnAppPlace(deps: {
     target,
     holding: (refs) => [
       ...signIns().flatMap((entry) =>
-        entry.clientKey && refs.includes(entry.clientKey) ? [entry.id] : [],
+        entry.clientKey &&
+        refs.includes(entry.clientKey) &&
+        // One that is ending has an id no server has (`endSignIn`), which names nothing to a person.
+        servers().some((server) => server.id === entry.id)
+          ? [entry.id]
+          : [],
       ),
       ...given
         .all()

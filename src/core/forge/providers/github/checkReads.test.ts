@@ -697,3 +697,81 @@ describe("a branch's own checks beside a closed pull request (INF-11140)", () =>
     expect((await read()).names).toHaveLength(6);
   });
 });
+
+// Intent: INF-23517's approved plan, "on GitHub, add checks that no workflow owns, by name".
+describe("the checks a batch is compared by", () => {
+  it("names another app's check and a commit status, never a workflow's own check or one not reported", async () => {
+    const batch = {
+      number: 31,
+      url: null,
+      branch: "acme/batch-3f9c21d7",
+      headSha: "feedbeef",
+      base: "main",
+    };
+    const { forge } = await stub({
+      "GET /repos/octo/meter/commits/feedbeef/check-runs": () => ({
+        json: {
+          check_runs: [
+            {
+              name: "Unit tests",
+              status: "completed",
+              conclusion: "success",
+              check_suite: { id: 7 },
+            },
+            {
+              name: "Preview",
+              status: "completed",
+              conclusion: "skipped",
+              check_suite: { id: 8 },
+              app: { slug: "preview-host" },
+              pull_requests: [{ number: 31 }],
+            },
+          ],
+        },
+      }),
+      "GET /repos/octo/meter/commits/feedbeef/status": () => ({
+        json: { statuses: [{ context: "ci/build", state: "success" }] },
+      }),
+      "GET /repos/octo/meter/actions/runs": () => ({
+        json: {
+          total_count: 1,
+          workflow_runs: [
+            {
+              id: 44058666404,
+              name: "CI",
+              head_branch: batch.branch,
+              head_repository: { full_name: "octo/meter" },
+              event: "pull_request",
+              run_number: 819,
+              workflow_id: 386227718,
+              check_suite_id: 7,
+              status: "completed",
+              conclusion: "success",
+              pull_requests: [{ number: 31 }],
+            },
+          ],
+        },
+      }),
+      "GET /repos/octo/meter/rules/branches/main": () => ({
+        json: [
+          {
+            type: "required_status_checks",
+            parameters: { required_status_checks: [{ context: "license/cla" }] },
+          },
+        ],
+      }),
+    });
+    const read = await forge.checks({ ...batch, batch: true });
+    expect(read.items.map((item) => item.name)).toEqual([
+      "Unit tests",
+      "Preview",
+      "ci/build",
+      "license/cla",
+    ]);
+    expect(read.jobs).toEqual([
+      { name: "Preview", state: "skipped" },
+      { name: "ci/build", state: "success" },
+    ]);
+    expect((await forge.checks(batch)).jobs).toBeUndefined();
+  });
+});

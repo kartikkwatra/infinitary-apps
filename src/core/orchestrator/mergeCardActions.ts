@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { mergeEffectOf } from "@shared/cardActionEffects";
-import { type Card, MERGE_ANYWAY_ACTION } from "@shared/cards";
+import {
+  type Card,
+  MERGE_ANYWAY_ACTION,
+  MERGE_WITHOUT_APPROVAL_ACTION,
+  passesHold,
+} from "@shared/cards";
 import { readyPresentation } from "@shared/changePresentation";
 import { everyFailureDiagnosed } from "@shared/checkRepair";
 import { currentCheckStatus, everyFailureOnMain, failedBatch } from "@shared/checkSnapshot";
@@ -16,8 +21,8 @@ import {
 } from "@shared/holds";
 import { said, saidLine } from "@shared/i18n/said";
 import { storyAtOrigin } from "@shared/presentationDestination";
-import { offersReviewDraft } from "@shared/pullReview";
-import { opensPullRequest } from "@shared/repos";
+import { offersReviewDraft, reviewHolds } from "@shared/pullReview";
+import { opensPullRequest, type RepoView, reviewGateOn } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import { MERGE_WORDS, mergeWordsFor, REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
 import { currentChange } from "../storage/changeProjection";
@@ -35,7 +40,7 @@ import { mergeCardBehindWake } from "./deliveryWakes";
 import { offeredHandoff } from "./draftHandoff";
 import { approvableOffer, matchesOfferDestination, taskPull } from "./mergeAuthorization";
 import { publicationRepo } from "./publicationRepo";
-import { offeredDraftReview, offeredPullReview } from "./pullReviews";
+import { offeredDraftReview, offeredPullReview, owedProjectReview } from "./pullReviews";
 import { readerWroteCard } from "./readerData";
 import type { PickTarget } from "./reviewModelMenu";
 import type { MergeBehind } from "./settleCardFacts";
@@ -327,12 +332,17 @@ export class MergeCardActions {
     // state shows, and holds only the pull request and version this card offers.
     // A sign-in the host lets skip the review merges at once on the click, so
     // its button keeps the plain merge words (INF-8780 f1, the captain's answer).
+    const gateOn = reviewGateOn(repo);
     const kept = offeredPullReview(record.delivery);
+    const owed = merge?.review ? undefined : owedProjectReview(record.delivery, gateOn);
     const held =
-      kept &&
-      !kept.signInMaySkip &&
-      kept.head === (merge?.review ? reviewed?.headSha : head) &&
-      (!merge?.review || reviewed?.number === kept.number);
+      (kept &&
+        !kept.signInMaySkip &&
+        // A wait only the project asked for ends with its switch.
+        (gateOn || !kept.projectRule) &&
+        kept.head === (merge?.review ? reviewed?.headSha : head) &&
+        (!merge?.review || reviewed?.number === kept.number)) ||
+      (owed && !owed.kept?.signInMaySkip);
     const passed = reviewed?.batch
       ? MERGE_WORDS.batch
       : held
@@ -344,15 +354,59 @@ export class MergeCardActions {
     // review"): the click sends it for review, whatever its checks read, since
     // checks that skip drafts start only then. A sign-in the host lets merge
     // past the review keeps the plain merge words: its click marks the draft
-    // ready and merges at once (INF-8780, the captain's answer).
-    if (!merge?.review && offersReviewDraft(record.delivery))
-      return offeredDraftReview(record.delivery)?.signInMaySkip
+    // ready and merges at once (INF-8780, the captain's answer). So does one
+    // already approved, and one no review is asked of since the switch went off.
+    if (!merge?.review && offersReviewDraft(record.delivery)) {
+      const draft = offeredDraftReview(record.delivery);
+      return draft?.signInMaySkip || (gateOn ? !owed : !reviewHolds(draft) || draft?.projectRule)
         ? MERGE_WORDS["merge-pr"]
         : MERGE_WORDS.sendForReview;
+    }
     if (record.delivery?.headSha === head && currentChecksPassed(record, repo)) return passed;
     const ci = currentCheckStatus(record.delivery);
     if (ci === "red") return MERGE_WORDS.afterFixing;
     return ci === "pending" ? MERGE_WORDS.whenChecksPass : passed;
+  }
+
+  /**
+   * The action for merging without the approval the project asks for, absent
+   * when the click needs none: the switch is off, someone approved, or the
+   * sign-in's own merge words already merge at once. Absent too while the
+   * host holds the review itself, which no button here passes.
+   */
+  mergeWithoutApproval(card: Card): string | undefined {
+    const record = card.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
+    if (!record || card.actions.some((action) => mergeEffectOf(action)?.review)) return undefined;
+    const repo = this.repoOf(record);
+    const offer = approvableOffer(record, repo, this.core.facts.taskDelivery(record.id), {
+      cardId: card.id,
+      offerId: card.offerId,
+    });
+    if (!offer || offer.baseline.headSha !== record.delivery?.headSha) return undefined;
+    const owed = owedProjectReview(record.delivery, reviewGateOn(repo));
+    return owed && !owed.hostHolds && !owed.kept?.signInMaySkip
+      ? MERGE_WITHOUT_APPROVAL_ACTION
+      : undefined;
+  }
+
+  /**
+   * Whether the captain's click on `action` said to merge without an
+   * approval: on the button that says so, or on plain merge words the
+   * sign-in's own right to skip reviews put there (INF-8780). Words that
+   * promise the wait never do, whatever is read since they were drawn.
+   */
+  clickNeedsNoApproval(card: Card, action: Card["actions"][number]): boolean {
+    if (action.withoutApproval) return true;
+    const record = card.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
+    if (!record || passesHold(action) || mergeEffectOf(action)?.review) return false;
+    if (action.label === MERGE_WORDS.sendForReview || action.label === MERGE_WORDS.onceApproved)
+      return false;
+    const owed = owedProjectReview(record.delivery, reviewGateOn(this.repoOf(record)));
+    return owed?.kept?.signInMaySkip === true;
+  }
+
+  private repoOf(record: TaskRecord): RepoView | undefined {
+    return record.repoId ? this.core.options.repos.get(record.repoId) : undefined;
   }
 
   /**

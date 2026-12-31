@@ -18,6 +18,16 @@ export async function readBranchHead(repoDir: string, branch: string): Promise<s
   }
 }
 
+/** The paths a review's checklist names, between what `git diff` takes to read the change. */
+export async function changedPaths(repoDir: string, ...range: string[]): Promise<string[]> {
+  const out = await git(
+    repoDir,
+    ["diff", "--ignore-submodules=none", "--name-only", "-z", ...range],
+    { trim: false },
+  );
+  return out.split("\0").filter(Boolean);
+}
+
 /**
  * The commits and paths from `from` to `to` (`SinceRead`), for a handoff
  * to a reviewer conversation that last read `from`; null when either

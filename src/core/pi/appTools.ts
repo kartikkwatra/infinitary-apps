@@ -486,7 +486,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
       parameters: changeParameters,
       // A guessed action must fail preflight, before any earlier command on its line runs.
       validationFields: { action: stringEnum(ACTION_NAMES) },
-      run: async (params) => {
+      run: async (params, signal) => {
         try {
           const action = params.action as ActionName;
           if (!ACTION_NAMES.includes(action)) return { text: "No such app action." };
@@ -518,6 +518,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
             action,
             evidence: params.evidence as string,
             projectWords: params.on_words === true,
+            ...(signal ? { signal } : {}),
             ...(action === "panel" && typeof named === "string" ? { target: named } : {}),
             ...(window ? { window } : {}),
             ...(cited.heard ? { heard: cited.heard } : {}),

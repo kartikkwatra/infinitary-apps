@@ -147,6 +147,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      */
     takesWork: z.literal(true).optional(),
     /**
+     * An answer from the first mate there went ahead of updates still on
+     * their way here, so what a press changed may be among them
+     * (docs/connection.md, "Pacing and liveness"). Only while one is.
+     */
+    behind: z.literal(true).optional(),
+    /**
      * While `readOnly`, the first mate there still hears this Mac's
      * plain-text messages (the `messages-while-reading` contract change), so
      * the message box stays on (docs/view.md, "Two versions apart").
@@ -176,6 +182,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     homeSettings: z.literal(true).optional(),
     /** The first mate there starts sharing a panel or runbook (`inf:settings:share`, docs/listing-share.md). */
     sharesListings: z.literal(true).optional(),
+    /** The first mate there says how an item and its shared copy stand (`inf:settings:listings:copies`). */
+    linksCopies: z.literal(true).optional(),
+    /** A new version made there starts from GitHub's copy, so it may be asked for while both copies changed. */
+    versionsKeepGitHub: z.literal(true).optional(),
+    /** The first mate there brings what changed on GitHub into the person's own (`inf:settings:share`, ask `bring`). */
+    bringsShared: z.literal(true).optional(),
     /** The home checks the steps this computer can run over its own SSH. */
     adminSteps: z.literal(true).optional(),
     /**
@@ -225,7 +237,14 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (docs/integrations.md, "X").
      */
     xIntegration: z.literal(true).optional(),
+    /**
+     * The first mate's computer forgets a client file kept before its sign-in
+     * (the `integration-forget-client` contract change), so Settings →
+     * Integrations offers to remove one (docs/integrations.md, "Google").
+     */
+    forgetClient: z.literal(true).optional(),
     homeUsageTaskSort: z.literal(true).optional(),
+    cloudRunsOn: z.literal(true).optional(),
     /**
      * What this Mac's cards ask of the first mate there, read from its latest
      * welcome so showing, seeing or answering a card asks nothing more

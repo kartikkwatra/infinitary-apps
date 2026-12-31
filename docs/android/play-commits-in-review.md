@@ -1,6 +1,6 @@
 # Play commits while Google reviews
 
-Every commit the Android release makes to Google Play sends `changesInReviewBehavior` `ERROR_IF_IN_REVIEW`,
+Every commit the Android release makes to Google Play, the upload's, the listing's and a step's, sends `changesInReviewBehavior` `ERROR_IF_IN_REVIEW`,
 except the one that sends a stopped build's replacement to testers ("A replacement").
 While Google reviews earlier changes,
 such as a production release,
@@ -12,15 +12,16 @@ The refused job fails with Play's reason and deletes its edit, so Play keeps not
 Gradle Play Publisher's own commit cannot send that value, so `android/app/build.gradle.kts` sets `play.commit` to false.
 The plugin then leaves its edit open,
 with the edit's id in `android/app/build/gpp/`,
-and the next step of the job commits it and removes that folder,
-since the plugin reopens an edit the folder still names:
-`node scripts/android-release.ts commit upload` in the upload job,
-and `node scripts/android-release.ts move` in the move job.
+and the next step of the job,
+`node scripts/android-release.ts commit upload` or `commit listing`,
+commits it and removes that folder,
+since the plugin reopens an edit the folder still names.
+A move commits through the script itself, in an edit of its own.
 
-A move sends its listing and its build in one commit.
-The plugin puts the listing in its open edit, and `move` adds the build's track to that edit before it commits.
-A listing committed first would be in review, and Play would refuse the build's commit after it until Google decided.
-A move Play refuses, or one whose build the internal track lacks, therefore sends no listing either.
+A build and the listing never travel in one request, so a move is never refused because of a listing it sent itself.
+A listing sent earlier and still in review does refuse a move or a halt,
+as any review does,
+so the listing goes only when no build is on its way to everyone ([Sending the Play listing](play-listing-request.md)).
 
 ## A replacement
 
@@ -31,15 +32,16 @@ The script sends it only for a build that was halted or whose halt was requested
 ## The check
 
 `android.yml`'s checks job runs `node scripts/android-play-handover.ts`,
-which runs the plugin's upload and listing tasks and the release script's `commit upload` and `move` against a stand-in for Play on the runner,
+which runs the plugin's listing and upload tasks and the release script's commit and move against a stand-in for Play on the runner,
 reached through a proxy that answers for Play's host,
 with a made-up service account.
-The stand-in keeps each committed change in review until the check says Google decided, and refuses a commit made meanwhile with Google's own error.
-The check fails when the plugin commits its own edit or leaves none for the script,
-when the script's commit lacks `ERROR_IF_IN_REVIEW`,
-when a move takes more than one commit,
-or when a refused move cancels the running review or leaves anything behind.
-A plugin upgrade that changes the handover therefore fails before any upload.
+It sends a build alone and a listing alone, then each again while a review runs, and reads what Play holds after each.
+It fails when the plugin commits its own edit,
+leaves none for the script,
+the script's commit lacks `ERROR_IF_IN_REVIEW`,
+a request changes anything it does not name,
+or a refused one stops the review,
+so a plugin upgrade that changes the handover fails before any upload.
 It then runs the real `move` command for each step to everyone, a halt, a resume and a replacement included, as `node scripts/android-play-handover.ts steps` does alone.
 It sends nothing to Google.
-`tests/android-release.test.ts` runs the script's commits against the same stand-in in every order of four uploads, moves and reviews.
+`tests/android-release.test.ts` runs the script's commits against the same stand-in in every order of four uploads, listings, moves and reviews.

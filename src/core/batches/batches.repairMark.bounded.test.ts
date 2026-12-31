@@ -1,6 +1,7 @@
 import type { BatchChange } from "@shared/batches";
 import { describe, expect, it } from "vitest";
 import { failed, REPO, setup } from "../../../tests/helpers/batchesHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { BATCH_WORDS } from "./words";
 
 // Intent: the captain's question about a held batch, "why no one repairing this?", asked while its
@@ -173,6 +174,7 @@ describe("a held batch's filed repair, across every short sequence", () => {
           tried += 1;
           for (const words of await play(sequence))
             failures.push(`${sequence.join(", ")}: ${words}`);
+          await freeSpentMemory();
         }
     expect(failures.slice(0, 10)).toEqual([]);
     expect(tried).toBe(2 * (8 + 8 ** 2 + 8 ** 3));

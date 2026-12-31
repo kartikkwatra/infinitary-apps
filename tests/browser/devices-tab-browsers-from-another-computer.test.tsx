@@ -70,4 +70,24 @@ test("in a window on another computer, each step to an address names the first m
   const code = await shown("[data-browser-panel] [data-phone-code]");
   expect(code.getAttribute("aria-label")).toBe(ofMini(m.devicesBrowserCodeLabel()));
   expect(section.textContent).not.toMatch(/this computer/i);
+
+  // The captain's pick of a switch for any device: its words, and Over the internet's, off and open.
+  const at = (state: "off" | "open") => ({
+    ...none,
+    tailscale: { state: "ready" as const, name: NAME },
+    anyDevice: { state },
+    address: state === "open" ? `https://${NAME}` : `https://${NAME}:47624`,
+  });
+  const internet = () => devices.querySelector('[data-device-way="internet"]')?.textContent;
+  bridge.push("inf:browsers", at("off"));
+  const offSwitch = await shown('[data-any-device="off"]');
+  expect(offSwitch.textContent).toContain(m.devicesBrowserAnyDeviceSay());
+  expect(internet()).toContain(ofMini(m.settingsDevicesWaysInternetLine()));
+  expect(`${internet()} ${section.textContent}`).not.toMatch(/this computer/i);
+  bridge.push("inf:browsers", at("open"));
+  const openSwitch = await shown('[data-any-device="open"]');
+  expect(openSwitch.textContent).toContain(m.devicesBrowserAnyDeviceOpen());
+  expect(internet()).toContain(`https://${NAME}`);
+  expect(internet()).toContain(m.settingsDevicesWaysInternetOpen());
+  expect(`${internet()} ${section.textContent}`).not.toMatch(/this computer/i);
 });

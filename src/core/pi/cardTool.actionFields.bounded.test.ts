@@ -18,7 +18,7 @@ import { piToolOf } from "./toolSpec";
  */
 
 /** What an action takes, typed here; the served schema's own list is held in cardTool.test.ts. */
-const TAKEN = ["id", "label", "default", "effect", "danger", "declines", "until"];
+const TAKEN = ["id", "label", "follows", "default", "effect", "danger", "declines", "until"];
 /** Two misspellings of real fields, and names every JavaScript object inherits. */
 const MADE_UP = ["allow", "defaults", "constructor", "toString"];
 
@@ -64,8 +64,8 @@ const consent = (): Args => ({
   title: "Use your meter account for one check",
   body: "<p>The check signs in once and reads one page.</p>",
   actions: [
-    { id: "yes", label: "Allow", default: true },
-    { id: "no", label: "Not now" },
+    { id: "yes", label: "Allow", follows: "The check signs in once.", default: true },
+    { id: "no", label: "Not now", follows: "The check does not run." },
   ],
 });
 const savedStory = (): Args => ({
@@ -104,7 +104,7 @@ describe("a field inside an action that actions do not take", () => {
                 expect(refusal, at).toContain("beside actions, not inside one");
               } else {
                 expect(refusal, at).toContain(
-                  "id, label, default, effect, danger, declines, until",
+                  "id, label, follows, default, effect, danger, declines, until",
                 );
                 expect(refusal, at).not.toContain("beside actions");
               }

@@ -4,7 +4,9 @@ The row carries facts beside its English label and reason (`labelSaid`, `reasonS
 Automatic,
 this computer,
 why Automatic chose a computer,
-and why it has not chosen yet.
+why it has not chosen yet,
+a cloud sandbox with its provider and what the task has cost there,
+and why it cannot take the task yet.
 The English agents read stays as it was.
 The window words them as it reads the record (`wordedRunsOn` in `src/shared/i18n/wordedActivity.ts`).
 The iPhone, iPad and Android word them as they decode the record (`PhoneTask.RunsOn`),

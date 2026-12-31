@@ -107,11 +107,12 @@ export function budgetCopiesOf(signIns: ComputerSignIns | null | undefined): Bud
  * the home's connections, so routing there weighs a copy by the one budget
  * its home connection holds. A row the computer read itself for that
  * account, an allowance reader's there, wins. A spent budget also lays the
- * home's standing no_headroom hold on the copy's account until the period
- * ends, since placed work reads the copy's cut-off, not the home's
- * (docs/quota.md, "A spending budget"). The home's hold keeps the moment it
- * began across readings, and the first mate hears of a hold once per that
- * moment, so the copy's must keep it too.
+ * home's standing hold on the copy's account until the period ends, since
+ * placed work reads the copy's cut-off, not the home's (docs/quota.md, "A
+ * spending budget"). The hold needs no row: a Save drops the home's row until
+ * its refresh lands, and work there would start in between. The home's hold
+ * keeps the moment it began across readings, and the first mate hears of a
+ * hold once per that moment, so the copy's must keep it too.
  */
 export function withBudgetRows(
   signIns: ComputerSignIns | null,
@@ -130,19 +131,17 @@ export function withBudgetRows(
   for (const copy of budgetCopiesOf(signIns)) {
     if (read.has(copy.accountId)) continue;
     const account = signIns.accounts.find((entry) => entry.id === copy.accountId);
-    const row = rowOf(copy.home);
-    if (!account || !row) continue;
+    if (!account) continue;
     const hold = holdOf(copy.home);
-    const resetsAt = row.windows[0]?.resetsAtMs;
-    // Only the hold the budget set: it ends where the budget's period does.
-    if (
-      !account.cutOff &&
-      hold?.class === "no_headroom" &&
-      resetsAt !== undefined &&
-      hold.resetsAt === resetsAt &&
-      resetsAt > now
-    )
-      held.set(account.id, { class: "no_headroom", since: hold.since, resetsAt });
+    if (!account.cutOff && hold?.budget && hold.resetsAt !== undefined && hold.resetsAt > now)
+      held.set(account.id, {
+        class: hold.class,
+        since: hold.since,
+        resetsAt: hold.resetsAt,
+        budget: hold.budget,
+      });
+    const row = rowOf(copy.home);
+    if (!row) continue;
     laid.push({
       ...row,
       provider: account.providerId,
@@ -151,7 +150,7 @@ export function withBudgetRows(
       accountLabel: account.label,
     });
   }
-  if (laid.length === 0) return signIns;
+  if (laid.length === 0 && held.size === 0) return signIns;
   const ids = new Set(laid.map((row) => row.accountId));
   const quota = signIns.quota ?? {
     generatedAt: new Date(now).toISOString(),

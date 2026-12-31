@@ -6,10 +6,12 @@ import { z } from "zod";
 import { keptRoot } from "./taskStops";
 
 /**
- * The home's record of the jobs the captain asked to keep running, which a
- * merged or answered close left running, or a still-open task's move off a
- * computer left running until its own close (docs/leftover-programs.md, "A job
- * the captain asked to keep"; INF-4381's approved plan, direction A): one
+ * The home's record of the jobs the captain asked to keep running, here and
+ * on the computers that run work: those a merged or answered close left
+ * running for good, and those still waiting for a close, after a still-open
+ * task's move off a computer or a close whose work another task carries on
+ * (docs/leftover-programs.md, "A job the captain asked to keep" and "A task
+ * carried on by another"; INF-4381's approved plan, direction A): one
  * entry per job, naming the computer and account it runs as, its label,
  * the commands that check and remove it, its kept folder, the task that
  * set it up and when it was kept. Saved in `jobs.json` in the kept folder
@@ -38,8 +40,9 @@ export const keptJobSchema = z.object({
   removeFailed: keptRemoveFailedSchema.optional(),
   /**
    * Kept when its task left that computer while still open, as a move off it
-   * does: the task's own close decides it as it decides the keeps the task
-   * holds then (`untilClose`, `settle`).
+   * does, or was carried on by one that did not take it over there: `task`'s
+   * own close decides it as it decides the keeps the task holds then
+   * (`untilClose`, `settle`).
    */
   untilClose: z.literal(true).optional(),
 });
@@ -72,8 +75,8 @@ export class KeptJobs {
   /**
    * Records the jobs one close kept. A close order answered again carries
    * the same jobs, so a job already recorded on that computer, by its kept
-   * folder, is not recorded twice. `untilClose` when the task is still open
-   * and its own close decides them.
+   * folder, is not recorded twice. `untilClose` when a close still to come
+   * decides them: the task's own, or that of the open task carrying it on.
    */
   record(
     jobs: NonNullable<LeftoversReport["kept"]>,

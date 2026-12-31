@@ -1,0 +1,7 @@
+# A working copy a program is using (docs/task-record.md, "After the close
+# answers"): only Windows refuses to move a folder for the program working in
+# it while its other files can still be deleted, which is what this test's
+# program does there. It writes only throwaway folders under the runner
+# account's temporary folder.
+name: Keep a working copy in use whole on Windows
+test: src/core/workspace/copyInUse.integration.test.ts

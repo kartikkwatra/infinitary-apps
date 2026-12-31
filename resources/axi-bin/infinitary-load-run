@@ -160,6 +160,8 @@ usage() {
   printf 'infinitary-load-axi run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]\n'
   printf 'Declare the whole run’s needs. It waits in this computer’s line, then runs unchanged.\n'
   printf -- '--can-leave --bring <path|none>: it needs only the project’s files and public downloads, so a long wait may send it to another computer or GitHub.\n'
+  # What Windows counts against its memory ceiling, which refuses a run that passes it.
+  case ${OSTYPE:-} in msys* | cygwin*) printf 'On Windows the memory you declare is committed memory, all the run allocates, touched or not.\n' ;; esac
 }
 
 # Set once the app answered that the run waits, a claim timed out or this

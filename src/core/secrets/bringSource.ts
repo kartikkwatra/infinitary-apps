@@ -1,9 +1,10 @@
 import { constants } from "node:fs";
 import { access, readFile, realpath, stat } from "node:fs/promises";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { digestFile } from "../programFile";
 import { BRING_OUTPUT_MAX_BYTES, readRunOutput, type SourceOutput } from "./bringOutput";
 import { sha256 } from "./custody";
-import { digestFile, RECIPIENT_VARIABLES, regularFile, scriptInterpreter } from "./recipient";
+import { RECIPIENT_VARIABLES, regularFile, scriptInterpreter } from "./recipient";
 
 /** A program to run, or a file to read. */
 export type BringSourceInput = { run: string[]; folder?: string } | { file: string };

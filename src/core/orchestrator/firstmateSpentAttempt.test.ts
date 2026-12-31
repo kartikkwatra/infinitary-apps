@@ -21,6 +21,7 @@ import { claudeAvailableModels, claudeModelName } from "../claude/claudeModels";
 import { absentKeychain } from "../host";
 import { appPathsFor } from "../paths";
 import { AccountVault } from "../pi/accountVault";
+import { crewAccountStop } from "../quota/accountStops";
 import { startHomeQuota } from "../quota/homeQuota";
 import type { QuotaHttp } from "../quota/http";
 import { CardStore } from "../storage/cardStore";
@@ -266,7 +267,7 @@ async function boot(
   await vault.health(ACCOUNT, { refresh: true });
   await quota.refresh("startup");
   settings.setFirstmateModel(models[0] ?? CLAUDE_MODEL);
-  return { settings, vault, own, homeQuota, quota, supervisor, agent, sessions };
+  return { settings, vault, flagship, own, homeQuota, quota, supervisor, agent, sessions };
 }
 
 type Run = Awaited<ReturnType<typeof boot>>;
@@ -440,6 +441,24 @@ describe("a spent allowance on a login Infinitary does not read", () => {
     expect(pauseCard(run)?.body).toContain(
       `No connected account has allowance left for your first mate right now (first@example.invalid ${formatResetText(WEEKLY_RESET, START)}).`,
     );
+    run.agent.dispose();
+  });
+
+  // The captain's answer in the careful review of outside issue #2612: Try again is about the
+  // first mate, so crew work keeps waiting by the reading, with no paid extra usage spent.
+  it("frees the first mate alone: crew work on the account still waits by its reading", async () => {
+    const { run } = await pausedSeat();
+    const crew = () =>
+      crewAccountStop(run.vault.get(ACCOUNT), run.quota.latest(), Date.now(), CLAUDE_MODEL.id);
+    run.supervisor.cardActions.act(FIRSTMATE_BENCH_CARD_ID, "try-again");
+    await tick();
+    await run.quota.refresh("demand");
+    expect(run.flagship.pause(ACCOUNT)).toBeUndefined();
+    expect(prompts(run)).toHaveLength(2);
+    expect(crew()).toEqual({ class: "no_headroom", resetsAt: WEEKLY_RESET });
+
+    run.vault.setKeepGoingOnCredits(ACCOUNT, true);
+    expect(crew()).toBeUndefined();
     run.agent.dispose();
   });
 

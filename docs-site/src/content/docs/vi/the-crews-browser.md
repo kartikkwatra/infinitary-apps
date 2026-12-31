@@ -138,6 +138,7 @@ Thẻ biến mất, thủy thủ tiếp tục, và mọi chữ còn lại trong 
 
 Khi một thủy thủ đề nghị bạn đăng nhập, hoặc tạo tài khoản, những gì bạn đăng nhập vào được giữ trong hồ sơ trình duyệt riêng của máy tính đó.
 Nó áp dụng cho toàn bộ trang web, nên một lần đăng nhập ở trang đăng nhập riêng của example.com cũng dùng được cho các trang khác của nó, chẳng hạn developer.example.com.
+Trên một trang cục bộ, chẳng hạn localhost:5173, lần đăng nhập đã giữ chỉ dùng được ở đúng cổng mà bạn đã giữ, nên một ứng dụng cục bộ đổi cổng sẽ cần đăng nhập lại.
 Khi bạn nhấn **Trả lại quyền điều khiển**, một câu hỏi phía trên trang hỏi các tác vụ sau được làm gì, chẳng hạn “Đăng nhập example.com của bạn được giữ trên máy tính này. Các tác vụ sau:”:
 
 - **Dùng mà không cần hỏi** đứng đầu và được chọn sẵn cho một trang mới.

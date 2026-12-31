@@ -56,13 +56,15 @@ function requested(home: Home) {
 
 /** The names a person gives the project in turn, the app's own first, and a branch under each. */
 const NAMES = [
-  { name: null, branch: /^infinitary-batch\/[0-9a-f]{8}$/ },
+  { name: "infinitary-batch/", branch: /^infinitary-batch\/[0-9a-f]{8}$/ },
   { name: "acme/batch-", branch: /^acme\/batch-[0-9a-f]{8}$/ },
   { name: "release-train/", branch: /^release-train\/[0-9a-f]{8}$/ },
 ];
 
 const named = (home: Home, index: number) =>
-  home.repos.configure(REPO, { batchBranch: NAMES[index % NAMES.length]?.name ?? null });
+  home.repos.recordBatchNames(REPO, {
+    inUse: NAMES[index % NAMES.length]?.name ?? "infinitary-batch/",
+  });
 
 /** Everything that may happen to an open batch before it merges, besides a new name. */
 const STEPS = {

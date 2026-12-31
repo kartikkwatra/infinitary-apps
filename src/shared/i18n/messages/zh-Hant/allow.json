@@ -7,6 +7,7 @@
   "allowDetailHereRows": "同樣的這些位置，來自任何任務，直到在設定中移除",
   "allowDetailMore": "到 {amount} 時會再次詢問",
   "allowDetailNoLimit": "不再詢問，直到完成",
+  "allowDetailProject": "{project} 中的任何任務，直到你在設定中結束",
   "allowDetailShort": {
     "plural": "uses",
     "other": "僅這次完全相同的讀取，最多 {uses} 次"
@@ -30,6 +31,7 @@
   "allowReachAlwaysAction": "涵蓋此動作的每次使用，來自任何任務，直到你在設定中移除。",
   "allowReachAlwaysActions": "涵蓋這些動作的每次使用，來自任何任務，直到你在設定中移除。",
   "allowReachAlwaysSecret": "涵蓋任何任務中的任何程式，直到你在設定中關閉。",
+  "allowReachEachProject": "涵蓋每個已勾選列的專案中任何任務的任何程式，直到你在設定中結束。",
   "allowReachEachTask": "涵蓋每個已勾選列的任務中的任何程式，直到該任務關閉。",
   "allowReachHere": "涵蓋 {place}，來自任何任務，直到你在設定中移除。",
   "allowReachHereChanges": "涵蓋 {project} 中的任何新增或變更，來自任何任務，直到你在設定中移除。",
@@ -37,6 +39,7 @@
   "allowReachHereRows": "涵蓋已勾選的請求以及相同位置的後續請求，來自任何任務，直到你在設定中移除。",
   "allowReachMore": "涵蓋此任務及其各部分，上限 {amount}。",
   "allowReachNoLimit": "涵蓋此任務及其各部分，直到任務關閉。",
+  "allowReachProjectSecret": "涵蓋 {project} 任何任務中的任何程式，直到你在設定中結束。",
   "allowReachRequest": "僅涵蓋這一個請求。",
   "allowReachRun": "僅涵蓋本次執行。",
   "allowReachShort": {
@@ -57,9 +60,11 @@
   "allowReachTickedRuns": "涵蓋每個已勾選的執行，僅此一次。",
   "allowRowAlways": "一律",
   "allowRowAlwaysHere": "在這裡一律",
+  "allowRowEachProject": "在各自專案中",
   "allowRowEachTask": "在各自任務中",
   "allowRowMore": "再加 {amount}",
   "allowRowNoLimit": "此任務不設上限",
+  "allowRowProject": "在此專案中",
   "allowRowShort": {
     "plural": "minutes",
     "other": "{minutes} 分鐘"
@@ -89,6 +94,9 @@
   "allowWhyAsksEach": "你在設定中將此機密設為每次詢問。",
   "allowWhyEnded": "你之前對此任務的允許已結束。",
   "allowWhyEndedChanged": "動作改變後，你對此任務的允許已結束。",
+  "allowWhyEndedProject": "你之前對此專案的允許已結束。",
+  "allowWhyEndedProjectPolicy": "管理員的原則已關閉你對此專案的允許。",
+  "allowWhyEndedProjectSettings": "你在設定中結束了對此專案的允許。",
   "allowWhyEndedRule": "你在設定中變更此動作的規則後，你對此任務的允許已結束。",
   "allowWhyEndedSettings": "你在設定中結束了對此任務的允許。",
   "allowWhyFirst": "此任務之前沒有請求過這個。",
@@ -97,10 +105,13 @@
     "other": "此任務之前沒有請求過這個。你今天對另外 {count} 個任務的允許僅涵蓋那些任務。"
   },
   "allowWhyOnce": "你上次對此任務的允許是「僅此一次」。",
+  "allowWhyOnlyAnswers": "之所以詢問你，只是因為此任務原本不被允許變更任何內容。",
   "allowWhyOtherComputer": "你對此任務的允許涵蓋的是另一台電腦。",
   "allowWhyOtherPlace": "你對此任務的允許涵蓋的是另一個位置。",
   "allowWhyOtherRequest": "你對此任務的允許不涵蓋此請求。",
+  "allowWhyOtherRequestProject": "你對此專案的允許不涵蓋此請求。",
   "allowWhyOtherSecret": "你對此任務的允許涵蓋的是另一個機密。",
   "allowWhyReplaced": "你允許此任務之後，此機密已被替換。",
+  "allowWhyReplacedProject": "你允許此專案之後，此機密已被替換。",
   "allowWhyReviewed": "自動審查未予通過，因此詢問你。"
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { type PanelPreviewJob, type PanelSamples, panelSamplesSchema } from "@shared/panelPreview";
 import {
   PANEL_PREVIEW_THEMES,
@@ -48,7 +48,14 @@ export type PanelPreviewImage = {
 };
 
 export type PanelPreviewResult =
-  | { ok: true; images: PanelPreviewImage[]; cut: boolean; unanswered: string[] }
+  | {
+      ok: true;
+      images: PanelPreviewImage[];
+      cut: boolean;
+      unanswered: string[];
+      /** The folder already held these very pictures. */
+      same?: true;
+    }
   | { ok: false; reason: string; unanswered?: string[] };
 
 export type PanelPreviewHost = {
@@ -59,6 +66,8 @@ export type PanelPreviewHost = {
   login: () => string | undefined;
   /** The folders the person's own panels and runbooks run from. */
   live: () => Promise<string[]>;
+  /** Told the samples and the pictures they made, once both are saved. */
+  saved?: (samples: PanelSamples, pictures: readonly Buffer[]) => Promise<void>;
   /** An app folder for this drawing alone, removed when it ends. */
   scratch: string;
 };
@@ -132,9 +141,16 @@ async function personal(samples: PanelSamples, host: PanelPreviewHost): Promise<
     .map(({ kind, text }) => SAY.held(text, kind));
 }
 
-async function isLive(folder: string, live: readonly string[]): Promise<boolean> {
-  const real = await realpath(folder);
-  for (const own of live) {
+/** Whether `folder`, or where it would be made, is one of `roots` or inside one. */
+export async function insideAny(folder: string, roots: readonly string[]): Promise<boolean> {
+  let standing = folder;
+  let real = await realpath(standing).catch(() => undefined);
+  while (real === undefined && dirname(standing) !== standing) {
+    standing = dirname(standing);
+    real = await realpath(standing).catch(() => undefined);
+  }
+  if (real === undefined) return false;
+  for (const own of roots) {
     const root = await realpath(own).catch(() => undefined);
     if (root === undefined) continue;
     const inside = relative(root, real);
@@ -157,7 +173,7 @@ export async function savePanelPreviews(
   if (!personalIdSchema.safeParse(id).success) return { ok: false, reason: SAY.id(id) };
   let written: unknown;
   try {
-    if (await isLive(input.folder, await host.live())) return { ok: false, reason: SAY.live };
+    if (await insideAny(input.folder, await host.live())) return { ok: false, reason: SAY.live };
     written = JSON.parse(await readFile(input.samples, "utf8"));
   } catch (error) {
     return { ok: false, reason: SAY.unread(errorWords(error)) };
@@ -222,13 +238,27 @@ export async function savePanelPreviews(
         mimeType: "image/png",
       });
     }
+    let same = true;
     for (const image of images) {
+      const bytes = Buffer.from(image.data, "base64");
+      if ((await readFile(image.path).catch(() => undefined))?.equals(bytes)) continue;
+      same = false;
       // Renamed into place, so a file that is a link is replaced and never written through.
       const next = join(input.folder, `.${randomUUID()}.png`);
-      await writeFile(next, Buffer.from(image.data, "base64"), { flag: "wx" });
+      await writeFile(next, bytes, { flag: "wx" });
       await rename(next, image.path);
     }
-    return { ok: true, images, cut, unanswered: [...unanswered] };
+    await host.saved?.(
+      samples,
+      images.map(({ data }) => Buffer.from(data, "base64")),
+    );
+    return {
+      ok: true,
+      images,
+      cut,
+      unanswered: [...unanswered],
+      ...(same ? { same: true as const } : {}),
+    };
   } catch (error) {
     if (signal?.aborted) throw error;
     const why = errorWords(error).replace(/[.\s]+$/, "");

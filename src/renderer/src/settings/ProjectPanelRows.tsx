@@ -22,17 +22,15 @@ import { useSettingSave } from "./useSettingSave";
  */
 export function ProjectPanelGroup() {
   const saved = useSettingSave(() => window.infinitary.settings.getProjectPanels());
+  const { refresh } = saved;
   const policy = useManagedPolicy();
   useEffect(() => {
-    void saved.refresh();
-  }, [saved.refresh]);
+    void refresh();
+  }, [refresh]);
   // An add, an Apply or a move changes what draws, so the list is read again with each redraw;
   // a read that only offers a panel or records a waiting change pushes nothing and shows when the tab opens again.
-  useEffect(
-    () => window.infinitary.plugins.personal.onSnapshot(() => void saved.refresh()),
-    [saved.refresh],
-  );
-  useEffect(() => followPolicyChanges(() => void saved.refresh()), [saved.refresh]);
+  useEffect(() => window.infinitary.plugins.personal.onSnapshot(() => void refresh()), [refresh]);
+  useEffect(() => followPolicyChanges(() => void refresh()), [refresh]);
   const panels = saved.value ?? [];
   if (panels.length === 0) return null;
   const projects = [...new Map(panels.map((one) => [one.project.id, one.project.name])).entries()];

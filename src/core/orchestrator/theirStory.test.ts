@@ -147,7 +147,7 @@ describe("someone else's own story on a card", () => {
       named(first, { earlier: true }),
       named(first, { handle: "octo-renamed" }),
     ];
-    expect(names).toEqual(Array(4).fill(expect.stringMatching(/^[0-9a-f]{32}$/)));
+    expect(names).toEqual(new Array(4).fill(expect.stringMatching(/^[0-9a-f]{32}$/)));
     expect(new Set(names).size).toBe(4);
     expect(named(first)).toBe(names[0]);
     const undrawn = stories.draw(

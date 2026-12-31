@@ -25,6 +25,7 @@ import type { DeclaredCloses } from "./declaredCloses";
 import { gateOwnerWords } from "./gateOwner";
 import { asksOnlyPages, waitingPages } from "./integrationAsks";
 import { cardAskingCaptain, worksPastTurn } from "./keepsOpen";
+import { openPullsOf } from "./openPulls";
 import { ownPullNumbers, ownWork } from "./reviewCopy";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
@@ -515,8 +516,18 @@ export class DoneClose {
         : why === "merged" && !named
           ? record.delivery?.prNumber
           : undefined;
+    const onBranches = await openPullsOf(this.host, record);
+    const listedOpen = new Set(onBranches.open.map((pull) => pull.number));
+    // The host's answer by branch comes first: a number the record names
+    // nowhere cannot be read by itself (`pullState`).
+    const pullNow = async (number: number) =>
+      listedOpen.has(number)
+        ? ({ state: "open", merged: false } as const)
+        : this.readPull(record, number);
+    let namedOpen = false;
     if (namedPull !== undefined) {
-      const pull = await this.readPull(record, namedPull);
+      const pull = await pullNow(namedPull);
+      namedOpen = pull?.state === "open" && !pull.merged;
       const change = changeName(record, namedPull);
       if (!pull) add("pull-request", "unread", said("recordDeliveredPullUnread", { change }));
       else if (pull.merged) {
@@ -558,12 +569,19 @@ export class DoneClose {
       }
     }
     // The task's own pull requests: left open, and the record says so.
-    for (const number of ownPullNumbers(record, {
+    const own = ownPullNumbers(record, {
       tasks: this.host.tasks,
       batch: this.batchOf(record)?.open?.number,
-    })) {
-      if (number === namedPull) continue;
-      const pull = await this.readPull(record, number);
+      onBranches: onBranches.open,
+    });
+    for (const branch of onBranches.unread)
+      add("pull-request", "unread", said("recordDeliveredBranchPullsUnread", { branch }));
+    for (const number of own) {
+      if (number === namedPull) {
+        if (namedOpen) read.ownOpen.push(number);
+        continue;
+      }
+      const pull = await pullNow(number);
       const change = changeName(record, number);
       if (!pull) {
         add("pull-request", "unread", said("recordDeliveredOwnPullUnread", { change }));
@@ -734,8 +752,6 @@ export class DoneClose {
     carrier: TaskRecord | undefined,
     read: ReadFacts,
   ): string | undefined {
-    if (why === "merged" && !read.merged)
-      return "the pull request or commit it names does not read merged on the main branch.";
     const open = read.ownOpen[0];
     if (open !== undefined && why !== "carried_on")
       return ownOpenWords(
@@ -746,6 +762,8 @@ export class DoneClose {
           record.repoId ? this.host.repos.get(record.repoId) : undefined,
         ),
       );
+    if (why === "merged" && !read.merged)
+      return "the pull request or commit it names does not read merged on the main branch.";
     const batch = why === "carried_on" ? undefined : this.unansweredBatch(record);
     if (batch)
       // i18n-exempt: served to the first mate as the close's refusal, never shown to a person
@@ -851,6 +869,22 @@ export class DoneClose {
       ok: true,
       text: `Closed ${handle} as ${close.reason}${words ? " on the captain's word" : ""}.${factLine}`,
     };
+  }
+
+  /** A saved plan whose parts were filed on the captain's words, answered as their own approval leaves one. */
+  async closeApprovedPlan(planId: string): Promise<void> {
+    const record = this.host.resolveTaskRef(planId, "task_id");
+    await this.closing.closeTask(
+      planId,
+      this.reasonOf(record, "answered", undefined, {
+        facts: [],
+        ownOpen: [],
+        merged: undefined,
+        work: undefined,
+        held: undefined,
+      }),
+      { recordBeforeStop: true },
+    );
   }
 
   /** The close reason and its text for a why that is not carried on or merged. */

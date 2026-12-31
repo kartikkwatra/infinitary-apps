@@ -26,7 +26,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | action (an integration action) | akce | |
 | address (where a computer or host answers) | adresa | "k adrese {host}". |
 | administrative template (Windows) | šablona pro správu | Windows' own Czech word; the Group Policy editor's folder is „Šablony pro správu“. |
-| administrator password | Heslo správce | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Heslo správce | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | rada | The Advise button: "Poradit". |
 | adviser (the model an Advise press asks) | poradce | On its finding card's Advice block. |
 | agent plugins | pluginy agenta | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
@@ -40,6 +40,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Always allowed (a secret's or an integration action's setting) | „Vždy povoleno“ | Quoted mid-sentence; the status line writes it bare. |
 | Always use | Vždy používat | Quoted „Vždy používat“ mid-sentence. |
 | ambient music | ambientní hudba | |
+| any device (who the web address's switch lets in to the page) | jakékoli zařízení | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Vzhled | As macOS Czech names it. |
 | approval mode (`allowedApprovalModes`) | režim schvalování | One of the Crew actions modes an organization's policy allows. |
 | approval screen (a provider's, before its model is turned on) | obrazovka se souhlasem | |
@@ -88,6 +89,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | client (a Google sign-in client) | klient | "tajný klíč klienta". |
 | clipboard | schránka | Where Copy value puts a secret's value. |
 | clone | klonovat | "naklonováno", never "zkopírováno". |
+| cloud sandbox (a provider's, where a task's commands run) | cloudový sandbox | Masculine, plural "cloudové sandboxy". |
 | collection | kolekce | |
 | collector (an organization's OpenTelemetry collector) | kolektor | Masculine, "kolektor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | hledání příkazů | |
@@ -233,6 +235,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Na vyžádání / Těžká / Běžná / Jednoduchá, Obtížnost | How hard the task is, agreeing with "obtížnost"; "model pro těžké úkoly", never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (allowance verdicts) | podle plánu / vyčerpáno | "vyčerpáno za 2 h", "vyčerpáno teď". |
 | on {place} (a host such as GitHub) | ve službě {place} | |
+| one-use code (what connects a browser) | jednorázový kód | |
 | Only this time (secrets approval button) | Jen tentokrát | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | Pořadí | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | mimo dosah | Replaces offline and unreachable. |
@@ -320,6 +323,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | skill | dovednost | |
 | skill (a runbook's, for crewmates) | dovednost | The same word as any skill. |
 | spending budget (a pay-per-use account's own amount per day, week or month) | rozpočet výdajů | „Rozpočet“ alone on the button, the row and the task's facts; the crew "rozvrhne práci" (paces) within it. |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | limit útraty | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | Stable, Alpha (the update channels) | Stabilní, Alfa | Quoted in a sentence, so the name keeps its form: v kanálu „Stabilní“. |
 | standing reply (your words kept on a task, which pass its holds) | trvalá odpověď | |

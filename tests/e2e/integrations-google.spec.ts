@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { eventsWords } from "@shared/automation";
@@ -31,6 +31,8 @@ import {
   type GoogleStandIn,
   OWN_CLIENT_ID,
   OWN_CLIENT_SECRET,
+  SECOND_CLIENT_ID,
+  SECOND_CLIENT_SECRET,
   STAND_IN_ACCOUNT,
   STAND_IN_CLIENT_ID,
   STAND_IN_CLIENT_SECRET,
@@ -239,6 +241,115 @@ test("development and released builds set up the person's own Google client by k
       },
     );
   }
+});
+
+/**
+ * Issue 2439: "A control to replace or remove the added file while the
+ * integration is not connected, for example if the wrong file was chosen."
+ * Data: a fresh isolated home, no account; two client files as Google Cloud
+ * gives them.
+ * Completion: by keys, Google's notice offers Replace client file, whose
+ * Cancel keeps the first file and whose new file is the client Google's page
+ * names, with one client secret left in Secrets; Remove client file then
+ * leaves neither file nor secret and opens the setup, whose Cancel returns to
+ * the chip. No external browser is opened.
+ * Prerequisites: the hermetic launcher with disposable Secrets.
+ * Shared resources: none.
+ */
+test("a client file kept before connecting is replaced and removed by keys", async () => {
+  const userDataDir = scratchDir("infinitary-google-replace-");
+  launched = await launchSecrets({ userDataDir, withMockProvider: true });
+  const { app, page } = launched;
+  await app.evaluate(({ shell }) => {
+    (globalThis as { googleOpened?: string[] }).googleOpened = [];
+    shell.openExternal = async (url) => {
+      (globalThis as { googleOpened?: string[] }).googleOpened?.push(url);
+    };
+  });
+  const opening = () =>
+    app.evaluate(() => (globalThis as { googleOpened?: string[] }).googleOpened ?? []);
+  const kept = join(userDataDir, "integrations", "google-client.json");
+  const secrets = () =>
+    app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+        const { entries } = await core.services.secrets.view();
+        return entries.filter((entry) => entry.label === "Google client").length;
+      }),
+    );
+  await runFromSearch(app, page, "settings.integrations");
+  const tab = settingsSection(page, "integrations");
+  const chip = tab.locator('[data-integration-add="google"] button');
+  const setup = tab.locator('[data-integration-setup="google"]');
+  const notice = tab.locator('[data-integration-notice="google"]');
+  const press = (within: Locator, words: string) =>
+    pressKey(within.getByRole("button", { name: words, exact: true }), "Enter");
+
+  await test.step("Cancel on Replace client file keeps the file and returns to the chip", async () => {
+    await pressKey(chip, "Enter");
+    await keepClientFile(setup, OWN_CLIENT_FILE);
+    await expect(notice).toBeFocused();
+    await press(notice, m.integrationsGoogleClientReplace());
+    await expect(setup).toBeFocused();
+    await expect(notice).toHaveCount(0);
+    await press(setup, m.integrationsSignInCancel());
+    await expect(chip).toBeFocused();
+    expect(JSON.parse(readFileSync(kept, "utf8")).id).toBe(OWN_CLIENT_ID);
+    await pressKey(chip, "Enter");
+    await expect(notice).toBeFocused();
+  });
+
+  await test.step("the file kept in its place is the client Google's page names", async () => {
+    await press(notice, m.integrationsGoogleClientReplace());
+    await keepClientFile(
+      setup,
+      JSON.stringify({
+        installed: { client_id: SECOND_CLIENT_ID, client_secret: SECOND_CLIENT_SECRET },
+      }),
+    );
+    await expect(notice).toBeFocused();
+    expect(await secrets()).toBe(1);
+    await acceptGoogleNotice(tab);
+    await expect.poll(async () => (await opening()).length).toBe(1);
+    const consent = new URL((await opening())[0] ?? "");
+    expect(consent.searchParams.get("client_id") === SECOND_CLIENT_ID).toBe(true);
+    await press(
+      tab.locator('[data-integration-signing-in="google"]'),
+      INTEGRATIONS_BROWSER_SIGN_IN_WORDS.cancel,
+    );
+  });
+
+  await test.step("Remove client file forgets the file and its secret and opens the setup", async () => {
+    await pressKey(chip, "Enter");
+    // The maintainers' review, point 4: "Hold the notice's buttons while the file is being removed."
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) => {
+        const forget = services.integrations.forgetClient.bind(services.integrations);
+        services.integrations.forgetClient = async (kind) => {
+          await new Promise<void>((go) => {
+            (globalThis as { finishRemove?: () => void }).finishRemove = go;
+          });
+          return forget(kind);
+        };
+      }),
+    );
+    await press(notice, m.integrationsGoogleClientRemove());
+    for (const words of [
+      NOTICE.accept,
+      NOTICE.cancel,
+      m.integrationsGoogleClientReplace(),
+      m.integrationsGoogleClientRemoving(),
+    ])
+      await expect(notice.getByRole("button", { name: words, exact: true })).toBeDisabled();
+    await app.evaluate(() => (globalThis as { finishRemove?: () => void }).finishRemove?.());
+    await expect(setup).toBeFocused();
+    await expect(notice).toHaveCount(0);
+    expect(existsSync(kept)).toBe(false);
+    expect(await secrets()).toBe(0);
+    await press(setup, m.integrationsSignInCancel());
+    await expect(chip).toBeFocused();
+    await pressKey(chip, "Enter");
+    await expect(setup).toBeFocused();
+  });
 });
 
 /**
@@ -454,6 +565,22 @@ test("the Google row moves a sign-in to the person's own client by keys", async 
     );
     await expect(setup).toHaveCount(0);
     const notice = tab.locator('[data-integration-notice="google"]');
+    await expect(notice).toBeFocused();
+    // Issue 2439: the wrong file kept for a row that is not connected is replaced from its notice;
+    // removing it is the row's own Sign out and remove.
+    await expect(
+      notice.getByRole("button", { name: m.integrationsGoogleClientRemove(), exact: true }),
+    ).toHaveCount(0);
+    await pressKey(
+      notice.getByRole("button", { name: m.integrationsGoogleClientReplace(), exact: true }),
+      "Enter",
+    );
+    await expect(setup).toBeFocused();
+    await pressKey(
+      setup.getByRole("button", { name: m.integrationsSignInCancel(), exact: true }),
+      "Enter",
+    );
+    await pressKey(signInAgain, "Enter");
     await expect(notice).toBeFocused();
     await pressKey(notice.getByRole("button", { name: NOTICE.cancel, exact: true }), "Enter");
     await expect(row).toHaveAttribute("data-integration-state", "needs_reauth");

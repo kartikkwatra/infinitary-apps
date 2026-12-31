@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "google-discord-ending",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Removing Google or a Discord bot takes its key out of Secrets even when Secrets is locked",
+      "body": "If Secrets was locked, or Infinitary closed, while you removed a Google account or a Discord bot in Settings → Integrations, its key could stay in Secrets with no way to remove it. Now the next start that finds Secrets unlocked finishes the job: it asks Google to end that sign-in and takes the key out of Secrets. The same goes for a key you replaced by signing in again, setting up another Google client or pasting a new bot token.",
+      "noPicture": "The fix ends a sign-in at Google and in Secrets; no screen changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

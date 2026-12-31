@@ -500,7 +500,9 @@ describe("a computer's own Stable lock, checked as an update arrives", () => {
     });
     expect(await check()).toBe(true);
 
-    expect(server.seen.map((seen) => seen.headers["user-agent"])).toEqual(Array(4).fill(VERSION));
+    expect(server.seen.map((seen) => seen.headers["user-agent"])).toEqual(
+      new Array(4).fill(VERSION),
+    );
     expect(readdirSync(at.kept)).toEqual([]);
   });
 

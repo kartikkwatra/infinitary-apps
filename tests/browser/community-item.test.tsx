@@ -1,6 +1,6 @@
 import type { AddedPanelView } from "@shared/addedItems";
 import * as m from "@shared/i18n/messages.generated";
-import type { ListedLook, Listing } from "@shared/listings";
+import type { ListedAbout, ListedLook, Listing } from "@shared/listings";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { useShellStore } from "../../src/renderer/src/app/store";
@@ -74,6 +74,17 @@ const LISTED: SharedList = {
 /** Words a hostile author could write; nothing of them may become a page's own markup. */
 const HOSTILE = '<img src="x" onerror="alert(1)"> Asks ten questions.';
 const QUIZ = "---\ndescription: quiz\n---\n\n<b>Ask one question at a time.</b>\n";
+/** What the newest version's author says it brings, as hostile as any words of theirs. */
+const NOTE = "<b>Asks</b> about the exam's day first.";
+/** The coach's page, its newest version carrying `note`. */
+function withNote(about: ListedAbout | undefined, note: string): ListedAbout | undefined {
+  return (
+    about && {
+      ...about,
+      versions: about.versions.map((one, at) => (at === 0 ? { ...one, note } : one)),
+    }
+  );
+}
 const COACH_LOOK: ListedLook = {
   state: "runbook",
   files: [
@@ -97,7 +108,7 @@ const COACH_LOOK: ListedLook = {
     panels: ["Study streak"],
     turnsOff: { id: "lessons", name: "Lessons" },
   },
-  about: aboutIn(LISTED, "study-coach"),
+  about: withNote(aboutIn(LISTED, "study-coach"), NOTE),
 };
 const REACH: Extract<ListedLook, { state: "panel" }>["reach"] = {
   reads: ["tasks.board"],
@@ -220,7 +231,11 @@ test("a runbook's page says what its files hold, as text, and goes back to the r
   const versions = inside(it, "versions");
   const days = () => [...versions.querySelectorAll("p")].map((one) => one.textContent);
   expect(days()).toHaveLength(4);
-  expect(days()[0]).toBe(m.communityVersionShared({ version: "0.6.0", day: "Dec 26, 2026" }));
+  // INF-21958's approved plan: the version's note is "shown on the item's page".
+  expect(days()[0]).toBe(
+    `${m.communityVersionShared({ version: "0.6.0", day: "Dec 26, 2026" })}${NOTE}`,
+  );
+  expect(versions.querySelectorAll("[data-shared-version-note]")).toHaveLength(1);
   button(versions, "Show all 6 versions").click();
   await expect.poll(days).toHaveLength(6);
   expect(days()[5]).toBe(m.communityVersionShared({ version: "0.1.0", day: "Aug 31, 2026" }));

@@ -20,6 +20,7 @@ A browser keeps its key for one origin, so the port never moves.
   on connections that device passes the door ("At the built-in Tailscale device").
 
 It never listens on a wildcard, a public or another private address.
+While the captain lets any device open the address, Tailscale passes the door connections from the internet too ("Any device").
 While it serves the Tailscale app's name,
 a Linux home looks whether its own firewall may keep the port closed,
 which under ufw it may only where Tailscale's own packet rules are turned off,
@@ -71,6 +72,71 @@ Links and Settings use one name: the built-in device's while it is on with HTTPS
 The door still serves the app's name while both run, so a browser paired there opens as before.
 A browser keeps its key for one origin, so one paired at the app's name pairs again to open the built-in device's.
 
+### Any device
+
+The address opens only on the person's own Tailscale devices until they turn on **Let any device open your web address** beside it, in the panel's last step.
+Tailscale's Funnel then also passes connections from any device on the internet to port 443 of the same name (`HomeBrowserDoor.doorAnyDevice`).
+Tailscale's relays carry those connections sealed: the door's own certificate ends them here, and no relay holds its key.
+
+What stands at the switch and what holds of it:
+
+- **Who gets in does not change.**
+  A stranger can reach the page and ask the door, and is refused by the same rules as anyone else ("Who gets in").
+  Such a connection names no Tailscale caller, so nothing reads it as a device of the person's.
+- **It is on for one name.**
+  `AnyDeviceSwitch` (`src/core/browsers/anyDeviceSwitch.ts`) is the one writer of `userData/browsers/any-device.json`, which keeps the name it was turned on for.
+  A computer that takes another name, or whose links move to the other Tailscale name, is not open there until the person turns it on again.
+- **Nothing is open with nobody to open it for.**
+  It opens only while a browser is paired or a link is open and the organization's policy allows a browser, as the door itself does.
+- **Off closes it.**
+  Turning it off answers once the way is closed, and ends every connection that came that way.
+  One Tailscale still hands over as it lets go is dropped (`TailnetListener`).
+- **Nothing outlives Infinitary.**
+  Tailscale keeps a funnel only while the program that asked is there.
+  The built-in device's helper also takes away a funnel setting that a helper that was killed left, as it starts and before each listen.
+
+The two Tailscale names open it each in its own way:
+
+- **The built-in device** listens with Tailscale's own Funnel listener (`listenFunnel`,
+  `tailscale-helper/bridge.go`),
+  beside its private one, and passes the bytes on undecrypted.
+- **The Tailscale app** runs `tailscale funnel` in the foreground to a loopback port the door opens for it (`src/core/browsers/appAnyDevice.ts`).
+  The command runs under the helper's `hold`,
+  which ends it when Infinitary ends however that happens,
+  so no port here stays open to the internet for whatever program takes it next.
+  The person's own `tailscale serve` or `funnel` at port 443 is never replaced: Tailscale refuses, and the switch says it has not opened.
+  This address has no port, so the link in the panel is made again at it;
+  a browser paired there needs a new link once the switch is off.
+
+Settings -> Devices hears where it stands on the browsers list as `anyDevice`, with the address links carry now as `address`:
+
+| `anyDevice` | What the switch says |
+| --- | --- |
+| Absent | No switch: there is no address yet, or the first mate's computer is on an older version |
+| `off` | That strangers can reach the page while it is on, and that only a one-use code gets a browser in, on or off |
+| `opening` | That too, and that it is opening |
+| `open` | That too, and that the first time can take ten minutes, as Tailscale's public names spread |
+| `allow` | That too, and to allow it in Tailscale, with Open Tailscale at the page Tailscale names for Funnel alone |
+| `failed` | That too, and that Infinitary keeps trying, which it does every ten seconds |
+| `waiting` | That too, and that nothing is open with no browser connected |
+
+While it is on and the panel shows no address, the switch stands in the browsers list, where it can still be turned off.
+**Over the internet**, under the first mate's computer, names the address while any device can open it and says otherwise that it is not open.
+A view without `browser-any-device` in its contract changes gets the list without both fields.
+
+The door bounds what a stranger can use up: 256 connections at once from the internet (`ANY_DEVICE_SOCKETS_MAX`) and 10,000 unspent challenges (`CHALLENGES_MAX`), the oldest dropped first.
+A connection may have four requests unanswered (`UNANSWERED_MAX`), answered one at a time, and one that takes nothing of its answer for 30 seconds is ended.
+Every answer under way with one of the build's files shares one copy of it in memory,
+and one more where the door unpacks it,
+and sends it as fast as its caller reads (`src/core/connection/doorFiles.ts`).
+A flood can fill the public way, and the private one goes on beside it.
+Every answer says `noindex`, so search engines leave the page out.
+The page names the app's version, which a stranger can read.
+
+`src/core/browsers/anyDevice.bounded.test.ts` runs when it may be open over every short run of the switch, the policy, links, the device, its name and the network,
+and `browserDoorTailnet.bounded.test.ts` asks the door's rules through this way too.
+`browserDoorStrangers.test.ts` holds what a stranger can use up to these limits.
+
 ### The certificate
 
 `HomeBrowserDoor` (`src/core/browsers/homeBrowserDoor.ts`) reads the Tailscale app on this computer every minute while a browser is paired or a link is open,
@@ -113,7 +179,7 @@ A link open while built-in Tailscale turns on, or its certificate comes, is made
 The code rides the fragment, which no browser sends to a server.
 A view on another computer offers only the Tailscale link, since localhost there names that computer.
 On the first mate's computer the panel offers its own link by **Open** and **Copy** and never writes it out, so nobody types localhost into a phone.
-When the Tailscale name turns ready while a link is open, the panel asks for a new link and then stops the old one, whose code opens nothing from then on.
+When the Tailscale name turns ready while a link is open, or the address moves as any device is let in, the panel asks for a new link and then stops the old one, whose code opens nothing from then on.
 In the other order no link would be open for a moment,
 and with no browser paired the home drops its reading of the Tailscale app then,
 so the next link would again be for this computer alone.
@@ -217,16 +283,24 @@ then opens `/connection` with its id,
 the nonce and the signature.
 A nonce opens one upgrade at most, whatever its signature.
 `src/core/connection/browserDoor.bounded.test.ts` runs the rule over every combination of Host, Origin, path, challenge, browser and signer up to its bound.
-`src/core/connection/browserDoorTailnet.bounded.test.ts` asks each case directly and through the built-in device, for each kind of Tailscale caller, and both must answer alike.
+`src/core/connection/browserDoorTailnet.bounded.test.ts` asks each case directly,
+through the built-in device for each kind of Tailscale caller,
+and as any device on the internet,
+and all must answer alike.
 
 The door hands the socket to the connection as a view (`acceptBrowser`, `src/core/connection/connection.ts`), which checks once more that the browser is paired now.
 A browser asks as a phone does: it is the captain, reaches only `reach: "views"` channels, and never opens the secrets page.
 
 ## The page
 
-The door serves the window's own build, `out/renderer`, and `out/web/bridge.js`, the page's entry built on its own (`scripts/web-bridge.ts`).
+The page loads the window's own scripts and styles, and its entry, `src/web/bridge.ts`, built on its own (`scripts/web-bridge.ts`), from a packed copy ("The files a browser keeps").
+The door serves `out/renderer` for what that copy does not pack, such as typefaces, and `out/web` for the page's worker, manifest and icons and its opening screen's script,
+`opening.js`,
+built on its own too.
 Its page (`browserPage`,
-`src/core/connection/browserPage.ts`) carries the window's content security policy with `connect-src` naming only the door's own origin,
+`src/core/connection/browserPage.ts`) names every script and style sheet the window starts with,
+so the browser asks for them together (`modulepreload`, `preload`) and runs them once the bridge loads them,
+and carries the window's content security policy with `connect-src` naming only the door's own origin,
 `manifest-src 'self'` for the manifest a Home Screen reads,
 and `frame-ancestors 'none'`.
 Every answer says `nosniff`, `no-referrer`, and same-origin for its resources and its opener.
@@ -246,6 +320,79 @@ keeps the key:
 the window says control is off as a computer's window does,
 and dials again at the slowest wait,
 and the yes there names the browser by its name in the list.
+
+One try to connect is given up after 20 seconds, since a network that drops packets answers nothing, and the next follows by itself.
+
+### The files a browser keeps
+
+The build also writes `out/browser`, a packed copy for the door alone (`scripts/browser-copy.ts`):
+every script and style sheet of `out/renderer`, languages included, and `out/web/bridge.js`, without comments and spacing and in Brotli.
+The desktop window's own files stay as they are.
+Every function keeps the name its script gives it, since a stack trace in WebKit shows that name.
+
+The door serves the copy under `/app/<id>/`,
+where the id is a hash of every file in it (`browserCopyId`, `src/core/connection/browserCopy.ts`).
+A file there says `immutable` for a year, so a browser downloads it once,
+and an update that changes any file changes every address the page names.
+Typefaces and other files that are neither script nor style sheet are served there too, from `out/renderer`.
+
+- A browser that names `br` in `Accept-Encoding` gets the file as it is in the copy; for any other, such as Safari over plain http, the door unpacks the same file.
+- The door checks each file against the copy's list before it answers, so files an update replaced under a running app are never kept by a wrong name.
+- An asset asked for under another build's id, by a tab opened before an update, is served from `out/renderer` while this build has it, and is not kept.
+
+Every other answer says `no-store`: the page, pairing, challenges, frames, the worker, the manifest and its icons.
+`browserCopy.bounded.test.ts` checks this over every kind of answer, and that one address never means two contents.
+
+### The opening screen
+
+The door's first answer already draws and says something, before any script or file of the window arrives:
+the first mate held still and one line,
+with their styles in the page (`openingMarkup`,
+`src/core/connection/openingPage.ts`).
+Its script (`src/web/openingScreen.ts`) sets the colors and language the window last had in this browser before the first paint, then follows the start.
+Where that script takes longer than a second the screen shows without it, and where it never arrives the bridge starts the same code.
+The page's script policy stays as it is, since the script is a file of the door's own.
+
+| What happened | The screen says |
+| --- | --- |
+| Nothing yet | Reaching the computer, by the name this browser kept from its last visit, else your first mate's computer |
+| The computer answered | Loading your cards |
+| Files are still on their way after 3 seconds | Loading Infinitary, with the percentage that arrived, over a bar |
+| No answer for 10 seconds, or the browser says it is offline | Out of reach, what to check, and Try again, while it goes on trying by itself |
+| A script or a style sheet did not arrive | That part of Infinitary did not arrive, with Try again |
+| An administrator's policy waits for a yes on that computer | That it waits for that yes |
+| The browser pairs, or is not paired | The bridge's own words, in the same look |
+
+The screen leaves once the first card is drawn, or the stage without one, and every style sheet the page named has arrived, and covers the window never after;
+a read of the cards lost with the connection keeps it up until the read is asked again, while one the computer refuses ends it;
+only the page's last words, such as that the browser is not paired, take the whole page (`followWebOpening`,
+`src/renderer/src/app/webOpening.ts`).
+What it says is decided in one pure function of the events so far (`src/web/openingState.ts`),
+and `src/web/openingState.bounded.test.ts` runs every order of up to five of them.
+
+- **The count.**
+  The page's facts carry each file the window needs to draw with its bytes in the packed copy.
+  The script counts a file when the browser reports it finished, one kept from an earlier visit included, so nothing is downloaded a second time to be counted, and the count moves file by file.
+  The page names the script before every other file, so a slow connection brings it first.
+- **Whether the computer answers.**
+  Until the window can be read, the script asks the door every three seconds for its own file's headers alone.
+  Once the bridge dials, only the connection's own answer says the computer can be used.
+  Time the page slept through, as a phone's does behind another app, is not counted as silence.
+- **Try again.**
+  It dials at once (`DoorLink.tryNow`).
+  Where only a fresh page helps,
+  because a part failed or the bridge never ran,
+  the page starts over at the door's next answer,
+  but never while it pairs or asks for a link,
+  since the link's code has left the address by then.
+- **What the browser keeps.**
+  One entry in its local storage holds the colors, the language and the computer's name, written by the script alone.
+  The name goes when the browser's key does.
+- **The words.**
+  They come from the catalog in every language, inlined in the script (`scripts/generate-messages.ts`), and `scripts/web-bridge.ts` refuses a build that uses a message the inlined catalog lacks.
+
+The script, the bridge and the window are separate builds, so they speak only through events on the document (`src/shared/browserOpening.ts`).
+`tests/e2e/browser-door-opening.spec.ts` and `tests/e2e/browser-door-reopened.spec.ts` drive it in a paired tab.
 
 ## What stays with the app
 

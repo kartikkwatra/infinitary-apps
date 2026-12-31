@@ -105,35 +105,55 @@ function target(record: TaskRecord, review?: string) {
     : undefined;
 }
 
-export function mergeAnswerWords(receipt: MergeReceipt) {
+/**
+ * What the answer says, and the revision of the direction those words name.
+ * No revision where the answer kept none, or where the words say the direction
+ * has changed since: only its current words are true of that line.
+ */
+export function mergeAnswerLine(receipt: MergeReceipt): { words: SaidPart; revision?: number } {
   const d = receipt.direction;
   // A start-set task's line says what its setting does with the answer.
   const start = receipt.start;
-  if (start) {
+  // A direction that forbids the merge is the one its line names, not the one set at start.
+  if (start && start.hold !== "banned") {
     const id = `d:${start.id}`;
-    if (start.hold === "changed") return saidPart("mergeStartHoldChanged", { id });
-    if (start.hold === "unread") return saidPart("mergeStartHoldUnread", { id });
-    if (start.hold === "risk") return saidPart("mergeStartHoldRisk", { id });
-    if (start.hold === "ask") return saidPart("mergeDirectionAsk", { id });
-    if (start.hold === "unpermitted") return saidPart("mergeStartHoldUnpermitted", { id });
-    if (start.hold === undefined) return startSetWords(start);
+    const { revision } = start;
+    if (start.hold === "changed") return { words: saidPart("mergeStartHoldChanged", { id }) };
+    if (start.hold === "unread")
+      return { words: saidPart("mergeStartHoldUnread", { id }), revision };
+    if (start.hold === "risk") return { words: saidPart("mergeStartHoldRisk", { id }), revision };
+    if (start.hold === "ask") return { words: saidPart("mergeDirectionAsk", { id }), revision };
+    if (start.hold === "unpermitted")
+      return { words: saidPart("mergeStartHoldUnpermitted", { id }), revision };
+    return { words: startSetWords(start), revision };
   }
-  if (d && receipt.choice === `ask:d:${d.id}` && receipt.stoppedBy === d.id)
-    return saidPart("mergeDirectionBanUnclear", { id: `d:${d.id}` });
   if (receipt.choice === "unsure" && receipt.stoppedBy)
-    return saidPart(
-      receipt.answer?.value === `merge:d:${receipt.stoppedBy}`
-        ? "mergeDirectionReadingStopped"
-        : "mergeDirectionUnread",
-      { id: `d:${receipt.stoppedBy}` },
-    );
-  if (d && receipt.choice === `merge:d:${d.id}`)
-    return saidPart("mergeDirectionSource", { id: `d:${d.id}`, words: d.words });
-  if (d && receipt.choice === `ask:d:${d.id}`)
-    return saidPart("mergeDirectionAsk", { id: `d:${d.id}` });
-  return receipt.choice === "none"
-    ? saidPart("mergeDirectionNone")
-    : saidPart("mergeDirectionUnsure");
+    return {
+      words: saidPart(
+        receipt.answer?.value === `merge:d:${receipt.stoppedBy}`
+          ? "mergeDirectionReadingStopped"
+          : "mergeDirectionUnread",
+        { id: `d:${receipt.stoppedBy}` },
+      ),
+    };
+  if (d) {
+    const id = `d:${d.id}`;
+    const { revision } = d;
+    if (receipt.choice === `merge:${id}`)
+      return { words: saidPart("mergeDirectionSource", { id }), revision };
+    if (receipt.choice === `ask:${id}`)
+      return {
+        words: saidPart(
+          receipt.stoppedBy === d.id ? "mergeDirectionBanUnclear" : "mergeDirectionAsk",
+          { id },
+        ),
+        revision,
+      };
+  }
+  return {
+    words:
+      receipt.choice === "none" ? saidPart("mergeDirectionNone") : saidPart("mergeDirectionUnsure"),
+  };
 }
 
 /** Where a task's merging by itself came from when a direction set it at start. */
@@ -888,7 +908,7 @@ export class MergeDirections {
       );
       const line = said("mergeDirectionAtVersion", {
         head: t.head.slice(0, 12),
-        answer: mergeAnswerWords(receipt),
+        answer: mergeAnswerLine(receipt).words,
       });
       this.host.tasks.note(record.id, englishOf(line), {
         news: true,

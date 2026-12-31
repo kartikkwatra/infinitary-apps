@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batch-fix-stopped-said",
+      "kind": "fix",
+      "title": "An approved fix that stops on its way into a held batch is no longer silent",
+      "body": "When a batch of approved changes is held and you approve its fix, the app now watches the fix until it joins. If combining them fails, or nothing moves for five minutes, your first mate and the crewmate repairing the batch hear about it once, with the reason, so they can clear what is in the way.",
+      "area": "projects",
+      "noPicture": "Nothing on a screen changes: the notice goes to the first mate and the repairing crewmate.",
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

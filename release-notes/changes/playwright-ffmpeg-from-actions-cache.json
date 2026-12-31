@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "playwright-ffmpeg-from-actions-cache",
+      "reason": "Project CI only: journey jobs and a held batch's confirm job install Playwright's FFmpeg from the Actions cache instead of Playwright's download hosts; nothing in the app changes."
+    }
+  ]
+}

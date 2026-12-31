@@ -147,6 +147,7 @@ describe("Claude access set up for Claude Code", () => {
     // from.
     expect(accessFlagSettings(read)).toEqual({
       env: { ANTHROPIC_BASE_URL: "https://proxy.example.com" },
+      gateway: "claude-settings",
     });
     expect(read.gateway).toBe("claude-settings");
   });
@@ -299,17 +300,18 @@ describe("Claude Code's Amazon Bedrock settings", () => {
 });
 
 /**
- * INF-19683 and INF-19705: the token command, address and gateway headers a
- * person set reach every client the app starts in its environment, and the
- * flag settings hold only the choice about the check of each site and the
- * line that runs the command from there, on Windows the command itself.
- * Where the client's own configuration file would replace the address or a
- * header, the flag settings hold both too and go in a file named by its
- * path; the check of that file below says when.
+ * INF-19683, INF-19705 and outside issue #2408: the token command, address,
+ * its own key and gateway headers a person set reach every client the app
+ * starts in its environment, and the flag settings hold only the choice about
+ * the check of each site and the line that runs the command from there, on
+ * Windows the command itself. Where the client's own configuration file would
+ * replace the address, its key or a header, the flag settings hold them all
+ * too and go in a file named by its path; the check of that file below says
+ * when.
  *
  * Bounded check on the client library's own start of a client: every kind of
- * session, every permission mode one can ask for, every mix of the three
- * keys with and without that choice, a Mac, Linux and Windows, and an app
+ * session, every permission mode one can ask for, every mix of command,
+ * address, its key and headers with and without that choice, a Mac, Linux and Windows, and an app
  * environment with and without headers of its own. The header texts are the
  * forms Claude Code reads, one header to a line.
  */
@@ -319,7 +321,13 @@ describe("the person's Claude Code access as a client starts", () => {
     "~/bin/gateway-token --profile work-gwmk",
     'GATEWAY_KEY="made-up-gwmk" \\\n  ~/bin/gateway-token | tr -d "\\n"',
   ];
-  const ADDRESSES = [undefined, "https://llm-gateway.example.com/team-gwmk"];
+  const URL_SET = { ANTHROPIC_BASE_URL: "https://llm-gateway.example.com/team-gwmk" };
+  const ADDRESSES = [
+    {},
+    URL_SET,
+    { ...URL_SET, ANTHROPIC_AUTH_TOKEN: "made-up-token-gwmk" },
+    { ...URL_SET, ANTHROPIC_API_KEY: "made-up-api-key-gwmk" },
+  ];
   const HEADERS = [
     undefined,
     "X-Team-Id: platform-gwmk",
@@ -334,10 +342,10 @@ describe("the person's Claude Code access as a client starts", () => {
   });
 
   const ACCESSES: ClaudeAccessSettings[] = COMMANDS.flatMap((apiKeyHelper) =>
-    ADDRESSES.flatMap((ANTHROPIC_BASE_URL) =>
+    ADDRESSES.flatMap((address) =>
       HEADERS.flatMap((ANTHROPIC_CUSTOM_HEADERS) => {
         const env = {
-          ...(ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL } : {}),
+          ...address,
           ...(ANTHROPIC_CUSTOM_HEADERS ? { ANTHROPIC_CUSTOM_HEADERS } : {}),
         };
         const access = {
@@ -380,7 +388,8 @@ describe("the person's Claude Code access as a client starts", () => {
     expect(start.env.ANTHROPIC_CUSTOM_HEADERS, where).toBe(
       access.env?.ANTHROPIC_CUSTOM_HEADERS ?? app,
     );
-    expect(start.env.ANTHROPIC_BASE_URL, where).toBe(access.env?.ANTHROPIC_BASE_URL);
+    for (const name of ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"] as const)
+      expect(start.env[name], where).toBe(access.env?.[name]);
     expect(start.env.INFINITARY_CLAUDE_TOKEN_COMMAND, where).toBe(fromEnv ? command : undefined);
     const at = start.args.indexOf("--settings");
     const { apiKeyHelper, ...settings } = at < 0 ? {} : JSON.parse(start.args[at + 1] ?? "");
@@ -480,15 +489,16 @@ describe("the person's Claude Code access as a client starts", () => {
   /**
    * INF-19705: the client lays the variables in its own configuration file
    * over its environment and under its flag settings, so where that file may
-   * replace an address or headers the person set, their flag settings hold
-   * both and go in a file, and only there.
+   * replace an address, its key or headers the person set, their flag settings
+   * hold them all and go in a file, and only there.
    *
    * Bounded check: every content below in every place the client keeps that
-   * file, for an address, headers and both, with and without a token command,
-   * on a Mac, Linux and Windows.
+   * file, for an address, headers, both and an address with its own key, with
+   * and without a token command, on a Mac, Linux and Windows.
    */
   const ADDRESS = { ANTHROPIC_BASE_URL: "https://llm-gateway.example.com/team-gwmk" };
   const HEADER = { ANTHROPIC_CUSTOM_HEADERS: "X-Gateway-Key: made-up-key-gwmk" };
+  const KEYED = { ...ADDRESS, ANTHROPIC_AUTH_TOKEN: "made-up-token-gwmk" };
   const setting = (env: Record<string, unknown>) => JSON.stringify({ numStartups: 3, env });
   const other = (env: Record<string, unknown>) => ({ text: setting(env), replaces: env });
   it.each([
@@ -501,11 +511,12 @@ describe("the person's Claude Code access as a client starts", () => {
     { holds: "an address of null", ...other({ ANTHROPIC_BASE_URL: null }) },
     { holds: "another header", ...other({ ANTHROPIC_CUSTOM_HEADERS: "X-Gateway-Key: old" }) },
     { holds: "empty headers", ...other({ ANTHROPIC_CUSTOM_HEADERS: "" }) },
+    { holds: "another key", ...other({ ANTHROPIC_AUTH_TOKEN: "old" }) },
     { holds: "headers of null", ...other({ ANTHROPIC_CUSTOM_HEADERS: null }) },
     {
       holds: "half a file",
       text: '{"numStartups":3,"env":{"ANTHROPIC',
-      replaces: { ...ADDRESS, ...HEADER },
+      replaces: { ...KEYED, ...HEADER },
     },
   ])("holds against a configuration file with $holds", async ({ text, replaces }) => {
     for (const platform of PLATFORMS) {
@@ -517,7 +528,7 @@ describe("the person's Claude Code access as a client starts", () => {
         { file: "account/.config.json", folder: "account" },
       ])
         for (const apiKeyHelper of COMMANDS)
-          for (const env of [ADDRESS, HEADER, { ...ADDRESS, ...HEADER }]) {
+          for (const env of [ADDRESS, HEADER, { ...ADDRESS, ...HEADER }, KEYED]) {
             const home = scratchDir("infinitary-claude-access-config-");
             mkdirSync(join(home, ".claude"));
             mkdirSync(join(home, "account"));

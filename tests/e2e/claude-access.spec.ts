@@ -21,69 +21,87 @@ import { shownCard } from "./stack";
  *
  * Connect ends connected with no browser sign-in, the row names where the
  * access comes from and says its allowance is not measured, and the first
- * mate's turn on Claude carries the token the command printed.
+ * mate's turn on Claude carries the token the command printed. The same holds
+ * for a fixed key set beside the address (outside issue #2408).
  */
 
-/** What the person's token command prints: the mock accepts any token, so the request shows which one came. */
+/** What the person's token command prints, or the key set beside the address: the mock accepts any token, so the request shows which one came. */
 const GATEWAY_TOKEN = "e2e-gateway-token-from-command";
 
-test("Claude connects from the gateway in the person's Claude settings, with no browser sign-in", async () => {
-  const mockProvider = await startMockProvider();
-  try {
-    const app = await launchApp({
-      reuseMockProvider: mockProvider,
-      claudeTurns: { credential: "settings", maxRetries: 0 },
-      prepareHome: claudeSettingsGateway(`http://127.0.0.1:${mockProvider.port}`, GATEWAY_TOKEN),
-      env: { USER: NO_CLAUDE_LOGIN_USER },
-    });
+for (const { kept, title, sent } of [
+  {
+    kept: "command" as const,
+    title:
+      "Claude connects from the gateway in the person's Claude settings, with no browser sign-in",
+    sent: { "x-api-key": GATEWAY_TOKEN },
+  },
+  {
+    kept: "key" as const,
+    title: "Claude connects with the key set beside the gateway's address, with no browser sign-in",
+    sent: { authorization: `Bearer ${GATEWAY_TOKEN}` },
+  },
+])
+  test(title, async () => {
+    const mockProvider = await startMockProvider();
     try {
-      const { page } = app;
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByRole("tab", { name: "Intelligence" }).click();
-      await page.getByRole("button", { name: "Connect Claude" }).first().click();
-      // Nothing asks for a code: the new account only asks for its name.
-      await page.getByRole("button", { name: "Save", exact: true }).click({ timeout: 20_000 });
-      // The client's browser sign-in never ran: it would have left its login
-      // marker in the Claude folder (`writeMockClaudeClient`).
-      expect(existsSync(join(app.homeDir, ".claude", "stub-credential"))).toBe(false);
-      const accounts = await page.evaluate(() => window.infinitary.accounts.list());
-      const claude = accounts.find((account) => account.providerId === "anthropic-claude");
-      expect(claude).toMatchObject({ connected: true, access: "claude-settings" });
-      const row = page.locator(`[data-account-row="${claude?.id}"]`);
-      await expect(row).toContainText(CLAUDE_ACCESS_LABEL["claude-settings"]);
-      await expect(row).toContainText(CLAUDE_ACCESS_ALLOWANCE_TEXT["claude-settings"], {
-        timeout: 20_000,
+      const app = await launchApp({
+        reuseMockProvider: mockProvider,
+        claudeTurns: { credential: "settings", maxRetries: 0 },
+        prepareHome: claudeSettingsGateway(
+          `http://127.0.0.1:${mockProvider.port}`,
+          GATEWAY_TOKEN,
+          kept,
+        ),
+        env: { USER: NO_CLAUDE_LOGIN_USER },
       });
-      await expect(row.getByTestId("quota-micro-meter")).toHaveCount(0);
-      await expect(row.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+      try {
+        const { page } = app;
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await page.getByRole("tab", { name: "Intelligence" }).click();
+        await page.getByRole("button", { name: "Connect Claude" }).first().click();
+        // Nothing asks for a code: the new account only asks for its name.
+        await page.getByRole("button", { name: "Save", exact: true }).click({ timeout: 20_000 });
+        // The client's browser sign-in never ran: it would have left its login
+        // marker in the Claude folder (`writeMockClaudeClient`).
+        expect(existsSync(join(app.homeDir, ".claude", "stub-credential"))).toBe(false);
+        const accounts = await page.evaluate(() => window.infinitary.accounts.list());
+        const claude = accounts.find((account) => account.providerId === "anthropic-claude");
+        expect(claude).toMatchObject({ connected: true, access: "claude-settings" });
+        const row = page.locator(`[data-account-row="${claude?.id}"]`);
+        await expect(row).toContainText(CLAUDE_ACCESS_LABEL["claude-settings"]);
+        await expect(row).toContainText(CLAUDE_ACCESS_ALLOWANCE_TEXT["claude-settings"], {
+          timeout: 20_000,
+        });
+        await expect(row.getByTestId("quota-micro-meter")).toHaveCount(0);
+        await expect(row.getByRole("button", { name: "Sign in" })).toHaveCount(0);
 
-      // The first mate answers on Claude, through the gateway.
-      await page.evaluate(
-        (model) => window.infinitary.settings.setFirstmateModel(model),
-        CLAUDE_SEAT_MODEL,
-      );
-      await page.keyboard.press("Escape");
-      await expect(page.locator("[data-screen-label]")).not.toHaveAttribute(
-        "data-screen-label",
-        "Settings",
-      );
-      await say(page, `why does the meter idle? ${ANSWER_PROMPT_MARKER}`);
-      await expect(shownCard(page, MOCK_ANSWER_TITLE)).toBeVisible({ timeout: 45_000 });
-      const headers = mockProvider.requestHeaders();
-      const seat = mockProvider
-        .requestBodies()
-        .map((body, index) => ({ body, headers: headers[index] }))
-        .filter(
-          (request) =>
-            request.body.includes(FIRSTMATE_PERSONA) &&
-            request.headers?.["user-agent"]?.startsWith("claude-cli/") === true,
+        // The first mate answers on Claude, through the gateway.
+        await page.evaluate(
+          (model) => window.infinitary.settings.setFirstmateModel(model),
+          CLAUDE_SEAT_MODEL,
         );
-      expect(seat.length).toBeGreaterThanOrEqual(1);
-      for (const request of seat) expect(request.headers?.["x-api-key"]).toBe(GATEWAY_TOKEN);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("[data-screen-label]")).not.toHaveAttribute(
+          "data-screen-label",
+          "Settings",
+        );
+        await say(page, `why does the meter idle? ${ANSWER_PROMPT_MARKER}`);
+        await expect(shownCard(page, MOCK_ANSWER_TITLE)).toBeVisible({ timeout: 45_000 });
+        const headers = mockProvider.requestHeaders();
+        const seat = mockProvider
+          .requestBodies()
+          .map((body, index) => ({ body, headers: headers[index] }))
+          .filter(
+            (request) =>
+              request.body.includes(FIRSTMATE_PERSONA) &&
+              request.headers?.["user-agent"]?.startsWith("claude-cli/") === true,
+          );
+        expect(seat.length).toBeGreaterThanOrEqual(1);
+        for (const request of seat) expect(request.headers).toMatchObject(sent);
+      } finally {
+        await app.close();
+      }
     } finally {
-      await app.close();
+      await mockProvider.close();
     }
-  } finally {
-    await mockProvider.close();
-  }
-});
+  });

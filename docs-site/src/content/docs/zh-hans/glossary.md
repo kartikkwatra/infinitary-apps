@@ -73,7 +73,7 @@ description: Infinitary 中带有特定含义的词，每个词用一两句话�
 ### 运行工作的电脑（Computer that runs work） {#computer-that-runs-work}
 
 你添加的另一台电脑，它负责做你的项目的工作，那里不需要打开任何窗口，并使用它自己的订阅。
-设置 → **项目** 中的“**运行于**”为每个项目选择电脑。
+设置 → **项目** 中的“**运行于**”为每个项目选择电脑或云沙盒。
 请参阅[你的其他电脑](/zh-hans/your-other-computers/#a-computer-that-runs-work)。
 
 ### 大副所在的电脑（Computer where your first mate lives） {#computer-where-your-first-mate-lives}
@@ -207,6 +207,7 @@ description: Infinitary 中带有特定含义的词，每个词用一两句话�
 
 船员在构建较大的东西之前送来的卡片，只询问应由你来做的决定。
 “**批准并构建**”会开始这项工作，“**保存并推迟**”会把计划留到以后。
+在已保存的计划上按“**重新打开计划**”，或提出请求，同一张卡片就会回来，并已选好你之前的回答。
 请参阅[你可以请求什么](/zh-hans/what-you-can-ask-for/#a-plan-before-building)。
 
 ### 私有站点（Private sites） {#private-sites}

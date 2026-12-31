@@ -4,7 +4,22 @@
   "description": "Conventional names for commits, pull requests and work branches.",
   "firstmate": "guide.md",
   "firstmateWhen": "before you file or start a task, for its branch name.",
-  "crew": {
-    "file": "guide.md"
-  }
+  "crew": [
+    {
+      "file": "guide.md",
+      "when": {
+        "builder": [
+          false
+        ]
+      }
+    },
+    {
+      "file": "builder.md",
+      "when": {
+        "builder": [
+          true
+        ]
+      }
+    }
+  ]
 }

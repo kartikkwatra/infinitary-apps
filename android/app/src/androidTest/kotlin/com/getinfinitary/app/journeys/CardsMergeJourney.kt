@@ -228,7 +228,11 @@ class CardsMergeJourney : CardPagesJourney() {
         reveal(inCard(page, "card-reply").text(words), "the typed words, kept through Put aside")
 
         val news = home("merge-news").getString("title")
-        control(page, "card-action-later", "Not yet").tapWhenStill()
+        val later = control(page, "card-action-later", "Not yet")
+        // The captain, on the plan: "a tooltip per button that has what the "a line per button" has" - on a phone, TalkBack's.
+        assertEquals("Not yet says what follows its press\n${dump()}", "The chart waits on its branch.",
+            later.accessibilityNodeInfo.stateDescription?.toString())
+        later.tapWhenStill()
         assertTrue("Not yet left the card on Home\n${dump()}", leftHome(page))
         val past = homeUntil("card-state", "The computer recorded the choice", method = "GET") { !it.isNull("merge") }
             .getJSONObject("merge")

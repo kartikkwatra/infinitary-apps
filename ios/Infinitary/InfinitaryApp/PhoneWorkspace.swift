@@ -108,6 +108,8 @@ extension EnvironmentValues {
     /// The card whose Share sheet, or From the link sheet, is open (docs/card-links.md, "Sharing from the app").
     var share: PhoneShareOpening?
     var linkInput: PhoneShareOpening?
+    /// The card whose Share new version the View menu asked for, for that card's pane to press (PhoneCardNewVersions.swift).
+    var newVersionAsk: String?
     /// Use in my reply on a card with its own reply field, for that card's pane to put after what is typed there.
     var cardQuote: PhoneCardQuote?
     /// Use in my reply on a past card, for the message box to put after what is typed there.

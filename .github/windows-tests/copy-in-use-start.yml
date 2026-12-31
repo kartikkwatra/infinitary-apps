@@ -1,0 +1,6 @@
+# An app start and a task's close over a working copy a program is using
+# (docs/task-record.md, "After the close answers"), with a real program in
+# it, as only Windows refuses the move for one. It writes only throwaway
+# folders under the runner account's temporary folder.
+name: Keep a working copy in use whole at an app start and a close on Windows
+test: src/core/orchestrator/copyInUse.start.integration.test.ts

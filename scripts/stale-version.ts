@@ -14,6 +14,10 @@ import { changeBase, git } from "./review-records.ts";
  *
  *   shell: setsid --wait node scripts/stale-version.ts bash -e {0}
  *
+ * A step that reads the branch from another checkout, as languages-on-main.sh
+ * does merged onto main, names it first: `--in <checkout>` runs the program,
+ * and the generators, there.
+ *
  * `setsid` gives a step that runs tests its own session (docs/testing/step-own-session.md).
  */
 
@@ -68,16 +72,20 @@ function withHistory<T>(root: string, leftMain: string, work: () => T): T {
 export type Rewritten = { version: string; files: string[] };
 
 /**
- * Writes the generated files of the version this branch is built on again,
- * as its batch will. Undefined when the branch is built on none, when a test
- * started this check, when no file changed, or when a generator failed.
+ * Writes the generated files of the version this branch is built on again in
+ * `root`, as its batch will. Undefined when the branch is built on none, when
+ * a test started this check, when no file changed, or when a generator failed.
+ *
+ * `branch` is the branch's own checkout. One merged onto main cannot tell
+ * whether the branch is built on a version: where it leaves main is main
+ * itself, never the commit the branch left, so every branch would seem to be.
  */
-export function rewriteStale(root: string): Rewritten | undefined {
+export function rewriteStale(root: string, branch = root): Rewritten | undefined {
   // Vitest's workers and what they start carry VITEST. A test that runs a real
   // check here (tests/checks-mode.test.ts) would write the files under the
   // tests beside it, and this job's own second try would find none to change.
   if (process.env.VITEST) return undefined;
-  const built = versionBuiltOn(root);
+  const built = versionBuiltOn(branch);
   if (!built) return undefined;
   try {
     const files = withHistory(root, built.leftMain, () => regenerate(root));
@@ -111,12 +119,15 @@ export function onceRewritten<T>(
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [program = "", ...args] = process.argv.slice(2);
+  const words = process.argv.slice(2);
+  const branch = process.cwd();
+  const checkout = words[0] === "--in" ? resolve(words.splice(0, 2)[1] ?? "") : branch;
+  const [program = "", ...args] = words;
   const run = () => {
-    const result = spawnSync(program, args, { stdio: "inherit" });
+    const result = spawnSync(program, args, { cwd: checkout, stdio: "inherit" });
     if (result.error) console.error(`${program}: ${result.error.message}`);
     return result.status === 0 ? [] : [result.status ?? 1];
   };
-  const [status = 0] = onceRewritten(run(), "step", run, () => rewriteStale(process.cwd()));
+  const [status = 0] = onceRewritten(run(), "step", run, () => rewriteStale(checkout, branch));
   process.exitCode = status;
 }

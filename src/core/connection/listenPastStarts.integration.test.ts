@@ -68,7 +68,7 @@ describe("a port the home closes and listens on again while programs start", () 
     const browsers = new BrowserPairing({ dir: join(root, "browsers") });
     const door = startBrowserDoor({
       browsers,
-      files: () => ({ renderer: root, web: root }),
+      files: () => null,
       accept: (_request, socket) => socket.destroy(),
       allows: () => true,
       tailscale: () => null,

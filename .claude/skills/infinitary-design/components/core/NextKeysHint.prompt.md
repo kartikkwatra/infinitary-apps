@@ -5,6 +5,7 @@ It is host chrome, never inside a card or a panel, and it shows on home and in S
 **The strip.**
 Pinned to the window's bottom edge, `--space-4` in from each side and `--space-3` up from the bottom, over the rails, the cards and the main message, under command search.
 `--bg-1` with a `--line-1` hairline, `--radius-m`, `--shadow-2`, and `--space-2` by `--space-3` of padding.
+Where under 64 px are free below the message box it stands above the box instead, as wide as its keys, in the row the key reminder takes there (`KeyReminder.prompt.md`); keys that do not fit one row take two and may cover the pager's count.
 It takes no pointer: a click passes through it to what is underneath.
 `role="status"`, named "Next keys", so a screen reader hears it once as it appears.
 

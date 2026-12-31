@@ -41,7 +41,10 @@ export function graphicsProgram(program: string): HostChildSpawner {
         },
         onMessage: (listener) => {
           let open = "";
+          let garbled = false;
           child.stdout?.setEncoding("utf8").on("data", (chunk: string) => {
+            // What the program wrote before it was killed is still read from the pipe.
+            if (garbled) return;
             const lines = (open + chunk).split("\n");
             open = lines.pop() ?? "";
             for (const line of lines) {
@@ -50,6 +53,7 @@ export function graphicsProgram(program: string): HostChildSpawner {
                 answer = JSON.parse(line);
               } catch {
                 // A garbled answer is a fault of the program's, never of the app's.
+                garbled = true;
                 child.kill("SIGKILL");
                 return;
               }

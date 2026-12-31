@@ -26,7 +26,7 @@ import {
   type WritingModel,
 } from "../session/session";
 import type { SessionRecordStore } from "../storage/sessionRecordStore";
-import { accessForClient, sessionPolicy } from "./claudeAccess";
+import { accessForClient, type ClaudeAccessSettings, sessionPolicy } from "./claudeAccess";
 import { ClaudeBackgroundWork } from "./claudeBackgroundWork";
 import { ClaudeCallUsage, requestTokens } from "./claudeCallUsage";
 import { claudeEnvFor } from "./claudeCli";
@@ -173,6 +173,10 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   private instructions: ServedInstructions | undefined;
   /** New instructions wait for the next prompt's attachment. */
   private reopen = false;
+  /** The client's sign-in was refused, or it had none (`reopenOnNewAccess`). */
+  private signInRefused = false;
+  /** The running client started with access from Claude Code's settings. */
+  private onSettingsAccess = false;
   private wantedEffort: ThinkingLevel | "off";
   private turn: Turn = { kind: "idle", pushed: [] };
   private life: Life = "open";
@@ -814,6 +818,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
    * has an orphaned client beside it.
    */
   private async attach(mine: Starting): Promise<Connection> {
+    if (this.signInRefused) await this.reopenOnNewAccess(mine);
     const current = this.connection;
     if (
       current &&
@@ -881,10 +886,9 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       );
       const approval = this.spec.approval?.() ?? FULL_ACCESS;
       const permission = this.mode.ask(policy);
-      const access = await accessForClient(
-        await this.deps.accessSettings?.().catch(() => undefined),
-        claudeEnvFor(env, configDir),
-      );
+      const settings = await this.accessSettings();
+      const access = await accessForClient(settings, claudeEnvFor(env, configDir));
+      this.onSettingsAccess = setsAccess(settings);
       const person = await this.deps.personEnv?.().catch(() => undefined);
       if (person) env = withClaudePersonEnv(env, person);
       costReports = await subscribeCostReports({
@@ -921,6 +925,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       flags = await handedSettings(options.settings);
       options.settings = flags.settings;
       this.stillServing(mine);
+      this.clientStarts(env, access);
       query = (this.deps.query ?? sdkQuery)({ prompt: input, options });
     } catch (caught) {
       costReports?.close();
@@ -954,6 +959,23 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     this.connection = connection;
     connection.done = this.pumpQuery(query, exit);
     return connection;
+  }
+
+  private async accessSettings(): Promise<ClaudeAccessSettings | undefined> {
+    return this.deps.accessSettings?.().catch(() => undefined);
+  }
+
+  /**
+   * After a refused sign-in the person may add a key to Claude Code's settings
+   * or replace one, which a client reads only as it starts. A plain
+   * subscription's client stays, with the background work it runs: it reads a
+   * new sign-in from the account's store by itself.
+   */
+  private async reopenOnNewAccess(mine: Starting): Promise<void> {
+    const settings = await this.accessSettings();
+    this.stillServing(mine);
+    this.signInRefused = false;
+    if (this.onSettingsAccess || setsAccess(settings)) this.reopen = true;
   }
 
   /**
@@ -1217,6 +1239,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       if (this.backToWhole(failure.error)) return;
     }
     if (this.turn.kind === "running") this.turn.failed = true;
+    if (failure.cutOff?.class === "signed_out" || failure.loginMissing) this.signInRefused = true;
     // An answer that kept running past the spec's output cap is the cap's
     // failure, said in the session's words rather than the client's.
     const cap = this.spec.bounds?.request?.maxOutputTokens;
@@ -1455,6 +1478,12 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     if (!line) return;
     noteTo(this.deps)(line);
   }
+}
+
+/** Whether Claude Code's settings give a client anything of its own to sign in with or send requests to. */
+function setsAccess(settings: ClaudeAccessSettings | undefined): boolean {
+  const { skipWebFetchPreflight: _noAccess, ...access } = settings ?? {};
+  return Object.keys(access).length > 0;
 }
 
 /** A stopped turn's typed reason: the client's policy withheld the mode its work needs. */

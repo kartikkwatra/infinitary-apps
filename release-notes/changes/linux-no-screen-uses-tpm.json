@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "linux-no-screen-uses-tpm",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Linux computers with no screen keep their keys in the TPM",
+      "body": "A Linux computer with no screen that works for you now keeps the key to its sign-ins in its TPM, also when a keyring program is installed but no keyring was ever made. Secrets does the same where your first mate lives on such a computer: it no longer asks you to set up a keyring, and it keeps no keyring copy to recover from, so keep a backup of your Secrets. A computer whose desktop opens your keyring keeps using the keyring.",
+      "noPicture": "Only where a computer keeps its keys changes; the one thing to see is that Secrets no longer offers Set up keyring there.",
+      "docsSite": [
+        "secrets"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

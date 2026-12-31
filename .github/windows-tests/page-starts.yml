@@ -1,0 +1,9 @@
+# A task page's saved start on Windows (docs/task-browser.md, "Starting a
+# page again"): the real PageStarts child through Git Bash and Node,
+# a loopback HTTP listener, its Windows job and Windows' own process table,
+# stopped with its browser at the end of a crewmate's turn, after its shell
+# exits, and stopped directly with no turn running. It writes only throwaway
+# folders under the runner account's temporary folder and ends every program
+# it starts.
+name: Stop a page start's Node listener on Windows when its browser stops
+test: src/core/browser/pageStarts.windows.integration.test.ts

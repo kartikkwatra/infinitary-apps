@@ -203,6 +203,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// the person's Start; nil on every other task and from an older Mac.
     public let crewFiling: CrewFiling?
     public let backlogSince: Double?
+    /// A plan the captain saved: its start brings the plan's card back and builds nothing; nil otherwise and from an older Mac.
+    public let savedPlan: Bool?
     /// INF-8452: "assigned" for a task assigned to the first mate, "handed" once its start handed it over
     /// (`taskViewSchema.firstmate`); nil on every other task and from an older Mac.
     public let firstmate: String?

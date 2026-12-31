@@ -190,6 +190,7 @@ function world(here: Record<"max" | "pro", Standing>, there: Record<"max" | "pro
   });
   const moved: string[] = [];
   const ticks = new Map<string, () => void>();
+  const shownStates: (string | undefined)[] = [];
   startHomeAccountCards({
     deviceSignIns: signIns,
     computerPort: computerPortOf(
@@ -200,7 +201,7 @@ function world(here: Record<"max" | "pro", Standing>, there: Record<"max" | "pro
       } as never,
       { signIns, copies: { copiesOn: () => ({}) } } as never,
     ),
-    homeRouting: { selectors },
+    homeRouting: { selectors, router: { servedChoice: () => ({ model: MODEL }) } },
     tasks,
     placed: {
       accountOf: (deviceId: string, id: string) => `${id.replace("there-", "")}@${deviceId}`,
@@ -226,13 +227,14 @@ function world(here: Record<"max" | "pro", Standing>, there: Record<"max" | "pro
         return () => {};
       },
     },
-    router: { servedChoice: () => ({ model: MODEL }) },
     broadcastEvent: () => {},
     offerAnswers: undefined,
     vault,
     homeQuota: {},
     firstmate: { onCutOffChanged: () => {} },
     scheduleWorkPresentation: () => {},
+    accountsChanged: () =>
+      shownStates.push(vault.viewsNow().find(({ id }) => id === "max")?.cutOff?.class),
   } as never);
   closes.push(() => {
     signIns.dispose();
@@ -241,6 +243,8 @@ function world(here: Record<"max" | "pro", Standing>, there: Record<"max" | "pro
   return {
     reads,
     moved,
+    vault,
+    shownStates,
     tick: () => ticks.get("claude-account-cards")?.(),
     /** Ends the turn of every task, one change to the task record each. */
     endTurns: () => {
@@ -250,6 +254,20 @@ function world(here: Record<"max" | "pro", Standing>, there: Record<"max" | "pro
 }
 
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+describe("an account's row in an open window", () => {
+  // Outside issue #2408: the row looked healthy for up to 10 s after the account was signed out again.
+  it("is told to read again as a sign-out is recorded and as it ends, with the record already changed", async () => {
+    const both = { max: "serves", pro: "serves" } as const;
+    const { vault, shownStates } = world(both, both);
+    vault.noteCutOff("max", { class: "signed_out" });
+    await settled();
+    expect(shownStates).toEqual(["signed_out"]);
+    vault.noteAccepted("max");
+    await settled();
+    expect(shownStates).toEqual(["signed_out", undefined]);
+  });
+});
 
 describe("the look for work on a spent Claude account after a change to the task record", () => {
   it("reads no account's folder record and no kept model list while no account is spent", async () => {

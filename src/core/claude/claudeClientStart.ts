@@ -12,7 +12,7 @@ import type { ClaudeInsideTools } from "./claudeInsideTools";
 import { canonicalClaudeModelId } from "./claudeModelCatalog";
 import { clientRunsOnce } from "./claudeOrganizationHooks";
 import type { ClaudePermissionRead } from "./claudePermissionMode";
-import { withoutProxyAddresses } from "./claudePersonEnv";
+import { clientWordsShown } from "./claudePersonEnv";
 import type { ClaudeProjectResources } from "./claudeProjectResources";
 import type { ClaudeSessionDeps } from "./claudeQueryCore";
 import { companyForward, receiverStepsAside, withoutReportingKeys } from "./claudeReporting";
@@ -85,7 +85,7 @@ export function clientStartOptions(start: {
 }): Options {
   const { spec, env, permission, approval, costReports, project, access } = start;
   const { role, policy } = permission;
-  const shown = withoutProxyAddresses(env);
+  const shown = clientWordsShown(env, access);
   const options = claudeSessionOptions({
     // Under a policy whose sandbox no command leaves, the crew's commands ride the app's tool,
     // and none of its tools starts a program outside the sandbox.

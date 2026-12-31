@@ -144,14 +144,16 @@ extraResources:
   # it ships here, outside the archive, with its links and executable mode.
   - from: resources/axi-bin
     to: axi-bin
-  # The container and Tart drivers' exec faces and the helpers it passes inside
+  # The drivers' exec faces and the helpers they pass inside
   # (docs/worker-environments.md): a shell reads them by path, so they ship
   # outside the archive.
   - from: worker-environments
     to: worker-environments
     filter:
+      - drivers/exec-arguments.sh
       - drivers/exec-face.sh
       - drivers/container/exec.sh
+      - drivers/cloud/exec.sh
       - drivers/tart/exec.sh
       - helpers/*
 

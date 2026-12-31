@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "Its crewmate stopped this task and moved it to the backlog: {why}. It waits until {until}. Its work is kept.",
   "taskBacklogReviewStopped": "Its review {review} stopped this task and moved it to the backlog: {why}. It waits until {until}. Its work is kept.",
+  "taskBacklogSavedPlan": "You saved this plan. It waits in the backlog until you reopen it.",
   "taskBacklogStartedOnReason": "Your first mate started this task again from the backlog: {reason}. Its crewmate carries on in the same conversation.",
   "taskBacklogStartedOnReasonHeld": "Your first mate started this task again from the backlog: {reason}. The app stopped unexpectedly twice during its turn, so the turn stays held until your first mate steers it, restarts it or moves it.",
   "taskBacklogStartedOnWords": "Your first mate started this task again from the backlog on your words: “{words}”. Its crewmate carries on in the same conversation.",
@@ -135,6 +136,7 @@
   "taskHoldCostLimit": "the cost limit",
   "taskHoldDecisions": "the open decisions",
   "taskHoldLoadLine": "the heavy-run line",
+  "taskHoldOtherBranch": "the branch its work goes into",
   "taskHoldParts": "the open parts",
   "taskHoldProof": "the delivery proof",
   "taskHoldRetired": "a retired hold",
@@ -257,10 +259,17 @@
   "taskRecordRenewedTools": "It moved to a new conversation, because the tools its earlier one started with changed. The earlier one is kept.",
   "taskRecordRenewedUpdate": "It moved to a new conversation, because the app was updated. The earlier one is kept.",
   "taskRecordStartAgainRoom": "Starting again by itself: a subscription where it runs has room now",
+  "taskReopenPlanAsk": "Reopen the plan of {key}? Its card comes back with your earlier picks. Nothing is built until you choose on it.",
+  "taskReopenPlanDetail": "Its card comes back with your earlier picks. Nothing is built yet.",
+  "taskReopenPlanDone": "{key} is reopened. Its card is coming back.",
+  "taskReopenPlanFirst": "This plan is saved. Reopen the plan to go on with it.",
+  "taskReopenedPlanFirstmate": "Your first mate reopened this plan. Its card is back, and nothing is built until you choose on it.",
+  "taskReopenedPlanYou": "You reopened this plan. Its card is back, and nothing is built until you choose on it.",
   "taskStartAnywayCritical": "{computer} is critically low on memory. Starting this task can slow it down.",
   "taskStartAnywayMemory": "{computer} has little spare memory. Starting this task can slow it down.",
   "taskStartAnywayProcessor": "{computer} is busy with other work. Starting this task can slow it down.",
   "taskStartAnywayWarning": "{computer} is low on memory. Starting this task can slow it down.",
+  "taskStartWaitsBudget": "{task} waits for {name}'s {provider} budget of {budget}, which resets at {time}. It starts by itself once it resets, and never runs on {here} instead.",
   "taskStartWaitsTag": "Cannot start {task} yet: it starts once one of its project's tags holds all the merged work it waits on.",
   "taskStartWithFirstmate": "{task} is with your first mate already: it does the work with its own tools, so no crewmate starts it.",
   "taskStatusAnswerReady": "Answer ready",
@@ -288,6 +297,7 @@
     "other": "Its {count} parts do the work"
   },
   "taskStatusRunningOnGithub": "Running on GitHub",
+  "taskStatusSavedPlan": "Saved until you reopen the plan",
   "taskStatusStartedInBacklog": "Started. Its work waits for your Start",
   "taskStatusStartsOnStart": "Starts when you press Start",
   "taskStatusStartsWhenReady": "Starts by itself when ready",
@@ -358,6 +368,7 @@
   "taskWaitBackgroundRunningSince": "Background work, running since {time}",
   "taskWaitBackgroundWork": "Background work",
   "taskWaitBacklog": "Waiting for Start",
+  "taskWaitBudget": "{provider} budget of {budget}",
   "taskWaitChainUntil": "Waiting on {on}. {end} waits until {time}",
   "taskWaitChainUpdate": "Waiting on {on}. {end} waits for an app update",
   "taskWaitChainVia": "Waiting on {on}, which waits on {end}",
@@ -383,5 +394,6 @@
   "taskWaitOnUntil": "Waiting on {on}. It waits until {time}",
   "taskWaitOnUpdate": "Waiting on {on}. It waits for an app update",
   "taskWaitScheduledContinuation": "Scheduled continuation",
-  "taskWaitScheduledStart": "Scheduled start"
+  "taskWaitScheduledStart": "Scheduled start",
+  "taskWaitsBudgetThere": "{task} waits for {name}'s {provider} budget of {budget}, which resets at {time}."
 }

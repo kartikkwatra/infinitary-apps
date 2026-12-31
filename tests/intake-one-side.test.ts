@@ -25,6 +25,16 @@ import {
   WAITING,
 } from "../scripts/intake-labels.mjs";
 import {
+  type Commits,
+  comparison,
+  KEPT_BASE,
+  MERGED_HEAD,
+  MERGED_MAIN,
+  mergedMain,
+  OWN_500,
+  pullFiles,
+} from "./helpers/gitHubChanges";
+import {
   body,
   CREWMATE,
   digestOf,
@@ -359,13 +369,18 @@ describe("GitHub's draft in the hand-off", () => {
   });
 });
 
-describe("a pull request's conflict with main", () => {
-  /** GitHub's answers for pull request 398, whose state it gives as `states`, one a look. */
-  function pullReader(states: readonly string[], statuses: object[] = []) {
+describe("what GitHub's side reads of a pull request", () => {
+  /** GitHub's answers for a pull request with #500's files, whose state it gives as `states`, one a look. */
+  function pullReader(
+    states: readonly string[],
+    statuses: object[] = [],
+    commits: Commits = mergedMain(),
+  ) {
+    const listed = pullFiles(commits, KEPT_BASE, MERGED_HEAD);
     const left: string[] = [...states];
     const read: string[] = [];
     const fetchImpl = async (url: string) => {
-      const { pathname } = new URL(url);
+      const { pathname, searchParams } = new URL(url);
       read.push(pathname);
       const pull = {
         number: 398,
@@ -373,11 +388,19 @@ describe("a pull request's conflict with main", () => {
         created_at: "2026-12-18T16:02:00Z",
         user: { login: "octo-author", type: "User" },
         maintainer_can_modify: true,
-        head: { sha: "0f3c9f1b2d4e5a6978c0d1e2f3a4b5c6d7e8f901" },
+        head: { sha: MERGED_HEAD },
+        base: { ref: "main", sha: KEPT_BASE },
+        changed_files: listed.changed_files,
       };
+      const [, basehead] = pathname.split("/compare/");
+      if (basehead) {
+        const page = Number(searchParams.get("page"));
+        const compared = comparison(commits, MERGED_MAIN, decodeURIComponent(basehead), page);
+        return new Response(JSON.stringify(compared), { status: 200 });
+      }
       const answers: [string, unknown][] = [
         ["/comments", []],
-        ["/files", []],
+        ["/files", listed.files],
         ["/permission", { permission: "read" }],
         ["/status", { statuses }],
         ["/check-runs", { check_runs: [] }],
@@ -410,6 +433,24 @@ describe("a pull request's conflict with main", () => {
     expect(items[0]!.pull).toMatchObject({ conflicts: true, read: statuses.length > 0 });
     expect(read.at(-1)).toMatch(/\/pulls\/398$/);
     expect(read.some((path) => path.endsWith("/files"))).toBe(statuses.length > 0);
+  });
+
+  // INF-23758: GitHub's list for #500 named 2,963 files main had changed. An agent that reads them as
+  // the author's judges work the pull request does not hold.
+  it("reads the files its own change edits, not main's that GitHub still lists for it", async () => {
+    const { gh } = pullReader(["clean"], PASSED);
+    const { items } = await fetchItems(gh, [398]);
+    expect(items[0]!.pull).toMatchObject({
+      files: OWN_500.map((path) => ({ path })),
+      filesCut: false,
+    });
+  });
+
+  it("says so when the files it read may not be all of them", async () => {
+    const own = Array.from({ length: 320 }, (_, index) => `src/part-${index}.ts`);
+    const { gh } = pullReader(["clean"], PASSED, mergedMain({ own }));
+    const { items } = await fetchItems(gh, [398]);
+    expect(items[0]!.pull).toMatchObject({ filesCut: true });
   });
 
   // INF-18185's ask of the local reader, which INF-18783 brings to GitHub's: GitHub says it, never the

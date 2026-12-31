@@ -1,3 +1,4 @@
+import type { RiskAssessment } from "@shared/risk";
 import { CardStore } from "../../../src/core/storage/cardStore";
 import { openDatabase } from "../../../src/core/storage/db";
 import { seedTask } from "../../../src/core/tasks/seedTask";
@@ -9,17 +10,20 @@ type Answered = { ask: string; title: string };
 
 /**
  * What the card-asked-line test's story reads back: a short message, then a
- * long one, then work an automation filed, work filed from a click, and work
+ * long one on a card with a risk chart, then work an automation filed, work filed from a click, and work
  * that came from a task nobody asked for in words (INF-2326).
  */
 type Input = {
   short: Answered;
-  long: Answered;
+  long: Answered & { body: string; risk: RiskAssessment };
   automation: { name: string; title: string };
   click: { card: string; choice: string; written: string; title: string };
   reply: { card: string; words: string; title: string };
   from: { parent: string; title: string };
 };
+
+const NOTE_BODY =
+  "<p>The stack now keeps a card you replied under in its place while its author answers.</p>";
 
 /** Each note's thread, read when it shows or is prepared. */
 export const asked: HomeRead[] = [
@@ -67,9 +71,10 @@ export default function seed(
         meta: "firstmate",
         priority,
         title: answered.title,
-        body: "<p>The stack now keeps a card you replied under in its place while its author answers.</p>",
+        body: name === "long" ? long.body : NOTE_BODY,
         status: "ready",
         createdAt: Date.now(),
+        ...(name === "long" ? { risk: long.risk } : {}),
         actions: [],
       });
     }

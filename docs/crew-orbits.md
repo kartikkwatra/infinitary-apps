@@ -449,11 +449,19 @@ One reader beside the board: the quiet check refresh skips a task whose posture 
 The card-thread Working badge still reads turn activity.
 
 Active means a running turn, a live host/client job, watched checks, deliverable guidance (including retry backoff or a captured captain reply), captured settlement, or a finite automatic wait.
+Guidance that waits for a Start on the lane of a task in the backlog is none of these,
+such as the choice that saved a plan or the app's own notices;
+words sent to that task are,
+until a turn takes them.
 A decision card does not cool a worker while evidenced work continues.
 Host jobs remain active past their two-hour inspection bound; that bound remains a supervision rule, not proof of exit.
 An account cut-off or quota gate pauses queued delivery.
 A question with no continuing work and a dependency with no continuation are idle.
 So is a task only someone outside can move - a contribution once its checks finished, a put-off until an event from something connected, an owner its crewmate declared outside - and a put-off until the captain's word; a put-off until a time is an idle timed wait, and one until another task's close or an event the app tells of a task is a dependency.
+A wait for a time alone, the first mate's hold or a crewmate's check-back, is the exception among the active ones:
+Tasks, the counts, the stage and the phones read it as idle (`waitsForTime`),
+and an interrupted one offers no Continue.
+Its posture stays active, so an older view keeps the task working.
 Paused/unknown postures stay cool; the Tasks dot's tooltip carries the reason.
 
 A background wait is working with a look of its own (captain's INF-676 direction A and INF-1777 plan): waiting on its checks (posture active, reason `checks`: a watched pull request's checks or a hand-started run), or on local work it left running (reason `job`: a host job, a heavy run on a computer, or the Claude client's background list).

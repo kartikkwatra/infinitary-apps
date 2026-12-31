@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "replacement-brief-attachment-paths",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Replacement tasks use the attached text file",
+      "body": "When you start dropped work again, the replacement reads the attached copy instead of pointing to its old location.",
+      "picture": {
+        "dark": "replacement-brief-attachment-paths-dark.webp",
+        "light": "replacement-brief-attachment-paths-light.webp",
+        "alt": "The expanded brief shows the full precedence heading, two survey notes entries pointing to one copy, and the unchanged index path. The brief continues below."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

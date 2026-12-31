@@ -88,6 +88,11 @@ export type Placed = {
   kept: number;
   /** The newest turn's end kept. */
   ended: number;
+  /**
+   * The newest turn start or end taken here in this run: its event number,
+   * and the turn while it runs. Read through `turnThere`.
+   */
+  turn: { seq: number; running: PlacedRosterTask["running"] } | undefined;
   session: PlacedSession | undefined;
   /** The conversation is being opened on this Mac for an ask that came first. */
   adopting: Promise<void> | undefined;
@@ -291,6 +296,7 @@ export function loadPlaced(
     resumeObservations: true,
     kept: kept.kept,
     ended: kept.ended,
+    turn: undefined,
     session: undefined,
     adopting: undefined,
     adoptingSince: undefined,
@@ -365,6 +371,22 @@ let marks = 0;
 export function nextMark(): number {
   marks += 1;
   return marks;
+}
+
+/**
+ * The turn that computer runs of the task, as far as this Mac knows: a roster
+ * is read once at each contact's start, so a turn's start or end taken since
+ * (`taken`) says more than its row, which can name a turn that ended long ago
+ * and never one that began later.
+ */
+export function turnThere(
+  placed: Pick<Placed, "turn"> | undefined,
+  row: Pick<PlacedRosterTask, "seq" | "running"> | undefined,
+): { running: PlacedRosterTask["running"]; taken: boolean } {
+  const turn = placed?.turn;
+  return turn && (!row || turn.seq > row.seq)
+    ? { running: turn.running, taken: true }
+    : { running: row?.running, taken: false };
 }
 
 export function heldSession(placed: Placed): PlacedSession | undefined {

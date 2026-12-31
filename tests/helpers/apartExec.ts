@@ -18,9 +18,10 @@ import { basename, dirname, join } from "node:path";
  * so it is sent until nobody is left.
  */
 export function apartExec(script: string, outside: string) {
-  const program = `${script}.pl`;
+  const [program, tmp] = [`${script}.pl`, `${script}.tmp`];
+  mkdirSync(tmp);
   writeFileSync(script, `exec perl '${program}' "$@"\n`);
-  writeFileSync(program, PROGRAM.replace("<outside>", outside));
+  writeFileSync(program, PROGRAM.replace("<outside>", outside).replace("<tmp>", tmp));
   return (id: string, path: string) => {
     const name = createHash("md5").update(id).digest("hex").slice(0, basename(outside).length);
     const inside = join(dirname(outside), name);
@@ -41,6 +42,7 @@ my $inside = $parent . substr(md5_hex($id), 0, length $own);
 mkdir $inside;
 for (keys %ENV) { delete $ENV{$_} if /^GIT_/ && !$crossed{$_} }
 $ENV{HOME} = $inside;
+$ENV{TMPDIR} = '<tmp>';
 s/\\Q$outside\\E/$inside/g for @ARGV;
 pipe(my $out, my $in) or die;
 my ($child, $stopped);

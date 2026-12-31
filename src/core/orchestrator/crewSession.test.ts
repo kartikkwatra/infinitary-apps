@@ -31,7 +31,7 @@ import {
   crewmateTempDir,
 } from "../paths";
 import { catalogRefreshesSettled, createModelRuntime } from "../pi/modelRuntime";
-import { CREWMATE_LOAD_LINE } from "../pi/piResources";
+import { CREWMATE_LOAD_LINE, CREWMATE_WINDOWS_LOAD_LINE } from "../pi/piResources";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import { languageCompletionHeadings } from "../prompts/captainLanguage";
 import {
@@ -820,3 +820,28 @@ it.each([
   expect(session.tools.some((tool) => tool.name === "generate_video")).toBe(served);
   expect(session.instructions.base.includes(CREWMATE_VIDEOS_LINE)).toBe(served);
 });
+
+it.each(["pi", "claude"] as const)(
+  "a %s session on a Windows computer reads that a run declares committed memory",
+  (backend) => {
+    // #3556: its author declared the memory the work touches, while Windows refuses by what it commits.
+    const root = scratchDir("crew-windows-load-");
+    const open = (loadOnWindows?: true) =>
+      crewmateSessionSpec(
+        appPathsFor(root),
+        {
+          machineId: LOCAL_MACHINE_ID,
+          taskId: "windows-task",
+          cwd: root,
+          load: true,
+          ...(loadOnWindows ? { loadOnWindows } : {}),
+          shell: { path: [root], env: {} },
+        },
+        backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
+      ).instructions.base;
+    expect(open(true)).toContain(CREWMATE_WINDOWS_LOAD_LINE);
+    expect(open(true)).not.toContain(CREWMATE_LOAD_LINE);
+    expect(open()).toContain(CREWMATE_LOAD_LINE);
+    expect(open()).not.toContain("committed memory");
+  },
+);

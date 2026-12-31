@@ -63,6 +63,7 @@ export type AccountActions = {
   rename: (account: AccountView, label: string) => Promise<boolean>;
   setEnabled: (account: AccountView, enabled: boolean) => Promise<boolean>;
   pin: (account: AccountView) => Promise<boolean>;
+  tryAgain: (account: AccountView) => Promise<boolean>;
   keepGoing: (account: AccountView) => Promise<boolean>;
   remove: (account: AccountView) => Promise<boolean>;
   savedReset: (account: AccountView) => void;
@@ -367,6 +368,7 @@ export function AccountGroup({
               onSetEnabled={(enabled) => void edit(actions.setEnabled(account, enabled))}
               onDisconnect={() => void edit(actions.remove(account))}
               onSignIn={() => signIn(account)}
+              onTryAgain={() => void edit(actions.tryAgain(account))}
               {...(account.providerId === ANTIGRAVITY_PROVIDER_ID && !oneAccount
                 ? { onSignInAnother: () => signIn(account, { another: true }) }
                 : {})}

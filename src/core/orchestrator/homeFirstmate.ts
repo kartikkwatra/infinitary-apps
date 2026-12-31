@@ -155,7 +155,7 @@ export function startHomeFirstmate({
   sayOnCall: (askId: string, words: string) => boolean;
   /** Late-bound: the home watches its computers' disks after the first mate exists. */
   lowDiskTasks: NonNullable<FirstmateAgentOptions["lowDiskTasks"]>;
-  forges: Pick<HomeForges, "access">;
+  forges: Pick<HomeForges, "access" | "forgeFor">;
   integrations: IntegrationsService;
   secrets: Pick<SecretsSettings, "firstMateAsks">;
   sharing: Pick<SharingService, "record">;
@@ -214,6 +214,7 @@ export function startHomeFirstmate({
     onDisk,
     ownTurn: runOnOwnTurn,
     captainThinking: readFirstmateEffort(paths.userData),
+    hostDefaultBranch: (repo) => forges.forgeFor(repo).defaultBranch(),
     correctionCase: (request) => corrections.cases.handle(request),
     computerVersions: () =>
       runningComputerVersions({
@@ -365,6 +366,7 @@ export function startHomeFirstmate({
   untilTask.settle();
   const holdsBehind = new HoldsBehind({
     tasks,
+    savedPlans: () => supervisor.cards.putOffs.savedTasks(),
     notify: (wake) => firstmate.notifyOp(wake, "agent"),
   });
   holdsBehind.watch(tasks);

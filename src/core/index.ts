@@ -9,6 +9,8 @@ import { type CoreDispatch, createCoreDispatcher } from "./dispatcher";
 import { asMade, onceOnDisk } from "./dispatcher/onceOnDisk";
 import { CoreEventBus } from "./events";
 import { unstepped } from "./freeze/passSteps";
+import { ArrivingHeldError } from "./homeMove/arrivingHeld";
+import { openArriving } from "./homeMove/arrivingState";
 import { bringKeptAside, repairHandedOver } from "./homeMove/handOverRepair";
 import {
   JoinHeldError,
@@ -209,6 +211,9 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // keeps its first mate stopped and asks again (docs/devices.md, "The stop").
   const paused =
     options.onHomeMoved !== undefined && movePending(homeMoveStaging(host.app.userDataDir));
+  // Before the join below stops the work service, which places the move or takes it back.
+  const arriving = await openArriving(host.app.userDataDir);
+  if (arriving) throw new ArrivingHeldError(arriving);
   // Before the record opens, so nothing reads it while the work joins it; a
   // home stopped for its own move joins nothing until it starts here again.
   if (

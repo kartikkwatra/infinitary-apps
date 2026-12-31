@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "sua conta não tem permissão",
+  "pathFaultFileMessage": "O Infinitary não conseguiu ler {file}: {cause}. Seu trabalho salvo não foi alterado.",
+  "pathFaultFileNext": "Permita que sua conta leia esse arquivo e abra o Infinitary de novo.",
+  "pathFaultFileTitle": "O Infinitary não conseguiu ler seu trabalho salvo",
+  "pathFaultFolderMessage": "O Infinitary não conseguiu usar a pasta {folder} para arquivos temporários: {cause}. Seu trabalho salvo não foi alterado.",
+  "pathFaultFolderNext": "Confira se essa pasta existe, tem espaço livre e permite que sua conta grave nela, e abra o Infinitary de novo.",
+  "pathFaultFolderTitle": "O Infinitary não conseguiu usar sua pasta temporária",
+  "pathFaultFull": "não há espaço livre",
+  "pathFaultMissing": "não existe",
+  "pathFaultReadOnly": "somente leitura"
+}

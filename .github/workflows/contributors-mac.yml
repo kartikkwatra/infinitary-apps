@@ -1,0 +1,158 @@
+name: contributors-mac
+
+# The Mac checks of an outside contributor's pull request (docs/public-ci.md,
+# "Outside contributors"): the swept batch's Mac lanes but the last desktop
+# group, on GitHub's own Macs, and each journey file the change edits once
+# there. contributors.yml runs everything else. The two are separate runs
+# because GitHub holds and approves a whole run: outside-start.yml allows this
+# one only once every other run of the version passed, so a version a Linux
+# check fails never takes a Mac (docs/outside-intake.md, "Check starts").
+# A pull request of this project itself starts this file and skips every job.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push replaces the pull request's older run, as contributors.yml's group does.
+concurrency:
+  group: contributors-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The journey files the change edits, read from the pull request's merge
+  # commit against its base parent. Its name leads with what started it
+  # (scripts/ci-job-names.mjs).
+  paths:
+    if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+    name: Pull request · Read the contributor's edited journeys (Linux)
+    runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.read.outputs.base }}
+      journeys: ${{ steps.read.outputs.journeys }}
+    steps:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 10
+        with: &paths-checkout
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 10
+        with: *paths-checkout
+      - id: read
+        name: Read the change's edited journeys
+        run: |
+          base=$(git rev-parse HEAD^1)
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          journeys=$(git diff --name-only --diff-filter=d "$base" HEAD -- 'tests/e2e/*.spec.ts' | tr '\n' ' ' | sed 's/ *$//')
+          echo "journeys=$journeys" >> "$GITHUB_OUTPUT"
+          echo "Edited journeys: ${journeys:-none}"
+
+  # Each call's group is named as contributors.yml names its own, by this run's
+  # id, so contributor-stop.yml stops either run by one rule.
+  sweep:
+    concurrency: contributors-${{ github.run_id }}-${{ github.run_attempt }}-sweep
+    needs: paths
+    name: Pull request · Contributor's Mac checks
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      trigger: Pull request
+      ref: ${{ github.sha }}
+      profile: stable
+      part: mac
+      all_journeys: true
+      hosted: true
+      mac_runner: macos-15
+      native_runner: macos-15
+      # An outside pull request reaches none of the project's own Macs, and
+      # GitHub's runs the last desktop group's journeys too close to their
+      # fixed lines (PROJECT_MAC_JOURNEYS, tests/e2e/lanes.ts), failing a
+      # change that touches none of what they measure. So the run leaves
+      # that group to the batch the merge click puts the change in, which
+      # runs it on the project's Mac before anything reaches main.
+      skip_project_mac_group: true
+      # At most 9 of GitHub's Macs at once for the whole run, so that three
+      # outside versions fit beside a batch's 22 (docs/public-ci.md, "Starting
+      # a reviewed version"). The edited journeys' one Mac is among them.
+      lanes_at_once: ${{ needs.paths.outputs.journeys != '' && 8 || 9 }}
+      # Should that group ever run here, it still takes GitHub's Mac.
+      project_mac_runner: macos-15
+      # A Mac lane whose failed files pass their confirm passes in its own
+      # job, as contributors.yml's Linux groups do.
+      confirm_lanes_in_group: true
+      # As in the batch, a pi.dev drift warns rather than failing a change
+      # that did not cause it; the alpha still gates on the probe.
+      live_catalog: warn
+
+  # Each edited journey file once on GitHub's Mac, beside its rounds on Linux
+  # in contributors.yml.
+  journeys:
+    concurrency: contributors-${{ github.run_id }}-${{ github.run_attempt }}-journeys
+    needs: paths
+    if: ${{ needs.paths.outputs.journeys != '' }}
+    name: Pull request · Contributor's edited journeys (Mac)
+    # journeys.yml's request-replacing job asks to cancel runs and its
+    # marking job to post a commit status, and GitHub refuses a call whose
+    # grant is short of any called job's ask, even one that skips; an outside
+    # pull request's token stays read-only whatever this grants.
+    permissions:
+      contents: read
+      actions: write
+      statuses: write
+    uses: ./.github/workflows/journeys.yml
+    with:
+      trigger: Pull request
+      hosted: true
+      files: ${{ needs.paths.outputs.journeys }}
+      platforms: mac
+      base: ${{ needs.paths.outputs.base }}
+      mac_once: true

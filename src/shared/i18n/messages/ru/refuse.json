@@ -70,6 +70,7 @@
   "refuseThisCardHasNoButtons": "В этой карточке нет кнопок",
   "refuseThisCardHasNoChangeLinks": "В этой карточке нет ссылок на изменения",
   "refuseThisCardHasNoDoneOrGot": "В этой карточке нет кнопок «Готово» или «Понятно»",
+  "refuseThisCardHasNoNewVersion": "В этой карточке нет новой версии для публикации",
   "refuseThisCardHasNoSections": "В этой карточке нет разделов, к которым можно перейти",
   "refuseThisCardHasNoSuchChoice": "В этой карточке нет такого варианта",
   "refuseThisCardHasNoSuchTab": "В этой карточке нет такой вкладки",

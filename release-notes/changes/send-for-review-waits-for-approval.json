@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "send-for-review-waits-for-approval",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Send for review waits for an approval on every host",
+      "body": "In a project whose merges need a review, a click on Send for review marked the pull request ready and merged it at once when the project's host required no approval itself. The merge now waits until someone approves the pull request on GitHub, GitLab or Bitbucket, and the Approval line on the card says so, also when your click would ask no one. A separate button, Merge without an approval, merges at once for someone working alone.",
+      "picture": {
+        "dark": "send-for-review-waits-for-approval-dark.webp",
+        "light": "send-for-review-waits-for-approval-light.webp",
+        "alt": "A card for a draft merge request with the buttons Merge without an approval and Send for review; its Approval line reads: your click sends it for review, asks no one and merges once someone approves"
+      },
+      "docsSite": [
+        "cards-and-decisions",
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

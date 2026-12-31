@@ -1,8 +1,16 @@
 import { once } from "node:events";
 import { createServer as createPlainServer, connect as plainConnect, type Socket } from "node:net";
 
-/** Carries what `from` writes on to `to` at `rate()` bytes a second, reading it as fast as it comes. */
-function carry(from: Socket, to: Socket, rate: () => number): () => void {
+/**
+ * Carries what `from` writes on to `to` at `rate()` bytes a second, reading it
+ * as fast as it comes. `drained` runs once `from` closed and all it wrote went on.
+ */
+function carry(
+  from: Socket,
+  to: Socket,
+  rate: () => number,
+  drained: () => void = () => {},
+): () => void {
   const held: Buffer[] = [];
   from.on("data", (chunk: Buffer) => held.push(chunk));
   const step = 20;
@@ -16,6 +24,7 @@ function carry(from: Socket, to: Socket, rate: () => number): () => void {
       if (part.length === chunk.length) held.shift();
       else held[0] = chunk.subarray(part.length);
     }
+    if (from.closed && !held.length) drained();
   }, step);
   return () => clearInterval(tick);
 }
@@ -27,7 +36,8 @@ function carry(from: Socket, to: Socket, rate: () => number): () => void {
  * mobile link's carrier does, so the writes wait here rather than in the
  * writer's own socket (docs/connection.md, "Pacing and liveness"). `slowTo`
  * changes the rate down of a link in use; at 0 the bytes it holds stop, and
- * neither end hears the link is gone.
+ * neither end hears the link is gone. A home that closes is heard of only
+ * after all it sent, as its answer to a pairing request is.
  */
 export async function slowLink(home: string, bytesPerSec: number, up?: number) {
   const [host, port] = home.split(":");
@@ -35,7 +45,15 @@ export async function slowLink(home: string, bytesPerSec: number, up?: number) {
   let rate = bytesPerSec;
   const server = createPlainServer((device: Socket) => {
     const upstream = plainConnect({ host, port: Number(port) });
-    const stopDown = carry(upstream, device, () => rate);
+    const stopDown = carry(
+      upstream,
+      device,
+      () => rate,
+      () => {
+        stopDown();
+        device.end();
+      },
+    );
     let stopUp = () => {};
     if (up === undefined) device.pipe(upstream);
     else stopUp = carry(device, upstream, () => up);
@@ -47,10 +65,8 @@ export async function slowLink(home: string, bytesPerSec: number, up?: number) {
       ends.delete(end);
     };
     ends.add(end);
-    for (const socket of [device, upstream]) {
-      socket.on("close", end);
-      socket.on("error", end);
-    }
+    device.on("close", end);
+    for (const socket of [device, upstream]) socket.on("error", end);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

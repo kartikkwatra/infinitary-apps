@@ -1,8 +1,8 @@
 name: failed-checks
 
 # The failed-check note (scripts/failed-checks.mjs; docs/public-ci.md,
-# "Outside contributors"): when ci, contributors or docs-site finishes a run
-# for an outside pull request, failed or cancelled after a job failed (as
+# "Outside contributors"): when ci, contributors, contributors-mac or docs-site
+# finishes a run for an outside pull request, failed or cancelled after a job failed (as
 # contributor-stop.yml cancels the rest of a failed contributors attempt; a
 # cancelled run with no failed job writes nothing), it comments once per
 # version naming each failed job with a link to its log, leaving out checks
@@ -26,7 +26,7 @@ name: failed-checks
 
 on:
   workflow_run:
-    workflows: [ci, contributors, docs-site]
+    workflows: [ci, contributors, contributors-mac, docs-site]
     types: [completed]
   workflow_dispatch:
     inputs:

@@ -32,7 +32,7 @@ export function homeMoveHandlers(
         ? move.start(deviceId, leave, address ?? undefined, startAtLogin)
         : { ok: false, text: NO_MOVE };
     },
-    "inf:home-move:now": () => move?.now() ?? null,
+    "inf:home-move:now": () => move?.now() ?? move?.ended() ?? null,
     "inf:home-move:cancel": () => (move ? move.cancel() : { ok: false, text: NO_MOVE }),
     "inf:home-move:start-here": () => (move ? move.startHere() : { ok: false, text: NO_MOVE }),
     "inf:home-move:look-for-space": (deviceId, line) => {

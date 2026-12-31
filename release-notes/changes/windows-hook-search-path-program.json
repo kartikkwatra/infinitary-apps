@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "windows-hook-search-path-program",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Windows, a hook's program comes from the search path, never the project's folder",
+      "body": "On a Windows PC, a hook that names its program with no folder, such as python guard.py, now always runs the one on the PC's search path, whatever the project's folder holds. When the search path has no such program, the hook stops the crewmate's action and says the program was not found. If your hook's program is kept in the project's folder, name it by its full path.",
+      "noPicture": "No screen changes: only which program a hook starts, and the words of an action it stops.",
+      "noDocsSite": "The docs site already says a hook that cannot start stops the action, or fails its result after it; it does not describe where Windows finds a hook's program.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

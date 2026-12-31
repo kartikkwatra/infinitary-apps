@@ -37,6 +37,7 @@ import {
 import {
   cardLeave,
   cardReply,
+  cardScroller,
   cardSurface,
   clickInBody,
   pager,
@@ -361,19 +362,16 @@ async function expectControlsWhole(page: Page, controls: Locator[]) {
 const cardRoom = (page: Page) =>
   settled(page, async () => (await cardSurface(page).boundingBox())?.height ?? 0);
 
-/** The shown card's title, whole inside the scroller it shares with the body. */
+/** The shown card's title, whole inside the scroller it opens. */
 async function expectTitleWhole(page: Page) {
-  // The scroller holding the title; the card may also hold another one.
-  const middle = cardSurface(page).locator("[data-card-middle]", {
-    has: page.locator("[data-card-title]"),
-  });
-  const title = middle.locator("[data-card-title]");
+  const scroller = cardScroller(page);
+  const title = scroller.locator("[data-card-title]");
   const boxes = await settled(page, async () => ({
     title: await title.boundingBox(),
-    middle: await middle.boundingBox(),
+    scroller: await scroller.boundingBox(),
   }));
-  if (!boxes.title || !boxes.middle) throw new Error("The card's title is not laid out");
-  expect(within(boxes.title, boxes.middle), "the title is cut off").toEqual([]);
+  if (!boxes.title || !boxes.scroller) throw new Error("The card's title is not laid out");
+  expect(within(boxes.title, boxes.scroller), "the title is cut off").toEqual([]);
 }
 
 /** The page's own height, which a larger size makes shorter than the window. */
@@ -420,20 +418,18 @@ test("a card in a short window keeps its reading room and every control", async 
     await capture(launched, "smallest-150.png");
 
     // A 1280 by 720 screen, common on small laptops and remote desktops: the
-    // stage's air gives way as the window comes down from 864 tall, 46px above
-    // the card and 12px under the message box, so the card loses that much
-    // less than the page does. Settings takes the home screen away, so the
-    // card's body draws again on the way back, and its room is measured only
-    // once it has.
+    // stage has given all its air back by then (docs/renderer.md, "Short
+    // windows"), so the card gives way only as much as the page does. Settings
+    // takes the home screen away, so the card's body draws again on the way
+    // back, and its room is measured only once it has.
     await chooseSize(page, 100);
     const tall = await roomAt({ width: 1280, height: 864 });
     const laptop = await roomAt({ width: 1280, height: 720 });
-    expect(laptop.room).toBeGreaterThanOrEqual(tall.room - (tall.page - laptop.page - 58) - 1);
+    expect(laptop.room).toBeGreaterThanOrEqual(tall.room - (tall.page - laptop.page) - 1);
     await capture(launched, "laptop-100.png");
 
-    // What that screen leaves the window, about 650 tall: once the air is
-    // spent the card gives way only as much as the page does, and its title
-    // stays whole.
+    // What that screen leaves the window, about 650 tall: the same, and the
+    // card opens with its title whole.
     const screen = await roomAt({ width: 1280, height: 650 });
     expect(screen.room).toBeGreaterThanOrEqual(laptop.room - (laptop.page - screen.page) - 1);
     await expectTitleWhole(page);

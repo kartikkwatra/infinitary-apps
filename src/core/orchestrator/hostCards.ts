@@ -1,3 +1,4 @@
+import { budgetSheetItem } from "@shared/budget";
 import { escapeHtml } from "@shared/cardBodyMarkup";
 import { type Card, type CardAction, FIRSTMATE_CARD_META } from "@shared/cards";
 import {
@@ -5,6 +6,7 @@ import {
   CLAUDE_ACCESS_SIGN_IN_TITLE,
   CLAUDE_ACCESS_TRY_AGAIN_LABEL,
   type ClaudeAccessSource,
+  type GatewayRefusal,
 } from "@shared/claudeAccess";
 import { NEEDS_REAUTH_CONSEQUENCE, restoreAccountEffect } from "@shared/credentialHealth";
 import { type ReplyRefused, replyRuleSaid } from "@shared/customReplyRules";
@@ -16,6 +18,7 @@ import {
   forgeSignInTitle,
   LOCAL_PROJECTS_UNAFFECTED,
 } from "@shared/forges";
+import { gatewayMayNeedSignIn } from "@shared/gatewayRefusal";
 import { INTERRUPT_FIRSTMATE_OP } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { cardWordsMark, englishOf, type Said, said, saidMark } from "@shared/i18n/said";
@@ -81,6 +84,13 @@ export type FirstmatePauseCard = {
   move?: { providerId: string; providerName: string };
   /** A spent allowance held on the seat's model alone: its account serves other models. */
   modelHeld?: boolean;
+  /**
+   * The person's own spending budget is what is spent (`SeatPause.budget`):
+   * the card offers to raise it or wait, never to try again.
+   */
+  budget?: boolean;
+  /** The spent allowance is a limit set at the provider (`CutOff.spendingLimit`). */
+  spendingLimit?: boolean;
   /** A spent allowance is being read again: no second recheck is offered. */
   checking?: boolean;
   /**
@@ -105,6 +115,8 @@ export type FirstmatePauseCard = {
    * subscription: a lost sign-in is then renewed where Claude Code's is.
    */
   access?: ClaudeAccessSource;
+  /** An address Claude Code's settings name refused the lost sign-in (`gatewaySignIn`). */
+  gateway?: GatewayRefusal;
 };
 
 /** A pause card's attempt on the paused account: a refusal's, or a spent allowance's after a recheck. */
@@ -273,7 +285,7 @@ export function firstmatePauseCardId(input: FirstmatePauseCard): string {
  * a place to move it asks to move - a cross-provider move is a model
  * change, so it always asks. Either way it carries the class's own way
  * back: "Sign in" for a lost sign-in (a captain click only; nothing signs
- * in on its own) and "Try again" for a refusal (`try-again`, the only way a
+ * in on its own) and "Try again" for a refusal, an address's included (`try-again`, the only way a
  * refusal clears on the captain's word). Nothing moves or retries until a
  * click. Its one primary is its default, so the footer draws it at the
  * right edge.
@@ -282,18 +294,66 @@ export function firstmatePauseCard(id: string, input: FirstmatePauseCard): HostC
   return hostCard({
     id,
     title:
-      input.pause === "signed_out" && input.access
-        ? CLAUDE_ACCESS_PAUSE_TITLE
-        : input.modelHeld
-          ? m.cardModelCreditsTitle()
-          : firstmatePauseTitle(input.pause, input.providerName),
+      input.pause === "signed_out" && input.gateway
+        ? m.cardGatewayTitle()
+        : input.pause === "signed_out" && input.access
+          ? CLAUDE_ACCESS_PAUSE_TITLE
+          : input.budget
+            ? m.cardBudgetSpentTitle()
+            : input.modelHeld
+              ? m.cardModelCreditsTitle()
+              : input.spendingLimit
+                ? m.cardSpendingLimitTitle({ provider: input.providerName })
+                : firstmatePauseTitle(input.pause, input.providerName),
     meta: FIRSTMATE_CARD_META,
     body: input.body,
     actions: firstmatePauseActions(input),
   });
 }
 
+/**
+ * Sign in beside an address's Try again, until an allowance reading shows
+ * the sign-in good (docs/claude-client.md, "An address that refuses").
+ */
+function gatewaySignIn(gateway: GatewayRefusal, accountId: string): CardAction[] {
+  return gatewayMayNeedSignIn(gateway)
+    ? [
+        {
+          id: "sign-in",
+          label: m.settingsSubscriptionsSignIn(),
+          variant: "secondary",
+          effect: restoreAccountEffect(accountId),
+        },
+      ]
+    : [];
+}
+
+/** A spent budget's ways on: raise it on the account's budget sheet, move, or wait. */
+function budgetSpentActions(accountId: string, move: FirstmatePauseCard["move"]): CardAction[] {
+  return [
+    {
+      id: "raise-budget",
+      label: m.cardBudgetRaise(),
+      variant: "primary",
+      default: true,
+      effect: { kind: "open", target: "subscriptions", item: budgetSheetItem(accountId) },
+    },
+    ...(move
+      ? [
+          {
+            id: "move-flagship",
+            label: moveLabel(move.providerName),
+            variant: "secondary" as const,
+            effect: { kind: "host" as const, op: "move-flagship" as const, arg: move.providerId },
+          },
+        ]
+      : []),
+    { id: "wait", label: m.cardBudgetWait(), variant: "secondary" },
+  ];
+}
+
 function firstmatePauseActions(input: FirstmatePauseCard): CardAction[] {
+  if (input.budget && input.accountId) return budgetSpentActions(input.accountId, input.move);
   // A spent allowance is read again on the captain's word - after a switch
   // to another login elsewhere, say - and that is the card's default; a
   // move or Settings stays beside it.
@@ -363,15 +423,16 @@ function firstmatePauseActions(input: FirstmatePauseCard): CardAction[] {
     ];
   }
   const wayBack: CardAction[] =
-    input.pause === "refused" && input.accountId
+    (input.pause === "refused" || input.gateway) && input.accountId
       ? [
           {
             id: "try-again",
-            label: tryAgainLabel(input.providerName),
+            label: input.gateway ? m.accountsGatewayTryAgain() : tryAgainLabel(input.providerName),
             variant: input.move ? "secondary" : "primary",
             ...(input.move ? {} : { default: true }),
             effect: { kind: "host", op: "try-again", arg: input.accountId },
           },
+          ...(input.gateway ? gatewaySignIn(input.gateway, input.accountId) : []),
         ]
       : input.pause === "signed_out" && input.accountId
         ? [
@@ -595,7 +656,8 @@ export function firstmateMoveBackCard(input: {
  * the title); `account` is the account the turn was served by. Either
  * names the row the card's Sign in lands on - or Try again, for access set
  * up for Claude Code, as the row's own button says - by its key
- * (`accountKey` for a computer's own); a turn's Move stays the default
+ * (`accountKey` for a computer's own), and an address that refused has its
+ * own Try again beside that Sign in (`gatewaySignIn`); a turn's Move stays the default
  * beside it, and a lapsed account's card offers no move. A card
  * with neither keeps Open settings, landing on Settings -> Intelligence.
  */
@@ -610,20 +672,43 @@ export function authDecisionCard(
     move?: { arg: string; modelName: string };
     /** Claude access set up for Claude Code was refused: renewed there, not signed in here. */
     access?: ClaudeAccessSource;
+    /**
+     * An address Claude Code's settings name refused the request: Try again
+     * runs `tryAgainArg`, with Sign in beside it while that may be the way back.
+     */
+    gateway?: { refusal: GatewayRefusal; tryAgainArg: string };
   },
 ): HostCard {
   const restoreAccountId = options?.restoreAccountId;
   const target = restoreAccountId ?? options?.account;
   // A lapsed account's own card names that account and offers no move.
   const move = restoreAccountId ? undefined : options?.move;
+  const gateway = restoreAccountId ? undefined : options?.gateway;
+  const signInOrSettings: CardAction = target
+    ? {
+        id: "sign-in",
+        label: options?.access ? CLAUDE_ACCESS_TRY_AGAIN_LABEL : "Sign in",
+        variant: move ? "secondary" : "primary",
+        effect: restoreAccountEffect(target),
+      }
+    : {
+        id: "open-settings",
+        label: "Open settings",
+        variant: move ? "secondary" : "primary",
+        // Sign-in lives on the Intelligence tab, so that is where the
+        // card lands - never the General tab one click short of it.
+        effect: { kind: "open", target: "subscriptions" },
+      };
   return hostCard({
     id,
     ...(options?.taskId ? { taskId: options.taskId } : {}),
     title: restoreAccountId
       ? body
-      : options?.access
-        ? CLAUDE_ACCESS_SIGN_IN_TITLE
-        : PROVIDER_SIGN_IN_TITLE,
+      : gateway
+        ? m.cardGatewayTitle()
+        : options?.access
+          ? CLAUDE_ACCESS_SIGN_IN_TITLE
+          : PROVIDER_SIGN_IN_TITLE,
     meta,
     body: restoreAccountId ? NEEDS_REAUTH_CONSEQUENCE : body,
     actions: [
@@ -638,21 +723,21 @@ export function authDecisionCard(
             },
           ]
         : []),
-      target
-        ? {
-            id: "sign-in",
-            label: options?.access ? CLAUDE_ACCESS_TRY_AGAIN_LABEL : "Sign in",
-            variant: move ? "secondary" : "primary",
-            effect: restoreAccountEffect(target),
-          }
-        : {
-            id: "open-settings",
-            label: "Open settings",
-            variant: move ? "secondary" : "primary",
-            // Sign-in lives on the Intelligence tab, so that is where the
-            // card lands - never the General tab one click short of it.
-            effect: { kind: "open", target: "subscriptions" },
-          },
+      ...(gateway && target
+        ? [
+            {
+              id: "try-again",
+              label: m.accountsGatewayTryAgain(),
+              variant: move ? ("secondary" as const) : ("primary" as const),
+              effect: {
+                kind: "host" as const,
+                op: "try-again" as const,
+                arg: gateway.tryAgainArg,
+              },
+            },
+            ...gatewaySignIn(gateway.refusal, target),
+          ]
+        : [signInOrSettings]),
     ],
   });
 }

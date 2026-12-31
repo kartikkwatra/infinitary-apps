@@ -54,6 +54,13 @@ Nada mais do seu projeto vai junto.
 Desligue **Geração de vídeos** em Ajustes → **Inteligência** e nada sai.
 Veja [Geração de vídeos](/pt-br/subscriptions-and-quota/#video-generation).
 
+## O código em um sandbox na nuvem {#code-in-a-cloud-sandbox}
+
+Quando você deixa as tarefas de um projeto, ou uma delas, rodarem em um sandbox na nuvem, o código do projeto, os arquivos da tarefa e os comandos vão para o provedor que você permitiu: E2B, boat.dev ou Agent37.
+Eles vão para a sua própria conta lá, e só depois que você permite isso para aquele projeto.
+Seus logins ficam no seu computador, e um segredo só entra em um sandbox para uma execução que você permite.
+Veja [Sandboxes na nuvem](/pt-br/projects/#cloud-sandboxes).
+
 ## Seus projetos vão para onde eles ficam {#your-projects-go-where-they-live}
 
 Um tripulante trabalha em uma cópia de trabalho do seu projeto no seu computador.
@@ -66,7 +73,8 @@ Quando um tripulante prepara uma cópia de trabalho ou faz a tarefa dele, ele po
 
 Os computadores e celulares que você adiciona conversam com o computador onde seu imediato mora.
 Ajustes → **Dispositivos** diz como eles o encontram.
-**Pela internet** diz “Nunca. O Infinitary não abre este computador para a internet.”
+**Pela internet** diz que o Infinitary só abre este computador para a internet enquanto **Permitir que qualquer dispositivo abra seu endereço web** está ativado.
+Fica desativado até você ativar; enquanto está ativado, estranhos podem chegar a essa página, mas só entra um navegador que você conectar com um código de uso único.
 
 Quando você ativa as notificações em um navegador pareado, seu computador envia o título e as primeiras palavras de cada cartão novo ao serviço de notificações desse navegador, operado pelo Google, pela Mozilla, pela Microsoft ou pela Apple.
 Elas são criptografadas de ponta a ponta, então só esse navegador consegue lê-las: o serviço sabe que uma chegou, mas nunca o que ela diz.

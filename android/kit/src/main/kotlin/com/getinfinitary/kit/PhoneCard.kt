@@ -31,6 +31,14 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
         else action["label"].text?.let { worded.text(it, body, action["labelSaid"]) }
 
     /**
+     * What follows a button's press, in the app's language from the fact the computer sent beside it, as the Mac's
+     * `followsWords` and the iPhone's `follows(of:)`: the desktop's tooltip, read here by TalkBack alone. Null on a past
+     * card's button and on one written before the line.
+     */
+    fun follows(action: JsonElement): String? =
+        if (isPast) null else action["follows"].text?.let { worded.text(it, said = action["followsSaid"]) }
+
+    /**
      * A live note's one button, Done or Got it, in the app's language from the fact the computer sent beside its label, as
      * the Mac's `wordedNoteDone` and the iPhone's `noteDone`; the label as sent by a computer from before that fact. Null
      * on a card the computer gave no such button.

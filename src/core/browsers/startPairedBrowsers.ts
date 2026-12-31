@@ -3,6 +3,7 @@ import { remoteAllowed } from "@shared/remoteAccess";
 import type { CoreEventSink } from "../events";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
 import type { StandIns } from "../standIns";
+import { resolveTailscaleBinary, type TailscaleBinaryLocation } from "../tailscale/binary";
 import { BrowserPushes } from "./browserPushes";
 import { HomeBrowserDoor } from "./homeBrowserDoor";
 import { tailscaleAppCommand } from "./tailscaleApp";
@@ -14,7 +15,7 @@ import { tailscaleAppCommand } from "./tailscaleApp";
 export function startPairedBrowsers(
   input: {
     paths: { userData: string };
-    app: { packaged: boolean };
+    app: TailscaleBinaryLocation;
     standIns: StandIns;
     policy: Pick<ManagedPolicyOwner, "current" | "subscribe" | "remoteAccessSignal">;
     emit: CoreEventSink;
@@ -30,6 +31,7 @@ export function startPairedBrowsers(
     dir: join(input.paths.userData, "browsers"),
     computer: notify.computer,
     tailscaleCommand: tailscaleAppCommand(input.app.packaged, process.env),
+    tailscaleHelper: resolveTailscaleBinary(input.app),
     ...(standIns.browserDoorPort !== undefined ? { port: standIns.browserDoorPort } : {}),
     ...(standIns.browserPushService ? { pushService: standIns.browserPushService } : {}),
     allows: windowsAllowed,

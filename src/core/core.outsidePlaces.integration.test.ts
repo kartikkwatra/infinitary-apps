@@ -142,7 +142,7 @@ const word = (flow: Flow, round: number) => `zq${flow}${round}`;
 /** What a script searches by, which never holds the planted word. */
 const about = (flow: Flow, round: number) => `about-${flow}${round}`;
 
-const use = (name: string, action: string, input: Record<string, unknown>): ScriptedCall =>
+const toolUse = (name: string, action: string, input: Record<string, unknown>): ScriptedCall =>
   ({
     name: "use_integration",
     args: { name, action, input, reason: "The person asked." },
@@ -503,9 +503,9 @@ describe("the live places that keep Google and X content", () => {
 
     x.notes.post = { text: `A post that says ${of("fmpost")}.` };
     await say(`Read these for me, round ${round}`, [
-      use("google", ...search("fmmail")),
-      use("X", "get_posts_by_id", { id: `186900000000000000${round}` }),
-      use("google", ...search("fmlong", 50)),
+      toolUse("google", ...search("fmmail")),
+      toolUse("X", "get_posts_by_id", { id: `186900000000000000${round}` }),
+      toolUse("google", ...search("fmlong", 50)),
     ]);
 
     x.notes.post = {
@@ -537,7 +537,7 @@ describe("the live places that keep Google and X content", () => {
 
     google.knobs.quoting = `It named ${of("fmerror")}.`;
     await say(`Open this one, round ${round}`, [
-      use("google", "read_message", { id: `18f000000000000${round}` }),
+      toolUse("google", "read_message", { id: `18f000000000000${round}` }),
     ]);
     google.knobs.quoting = `It named ${of("error")}.`;
     x.notes.postRefusal = `Not allowed: the post says ${of("xerror")}.`;
@@ -553,7 +553,7 @@ describe("the live places that keep Google and X content", () => {
       sh(call("google", "send_message", send)),
     ]);
     google.knobs.quoting = `The thread it answers says ${of("fmquestion")}.`;
-    await say(`Send it, round ${round}`, [use("google", "send_message", send)]);
+    await say(`Send it, round ${round}`, [toolUse("google", "send_message", send)]);
     await pointAt(of("question"), "reply");
     await pointAt(of("fmquestion"), "draft");
 

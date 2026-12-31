@@ -10,7 +10,9 @@ import { watchTree } from "./treeWatch";
  * The personal workspace's and personal runbooks' watches: on a Linux home,
  * removing a folder of 24,000 entries from the workspace held the main
  * thread for 12 s, since Node's recursive watch there tracks every entry
- * and goes over all of them for each one removed.
+ * and goes over all of them for each one removed. On its own thread the
+ * watch still told that removal only once it had gone over all of it, 4 s
+ * later on a quiet computer and over 10 on a busy one (INF-23261).
  */
 
 const open: FolderWatcher[] = [];
@@ -18,14 +20,13 @@ afterEach(() => {
   for (const watcher of open.splice(0)) watcher.close();
 });
 
-type Heard = { names: Set<string>; anything: number; errors: string[] };
+type Heard = { names: Set<string>; errors: string[] };
 
 function watched(dir: string, apart?: boolean): Heard {
-  const heard: Heard = { names: new Set(), anything: 0, errors: [] };
+  const heard: Heard = { names: new Set(), errors: [] };
   const watcher = watchTree(
     dir,
     (abs) => {
-      heard.anything += 1;
       if (abs !== null) heard.names.add(abs);
     },
     apart === undefined ? {} : { apart },
@@ -36,14 +37,14 @@ function watched(dir: string, apart?: boolean): Heard {
 }
 
 /** Writes a file until the watch names it: a watch on a Mac, or a thread starting, may name nothing for its first moments. */
-function heardWrite(heard: Heard, abs: string): Promise<void> {
+function heardWrite(heard: Heard, abs: string, timeout = 10_000): Promise<void> {
   return vi.waitFor(
     () => {
       if (heard.names.has(abs)) return;
       writeFileSync(abs, `${Date.now()}\n`);
       throw new Error(`timed out waiting for ${abs}`);
     },
-    { interval: 50, timeout: 10_000 },
+    { interval: 50, timeout },
   );
 }
 
@@ -89,7 +90,7 @@ describe.each([
 });
 
 describe.runIf(process.platform === "linux")("a tree watch on Linux", () => {
-  it("keeps the main thread's turns while a folder of 20,000 entries is removed", async () => {
+  it("keeps the main thread's turns while a folder of 20,000 entries is removed, and tells it before going over all of it", async () => {
     const dir = scratchDir("infinitary-tree-watch-");
     const big = join(dir, "big");
     for (let folder = 0; folder < 200; folder++) {
@@ -108,16 +109,24 @@ describe.runIf(process.platform === "linux")("a tree watch on Linux", () => {
       longest = Math.max(longest, now - last);
       last = now;
     }, 10);
+    let told = 0;
+    let wentOver = 0;
     try {
-      const before = heard.anything;
+      heard.names.clear();
+      const start = performance.now();
       await rm(big, { recursive: true });
-      await vi.waitFor(() => expect(heard.anything).toBeGreaterThan(before), { timeout: 10_000 });
-      // Node's watch goes over its list for seconds after the removal is first named.
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      const removalNamed = () => [...heard.names].some((abs) => abs.startsWith(big));
+      await vi.waitFor(() => expect(removalNamed()).toBe(true), { timeout: 10_000 });
+      told = performance.now() - start;
+      // Written after the removal, so the watch names it only once it went over all of that.
+      await heardWrite(heard, join(dir, "last.txt"), 90_000);
+      wentOver = performance.now() - start;
     } finally {
       clearInterval(tick);
     }
     expect(longest).toBeLessThan(1_000);
+    // Going over it takes longer than a second even on a quiet computer; told at the end, the two are the same.
+    expect(told).toBeLessThan(Math.max(1_000, wentOver / 2));
     expect(heard.errors).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 });

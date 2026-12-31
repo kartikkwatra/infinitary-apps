@@ -23,6 +23,7 @@
   "projectsFolderNotBundled": "Não foi possível empacotar {path}: {reason}.",
   "projectsForgeAccountUpdate": "{name} precisa ser atualizado antes de poder trabalhar em um projeto que usa uma de várias contas no host de código dele.",
   "projectsHost": "o host do projeto",
+  "projectsLeftCopyStays": "A cópia de trabalho que esta tarefa deixou em {copy} pertence a outro repositório e não foi possível salvá-la e removê-la antes, então a tarefa não começou: {error}",
   "projectsMoveAfterNew": "Um projeto próprio ({key})",
   "projectsMoveAfterRevive": "Seu próprio projeto de novo ({key})",
   "projectsMoveApply": "Aplicar mudança",

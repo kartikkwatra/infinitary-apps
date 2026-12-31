@@ -445,8 +445,24 @@ The brief's inbox row keeps the riding copies (`attachments-kept`), so a retried
 A spawn on a project that runs on Automatic starts through the queued start at once, so that start carries the message's pictures and files too (`dispatchQueuedTask`'s `message`, INF-2422); one that waits for room reads them from its record when it starts.
 Supported text attachments and other attached files (non-text, >5 MB text, or non-UTF-8 text, up to 25 MB together) keep typed references to their kept copies (name, path, size and digest) on the ask, alongside the picture references in `images_json` (`kind: "text"` for text files in overflow, `kind: "file"` for kept copies under `<userData>/attachments/<message id>/`); non-picture files over 25 MB up to 1 GB (or files overflowing the 25 MB kept-file budget) stay on their computer with nothing copied at send and record `{ kind: "reference", name, path, bytes, sha256, computer, computerId }` on `images_json` and `keptFiles` through the same unified path for home and work computers alike.
 A task reads those references from its asks, its own card choices (`card_resolved` `keptFiles`), its saved `"chose"` origin (`data.origin.keptFiles`, when filed or started from a first-mate card choice or answer-closing choice so queued, relaunched, or retried starts still carry them), and the same source tasks at dispatch; an immediate spawn also receives the selected ask’s references before capture attaches it.
+A record names its copy by the whole path it was written at,
+which a first mate that moved to another computer no longer has,
+so every reader asks `src/core/keptFile.ts` where the copy is:
+always this home's own `overflow/` or `attachments/` folder,
+by the names that end the recorded path,
+on either system's separators,
+and only a regular file reached through no link whose bytes match the recorded digest.
+A path recorded anywhere else is never opened, and a `kind: "reference"` file keeps its own path.
+When the task and the work it follows hold records of one text or file, the newest whose copy can be read is used.
 Pictures, complete text files, and kept attached files all go through the one verified hand-over writer (`deliverHandover` / `handOverFiles`) for both home and work computers, with private file permissions and digest-qualified names; referenced files (`kind: "reference"`) are never copied at send or brief time, and instead the brief or steer (`referencedFilesLines`) names the computer, path, expected sha256, and `infinitary-files-axi get <computer>:<path>` (or local read on the same computer), telling the crewmate to say so plainly and ask for the file again if the computer is out of reach or the file changed.
-A remote computer that cannot receive handed files refuses the start or steer with the existing update request; a missing or changed text copy refuses the start rather than supplying only its preview, and a missing or changed kept attached file is reported plainly in the brief or steer so the crewmate asks for it again rather than answer without it.
+A replacement brief reads retained text attachments through the chain of Start again records, without copying the original messages into those records.
+It updates full-text attachment pointers in the opening words, the predecessor's instructions and the replies copied from its answered cards.
+The complete saved path or generated spill name must match a verified hand-over copy unambiguously, including aliases for the same delivered bytes.
+The saved messages, card replies and reports stay unchanged.
+A remote computer that cannot receive handed files refuses the start or steer with the existing update request;
+a missing or changed text copy refuses the start rather than supplying only its preview,
+in words that name every such text and ask for it again (`keptTextsGone`),
+and a missing or changed kept attached file is reported plainly in the brief or steer so the crewmate asks for it again rather than answer without it.
 No helper task is filed.
 A `steer_crewmate` carries the pictures of every message its `ask_id` names, in order and each once by digest (`AskCapture.actionPictures`), with the first mate's guidance, kept on its row the same way, so a set the captain sent over several messages reaches the crewmate whole.
 Only the pictures that ride are read for it; one whose saved copy is gone is left out, the next takes its place, and the row counts it as not arrived, a line a steer sent straight into a running turn carries too.

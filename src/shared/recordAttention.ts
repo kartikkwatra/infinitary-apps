@@ -41,6 +41,7 @@ type AttentionDetail = Pick<
   | "problem"
   | "queueWait"
   | "startNotice"
+  | "savedPlan"
   | "hold"
   | "flags"
   | "blockedBy"

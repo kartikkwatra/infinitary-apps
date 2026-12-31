@@ -1,0 +1,4 @@
+Every option and button now says what follows its press, the card opens with the project and what the thing does, and repeats of rules said elsewhere are cut to keep the text the same length
+reviewed CARD_AUTHORING read=579a016096e5429e lines=253c9fd4,180ba986,29d3ee88,e4b7f1e7,bb2f2dae,60be652f,cb58b3c0,d6fbd4bb,f42b14c3,a40fab32,4e47aa81,b715020a,4c38f8ef,7c05d0c1,ab9f63f6,7970466b
+Every option and button now says what follows its press, the card opens with the project and what the thing does, a runbook's card voice still overrides only the core guidance, and repeats of rules said elsewhere are cut to keep the text the same length
+reviewed CARD_AUTHORING read=446e450307bcef35 lines=253c9fd4,180ba986,29d3ee88,e4b7f1e7,bb2f2dae,60be652f,12585229,d6fbd4bb,f42b14c3,a40fab32,4e47aa81,b715020a,4c38f8ef,7c05d0c1,ab9f63f6,7970466b

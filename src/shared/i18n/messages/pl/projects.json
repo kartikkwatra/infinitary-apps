@@ -25,6 +25,7 @@
   "projectsFolderNotBundled": "Nie udało się spakować {path}: {reason}.",
   "projectsForgeAccountUpdate": "Komputer {name} wymaga aktualizacji, zanim będzie mógł pracować nad projektem, który używa jednego z kilku kont na swoim hostingu kodu.",
   "projectsHost": "hosting projektu",
+  "projectsLeftCopyStays": "Kopia robocza pozostawiona przez to zadanie w {copy} należy do innego repozytorium i nie udało się jej najpierw zapisać i usunąć, więc zadanie się nie rozpoczęło: {error}",
   "projectsMoveAfterNew": "Własny projekt ({key})",
   "projectsMoveAfterRevive": "Znowu własny projekt ({key})",
   "projectsMoveApply": "Zastosuj przeniesienie",

@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Estes mesmos lugares, de qualquer tarefa, até serem removidos em Ajustes",
   "allowDetailMore": "Pergunta de novo em {amount}",
   "allowDetailNoLimit": "Termina sem perguntar de novo",
+  "allowDetailProject": "Qualquer tarefa de {project}, até você encerrar nos Ajustes",
   "allowDetailShort": {
     "plural": "uses",
     "one": "Esta leitura exata, até {uses} vez",
@@ -32,6 +33,7 @@
   "allowReachAlwaysAction": "Cobre todo uso desta ação, de qualquer tarefa, até você remover em Ajustes.",
   "allowReachAlwaysActions": "Cobre todo uso destas ações, de qualquer tarefa, até você remover em Ajustes.",
   "allowReachAlwaysSecret": "Cobre qualquer programa de qualquer tarefa, até você desativar nos Ajustes.",
+  "allowReachEachProject": "Cobre qualquer programa de qualquer tarefa do projeto de cada linha marcada, até você encerrar nos Ajustes.",
   "allowReachEachTask": "Cobre qualquer programa da tarefa de cada linha marcada, até essa tarefa ser encerrada.",
   "allowReachHere": "Cobre {place}, de qualquer tarefa, até você remover em Ajustes.",
   "allowReachHereChanges": "Cobre qualquer adição ou alteração em {project}, de qualquer tarefa, até você remover em Ajustes.",
@@ -39,6 +41,7 @@
   "allowReachHereRows": "Cobre as solicitações marcadas e as próximas nos mesmos lugares, de qualquer tarefa, até você remover em Ajustes.",
   "allowReachMore": "Cobre esta tarefa e suas partes, até {amount}.",
   "allowReachNoLimit": "Cobre esta tarefa e suas partes, até a tarefa ser encerrada.",
+  "allowReachProjectSecret": "Cobre qualquer programa de qualquer tarefa de {project}, até você encerrar nos Ajustes.",
   "allowReachRequest": "Cobre só esta solicitação.",
   "allowReachRun": "Cobre esta execução.",
   "allowReachShort": {
@@ -61,9 +64,11 @@
   "allowReachTickedRuns": "Cobre cada execução marcada, só desta vez.",
   "allowRowAlways": "Sempre",
   "allowRowAlwaysHere": "Sempre aqui",
+  "allowRowEachProject": "Para cada projeto",
   "allowRowEachTask": "Para cada tarefa",
   "allowRowMore": "Mais {amount}",
   "allowRowNoLimit": "Sem limite para esta tarefa",
+  "allowRowProject": "Para este projeto",
   "allowRowShort": {
     "plural": "minutes",
     "one": "Por {minutes} minuto",
@@ -99,6 +104,9 @@
   "allowWhyAsksEach": "Você definiu nos Ajustes que este segredo pergunta toda vez.",
   "allowWhyEnded": "Sua permissão anterior para esta tarefa terminou.",
   "allowWhyEndedChanged": "Sua permissão para esta tarefa terminou quando a ação mudou.",
+  "allowWhyEndedProject": "Sua permissão anterior para este projeto terminou.",
+  "allowWhyEndedProjectPolicy": "A política do seu administrador desativou sua permissão para este projeto.",
+  "allowWhyEndedProjectSettings": "Você encerrou sua permissão para este projeto nos Ajustes.",
   "allowWhyEndedRule": "Sua permissão para esta tarefa terminou quando você mudou a regra desta ação nos Ajustes.",
   "allowWhyEndedSettings": "Você encerrou sua permissão para esta tarefa nos Ajustes.",
   "allowWhyFirst": "Esta tarefa ainda não tinha pedido isto.",
@@ -109,10 +117,13 @@
     "other": "Esta tarefa ainda não tinha pedido isto. Suas permissões de hoje para {count} outras tarefas cobriam só essas tarefas."
   },
   "allowWhyOnce": "Sua última permissão para esta tarefa foi “Só desta vez”.",
+  "allowWhyOnlyAnswers": "Ela só pergunta porque esta tarefa, originalmente, não tinha permissão para alterar nada.",
   "allowWhyOtherComputer": "Sua permissão para esta tarefa cobria outro computador.",
   "allowWhyOtherPlace": "Sua permissão para esta tarefa cobria outro lugar.",
   "allowWhyOtherRequest": "Sua permissão para esta tarefa não cobria esta solicitação.",
+  "allowWhyOtherRequestProject": "Sua permissão para este projeto não cobria esta solicitação.",
   "allowWhyOtherSecret": "Sua permissão para esta tarefa cobria outro segredo.",
   "allowWhyReplaced": "Este segredo foi substituído depois da sua permissão para esta tarefa.",
+  "allowWhyReplacedProject": "Este segredo foi substituído depois da sua permissão para este projeto.",
   "allowWhyReviewed": "A revisão automática não aprovou, então pergunta a você."
 }

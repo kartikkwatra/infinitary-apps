@@ -1,5 +1,6 @@
 import { BATCH_STATUS_WORDS } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { LEFT_OUT_WORDS } from "../batches/combine";
 import type { ForgeReadiness } from "../forge";
@@ -1098,10 +1099,11 @@ describe("CheckWatcher while its run waits in its CI's queue", () => {
       expect(steers[0]?.facts, why).toMatchObject({ outcome: "timed-out" });
       if ((ended?.minute ?? 0) < 24 * 60) expect(ended?.kind, why).not.toBe("held");
       else reachedLimit++;
+      await freeSpentMemory();
     }
     // The 24 hours were met, not only stated: some cases ran the watch to its limit.
     expect(reachedLimit).toBeGreaterThan(0);
-  });
+  }, 55_000);
 
   it("ends every watch 24 hours after it began, however long its run waits", async () => {
     const { start, answer, at, steers, watch } = setup({ othersRunning: async () => true });

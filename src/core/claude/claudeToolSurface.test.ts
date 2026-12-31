@@ -509,7 +509,10 @@ const EMIT_CARD_NESTED_CARRIERS: Record<string, string> = {
   "validation_request.action": "binds an ordinary approval action",
   "validation_request.gaps": "the rest of one version in gaps",
   "actions[].id": "id (stable, kebab-case)",
-  "actions[].label": "label (sentence case)",
+  "actions[].label":
+    "label (sentence case, what the press does, such as Keep the old sign-in page, never Keep as is)",
+  // INF-22223's approved plan: the captain's "a tooltip per button that has what the line per button has".
+  "actions[].follows": "follows (its tooltip, at most 20 words, unless effect or until:",
   "actions[].default": "marks exactly one default, the step you would take",
   "actions[].effect":
     "An action's effect is what the host does on the click; with no effect the click returns to you as a message.",

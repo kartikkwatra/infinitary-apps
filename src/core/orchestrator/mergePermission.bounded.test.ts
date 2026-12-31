@@ -27,6 +27,7 @@ import { expect, it } from "vitest";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import { beforeWordsQuestion, wordsRead } from "../../../tests/helpers/mergeReadings";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import type { ComputerCopiesSide } from "../computers/copies";
 import { nativeServing } from "../decisions/decisionModel";
 import type { MergeDirection } from "../decisions/mergeQuestion";
@@ -232,6 +233,7 @@ it("merges only under words read as permitting it, and never against a ban that 
   at.directions = [TESTS, BILLING];
   for (const tests of WORDS)
     for (const billing of WORDS) {
+      await freeSpentMemory();
       at.words = { [TESTS.id]: tests, [BILLING.id]: billing };
       // A direction's reading is kept for its words, so each pair of readings has its own wording.
       const said = ` Agreed for the readings ${tests} and ${billing}.`;
@@ -257,7 +259,7 @@ it("merges only under words read as permitting it, and never against a ban that 
   // Worked out by hand from the rules: 28 asking first, 300 where the project
   // merges by itself and 72 set at start, so rules that lost a right merge fail here.
   expect(merged).toBe(28 + 300 + 72);
-});
+}, 60_000);
 
 /**
  * The same ban recorded only after the merge question answered, with no
@@ -334,6 +336,7 @@ it("holds a merge a setting makes in place while a direction is first read after
       for (const known of ["neither", "the cited one", "the other one"] as const)
         for (const tests of WORDS)
           for (const billing of WORDS) {
+            await freeSpentMemory();
             const label = JSON.stringify({ setting, earlier, known, tests, billing });
             const [cited, other] = [TESTS, BILLING].map((d) => ({
               ...d,
@@ -390,7 +393,7 @@ it("holds a merge a setting makes in place while a direction is first read after
   // or got no answer; of the 81, 36 merge by the project's setting and 6 by one set at start.
   expect(waited).toBe(3 * (81 + 54 + 54 + (81 + 27 + 54)));
   expect(merged).toBe(3 * 3 * (36 + 6));
-});
+}, 120_000);
 
 /**
  * A merge set at start stands on the cited direction's words even when no

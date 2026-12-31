@@ -20,10 +20,10 @@ import { shellWord } from "./joinCommand";
  * setting asks for, no local command, no shared connection left behind -
  * and never loosens how SSH checks the other Mac is the one it reached
  * before. A yes on the check line is checked against Firstmate's own list,
- * not written into the person's SSH settings. It stores no password. The one
- * run that types a password, once, to let Firstmate's own key in is
- * `./sshPassword.ts`. An administrator step can instead answer sudo inside
- * an already authenticated session (`../terminalStep/sshStep.ts`).
+ * not written into the person's SSH settings. It stores no password. Two
+ * runs type one: `./sshPassword.ts`, once, to let Firstmate's own key in, and
+ * an administrator step (`../terminalStep/sshStep.ts`), to sign in where every
+ * key was refused and to answer sudo.
  */
 
 /** The ssh the home starts: the system's own, or a development run's stand-in (`INFINITARY_SSH`). */
@@ -114,6 +114,8 @@ export type RunSshOptions = {
   command?: readonly string[];
   /** What it carries before the address; `SSH_OPTIONS` unless it goes over the app's own control socket. */
   options?: readonly string[];
+  /** Added to ssh's environment, such as where it asks for a password. */
+  env?: Record<string, string>;
   /** Writes what the remote command reads; the stream is ended after it resolves. */
   stdin?: (sink: Writable, activity: SshActivity) => Promise<void>;
   /** Only real byte movement renews this transfer deadline; activity.end() ends that phase. */
@@ -142,7 +144,7 @@ export function sshArguments(
   ];
 }
 
-/** The app's environment for ssh: batch mode asks nothing, and nothing may ask on its behalf. */
+/** The app's environment for ssh. Batch mode asks nothing; a run that may ask names its askpass in `runSsh`'s `env`. */
 export function sshEnv(): NodeJS.ProcessEnv {
   return hostEnv();
 }
@@ -155,7 +157,7 @@ export function runSsh(options: RunSshOptions): Promise<SshResult> {
   const args = sshArguments(options.ssh, options.address, options.command, options.options);
   return new Promise((resolve) => {
     const child = spawn(options.ssh.program, args, {
-      env: sshEnv(),
+      env: { ...sshEnv(), ...options.env },
       stdio: [options.stdin ? "pipe" : "ignore", "pipe", "pipe"],
       ...(signal ? { signal, killSignal: "SIGKILL" } : {}),
     });

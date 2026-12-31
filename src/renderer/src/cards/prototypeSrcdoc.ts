@@ -134,7 +134,7 @@ const TABLE_FLOW_BOX =
 const TABLE_BODY = "body:is(:not(:has(style)), :has(> [data-inf-bars]))";
 /** A table in the body's own flow, at most five boxes deep, and neither hidden nor styled by its author. */
 const FLOW_TABLE = `:is(${Array.from({ length: 6 }, (_, depth) =>
-  [TABLE_BODY, ...Array<string>(depth).fill(TABLE_FLOW_BOX)].join(" > "),
+  [TABLE_BODY, ...new Array<string>(depth).fill(TABLE_FLOW_BOX)].join(" > "),
 ).join(", ")}) > table:not([hidden], [style])`;
 
 /**

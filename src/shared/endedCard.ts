@@ -11,7 +11,7 @@ import {
   saidSchema,
   wordedLine,
 } from "./i18n/said.ts";
-import type { PutOffUntil } from "./putOff.ts";
+import { type PutOffUntil, savesToBacklog } from "./putOff.ts";
 
 /**
  * A card its author ended while the captain had it in front of them
@@ -205,6 +205,7 @@ export function putOffLineOf(
     case "event":
       return savedLine(said("cardEndedPutOffEventLine", { source: until.integration }));
     case "word":
+      if (savesToBacklog(until)) return savedLine(said("cardEndedSavedPlanLine"));
       return savedLine(said("cardEndedPutOffWordLine"));
   }
 }

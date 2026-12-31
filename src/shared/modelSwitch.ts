@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { accountBudgetSchema } from "./budget";
 import type { MessageName } from "./i18n/messages.generated";
 import { reasoningChoiceSchema, slotSchema } from "./modelSlots";
 import { reasoningSchema } from "./reasoning";
@@ -9,13 +10,15 @@ import { reasoningSchema } from "./reasoning";
  * so its lines name why it moved after the hold has ended: the provider as
  * the person names it, when it resets, epoch ms, when a reading says, and
  * for a hold on one model alone that model and, when its model group's own
- * limit is what is spent, the group (`AccountServeability.modelHeld`).
+ * limit is what is spent, the group (`AccountServeability.modelHeld`), or the
+ * person's own spending budget when that is what is spent.
  */
 export const spentHoldSchema = z.object({
   provider: z.string().min(1),
   resetsAt: z.number().optional(),
   model: z.string().min(1).optional(),
   limit: z.string().min(1).optional(),
+  budget: accountBudgetSchema.optional(),
 });
 export type SpentHold = z.infer<typeof spentHoldSchema>;
 

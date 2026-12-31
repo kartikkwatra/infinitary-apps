@@ -2,26 +2,28 @@ name: outside-review
 
 # Reviews outside pull requests before their checks run (docs/outside-intake.md,
 # "Reviewed on GitHub"; docs/public-ci.md, "Intake"). A list with no model
-# picks at most 3 versions and writes each change as text; per version, a
-# reviewer and then a second reader run Claude Code signed in by a dedicated
-# Claude plan's token; a script with no model keeps only what both agree on
-# and decides. While GITHUB_REVIEWS in scripts/intake/sending.mjs is false,
-# nothing is written on GitHub and every decision is a run artifact. A run
-# started with `versions` is a trial over past versions: it never posts and
-# never counts as having read them.
+# picks versions and writes each change as text; per version, main's own checks
+# run over it with no key, a reviewer reads it, three readers each look for one
+# kind of fault, and a last one checks every finding, all with Claude Code
+# signed in by a dedicated Claude plan's token; a script with no model keeps
+# only what the last one confirms and decides. While GITHUB_REVIEWS in
+# scripts/intake/sending.mjs is false, nothing is written on GitHub, every
+# decision is a run artifact, and it starts by hand alone. A run started with
+# `versions` is a trial over past versions: it never posts and never counts as
+# having read them.
 #
-# Fences, held by tests/outside-review-workflow.test.ts: it starts only on a
-# timer and by hand, never on a pull request event, and never checks out a
-# pull request's code, which the list reads from git as text; every job runs
-# on GitHub's hosted Ubuntu with no cache; only the post job can write, on
-# main alone, with no agent and no plan token; that token is a secret of the
-# intake-agents environment, which admits only main, and only the two agent
+# Fences, held by tests/outside-review-workflow.test.ts: it never starts on a
+# pull request event and never checks out a pull request's code; the list reads
+# it from git as text, and the checks job lays it over main's files as data,
+# where scripts/intake/review/load-guard.mjs refuses to load any of it as code;
+# every job runs on GitHub's hosted Ubuntu, and the checks job alone uses a
+# cache, for pnpm and before it fetches the change; only the post job can write,
+# on main alone, with no agent and no plan token; that token is a secret of the
+# intake-agents environment, which admits only main, and only the three agent
 # steps read it; the agents run with no shell, no web tool and no write tool
 # (scripts/intake/shadow/agent.mjs).
 
 on:
-  schedule:
-    - cron: "19,49 * * * *"
   workflow_dispatch:
     inputs:
       items:
@@ -46,7 +48,7 @@ env:
 
 jobs:
   list:
-    name: ${{ github.event_name == 'schedule' && 'Every 30 minutes' || 'Manual request' }} · List reviews
+    name: Manual request · List reviews
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -190,10 +192,74 @@ jobs:
           path: ${{ runner.temp }}/list
           retention-days: 14
 
-  review:
+  checks:
     needs: list
     if: ${{ needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
-    name: ${{ github.event_name == 'schedule' && 'Every 30 minutes' || 'Manual request' }} · Review ${{ matrix.pick.index }}
+    name: Manual request · Main's checks ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      HEAD: ${{ matrix.pick.head }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &checks-checkout
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *checks-checkout
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # Main's own packages, from main's own lockfile and with no install script,
+      # before any file of the change is on this machine. A trial compares with
+      # main as it was, in a folder of its own beside the checkout that runs it.
+      - name: Lay out main with its packages
+        run: |
+          if [ -n "$VERSIONS$MAIN_THEN" ] && [ -z "$MAIN_THEN" ]; then
+            echo "::error::This trial's pick names no commit of main, and today's main may hold the answer."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/tree" "${MAIN_THEN:-HEAD}"
+          pnpm --dir "$RUNNER_TEMP/tree" install --frozen-lockfile --ignore-scripts
+      - name: Fetch the version as git objects
+        run: git fetch origin --no-tags --no-write-fetch-head "$HEAD"
+      - name: Run main's checks over it, loading none of it as code
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          node scripts/intake/review/checks.ts --tree "$RUNNER_TEMP/tree" --head "$HEAD" --out "$RUNNER_TEMP/out/checks-$INDEX.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-checks-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  review:
+    needs: [list, checks]
+    # A version whose checks did not end is not read, and keeps no other from its reading.
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Review ${{ matrix.pick.index }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment: intake-agents
@@ -230,15 +296,29 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: outside-review-list
           path: ${{ runner.temp }}/list
+      # A job before that failed may have left no artifact; the next step then finds no answer to build on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-checks-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/before
+          merge-multiple: true
+      - name: Write what this reader gets, with no model
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/before" "$RUNNER_TEMP/out"
+          node scripts/intake/review/gate.ts input --role reviewer --index "$INDEX" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/before" --out "$RUNNER_TEMP/input.txt"
+      - if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
       # A trial's reader gets main's files as they were at its version's moment,
       # outside the checkout: today's main may hold the change itself. The
       # agent's fence closes every folder but the one named here.
       - name: Name the files of main the reader may open
+        if: ${{ steps.input.outputs.wanted == 'true' }}
         run: &reader-files |
           files="$GITHUB_WORKSPACE"
           if [ -n "$VERSIONS$MAIN_THEN" ]; then
@@ -253,12 +333,12 @@ jobs:
           fi
           echo "READER_FILES=$files" >> "$GITHUB_ENV"
       - name: Reviewer, with file reads of main alone
+        if: ${{ steps.input.outputs.wanted == 'true' }}
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
-          mkdir -p "$RUNNER_TEMP/out"
           node scripts/intake/shadow/agent.mjs --role reviewer --batch "$NUMBER" \
-            --input "$RUNNER_TEMP/list/material/$INDEX/text.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reviewer-home" \
+            --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
             --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
             --out "$RUNNER_TEMP/out/review-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-reviewer-$INDEX.json"
       - if: ${{ always() }}
@@ -269,10 +349,90 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  second:
-    needs: [list, review]
+  look:
+    needs: [list, checks, review]
     if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
-    name: ${{ github.event_name == 'schedule' && 'Every 30 minutes' || 'Manual request' }} · Second reading ${{ matrix.pick.index }}
+    name: Manual request · Look at ${{ matrix.role }} ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: intake-agents
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+        role: [states, callers, rules]
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      NUMBER: ${{ matrix.pick.number }}
+      ROLE: ${{ matrix.role }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+      LIST_ATTEMPT: ${{ needs.list.outputs.attempt }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &look-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *look-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: outside-review-list
+          path: ${{ runner.temp }}/list
+      # A job before that failed may have left no artifact; the next step then finds no answer to build on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-{checks,first}-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/before
+          merge-multiple: true
+      - name: Write what this reader gets, with no model
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/before" "$RUNNER_TEMP/out"
+          node scripts/intake/review/gate.ts input --role "$ROLE" --index "$INDEX" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/before" --out "$RUNNER_TEMP/input.txt"
+      - if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      - name: Name the files of main the reader may open
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: *reader-files
+      - name: One focused reader, with file reads of main alone
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          node scripts/intake/shadow/agent.mjs --role "$ROLE" --batch "$NUMBER" \
+            --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
+            --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --out "$RUNNER_TEMP/out/look-$ROLE-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-$ROLE-$INDEX.json"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-look-${{ matrix.pick.index }}-${{ matrix.role }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  second:
+    needs: [list, checks, review, look]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Second reading ${{ matrix.pick.index }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment: intake-agents
@@ -313,17 +473,18 @@ jobs:
         with:
           name: outside-review-list
           path: ${{ runner.temp }}/list
-      # A review that failed may have left no artifact; the next step then finds no answer to check.
+      # A job before that failed may have left no artifact; the next step then finds no answer to build on.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: outside-review-first-${{ matrix.pick.index }}
-          path: ${{ runner.temp }}/first
+          pattern: outside-review-{checks-${{ matrix.pick.index }},first-${{ matrix.pick.index }},look-${{ matrix.pick.index }}-*}
+          path: ${{ runner.temp }}/before
           merge-multiple: true
-      - name: Write what the second reader gets, with no model
+      - name: Write what this reader gets, with no model
         id: input
         run: |
-          node scripts/intake/review/gate.ts second --text "$RUNNER_TEMP/list/material/$INDEX/text.txt" \
-            --review "$RUNNER_TEMP/first/review-$INDEX.json" --out "$RUNNER_TEMP/second.txt"
+          mkdir -p "$RUNNER_TEMP/before" "$RUNNER_TEMP/out"
+          node scripts/intake/review/gate.ts input --role confirmer --index "$INDEX" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/before" --out "$RUNNER_TEMP/input.txt"
       - if: ${{ steps.input.outputs.wanted == 'true' }}
         run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
       - name: Name the files of main the reader may open
@@ -334,9 +495,8 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
-          mkdir -p "$RUNNER_TEMP/out"
           node scripts/intake/shadow/agent.mjs --role confirmer --batch "$NUMBER" \
-            --input "$RUNNER_TEMP/second.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/confirmer-home" \
+            --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
             --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
             --out "$RUNNER_TEMP/out/second-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-confirmer-$INDEX.json"
       - if: ${{ always() }}
@@ -348,10 +508,10 @@ jobs:
           retention-days: 14
 
   decide:
-    needs: [list, review, second]
+    needs: [list, checks, review, look, second]
     # A list this attempt did not run was decided in its own attempt already.
     if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.any == 'true' && needs.list.outputs.attempt == github.run_attempt }}
-    name: ${{ github.event_name == 'schedule' && 'Every 30 minutes' || 'Manual request' }} · Decide with no model
+    name: Manual request · Decide with no model
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -384,7 +544,7 @@ jobs:
           path: ${{ runner.temp }}/list
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: outside-review-{first,second}-*
+          pattern: outside-review-{checks,first,look,second}-*
           path: ${{ runner.temp }}/answers
           merge-multiple: true
       - id: decide
@@ -408,7 +568,7 @@ jobs:
   post:
     needs: decide
     if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.posts == 'true' && !inputs.versions && github.ref == 'refs/heads/main' }}
-    name: ${{ github.event_name == 'schedule' && 'Every 30 minutes' || 'Manual request' }} · Post reviews
+    name: Manual request · Post reviews
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     # GitHub refuses a comment or a label on a pull request to a token

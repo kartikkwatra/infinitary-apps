@@ -400,7 +400,12 @@ async function everyReadMarked({ rule, kinds, own }: Home & { rule: string }) {
         const lines = sent.filter((each) => each.typed || each.notes > 0);
         expect(thread).toHaveLength(lines.length);
         for (const [index, each] of lines.entries()) {
-          const unmarked = unmarkedReply(savedLine(each));
+          // A brief leaves out the settings a reply sent untouched (replacementBrief.test.ts).
+          const line = savedLine(each);
+          const unmarked = unmarkedReply({
+            ...line,
+            answers: line.answers?.filter(({ changed }) => changed),
+          });
           const text = thread[index]?.text ?? "";
           if (ordinary) expect(text, said(each)).toBe(unmarked);
           else expectMarked(text, unmarked, each, said(each));

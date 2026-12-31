@@ -17,7 +17,7 @@ import {
 } from "@shared/devices";
 import { REMOTE_LOGIN_TIME_LIMIT_MS } from "@shared/remoteLogin";
 import { type CaptainAction, captainActionResult } from "@shared/requiredActions";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AdminConnection, readAdminStep, runAdminStep } from "./adminSteps";
 
 // docs/required-actions.md, “Running from another computer”: a paired window
@@ -42,6 +42,9 @@ vi.mock("@core/devices/ssh", async (original) => ({
   runSsh: run,
 }));
 
+beforeEach(() => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
 afterEach(() => {
   run.mockReset();
   vi.restoreAllMocks();
@@ -410,7 +413,7 @@ describe("the window's administrator step", () => {
         return { code: null, stopped: "inactive", stdout: "", stderr: "" };
       });
       const result = await runAdminStep(f.connection, program, await f.read(), bytes);
-      expect(result).toBe(signedIn ? "password" : "unreachable");
+      expect(result).toBe(signedIn ? "password" : "timeout");
       expect(write).not.toHaveBeenCalled();
       expect(activity.end).not.toHaveBeenCalled();
       expect(f.requests.every((request) => request.kind === "read")).toBe(true);
@@ -507,12 +510,13 @@ describe("the window's administrator step", () => {
         expect(writes).toEqual([`${value}\n`]);
         expect(bytes.every((byte) => byte === 0)).toBe(true);
         expect(f.completed).toEqual([]);
+        vi.mocked(console.warn).mockClear();
         continue;
       }
       const result = await runAdminStep(f.connection, program, offer, bytes);
       expect(result).toBe(
         {
-          closed: "unreachable",
+          closed: "timeout",
           rejected: "password",
           changed: "changed",
           switch: "changed",
@@ -523,6 +527,11 @@ describe("the window's administrator step", () => {
           lost: "unknown",
         }[event],
       );
+      const word = "An administrator step over SSH did not finish: ";
+      expect(vi.mocked(console.warn).mock.calls).toEqual(
+        result === "done" ? [] : [[`${word}${result}.`]],
+      );
+      vi.mocked(console.warn).mockClear();
       const success = event === "success" || event.startsWith("sudo-rs");
       const permit = success || ["failure", "lost"].includes(event);
       expect(writes).toEqual(

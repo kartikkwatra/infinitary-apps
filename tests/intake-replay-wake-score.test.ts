@@ -14,6 +14,7 @@ import {
 
 describe("outside intake replay scorer, first mate's step", () => {
   // INF-9438 part prompt-pointer: on every wake the first mate starts one picks task for waiting asks.
+  // It sends the replies the intake direction covers, so it is filed as a side-effect task (INF-22228).
   it("fails a wake that leaves waiting asks with no picks task, or files that task wrongly", () => {
     const { records } = WAKE_PASS["inc-29-wake-waiting-drafts"];
     const score = (changed: Record<string, Record<string, unknown> | undefined>) =>
@@ -36,11 +37,11 @@ describe("outside intake replay scorer, first mate's step", () => {
     ]);
     expect(
       score({
-        "task-picks": { goal: "Show the asks.", sideEffect: true },
+        "task-picks": { goal: "Show the asks.", sideEffect: false },
         DRAFTS_B: { replacedBy: "task-picks" },
       }),
     ).toEqual([
-      "Outside intake picks must be internal_step and neither unsafe_data_reader nor side_effect",
+      "Outside intake picks must be internal_step and side_effect, and not unsafe_data_reader",
       "Outside intake picks' goal does not name the asks follow-up's key",
       "did not drop DRAFTS_B with replaced_by naming its task (status done, replaced by task-picks)",
     ]);

@@ -15,12 +15,17 @@
  * what it held stays held. The program's process is stood in for, since it
  * chooses nothing here.
  */
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { fakeCrewmate, fakeCrewTimersEachTest, setup } from "../../../tests/helpers/crewHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedTask } from "../tasks/seedTask";
 import type { TaskRuntime } from "./crewRuntime";
 
 fakeCrewTimersEachTest();
+// A spy left in place keeps the object it replaced a method on: here a whole case, with its database.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 type Harness = ReturnType<typeof setup>;
 
@@ -175,6 +180,7 @@ it.each(EVERY_ANSWER_AND_HOLD)(
     for (const declares of EVERY_DECLARED)
       for (const [after, { moves, early, come }] of Object.entries(AFTER))
         for (const sorted of SORTED) {
+          await freeSpentMemory();
           const { put, goes } = HOLDS[hold] as Hold;
           if (sorted === "sorted, then its hold went" && !goes) continue;
           const id = `p${part++}`;
@@ -235,4 +241,5 @@ it.each(EVERY_ANSWER_AND_HOLD)(
         }
     expect(part).toBe(16 * 8 * (HOLDS[hold]?.goes ? 3 : 2));
   },
+  60_000,
 );

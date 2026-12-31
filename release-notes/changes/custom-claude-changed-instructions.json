@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "custom-claude-changed-instructions",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A custom Claude connection keeps answering after an update or a restart",
+      "body": "On a custom Anthropic Messages connection, your first mate or a crewmate could be refused on every request once the app’s instructions or tools had changed since the conversation began, as an update, a runbook or a restart can do. The conversation now goes on, and one that was already stuck goes on with your next message.",
+      "noPicture": "The conversation simply goes on; no view changes.",
+      "noDocsSite": "The custom connection page describes setting one up, not what the app sends when a conversation goes on.",
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "custom-claude-picture-check",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A custom Claude model that reasons during its check is marked as reading pictures",
+      "body": "Before, such a model was saved as unable to read pictures. If yours does not say Reads pictures, press Edit on the connection and then Save, changing nothing, to check it again.",
+      "noPicture": "The same Reads pictures tag appears; it now appears for more models.",
+      "noDocsSite": "The pages say what the tag means, which stays the same.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

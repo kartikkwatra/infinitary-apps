@@ -39,6 +39,7 @@ export const TRIGGERS = Object.freeze([
   "Requested App Store",
   "Requested Play upload",
   "Requested Play move",
+  "Requested Play listing",
   "Every four hours",
   "Every 30 minutes",
   "Every 15 minutes",

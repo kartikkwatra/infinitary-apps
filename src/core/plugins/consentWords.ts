@@ -8,6 +8,7 @@ import {
   saidMark,
   saidSentence,
 } from "@shared/i18n/said";
+import type { ItemReach } from "@shared/listingShare";
 import { isPanelChange, type PanelChangeName, panelChangeLabel } from "@shared/panelChanges";
 import {
   type ConsentSummary,
@@ -351,8 +352,12 @@ function row(label: Parameters<typeof saidMark>[0], value: string): string {
   return `${saidMark(label, "dt")}${value}`;
 }
 
+/** What a changed copy asks for beyond before, a line each (docs/listing-share.md, "Bringing changes in"). */
+export const askedLines = (more: ItemReach): string[] =>
+  permissionLines(more).slice(more.reads.length + more.views.length > 0 ? 0 : 1);
+
 /** One line per permission under a panel's name on a runbook's card: what it reads, uses, moves and changes. */
-function permissionLines(summary: ConsentSummary): string[] {
+function permissionLines(summary: ItemReach): string[] {
   const reads = readList(summary);
   return [
     saidMark(
@@ -369,7 +374,7 @@ function permissionLines(summary: ConsentSummary): string[] {
 }
 
 /** What a panel reads, in the captain's words, as one list. */
-function readList(summary: ConsentSummary): SaidPart | undefined {
+function readList(summary: Pick<ConsentSummary, "reads" | "views">): SaidPart | undefined {
   return readsSaid(summary.reads, summary.views);
 }
 
@@ -468,6 +473,6 @@ function escapeHtml(text: string): string {
 }
 
 /** The settings a panel may change, in the order it names them, each one the host allows. */
-function changesOf(summary: ConsentSummary): PanelChangeName[] {
+function changesOf(summary: Pick<ConsentSummary, "actions">): PanelChangeName[] {
   return summary.actions.filter(isPanelChange);
 }

@@ -10,15 +10,17 @@ import {
 } from "@shared/listings";
 import { listingReportPage } from "@shared/releaseTracking";
 import { runbookName } from "@shared/runbookWords";
+import type { LinkedItem, SharedCopy } from "@shared/sharedCopies";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design/core/Button";
 import { focusWithRing } from "../design/focus";
-import { isView } from "../devices/viewWords";
+import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import { AddressLink, openPage } from "./AddressLink";
 import { Chevron } from "./Chevron";
 import { LINE } from "./CommunityLists";
-import { refusalWords } from "./communityWords";
+import { CopyStory, copyLine } from "./CopyStory";
+import { bringPress, mineStandsLine, refusalWords } from "./communityWords";
 import { crewReachWords } from "./crewReachWords";
 import {
   MORE_SHOWN,
@@ -31,6 +33,7 @@ import {
 import { ListedSide, useListedStands } from "./ListedStands";
 import { PanelPicture } from "./PanelPicture";
 import { FileButtons, useFileReader } from "./RunbookFiles";
+import { ShareSaid, useShare } from "./ShareItem";
 import { ROW_GAP, SectionLabel } from "./settingRows";
 import type { Community } from "./useCommunity";
 import "./communityLists.css";
@@ -105,6 +108,7 @@ export function CommunityItem({
   const about = look?.about;
   const gone = shown?.state === "refused" && ["withdrawn", "unlisted"].includes(shown.why);
   const author = row?.author ?? item.author;
+  const own = community.mine?.find((one) => one.kind === kind && one.listing === id);
   const again = () => {
     // Try again goes as it is pressed, so its focus needs another place.
     if (back.current) focusWithRing(back.current);
@@ -156,6 +160,7 @@ export function CommunityItem({
       {row?.kind === "panel" && !gone && (
         <PanelPicture row={row} reading={community.find.readings + tries} whole />
       )}
+      {own?.copy && <OwnCopy item={own} copy={own.copy} community={community} />}
       <div
         className="fm-item-part"
         data-shared-details={shown?.state ?? "reading"}
@@ -189,6 +194,59 @@ export function CommunityItem({
         <More author={row?.author ?? ""} rows={about.more} onOpen={onOpen} />
       )}
     </section>
+  );
+}
+
+/** How the person's own item stands beside this shared copy of it. */
+function OwnCopy({
+  item,
+  copy,
+  community,
+}: {
+  item: LinkedItem;
+  copy: SharedCopy;
+  community: Community;
+}) {
+  const thisMac = useShellStore((s) => s.thisMac);
+  const line = useRef<HTMLParagraphElement>(null);
+  const sharing = useShare();
+  const off = isView(thisMac) && changesOff(thisMac) ? changesOffWords(thisMac) : undefined;
+  const bring = !isView(thisMac) || thisMac.bringsShared ? bringPress(item) : undefined;
+  const said = sharing.line(item);
+  /** A press that took its own button away leaves the focus on the line it changed. */
+  const again = async () => {
+    await community.readMine();
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body && line.current) focusWithRing(line.current);
+    });
+  };
+  return (
+    <div className="fm-item-part" data-own-copy="">
+      <SectionLabel>{m.communityCopyYoursSide()}</SectionLabel>
+      <div className="fm-item-own" data-setting-row="">
+        <div className="fm-item-own-line">
+          <p ref={line} tabIndex={-1}>
+            {item.open === undefined ? copyLine(item) : mineStandsLine(item)}
+          </p>
+          {bring && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={bring.name}
+              pending={sharing.pending(item, "bring")}
+              disabled={sharing.busy}
+              off={off !== undefined}
+              note={off}
+              onClick={() => void sharing.share(item, "bring").then(again)}
+            >
+              {bring.label}
+            </Button>
+          )}
+        </div>
+        {said?.failed && <ShareSaid line={said} />}
+        <CopyStory item={item} copy={copy} off={off} kept={again} />
+      </div>
+    </div>
   );
 }
 
@@ -358,6 +416,11 @@ function About({ row, about }: { row: ListedRow; about: ListedAbout | undefined 
                   tabIndex={at === VERSIONS_SHOWN ? -1 : undefined}
                 >
                   {versionLine(one)}
+                  {one.note ? (
+                    <span className="fm-item-version-note" data-shared-version-note="">
+                      {one.note}
+                    </span>
+                  ) : null}
                 </p>
               ))}
           {!all && versions.length > VERSIONS_SHOWN && (

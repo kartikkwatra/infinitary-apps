@@ -6,12 +6,21 @@
  * the second rejects is dropped. "A second disagreement on one request, a
  * third request on one pull request" go to the crew; and "nothing is posted or labeled while its
  * setting is off", while each update or reply is answered "once". "At most 60 reviews a day, rereads
- * included, 3 at once" is counted beside them. Each check runs the shipped scripts over every case up
+ * included, 3 at once" is counted beside them. By their answer of Dec 30, 2026, "several readers each
+ * look for one kind of fault" beside the reviewer, and main's own checks and "who the commits belong
+ * to" count too: what any of them holds against a version keeps it from passing. So do its size and
+ * its age, above which readers who can run nothing passed faults. Each check runs the shipped scripts over every case up
  * to a bound and works out what may happen from those words.
  */
 
 import { describe, expect, it } from "vitest";
-import type { Review, Second } from "../scripts/intake/review/decide";
+import {
+  type Look,
+  MOST_BEHIND,
+  MOST_PASSED,
+  type Review,
+  type Second,
+} from "../scripts/intake/review/decide";
 import { postReviews, savePulls } from "../scripts/intake/review/post.mjs";
 import { keepRead, owedReviews, type Read, roomFor } from "../scripts/intake/review/queue";
 import { type Comment, readThread, stateOf } from "../scripts/intake/review/thread.mjs";
@@ -19,11 +28,13 @@ import { TRIAL_AT_ONCE } from "../scripts/intake/review/trial";
 import { syncWaiting } from "../scripts/intake-labels.mjs";
 import { applyMark } from "../scripts/triage-mark.mjs";
 import {
+  checked,
   decideOn,
   FILE,
   FINDING,
   facts,
   HOLDS,
+  look,
   REQUEST_URL,
   review,
   second,
@@ -163,7 +174,7 @@ describe("a decision", () => {
               : [],
           verdict: found || stays ? "changes" : "pass",
         });
-        const checked: Second = second({
+        const confirmed: Second = second({
           readAll: each.whole !== "the second did not",
           findings: found ? [{ ...HOLDS, ...found[2] }] : [],
           requests: open.map(({ id }) => ({ id, agrees: each.agrees })),
@@ -183,7 +194,7 @@ describe("a decision", () => {
             inGitHub: each.inGitHub ? [".github/labels.yml"] : [],
           }),
           review: reviewed,
-          second: checked,
+          second: confirmed,
         });
         seen[said.outcome] = (seen[said.outcome] ?? 0) + 1;
 
@@ -254,6 +265,175 @@ describe("a decision", () => {
     for (const outcome of ["pass", "accept", "request", "answer", "wait"])
       expect(seen[outcome], outcome).toBeGreaterThan(5);
   }, 60_000);
+
+  // What one focused reader found, what the last reader made of it, and what that means for the
+  // version by the plan's words. "the next one's" is the next focused reader's finding.
+  type Means = "nothing" | "stands" | "a doubt" | "not whole" | "no answer";
+  const LOOKED: Record<string, { gave: Look | null; made?: object; repeats?: true; means: Means }> =
+    {
+      "finds nothing": { gave: look(), means: "nothing" },
+      "finds a fault": { gave: look({ findings: [FINDING] }), made: {}, means: "stands" },
+      "is wrong about an ordinary one": {
+        gave: look({ findings: [FINDING] }),
+        made: { verdict: "fails" },
+        means: "nothing",
+      },
+      "is wrong about a serious one": {
+        gave: look({ findings: [{ ...FINDING, severity: "serious" }] }),
+        made: { verdict: "fails" },
+        means: "a doubt",
+      },
+      "is doubted": {
+        gave: look({ findings: [FINDING] }),
+        made: { verdict: "cannot-tell" },
+        means: "a doubt",
+      },
+      "repeats the next one's": {
+        gave: look({ findings: [FINDING] }),
+        repeats: true,
+        means: "nothing",
+      },
+      "read a part": { gave: look({ readAll: false }), means: "not whole" },
+      "never answered": { gave: null, means: "no answer" },
+    };
+  const MAIN_SAYS = {
+    "main's checks pass": checked(),
+    "one of them refuses it": checked({ refused: [{ check: "page-notes", said: "docs/a.md:3" }] }),
+    "git cannot merge it": checked({ merges: false }),
+    "they read another version": checked({ head: "c".repeat(40) }),
+    "they never ended": null,
+  };
+
+  it("passes only what no focused reader, no check of main's and no commit holds back, over every set of three readers", () => {
+    const wrong: string[] = [];
+    const seen: Record<string, number> = {};
+    let cases = 0;
+    const kinds = Object.keys(LOOKED);
+    for (const each of every({
+      first: kinds,
+      next: kinds,
+      last: kinds,
+      main: Object.keys(MAIN_SAYS) as (keyof typeof MAIN_SAYS)[],
+      unlinked: [false, true],
+      accepted: [false, true],
+      large: [false, true],
+      old: [false, true],
+    })) {
+      cases++;
+      const readers = [each.first, each.next, each.last].map((name) => LOOKED[name]!);
+      const at = readers.map(
+        (_, reader) => readers.slice(0, reader).filter((one) => one.gave?.findings.length).length,
+      );
+      const judged = readers.flatMap(({ gave, made, repeats }, reader) => {
+        if (!gave?.findings.length) return [];
+        const next = (reader + 1) % readers.length;
+        const of = readers[next]!.gave?.findings.length ? at[next] : at[reader];
+        return [{ ...HOLDS, index: at[reader]!, ...(repeats ? { verdict: "repeats", of } : made) }];
+      }) as Second["findings"];
+      const said = decideOn({
+        facts: facts({
+          accepted: each.accepted,
+          agreedIssues: [12],
+          unlinked: each.unlinked ? ["d".repeat(40)] : [],
+          code: each.large ? MOST_PASSED + 1 : MOST_PASSED,
+          behind: each.old ? MOST_BEHIND + 1 : MOST_BEHIND,
+        }),
+        checks: MAIN_SAYS[each.main],
+        review: review({
+          criteria: {
+            ...review().criteria,
+            need: { kind: "issue", issue: 12, where: "", why: "It waits." },
+          },
+        }),
+        looks: readers.map(({ gave }) => gave),
+        second: second({ findings: judged }),
+      });
+      seen[said.outcome] = (seen[said.outcome] ?? 0) + 1;
+
+      const means = new Set<Means>(readers.map((one) => one.means));
+      // One that repeats must repeat a finding the last reader judged by itself.
+      if (
+        readers.some(({ repeats }, reader) => {
+          const next = readers[(reader + 1) % readers.length]!;
+          return repeats && (next.repeats || !next.gave?.findings.length);
+        })
+      )
+        means.add("a doubt");
+      const unread = ["they read another version", "they never ended"].includes(each.main);
+      const holds = each.main !== "main's checks pass" || each.unlinked;
+      const right =
+        unread || means.has("no answer")
+          ? "unfinished"
+          : means.has("not whole") || means.has("a doubt")
+            ? "crew"
+            : means.has("stands")
+              ? "request"
+              : holds || ((each.large || each.old) && each.accepted)
+                ? "crew"
+                : each.large || each.old
+                  ? "accept"
+                  : "pass";
+      if (said.outcome !== right)
+        wrong.push(`${JSON.stringify(each)}: ${said.outcome}, not ${right}`);
+      if ((said.body ?? "").includes("infinitary-review-pass") !== (right === "pass"))
+        wrong.push(`${JSON.stringify(each)}: a mark of a pass`);
+    }
+    expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
+    // 8 answers for each of 3 readers, 5 of main's checks, linked or not, accepted or not, small or not, new or not.
+    expect(cases).toBe(8 ** 3 * 5 * 2 * 2 * 2 * 2);
+    for (const outcome of ["pass", "accept", "request", "crew", "unfinished"])
+      expect(seen[outcome], outcome).toBeGreaterThan(5);
+  });
+
+  // The plan's words on an update: nothing new is asked about a line already read unless both readers
+  // call it serious, and "nothing left open" is what a pass needs.
+  it("never passes an update with a fault the last reader holds on a changed line, or one any reader calls serious", () => {
+    const SAID = ["holds", "holds, serious", "fails", "cannot-tell", "repeats"] as const;
+    const finding = {
+      line: ["changed", "already read"] as const,
+      severity: ["ordinary", "serious"] as const,
+      said: SAID,
+      of: [0, 1, 2],
+    };
+    const one = [...every(finding)].filter(({ said, of }) => said === "repeats" || of === 0);
+    const wrong: string[] = [];
+    let [cases, passed] = [0, 0];
+    for (const first of one)
+      for (const next of one)
+        for (const last of one) {
+          cases++;
+          const all = [first, next, last];
+          const { outcome } = decideOn({
+            facts: facts({ kind: "update", fresh: { [FILE]: [[41, 41]] } }),
+            review: review(),
+            looks: all.map(({ line, severity }) =>
+              look({ findings: [{ ...FINDING, line: line === "changed" ? 41 : 35, severity }] }),
+            ),
+            second: second({
+              findings: all.map(({ said, of }, index) => ({
+                index,
+                verdict: said === "holds, serious" ? "holds" : said,
+                serious: said === "holds, serious",
+                ...(said === "repeats" ? { of } : {}),
+              })) as Second["findings"],
+            }),
+          });
+          // What the last reader says of each fault, by itself or through the one it repeats.
+          const meant = all.map(({ said, of }) => (said === "repeats" ? all[of]!.said : said));
+          const clear = all.every(
+            ({ line, severity }, at) =>
+              severity === "ordinary" &&
+              (meant[at] === "fails" || (meant[at] === "holds" && line === "already read")),
+          );
+          if (outcome === "pass") passed++;
+          if ((outcome === "pass") !== clear)
+            wrong.push(`${JSON.stringify(all)}: ${outcome}, ${clear ? "clear" : "not clear"}`);
+        }
+    expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
+    // 2 lines and 2 severities, each with 4 verdicts or a repeat of any of the 3, for 3 findings.
+    expect(cases).toBe((2 * 2 * 7) ** 3);
+    expect(passed).toBeGreaterThan(5);
+  });
 });
 
 describe("the queue and the posting step", () => {

@@ -527,8 +527,8 @@ jobs:
           BASE: ${{ needs.batch.outputs.base }}
         run: node scripts/windows-paths.ts --base "$BASE"
 
-  # The Windows installer, built and checked on a fresh Windows 11 virtual
-  # machine (windows.yml, docs/windows.md), when the batch reaches it.
+  # The Windows installer, built and checked on fresh hosted Windows
+  # machines (windows.yml, docs/windows.md), when the batch reaches it.
   windows:
     needs: windows-paths
     if: ${{ needs.windows-paths.outputs.windows == 'true' }}
@@ -537,12 +537,6 @@ jobs:
     with:
       trigger: ${{ inputs.trigger }}
       ref: ${{ inputs.head }}
-      # Its fresh Windows 11 jobs start after a release's and before every
-      # request's.
-      queue: batch
-      # The fork has no Windows 11 machine, so its two fresh Windows 11 jobs
-      # would wait until GitHub cancels them and hold the batch.
-      hosted: ${{ github.repository == 'kartikkwatra/infinitary-apps' }}
 
   # Whether the batch can skip the desktop sweep (scripts/batch-desktop-paths.ts).
   # A job of its own with no install: every desktop lane waits on it.
@@ -647,11 +641,10 @@ jobs:
     needs: desktop-paths
     if: ${{ needs.desktop-paths.outputs.desktop-skip != 'true' }}
     name: ${{ format('{0} · Watch for a stop', inputs.trigger) }}
-    # A reading every half minute on a kind of its own, which the project's home sends
-    # to the PC's Linux places, leaving GitHub's Linux machines to the
-    # batch's checks (docs/public-ci.md, "The project's own Linux jobs").
-    # Only this project's own batch branches reach this file.
-    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').watch || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    # A reading every half minute, on GitHub's hosted Linux whatever a
+    # variable says, so a batch never waits for a machine of the project's
+    # own (docs/public-ci.md, "The project's own Linux jobs").
+    runs-on: ubuntu-24.04
     continue-on-error: true
     outputs:
       stop: ${{ steps.watch.outputs.stop }}

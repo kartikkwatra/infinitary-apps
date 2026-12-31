@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Chính những nơi này, từ bất kỳ tác vụ nào, cho đến khi gỡ bỏ trong Cài đặt",
   "allowDetailMore": "Sẽ hỏi lại khi đến {amount}",
   "allowDetailNoLimit": "Làm đến khi xong mà không hỏi lại",
+  "allowDetailProject": "Mọi tác vụ trong {project}, cho đến khi bạn kết thúc trong Cài đặt",
   "allowDetailShort": {
     "plural": "uses",
     "other": "Đúng lần đọc này, tối đa {uses} lần"
@@ -30,6 +31,7 @@
   "allowReachAlwaysAction": "Áp dụng cho mọi lần dùng hành động này, từ bất kỳ tác vụ nào, cho đến khi bạn gỡ bỏ trong Cài đặt.",
   "allowReachAlwaysActions": "Áp dụng cho mọi lần dùng các hành động này, từ bất kỳ tác vụ nào, cho đến khi bạn gỡ bỏ trong Cài đặt.",
   "allowReachAlwaysSecret": "Áp dụng cho mọi chương trình trong mọi tác vụ, cho đến khi bạn tắt trong Cài đặt.",
+  "allowReachEachProject": "Áp dụng cho mọi chương trình trong mọi tác vụ thuộc dự án của mỗi dòng được chọn, cho đến khi bạn kết thúc trong Cài đặt.",
   "allowReachEachTask": "Áp dụng cho mọi chương trình trong tác vụ của mỗi dòng được chọn, cho đến khi tác vụ đó đóng.",
   "allowReachHere": "Áp dụng cho {place}, từ bất kỳ tác vụ nào, cho đến khi bạn gỡ bỏ trong Cài đặt.",
   "allowReachHereChanges": "Áp dụng cho mọi thao tác thêm hoặc thay đổi trong {project}, từ bất kỳ tác vụ nào, cho đến khi bạn gỡ bỏ trong Cài đặt.",
@@ -37,6 +39,7 @@
   "allowReachHereRows": "Áp dụng cho các yêu cầu được chọn và những yêu cầu sau này ở cùng nơi đó, từ bất kỳ tác vụ nào, cho đến khi bạn gỡ bỏ trong Cài đặt.",
   "allowReachMore": "Áp dụng cho tác vụ này và các phần của nó, tối đa {amount}.",
   "allowReachNoLimit": "Áp dụng cho tác vụ này và các phần của nó, cho đến khi tác vụ đóng.",
+  "allowReachProjectSecret": "Áp dụng cho mọi chương trình trong mọi tác vụ của {project}, cho đến khi bạn kết thúc trong Cài đặt.",
   "allowReachRequest": "Chỉ áp dụng cho một yêu cầu này.",
   "allowReachRun": "Chỉ áp dụng cho lần chạy này.",
   "allowReachShort": {
@@ -57,9 +60,11 @@
   "allowReachTickedRuns": "Áp dụng cho mỗi lần chạy được chọn, chỉ lần này.",
   "allowRowAlways": "Luôn luôn",
   "allowRowAlwaysHere": "Luôn luôn tại đây",
+  "allowRowEachProject": "Trong từng dự án",
   "allowRowEachTask": "Trong từng tác vụ",
   "allowRowMore": "Thêm {amount}",
   "allowRowNoLimit": "Không giới hạn cho tác vụ này",
+  "allowRowProject": "Trong dự án này",
   "allowRowShort": {
     "plural": "minutes",
     "other": "Trong {minutes} phút"
@@ -89,6 +94,9 @@
   "allowWhyAsksEach": "Bạn đã đặt bí mật này hỏi mỗi lần trong Cài đặt.",
   "allowWhyEnded": "Lần cho phép trước của bạn cho tác vụ này đã kết thúc.",
   "allowWhyEndedChanged": "Lần cho phép của bạn cho tác vụ này kết thúc khi hành động thay đổi.",
+  "allowWhyEndedProject": "Lần cho phép trước của bạn cho dự án này đã kết thúc.",
+  "allowWhyEndedProjectPolicy": "Chính sách của quản trị viên đã tắt lần cho phép của bạn cho dự án này.",
+  "allowWhyEndedProjectSettings": "Bạn đã kết thúc lần cho phép cho dự án này trong Cài đặt.",
   "allowWhyEndedRule": "Lần cho phép của bạn cho tác vụ này kết thúc khi bạn đổi quy tắc của hành động này trong Cài đặt.",
   "allowWhyEndedSettings": "Bạn đã kết thúc lần cho phép cho tác vụ này trong Cài đặt.",
   "allowWhyFirst": "Tác vụ này chưa từng hỏi điều này.",
@@ -97,10 +105,13 @@
     "other": "Tác vụ này chưa từng hỏi điều này. Hôm nay bạn đã cho phép {count} tác vụ khác, nhưng chỉ riêng các tác vụ đó."
   },
   "allowWhyOnce": "Lần cho phép gần nhất của bạn cho tác vụ này là “Chỉ lần này”.",
+  "allowWhyOnlyAnswers": "Tác vụ này hỏi bạn chỉ vì ban đầu nó không được phép thay đổi bất cứ điều gì.",
   "allowWhyOtherComputer": "Lần cho phép của bạn cho tác vụ này áp dụng cho máy tính khác.",
   "allowWhyOtherPlace": "Lần cho phép của bạn cho tác vụ này áp dụng cho nơi khác.",
   "allowWhyOtherRequest": "Lần cho phép của bạn cho tác vụ này không áp dụng cho yêu cầu này.",
+  "allowWhyOtherRequestProject": "Lần cho phép của bạn cho dự án này không áp dụng cho yêu cầu này.",
   "allowWhyOtherSecret": "Lần cho phép của bạn cho tác vụ này áp dụng cho bí mật khác.",
   "allowWhyReplaced": "Bí mật này đã được thay sau khi bạn cho phép tác vụ này.",
+  "allowWhyReplacedProject": "Bí mật này đã được thay sau khi bạn cho phép dự án này.",
   "allowWhyReviewed": "Rà soát tự động không cho qua, nên hỏi bạn."
 }

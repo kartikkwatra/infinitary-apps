@@ -49,6 +49,7 @@ export function MenuSplit({
   picked,
   onClear,
   onOpen,
+  onPointed,
   children,
 }: {
   /** Names this menu's parts in the page: `data-<mark>-split`, `-hairline` and `-menu`. */
@@ -64,6 +65,7 @@ export function MenuSplit({
   picked: boolean;
   onClear: () => void;
   onOpen?: () => void;
+  onPointed?: () => void;
   children: SplitHalf;
 }) {
   const [open, setOpen] = useState(false);
@@ -194,7 +196,14 @@ export function MenuSplit({
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      <MenuCascade open={open} label={menuLabel} items={items} trigger={trigger} onClose={close} />
+      <MenuCascade
+        open={open}
+        label={menuLabel}
+        items={items}
+        trigger={trigger}
+        onClose={close}
+        onPointed={onPointed}
+      />
     </span>
   );
 }

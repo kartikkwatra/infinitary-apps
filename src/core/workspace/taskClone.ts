@@ -1,5 +1,6 @@
 import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { withoutSignIn } from "@shared/forge";
 import { saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { KeyedTurns } from "../keyedTurns";
@@ -10,7 +11,6 @@ import {
   keepCloneSettings,
   noteBroughtTip,
   ownGitDir,
-  withoutSignIn,
 } from "./cloneSettings";
 import { git, inheritWorktreeRemotes, taskRemoteName } from "./git";
 import {
@@ -248,16 +248,16 @@ export async function strayCloneTips(cwd: string): Promise<string[]> {
 }
 
 /**
- * Runs `use` while the project's repository holds `tree`, one written in the
+ * Runs `work` while the project's repository holds `tree`, one written in the
  * working copy at `cwd` and on no commit yet; a worktree's is there already.
  */
-export async function withTree<T>(cwd: string, tree: string, use: () => Promise<T>): Promise<T> {
+export async function withTree<T>(cwd: string, tree: string, work: () => Promise<T>): Promise<T> {
   const clone = taskCloneAt(cwd);
-  if (!clone) return use();
+  if (!clone) return work();
   const ref = cloneTreeRefFor(clone.taskId);
   await localFetch(clone.repoDir, await cloneRepository(cwd), [`+${tree}:${ref}`]);
   try {
-    return await use();
+    return await work();
   } finally {
     await git(clone.repoDir, ["update-ref", "-d", ref]);
   }

@@ -22,6 +22,7 @@ import { parseStableCardId, resolveFirstmateCardId } from "../pi/cardTool";
 import { decidedCardWidth } from "../pi/cardWidth";
 import type { WritingModel } from "../session/session";
 import type { EmittedCardInput } from "../session/tools";
+import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { TaskService } from "../tasks/taskService";
 import { LocalMergeConflict } from "../workspace/localLand";
 import { answeredQuestionRefusal } from "./answeredQuestion";
@@ -44,6 +45,11 @@ import { emittedSettleFacts, settleFactsTargetOf } from "./settleCardFacts";
  */
 
 export { cardEmitter, FIRSTMATE_CARD_PREFIX } from "./cardIds";
+
+/** The lane a card's choice is handed on: the first mate's for its own card, else its task's; empty on a card with neither. */
+export function choiceLane(card: Pick<Card, "id" | "taskId">): string {
+  return card.id.startsWith(FIRSTMATE_CARD_PREFIX) ? FIRSTMATE_RECIPIENT : (card.taskId ?? "");
+}
 
 /** A decision (a card with actions) shows before a note; the host's own cards sit above both. */
 function cardPriority(input: Pick<EmittedCardInput, "actions">): number {
@@ -253,7 +259,11 @@ export class CardEmits {
    * could never see come true is refused with its fix (`checkPutOffUntil`),
    * a close of the card's own task among them.
    */
-  private putOffsChecked(input: EmittedCardInput, ownTask: string | undefined): EmittedCardInput {
+  private putOffsChecked(
+    input: EmittedCardInput,
+    ownTask: string | undefined,
+    author: EmitContext["author"],
+  ): EmittedCardInput {
     if (!input.actions.some((action) => action.until)) return input;
     const actions = input.actions.map((action) => {
       const until = action.until;
@@ -268,6 +278,7 @@ export class CardEmits {
         // i18n-exempt: names the field in a refusal served only to the author's model
         `action "${action.id}"'s until`,
         ownTask,
+        author,
       );
       if ("refusal" in checked)
         throw new Error(`Card refused: ${checked.refusal} Nothing was shown.`);
@@ -307,7 +318,7 @@ export class CardEmits {
         `Action "${write.id}" asks to send a crewmate's write, which only that crewmate's card may.`,
       );
     }
-    input = this.putOffsChecked(input, context.taskId);
+    input = this.putOffsChecked(input, context.taskId, context.author);
     const settle = input.actions.find((action) => settleEffectOf(action) || mergeEffectOf(action));
     if (settle && !context.taskId) {
       throw new Error(
@@ -783,6 +794,7 @@ export function buildEmittedCard(
       return {
         id: action.id,
         label: action.label,
+        ...(action.follows ? { follows: action.follows } : {}),
         variant: danger
           ? ("danger" as const)
           : action.default

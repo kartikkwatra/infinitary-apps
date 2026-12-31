@@ -2,13 +2,14 @@
  * The labels that sort outside issues and pull requests (docs/public-ci.md,
  * "Intake"), the one rule the two required checks share for "waiting on
  * author": a pull request waits on its author while either check fails, and
- * goes back to triage once both pass, and the reading of the maintainer's
+ * goes back to triage once both pass, the reading of the maintainer's
  * crew's updates that the Careful review check and the failed-check note
- * share.
+ * share, and the reading of the files a pull request's own change edits that
+ * the check-file flag, the start of outside checks and GitHub's side of
+ * intake share.
  *
- * The workflows that run this (contributor-agreement.yml,
- * careful-review-check.yml, failed-checks.yml) check out only this project's
- * own copy of this file, never the pull request's code.
+ * The workflows that run this check out only this project's own copy of
+ * this file, never the pull request's code.
  */
 
 export const NEEDS_TRIAGE = "needs triage";
@@ -145,6 +146,51 @@ export async function requiredStates({ github, owner, repo, sha }) {
   // GitHub lists a commit's statuses newest first; the first of each name is its state.
   return REQUIRED.map((name) => statuses.find((each) => each.context === name)?.state);
 }
+
+/** The most files GitHub's comparison of two versions names. Its answer does not say when it left some out. */
+const MOST_COMPARED = 300;
+
+const pathsOf = (files) => new Set(files.flatMap((file) => [file.filename, file.previous_filename ?? []].flat()));
+
+/**
+ * The files a pull request's newest version itself changes, in GitHub's rows; `complete`, whether those
+ * are certainly all of them; and `from`, the commit they count from.
+ *
+ * GitHub's file list for a pull request counts from the base commit GitHub keeps for it, which can stay
+ * an older main than the one its author merged in. The list then names main's own changes as the
+ * author's, and leaves out a change of main's that the author undid. GitHub's comparison with the base
+ * branch counts from the newest main the version holds, so it decides. The list stands in only for what
+ * a comparison has no room for, and only when it counts from the same commit. Where the two differ and
+ * an older base does not explain it, nothing says which one is right, so `complete` is false.
+ *
+ * `compare` reads one page of GitHub's comparison `BASE...HEAD`, and `list` its file list for the pull request.
+ */
+export async function ownFiles(pull, { compare, list }) {
+  const own = await compare(`${pull.base.ref}...${pull.head.sha}`, 1);
+  const listed = await list();
+  const from = own.merge_base_commit.sha;
+  const whole = own.files.length < MOST_COMPARED;
+  const listWhole = listed.length >= pull.changed_files;
+  const [paths, listedPaths] = [pathsOf(own.files), pathsOf(listed)];
+  const listHoldsAll = [...paths].every((path) => listedPaths.has(path));
+  if (whole && listWhole && listHoldsAll && paths.size === listedPaths.size)
+    return { files: own.files, complete: true, from };
+  // From its second page on, a comparison gives no files, so GitHub need not work out a huge difference.
+  const listedFrom = (await compare(`${pull.base.sha}...${pull.head.sha}`, 2)).merge_base_commit.sha;
+  if (listedFrom === from)
+    return !whole && listHoldsAll
+      ? { files: listed, complete: listWhole, from }
+      : { files: own.files, complete: false, from };
+  const older = (await compare(`${listedFrom}...${from}`, 2)).status === "ahead";
+  return { files: own.files, complete: whole && older, from };
+}
+
+/** `ownFiles`' two reads of one pull request through actions/github-script's `github` client. */
+export const fileReads = ({ github, owner, repo, number }) => ({
+  compare: async (basehead, page) =>
+    (await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead, per_page: 1, page })).data,
+  list: () => github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: number, per_page: 100 }),
+});
 
 /**
  * Sets "waiting on author" on an outside pull request from the required

@@ -8,6 +8,7 @@ import {
 import Database from "better-sqlite3";
 import { type AppDatabase, readDatabaseSnapshot, schemaHistoryKnown } from "./db";
 import { limitLogFile, syncFoldsFully } from "./logFold";
+import { type PathFault, SavedDataCopyError } from "./temporaryFolder";
 
 /**
  * userData/knowledge/knowledge.db (docs/knowledge.md, "Where it is kept"):
@@ -404,11 +405,18 @@ export type SearchHit = { id: string; rank: number };
 
 /** Why this build cannot use the collection; knowledge alone is refused. */
 export class KnowledgeUnavailableError extends Error {
-  constructor(readonly reason: "newer" | "unreadable") {
+  /** `unchecked`: the check could not run, for `fault`, which may be gone at the next try. */
+  constructor(
+    readonly reason: "newer" | "unreadable" | "unchecked",
+    fault?: PathFault,
+  ) {
     super(
       reason === "newer"
         ? "Knowledge was saved by a newer version of the app, so this version leaves it untouched."
-        : "Knowledge could not be read, so this version leaves it untouched.",
+        : fault
+          ? // i18n-exempt: served to the agents, whose text stays English.
+            `Knowledge could not be checked at ${fault.path} (${fault.detail}). It is left untouched and tried again at its next use.`
+          : "Knowledge could not be read, so this version leaves it untouched.",
     );
     this.name = "KnowledgeUnavailableError";
   }
@@ -482,7 +490,9 @@ export class KnowledgeStore {
       let known: boolean;
       try {
         known = readDatabaseSnapshot(path, (db) => schemaHistoryKnown(db, MIGRATIONS.length));
-      } catch {
+      } catch (error) {
+        if (error instanceof SavedDataCopyError)
+          throw new KnowledgeUnavailableError("unchecked", error.fault);
         throw new KnowledgeUnavailableError("unreadable");
       }
       if (!known) throw new KnowledgeUnavailableError("newer");

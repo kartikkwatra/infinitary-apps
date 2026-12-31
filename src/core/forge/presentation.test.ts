@@ -214,7 +214,7 @@ describe("the layout GitHub can actually display", () => {
         ).toEqual([]);
         expect(inGrid(card)).toEqual([]);
         expect(figures(card).map((figure) => DomUtils.getText(figure))).toEqual(
-          Array(4).fill("The comparison"),
+          new Array(4).fill("The comparison"),
         );
         expect(
           DomUtils.findAll((node) => node.name === "img", parseDocument(card).children).map(
@@ -254,12 +254,12 @@ it("supplies the recording's measured duration and poster dimensions to the card
   const selected = story(["recording", "recording"], "private");
   const body = presentationCardBody(selected);
   expect(figures(body).map((figure) => Number(figure.attribs["data-inf-demo-duration"]))).toEqual(
-    Array(4).fill(DEMO_RECORDING.durationMs),
+    new Array(4).fill(DEMO_RECORDING.durationMs),
   );
   const images = DomUtils.findAll((node) => node.name === "img", parseDocument(body).children);
   expect(
     images.map((image) => [Number(image.attribs.width), Number(image.attribs.height)]),
-  ).toEqual(Array(4).fill([DEMO_POSTER.width, DEMO_POSTER.height]));
+  ).toEqual(new Array(4).fill([DEMO_POSTER.width, DEMO_POSTER.height]));
 });
 
 // INF-14580: the app says its note on a moved story once, and an older story's reader still sees it.
@@ -334,7 +334,7 @@ describe("the layout GitLab can actually display", () => {
           (node) => node.attribs.src,
         ),
       ),
-    ).toEqual(Array(2).fill(Array(2).fill(gitlabUrls.get(image))));
+    ).toEqual(new Array(2).fill(new Array(2).fill(gitlabUrls.get(image))));
   });
 
   // INF-290 F2: GitLab runs a description line that starts with a quick action when it saves it.

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "openrouter-spending-limit",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A used-up OpenRouter spending limit says so, and no longer asks you to sign in",
+      "body": "When a limit you set at OpenRouter runs out, Infinitary now names it. Work on that key waits until the limit resets or you raise it there, then goes on by itself. Before, it could ask you to sign in again, or keep trying. A lack of credits, a content check or a region block at OpenRouter is named for what it is too. This also covers a custom connection to openrouter.ai.",
+      "noPicture": "The card and lines look as they did; this changes what they say.",
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

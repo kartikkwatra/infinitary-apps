@@ -55,6 +55,15 @@ export function summaryAtLimit(request: ObservedRequest): boolean {
 }
 
 /**
+ * A summary call the provider refused for anything but its size: the same
+ * call again is refused again. A custom connection's smaller first try is not
+ * one, since the whole allowance was still to be tried.
+ */
+export function summaryRefused(request: ObservedRequest): boolean {
+  return request.summary === true && request.refused === true && !request.partialAllowance;
+}
+
+/**
  * A failed request the provider refused as too large: Pi's overflow reading,
  * and a request too big for the Codex client's connection, which it misses.
  */

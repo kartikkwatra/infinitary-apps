@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "mcp-connection-failure-words",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Adding an MCP server now says plainly why its address did not connect",
+      "body": "When an MCP server's address refused the connection or its certificate could not be verified, the form showed a technical message with an internal address or a command line hint in it. It now says that the server could not be reached, or that its certificate could not be verified. A server that redirects to another address now says only to add the address it ends at.",
+      "noPicture": "One line of text in the form changes, and the note says what it reads now.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

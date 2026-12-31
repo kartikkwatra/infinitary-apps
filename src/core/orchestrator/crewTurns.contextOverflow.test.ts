@@ -63,12 +63,14 @@ it("continues a crewmate whose turn overflowed in one fresh conversation that ke
   const opened = sessionSpecs[1]?.shape;
   expect(opened?.turns === "rolling" && opened.record.resume).toBeUndefined();
   expect(crewmate.dispose).toHaveBeenCalled();
-  // Its first turn says why, carries the brief, and the guidance the failed
-  // turn held goes once into the new conversation.
+  // Its first turn says why, carries the brief and then the goal as it stands
+  // now (#3666), and the guidance the failed turn held goes once into the new
+  // conversation.
   await vi.waitFor(() => expect(fresh.promptCalls).toHaveLength(1));
   const told = fresh.promptCalls[0] ?? "";
   expect(told).toContain("context limit");
-  expect(told.split("Goal: read every log part and report")).toHaveLength(2);
+  expect(told.split("Your task's brief, as you first received it:")).toHaveLength(2);
+  expect(told.split("Goal: read every log part and report")).toHaveLength(3);
   expect(told.split("include the second log folder too")).toHaveLength(2);
   expect(legacyStateOf(tasks.get(taskId))).toBe("running");
   // The recovery is not an outage of the provider, and nobody is woken for it.

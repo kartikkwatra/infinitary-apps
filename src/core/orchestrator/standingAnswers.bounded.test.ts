@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedTask } from "../tasks/seedTask";
 import { fixture, HOUR, T0 } from "./standingWork.fixture";
 
@@ -101,21 +102,22 @@ function play(waiting: boolean, answers: readonly Answer[]): string | undefined 
   return undefined;
 }
 
-it("shows a row on every beat until it is answered, and an answered one again by its doubling, in every order of answers", () => {
+it("shows a row on every beat until it is answered, and an answered one again by its doubling, in every order of answers", async () => {
   const broken: string[] = [];
   let cases = 0;
-  const every = (answers: Answer[]) => {
+  const every = async (answers: Answer[]) => {
     if (answers.length < SHOWN) {
-      for (const answer of ANSWERS) every([...answers, answer]);
+      for (const answer of ANSWERS) await every([...answers, answer]);
       return;
     }
     for (const waiting of [false, true]) {
       cases += 1;
       const wrong = play(waiting, answers);
       if (wrong) broken.push(wrong);
+      await freeSpentMemory();
     }
   };
-  every([]);
+  await every([]);
   expect(cases).toBe(2 * 7 ** SHOWN);
   expect({ count: broken.length, first: broken.slice(0, 5) }).toEqual({ count: 0, first: [] });
 }, 120_000);

@@ -222,7 +222,12 @@ describe("a wait with no card up, from its receipt to its turn's end", () => {
       "the captain put its card off",
       async (harness) => {
         const card = await asks(harness, [
-          { id: "mine", label: "I own it", default: true },
+          {
+            id: "mine",
+            label: "I own it",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
           { id: "later", label: "Not until I say so", until: { kind: "word" } },
         ]);
         harness.supervisor.cardActions.act(card, "later");
@@ -240,8 +245,13 @@ describe("a wait with no card up, from its receipt to its turn's end", () => {
     const told = await declares(await stopped(), {
       opens: async (harness) => {
         const card = await asks(harness, [
-          { id: "mine", label: "I own it", default: true },
-          { id: "yours", label: "You choose" },
+          {
+            id: "mine",
+            label: "I own it",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "yours", label: "You choose", follows: "Its author takes it from here." },
         ]);
         harness.supervisor.cardActions.replyToCard(card, "Who owned the last one?");
       },

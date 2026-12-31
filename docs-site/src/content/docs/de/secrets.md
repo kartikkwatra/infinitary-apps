@@ -21,8 +21,9 @@ Wenn dein erster Offizier auf einem Mac lebt, steht dort in der Zeile unter der 
 Auf einem Computer, der ihn steuert, nennt die Zeile stattdessen jenen Mac, etwa „Auf Mac mini aufbewahrt, wo dein erster Offizier lebt. Deine Crew nutzt sie, sieht sie aber nie.“
 Unter Linux und Windows steht dort, dass deine Crew sie nur mit deiner Freigabe nutzt, dass aber jedes Programm, das du ausführst, sie erreichen kann, solange der Geheimnisspeicher deines Systems entsperrt ist.
 
-Unter Linux ohne Bildschirm oder nach einem Start mit gesperrtem Schlüsselbund nutzt Infinitary nach dem Entsperren nach Möglichkeit das TPM des Computers.
-Ohne Geheimnisspeicher behält ein Computer mit aktivem TPM keine Kopie im Schlüsselbund.
+Unter Linux ohne Bildschirm oder nach einem Start mit gesperrtem Schlüsselbund nutzt Infinitary nach Möglichkeit das TPM des Computers.
+Ist der Schlüsselbund gesperrt, entsperre ihn vorher einmal.
+Ohne Geheimnisspeicher oder ohne Schlüsselbund behält ein Computer mit aktivem TPM keine Kopie im Schlüsselbund.
 Das TPM öffnet die Geheimnisse beim Start.
 Ab dann können Programme, die unter deinem Konto laufen, sie lesen.
 Verschlüssle die Festplatte, um sie bei einem Diebstahl des Computers zu schützen.
@@ -101,6 +102,7 @@ Die Karte sagt genau, was es erhalten würde:
 - **Führt aus**: der genaue Befehl.
 - **Läuft in**: der eigene Container oder die eigene virtuelle Maschine der Aufgabe, wenn ihre Befehle [dort laufen](/de/projects/#working-copies).
   Das Programm startet dort, und andere Programme darin sind während des Laufs nicht vom Geheimnis abgeschirmt.
+  In einer [Cloud-Sandbox](/de/projects/#cloud-sandboxes) verlässt das Geheimnis deine Computer, deshalb fragt Infinitary jedes Mal, was auch immer du vorher erlaubt hast.
 - **Grund des Crewmitglieds**: der Grund des Crewmitglieds, in seinen eigenen Worten.
 
 **Alles, was überprüft wurde** listet auf, was Infinitary am Programm überprüft hat und was es nicht überprüfen konnte.
@@ -112,7 +114,10 @@ Wähl dann:
   Es wird nur für die Aufgabe eines Crewmitglieds angeboten und nie für ein Geheimnis, das jedes Mal fragen soll.
   Du kannst es auch auf einem Telefon, Mac oder Windows-PC wählen, der Geheimnisse freigibt, sodass eine Reihe von Läufen einer Aufgabe dich nur einmal fragt.
   Läuft das Programm auf einem anderen Computer, der Arbeit ausführt, gilt es nur für die Läufe dieser Aufgabe auf diesem Computer, und die Zeile neben der Schaltfläche nennt den Computer.
-- **Immer erlauben** gibt es diesem Lauf und setzt jedes Geheimnis auf der Karte auf [Immer erlaubt](#always-allowed): jedes Programm, jede Aufgabe, jeder deiner Computer, bis du es in den Einstellungen ausschaltest.
+- **Für dieses Projekt erlauben** gibt es diesem Lauf und lässt jedes Programm in jeder Aufgabe dieses Projekts dieselben Geheimnisse erneut nutzen, auf jedem deiner Computer.
+  Das passt zu einem Geheimnis, nach dem jede neue Aufgabe eines Projekts fragt, und gilt, bis du es beendest ([Für ein Projekt erlaubt](#allowed-for-a-project)).
+  Es wird für eine Aufgabe in einem Projekt angeboten, in Infinitary auf dem Computer, auf dem dein erster Offizier lebt, oder auf einem Mac oder Windows-PC, der Nutzungen von Geheimnissen freigibt.
+- **Immer erlauben** gibt es diesem Lauf und setzt jedes Geheimnis auf der Karte auf [Immer erlaubt](#always-allowed): jede Aufgabe in jedem Projekt, bis du es in den Einstellungen ausschaltest.
   Es wird nur in Infinitary auf dem Computer angeboten, auf dem dein erster Offizier lebt.
 - **Nicht jetzt** lehnt ab, und der nächste Lauf fragt erneut.
 
@@ -137,7 +142,7 @@ Solange eine Anfrage wartet, zeigt Einstellungen → Geheimnisse sie ganz oben, 
 Fragen Crewmitglieder gleichzeitig nach mehreren Läufen, aus einer Aufgabe oder aus vielen, zeigt eine Karte jeden Lauf als eigene Zeile, mit der Aufgabe, die gefragt hat.
 Jede Zeile ist schon angehakt, und die Zahl über den Schaltflächen sagt, wie viele du erlaubst; nimm den Haken bei einem Lauf weg, den du nicht willst.
 Eine Bestätigung erlaubt jeden angehakten Lauf, jeden genau so, wie seine Zeile ihn zeigt, und ein Lauf ohne Haken wird abgelehnt, was sein Crewmitglied erfährt.
-**Für jede Aufgabe erlauben** und **Immer erlauben** erscheinen nur, wenn jeder Lauf auf der Karte sie bekommen könnte.
+**Für jede Aufgabe erlauben**, **Für jedes Projekt erlauben** und **Immer erlauben** erscheinen nur, wenn jeder Lauf auf der Karte sie bekommen könnte.
 **Immer erlauben** setzt jedes Geheimnis, das die angehakten Läufe nennen, auf Immer erlaubt.
 Ein Lauf, der fragt, während die Karte offen ist, kommt dazu, und ein Klick auf die Karte, wie sie vorher war, bewirkt nichts; lies sie also noch einmal und wähle.
 Eine Anfrage, die Infinitary für sich selbst stellt und nicht für ein Crewmitglied, behält eine eigene Karte.
@@ -194,6 +199,22 @@ Der **Nutzungsverlauf** markiert jede solche Nutzung mit „Durch deine Einstell
 Ersetzen behält die Einstellung, Vergessen entfernt sie.
 Deine Organisation kann Immer erlaubt ausschalten; dann fragt jedes Geheimnis wieder, und die Einstellung kommt zurück, sobald die Richtlinie aufgehoben wird ([Infinitary in deiner Organisation verwalten](/de/manage-in-your-organization/)).
 
+## Für ein Projekt erlaubt {#allowed-for-a-project}
+
+**Für dieses Projekt erlauben** auf der Karte eines Geheimnisses ist ein Ja für ein Projekt: Jedes Programm in jeder seiner Aufgaben kann dieses Geheimnis ohne Karte nutzen.
+Eine Aufgabe in einem anderen Projekt fragt weiterhin, und eine Aufgabe, die du in ein anderes Projekt verschiebst, folgt ihrem neuen.
+Was das Geheimnis erhält, kann es behalten oder weitersenden, wie bei jedem Erlauben.
+
+Öffne die Zeile des Geheimnisses in Einstellungen → **Geheimnisse**, um unter **Nutzung durch die Crew** jedes Projekt zu sehen, in dem es erlaubt ist, mit dem Tag der letzten Nutzung.
+**Zugriff beenden** beendet es sofort, von jedem Computer aus, der deinen ersten Offizier steuert, und der nächste Lauf fragt wieder.
+Es endet auch, wenn du das Geheimnis ersetzt oder vergisst, wenn du das Projekt entfernst und wenn dein erster Offizier auf einen anderen Computer umzieht.
+Durch Zeitablauf endet es nie.
+
+Eine Nutzung mit mehreren Geheimnissen läuft ohne Karte, wenn jedes davon für seine Aufgabe erlaubt, für sein Projekt erlaubt oder auf Immer erlaubt gesetzt ist.
+Das ist dein Ja dazu, dass die Crew das Geheimnis in diesem Projekt nutzt, und zu dem, was das ausgibt; Senden, Deployen oder Veröffentlichen fragt weiterhin.
+Der **Nutzungsverlauf** markiert jede solche Nutzung mit „Für ihr Projekt erlaubt“.
+Deine Organisation kann das zusammen mit Immer erlaubt ausschalten; es kommt zurück, sobald die Richtlinie aufgehoben wird.
+
 ## Vom Telefon aus freigeben {#approve-from-your-phone}
 
 Du kannst eine Nutzung von deinem iPhone oder iPad aus erlauben, während du nicht an deinem Computer bist.
@@ -205,7 +226,7 @@ Du kannst eine Nutzung von deinem iPhone oder iPad aus erlauben, während du nic
 
 Von da an bietet die Karte einer Anfrage auf dem Telefon **Nur dieses Mal** und **Nicht jetzt** an, und **Für diese Aufgabe erlauben**, wenn die Karte es anbietet.
 Jedes Erlauben fragt nach Face ID, Touch ID oder dem Code des Telefons.
-Auf einem solchen Mac oder Windows-PC kannst du die Nutzung immer oder für 10 Minuten erlauben und dort bestätigen, selbst wenn der Computer deines ersten Offiziers keinen Bildschirm hat.
+Auf einem solchen Mac oder Windows-PC wählst du **Für dieses Projekt erlauben**, **Immer erlauben** oder **10 Minuten lang erlauben** und bestätigst dort, selbst wenn der Computer deines ersten Offiziers keinen Bildschirm hat.
 Ein Mac, der deinen ersten Offizier von woanders aus steuert, kann Nutzungen ebenfalls freigeben, auf dieselbe Weise eingerichtet in seiner Zeile.
 Ein Windows-PC kann das ebenfalls, mit Windows Hello für jedes Erlauben.
 Ist Windows Hello auf diesem PC nicht eingerichtet, sagt seine Zeile, dass du es dort zuerst einrichten sollst; dein Windows-Passwort gibt nie an seiner Stelle frei.
@@ -279,9 +300,9 @@ Auf einem solchen Windows-PC nennt der Hinweis, ein Passwort in den Windows-Eins
 Nach jedem Start von Infinitary erscheint er, sobald du in Windows-Sicherheit auf OK klickst, ohne ein Passwort einzugeben.
 **Geheimnis hinzufügen** und **Aus einem anderen Werkzeug übernehmen** sind aus, ebenso **Gibt Geheimnisse frei** in Einstellungen → **Geräte** auf diesem Computer, **entfernen** in **Gespeicherte Entscheidungen** und **Freigaben beenden**.
 **Verschlüsselte Sicherung speichern** und **Aus Sicherung wiederherstellen** sind ebenfalls aus, da beide brauchen, dass dieser Computer bestätigt, dass du es bist.
-Eine Nutzung, die eine gespeicherte Entscheidung abdeckt oder deren Geheimnisse alle auf Immer erlaubt stehen, läuft weiter.
+Eine Nutzung, die eine gespeicherte Entscheidung oder das Ja für ein Projekt abdeckt oder deren Geheimnisse alle auf Immer erlaubt stehen, läuft weiter.
 Wenn ein Telefon, Mac oder Windows-PC schon Geheimnisse freigibt, nennen der Bereich und jede wartende Nutzung es: Erlaube jede Nutzung von dort, einmal oder für ihre Aufgabe, und **Geheimnis hinzufügen** und **Aus einem anderen Werkzeug übernehmen** bleiben an.
-Auf einem Mac oder Windows-PC, der Freigaben erteilen kann, kannst du auch **Immer erlauben** oder **10 Minuten lang erlauben** wählen, wenn die Karte es anbietet, oder **Immer erlaubt** für einen Schlüssel ein- oder ausschalten.
+Auf einem Mac oder Windows-PC, der Freigaben erteilen kann, kannst du auch **Für dieses Projekt erlauben**, **Immer erlauben** oder **10 Minuten lang erlauben** wählen, wenn die Karte es anbietet, oder **Immer erlaubt** für einen Schlüssel ein- oder ausschalten.
 Wenn ein verknüpftes Fenster eines Macs oder Windows-PCs Freigaben erteilen kann, sind Entfernen und Freigaben beenden in den Geheimniseinstellungen des ersten Offiziers wieder verfügbar.
 Beantworte dort die Frage und öffne dann Geheimnisse auf dem genannten Computer, um mit dessen Touch ID, Passwort oder Windows Hello zu bestätigen.
 
@@ -323,6 +344,7 @@ Lebt dein erster Offizier auf einem Linux-Computer ohne Bildschirm, kann sich di
 Ist dieser Speicher GNOME Keyring, öffne **Einstellungen**, dann **Geheimnisse** auf dem Computer, von dem aus du deinen ersten Offizier steuerst: **Schlüsselbund einrichten** fragt zweimal nach einem neuen Schlüsselbund-Passwort, und **Entsperren** fragt nach dem Schlüsselbund-Passwort.
 Das Passwort geht einmal an den Computer ohne Bildschirm und wird nirgends aufbewahrt.
 Bei einem anderen Geheimnisspeicher sagt Geheimnisse, dass ihn nur der eigene Bildschirm dieses Computers öffnet.
+Hat dieser Computer ein funktionierendes TPM und noch keinen Schlüsselbund, nutzt Infinitary das TPM, und du musst keinen Schlüsselbund einrichten.
 
 Wenn Infinitary nicht mehr lesen kann, was es aufbewahrt hat, zeigt Geheimnisse **Wiederherstellung nötig** und erlaubt keine Nutzung.
 **Wiederherstellungsoptionen** öffnet **Sichern und Wiederherstellen**, um aus einer Sicherung wiederherzustellen.
@@ -344,7 +366,7 @@ Auch in einem anderen Fenster ohne Freigaberecht kannst du deinen ersten Offizie
 Nach deiner Bestätigung werden die Geheimnisse versiegelt übertragen, sodass nur der neue Computer sie öffnen kann.
 Ist der Schlüsselbund dieses Computers gesperrt, wenn dein erster Offizier dort startet, bittet dich eine Karte dort, ihn zu entsperren und **Erneut versuchen** zu drücken.
 Deine freigebenden Geräte ziehen mit, und ein Mac, den dein erster Offizier verlässt, wird eines davon.
-Gespeicherte Entscheidungen beginnen auf dem neuen Computer leer, und jedes Geheimnis fragt wieder, bis du es dort auf Immer erlaubt setzt.
+Gespeicherte Entscheidungen beginnen auf dem neuen Computer leer, und jedes Geheimnis fragt wieder, bis du es dort für ein Projekt erlaubst oder auf Immer erlaubt setzt.
 Bestätigst du nicht, bleibt dein erster Offizier, wo er ist.
 Ein älterer Computer, oder einer, der sie nicht aufbewahren kann, bekommt keine: Deine Geheimnisse bleiben dann auf dem Computer, den dein erster Offizier verlässt, und du fügst sie auf dem neuen erneut hinzu.
 

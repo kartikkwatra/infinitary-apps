@@ -550,6 +550,7 @@ function evidenceRelations(
     head?: string;
     noPicture?: string;
     afterApplicability?: string;
+    liveValidation?: { approvals?: unknown };
     views?: {
       id: string;
       kind: "changed" | "new";
@@ -628,7 +629,14 @@ function evidenceRelations(
   // Keep the existing whole-story storage/publication guard, not a work-item count.
   // String.length measures serialized UTF-16 code units, including JSON punctuation.
   // The app's note on a moved story is left out, so the move never refuses an approved story.
-  if (JSON.stringify({ ...draft, afterApplicability: undefined }).length > 60000)
+  // So are the check approvals the home copies from the validation record: no author can
+  // shorten them, the pull request never shows them, and the merge card's own limit bounds them.
+  const measured = {
+    ...draft,
+    afterApplicability: undefined,
+    liveValidation: draft.liveValidation && { ...draft.liveValidation, approvals: undefined },
+  };
+  if (JSON.stringify(measured).length > 60000)
     issue(
       "The story exceeds 60,000 UTF-16 code units of JSON, including its after-merge work and any packed map. Shorten descriptions, map fewer folders, or file the work as tasks first and list their keys instead; keep every authorized task and dependency.",
       [],

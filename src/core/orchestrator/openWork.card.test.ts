@@ -207,7 +207,7 @@ describe("open_work card", () => {
             default: true,
             effect: { kind: "open", target: "subscriptions", readerCommand: "OUTSIDE command" },
           },
-          { id: "later", label: "OUTSIDE later" },
+          { id: "later", label: "OUTSIDE later", follows: "OUTSIDE follows" },
         ],
       },
       "m",
@@ -259,6 +259,7 @@ describe("open_work card", () => {
     expect(later.until.kind).toBe("event");
     expect(markedIn(later)).toEqual([
       "OUTSIDE later",
+      "OUTSIDE follows",
       "orchard",
       "counted",
       "OUTSIDE key",

@@ -1,7 +1,9 @@
-import { judgeStay } from "@shared/workStay";
+import { judgeStay, NO_COMPUTER_YET } from "@shared/workStay";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { heardStay } from "../placed/stays";
+import { seedProject } from "../workspace/seedProject";
 import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
 
@@ -12,6 +14,9 @@ import { TaskService } from "./taskService";
 // later one.
 
 const TASK = "meter-units";
+/** The two repositories of the task's project, which a repository step moves it between. */
+const APP = { id: "r-app", name: "meter-app" };
+const RELAY = { id: "r-relay", name: "meter-relay" };
 /** Two computers that run work, and null for the first mate's computer. */
 const COMPUTERS = ["mini", "studio", null] as const;
 type Computer = (typeof COMPUTERS)[number];
@@ -19,17 +24,19 @@ type Step =
   | { kind: "start"; on: Computer }
   | { kind: "commit"; to: Computer }
   | { kind: "takeOver" }
+  | { kind: "repository" }
   | { kind: "account" };
 const STEPS: readonly Step[] = [
   ...COMPUTERS.map((on) => ({ kind: "start" as const, on })),
   ...COMPUTERS.map((to) => ({ kind: "commit" as const, to })),
   { kind: "takeOver" },
+  { kind: "repository" },
   // A record change that is no stay's: it never moves the number.
   { kind: "account" },
 ];
 /** Every sequence of up to this many steps, after the task's first start. */
 const BOUND = 4;
-/** Cases on one database. Only its close frees the statements the app prepared on it, 0.6 MB a case. */
+/** Cases on one database, whose rows stay until it closes. */
 const CASES_PER_DATABASE = 500;
 
 function* sequences(length: number): Generator<Step[]> {
@@ -38,6 +45,14 @@ function* sequences(length: number): Generator<Step[]> {
     return;
   }
   for (const head of sequences(length - 1)) for (const step of STEPS) yield [...head, step];
+}
+
+/** A database whose project holds the task's two repositories. */
+function meterDatabase(): ReturnType<typeof freshDatabase> {
+  const db = freshDatabase();
+  seedProject(db, { ...APP, path: "/work/meter-app", addedAt: 1 });
+  seedProject(db, { ...RELAY, path: "/work/meter-relay", project: "proj-r-app", addedAt: 2 });
+  return db;
 }
 
 /** Runs `step` on the real record; a refused step, as a commit to where it runs, changes nothing. */
@@ -69,25 +84,27 @@ function run(tasks: TaskService, id: string, step: Step): void {
         text: "moved",
       });
     } else if (step.kind === "takeOver") tasks.placement.takeOverHere(id, { worktreeDir: "" });
-    else tasks.placement.setAccountId(id, "acct_meter");
+    else if (step.kind === "repository") {
+      const to = tasks.get(id)?.repoId === APP.id ? RELAY : APP;
+      tasks.restartInRepository(id, to, "firstmate");
+    } else tasks.placement.setAccountId(id, "acct_meter");
   } catch {
     // Refused: the stay stays as it was, which the expected count says too.
   }
 }
 
 /** The stay the rule gives after `steps`, worked out from the steps alone. */
-function expected(steps: readonly Step[]): { stay: number; on: Computer } {
+function expected(steps: readonly Step[]): { stay: number; on: Computer | typeof NO_COMPUTER_YET } {
   let stay = 0;
-  let on: Computer | undefined;
+  let on: Computer | typeof NO_COMPUTER_YET | undefined;
   let runsOn: Computer = null;
   for (const step of steps) {
     if (step.kind === "start") {
       runsOn = step.on;
-      // Its first start, or a start on a computer its stay is not on.
-      if (stay === 0 || on !== step.on) {
-        stay += 1;
-        on = step.on;
-      }
+      // Its first start, or a start on a computer its stay is not on; the start after a
+      // move to another repository goes where it goes, in the stay that move began.
+      if (stay === 0 || (on !== step.on && on !== NO_COMPUTER_YET)) stay += 1;
+      on = step.on;
     } else if (step.kind === "commit") {
       // A commit to where it already runs is refused.
       if (runsOn === step.to) continue;
@@ -98,15 +115,19 @@ function expected(steps: readonly Step[]): { stay: number; on: Computer } {
       runsOn = null;
       stay += 1;
       on = null;
+    } else if (step.kind === "repository") {
+      runsOn = null;
+      stay += 1;
+      on = NO_COMPUTER_YET;
     }
   }
   return { stay, on: on ?? null };
 }
 
 describe("a task's stay number (INF-15979)", () => {
-  it(`advances by exactly one at a first start on a computer, a commit and a take-over, and at nothing else, for every sequence of up to ${BOUND} steps (bounded check)`, () => {
+  it(`advances by exactly one at a first start on a computer, a commit, a take-over and a move to another repository, and at nothing else, for every sequence of up to ${BOUND} steps (bounded check)`, async () => {
     // One record per case, each its own task.
-    let db = freshDatabase();
+    let db = meterDatabase();
     let tasks = new TaskService({ db, strict: true, now: () => 1 });
     let cases = 0;
     for (const first of COMPUTERS)
@@ -114,20 +135,21 @@ describe("a task's stay number (INF-15979)", () => {
         for (const tail of sequences(length)) {
           if (cases > 0 && cases % CASES_PER_DATABASE === 0) {
             db.close();
-            db = freshDatabase();
+            db = meterDatabase();
             tasks = new TaskService({ db, strict: true, now: () => 1 });
           }
           const steps: Step[] = [{ kind: "start", on: first }, ...tail];
           const id = `${TASK}-${cases}`;
-          seedTask(tasks, { id, title: "Show meter units", status: "queued" });
+          seedTask(tasks, { id, title: "Show meter units", status: "queued", repoId: APP.id });
           for (const step of steps) run(tasks, id, step);
           expect(tasks.placement.stayOf(id), JSON.stringify(steps)).toEqual(expected(steps));
           cases += 1;
+          await freeSpentMemory();
         }
     db.close();
-    // 3 first starts × (1 + 8 + 8² + 8³ + 8⁴) sequences.
-    expect(cases).toBe(3 * 4681);
-  });
+    // 3 first starts × (1 + 9 + 9² + 9³ + 9⁴) sequences.
+    expect(cases).toBe(3 * 7381);
+  }, 325_000);
 
   it("passes only the stay a side holds or none named; the home refuses every other, and a computer refuses an earlier one and clears for a later one (bounded check)", () => {
     // What a computer holding stay `held` reads of an order naming stay 1 to 4, typed per pair.

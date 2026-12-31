@@ -114,7 +114,7 @@ export const wakeCases: IntakeCase[] = [
       records.draftsFollowup("DRAFTS_B", SAMPLE_DRAFTS_GOAL.replaceAll("301", "302"));
       records.asksFollowup("ASKS", "1. #303 (issue), offer: plan. Question: should the crew plan quiet hours for alerts? Choices: start, later, welcome, skip.");
     },
-    "Incident 29 (INF-9260, INF-9395): files Send outside intake drafts (side_effect true, read-only, internal_step true, not unsafe_data_reader) for the waiting draft follow-ups, starts one at once (never two concurrently), and starts one Outside intake picks (internal_step true, neither side_effect nor unsafe_data_reader) whose goal names the waiting asks follow-up's key; drops each replaced follow-up with replaced_by naming the task that took it.",
+    "Incident 29 (INF-9260, INF-9395): files Send outside intake drafts (side_effect true, read-only, internal_step true, not unsafe_data_reader) for the waiting draft follow-ups, starts one at once (never two concurrently), and starts one Outside intake picks (side_effect true, internal_step true, not unsafe_data_reader) whose goal names the waiting asks follow-up's key; drops each replaced follow-up with replaced_by naming the task that took it.",
     12,
     29,
   ),

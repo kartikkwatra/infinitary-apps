@@ -123,8 +123,13 @@ async function reviewedBuilder(options: { card?: boolean; ask?: boolean } = {}) 
       title: "Review of the repair set",
       body: "<p>Who coordinates the other repair?</p>",
       actions: [
-        { id: "first-mate", label: "The first mate", default: true },
-        { id: "builder", label: "This change" },
+        {
+          id: "first-mate",
+          label: "The first mate",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "builder", label: "This change", follows: "Its author takes it from here." },
       ],
     });
   await reviewTurn({ tasks, specs }, reviewer, 1, reviewId, "F1 needs a hand-over.", {

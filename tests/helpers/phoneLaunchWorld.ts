@@ -10,11 +10,14 @@ import type { PersonalSnapshot } from "@shared/personal/manifest";
 import { MOCK_PROVIDER_ID } from "../e2e/mockModels";
 import { fillMapPart } from "./architectureMap";
 import { budgetTimer } from "./budgets";
+import { launchMap } from "./launchMap";
+import { launchOrderPage } from "./launchOrderPage";
+import { LAUNCH_WORDS, type LaunchWords } from "./launchWords";
 import { buildPanelLibrary } from "./phonePanels";
 import { scratchDir } from "./scratchDirs";
 
 /**
- * The App Store pictures' computer (docs/ios.md, "The pictures"): the launch video's made-up work, as the website's
+ * The store pictures' computer (docs/ios.md, "The pictures"; docs/android/store-capture.md): the launch video's made-up work, as the website's
  * launch recordings stage it, on the phone check's disposable test home. Everything here is invented: a launch with
  * eight crewmates, a game's weekend playtest, a seed shop's returns, a plant shop's Monday sales report and a running
  * club's panel. Nothing reaches a real project, account or sign-in.
@@ -24,11 +27,6 @@ import { scratchDir } from "./scratchDirs";
 export const LAUNCH_HOME_NAME = "Mac mini";
 /** The two other computers the vendor picture shows beside it. */
 export const LAUNCH_COMPUTERS = ["Linux VPS", "Windows PC"] as const;
-
-export const LAUNCH_ASK = "Continue the remaining work for our launch";
-export const LAUNCH_REPLY = "Eight crewmates are on the launch.";
-const MOVE_ASK = "Run the social posts on the Linux VPS and the demo on the Windows PC";
-const MOVE_REPLY = "Five crewmates moved to your other computers.";
 
 /** The launch video's models, each as the person's subscriptions name it, served by the test home's stand-in. */
 export const LAUNCH_MODELS = [
@@ -44,25 +42,19 @@ type LaunchModel = (typeof LAUNCH_MODELS)[number]["id"];
 
 /** The eight launch tasks and their models, in the order the launch recording starts them. */
 const LAUNCH_CREW: {
-  id: string;
-  title: string;
+  id: keyof LaunchWords["crew"];
   model: LaunchModel;
   on?: (typeof LAUNCH_COMPUTERS)[number];
 }[] = [
-  { id: "landing", title: "Write the landing page copy", model: "claude-opus-5.5" },
-  { id: "email", title: "Draft the launch email", model: "gpt-6.1-sol" },
-  { id: "social", title: "Write three social posts", model: "grok-4.7", on: "Linux VPS" },
-  { id: "press", title: "Draft the press release", model: "claude-sonnet-5.5", on: "Linux VPS" },
-  { id: "demo", title: "Script the demo video", model: "gpt-6.1-terra", on: "Windows PC" },
-  { id: "faq", title: "Write the launch FAQ", model: "claude-haiku-5.5" },
-  { id: "listing", title: "Refresh the store listing", model: "gpt-6-luna", on: "Windows PC" },
-  { id: "support", title: "Brief the support team", model: "grok-4.7", on: "Linux VPS" },
+  { id: "landing", model: "claude-opus-5.5" },
+  { id: "email", model: "gpt-6.1-sol" },
+  { id: "social", model: "grok-4.7", on: "Linux VPS" },
+  { id: "press", model: "claude-sonnet-5.5", on: "Linux VPS" },
+  { id: "demo", model: "gpt-6.1-terra", on: "Windows PC" },
+  { id: "faq", model: "claude-haiku-5.5" },
+  { id: "listing", model: "gpt-6-luna", on: "Windows PC" },
+  { id: "support", model: "grok-4.7", on: "Linux VPS" },
 ];
-
-/** What each crewmate is doing now, the line its summary shows. */
-const NOW: Record<string, string> = {
-  social: "Writing the second post, about the crew working while you sleep.",
-};
 
 const PROJECTS = {
   launch: { name: "launch", key: "LCH" },
@@ -87,76 +79,111 @@ const question = (
     "</fieldset>",
   ].join("");
 
-const step = (i: number, x: number, head: string, line: string) =>
+/** A right-to-left card starts its steps at the right, where SVG text of that direction also starts. */
+const step = (i: number, x: number, head: string, line: string, back: 1 | -1) =>
   [
-    `<circle cx="${x + 16}" cy="22" r="15" fill="var(--accent-dim)" stroke="var(--accent)"/>`,
-    `<text x="${x + 16}" y="27" text-anchor="middle" font-size="14" fill="var(--accent)">${i}</text>`,
+    `<circle cx="${x + 16 * back}" cy="22" r="15" fill="var(--accent-dim)" stroke="var(--accent)"/>`,
+    `<text x="${x + 16 * back}" y="27" text-anchor="middle" font-size="14" fill="var(--accent)">${i}</text>`,
     `<text x="${x}" y="66" font-size="14" fill="var(--fg-1)">${head}</text>`,
     `<text x="${x}" y="88" fill="var(--fg-3)">${line}</text>`,
   ].join("");
 
 /** The deck's three cards, the launch video's deck part: a choice, a plan and a yes or no. */
-const DECK: { id: string; task: string; title: string; body: string; actions: EmittedAction[] }[] =
-  [
-    {
-      id: "plan",
-      task: "Plan a weekend playtest",
-      title: "Plan: a weekend playtest of the demo",
-      body: [
-        "<p>Twenty players try the demo over one weekend; it takes three steps.</p>",
-        '<figure aria-label="Three steps: invite twenty players, share the demo build, and read their notes on Monday.">',
-        '<svg viewBox="0 0 750 100" width="100%" role="img">',
-        '<path d="M48 22 H560" stroke="var(--line-2)" stroke-dasharray="4 5"/>',
-        step(1, 0, "Invite 20 players", "From the mailing list"),
-        step(2, 260, "Share the demo build", "With a short survey"),
-        step(3, 520, "Read their notes", "On Monday morning"),
-        "</svg></figure>",
-        question("day", "Which day should it start?", [
-          { value: "friday", label: "Friday evening" },
-          { value: "saturday", label: "Saturday morning", recommended: true },
-        ]),
-      ].join(""),
-      actions: [
-        { id: "defer", label: "Save and defer" },
-        { id: "approve-build", label: "Approve and build", default: true },
-      ],
-    },
-    {
-      id: "hero",
-      task: "Prototype the hero",
-      title: "Pick the hero for the demo",
-      body: [
-        "<p>I drew two heroes with their attacks; both play here at the game's speed.</p>",
-        question("hero", "Which hero goes in the demo?", [
-          { value: "knight", label: "Knight" },
-          { value: "mage", label: "Mage", recommended: true },
-        ]),
-      ].join(""),
-      actions: [
-        { id: "not-now", label: "Not now", declines: true },
-        { id: "use", label: "Use in the demo", default: true },
-      ],
-    },
-    {
-      id: "refund",
-      task: "Check the refund on order 1042",
-      title: "Refund $14 for order #1042?",
-      body: "<p>The game crashed on launch for this buyer, and their crash report matches a known bug.</p>",
-      actions: [
-        { id: "no", label: "No", declines: true },
-        { id: "yes", label: "Yes, refund", default: true },
-      ],
-    },
-  ];
+const deck = (
+  { plan, hero, refund }: LaunchWords,
+  rtl: boolean,
+): {
+  id: string;
+  task: string;
+  title: string;
+  body: string;
+  actions: EmittedAction[];
+}[] => [
+  {
+    id: "plan",
+    task: plan.task,
+    title: plan.title,
+    body: [
+      `<p>${plan.lead}</p>`,
+      `<figure aria-label="${plan.picture}">`,
+      '<svg viewBox="0 0 750 100" width="100%" role="img">',
+      `<path d="${rtl ? "M702 22 H190" : "M48 22 H560"}" stroke="var(--line-2)" stroke-dasharray="4 5"/>`,
+      ...plan.steps.map(([head, line], i) =>
+        rtl ? step(i + 1, 750 - i * 260, head, line, -1) : step(i + 1, i * 260, head, line, 1),
+      ),
+      "</svg></figure>",
+      question("day", plan.question, [
+        { value: "friday", label: plan.friday },
+        { value: "saturday", label: plan.saturday, recommended: true },
+      ]),
+    ].join(""),
+    actions: [
+      { id: "defer", label: plan.defer },
+      { id: "approve-build", label: plan.approve, default: true },
+    ],
+  },
+  {
+    id: "hero",
+    task: hero.task,
+    title: hero.title,
+    body: [
+      `<p>${hero.lead}</p>`,
+      question("hero", hero.question, [
+        { value: "knight", label: hero.knight },
+        { value: "mage", label: hero.mage, recommended: true },
+      ]),
+    ].join(""),
+    actions: [
+      { id: "not-now", label: hero.notNow, declines: true },
+      { id: "use", label: hero.use, default: true },
+    ],
+  },
+  {
+    id: "refund",
+    task: refund.task,
+    title: refund.title,
+    body: `<p>${refund.lead}</p>`,
+    actions: [
+      { id: "no", label: refund.no, declines: true },
+      { id: "yes", label: refund.yes, default: true },
+    ],
+  },
+];
 
 // The sales report, the launch video's automation part: Mossgate Plants' revenue, Monday to Sunday.
 const BEFORE = [820, 910, 760, 1010, 1180, 1420, 880];
 const LAST = [940, 1080, 900, 1190, 1420, 1690, 1020];
 const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
-const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+/** The report's numbers as `language` writes them, in Latin digits as every one of the app's own numbers is. */
+const written = (language: string) => {
+  const tag = `${language}-u-nu-latn`;
+  // Arabic's own form spells out US$, which reads backwards beside a number in a right-to-left line.
+  const money = language === "ar" ? "en" : tag;
+  const dollars = new Intl.NumberFormat(money, {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: "narrowSymbol",
+    maximumFractionDigits: 0,
+  });
+  const cents = new Intl.NumberFormat(money, {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: "narrowSymbol",
+  });
+  const percent = new Intl.NumberFormat(tag, { style: "percent" });
+  const day = new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" });
+  return {
+    money: (n: number) => dollars.format(n),
+    price: (n: number) => cents.format(n),
+    percent: (n: number) => percent.format(n / 100),
+    // 9 November 2026 is a Monday.
+    days: LAST.map((_, i) => day.format(Date.UTC(2026, 10, 9 + i))),
+  };
+};
+type Written = ReturnType<typeof written>;
 const pct = (a: number, b: number) => Math.round(((a - b) / b) * 100);
 
-function salesChart(): string {
+function salesChart(words: LaunchWords["sales"], { money, days: names }: Written): string {
   const running = (a: number[]) => a.map((_, i) => sum(a.slice(0, i + 1)));
   const last = running(LAST);
   const before = running(BEFORE);
@@ -171,7 +198,7 @@ function salesChart(): string {
         `<path d="M${x0} ${y(v)} H${x1}" stroke="var(--line-1)" stroke-dasharray="2 4"/><text x="${x0 - 8}" y="${y(v) + 4}" text-anchor="end" font-family="var(--font-mono)" font-size="11" fill="var(--fg-3)">$${v / 1000}k</text>`,
     )
     .join("");
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+  const days = names
     .map(
       (d, i) =>
         `<text x="${x(i)}" y="${y0 + 20}" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--fg-3)">${d}</text>`,
@@ -181,8 +208,9 @@ function salesChart(): string {
   const lastEnd = y(last[6] ?? 0);
   const beforeEnd = y(before[6] ?? 0);
   return [
-    `<figure aria-label="Revenue added up day by day: last week ${money(sum(LAST))}, the week before ${money(sum(BEFORE))}; last week stayed ahead every day.">`,
-    '<svg viewBox="0 0 750 168" width="100%" role="img">',
+    `<figure aria-label="${words.picture(money(sum(LAST)), money(sum(BEFORE)))}">`,
+    // Time runs left to right in every language, so the words beside the last day start at its right.
+    '<svg viewBox="0 0 750 168" width="100%" role="img" style="direction:ltr">',
     '<defs><linearGradient id="mm-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ade80" stop-opacity="0.32"/><stop offset="1" stop-color="#4ade80" stop-opacity="0"/></linearGradient></defs>',
     grid,
     `<path d="M${x0} ${y0} H${x1}" stroke="var(--line-2)"/>`,
@@ -193,58 +221,63 @@ function salesChart(): string {
     last.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#4ade80"/>`).join(""),
     `<path d="M${end + 14} ${lastEnd} H${end + 22} V${beforeEnd} H${end + 14}" fill="none" stroke="#4ade80" stroke-width="1.5"/>`,
     `<text x="${end + 32}" y="${(lastEnd + beforeEnd) / 2 + 6}" font-size="18" font-weight="600" fill="#4ade80">+${money(sum(LAST) - sum(BEFORE))}</text>`,
-    `<text x="${end + 32}" y="${lastEnd - 4}" fill="var(--fg-1)">Last week ${money(sum(LAST))}</text>`,
-    `<text x="${end + 32}" y="${beforeEnd + 20}" fill="var(--fg-3)">Week before ${money(sum(BEFORE))}</text>`,
+    `<text x="${end + 32}" y="${lastEnd - 4}" fill="var(--fg-1)">${words.lastWeek(money(sum(LAST)))}</text>`,
+    `<text x="${end + 32}" y="${beforeEnd + 20}" fill="var(--fg-3)">${words.weekBefore(money(sum(BEFORE)))}</text>`,
     "</svg></figure>",
   ].join("");
 }
 
-const up = (n: number) => `<span class="mm-up">▲ ${n}%</span>`;
-const SALES_BODY = [
-  "<style>",
-  ".mm-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}",
-  ".mm-big{font-size:40px;line-height:1;font-weight:600;letter-spacing:-0.02em;color:var(--fg-1);font-variant-numeric:tabular-nums}",
-  ".mm-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(74,222,128,0.14);color:#4ade80;font-size:15px;font-weight:600;margin-bottom:4px}",
-  ".mm-sub{color:var(--fg-3);margin:6px 0 4px}",
-  ".mm-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}",
-  ".mm-tile{background:var(--bg-2);border:1px solid var(--line-1);border-radius:10px;padding:10px 12px}",
-  ".mm-k{color:var(--fg-3);font-size:11px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em}",
-  ".mm-v{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin-top:4px;color:var(--fg-1);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}",
-  ".mm-up{color:#4ade80;font-size:12.5px;font-weight:600}",
-  "</style>",
-  `<div class="mm-head"><span class="mm-big">${money(sum(LAST))}</span><span class="mm-pill">▲ ${pct(sum(LAST), sum(BEFORE))}% on the week before</span></div>`,
-  '<p class="mm-sub">Mossgate Plants revenue, Nov 9–15. Every day beat the same day the week before.</p>',
-  salesChart(),
-  '<div class="mm-tiles">',
-  `<div class="mm-tile"><div class="mm-k">Orders</div><div class="mm-v">236 ${up(pct(236, 207))}</div></div>`,
-  `<div class="mm-tile"><div class="mm-k">New customers</div><div class="mm-v">61 ${up(pct(61, 50))}</div></div>`,
-  '<div class="mm-tile"><div class="mm-k">Best seller</div><div class="mm-v">Monstera <span class="mm-up">38 sold</span></div></div>',
-  "</div>",
-].join("");
+const salesBody = (words: LaunchWords["sales"], write: Written) => {
+  const { money, percent } = write;
+  const up = (n: number) => `<span class="mm-up">▲ ${percent(n)}</span>`;
+  return [
+    "<style>",
+    ".mm-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}",
+    ".mm-big{font-size:40px;line-height:1;font-weight:600;letter-spacing:-0.02em;color:var(--fg-1);font-variant-numeric:tabular-nums}",
+    ".mm-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(74,222,128,0.14);color:#4ade80;font-size:15px;font-weight:600;margin-bottom:4px}",
+    ".mm-sub{color:var(--fg-3);margin:6px 0 4px}",
+    ".mm-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}",
+    ".mm-tile{background:var(--bg-2);border:1px solid var(--line-1);border-radius:10px;padding:10px 12px}",
+    ".mm-k{color:var(--fg-3);font-size:11px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em}",
+    ".mm-v{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin-top:4px;color:var(--fg-1);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}",
+    ".mm-up{color:#4ade80;font-size:12.5px;font-weight:600}",
+    "</style>",
+    `<div class="mm-head"><span class="mm-big">${money(sum(LAST))}</span><span class="mm-pill">▲ ${words.change(percent(pct(sum(LAST), sum(BEFORE))))}</span></div>`,
+    `<p class="mm-sub">${words.lead}</p>`,
+    salesChart(words, write),
+    '<div class="mm-tiles">',
+    `<div class="mm-tile"><div class="mm-k">${words.orders}</div><div class="mm-v">236 ${up(pct(236, 207))}</div></div>`,
+    `<div class="mm-tile"><div class="mm-k">${words.customers}</div><div class="mm-v">61 ${up(pct(61, 50))}</div></div>`,
+    `<div class="mm-tile"><div class="mm-k">${words.bestSeller}</div><div class="mm-v">${words.plant} <span class="mm-up">${words.sold}</span></div></div>`,
+    "</div>",
+  ].join("");
+};
 
 /** The running club's panel, the launch video's panels part. */
-const RUNS_PANEL = `import type { PanelProps } from "@infinitary/contracts";
+const runsPanel = ({
+  runs,
+}: LaunchWords) => `import type { PanelProps } from "@infinitary/contracts";
 import { MicroLabel, Row } from "@infinitary/ui";
 
-const RUNS = [
-  { title: "Easy · 4 mi", tone: "ok", trailing: "Mon 6 AM" },
-  { title: "Intervals · 6 × 800 m", tone: "busy", trailing: "Wed 6 PM" },
-  { title: "Long run · 12 mi", tone: "idle", trailing: "Sat 7 AM" },
-] as const;
+const RUNS = ${JSON.stringify(
+  runs.runs.map(([title, trailing], i) => ({ title, tone: ["ok", "busy", "idle"][i], trailing })),
+  null,
+  2,
+)} as const;
 
 export default function Panel(_props: PanelProps) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--text-sm)" }}>
-          <span style={{ color: "var(--fg-2)" }}>Club miles</span>
-          <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-1)" }}>86 / 120 mi</span>
+          <span style={{ color: "var(--fg-2)" }}>{${JSON.stringify(runs.miles)}}</span>
+          <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-1)" }}>{${JSON.stringify(runs.total)}}</span>
         </div>
         <div style={{ height: 4, borderRadius: "var(--radius-s)", background: "var(--bg-3)" }}>
           <div style={{ width: "72%", height: "100%", borderRadius: "var(--radius-s)", background: "var(--accent)" }} />
         </div>
       </div>
-      <MicroLabel count={RUNS.length}>This week</MicroLabel>
+      <MicroLabel count={RUNS.length}>{${JSON.stringify(runs.week)}}</MicroLabel>
       {RUNS.map((run) => (
         <Row key={run.title} title={run.title} tone={run.tone} trailing={run.trailing} />
       ))}
@@ -253,19 +286,18 @@ export default function Panel(_props: PanelProps) {
 }
 `;
 export const RUNS_PANEL_ID = "weekly-runs";
-export const RUNS_PANEL_TITLE = "This week's runs";
 
-const RETURNS_RISK = {
+const returnsRisk = ({ risks }: LaunchWords["returns"]) => ({
   declared: {
-    blast: { level: "low" as const, why: "The order page and the order's own states" },
-    behavior: { level: "medium" as const, why: "Adds a return a shopper chooses to start" },
-    undo: { level: "medium" as const, why: "Orders saved as return asked need a step back" },
-    evidence: { level: "low" as const, why: "One return recorded end to end in a test shop" },
-    sensitivity: { level: "high" as const, why: "Sends refunds through the payment provider" },
-    novelty: { level: "medium" as const, why: "New return form and refund code beside the order" },
-    deps: { level: "low" as const, why: "No new packages" },
+    blast: { level: "low" as const, why: risks.blast },
+    behavior: { level: "medium" as const, why: risks.behavior },
+    undo: { level: "medium" as const, why: risks.undo },
+    evidence: { level: "low" as const, why: risks.evidence },
+    sensitivity: { level: "high" as const, why: risks.sensitivity },
+    novelty: { level: "medium" as const, why: risks.novelty },
+    deps: { level: "low" as const, why: risks.deps },
   },
-};
+});
 
 /** The map part as the Advanced architecture runbook ships it, which a card copies whole. */
 export const MAP_PART = readFileSync(
@@ -308,6 +340,7 @@ export function phoneLaunchWorld(
   const card: Record<string, string> = {};
   const computers: Record<string, string> = {};
   const helpers: HelperRun[] = [];
+  let words = LAUNCH_WORDS.en as LaunchWords;
   const showOnly = async (shown: string[]) => {
     // Joining leaves its own note, which no picture shows: only the launch's cards stay.
     const launchCards = new Set(Object.values(card));
@@ -322,8 +355,14 @@ export function phoneLaunchWorld(
     async close() {
       await Promise.all(helpers.splice(0).map((run) => run.stop()));
     },
-    /** Everything but the other computers, before the phone joins, so its first read shows the launch. */
-    async seed() {
+    /** Everything but the other computers, before the phone joins, so its first read shows the launch. `asked` is a
+     * catalog tag, or empty for English. */
+    async seed(asked = "") {
+      const language = asked || "en";
+      const chosen = LAUNCH_WORDS[language];
+      if (!chosen) throw new Error(`The launch pictures have no words in ${language}`);
+      words = chosen;
+      const write = written(language);
       // Withdrawn by its author: a Got it would put the test home's own note in the conversation above the ask, and a
       // note only put aside still waits on the captain in Tasks.
       for (const open of await core.dispatch("inf:cards:list", []))
@@ -347,24 +386,25 @@ export function phoneLaunchWorld(
       const modelName = (id: LaunchModel) => LAUNCH_MODELS.find((each) => each.id === id)?.name;
 
       // The ask the launch video opens on, and the first mate's line beside it.
-      const ask = tasks.capture.openAsk({ id: "launch-ask", text: LAUNCH_ASK });
-      tasks.capture.setAskReply(ask.id, { text: LAUNCH_REPLY });
+      const ask = tasks.capture.openAsk({ id: "launch-ask", text: words.ask });
+      tasks.capture.setAskReply(ask.id, { text: words.reply });
 
       for (const crewmate of LAUNCH_CREW) {
         const id = `launch-${crewmate.id}`;
+        const title = words.crew[crewmate.id];
         seedTask(tasks, {
           id,
-          title: crewmate.title,
-          goal: `${crewmate.title} for our launch.`,
+          title,
+          goal: `${title}.`,
           status: "running",
           repoId: repos.launch,
           model: model(crewmate.model),
         });
-        tasks.noteProgress(id, NOW[crewmate.id] ?? `${crewmate.title}.`);
+        tasks.noteProgress(id, crewmate.id === "social" ? words.socialNow : `${title}.`);
       }
 
       // The deck: three crewmates of the game project, each waiting on its card.
-      for (const each of DECK) {
+      for (const each of deck(words, language === "ar")) {
         const id = `launch-deck-${each.id}`;
         seedTask(tasks, {
           id,
@@ -386,7 +426,7 @@ export function phoneLaunchWorld(
       const returns = "launch-returns";
       seedTask(tasks, {
         id: returns,
-        title: "Let shoppers return an order",
+        title: words.returns.task,
         status: "idle",
         repoId: repos.shop,
         model: model("claude-opus-5.5"),
@@ -395,40 +435,45 @@ export function phoneLaunchWorld(
       mkdirSync(media, { recursive: true });
       const before = `${returns}-${"d".repeat(32)}.png`;
       const after = `${returns}-${"e".repeat(32)}.png`;
-      // The launch video's order page before and after the change, kept as pictures of the recording's own page.
+      // The launch video's order page before and after the change: in English the recording's own pictures of it, in
+      // another language the same page drawn with that language's words.
       copyFileSync(join(FIXTURES, "order-before.png"), join(media, before));
       copyFileSync(join(FIXTURES, "order-after.png"), join(media, after));
-      const map = readFileSync(join(FIXTURES, "map-data.json"), "utf8");
+      const page = (state: "before" | "after", picture: string, alt: string) =>
+        words === LAUNCH_WORDS.en
+          ? `<figure><img src="app-frame://images/${picture}" alt="${alt}"></figure>`
+          : `<figure aria-label="${alt}">${launchOrderPage(words, state, write, language === "ar")}</figure>`;
+      const map = launchMap(readFileSync(join(FIXTURES, "map-data.json"), "utf8"), words.map);
       card.rigor = cards.emitCrewmateCard(
         returns,
         {
           id: "returns-merge",
-          title: "Shoppers can return an order within 30 days",
+          title: words.returns.title,
           body: [
-            "<h3>Why</h3>",
-            "<p>Shoppers who ordered the wrong seeds had to write in to send them back.</p>",
-            "<h3>What changed</h3>",
-            "<ul><li>A delivered order can be returned from its page for 30 days.</li><li>An order gains two states, return asked and refunded, and refunds itself when the parcel comes back.</li></ul>",
-            "<h3>Before</h3>",
-            "<p>An order page offered only Contact us.</p>",
-            `<figure><img src="app-frame://images/${before}" alt="The order page before: a delivered order offers only Contact us."></figure>`,
-            "<h3>After</h3>",
-            "<p>A delivered order offers Return this order until 3 December.</p>",
-            `<figure><img src="app-frame://images/${after}" alt="The order page after: a delivered order offers Return this order until 3 December."></figure>`,
-            `<section><p>What this change moves on the map</p>${fillMapPart(MAP_PART, map)}</section>`,
+            `<h3>${words.returns.why}</h3>`,
+            `<p>${words.returns.whyText}</p>`,
+            `<h3>${words.returns.changed}</h3>`,
+            `<ul>${words.returns.changes.map((change) => `<li>${change}</li>`).join("")}</ul>`,
+            `<h3>${words.returns.before}</h3>`,
+            `<p>${words.returns.beforeText}</p>`,
+            page("before", before, words.returns.beforePicture),
+            `<h3>${words.returns.after}</h3>`,
+            `<p>${words.returns.afterText}</p>`,
+            page("after", after, words.returns.afterPicture),
+            `<section><p>${words.returns.map}</p>${fillMapPart(MAP_PART, map)}</section>`,
           ].join(""),
-          risk: RETURNS_RISK,
+          risk: returnsRisk(words.returns),
           actions: [
-            { id: "discard", label: "Discard" },
+            { id: "discard", label: words.returns.discard },
             {
               id: "merge",
-              label: "Merge",
+              label: words.returns.merge,
               default: true,
               effect: { kind: "merge" as const, after: "close" as const },
             },
           ],
         },
-        "Let shoppers return an order",
+        words.returns.task,
         modelName("claude-opus-5.5"),
       );
       cards.closeOut({ kind: "crewmate", taskId: returns }, "idle");
@@ -437,15 +482,20 @@ export function phoneLaunchWorld(
       const report = "launch-sales";
       seedTask(tasks, {
         id: report,
-        title: "Weekly sales report",
+        title: words.sales.task,
         status: "idle",
         repoId: repos.plants,
         model: model("claude-opus-5.5"),
       });
       card.automation = cards.emitCrewmateCard(
         report,
-        { title: "Monday morning sales report", body: SALES_BODY, actions: [], answering: true },
-        "Weekly sales report",
+        {
+          title: words.sales.title,
+          body: salesBody(words.sales, write),
+          actions: [],
+          answering: true,
+        },
+        words.sales.task,
         modelName("claude-opus-5.5"),
       );
       cards.closeOut({ kind: "crewmate", taskId: report }, "idle");
@@ -454,10 +504,10 @@ export function phoneLaunchWorld(
       Object.assign(frameLib.pins, (await buildPanelLibrary(frameLib.dir)).pins);
       const panel = join(core.paths.personalWorkspaceDir, RUNS_PANEL_ID);
       mkdirSync(panel, { recursive: true });
-      writeFileSync(join(panel, "panel.tsx"), RUNS_PANEL);
+      writeFileSync(join(panel, "panel.tsx"), runsPanel(words));
       writeFileSync(
         join(panel, "manifest.json"),
-        `${JSON.stringify({ title: RUNS_PANEL_TITLE, size: "content" }, null, 2)}\n`,
+        `${JSON.stringify({ title: words.runs.title, size: "content" }, null, 2)}\n`,
       );
       await heard(
         core,
@@ -470,15 +520,11 @@ export function phoneLaunchWorld(
         "The running club's panel was not built",
       );
       await showOnly([]);
-      return {
-        crew: LAUNCH_CREW.map((each) => each.title),
-        deck: DECK.map((each) => each.title),
-        panel: RUNS_PANEL_TITLE,
-      };
+      return { panel: words.runs.miles };
     },
     /** The test home's control requests for the launch pictures, or undefined for any other request. */
     async command(name: string, body: () => Promise<string>) {
-      if (name === "POST launch-world") return await this.seed();
+      if (name === "POST launch-world") return await this.seed((await body()).trim());
       if (name === "POST launch-stage")
         return await this.stage((await body()).trim() as LaunchStage);
       return undefined;
@@ -540,8 +586,8 @@ export function phoneLaunchWorld(
             tasks.placement.setDevice(`launch-${crewmate.id}`, computers[crewmate.on] as string);
         // The phone shows the two newest rounds, and each Not now is one: two later messages keep them off the screen.
         for (const [id, text, reply] of [
-          ["launch-ask-again", LAUNCH_ASK, LAUNCH_REPLY],
-          ["launch-move", MOVE_ASK, MOVE_REPLY],
+          ["launch-ask-again", words.ask, words.reply],
+          ["launch-move", words.moveAsk, words.moveReply],
         ] as const) {
           const ask = tasks.capture.openAsk({ id, text });
           tasks.capture.setAskReply(ask.id, { text: reply });
@@ -556,13 +602,18 @@ export function phoneLaunchWorld(
               ? ["automation"]
               : [],
       );
-      return {
-        stage,
-        summary:
-          stage === "vendor" ? { task: "launch-social", title: "Write three social posts" } : null,
-      };
+      return { stage, ...shown(stage, words) };
     },
   };
+}
+
+/** A stage's card by its title, a line of its body, and for the returns the line over its map, as a store part waits for
+ * each before it takes the picture. */
+function shown(stage: LaunchStage, { plan, returns, sales }: LaunchWords) {
+  if (stage === "deck") return { title: plan.title, body: plan.lead };
+  if (stage === "rigor") return { title: returns.title, body: returns.whyText, foot: returns.map };
+  if (stage === "automation") return { title: sales.title, body: sales.lead };
+  return {};
 }
 
 /** Readies the test home for the launch pictures before its core starts, and gives back the stand-in provider's models

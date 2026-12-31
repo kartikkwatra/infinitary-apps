@@ -422,6 +422,17 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
     for (const name of ["acme/batches", "acme-2", "feat/acme"])
       expect(branchNameRefusal(name, project), name).toBeUndefined();
     expect(branchNameRefusal("acme/batch-1a2b3c4d")).toBeUndefined();
+
+    // INF-23525: the next batch may take a name that waits, so no task's branch may stand in its way.
+    const waits = {
+      ...project,
+      batchNames: {
+        wait: { name: "train/", at: 1_790_000_000_000, listed: {}, state: "adding" as const },
+      },
+    };
+    for (const name of ["train/1a2b3c4d", "train", "acme/batch-1a2b3c4d"])
+      expect(branchNameRefusal(name, waits), name).toContain("the app keeps for its batches");
+    expect(branchNameRefusal("train/1a2b3c4d", project)).toBeUndefined();
   });
 });
 

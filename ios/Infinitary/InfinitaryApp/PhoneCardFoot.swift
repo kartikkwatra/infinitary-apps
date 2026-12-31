@@ -88,6 +88,10 @@ extension PhoneCardPane {
             if pick == nil, !card.isPast, let ask = PhoneSecretAsk.of(card) {
                 secretFields(ask).modifier(PhoneFaceOnly(angle: turnAngle))
             }
+            if pick == nil, !card.isPast {
+                let offers = PhoneNewVersion.list(card.value)
+                if !offers.isEmpty { newVersionRows(offers).modifier(PhoneFaceOnly(angle: turnAngle)) }
+            }
             if pick == nil { PhoneCarryLine(carry: carry).modifier(PhoneFaceOnly(angle: turnAngle)) }
             if pick == nil { PhoneCardChoices(pane: self, back: false).modifier(PhoneFaceOnly(angle: turnAngle)) }
         }
@@ -191,6 +195,7 @@ extension PhoneCardPane {
                             .buttonStyle(PhoneChoiceStyle(replyTyping ? .muted : footerKind(action), chosen: chosenID == action["id"], armed: lit))
                             .disabled(card.isPast || host.changing || !session.canChange || !host.cardReady || carry.holds || bringsNothing(action))
                             .accessibilityValue(lit ? PhoneMessages.uiCallArmed() : chosenID == action["id"] ? PhoneMessages.phoneCardsChosen() : "")
+                            .accessibilityHint(card.follows(of: action) ?? "")
                             .accessibilityIdentifier("card-action-\(action["id"].text ?? "")")
                         }
                     }
@@ -226,7 +231,7 @@ extension PhoneCardPane {
     func reviewChoice(_ action: PhoneJSON, armed: Bool, keys: Bool) -> some View {
         let id = action["id"].text ?? ""
         return PhoneReviewSplit(
-            id: id, label: card.label(of: action) ?? PhoneMessages.phoneCardsChooseFallback(),
+            id: id, label: card.label(of: action) ?? PhoneMessages.phoneCardsChooseFallback(), follows: card.follows(of: action),
             kind: replyTyping ? .muted : footerKind(action), armed: armed, sending: pending != nil && pending == id, keys: keys,
             pick: reviewPick(action),
             read: { try await session.ask(.reviewModels, [.string(card.id), .string(id)]) },

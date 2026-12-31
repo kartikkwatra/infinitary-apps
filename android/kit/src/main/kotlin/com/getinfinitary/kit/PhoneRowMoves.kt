@@ -150,10 +150,17 @@ object PhoneRowMoves {
             if (unqueue != null && !unqueue.ok) return Move.refused(unqueue.text ?: "")
             return Move.now("unqueue-task", PhoneRowMoveWords.startedBacklog, PhoneMessages.phoneRowMoveStartedBacklogDone(key = key))
         }
+        if (to == Target.working && from == Lane.backlog && task.savedPlan == true) {
+            return Move.ask("start-task", PhoneMessages.taskReopenPlanAsk(key = key), PhoneMessages.recordReopenPlan())
+        }
         if (to == Target.working && from == Lane.backlog) {
             return Move.ask("start-task", PhoneMessages.phoneRowMoveStartAgainAsk(key = key), PhoneRowMoveWords.start)
         }
-        return Move.refused(if (from == Lane.backlog) PhoneMessages.phoneRowMoveAlreadyStartedBacklog() else PhoneMessages.phoneRowMoveAlreadyStarted())
+        return Move.refused(when {
+            from != Lane.backlog -> PhoneMessages.phoneRowMoveAlreadyStarted()
+            task.savedPlan == true -> PhoneMessages.taskReopenPlanFirst()
+            else -> PhoneMessages.phoneRowMoveAlreadyStartedBacklog()
+        })
     }
 
     /**
@@ -231,7 +238,9 @@ object PhoneRowMoves {
                 detail, refusal(shift) != null, false, target,
             ))
             val start = move(task, lane, Target.working)
-            items += Item.entry(Entry(Entry.ID.start, PhoneRowMoveWords.startNow, refusal(start) ?: PhoneMessages.phoneRowMoveStartDetail(),
+            val saved = task.savedPlan == true
+            items += Item.entry(Entry(Entry.ID.start, if (saved) PhoneMessages.recordReopenPlan() else PhoneRowMoveWords.startNow,
+                refusal(start) ?: if (saved) PhoneMessages.taskReopenPlanDetail() else PhoneMessages.phoneRowMoveStartDetail(),
                 refusal(start) != null, false, Target.working))
         }
         // INF-3127: after the moves, as on the Mac, so a move stays where it was in the menu.
@@ -253,7 +262,11 @@ object PhoneRowMoves {
 
     fun rowStart(task: PhoneTask): Start? {
         val allowance = task.moves?.get("start-task") ?: return null
-        return Start(if (task.startNotice != null) PhoneTaskRowWords.tryAgain else PhoneTaskRowWords.start,
+        return Start(when {
+            task.startNotice != null -> PhoneTaskRowWords.tryAgain
+            task.savedPlan == true -> PhoneMessages.recordReopenPlan()
+            else -> PhoneTaskRowWords.start
+        },
             if (allowance.ok) null else allowance.text)
     }
 
@@ -285,7 +298,8 @@ object PhoneRowMoves {
         // The board keeps its moves before the line above Drop task.
         fun moves(): Int = items.indexOf(Item.separator).takeIf { it >= 0 } ?: items.size
         controls.start?.let { start ->
-            val entry = Item.entry(Entry(Entry.ID.rowStart, start.label, start.reason ?: PhoneMessages.phoneRowMoveRowStartDetail(),
+            val entry = Item.entry(Entry(Entry.ID.rowStart, start.label,
+                start.reason ?: if (task.savedPlan == true) PhoneMessages.taskReopenPlanDetail() else PhoneMessages.phoneRowMoveRowStartDetail(),
                 start.reason != null, false, null))
             val at = items.indexOfFirst { it.id == Entry.ID.start }
             if (at >= 0) items[at] = entry

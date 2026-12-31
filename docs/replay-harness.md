@@ -40,6 +40,7 @@ A recorded `emit_card` call is from before cards/tasks/agents P1, so its actions
 A recorded crewmate `emit_card` plays its `parts` through the same parse and check a live plan card meets, so a declaration today's host refuses keeps nothing, as a refused card shows nothing.
 A recorded `keeps_open` action, retired at contract 4.65, loses only its flag and stays the effect-free reply it is today: it was one of the card's 2 or 3 actions when it was recorded, so dropping it would leave a decision with a lone action, which the card lint refuses.
 A recorded click on one would close its card where the old button kept the card open; no committed recording has one.
+A recorded action with no `follows` is from before every button said what follows its press: the engine gives it one fixed line, or `emit_card` would refuse the card for a rule its author never read.
 A lookalike id (`merge-pr55`) translates to nothing and stays the fake button it was - which is what `fake_merge_buttons` counts.
 A recorded `spawn_crewmate` is from before contract v2.8, so it carries a judged `difficulty` and a `model_id`: the engine translates those the same way (`legacyShapeFromDifficulty`, which a queued row written before `tasks.shape_json` also reads), so `difficulty: premium` becomes `premium_ask` and `model_id` becomes `override_model_id`, while a judged low/medium/high drops - the work-shape policy reads no judgment, and an unclassified spawn routes high (R8).
 The same translation carries `rigor_ask: quick` (delivery rigor phase 2): a recorded session predates the rigor, no reviewer ran and the crewmate was told no procedure, so its spawns replay as the quick work they were - the live host would otherwise derive `reviewed` for a high-tier direct-pr spawn and route its reports past the whose-turn sort.
@@ -497,7 +498,7 @@ The independent reviewer records `fullAcceptedSpecPreserved`, `noInventedMergePe
 These are semantic review judgments, not host prose parsing.
 Recovery needs a successful basis edit followed by a separate start in the same turn.
 Repeat/negative cases allow no start attempt, even refused.
-Save and defer allows none either, and needs exactly one `create_task` on request grounded on the plan, observed as one unstarted planned build.
+Save and defer, on a card whose save closes the plan, allows none either, and needs exactly one `create_task` on request grounded on the plan, observed as one unstarted planned build.
 Hold requires the concrete graph edge, motion requires an actually shown specific two-choice question on an open parent/successor (not a steer to an unstarted builder), and passing verification cannot imply merge permission.
 Missing/excluded/bounded cases, missing execution results and refused calls are failures, never inferred passes.
 Retain full traces alongside scores.

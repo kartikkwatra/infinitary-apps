@@ -315,7 +315,7 @@ struct PhoneSceneRoster {
         return PhoneCrewWeb.blend((point, depth), toward: lit(at), k: orbit.web)
     }
     static func working(_ task: PhoneTask) -> Bool {
-        if let posture = task.workPosture { return posture.state == "active" }
+        if let posture = task.workPosture { return posture.state == "active" && !PhoneProjectFocus.waitsForTime(posture.state, posture.reason) }
         return task.activity == "running" || task.activity == "starting"
     }
     /// Its working is a background wait, as on the desktop (INF-676, INF-1777): the checks watch, or local work it left running.

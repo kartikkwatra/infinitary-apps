@@ -12,7 +12,9 @@
  * fails there does not fail a message that fits, and Automatic's points stay
  * where a summary already fits. Issue #984's plan, row D, with the choice made
  * for this early summary: one that fails at the limit lets that message be
- * answered and ends the conversation at the next one. Real Pi sessions, as the first mate's seat
+ * answered and ends the conversation at the next one. A summary the provider
+ * refuses is not sent again and does the same (outside issues #2815 and #3701).
+ * Real Pi sessions, as the first mate's seat
  * and a crewmate open them, on a loopback stand-in for the Codex service.
  */
 import { join } from "node:path";
@@ -22,6 +24,7 @@ import {
   type CodexRequest,
   type CodexStandIn,
   codexStandInRuntime,
+  filledTokens,
   fillingUpdate,
   startCodexStandIn,
 } from "../../../tests/helpers/codexDialect";
@@ -246,6 +249,82 @@ it("ends the conversation at the next message, with nothing sent, once the summa
     }),
   ]);
   expect(closings(next.events)).toEqual([]);
+});
+
+/** A provider that will not take a summary of this conversation, in outside issue #2815's words. */
+const REFUSED = { status: 400, message: "Not enough free memory to read this prompt." };
+const refusesSummaries = (request: CodexRequest): CodexAnswer =>
+  request.summary ? { refused: REFUSED } : honest(request);
+/** A message of one status row, which always fits. */
+const NOTE = `[fm-op] context (not the user)\n${ROW}`;
+const kinds = (sent: Sent) =>
+  sent.requests.map((request) => (request.summary ? "summary" : "message"));
+const endedByRefusal = expect.objectContaining({
+  type: "turn_failed",
+  contextOverflow: true,
+  summaryRefused: true,
+  error: expect.stringContaining(REFUSED.message),
+});
+
+it("answers a message that fits when the provider refuses the summary before it, and ends the conversation at the next, with nothing sent", async () => {
+  const fm = await open(refusesSummaries, "seat", 500_000);
+  const prompts: Sent[] = [];
+  while (!prompts.some(summarizedFirst) && prompts.length < 100)
+    prompts.push(...(await grow(fm, 1, fillingUpdate(service, NEAR_FULL))));
+  const tried = prompts.at(-1) as Sent;
+  expect(kinds(tried)).toEqual(["summary", "message"]);
+  expect(failures(tried.events)).toEqual([]);
+  expect(closings(tried.events)).toEqual(["Aye."]);
+
+  const next = await promptOnce(fm, NOTE);
+  expect(next.requests).toEqual([]);
+  expect(failures(next.events)).toEqual([endedByRefusal]);
+});
+
+it("sends no refused summary again while the account is refused everything, and summarizes once it answers again", async () => {
+  // From the size check's first summary on, until the account is let in again.
+  let refusing: boolean | undefined;
+  const fm = await open(
+    (request) => {
+      if (request.summary) refusing ??= true;
+      return refusing ? { refused: REFUSED } : honest(request);
+    },
+    "crewmate",
+    500_000,
+  );
+  const prompts: Sent[] = [];
+  while (!prompts.some(summarizedFirst) && prompts.length < 60)
+    prompts.push(...(await grow(fm, 1, STEP)));
+  const first = prompts.at(-1) as Sent;
+  expect(kinds(first)).toEqual(["summary", "message"]);
+  const later = [await promptOnce(fm, NOTE), await promptOnce(fm, NOTE)];
+  expect(later.map(kinds)).toEqual([["message"], ["message"]]);
+  for (const failure of [first, ...later].flatMap((sent) => failures(sent.events)))
+    expect(failure).not.toHaveProperty("contextOverflow");
+
+  refusing = false;
+  const back = await promptOnce(fm, NOTE);
+  expect(kinds(back)).toEqual(["message"]);
+  const summarized = await promptOnce(fm, NOTE);
+  expect(kinds(summarized)).toEqual(["summary", "message"]);
+  expect([back, summarized].flatMap((sent) => failures(sent.events))).toEqual([]);
+});
+
+it("ends a conversation past the person's own point when the provider refuses its summary, after one more answer", async () => {
+  const fm = await open(refusesSummaries, "crewmate", 150_000);
+  const prompts: Sent[] = [];
+  while (!prompts.some((sent) => kinds(sent).includes("summary")) && prompts.length < 40)
+    prompts.push(...(await grow(fm, 1, STEP)));
+  // Pi's own summary after an answer: refused once, and the answer stands.
+  const refused = prompts.at(-1) as Sent;
+  expect(kinds(refused)).toEqual(["message", "summary"]);
+  expect(closings(refused.events)).toEqual(["Aye."]);
+  const answered = await promptOnce(fm, NOTE);
+  expect(kinds(answered)).toEqual(["message"]);
+  expect(closings(answered.events)).toEqual(["Aye."]);
+  const next = await promptOnce(fm, NOTE);
+  expect(next.requests).toEqual([]);
+  expect(failures(next.events)).toEqual([endedByRefusal]);
 });
 
 for (const model of [LARGE, SMALL]) {

@@ -2,7 +2,7 @@ import { constants, createPublicKey, generateKeyPairSync, type KeyObject, sign }
 import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostEnv } from "@core/hostEnv";
-import { approvalCode, ROWS_DECISION_TASK } from "@core/secrets/approvals";
+import { approvalCode, ROWS_DECISION_PROJECT, ROWS_DECISION_TASK } from "@core/secrets/approvals";
 import { SecretBrings } from "@core/secrets/bring";
 import {
   PAIRED_SECRET_COPY,
@@ -88,6 +88,7 @@ function world(signedSettings = false) {
         custody: disposableCustody(),
         initialize,
         environment: () => ({}),
+        projectOf: (task) => (task.startsWith("site-") ? { id: "site", name: "Site" } : undefined),
         authentication: {
           available: async () => homeCanConfirm,
           confirm: async () => {
@@ -124,6 +125,7 @@ function world(signedSettings = false) {
       restart: async () => {},
     }),
     homeName: () => "MacBook Pro",
+    projectName: (project) => (project === "site" ? "Site" : undefined),
   });
   const brings: SecretBrings = new SecretBrings({
     owner: async (initialize) => (await settings.ready(initialize))?.protected,
@@ -966,6 +968,73 @@ describe("lasting decisions from approving computers", () => {
     }
 });
 
+// Intent: INF-18860's goal, "signed by an approving Mac or Windows PC as
+// decision:allow-project": one press and one confirmation there let another
+// task of the project use the secret with no card, and a home that reads no
+// such decision never gets the press as another kind.
+describe("For this project from approving computers", () => {
+  for (const system of ["macOS", "Windows"])
+    it(`${system} gives it with one press, for the project's other task alone`, async () => {
+      const w = world(true);
+      const approving =
+        system === "Windows" ? pcApprover(w, windowsHello().api).approver : w.approver();
+      await w.settings.put(INPUT);
+      await (await setUp(w, approving, system === "Windows" ? PC : "Studio Mac")).confirm();
+      const count = w.homeConfirms();
+      const first = await taskRuns(w, "site-1");
+      expect((await first.run(1)).state).toBe("waiting");
+      await approving.refresh();
+      const { card, action } = w.pass(SECRETS_WORDS.project);
+      expect(
+        (approving.shown([w.cards.at(-1)]) as Raised[])[0]?.actions.map((item) => item.label),
+      ).toContain(SECRETS_WORDS.project);
+      expect(await approving.act(card, action)).toEqual({});
+      await vi.waitFor(() => expect(first.ran()).toEqual(["--n1"]));
+      await vi.waitFor(async () =>
+        expect((await w.settings.view()).projectAllowances).toMatchObject([
+          { secret: INPUT.ref, project: "Site" },
+        ]),
+      );
+      const next = await taskRuns(w, "site-2");
+      expect(["executing", "completed"]).toContain((await next.run(1)).state);
+      await vi.waitFor(() => expect(next.ran()).toEqual(["--n1"]));
+      expect((await (await taskRuns(w, "other-1")).run(1)).state).toBe("waiting");
+      expect(w.homeConfirms()).toBe(count);
+      expect(w.feed).toEqual([
+        {
+          kind: "decision",
+          window: PAIRED,
+          decision: SECRETS_WORDS.project,
+          secret: INPUT.label,
+        },
+      ]);
+    });
+
+  it("is neither offered nor signed for a home that reads no project decision", async () => {
+    const w = world(true);
+    const approving = w.approver(true, undefined, async (channel, args) => {
+      const read = await w.invoke(channel, args);
+      if (channel !== "inf:secrets:approvals") return read;
+      const { formats, ...rest } = read as SecretApprovals;
+      return { ...rest, formats: formats?.filter((one) => one !== ROWS_DECISION_PROJECT) };
+    });
+    await w.settings.put(INPUT);
+    await (await setUp(w, approving)).confirm();
+    const first = await taskRuns(w, "site-1");
+    expect((await first.run(1)).state).toBe("waiting");
+    await approving.refresh();
+    const labels = (approving.shown([w.cards.at(-1)]) as Raised[])[0]?.actions.map(
+      (item) => item.label,
+    );
+    expect(labels).toContain(SECRETS_WORDS.task);
+    expect(labels).not.toContain(SECRETS_WORDS.project);
+    const { card, action } = w.pass(SECRETS_WORDS.project);
+    expect(await approving.act(card, action)).toHaveProperty("refusal");
+    expect(first.ran()).toEqual([]);
+    expect((await w.settings.view()).projectAllowances ?? []).toEqual([]);
+  });
+});
+
 describe("a Windows PC that approves Secrets uses for another computer", () => {
   // Headless control: Windows Hello signs one shown value for the PC's concealed clipboard only.
   it("copies after Windows Hello and clears on that PC without another home request", async () => {
@@ -1508,7 +1577,9 @@ describe("a computer that sets up an approver on a home that cannot confirm", ()
     let orders = 0;
     for (let length = 1; length <= 10; length += 1) {
       for (let bits = 0; bits < 2 ** length; bits += 1) {
-        const steps = [...Array(length).keys()].map((i) => ((bits >> i) & 1 ? "push" : "answer"));
+        const steps = [...new Array(length).keys()].map((i) =>
+          (bits >> i) & 1 ? "push" : "answer",
+        );
         const where = steps.join(",");
         orders += 1;
         let version = 0;

@@ -58,6 +58,7 @@ import type { StartingCommit } from "./changePresentations";
 import type { DraftReadiness } from "./draftReadiness";
 import { mergedAheadWords, mergedStory } from "./mergedStory";
 import { asSentence, openLimitWords, refusedOpenWords } from "./openRefusalWords";
+import { goesElsewhere, openElsewhereWords } from "./otherBranch";
 import { publicationRepo } from "./publicationRepo";
 import { carryPassedReview, sameFilesOf, taskChangeReader } from "./reviewCarry";
 import { batchSquash } from "./storySquash";
@@ -646,6 +647,14 @@ export class ChangePublication {
         `The story's pull request is not open: no open pull request was found for ${branch}${checkedOut ? ", the branch the working copy has checked out" : ""}. ${elsewhere ?? `Publish its story with ${appTool("open_change")}, which opens one.`}`,
       );
     }
+    const elsewhere = fork
+      ? undefined
+      : goesElsewhere(this.options.tasks.get(taskId), {
+          branch: change.branch,
+          base: change.base,
+          head: change.headSha,
+        });
+    if (elsewhere) throw new Error(openElsewhereWords(elsewhere, forge.label(change)));
     // INF-2509: a pull request that moved past its published story shows it
     // republished at the pushed version, with the same words.
     const shown = await this.options.presentations.atPushedVersion(
@@ -797,6 +806,14 @@ export class ChangePublication {
         return `The selected ${numberLabel(forge, selectedRequest)} is not the open request for ${branch}. No replacement will be opened.`;
       const onto = base ? { base } : await this.openRequestBase(record, forge, branch, existing);
       if ("said" in onto) return onto.said;
+      const version = () => git(dir, ["rev-parse", read]);
+      const elsewhere = goesElsewhere(this.options.tasks.get(taskId), {
+        branch,
+        base: onto.base,
+        head: existing?.headSha ?? (await version().catch(() => undefined)),
+      });
+      if (elsewhere)
+        return openElsewhereWords(elsewhere, existing ? forge.label(existing) : undefined);
 
       const current = this.options.tasks.get(taskId);
       const policy =
@@ -824,7 +841,7 @@ export class ChangePublication {
       // version is read where the range was checked: the project's folder,
       // where a branch from another computer came home.
       if (current.delivery?.reviewVerdict || current.delivery?.liveValidation) {
-        const head = existing?.headSha ?? (await git(dir, ["rev-parse", read]));
+        const head = existing?.headSha ?? (await version());
         await carryPassedReview({
           tasks: this.options.tasks,
           taskId,
@@ -1701,16 +1718,27 @@ function sameDescription(held: string | undefined, body: string): boolean {
   return plain(held ?? "") === plain(body);
 }
 
+// A builder's own instructions leave these to the answer that comes back when a story is prepared.
+// i18n-exempt: served to a model
+const STORY_LEAVES_OUT =
+  "no address, clock time, time zone, other project or record of this app. Name a person who must act by their handle there, such as @name, which notifies them.";
+
 /**
  * Who reads a story, from the visibility the host read when it was prepared
  * (INF-2142's approved plan): the crewmate is told the audience it writes for.
  */
 function storyAudience(destination: PresentationDestination): string {
-  if (hostedPresentation(destination))
-    return destination.visibility === "public"
-      ? `${destination.fullName} is public: anyone can read this story, so it names nothing personal or local.`
-      : `${destination.fullName} is ${destination.visibility}: everyone with access can read this story, and the project can turn public, so it names nothing personal or local.`;
+  if (hostedPresentation(destination)) {
+    // i18n-exempt: served to a model
+    const readers =
+      destination.visibility === "public"
+        ? "public: anyone can read this story"
+        : `${destination.visibility}: everyone with access can read this story, and the project can turn public`;
+    // i18n-exempt: served to a model
+    return `${destination.fullName} is ${readers}, so it names nothing personal or local: ${STORY_LEAVES_OUT}`;
+  }
   return destination.kind === "branch"
-    ? "Everyone who can reach the branch where the project lives can read its commits; write them for a stranger."
+    ? // i18n-exempt: served to a model
+      `Everyone who can reach the branch where the project lives can read its commits; write them for a stranger, naming nothing personal or local: ${STORY_LEAVES_OUT}`
     : "";
 }

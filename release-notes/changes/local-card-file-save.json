@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "local-card-file-save",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A card's file saves and opens faster, most of all on the computer that made it",
+      "body": "When a crewmate worked on the computer you are using and your first mate lives on another, Save, Save all and View on a card's file now read the copy already there. Before, the file went to your first mate's computer and back, so a large video could take minutes. A file made on any other computer than your first mate's also arrives sooner: the next part of it sets off while the last is still on its way to you. Every file is still checked against the card before it lands in Downloads.",
+      "noPicture": "The card, its file rows and their words look the same; only how soon the file arrives changes.",
+      "noDocsSite": "The docs site says a card's files save when you press Save, whichever computer made them; that stays true, and no page says how long that takes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

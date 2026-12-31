@@ -49,12 +49,6 @@ import { armWatchdog } from "./watchdog";
 vi.setConfig({ testTimeout: 10_000 });
 
 let recorder: FreezeRecorder | undefined;
-afterEach(() => {
-  recorder?.stop();
-  recorder = undefined;
-  vi.restoreAllMocks();
-});
-
 /**
  * Starts a recorder on a scratch record, on a watchdog armed first, as the
  * app's entry arms it (src/main/index.ts): arming returns once the watchdog
@@ -384,6 +378,9 @@ function renderNested(depth: number, ms: number): number {
 let appCode: unknown[] = [];
 afterEach(() => {
   appCode = [];
+  recorder?.stop();
+  recorder = undefined;
+  vi.restoreAllMocks();
 });
 
 /**

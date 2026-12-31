@@ -1,3 +1,4 @@
+import { withoutSignIn } from "@shared/forge";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import { git } from "../../workspace/git";
 import {
@@ -46,7 +47,7 @@ export class PlainGitForge implements Forge {
   async storyDestination() {
     return {
       kind: "branch" as const,
-      origin: await this.run(["config", "--get", "remote.origin.url"]),
+      origin: withoutSignIn(await this.run(["config", "--get", "remote.origin.url"])),
     };
   }
 
@@ -127,7 +128,10 @@ export class PlainGitForge implements Forge {
     return null;
   }
 
-  /** Both Git routes must name the approved destination; pushurl can override an ordinary read URL. */
+  /**
+   * Both Git routes must name the approved destination; pushurl can override an ordinary read URL.
+   * The approved address holds no sign-in, and the checkout's own may.
+   */
   private async assertWriteRoute(): Promise<void> {
     if (!this.approvedOrigin) return;
     const checked = await Promise.all([
@@ -137,7 +141,7 @@ export class PlainGitForge implements Forge {
     ]).catch(() => undefined);
     if (
       !checked ||
-      checked[0] !== this.approvedOrigin ||
+      withoutSignIn(checked[0]) !== this.approvedOrigin ||
       checked[1].includes("\n") ||
       checked[1] !== checked[2]
     )

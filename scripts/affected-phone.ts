@@ -54,7 +54,7 @@ const INPUTS = [
   // photo a part chooses (test-phone.ts's LIBRARY_PHOTO). tests/phone-ci.test.ts holds every module the launcher loads
   // to this list.
   "tests/helpers/phonePhotos.ts", "tests/helpers/budgets.ts", "tests/helpers/loadClock.ts", "tests/helpers/scratchDirs.ts",
-  "tests/helpers/removeFolder.ts", "tests/helpers/runScratchFolders.ts", "scripts/moduleRunner.ts", "scripts/checks-mode.ts", "scripts/heavy-run-place.ts",
+  "tests/helpers/removeFolder.ts", "tests/helpers/runScratchFolders.ts", "scripts/moduleRunner.ts", "scripts/migration-list.ts", "scripts/checks-mode.ts", "scripts/heavy-run-place.ts",
   "scripts/phone-hinge.ts", "scripts/phone-hinge.m", "scripts/phone-face-id.m", "scripts/phone-work.json",
   "release-notes/pictures/activity-settles-setting-runs-light.png",
   // INF-4241 piece 3: the recorded part times the gate shares a device's parts out by.

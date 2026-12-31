@@ -31,10 +31,15 @@ const workflow = loadYamlFile(".github/workflows/contributor-stop.yml") as {
   };
 };
 const { watch, stop } = workflow.jobs;
-const checks = loadYamlFile(".github/workflows/contributors.yml") as {
-  name: string;
-  jobs: Record<string, { uses?: string; concurrency?: string }>;
-};
+const MAC = ".github/workflows/contributors-mac.yml";
+/** An outside version's check: the run that takes no Mac, and the one that does. */
+const checks = [run.path, MAC].map(
+  (file) =>
+    loadYamlFile(file) as {
+      name: string;
+      jobs: Record<string, { uses?: string; concurrency?: string }>;
+    },
+);
 const context = {
   repo: { owner: "infinitary-labs", repo: "infinitary-apps" },
 };
@@ -103,8 +108,11 @@ async function replay(failed: boolean, start: typeof event | typeof named = even
 }
 
 describe("stopping a failed contributor attempt", () => {
-  it("watches only the contributor workflow starting an outside pull request attempt", () => {
-    expect(workflow.on.workflow_run).toEqual({ workflows: [checks.name], types: ["in_progress"] });
+  it("watches only the contributor workflows starting an outside pull request attempt", () => {
+    expect(workflow.on.workflow_run).toEqual({
+      workflows: checks.map(({ name }) => name),
+      types: ["in_progress"],
+    });
     const starts = (overrides: object) =>
       workflowValue(watch.if, {
         github: {
@@ -114,6 +122,7 @@ describe("stopping a failed contributor attempt", () => {
         },
       });
     expect(starts({})).toBe(true);
+    expect(starts({ path: MAC })).toBe(true);
     expect(workflowValue(watch.if, named)).toBe(true);
     for (const overrides of [
       { head_repository: { full_name: repository } },
@@ -134,7 +143,6 @@ describe("stopping a failed contributor attempt", () => {
   ])(
     "cancels every reusable check call in the attempt %s names, never another one's",
     (_name, start) => {
-      const calls = Object.entries(checks.jobs).filter(([, job]) => job.uses);
       const target = stop.strategy.matrix.call.map((call) =>
         workflowString(stop.concurrency.group, {
           ...start,
@@ -142,15 +150,21 @@ describe("stopping a failed contributor attempt", () => {
         }),
       );
       expect(stop.concurrency["cancel-in-progress"]).toBe(true);
-      for (const run_id of [run.id, 47416091746])
-        for (const run_attempt of [1, 2]) {
-          const groups = calls.map(([, job]) =>
-            workflowString(job.concurrency ?? "", { github: { run_id, run_attempt } }),
-          );
-          if (run_id === run.id && run_attempt === run.run_attempt)
-            expect(target.toSorted()).toEqual(groups.toSorted());
-          else expect(groups.filter((group) => target.includes(group))).toEqual([]);
-        }
+      // One list of targets serves both runs, so it names every call either makes and no other.
+      const reached = new Set<string>();
+      for (const calls of checks.map(({ jobs }) => Object.values(jobs).filter((job) => job.uses)))
+        for (const run_id of [run.id, 47416091746])
+          for (const run_attempt of [1, 2]) {
+            const groups = calls.map((job) =>
+              workflowString(job.concurrency ?? "", { github: { run_id, run_attempt } }),
+            );
+            const stopped = groups.filter((group) => target.includes(group));
+            expect(stopped).toEqual(
+              run_id === run.id && run_attempt === run.run_attempt ? groups : [],
+            );
+            for (const group of stopped) reached.add(group);
+          }
+      expect([...reached].toSorted()).toEqual(target.toSorted());
     },
   );
 });

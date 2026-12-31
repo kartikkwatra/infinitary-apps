@@ -19,7 +19,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | account | Konto | |
 | action (an integration action) | Aktion | |
 | administrative template (Windows) | administrative Vorlage | Windows' own German word; the Group Policy editor's folder is „Administrative Vorlagen“. |
-| administrator password | Administratorpasswort | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Administratorpasswort | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | Rat | The Advise button: "Beraten". |
 | adviser (the model an Advise press asks) | Berater | On its finding card's Advice block. |
 | agent plugins | Agenten-Plugins | Only the plugins turned on in the person's coding agent; a panel stays "Panel". |
@@ -31,6 +31,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Always allow (secrets approval button) | Immer erlauben | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | „Immer erlaubt“ | Quoted mid-sentence; the status line writes it bare. |
 | Always use | Immer verwenden | Quoted „Immer verwenden“ mid-sentence. |
+| any device (who the web address's switch lets in to the page) | jedes Gerät | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Erscheinungsbild | As macOS German names it. |
 | approval mode (`allowedApprovalModes`) | Genehmigungsmodus | One of the Crew actions modes an organization's policy allows. |
 | approval screen (a provider's, before its model is turned on) | Bestätigungsbildschirm | |
@@ -72,6 +73,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | claim (recorded claim) | Aussage | "Festgehaltene Aussage" |
 | clipboard | Zwischenablage | Where Copy value puts a secret's value. |
 | clone | klonen | "geklont", never "kopiert". |
+| cloud sandbox (a provider's, where a task's commands run) | Cloud-Sandbox | Feminine, plural "Cloud-Sandboxes". |
 | code host (where a project's repositories live, such as GitHub) | Code-Host | Masculine ("der Code-Host"), short beside "der Host des Projekts". |
 | collection | Sammlung | |
 | collector (an organization's OpenTelemetry collector) | Collector | Masculine ("dein Collector"), as OpenTelemetry's own German docs keep it; "OpenTelemetry-Collector" in full. |
@@ -204,6 +206,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Notifications (the phone's Settings row) | Mitteilungen | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Auf Abruf / Schwer / Normal / Einfach, Schwierigkeit | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (allowance verdicts) | im Plan / leer | "leer in 2h", "jetzt leer". |
+| one-use code (what connects a browser) | Einmalcode | |
 | Only this time (secrets approval button) | Nur dieses Mal | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | Reihenfolge | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | außer Reichweite | Replaces offline and unreachable. |
@@ -280,6 +283,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | sign-in / sign in | Anmeldung / anmelden | "sich erneut anmelden". |
 | skill (a runbook's, for crewmates) | Skill | Masculine, plural "Skills", as the Runbooks examples already say. |
 | spending budget (a pay-per-use account's own amount per day, week or month) | Ausgabenbudget | "Budget" alone on the button, the row and the task's facts; the crew "teilt ihre Arbeit ein" (paces) to it. |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | Ausgabenlimit | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | Squash | Kept as GitHub's method name; "Squash" on the merge strip's call line. |
 | Stable, Alpha (the update channels) | Stabil, Alpha | Quoted in a sentence, as in: im Kanal „Stabil“. |
 | standing reply (your words kept on a task, which pass its holds) | stehende Antwort | |

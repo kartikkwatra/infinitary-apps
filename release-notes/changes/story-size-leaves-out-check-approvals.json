@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "story-size-leaves-out-check-approvals",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Careful changes with many approved checks open their pull request",
+      "body": "A task with Careful care whose live validation checks each ran under one of your standing directions could stop before opening its pull request, refused as too long, because every check's approval repeated that direction's words. Those approvals no longer count toward the change's length limit, so the pull request opens. The merge card still lists every approval under Validation approvals, and the pull request still leaves them out.",
+      "noPicture": "Nothing on screen changes; the pull request now opens where it was refused before, and the merge card's approvals list looks the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

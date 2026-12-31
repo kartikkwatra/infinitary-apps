@@ -15,6 +15,17 @@
         ],
         "place": [
           "project"
+        ],
+        "builder": [
+          false
+        ]
+      }
+    },
+    {
+      "file": "builder.md",
+      "when": {
+        "builder": [
+          true
         ]
       }
     },

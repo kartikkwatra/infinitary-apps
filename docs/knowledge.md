@@ -21,6 +21,11 @@ A task held on another computer (`docs/helper.md`) receives its everywhere and p
 The owners beside it borrow that one store and never open their own: who may read and write and how much one call carries (`access.ts`), the full-text words (`search.ts`), an entry as both read sides show it (`entries.ts`), kept evidence (`sources.ts`), each write's checks (`writes.ts`), the standing directions (`StandingDirections` in `directions.ts`) and the captain's window (`KnowledgeWindow` in `windowReads.ts`).
 The store has its own schema history and inspects a private snapshot before any writable connection touches it (`readDatabaseSnapshot`, `src/core/storage/db.ts`).
 An unreadable or newer collection stays unchanged; new agent work pauses because its standing directions cannot be read.
+A collection that could not be checked,
+because the snapshot could not be made,
+stays unchanged too,
+says the folder or file and the system's reason,
+and is tried again at its next use with no restart (`KnowledgeUnavailableError`'s `unchecked`).
 Startup carries the remaining active directions before agents start, as described below; otherwise the collection stays lazy.
 The main database's compatibility boundary refuses earlier builds that could still write notes.
 Rows keep entries, revisions, sources, assessments, relations, uses and answered requests; edges and full-text search are projections rebuilt when an entry changes.
@@ -376,6 +381,45 @@ Opening one records no use, checks nothing and runs no card effect: it is naviga
 
 The window links only while it has the Knowledge browser - the Knowledge panel is registered, so the build keeps knowledge and has some to show (`useKnowledgeHere`) - so a view of a first mate too old to answer it and a profile with nothing recorded ask nothing, link nothing and show every answer as its author wrote it.
 
+### Directions a card names
+
+A standing direction's id in a card body is a link to it, on a past card too, so no card needs to quote one: resting on the id shows the direction's words, and a click opens it.
+The window finds each `d:` and a direction's whole id,
+or a start of it of eight characters or more,
+where a body writes one as text (`directionAsksIn`,
+`src/shared/knowledge.ts`),
+under the skip rules a finding's id has.
+It asks `knowledge.refs` for them in its `directions` list, apart from the findings (`useKnowledgeLinks`), so a first mate too old to answer leaves the ids as text and keeps the findings' links.
+`StandingDirections.refs` matches each id as `resolveId` does, among only the directions its reader may see; an id that names none, or more than one, stays text.
+
+The host's own merge lines name the direction and quote nothing: "Under your direction d:release-review." and "Your direction d:release-review leaves this merge to you."
+(`src/core/orchestrator/settleWords.ts`, `mergeDirections.ts`).
+Each marks its run with the revision the host read (`DIRECTION_REVISION_MARK`), so once the direction is revised its link still shows the words the merge went by, and says they were revised since.
+So does the line that says why the app's approval of a merge ended (`approvalEndedLine`), when one direction ended it.
+A line that says the direction changed or was retired since the task started carries no mark,
+as do a reason read again at the same version,
+which can name several directions (`recheckEnd`),
+a line saved before the mark and an id an author writes: each shows the direction's current words.
+
+The pointer or the keyboard resting on the id opens a summary beside the card,
+in the layer a task key's summary uses (`DirectionSummary`,
+`src/renderer/src/plugins/point/`):
+the id,
+the project or Everywhere,
+Instruction or Advice,
+the revision,
+Retired or Revised since this card where that holds,
+and the direction's whole words.
+Only past the room the window leaves (`keySummaryHeight`) are the words cut at a line, with an ellipsis and "The rest is in Knowledge".
+A click or Enter puts the browser up on its Directions tab with that direction in the inspector (`openKnowledgeDirection`),
+from the captain's own gesture only;
+Hide returns to that card, a past card included, while it is still up,
+and nothing is recorded or changed.
+
+A card's page is told a direction's id and never its words: the card's author scripts that page, and a crewmate may not read a First mate only direction.
+So the link's accessible name is the id alone, and the window says the whole summary to assistive technology itself, in a live line (`PeekSummary`).
+The window acts only on an id, and a revision, it told that page.
+
 ### Knowledge used on a task
 
 A task record lists what its work declared it used (`record_knowledge` `use`, which only a crewmate's use ties to its task) as a Knowledge used row between Cards and Activity (the design skill's TaskRecord, "The Knowledge used row").
@@ -412,6 +456,14 @@ Proactive correction notices, cross-project reads, binary evidence, automatic ex
 - `src/core/knowledge/knowledgeBrowse.test.ts` also covers `knowledge.refs` and `knowledge.uses`: the order asked, standings, a removed project's entries left out, a task's uses each revision once beside the current one, and that reading records nothing; `src/shared/knowledge.test.ts` the ids a body writes; `src/panels/knowledge/place.test.ts` a revision kept and asked for, and Ask about this's words; `src/renderer/src/plugins/builtin/record/record.frame.test.ts` the Knowledge used row; `src/renderer/src/plugins/panelPoint.test.ts` `point.draft`.
 - `tests/e2e/knowledge-references.spec.ts` (application lane): an answer links only the findings it names, each marked as it stands, and a click opens the inspector on that finding; a task record's Knowledge used row opens the revision its work used, compared with the current one, and History goes between them; Ask about this starts a message naming the entry and revision, by keys, and nothing is sent, written or filed.
   `tests/e2e/knowledge-gate.spec.ts` checks the same linked answer in stable and alpha.
+- Directions a card names:
+  `src/core/knowledge/directionRefs.bounded.test.ts` which direction an id names for each reader and the revision it shows,
+  `src/renderer/src/plugins/frames/frameEntryPoint.bounded.test.ts` that a card's page reaches only what it was told,
+  `src/core/orchestrator/settleWords.directions.test.ts` the merge lines' words,
+  `tests/browser/card-direction-links.test.ts` the bridge's links and gestures,
+  `tests/browser/direction-summary.test.tsx` the summary's words and room,
+  and `tests/e2e/knowledge-direction-links.spec.ts` a card's link to the inspector,
+  by pointer and by keys.
 - `tests/e2e/knowledge-browser.spec.ts` (application lane): Open Knowledge by name and from the panel, the graph, its camera and a claim's evidence by keys, the pointer's orbit with either button, the wheel, the lists, Find and the filters, the inspector's sections, the kept place, the narrow card's Back, and Esc in its order, with no knowledge written and no task filed; its seed records through the real owner with pinned ids, so the graph lays out the same on every run (`tests/e2e/knowledgeSeed.ts`).
 - `tests/e2e/knowledge-directions.spec.ts`: directions stay distinct from personal facts in browsing and the first mate's served context; forty rendered directions arrive on an unrelated ask.
   A direction the captain chose on a crewmate's card is saved by the first mate on that crewmate's report, as the captain's instruction, through `app_change` with one Activity line, and the captain never types it.

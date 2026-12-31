@@ -14,7 +14,7 @@ import type { IntegrationKeyGiven } from "./binding";
 import type { BrowserSignInWait } from "./browserSignInWait";
 import type { IntegrationConnectionNames, IntegrationRow as Row } from "./connectionNames";
 import { assertNameFree } from "./nameRefusals";
-import { signInRow } from "./ownAccounts";
+import { signInAttempt, signInRow } from "./ownAccounts";
 import { IntegrationRefusal, type IntegrationsServiceOptions } from "./serviceTypes";
 
 /** What an addition reads of the integrations service, which owns the rows. */
@@ -136,7 +136,7 @@ export class ConnectionAdds {
             ? `${name} names the app's own ${holder.app} events, so ${kindName} cannot be added under it.`
             : `${name} belongs to your ${holder.reserved} connection, so ${kindName} cannot be added under it.`,
       );
-    const waiting = this.browserSignIn.start(name);
+    const waiting = this.browserSignIn.start(name, signInAttempt(kind, own?.connection.id));
     // The name is held while the browser is open; a sign-in this one ends lets go of its own.
     const by = Symbol(kind);
     this.names.claim(name, kind, by);

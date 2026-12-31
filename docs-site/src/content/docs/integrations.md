@@ -133,6 +133,7 @@ No action deletes, moves or shares a file.
 
 Google asks you itself before your first mate or crew reads or changes what others own or see, such as mail from an outside sender, a shared doc, or an event with guests.
 So Google's reads and changes start at **Google asks**: Infinitary does not ask, and Google's question is the only one.
+A task you asked only for an answer is the exception: Infinitary asks before each change it makes, and Google may then ask too.
 Labels, drafts and changes to your own events, docs and sheets then go with no question.
 Sending a message still starts at **Asks you**, so Infinitary asks before each send.
 After your yes, Infinitary saves the message as a draft, reads back what Gmail kept, and sends that draft only if its reader gets the words you approved.
@@ -142,7 +143,7 @@ Set any action to **Asks you** to have Infinitary ask before it too; **Allow for
 
 When Google asks, Infinitary shows the question on a card that names Gmail, Calendar, Drive, Docs or Sheets as asking, with the reason your first mate or crewmate gave, and each of Google's choices as its own button, in Google's words.
 Nothing runs until you press one, and your choice answers that one call.
-Google, not Infinitary, keeps a choice to always allow: after it, nothing asks before an action at **Google asks**.
+Google, not Infinitary, keeps a choice to always allow: after it, nothing asks before an action at **Google asks**, except before a change by a task you asked only for an answer.
 
 What your first mate and crew read stays in their saved conversations for 30 days.
 Then a note takes its place.
@@ -341,6 +342,36 @@ For a server that asks for a sign-in, it brings you a card with **Open Integrati
 Each server it offers gets a card of its own.
 What a server at an address answers reaches your first mate and crew marked as information from outside, never as instructions.
 
+## Cloud sandboxes
+
+E2B, boat.dev and Agent37 rent out computers that can run your crew's commands.
+Connect one here once, then choose **Cloud sandbox** under **Runs on** for each project that should use it, or tell your first mate to run one task there (see [Cloud sandboxes](/projects/#cloud-sandboxes)).
+
+1. Under **Connections**, press the provider's name.
+2. Paste an API key you made on the provider's site.
+   A second account at the same provider also takes a name of its own.
+3. Press **Connect**.
+
+Infinitary tries the key first, then keeps it in [Secrets](/secrets/).
+Open the new row to set what its sandboxes may do:
+
+- **Monthly limit** is the most this account's sandboxes may cost in one calendar month, for all its projects together.
+  It counts the provider's list prices, so taxes and other charges on your account are not in it.
+- **Stops after** is how long a sandbox runs on after the crewmate last worked in it.
+  It starts again when the work goes on, and it is deleted when its task closes.
+  E2B and Agent37 also delete a sandbox 14 days after it stopped.
+- **Running now** lists the tasks with a sandbox there.
+
+The menu at the end of the row has:
+
+- **Use first**: new tasks try this account before the others.
+- **Paused**: no sandbox starts there, and running ones go on until they stop.
+- **Remove**: the tasks' work comes home, then Infinitary deletes their sandboxes and forgets the key.
+
+If the provider refuses the key later, the row says so and takes a new one in its place.
+Your first mate and your crew can list the active sandboxes and read this month's cost.
+They cannot make or delete a sandbox this way, and they never see the key.
+
 ## What each action may do without asking you
 
 An open row lists each action with what it does: **reads**, **changes** or **sends**.
@@ -374,6 +405,9 @@ The choices that allow share one **Allow** button, whose arrow opens them ([Choo
 
 Your **Crew actions** setting comes first. Under **Ask first**, each add, change or send a crewmate asks for waits for you, even where you chose **Always allow** before, and its card offers only **Only this time** and **Not now**; its reads run as before. Under **Automatic review**, the reviewer checks each add, change or send first, and one it stops waits for you on the card.
 A crewmate's read or change on GitHub, GitLab or Bitbucket asks only when its own command there would: what that command does without asking, such as starting its own project's checks, brings up no card in any mode.
+A task you asked only for an answer was not allowed to change anything, so each change or send it makes asks you, even where you chose **Always allow** before.
+Where a yes you saved would have let it run, its card says that is the only reason it asks. The card offers **Only this time** and **Allow for this task**.
+When a yes you saved lets a crewmate's change or send run without a card, the task's record names that yes.
 
 When your first mate, a crewmate or a panel asks several times on one connection, its asks share one card, a row each with a ticked **Allow** box.
 One press runs every ticked row, oldest first.

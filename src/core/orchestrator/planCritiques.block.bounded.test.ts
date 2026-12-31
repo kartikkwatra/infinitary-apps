@@ -213,8 +213,8 @@ describe("a plan card's Critique block, for every critique and every later versi
             };
             const { body } = drawnWithCritique(planAt(0), run, version, ready);
             const raised: Seriousness[] = [
-              ...Array<Seriousness>(serious).fill("serious"),
-              ...Array<Seriousness>(worthRaising).fill("worth-raising"),
+              ...new Array<Seriousness>(serious).fill("serious"),
+              ...new Array<Seriousness>(worthRaising).fill("worth-raising"),
             ];
             expect(body).toContain(headlineOf(raised));
             expect(body.includes(CLEAR)).toBe(raised.length === 0);

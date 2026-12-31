@@ -17,7 +17,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileSizeWords } from "@shared/attachments";
 import { CREWMATE_TAB_VIA } from "@shared/provenance";
+import { CLOUD } from "@shared/runsIn";
 import { describe, expect, it, vi } from "vitest";
+import { BOAT, cloudCrew } from "../../../tests/helpers/cloudCrew";
 import {
   endTurn,
   fakeCrewmate,
@@ -32,6 +34,7 @@ import { keepHandoverFiles } from "../tasks/handoverFiles";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { seedProject } from "../workspace/seedProject";
 import { unknownWaitRefusal } from "./reportIntake";
+import { sandboxCardId } from "./sandboxLacks";
 
 fakeCrewTimersEachTest();
 
@@ -56,9 +59,19 @@ const PLAN = {
   ],
 };
 
-async function builder() {
+function local() {
   const crewmate = fakeCrewmate();
-  const h = setup(crewmate);
+  return { ...setup(crewmate), crewmate };
+}
+
+function inCloud() {
+  const h = cloudCrew();
+  h.accounts().allow([BOAT.id], ["meter"]);
+  return h;
+}
+
+async function builder(cloud = false) {
+  const h = cloud ? inCloud() : local();
   seedProject(h.db, {
     id: "meter",
     name: "meter",
@@ -66,19 +79,20 @@ async function builder() {
     origin: "https://github.com/octo/meter.git",
     delivery: "direct-pr",
   });
+  if (cloud) h.repos.setRunsOn("meter", CLOUD);
   vi.mocked(h.workspace.branchHead).mockResolvedValue(HEAD);
   const { taskId } = await h.supervisor.intake.commission({
     title: "Correct the meter",
     intent: intentOf("make the meter count every press"),
     repoId: "meter",
   });
+  await vi.waitFor(() => expect(h.tasks.get(taskId)?.worktreeDir).toBeTruthy());
   await tick();
   const spec = h.specs.at(-1);
   if (!spec?.onReport || !spec.onFollowup) throw new Error("the crewmate's tools are not bound");
   const reportEvent = () => h.tasks.timeline(taskId).findLast((event) => event.kind === "report");
   return {
     ...h,
-    crewmate,
     taskId,
     report: spec.onReport,
     followup: spec.onFollowup,
@@ -93,6 +107,8 @@ type Field = keyof Omit<ReportDeclaration, "validation" | "whole" | "captainWord
 
 type Case = {
   text: string;
+  /** Its task runs in a cloud sandbox. */
+  cloud?: true;
   /** The field alone, with whatever the record needs before the report names it. */
   declare: (env: Env) => Promise<ReportDeclaration>;
   /** Where the record keeps it, read after the turn ends. */
@@ -116,6 +132,17 @@ const RECOVERY_WAY = {
 };
 
 const CASES: Record<Field, Case> = {
+  // INF-24134's goal: "A crewmate can also say, as a typed call naming what is missing, that its
+  // sandbox cannot do the work".
+  sandboxLacks: {
+    text: "Planned the count check; the meter's panel opens only in Xcode.",
+    cloud: true,
+    declare: async () => ({ sandboxLacks: "macOS with Xcode" }),
+    kept: (env) =>
+      expect(env.cards().find(({ id }) => id === sandboxCardId(env.taskId))?.body).toContain(
+        "macOS with Xcode",
+      ),
+  },
   responses: {
     text: "The meter's count is read from its on-screen label.",
     declare: async (env) => {
@@ -241,9 +268,9 @@ const CASES: Record<Field, Case> = {
 };
 
 describe("a report that records validation facts", () => {
-  for (const [field, { text, declare, kept }] of Object.entries(CASES)) {
+  for (const [field, { text, cloud, declare, kept }] of Object.entries(CASES)) {
     it(`keeps its ${field} beside a validation plan, with the plan`, async () => {
-      const env = await builder();
+      const env = await builder(cloud);
       const declared = await declare(env);
       const receipt = await env.report(text, undefined, { validation: PLAN, ...declared });
       expect(receipt).toMatch(/^Reported\./);

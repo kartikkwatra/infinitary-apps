@@ -151,7 +151,7 @@ it("sends a second of silence after a mute, so the voice answers words said just
   const frame = new Float32Array(CALL_AUDIO_IN_RATE / 10).fill(0.5);
   for (let i = 0; i < 30; i++) for (const listen of stage.heard) listen(frame);
   // 10 pieces of 100 ms, each 1,600 samples of two zero bytes.
-  expect(stage.computer.spoken).toEqual(Array(10).fill(btoa("\0".repeat(3_200))));
+  expect(stage.computer.spoken).toEqual(new Array(10).fill(btoa("\0".repeat(3_200))));
 });
 
 // The captain's ask (INF-17105): "Make sure the audio can actually be heard before saying the

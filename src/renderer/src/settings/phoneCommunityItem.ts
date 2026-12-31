@@ -342,7 +342,12 @@ function aboutFacts(
     {
       id: "versions",
       term: m.communityVersions({ count: versions.length || 1 }),
-      lines: versions.length === 0 ? [row.version] : versions.map(versionLine),
+      lines:
+        versions.length === 0
+          ? [row.version]
+          : versions.map((one) =>
+              one.note ? `${versionLine(one)}\n${one.note}` : versionLine(one),
+            ),
       ...rest(
         versions.length,
         VERSIONS_SHOWN,

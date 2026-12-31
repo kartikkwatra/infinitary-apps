@@ -13,6 +13,8 @@ import { nextZonedFire, wallAt } from "../orchestrator/calendar";
  * the repeated hour of a fall-back night is inside a window both times.
  */
 
+const MINUTE = 60_000;
+
 /** The weekday and minute of the day an instant reads in `zone`. */
 function localMinute(at: number, zone: string): { weekday: number; minute: number } {
   const wall = wallAt(at, zone);
@@ -38,6 +40,22 @@ export function hoursOpen(hours: WorkHours | null | undefined, at: number): bool
   if (!hours) return true;
   const { weekday, minute } = localMinute(at, hours.zone);
   return hours.windows.some((window) => windowOpen(window, weekday, minute));
+}
+
+/**
+ * Whether the hours are open at `at` and stay open for `lastMs` after it: hours
+ * that end exactly then do not. Windows open and close on whole minutes, so one
+ * that begins as another ends leaves no gap.
+ */
+export function hoursOpenFor(
+  hours: WorkHours | null | undefined,
+  at: number,
+  lastMs: number,
+): boolean {
+  if (!hours) return true;
+  for (let minute = Math.floor(at / MINUTE) * MINUTE; minute <= at + lastMs; minute += MINUTE)
+    if (!hoursOpen(hours, minute)) return false;
+  return true;
 }
 
 /**

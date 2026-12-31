@@ -177,6 +177,19 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { "submitted-version": { ...pass, outputs: { version: "1.0.0" } } },
     },
   },
+  // The hourly check on an Android build on its way out (android-soak.yml, docs/android/soak-check.md).
+  ...(
+    [
+      ["Hourly", "schedule"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "android-soak.yml",
+    trigger,
+    scenario: {
+      github: { event_name, repository: releaseConfig.repository, ref: "refs/heads/main" },
+    },
+  })),
   // The App Store step's read-only preflight (app-store-preflight.yml, docs/ios.md "The preflight").
   {
     file: "app-store-preflight.yml",
@@ -318,7 +331,7 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     scenario: { github: { event_name: "workflow_dispatch" }, inputs: { build: 1 } },
   },
   // The Android app's Play release (android-release.yml, docs/android.md "Releases on Google Play"): an upload, whose
-  // call of android.yml runs every journey part, and a move.
+  // call of android.yml runs every journey part, a move, and the store listing.
   {
     file: "android-release.yml",
     trigger: "Requested Play upload",
@@ -366,6 +379,15 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       github: { event_name: "workflow_dispatch" },
       inputs: { version: "0.1.0", move: "closed", build: "3" },
       needs: { resolve: { result: "success", outputs: { mode: "closed" } } },
+    },
+  },
+  {
+    file: "android-release.yml",
+    trigger: "Requested Play listing",
+    scenario: {
+      github: { event_name: "workflow_dispatch" },
+      inputs: { version: "", move: "none", listing_run: "51195514596" },
+      needs: { resolve: { result: "success", outputs: { mode: "listing" } } },
     },
   },
   {
@@ -590,6 +612,26 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
             }),
           },
         },
+      },
+    },
+  },
+  // Its Mac checks, in a run of their own (contributors-mac.yml).
+  {
+    file: "contributors-mac.yml",
+    trigger: "Pull request",
+    scenario: {
+      github: {
+        event_name: "pull_request",
+        repository: "infinitary-labs/infinitary",
+        sha: "a".repeat(40),
+        event: { pull_request: { head: { repo: { full_name: "someone/infinitary" } } } },
+      },
+      needs: {
+        paths: {
+          ...pass,
+          outputs: { base: "b".repeat(40), journeys: "tests/e2e/critical-path.spec.ts" },
+        },
+        "choose-journeys": { ...pass, outputs: { count: "1", "linux-count": "0" } },
       },
     },
   },
@@ -940,28 +982,29 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     },
   })),
   // GitHub's review of outside pull requests (outside-review.yml, docs/outside-intake.md
-  // "Reviewed on GitHub"): its timer and a run started by hand, with one version to read.
-  ...(
-    [
-      ["Every 30 minutes", "schedule"],
-      ["Manual request", "workflow_dispatch"],
-    ] as const
-  ).map(([trigger, event_name]) => ({
+  // "Reviewed on GitHub"): a run started by hand, with one version to read.
+  {
     file: "outside-review.yml",
-    trigger,
+    trigger: "Manual request",
     scenario: {
-      github: { event_name, ref: "refs/heads/main", run_attempt: "1" },
+      github: { event_name: "workflow_dispatch", ref: "refs/heads/main", run_attempt: "1" },
       needs: {
         list: {
           ...pass,
-          outputs: { picks: '[{"index":1,"number":50}]', any: "true", attempt: "1" },
+          outputs: {
+            picks: `[{"index":1,"number":50,"head":"${"b".repeat(40)}"}]`,
+            any: "true",
+            attempt: "1",
+          },
         },
+        checks: pass,
         review: pass,
+        look: pass,
         second: pass,
         decide: { ...pass, outputs: { posts: "true" } },
       },
     },
-  })),
+  },
   // The measured test times' refresh (test-times.yml, docs/test-cohorts.md
   // "Balanced groups"): its daily run, and a run started by hand.
   {

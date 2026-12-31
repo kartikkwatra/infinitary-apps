@@ -51,6 +51,14 @@ test("a panel's page stays on screen until the page that replaces it has drawn",
   expect(frames()).toEqual([]);
 
   // A page that stopped answering is not kept for the one that replaces it.
+  // The watchdog's questions from this page's mount on are all answered, once it
+  // has drawn: a question left open stops its count for good, and one answered
+  // sooner starts it, which gives up a page not born within about 5 s.
+  let answerAlive = () => {};
+  const alive = new Promise<{ ok: true }>((done) => {
+    answerAlive = () => done({ ok: true });
+  });
+  bridge.answer("inf:frames:alive", () => alive);
   refuse = false;
   save();
   await expect.poll(() => frames().length).toBe(1);
@@ -58,7 +66,7 @@ test("a panel's page stays on screen until the page that replaces it has drawn",
   await born(stuck);
   await draws(stuck, 90);
   await expect.poll(onScreen).toEqual([stuck]);
-  bridge.answer("inf:frames:alive", { ok: true });
+  answerAlive();
   await inPage(stuck, "() => { window.stuck = true; }");
   await expect.poll(() => mounts().includes(stuck), { timeout: 20_000 }).toBe(false);
 }, 60_000);

@@ -395,7 +395,8 @@ class PhoneCommunity(
     private fun standing(item: PhoneCommunityPage.Open): JsonElement? = when (_side.value) {
         Side.Find -> pages.flatMap { it["rows"].list }.firstOrNull { it["id"].text == item.id }
         Side.Added -> (if (item.kind == "runbook") runbooks else panels).list.map { it["added"] }.firstOrNull { it["id"].text == item.id }
-        Side.Mine -> mine.list.firstOrNull { it["id"].text == item.id && it["kind"].text == item.kind }
+        // A made item's page opens by its listing's id, which may differ from the item's own.
+        Side.Mine -> mine.list.firstOrNull { (it["listing"].text ?: it["id"].text) == item.id && it["kind"].text == item.kind }
     }
 
     /** A shared panel's picture by its fingerprint, which the computer reads and checks, or null while it has none to show. */

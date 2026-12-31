@@ -210,6 +210,8 @@ data class PhoneTask(
      */
     val crewFiling: CrewFiling? = null,
     val backlogSince: Double? = null,
+    /** A plan the captain saved: its start brings the plan's card back and builds nothing; null otherwise and from an older home. */
+    val savedPlan: Boolean? = null,
     /**
      * INF-8452: "assigned" for a task assigned to the first mate, "handed" once its start handed it over
      * (`taskViewSchema.firstmate`); null on every other task and from an older Mac.
@@ -768,6 +770,7 @@ data class PhoneTask(
                 filingNew = f.boolOr("filingNew"),
                 crewFiling = f.objOr("crewFiling") { CrewFiling(PhoneFields.of(it).string("state")) },
                 backlogSince = f.doubleOr("backlogSince"),
+                savedPlan = f.boolOr("savedPlan"),
                 firstmate = f.stringOr("firstmate"),
                 pinnedAt = f.doubleOr("pinnedAt"),
                 tags = f.listOr("tags", Tag::read),

@@ -36,9 +36,9 @@ import { ClaudeTranscriptLookup, carryTranscript } from "./claudeTranscript";
  * built-ins (W1 S6), the crewmate's with the client's own coding set - and
  * the adapted decision model's one-shot question (W1 S10).
  *
- * Every Claude session runs its account's own login, or the token
- * command an organization or the person set up for Claude Code with its
- * address (`carriedAccess`, in the client's environment), and nothing ambient
+ * Every Claude session runs its account's own login, or the token command
+ * or an address's own key an organization or the person set up for Claude
+ * Code (`carriedAccess`, in the client's environment), and nothing ambient
  * (`claudeEnvFor`), nothing else of the person's own Claude setup
  * (`settingSources: []`, `strictMcpConfig: true`, and the client's auto
  * memory off: `CLAUDE_SESSION_ENV`) but a gateway's custom headers beside

@@ -1,13 +1,17 @@
 import { dirname, join } from "node:path";
 import { InMemoryCredentialStore, type ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
+import { isOpenRouterModel } from "@earendil-works/pi-ai/utils/openrouter-cost";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
+import { OPENROUTER_PROVIDER_ID } from "@shared/budgetProviders";
 import { BEDROCK_PROVIDER_ID, PROVIDER_CATALOG } from "@shared/providers";
 import type { BedrockClaudeSetup } from "../claude/claudeAccess";
 import { bedrockAccountProvider } from "./bedrock";
 import type { BedrockResolver } from "./bedrockConnection";
 import { googleAiPlanGuards } from "./googleAiPlanGuard";
+import { namedToOpenRouter } from "./openRouterApp";
+import { openRouterRefusalsNamed } from "./openRouterRefusal";
 import { storedKeyOnly } from "./storedKeyOnly";
 
 /**
@@ -226,7 +230,18 @@ export async function createModelRuntime(options: ModelRuntimeOptions): Promise<
       )
         return Promise.resolve(undefined);
     }
-    return typeof model === "string" ? getAuth(model, overrides) : getAuth(model, overrides);
+    if (typeof model === "string") return getAuth(model, overrides);
+    const resolved = getAuth(model, overrides);
+    // Pi resolves each request's own headers here, whatever it asks for, so
+    // this one wrap names the app on every request it sends to OpenRouter.
+    if (!isOpenRouterModel(model)) return resolved;
+    return resolved.then(
+      (found) =>
+        found && {
+          ...found,
+          auth: { ...found.auth, headers: namedToOpenRouter(found.auth.headers) },
+        },
+    );
   }) as typeof runtime.getAuth;
   // Every session resolves its routed model through getModel, so this one
   // wrap is the request-parameter correction for the whole app.
@@ -302,9 +317,10 @@ function keepKeysInTheStore(runtime: ModelRuntime): void {
     if (id === BEDROCK_PROVIDER_ID) continue;
     const stock = runtime.getProvider(id);
     if (!stock) continue;
-    const served = offered.has(id)
+    const keyed = offered.has(id)
       ? storedKeyOnly(stock)
       : storedKeyOnly(stock, () => definedInModelsJson(runtime, id));
+    const served = id === OPENROUTER_PROVIDER_ID ? openRouterRefusalsNamed(keyed) : keyed;
     if (served !== stock) runtime.registerNativeProvider(served);
   }
 }

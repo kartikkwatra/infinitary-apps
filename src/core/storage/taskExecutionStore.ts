@@ -377,10 +377,11 @@ export class TaskExecutionStore {
 
   /**
    * Starts the task's next stay, on `on` (a device id, null for the first
-   * mate's own computer), and answers its number. Its callers are the
-   * moments a stay begins: a task's first start, a move's one commit and a
-   * home move's take-over; nothing else moves it, so a number names one
-   * stay for good.
+   * mate's own computer, `NO_COMPUTER_YET` until its start chooses one), and
+   * answers its number. Its callers are the moments a stay begins: a task's
+   * first start, a move's one commit, a home move's take-over and a move to
+   * another repository; nothing else moves it, so a number names one stay
+   * for good.
    */
   advanceStay(taskId: string, on: string | null): number {
     if (!this.numbered()) return 0;
@@ -396,6 +397,13 @@ export class TaskExecutionStore {
     // A stay begins open, whatever took or ended the one before.
     this.setStayState(taskId, "open", null);
     return this.get(taskId).stay;
+  }
+
+  /** Takes a stay that began with no computer (`NO_COMPUTER_YET`) to `on`, open, under the same number. */
+  placeStay(taskId: string, on: string | null): void {
+    // i18n-exempt: SQL, never shown to a person
+    prepared(this.db, "UPDATE task_execution SET stay_on = ? WHERE task_id = ?").run(on, taskId);
+    this.setStayState(taskId, "open", null);
   }
 
   /**

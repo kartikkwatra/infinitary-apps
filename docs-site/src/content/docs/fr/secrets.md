@@ -21,8 +21,9 @@ Quand votre second vit sur un Mac, la ligne sous la liste y indique « Conserv�
 Sur un ordinateur qui le contrôle, la ligne nomme plutôt ce Mac-là, comme « Conservés sur Mac mini, là où vit votre second. Votre équipage les utilise sans jamais les voir. »
 Sous Linux et Windows, elle indique que votre équipage ne les utilise qu’avec votre approbation, mais que tout programme que vous exécutez peut y accéder tant que le stockage de secrets de votre système est déverrouillé.
 
-Sous Linux sans écran ou après un démarrage avec le trousseau verrouillé, Infinitary utilise si possible le TPM de l’ordinateur dès que vous déverrouillez le trousseau.
-Sans stockage des secrets, un ordinateur qui utilise le TPM ne conserve aucune copie dans le trousseau.
+Sous Linux sans écran ou après un démarrage avec le trousseau verrouillé, Infinitary utilise si possible le TPM de l’ordinateur.
+Si le trousseau est verrouillé, déverrouillez-le d’abord une fois.
+Sans stockage des secrets ou sans trousseau, un ordinateur qui utilise le TPM ne conserve aucune copie dans le trousseau.
 Le TPM ouvre les secrets au démarrage.
 Les programmes lancés sous votre compte peuvent alors les lire.
 Chiffrez le disque pour les protéger en cas de vol de l’ordinateur.
@@ -101,6 +102,7 @@ La carte indique exactement ce qui le recevrait :
 - **Exécute** : la commande exacte.
 - **S’exécute dans** : le conteneur ou la machine virtuelle propre à la tâche, quand ses commandes [s’y exécutent](/fr/projects/#working-copies).
   Le programme y démarre, et le secret n’est pas protégé des autres programmes qui s’y trouvent pendant l’exécution.
+  Dans une [sandbox cloud](/fr/projects/#cloud-sandboxes), le secret quitte vos ordinateurs, donc Infinitary demande à chaque fois, quoi que vous ayez autorisé avant.
 - **Raison de l’équipier** : la raison de l’équipier, dans ses propres mots.
 
 **Tout ce qui a été vérifié** liste ce qu’Infinitary a vérifié sur le programme, et ce qu’il n’a pas pu vérifier.
@@ -112,7 +114,10 @@ Choisissez ensuite :
   Ce choix n’est proposé que pour la tâche d’un équipier, et jamais pour un secret réglé pour demander à chaque fois.
   Vous pouvez aussi le choisir sur un téléphone, un Mac ou un PC Windows qui approuve l’utilisation des secrets, pour qu’une série d’exécutions d’une tâche ne vous demande qu’une fois.
   Quand le programme s’exécute sur un autre ordinateur qui exécute du travail, il ne couvre que les exécutions de cette tâche sur cet ordinateur, et la ligne à côté du bouton nomme l’ordinateur.
-- **Toujours autoriser** le donne à cette exécution et règle chaque secret de la carte sur [Toujours autorisée](#always-allowed) : n’importe quel programme, n’importe quelle tâche, n’importe lequel de vos ordinateurs, jusqu’à ce que vous le désactiviez dans les Réglages.
+- **Autoriser pour ce projet** le donne à cette exécution, et permet à n’importe quel programme de n’importe quelle tâche de ce projet d’utiliser de nouveau les mêmes secrets, sur n’importe lequel de vos ordinateurs.
+  Ce choix convient à un secret que chaque nouvelle tâche d’un projet demande, et dure jusqu’à ce que vous y mettiez fin ([Autorisé pour un projet](#allowed-for-a-project)).
+  Il est proposé pour une tâche d’un projet, dans Infinitary sur l’ordinateur où vit votre second ou sur un Mac ou un PC Windows qui approuve les utilisations de secrets.
+- **Toujours autoriser** le donne à cette exécution et règle chaque secret de la carte sur [Toujours autorisée](#always-allowed) : n’importe quelle tâche de n’importe quel projet, jusqu’à ce que vous le désactiviez dans les Réglages.
   Ce choix n’est proposé que dans Infinitary sur l’ordinateur où vit votre second.
 - **Pas maintenant** refuse, et la prochaine exécution demande de nouveau.
 
@@ -137,7 +142,7 @@ Pendant qu’une demande attend, Réglages → Secrets l’affiche en haut, avec
 Quand des équipiers demandent plusieurs exécutions en même temps, depuis une tâche ou plusieurs, une seule carte affiche chaque exécution sur une ligne, avec la tâche qui l’a demandée.
 Chaque ligne arrive cochée, et le nombre au-dessus des boutons indique combien vous en autorisez ; décochez une exécution dont vous ne voulez pas.
 Une seule confirmation autorise chaque exécution cochée, chacune exactement comme sa ligne la montre, et une exécution décochée est refusée, ce que son équipier apprend.
-**Autoriser pour chaque tâche** et **Toujours autoriser** n’apparaissent que si chaque exécution de la carte pouvait les avoir.
+**Autoriser pour chaque tâche**, **Autoriser pour chaque projet** et **Toujours autoriser** n’apparaissent que si chaque exécution de la carte pouvait les avoir.
 **Toujours autoriser** règle sur Toujours autorisée chaque secret que nomment les exécutions cochées.
 Une exécution qui demande pendant que la carte est affichée la rejoint, et un clic sur la carte telle qu’elle était avant ne fait rien : relisez-la, puis choisissez.
 Une demande qu’Infinitary fait pour lui-même, et non pour un équipier, garde sa propre carte.
@@ -194,6 +199,22 @@ Toujours autorisée est votre accord pour que l’équipage utilise ce secret et
 Remplacer le secret garde le réglage, et l’oublier le supprime.
 Votre organisation peut désactiver Toujours autorisée ; chaque secret demande alors de nouveau, et le réglage revient quand la politique est levée ([Gérer Infinitary dans votre organisation](/fr/manage-in-your-organization/)).
 
+## Autorisé pour un projet {#allowed-for-a-project}
+
+**Autoriser pour ce projet** sur la carte d’un secret est un oui pour un seul projet : n’importe quel programme de n’importe laquelle de ses tâches peut utiliser ce secret sans carte.
+Une tâche d’un autre projet demande toujours, et une tâche que vous déplacez vers un autre projet suit son nouveau projet.
+Ce qui reçoit le secret peut le garder ou l’envoyer, comme pour toute autorisation.
+
+Ouvrez la ligne du secret dans Réglages → **Secrets** pour voir chaque projet où il est autorisé, sous **Utilisation par l’équipage**, avec le dernier jour où il a servi.
+**Mettre fin à l’accès** y met fin aussitôt, depuis n’importe quel ordinateur qui contrôle votre second, et l’exécution suivante demande de nouveau.
+L’autorisation prend aussi fin quand vous remplacez ou oubliez le secret, quand vous retirez le projet et quand votre second déménage sur un autre ordinateur.
+Elle ne prend jamais fin avec le temps.
+
+Une utilisation de plusieurs secrets s’exécute sans carte quand chacun est autorisé pour sa tâche, autorisé pour son projet ou réglé sur Toujours autorisée.
+C’est votre oui à l’utilisation du secret par l’équipage dans ce projet et à ce que cela dépense ; envoyer, déployer ou publier demande toujours.
+**Historique d’utilisation** marque chaque utilisation de ce type « Autorisé pour son projet ».
+Votre organisation peut désactiver ce choix en même temps que Toujours autorisée ; il revient quand la politique est levée.
+
 ## Approuver depuis votre téléphone {#approve-from-your-phone}
 
 Vous pouvez autoriser une utilisation depuis votre iPhone ou votre iPad quand vous êtes loin de votre ordinateur.
@@ -205,7 +226,7 @@ Vous pouvez autoriser une utilisation depuis votre iPhone ou votre iPad quand vo
 
 Dès lors, la carte d’une demande sur le téléphone propose **Seulement cette fois** et **Pas maintenant**, ainsi que **Autoriser pour cette tâche** quand la carte le propose.
 Chaque autorisation demande Face ID, Touch ID ou le code du téléphone.
-Vous pouvez autoriser l’utilisation pour 10 minutes ou de façon permanente et confirmer sur ce Mac ou PC Windows, même si l’ordinateur de votre second n’a pas d’écran.
+Sur un Mac ou un PC Windows qui approuve, choisissez **Autoriser pour ce projet**, **Toujours autoriser** ou **Autoriser pendant 10 minutes** et confirmez sur place, même si l’ordinateur de votre second n’a pas d’écran.
 Un Mac qui contrôle votre second depuis ailleurs peut aussi approuver des utilisations, configuré de la même façon depuis sa ligne.
 Un PC Windows le peut aussi, avec Windows Hello pour chaque autorisation.
 Si Windows Hello n’est pas configuré sur ce PC, sa ligne indique de le configurer d’abord là-bas ; votre mot de passe Windows n’approuve jamais à sa place.
@@ -279,9 +300,9 @@ Sur un tel PC Windows, l’avis indique de définir un mot de passe dans Paramè
 Après chaque démarrage d’Infinitary, il apparaît dès que vous cliquez sur OK dans Sécurité Windows sans saisir de mot de passe.
 **Ajouter un secret** et **Importer d’un autre outil** sont désactivés, tout comme **Approuve l’utilisation des secrets** dans Réglages → **Appareils** sur cet ordinateur, **Retirer** dans **Décisions enregistrées** et **Arrêter les approbations**.
 **Enregistrer une sauvegarde chiffrée** et **Restaurer depuis une sauvegarde** sont aussi désactivés, car tous deux ont besoin que cet ordinateur confirme que c’est vous.
-Une utilisation couverte par une décision enregistrée, ou dont tous les secrets sont sur Toujours autorisée, s’exécute toujours.
+Une utilisation couverte par une décision enregistrée ou par le oui d’un projet, ou dont tous les secrets sont sur Toujours autorisée, s’exécute toujours.
 Si un téléphone, un Mac ou un PC Windows approuve déjà l’utilisation des secrets, la section le nomme, tout comme chaque utilisation en attente : autorisez chaque utilisation depuis celui-ci, une fois ou pour sa tâche, et **Ajouter un secret** et **Importer d’un autre outil** restent activés.
-Sur un Mac ou un PC Windows configuré pour approuver, vous pouvez aussi choisir **Toujours autoriser** ou **Autoriser pendant 10 minutes** si la carte le propose, ou activer ou désactiver **Toujours autorisée** pour une clé.
+Sur un Mac ou un PC Windows configuré pour approuver, vous pouvez aussi choisir **Autoriser pour ce projet**, **Toujours autoriser** ou **Autoriser pendant 10 minutes** si la carte le propose, ou activer ou désactiver **Toujours autorisée** pour une clé.
 Si une fenêtre liée d’un Mac ou d’un PC Windows peut déjà approuver, Retirer et Arrêter les approbations sont de nouveau disponibles dans les réglages Secrets du second.
 Répondez à la question, puis ouvrez Secrets sur l’ordinateur nommé et confirmez avec son Touch ID, son mot de passe ou Windows Hello.
 
@@ -323,6 +344,7 @@ Si votre second vit sur un ordinateur Linux sans écran, l'invite du stockage de
 Si ce stockage est GNOME Keyring, ouvrez **Réglages**, puis **Secrets** sur l'ordinateur depuis lequel vous contrôlez votre second : **Configurer le trousseau** demande deux fois un nouveau mot de passe de trousseau, et **Déverrouiller** demande le mot de passe du trousseau.
 Le mot de passe va une seule fois à l'ordinateur sans écran et n'est conservé nulle part.
 Avec un autre stockage des secrets, Secrets indique que seul l'écran de cet ordinateur l'ouvre.
+Si cet ordinateur a un TPM qui fonctionne et pas encore de trousseau, Infinitary utilise le TPM, et il n'y a aucun trousseau à configurer.
 
 Si Infinitary ne peut plus lire ce qu’il a gardé, Secrets affiche **Récupération nécessaire** et n’autorise aucune utilisation.
 **Options de récupération** ouvre **Sauvegarde et restauration**, pour restaurer depuis une sauvegarde.
@@ -344,7 +366,7 @@ Même depuis une autre fenêtre sans droit d’approbation, vous pouvez déplace
 Après confirmation, vos secrets passent scellés pour que seul le nouvel ordinateur puisse les ouvrir.
 Si le trousseau de cet ordinateur est verrouillé quand votre second y démarre, une carte là-bas vous demande de le déverrouiller et d’appuyer sur **Réessayer**.
 Vos appareils qui approuvent suivent aussi, et un Mac que votre second quitte en devient un.
-Les décisions enregistrées repartent de zéro sur le nouvel ordinateur, et chaque secret demande de nouveau jusqu’à ce que vous le régliez sur Toujours autorisée là-bas.
+Les décisions enregistrées repartent de zéro sur le nouvel ordinateur, et chaque secret demande de nouveau jusqu’à ce que, là-bas, vous l’autorisiez pour un projet ou le régliez sur Toujours autorisée.
 Si vous ne confirmez pas, votre second reste où il est.
 Un ordinateur plus ancien, ou qui ne peut pas les garder, n’en reçoit aucun : vos secrets restent alors sur l’ordinateur que votre second quitte, et vous les ajoutez de nouveau sur le nouveau.
 

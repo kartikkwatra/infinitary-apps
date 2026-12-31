@@ -119,7 +119,7 @@ describe("remoteProjectsText", () => {
       const text = await remoteProjectsText({ name: written, foundLocally: false, hosts: [host] });
       expect(text.split("\n")[1], written).toContain("- acme/old-repo | private");
     }
-    expect(asked).toEqual(Array(5).fill("acme/old-repo"));
+    expect(asked).toEqual(new Array(5).fill("acme/old-repo"));
     const miss = await remoteProjectsText({
       name: "acme/nope",
       foundLocally: false,

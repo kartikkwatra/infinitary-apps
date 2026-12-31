@@ -52,8 +52,12 @@ export async function builtInCertificate(
   }
 }
 
-/** What the browser door serves at the built-in device: its certificate, and the port the device passes it. */
+/** What the browser door serves over a channel Tailscale passes it: its certificate, and the way to open that channel. */
 export type TailnetDoor = {
   certificate: DoorCertificate;
-  listen: (accept: (socket: Socket) => void) => Promise<Pick<TailscaleListen, "close" | "ended">>;
+  /** `signal` gives up a listen still being opened. */
+  listen: (
+    accept: (socket: Socket) => void,
+    signal: AbortSignal,
+  ) => Promise<Pick<TailscaleListen, "close" | "ended">>;
 };

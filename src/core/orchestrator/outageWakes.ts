@@ -8,12 +8,21 @@
  */
 
 import type { CutOffClass } from "@shared/authFailure";
+import type { AccountBudget } from "@shared/budget";
+import type { GatewayRefusal } from "@shared/claudeAccess";
+import { formatUsd } from "@shared/costLimit";
 import type { ReplyRefused } from "@shared/customReplyRules";
 import { formatDurationShort } from "@shared/durationWords";
 import type { Slot } from "@shared/modelSlots";
 import { seatTool } from "../axi/appToolWords";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import type { KindWords, TypedWake, WakeFacts, WakeTask } from "./wakes";
+
+/**
+ * Why an account holds its crew work: a typed cut-off's class, which a used-up reading shares
+ * (`no_headroom`), or the person paused it.
+ */
+export type HeldClass = CutOffClass | "paused";
 
 /** What a spent allowance's wake says of one task it pauses (`CrewRenewals.spentMove`). */
 export type SpentMove = {
@@ -54,6 +63,8 @@ export type OutageFacts =
       spentAllowance?: true;
       /** For a lost connection: the computer and its other open tasks (`sameComputerWords`). */
       sameComputer?: SameComputer;
+      /** The task's folder that was not at its place, when that and no provider failed it: where it belongs. */
+      folderMissing?: string;
     }
   | {
       /** The honest retry: the lane is still failing fifteen minutes into its outage. */
@@ -67,6 +78,8 @@ export type OutageFacts =
       since: number;
       downMs: number;
       failures: number;
+      /** The task's folder that was not at its place, when that and no provider failed it: where it belongs. */
+      folderMissing?: string;
     }
   | {
       /**
@@ -122,17 +135,20 @@ export type OutageFacts =
       task: WakeTask;
       crewmate: string;
       failures: number;
+      /** The folder its last failure found missing, back in its place. */
+      folderBack?: string;
     }
   | {
       /**
-       * A typed cut-off stands on an account (the cut-off contract): the
-       * crewmates on it wait, their guidance kept. Once per cut-off.
+       * An account holds its crew work: a typed cut-off stands on it, or it
+       * is paused or used up (docs/quota.md, "An account that takes no
+       * turn"). The crewmates on it wait, their guidance kept. Once per hold.
        */
       kind: "provider-cut-off";
       /** The provider as the captain names it (the catalog's name). */
       provider: string;
-      class: CutOffClass;
-      /** When the cut-off began, epoch ms: what makes two cut-offs two facts. */
+      class: HeldClass;
+      /** When the hold began, epoch ms: what makes two holds two facts. */
       since: number;
       /** When a spent allowance returns, epoch ms (`no_headroom` only). */
       resetsAt?: number;
@@ -143,11 +159,17 @@ export type OutageFacts =
        * account's others (docs/quota.md, "A hold on one model").
        */
       model?: string;
+      /** The address Claude Code's settings name that the refusal came back from. */
+      gateway?: GatewayRefusal;
       /**
        * The model group whose own spent limit holds `model`, as the provider
        * names it, when that and not usage credits is what is spent.
        */
       limit?: string;
+      /** The captain's own spending budget is what is spent, not the plan's allowance. */
+      budget?: AccountBudget;
+      /** The spent allowance is a limit set at the provider on the key itself (`CutOff.spendingLimit`). */
+      spendingLimit?: true;
       /**
        * The open tasks on the account, or on the held model, that wait; for
        * a spent allowance each with the move it can make.
@@ -200,7 +222,11 @@ export function outageFailedWake(
   keptReport?: string,
   sameAccount?: readonly WakeTask[],
   serverReason?: string,
-  options: { spentAllowance?: boolean; sameComputer?: SameComputer } = {},
+  options: {
+    spentAllowance?: boolean;
+    sameComputer?: SameComputer;
+    folderMissing?: string | undefined;
+  } = {},
 ): TypedWake {
   return {
     facts: {
@@ -213,6 +239,7 @@ export function outageFailedWake(
       ...(sameAccount ? { sameAccount: sameAccount.map(({ id, title }) => ({ id, title })) } : {}),
       ...(options.spentAllowance ? { spentAllowance: true as const } : {}),
       ...(options.sameComputer ? { sameComputer: options.sameComputer } : {}),
+      ...(options.folderMissing ? { folderMissing: options.folderMissing } : {}),
     },
   };
 }
@@ -306,7 +333,7 @@ export function stillDownOnce(since: number): string {
 
 export function stillDownWake(
   task: WakeTask & { key: string; crewmate?: string },
-  outage: { since: number; failures: number },
+  outage: { since: number; failures: number; folderMissing?: string | undefined },
   now: number,
 ): TypedWake {
   return {
@@ -318,6 +345,7 @@ export function stillDownWake(
       since: outage.since,
       downMs: now - outage.since,
       failures: outage.failures,
+      ...(outage.folderMissing ? { folderMissing: outage.folderMissing } : {}),
     },
     once: stillDownOnce(outage.since),
   };
@@ -384,13 +412,18 @@ export function crashHeldWake(
   };
 }
 
-export function recoveredWake(task: WakeTask & { crewmate: string }, failures: number): TypedWake {
+export function recoveredWake(
+  task: WakeTask & { crewmate: string },
+  failures: number,
+  folderBack?: string,
+): TypedWake {
   return {
     facts: {
       kind: "outage-recovered",
       task: { id: task.id, title: task.title },
       crewmate: task.crewmate,
       failures,
+      ...(folderBack ? { folderBack } : {}),
     },
   };
 }
@@ -428,7 +461,14 @@ export function heldModelOf(key: string): { accountId: string; model: string } |
 
 export function providerCutOffWake(
   account: { id: string; provider: string; model?: string; limit?: string },
-  cutOff: { class: CutOffClass; since: number; resetsAt?: number },
+  cutOff: {
+    class: HeldClass;
+    since: number;
+    resetsAt?: number;
+    gateway?: GatewayRefusal;
+    budget?: AccountBudget;
+    spendingLimit?: true;
+  },
   tasks: readonly WakeTask[],
   options: {
     /** Whether a task moves by itself to another account: named as moving, not waiting. */
@@ -452,6 +492,11 @@ export function providerCutOffWake(
             ...(now !== undefined ? { waitMs: Math.max(0, cutOff.resetsAt - now) } : {}),
           }
         : {}),
+      ...(cutOff.gateway ? { gateway: cutOff.gateway } : {}),
+      ...(cutOff.budget
+        ? { budget: { usd: cutOff.budget.usd, period: cutOff.budget.period } }
+        : {}),
+      ...(cutOff.spendingLimit ? { spendingLimit: true as const } : {}),
       ...(account.model ? { model: account.model } : {}),
       ...(account.model && account.limit !== undefined ? { limit: account.limit } : {}),
       tasks: tasks
@@ -528,7 +573,7 @@ function pausedText(tasks: CutOffFacts["tasks"]): string {
  * allowance comes back by itself, so its words give the goal and what weighs
  * on it, and leave to the first mate how long a wait is too long.
  */
-function pausedWays(cutOff: CutOffClass): string {
+function pausedWays(cutOff: HeldClass): string {
   if (cutOff !== "no_headroom")
     // i18n-exempt: served to the first mate, never shown to a person
     return "Nothing moves a crewmate to another model on its own: to go on sooner, spawn a follow-up on another model.";
@@ -539,7 +584,10 @@ function pausedWays(cutOff: CutOffClass): string {
 type CutOffFacts = Extract<WakeFacts, { kind: "provider-cut-off" }>;
 
 export function cutOffOpening(
-  facts: Pick<CutOffFacts, "class" | "provider" | "model" | "limit">,
+  facts: Pick<
+    CutOffFacts,
+    "class" | "provider" | "model" | "limit" | "gateway" | "budget" | "spendingLimit"
+  >,
 ): string {
   if (facts.model && facts.limit !== undefined)
     // i18n-exempt: served to the first mate, never shown to a person
@@ -562,14 +610,28 @@ function backAgain(provider: string, model: string): string {
   return `${provider} serves ${model} again`;
 }
 
-function cutOffCause(facts: Pick<CutOffFacts, "class" | "provider">): string {
+function cutOffCause(
+  facts: Pick<CutOffFacts, "class" | "provider" | "gateway" | "budget" | "spendingLimit">,
+): string {
   switch (facts.class) {
     case "refused":
       return `${facts.provider} is refusing this sign-in`;
     case "signed_out":
+      if (facts.gateway)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `the address ${facts.gateway.source === "organization" ? "the captain's organization set" : "in the captain's Claude Code settings"} for Claude refused the request, or Anthropic refused the captain's sign-in through it (${JSON.stringify(facts.gateway.said)})`;
       return `${facts.provider} needs the captain to sign in again`;
     case "no_headroom":
-      return `${facts.provider} has used up this plan's allowance`;
+      return facts.budget
+        ? // i18n-exempt: served to the first mate, never shown to a person
+          `The captain's spending budget on ${facts.provider}, ${formatUsd(facts.budget.usd)} a ${facts.budget.period}, is spent`
+        : facts.spendingLimit
+          ? // i18n-exempt: served to the first mate, never shown to a person
+            `The spending limit the captain's key has at ${facts.provider} is used up`
+          : `${facts.provider} has used up this plan's allowance`;
+    case "paused":
+      // i18n-exempt: served to the first mate, never shown to a person
+      return `The captain paused the ${facts.provider} account in Settings`;
   }
 }
 
@@ -592,12 +654,24 @@ function cutOffWayBack(facts: CutOffFacts, timeZone?: string): string {
     case "refused":
       return `until a different ${facts.provider} account is signed in, its app is updated, or the captain asks to try again`;
     case "signed_out":
-      return "until the captain signs in again";
+      return facts.gateway
+        ? // i18n-exempt: served to the first mate, never shown to a person
+          "until those settings change, such as the address's own key added there, or the captain presses Try again"
+        : "until the captain signs in again";
     case "no_headroom":
       if (facts.model)
         // i18n-exempt: served to the first mate, never shown to a person
         return `until a reading shows ${facts.limit !== undefined ? "room in that limit" : "usage credits"} again or it resets${resetText(facts, timeZone)}`;
+      if (facts.budget)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `until the captain raises or removes that budget, or it resets${resetText(facts, timeZone)}`;
+      if (facts.spendingLimit)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `until ${facts.resetsAt !== undefined ? `it resets${resetText(facts, timeZone)} or ` : ""}the limit is raised at ${facts.provider}`;
       return `before it resets${resetText(facts, timeZone)}`;
+    case "paused":
+      // i18n-exempt: served to the first mate, never shown to a person
+      return "until the captain ends the pause";
   }
 }
 
@@ -630,9 +704,15 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
       : ""),
   // i18n-exempt: served to the first mate, never shown to a person
   "outage-failed": (facts) =>
-    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed at the provider: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${sameComputerWords(facts.sameComputer)} Nothing was set aside: the host keeps its guidance and retries it on its own, backing off to every 15 minutes, so do not resend it. ${facts.spentAllowance ? "Its plan's allowance ran out and comes back when it resets, so you will hear when it answers again, not while it waits." : "You will hear when it answers again, and if it is still failing in 15 minutes."} You can still steer or interrupt it.`,
+    facts.folderMissing
+      ? // i18n-exempt: served to the first mate, never shown to a person
+        `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed because the folder it works in is missing: it belongs at ${facts.folderMissing}.${keptReportWords(facts.keptReport)} Nothing was set aside: the host keeps its guidance and tries again on its own, backing off to every 15 minutes, so do not resend it. The task goes on once the folder is back there. You will hear when it goes on, and if the folder is still missing in 15 minutes.`
+      : `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed at the provider: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${sameComputerWords(facts.sameComputer)} Nothing was set aside: the host keeps its guidance and retries it on its own, backing off to every 15 minutes, so do not resend it. ${facts.spentAllowance ? "Its plan's allowance ran out and comes back when it resets, so you will hear when it answers again, not while it waits." : "You will hear when it answers again, and if it is still failing in 15 minutes."} You can still steer or interrupt it.`,
   "outage-still-down": (facts) =>
-    `[fm-op] ${facts.crewmate ?? `the crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" is still failing at the provider after ${Math.round(facts.downMs / 60_000)} minutes and ${facts.failures} tries. Its guidance is kept and retried every 15 minutes until the provider answers; nothing is lost. You can steer or interrupt it, or wait.`,
+    facts.folderMissing
+      ? // i18n-exempt: served to the first mate, never shown to a person
+        `[fm-op] ${facts.crewmate ?? `the crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" still cannot work after ${Math.round(facts.downMs / 60_000)} minutes and ${facts.failures} tries: the folder it works in is missing. Its guidance is kept and tried again every 15 minutes, but the task goes on only once the folder is back at ${facts.folderMissing}, which the app cannot do.`
+      : `[fm-op] ${facts.crewmate ?? `the crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" is still failing at the provider after ${Math.round(facts.downMs / 60_000)} minutes and ${facts.failures} tries. Its guidance is kept and retried every 15 minutes until the provider answers; nothing is lost. You can steer or interrupt it, or wait.`,
   // i18n-exempt: served to the first mate, never shown to a person
   "provider-stuck": (facts) =>
     `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" is stuck ${stuckCause(facts)} The host stopped retrying and keeps its guidance; nothing is lost. Answer it one way: ${facts.replyRefused?.conversation ? "" : `${seatTool("steer_crewmate")} with new words; `}${seatTool("update_task")} task ${facts.key} unstick restart, to continue in a fresh conversation from its brief and record${facts.moveTo ? `; or ${seatTool("update_task")} task ${facts.key} unstick move, to move it to ${facts.moveTo}${facts.provider ? ` off ${facts.provider}` : ""}` : ""}. If the answer meets the same refusal, you hear at once. Until you answer it counts as idle.`,
@@ -640,7 +720,10 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
   "crash-held": (facts) =>
     `[fm-op] ${facts.crewmate ?? `The crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" is held: ${facts.computer ?? "the app"} ${CRASH_HELD_WORDS}, so its turn may be what takes it down, such as a build or test that uses up the computer's memory. The host stopped running that turn and keeps its guidance; nothing is lost, and the other crewmates carry on. Answer it one way: ${seatTool("steer_crewmate")} with new words that avoid what brought it down; ${seatTool("update_task")} task ${facts.key} unstick restart, to continue in a fresh conversation from its brief and record${facts.moveTo ? `; or ${seatTool("update_task")} task ${facts.key} unstick move, to move it to ${facts.moveTo}${facts.provider ? ` off ${facts.provider}` : ""}` : ""}. If ${facts.computer ?? "the app"} stops under its turn again before a turn ends, you hear again. Until you answer it counts as idle.`,
   "outage-recovered": (facts) =>
-    `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" is answering again after ${facts.failures} failed tries at the provider; its guidance went through.`,
+    facts.folderBack
+      ? // i18n-exempt: served to the first mate, never shown to a person
+        `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" is working again after ${facts.failures} failed tries: its folder is back at ${facts.folderBack}, and its guidance went through.`
+      : `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" is answering again after ${facts.failures} failed tries at the provider; its guidance went through.`,
   // i18n-exempt: served to the first mate, never shown to a person
   "connection-back": (facts) =>
     `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" reached the provider again from ${computerWords(facts.computer)}, so its lost connection is over.${

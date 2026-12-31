@@ -68,6 +68,7 @@ function world(root: string) {
       registry: REGISTRY,
       builtinRunbooksDir: join(process.cwd(), "resources/runbooks"),
       held: async () => [],
+      isTaskKey: () => false,
       now: Date.now,
       github: () => new ShareGitHub(hub),
       login: () => AUTHOR.login,
@@ -80,8 +81,9 @@ function world(root: string) {
     },
     "task",
   );
-  const draft = (folder: string) =>
+  const draft = (folder: string, more: { note?: string; changed?: string[] } = {}) =>
     share.draft({
+      ...more,
       folder,
       name: "Tokyo clock",
       description: "The time in Tokyo.",
@@ -138,9 +140,14 @@ function clock(version: string, dark: Stand, light: Stand): string {
 const mixes = STANDS.flatMap((dark) => STANDS.map((light) => ({ dark, light })));
 
 describe.each([
-  { share: "a first share", version: "1.0.0", at: () => fresh },
-  { share: "a new version", version: "1.1.0", at: () => listed },
-])("$share of a panel", ({ version, at }) => {
+  { share: "a first share", version: "1.0.0", at: () => fresh, told: {} },
+  {
+    share: "a new version",
+    version: "1.1.0",
+    at: () => listed,
+    told: { note: "The clock has a new look.", changed: ["The clock looks different."] },
+  },
+])("$share of a panel", ({ version, at, told }) => {
   it.each(mixes)(
     "with $dark.what for its dark picture and $light.what for its light one",
     async ({ dark, light }) => {
@@ -163,7 +170,7 @@ describe.each([
       };
       answered(await check(folder));
       expect(kept).toHaveLength(before);
-      answered(await draft(folder));
+      answered(await draft(folder, told));
       expect(kept.slice(before).map((share) => share.listing.versions.at(-1)?.version)).toEqual(
         passes ? [version] : [],
       );

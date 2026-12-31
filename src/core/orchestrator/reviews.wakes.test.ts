@@ -785,8 +785,13 @@ describe("a review of plan-built work", () => {
         title: "Plan: type a price for each custom model",
         body: '<p>Editing a name or price never re-runs the check.</p><fieldset data-inf-options-only><legend>Review</legend><label><input type="radio" name="careful" value="part-1" data-inf-recommended> Part 1</label></fieldset>',
         actions: [
-          { id: "build", label: "Approve and build", default: true },
-          { id: "defer", label: "Save and defer" },
+          {
+            id: "build",
+            label: "Approve and build",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "defer", label: "Save and defer", follows: "Its author takes it from here." },
         ],
       });
       h.specs.at(-1)?.onReport?.("The plan is on its card.");
@@ -824,8 +829,13 @@ describe("a review of plan-built work", () => {
         title: "Display decimal precision",
         body: "<p>Display prices to two decimal places.</p>",
         actions: [
-          { id: "keep", label: "Keep the setting", default: true },
-          { id: "change", label: "Change the setting" },
+          {
+            id: "keep",
+            label: "Keep the setting",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "change", label: "Change the setting", follows: "Its author takes it from here." },
         ],
       });
       await endTurn(builder, builderId);

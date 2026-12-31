@@ -50,8 +50,18 @@ const QUESTION = {
   asking: true,
   continues: true,
 };
-const SHIP = { id: "ship", label: "Ship on that day", default: true };
-const HOLD = { id: "hold", label: "Hold the release", declines: true };
+const SHIP = {
+  id: "ship",
+  label: "Ship on that day",
+  follows: "Its author takes it from here.",
+  default: true,
+};
+const HOLD = {
+  id: "hold",
+  label: "Hold the release",
+  follows: "Its author takes it from here.",
+  declines: true,
+};
 /** The captain picked Thursday, not the recommended Tuesday. */
 const THURSDAY = { name: "day", values: ["thursday"], labels: ["Thursday"], changed: true };
 const WORDS = "Check the translations are in first";

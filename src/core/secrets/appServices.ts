@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SecretConsumer } from "@shared/secrets";
 import { namedSecrets } from "./authority";
 import { type BrokeredUse, type SecretBroker, validBrokeredUse } from "./brokers";
@@ -238,12 +239,15 @@ export class SecretAppServices {
   }
 
   /**
-   * A reference for a hidden entry before it is written, so a move can record
-   * it first. No other fresh reference takes it until a keep writes it.
+   * A reference for a hidden entry before it is written, so its service can
+   * record it first. No other reference is ever the same: that record can
+   * outlast a write that never came, and be made while a store that cannot
+   * open lists none of its entries, and it must then name no other's key.
    */
   async reference(label: string): Promise<string | undefined> {
     const owner = await this.host.ready(true);
-    return owner ? this.freshReference(owner, label) : undefined;
+    // Its own part first, where a long label never cuts it off.
+    return owner ? this.freshReference(owner, `${randomUUID().slice(0, 13)} ${label}`) : undefined;
   }
 
   /**
@@ -262,13 +266,17 @@ export class SecretAppServices {
     }
   }
 
-  /** Forget a host consumer's hidden entry; the captain's own entries are never touched. */
+  /**
+   * Forget a host consumer's hidden entry, answering whether it is gone; the
+   * captain's own entries are never touched. A store that cannot open lists no
+   * entries at all, so one it does not list is gone only where it was read.
+   */
   async forgetHidden(ref: string): Promise<boolean> {
     try {
       const owner = await this.host.ready();
       if (!owner) return false;
       const current = (await owner.protected.metadata()).find((entry) => entry.ref === ref);
-      if (!current) return true;
+      if (!current) return ["available", "uninitialized"].includes(await owner.protected.status());
       if (current.discoverable) return false;
       return await owner.protected.forgetSecret(ref, current.version, current.revision);
     } catch {

@@ -77,6 +77,12 @@ export type AppPaths = {
    */
   memoryRecordPath: string;
   /**
+   * The slow waits of a window that shows another computer's first mate
+   * (docs/freeze-recorder.md, "A window's own waits"): one JSON line per
+   * wait, written only by the window's own watcher thread; never sent.
+   */
+  windowWaitsPath: string;
+  /**
    * The panels' log (docs/personal-panels.md, "The panel log"): every line a
    * panel's code logs or prints and the host's own lines about panels,
    * appended only by `PanelLog`, moved aside to `panels.old.log` past its
@@ -243,6 +249,7 @@ export function appPathsFor(userData: string): AppPaths {
     freezeTallyPath: join(userData, "freeze-tally.json"),
     passRecordPath: join(userData, "minute-passes.jsonl"),
     memoryRecordPath: join(userData, "memory.jsonl"),
+    windowWaitsPath: join(userData, "window-waits.jsonl"),
     panelLogPath: join(userData, "logs", "panels.log"),
     voiceLogPath: join(userData, "logs", "voice.log"),
     claudeRenewalRecordPath: join(userData, "logs", "claude-renewals.jsonl"),

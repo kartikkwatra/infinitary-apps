@@ -121,7 +121,7 @@ describe("INF-443 learned placed-work ranking", () => {
         )!.choice!.provider,
       );
     }
-    expect(picked).toEqual(["xai", ...Array<string>(11).fill("openai-codex")]);
+    expect(picked).toEqual(["xai", ...new Array<string>(11).fill("openai-codex")]);
     const facts = w.db
       .prepare("SELECT facts_json FROM decisions WHERE task_id = 'audit-1' AND kind = 'routing'")
       .get() as { facts_json: string };

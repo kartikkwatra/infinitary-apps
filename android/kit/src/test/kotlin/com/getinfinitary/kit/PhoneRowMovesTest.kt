@@ -112,8 +112,9 @@ class PhoneRowMovesTest {
                 val reason = wantStart["reason"].text
                 assertEquals("$name: Start, or Try again after a start that failed", wantStart["label"].text, entry!!.label)
                 assertEquals("$name: dim exactly when the Mac's row says it cannot start", reason != null, entry.disabled)
-                assertEquals("$name: the Mac's reason, or that it starts at once as the board's moves say",
-                    reason ?: PhoneMessages.phoneRowMoveRowStartDetail(), entry.detail)
+                val does = if (row.savedPlan == true) PhoneMessages.taskReopenPlanDetail() else PhoneMessages.phoneRowMoveRowStartDetail()
+                assertEquals("$name: the Mac's reason, that it starts at once, or that a saved plan's card comes back",
+                    reason ?: does, entry.detail)
                 assertFalse("$name: one Start, the row's, in Start now's place", entries.any { it.id == PhoneRowMoves.Entry.ID.start })
             } else {
                 assertFalse("$name: the Mac's row shows no Start", entries.any { it.id == PhoneRowMoves.Entry.ID.rowStart })

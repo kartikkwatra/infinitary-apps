@@ -63,6 +63,7 @@ None of these is a warning: nothing of the person's is wrong, so no `--warn` and
 "Runbooks", then "Panels", each a `SectionLabel` over the rows those items have in Settings, Runbooks and Settings, Panels: who made it, from where and which version, what the list last said, then Update or Turn back on, and Remove, which asks once in the row.
 The name of one added from Community opens its page, underlined only under the pointer.
 Its GitHub address is the same underlined `--accent` link as Repository on that page; a folder or a package is plain text.
+The shared copy of the person's own item adds one quiet `--text-sm` line under its row, "This is the shared copy of your own {name}, so you can remove it."
 An empty list is one quiet line, "You added no runbooks yet."
 
 **Mine.**
@@ -72,6 +73,24 @@ People who added it keep their copy."
 A row not shared has a secondary `sm` Button "Share"; a shared one "Share new version" and a ghost "Take back"; one under way, or withdrawn as harmful, has none.
 The name of one the list holds opens its page, as in Added.
 Take back starts the task whose card asks, so the row asks nothing itself and the button is never red.
+
+Once a copy changed since the last share, the line says which: "Shared as version {version}.
+Yours has changed since.", "Shared as version {version}.
+The shared copy has a change yours does not." or "Shared as version {version}.
+Both copies have changed since."
+Its adds then stand beside the line as their own quiet text, "41 adds", `--space-4` apart with no mark between them.
+"Share new version" is absent whenever the shared copy has a change, alone or with the person's own.
+Under the line stands "What changed" in `--accent` behind a 12 px chevron-right that turns down as it opens, then, only when the person's own copy alone changed, a ghost `sm` Button "Keep to myself", which reads as working until its answer comes.
+What changed opens in place in words, never as the lines of a file: each change's report or commit message in `--fg-1` over its day, its author and an underlined `--accent` link to its task or its commit, then "Files: {files}."
+A change nothing describes says "Nothing describes this change."; when both copies changed, "Your copy" and "The shared copy" head the two parts at 500.
+When a copy could not be read, one quiet line says why in place of a guess, with "Last read: {ago}." beside it where there was an earlier answer.
+A proposed change waiting on GitHub is one underlined `--accent` link, "1 proposed change waits on GitHub".
+The item's page holds the same line and parts under a `SectionLabel` "Your copy".
+
+A listing of theirs that matches none of their items is a row of its own, "Shared as version {version}.
+Which of your panels is it?", with a select of their items and "None of these" in the buttons' place.
+A pick stays shown with `WorkingMark` before the select until the answer; the select keeps its focus and takes no second pick (`Switch.prompt.md`).
+A match they chose offers a ghost `sm` Button "Unlink".
 
 **The way in from Runbooks and Panels.**
 Each of those tabs ends its own rows with a "Community" label over one `SettingRow`, "Runbooks people share" or "Panels people share", whose secondary `sm` Button "Open Community" lands on that list (`SettingsTabs.prompt.md`, "A landed row").

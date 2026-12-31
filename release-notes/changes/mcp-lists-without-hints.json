@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mcp-lists-without-hints",
+      "kind": "fix",
+      "area": "settings",
+      "title": "MCP servers that leave two new fields out of their lists connect",
+      "body": "An MCP server on the newest version of the protocol (2026-07-28) could not be added when it left two caching fields out of its lists, even after you signed in to it, and one you had already added stopped working once it moved to that version. Both now work, on the web and as a program on your computer. When an MCP server does fail, its row says could not connect, the form no longer says a program stopped while it is still running, and the app's log keeps the reason.",
+      "noPicture": "A server that was refused now shows as any connected MCP server does; the only new words are the short reason on a row or form that failed.",
+      "noDocsSite": "The Integrations page already says how an MCP server is added; this makes servers it covers work.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

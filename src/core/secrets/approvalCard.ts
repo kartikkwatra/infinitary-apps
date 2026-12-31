@@ -333,7 +333,8 @@ export const SECRET_REQUEST_STYLE = `<style>
  * enrolled phone, Mac or Windows PC can allow, the line names each by its `approvers`
  * label, since this computer cannot. `forTask` adds Allow for this task's
  * line, which this computer's window and an approving device offer; `always`
- * false leaves out Always allow, which the administrator's policy turned off.
+ * false leaves out Always allow, which the administrator's policy turned off,
+ * and `project` names the one For this project's line covers.
  */
 export function secretApprovalBody(
   use: Use,
@@ -345,6 +346,7 @@ export function secretApprovalBody(
   approvers: readonly string[] = [],
   noPassword = false,
   always = true,
+  project?: string,
 ): string {
   const text = escapeCardText;
   const words = SECRET_APPROVAL_CARD_WORDS;
@@ -397,6 +399,7 @@ export function secretApprovalBody(
           "task",
         )
       : "",
+    lasting && project ? choice(SECRETS_WORDS.project, words.project(project), "lasting") : "",
     !lasting
       ? ""
       : use.shortReadEligible
@@ -489,7 +492,7 @@ export function secretRowsBody(
   notice: string | undefined,
   confirms: CardAllowsWhere,
   approvers: readonly string[],
-  buttons: { task: boolean; always: boolean },
+  buttons: { task: boolean; project: boolean; always: boolean },
   noPassword: boolean,
 ): string {
   const text = escapeCardText;
@@ -546,6 +549,7 @@ export function secretRowsBody(
   const legend = [
     line(SECRETS_WORDS.once, words.once, "once"),
     buttons.task ? line(SECRETS_WORDS.eachTask, words.task, "task") : "",
+    lasting && buttons.project ? line(SECRETS_WORDS.eachProject, words.project, "lasting") : "",
     lasting && buttons.always ? line(SECRETS_WORDS.always, words.always, "lasting") : "",
     line(SECRETS_WORDS.deny, words.deny, "deny"),
   ].join("");

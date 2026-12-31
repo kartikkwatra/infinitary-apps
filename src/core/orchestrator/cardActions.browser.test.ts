@@ -63,7 +63,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     body: "<p>Aurora needs your account to hold the fare, so I paused the browser on its sign-in page.</p><p>While you have control I cannot see the page, and your typing is not recorded.</p>",
     browser_handoff: HANDOFF,
     actions: [
-      { id: "leave", label: "Leave waiting" },
+      { id: "leave", label: "Leave waiting", follows: "Its author takes it from here." },
       {
         id: "sign-in",
         label: BROWSER_SIGN_IN_STEP,
@@ -560,7 +560,14 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     await expect(
       h.emitCard.run({
         ...REQUEST,
-        actions: [{ id: "leave", label: "Leave waiting", default: true }],
+        actions: [
+          {
+            id: "leave",
+            label: "Leave waiting",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+        ],
       }),
     ).rejects.toThrow(/exactly one action whose effect is/);
     expect(h.saved()).toBeUndefined();
@@ -682,7 +689,10 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     // and the host's offer goes beside them.
     await h.emitCard.run({
       ...REQUEST,
-      actions: [{ id: "skip", label: "Book another airline" }, ...REQUEST.actions],
+      actions: [
+        { id: "skip", label: "Book another airline", follows: "Its author takes it from here." },
+        ...REQUEST.actions,
+      ],
     });
     expect(h.saved()?.actions.map((action) => action.id)).toEqual([
       "skip",
@@ -1023,8 +1033,13 @@ describe("a task's own browser (docs/task-browser.md)", () => {
         '<p>The sign-up page said "Thanks, Sam" after Send.</p>' +
         "<p>Its browser is still open on this computer, so you can try the page yourself.</p>",
       actions: [
-        { id: "not-yet", label: "Not yet" },
-        { id: "looks-right", label: "Looks right", default: true },
+        { id: "not-yet", label: "Not yet", follows: "Its author takes it from here." },
+        {
+          id: "looks-right",
+          label: "Looks right",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
       ],
     };
 

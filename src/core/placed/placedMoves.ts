@@ -5,14 +5,18 @@ import type { preparedPublicationRemote } from "@shared/contributions";
 import { HERE } from "@shared/deviceNames";
 import type { WorkOrderChannel, WorkOrderResponse } from "@shared/work";
 import type { BundledRef, ReadableRef } from "@shared/workCopies";
+import { contractChange, listsChange } from "../connection/contractChanges";
 import { bundleRef, commitOf, sha256Of } from "../workspace/bundles";
 import { git } from "../workspace/git";
 import type { LandingCheck } from "../workspace/landingRehearsal";
 import { landingBranch } from "../workspace/localLand";
+import { awayCopyRefFor } from "../workspace/workspaceRefs";
 import type { PlacedCopiesOptions, PlacedCopy } from "./placedCopies";
 import { type MoveCheckInput, rehearseMoveIn } from "./placedRehearsal";
 import { sendSourceFile } from "./sourceFiles";
 import { workingCopyAccount, workingCopyRunsIn } from "./workingCopyAccount";
+
+const WORKING_COPY_SHAPE = contractChange("working-copy-shape");
 
 /** What `PlacedCopies` lends the moves it hands to `PlacedMoves`: its queue, its asks and its bundles. */
 export type PlacedMovesHost = {
@@ -55,6 +59,9 @@ export type PlacedMovesHost = {
  * move left behind. `PlacedCopies` keeps the queue these steps run in.
  */
 export class PlacedMoves {
+  /** Copies whose removal failed while this Mac runs, by computer and task: one's save may not have arrived then. */
+  private readonly stayed = new Set<string>();
+
   constructor(
     private readonly options: PlacedCopiesOptions,
     private readonly host: PlacedMovesHost,
@@ -207,7 +214,12 @@ export class PlacedMoves {
    * on the computer it runs on now, this one goes - its conversation there
    * closed for good, what it holds kept there as one commit only so the
    * copy can be removed, the copy removed, then the task's folder there.
-   * Nothing of it comes here: the work it holds is the work that moved.
+   * Nothing of a copy the first try takes comes here, or every ordinary move
+   * would leave a ref: an edit made there after the work was packed goes with
+   * it. One that stays, such as while a program there uses
+   * it, may be written to between tries, and that computer's own save goes
+   * with the copy, so what it holds is saved here onto the move's own ref
+   * (`awayCopyRefFor`) before each later try, and this answers that ref.
    * A task branch there with no folder beside it stays for the leftover
    * rule (`retireLeftover`). Throws while that computer is out of reach or
    * a step fails.
@@ -217,27 +229,61 @@ export class PlacedMoves {
    * after an answer that never arrived still hears what its close ran and
    * kept there, which no later close can tell once its stops have run.
    */
-  retireMoved(deviceId: string, taskId: string, stay: number): Promise<void> {
+  retireMoved(deviceId: string, taskId: string, stay: number): Promise<string | undefined> {
     return this.host.serial(taskId, async () => {
       if (!this.options.devices.inReach(deviceId))
         throw new Error(`${this.options.deviceName(deviceId)} is out of reach.`);
       await this.options.closeThere(deviceId, taskId, `move-close:${taskId}:${stay}`);
       const status = await this.host.ask(deviceId, "inf:working-copy:status", [{ task: taskId }]);
+      const ref = awayCopyRefFor(taskId, stay);
+      const key = `${deviceId}:${taskId}`;
+      const repoDir = await this.options
+        .homeRepo(this.options.tasks.get(taskId)?.repoId ?? null)
+        .catch(() => undefined);
+      const savedHere = async () =>
+        repoDir !== undefined && (await commitOf(repoDir, ref)) !== null;
       // A branch with no folder may hold work that never moved, such as a
       // leftover a move refused to replace (`takeLeftoverBranch`): the
       // leftover rule saves its unmerged work here before it goes.
       if (status.present && status.folder !== null) {
         const stamp = this.options.now();
         const { kept } = await this.host.ask(deviceId, "inf:working-copy:keep", [
-          { orderId: `move-keep:${taskId}:${stamp}`, task: taskId },
+          {
+            orderId: `move-keep:${taskId}:${stamp}`,
+            task: taskId,
+            // One that stays with nothing unmerged yet still leaves its ref here: a later try reads from it that it stayed.
+            ...(listsChange(this.options.devices.version(deviceId)?.changes, WORKING_COPY_SHAPE)
+              ? { always: true as const }
+              : {}),
+          },
         ]);
-        await this.host.ask(deviceId, "inf:working-copy:retire", [
-          { orderId: `move-retire:${taskId}:${stamp}`, task: taskId, kept: kept?.sha ?? null },
-        ]);
+        const saveHere = async () => {
+          if (!kept) return;
+          if (!repoDir) throw new Error("The home has no repository to save what it left in.");
+          if ((await this.host.take(deviceId, taskId, repoDir, "kept", ref)) !== kept.sha)
+            throw new Error("The kept work that arrived is not what was kept.");
+        };
+        if (this.stayed.has(key) || (await savedHere())) await saveHere();
+        try {
+          await this.host.ask(deviceId, "inf:working-copy:retire", [
+            { orderId: `move-retire:${taskId}:${stamp}`, task: taskId, kept: kept?.sha ?? null },
+          ]);
+        } catch (caught) {
+          this.stayed.add(key);
+          await saveHere().catch((failed: unknown) =>
+            // i18n-exempt: the developer log
+            this.options.log(
+              `could not save here what ${taskId} left there yet: ${String(failed)}`,
+            ),
+          );
+          throw caught;
+        }
       }
       await this.host.ask(deviceId, "inf:session:remove", [
         { orderId: `move-remove:${taskId}:${this.options.now()}`, task: taskId },
       ]);
+      this.stayed.delete(key);
+      return (await savedHere()) ? ref : undefined;
     });
   }
 }

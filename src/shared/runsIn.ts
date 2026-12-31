@@ -3,8 +3,9 @@ import { z } from "zod";
 /**
  * Where a project's crewmates run their commands (docs/worker-environments.md):
  * `null` is a working copy on the computer, the default, and each other name is
- * the local program that holds a container, or a Linux or macOS virtual
- * machine, for each task.
+ * what holds an environment for each task: a local program with a container, or
+ * with a Linux or macOS virtual machine, or a cloud sandbox at whichever
+ * connected provider takes the task (`cloudSandboxes.ts`).
  */
 export const containerRuntimeSchema = z.enum([
   "docker",
@@ -15,7 +16,17 @@ export const containerRuntimeSchema = z.enum([
 ]);
 export type ContainerRuntime = z.infer<typeof containerRuntimeSchema>;
 
-export const runsInSchema = containerRuntimeSchema.nullable();
+/** A machine that costs money. Only the first mate's computer, which keeps the providers' keys, reaches one. */
+export const CLOUD = "cloud";
+
+/** A task's cloud sandbox where a move names the place it leaves, in the English agents and the wire read. */
+// i18n-exempt: the English a saved line keeps; a window draws its own word (`movePlace`)
+export const ITS_SANDBOX = "its cloud sandbox";
+
+export const environmentKindSchema = z.enum([...containerRuntimeSchema.options, CLOUD]);
+export type EnvironmentKind = z.infer<typeof environmentKindSchema>;
+
+export const runsInSchema = environmentKindSchema.nullable();
 export type RunsIn = z.infer<typeof runsInSchema>;
 
 export const CONTAINER_RUNTIMES = containerRuntimeSchema.options;

@@ -8,6 +8,9 @@ const EXPECTED: Record<keyof typeof HOME_TAKES_BY_NAME, string> = {
   homeResets: "home-reset",
   homeSettings: "home-settings",
   sharesListings: "share-listings",
+  linksCopies: "linked-copies",
+  versionsKeepGitHub: "new-version-keeps-github",
+  bringsShared: "bring-shared-changes",
   adminSteps: "admin-steps",
   pictureSets: "message-picture-sets",
   anyFiles: "message-any-files",
@@ -17,7 +20,9 @@ const EXPECTED: Record<keyof typeof HOME_TAKES_BY_NAME, string> = {
   signInAttempts: "integration-sign-in-attempts",
   mcpOwnApps: "mcp-own-app",
   xIntegration: "x-integration",
+  forgetClient: "integration-forget-client",
   homeUsageTaskSort: "usage-task-sort",
+  cloudRunsOn: "runs-on-cloud",
 };
 
 // The careful review of the browser door (its browser-page-reads-as-older-first-mate finding): a

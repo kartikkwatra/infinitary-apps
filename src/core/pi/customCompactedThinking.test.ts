@@ -2,19 +2,20 @@ import { createHash } from "node:crypto";
 import type { Api, AssistantMessage, Model, ToolResultMessage } from "@earendil-works/pi-ai";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, expect, it, vi } from "vitest";
-import { withoutCompactedThinking } from "./customCompactedThinking";
+import { THINKING_REFUSED_ENTRY, withoutStaleThinking } from "./customCompactedThinking";
 
 /**
- * The rule (docs/custom-api.md, outside issue #1393): after a compaction, a
+ * The rule (docs/custom-api.md, outside issues #1393 and #3133): after a
+ * compaction, or once Claude refused the thinking a conversation held, a
  * custom Messages connection with adaptive thinking sends no thinking from a
- * turn kept from before the summary, and sends back the thinking of every turn
+ * turn before the later of the two, and sends back the thinking of every turn
  * after it, whatever milliseconds Pi stamped the turns and the summary in.
  * Pi stamps both in whole milliseconds, and the first turn after a summary
  * often starts in the summary's own millisecond, so the stamps alone cannot
  * tell that turn from the turns kept before the summary.
  *
- * A bounded check: every session of up to five steps, each a tool turn or a
- * compaction with at most two compactions, stamped from three successive
+ * A bounded check: every session of up to five steps, each a tool turn, a
+ * compaction or a refusal, with one or two of the last two, stamped from three successive
  * milliseconds without going back, keeping any turn before the latest
  * compaction or none, sent as Pi projects it and as an extension runner
  * clones it.
@@ -41,17 +42,18 @@ const MODEL: Model<Api> = {
   compat: { forceAdaptiveThinking: true },
 };
 
-type Step = "turn" | "compaction";
+type Step = "turn" | "compaction" | "refusal";
+const STEPS: Step[] = ["turn", "compaction", "refusal"];
 
 function* sessions(longest: number): Generator<Step[]> {
   for (let length = 1; length <= longest; length++)
-    for (let bits = 0; bits < 2 ** length; bits++) {
+    for (let code = 0; code < STEPS.length ** length; code++) {
       const steps = Array.from(
         { length },
-        (_, at): Step => ((bits >> at) & 1 ? "compaction" : "turn"),
+        (_, at) => STEPS[Math.floor(code / STEPS.length ** at) % STEPS.length] as Step,
       );
-      const compactions = steps.filter((step) => step === "compaction").length;
-      if (compactions >= 1 && compactions <= 2) yield steps;
+      const points = steps.filter((step) => step !== "turn").length;
+      if (points >= 1 && points <= 2) yield steps;
     }
 }
 
@@ -116,12 +118,15 @@ function read(n: number, timestamp: number): ToolResultMessage {
   };
 }
 
-it("sends a turn's thinking exactly when the record holds the turn after the summary", () => {
+it("sends a turn's thinking exactly when the record holds the turn after the summary and the refusal", () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const wrong: string[] = [];
   for (const steps of sessions(5)) {
     const latest = steps.lastIndexOf("compaction");
-    const before = steps.slice(0, latest).flatMap((step, n) => (step === "turn" ? [n] : []));
+    const point = steps.findLastIndex((step) => step !== "turn");
+    const before = steps
+      .slice(0, Math.max(0, latest))
+      .flatMap((step, n) => (step === "turn" ? [n] : []));
     for (const stamps of clocks(steps.length, 3))
       for (const kept of [undefined, ...before])
         for (const form of ["projected", "cloned"] as const) {
@@ -139,6 +144,8 @@ it("sends a turn's thinking exactly when the record holds the turn after the sum
             if (step === "turn") {
               ids.set(n, record.appendMessage(turn(n, at)));
               record.appendMessage(read(n, at));
+            } else if (step === "refusal") {
+              record.appendCustomEntry(THINKING_REFUSED_ENTRY);
             } else {
               const keep = n === latest && kept !== undefined ? (ids.get(kept) ?? null) : null;
               record.appendCompaction(
@@ -149,7 +156,7 @@ it("sends a turn's thinking exactly when the record holds the turn after the sum
             }
           }
           const projected = record.buildSessionProjection().messages;
-          const sent = withoutCompactedThinking(
+          const sent = withoutStaleThinking(
             form === "cloned" ? structuredClone(projected) : projected,
             MODEL,
             "medium",
@@ -161,8 +168,7 @@ it("sends a turn's thinking exactly when the record holds the turn after the sum
             const call = message.content.find((block) => block.type === "toolCall");
             const n = Number(call?.id.replace("toolu_", ""));
             const saved = turn(n, BASE + (stamps[n] ?? 0)).content;
-            const expected =
-              n > latest ? saved : saved.filter((block) => block.type !== "thinking");
+            const expected = n > point ? saved : saved.filter((block) => block.type !== "thinking");
             if (JSON.stringify(message.content) !== JSON.stringify(expected))
               wrong.push(`${label}: turn ${n} sent ${message.content.map((block) => block.type)}`);
           }

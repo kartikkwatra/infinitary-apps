@@ -174,6 +174,32 @@ En una Mac con Apple silicon, la lista también ofrece una máquina virtual con 
 La primera máquina virtual de cada computadora descarga su sistema, a menudo decenas de gigabytes, y macOS permite como máximo dos máquinas virtuales con macOS a la vez en una Mac.
 Una tarea ya iniciada se queda donde está cuando cambias esto.
 
+### Sandboxes en la nube {#cloud-sandboxes}
+
+Un sandbox en la nube ejecuta los comandos de tu tripulación en las computadoras de un proveedor, con tu propia cuenta allí.
+Conecta E2B, boat.dev o Agent37 una vez en **Configuración → Integraciones**, y cualquiera de tus proyectos puede usarlo (consulta [cómo conectar uno](/es/integrations/#cloud-sandboxes)).
+
+Para enviar allí todas las tareas nuevas de un proyecto, elige **Sandbox en la nube** en **Se ejecuta en**, en la página del proyecto en **Configuración → Proyectos**.
+Para enviar una sola tarea, díselo a tu primer oficial antes de que empiece, por ejemplo: "ejecuta la corrección de la documentación en un sandbox en la nube".
+Cuando apruebas un plan, el menú junto al botón también lo ofrece, en **Computadora**.
+
+Cuando eliges **Sandbox en la nube** para un proyecto, Infinitary nombra los proveedores a los que iría su código, que cobran a tu cuenta allí mientras un sandbox está en marcha.
+No envía nada allí antes de que presiones **Permitir**, y un proveedor que conectes después pide su propio sí.
+Cuando una sola tarea es la primera en ir, pregunta una tarjeta.
+Dice cuál es el límite mensual y para cuántas tareas alcanza, más o menos.
+**Permitir** también cubre las tareas posteriores del proyecto, y **Ejecutar en una computadora** inicia la tarea en una computadora.
+Una tarea nueva va al primero de esos proveedores, en tu orden, cuya clave funciona y cuyo límite mensual tiene margen.
+Una tarea que ningún proveedor puede tomar espera, por ejemplo mientras se alcanzó el límite mensual o el proveedor está en pausa, y nunca se ejecuta en una computadora en su lugar.
+Sus detalles dicen por qué espera y, después, qué proveedor la ejecuta y cuánto ha costado hasta ahora.
+Una tarea que ya empezó se queda con su proveedor hasta que la saques de allí.
+Para hacerlo, presiona **Mover a una computadora** en su registro o díselo a tu primer oficial.
+Sus archivos y confirmaciones llegan a la computadora donde vive tu primer oficial, el sandbox se elimina cuando han llegado y la misma conversación sigue allí.
+Cuando un tripulante dice que a su sandbox le falta algo que el trabajo necesita, como Xcode, una tarjeta pregunta si mover la tarea.
+
+La clave de API se queda en [Secretos](/es/secrets/), en la computadora donde vive tu primer oficial, así que esa computadora ejecuta estas tareas.
+Por ahora tiene que ser una Mac o una computadora con Linux.
+Los modelos de Antigravity no pueden trabajar allí.
+
 ## Centrarse en un proyecto {#focus-on-one-project}
 
 Con dos proyectos o más, la barra superior muestra una píldora de proyecto.
@@ -217,8 +243,9 @@ Déjala vacía para usar la rama predeterminada del proyecto.
 Un nombre que no es una rama donde vive el proyecto se rechaza, y el trabajo no empieza desde otra rama.
 Una solicitud de incorporación que apuntes a otra rama sigue apuntando allí.
 Cuando nombras una rama para un solo trabajo, esa tarea empieza desde ella y su cambio va a ella.
+Un plan que apruebas puede nombrar una para cada parte: la tarjeta del plan la muestra bajo esa parte, y al aprobar el plan se crea la rama que el plan indica como nueva.
 Ese cambio abre su propia solicitud de incorporación y se fusiona por separado cuando lo apruebas, aunque el proyecto fusione en lotes.
-Los detalles de la tarea y su tarjeta de fusión nombran esa rama.
+Los detalles de la tarea nombran esa rama, y cada tarjeta de fusión nombra la rama a la que va su cambio.
 **Adónde van los cambios** ofrece:
 
 - **solicitudes de incorporación de cambios**: cada cambio se ofrece como una solicitud de incorporación de cambios en GitHub, GitLab o Bitbucket.
@@ -240,6 +267,7 @@ Estos botones funcionan igual en la ventana de Infinitary en otra computadora qu
 Sus comprobaciones que siguen en marcha donde vive el proyecto se cancelan, salvo en Bitbucket Data Center, cuyas comprobaciones ejecuta otro servicio.
 **Volver a intentar** aparece al frente en un lote retenido cuando un ajuste bloquea la fusión, no hay ninguna reparación trabajando en él o nada lo está moviendo (su reparación se detuvo, no hay comprobaciones en curso y no viene ninguna corrección); vuelve a combinar el lote y ejecuta de nuevo todas las comprobaciones.
 Cuando nada está moviendo un lote retenido, tu primer oficial se entera una vez y lo pone en marcha: avisa a la reparación, vuelve a intentar el lote o te dice qué lo detiene.
+Cuando una corrección aprobada se detiene de camino a un lote retenido, porque falló al combinarse o nada se movió durante cinco minutos, tu primer oficial y la reparación se enteran una vez, con el motivo.
 Un lote espera las comprobaciones que ejecuta su propia solicitud de incorporación de cambios, aunque la rama de cada cambio no haya ejecutado ninguna.
 Cuando un lote espera dos horas sin que empiece ninguna comprobación, tu primer oficial se entera una vez y ofrece una salida, como desactivar **Exigir comprobaciones en las solicitudes de incorporación de cambios** en un proyecto cuyas solicitudes no ejecutan comprobaciones.
 Cuando las comprobaciones de un lote se superan, el panel **Lotes** dice **fusionando** en lugar de **comprobando**.
@@ -279,6 +307,7 @@ Lo que falla o te necesita sigue llegando como tarjeta, igual que una nota que e
 
 **Las fusiones necesitan revisión** se activa sola cuando las reglas del proyecto, o su primera solicitud de incorporación de cambios, muestran que una fusión espera la revisión de una persona, y también puedes activarla o desactivarla tú.
 Mientras está activada, cada solicitud de incorporación de cambios se abre como borrador, y **Enviar a revisión** en su tarjeta la marca como lista para revisión.
+La fusión espera entonces hasta que Infinitary lea una aprobación, aunque el host del proyecto no la exija, salvo que hagas clic en **Fusionar sin aprobación**.
 Si el servicio del proyecto rechaza los borradores, la solicitud no se abre hasta que desactives esta opción.
 
 Con este ajuste desactivado, puedes enviar a revisión un borrador existente de la tarea sin aprobar su fusión.

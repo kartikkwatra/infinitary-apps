@@ -52,7 +52,7 @@ export {
   workingRestOf,
 } from "@shared/nowPanel";
 // What Start now asks on a task that waits for a computer with room.
-export { startAnywayAsk } from "@shared/recordBar";
+export { REOPEN_PLAN_WORDS, startAnywayAsk } from "@shared/recordBar";
 export {
   DROP_TASK_LABEL,
   DROP_WORDS,

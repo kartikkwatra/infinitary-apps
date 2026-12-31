@@ -19,7 +19,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | address (a server's) | 位址 | Taiwan's word for a network address, as in 伺服器位址. |
 | address (of a computer) | 位址 | A computer's SSH address; a browser page's address is 網址. |
 | administrative template (Windows) | 系統管理範本 | Microsoft's own Taiwan name, as Group Policy's「系統管理範本」node shows it. |
-| administrator password | 管理員密碼 | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | 管理員密碼 | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | 意見 | The Advise button: "徵求意見". |
 | adviser (the model an Advise press asks) | 顧問 | On its finding card's Advice block. |
 | agent plugins | 代理程式外掛 | Only the plugins turned on in the person's coding agent; a panel stays 面板, never 外掛. |
@@ -31,6 +31,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Always allow (secrets approval button) | 一律允許 | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | 「一律允許」 | Quoted mid-sentence; the status line writes it bare. |
 | Always use | 一律使用 | The setting that sends all crew work to one model; quoted as「一律使用」in sentences. |
+| any device (who the web address's switch lets in to the page) | 任何裝置 | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | 外觀 | Standard. |
 | approval mode (`allowedApprovalModes`, what Crew actions picks) | 核准模式 | The administrator guide's word for Full access, Automatic review and Ask first together. |
 | Approves secret uses (switch) | 核准使用機密 | The computer's Settings → Devices should show the same words. |
@@ -69,6 +70,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | CI's queue (where a check run waits) | CI 佇列 | As the app says it: 「在 CI 佇列中等待」. |
 | clipboard | 剪貼簿 | Where Copy value puts a secret's value. |
 | clone | 複製 | Microsoft Taiwan's word for git clone (複製存放庫); 克隆 reads as mainland. |
+| cloud sandbox (a provider's, where a task's commands run) | 雲端沙盒 | 沙盒 alone once it is clear; never 沙箱. |
 | code host (where a project's repositories live, such as GitHub) | 程式碼主機 | Matches 專案的主機; 程式碼 is Taiwan's word for code. |
 | collector (an organization's OpenTelemetry collector) | 收集器 | OpenTelemetry Collector stays in English as the product's name. |
 | command (run in Terminal) | 指令 | The one-time command run in「終端機」, macOS's own Taiwan name for Terminal. |
@@ -200,6 +202,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Notifications (the phone's Settings row) | 通知 | Under This phone. |
 | offline, disconnected (never said) | 連絡不上 | Never 離線. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | 隨需 / 困難 / 普通 / 簡單, 難度 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | 一次性代碼 | |
 | Only this time (secrets approval button) | 僅此一次 | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | 排序 | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | 連絡不上 | Avoids 離線 (offline) and 斷線 (disconnected). |
@@ -291,6 +294,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | sign in again | 重新登入 | Standard. |
 | sign-in / sign in | 登入 | Taiwan's word; 登錄 is mainland. |
 | skills (an agent's) | 技能 | |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | 支出上限 | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | 壓縮合併 | |
 | Stable, Alpha (the update channels) | 穩定版、Alpha 版 | Quoted in a sentence: 「穩定版」管道. |
 | standing direction | 長期指引 | A direction meant to last; 指引 alone where the context is clear. |

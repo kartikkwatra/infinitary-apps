@@ -1,4 +1,5 @@
 import { appDeclineOf, withAppDecline } from "@shared/cardDecline";
+import { withFollows } from "@shared/cardFollows";
 import { ANSWER_DONE_LABEL, cardCornerOf, heldAnswerDone, noteDoneOf } from "@shared/cardLeave";
 import {
   type Card,
@@ -52,7 +53,7 @@ export class CardStageView {
    */
   taskSnapshot(): Card[] {
     this.evidence.pruneChanges(); // Task flags need only the shown version and order.
-    return this.stagedVersions().map((card) => withAppDecline(card));
+    return this.stagedVersions().map((card) => withFollows(withAppDecline(card)));
   }
 
   /** Each card's shown version in stack order, as its author wrote it. */
@@ -76,8 +77,9 @@ export class CardStageView {
     return this.stagedVersions().map((staged) => {
       const shown = {
         // Corner words and Done belong to the public view, not graph-free task flags;
-        // Decline joins after the change marks, which compare the author's versions.
-        ...withAppDecline(this.evidence.withChanges(this.onTheStage(staged))),
+        // Decline and the app's button lines join after the change marks, which
+        // compare the author's versions.
+        ...withFollows(withAppDecline(this.evidence.withChanges(this.onTheStage(staged)))),
         ...this.evidence.updateState(staged),
         seen: staged.lifecycleId
           ? this.host.cardStore.lastSeenOffer(staged.id, staged.lifecycleId) !== undefined
@@ -85,11 +87,13 @@ export class CardStageView {
       };
       const about = this.askedAbout(shown, asked);
       const theirs = this.host.theirMark?.(shown);
+      const newVersions = this.host.newVersions?.(shown);
       return {
         ...shown,
         ...(about ? { asked: about } : {}),
         ...cardHostMarks(this.host.tasks, shown),
         ...(theirs ? { theirs } : {}),
+        ...(newVersions ? { newVersions } : {}),
       };
     });
   }

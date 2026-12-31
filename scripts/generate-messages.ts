@@ -851,7 +851,8 @@ export function compileCatalogs(sources: Record<string, string>, infoPlist?: str
       "/** Every language is in this module already, so none loads. */",
       "export const TRANSLATIONS = {};",
       "",
-      ...shared.map(([id, message]) => `${compiledFunction(id, message, languages, led)}\n`),
+      // The browser door's page words with the window's own functions, the phone layout's included.
+      ...windowed.map(([id, message]) => `${compiledFunction(id, message, languages, led)}\n`),
       tables,
     ].join("\n");
   const translatedModules = Object.fromEntries(

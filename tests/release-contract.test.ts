@@ -1628,7 +1628,15 @@ describe("the alpha (roadmap 1.2)", () => {
 
   it.skipIf(homebrew === null)(
     "passes Homebrew's own style cops (the real consumer's read of both casks)",
-    () => {
+    (ctx) => {
+      // nix-homebrew keeps Homebrew's own files, without git, in the read-only nix store; the
+      // folder `brew --repository` names there holds none of them, so nothing can be cloned.
+      // A run of many files shows only a skip count, so the reason is printed as well.
+      if (!existsSync(join(homebrew as string, "Library", "Homebrew"))) {
+        const reason = `${homebrew} holds no Homebrew checkout to clone, as under nix-homebrew`;
+        console.warn(`Skipped Homebrew's style cops: ${reason}`);
+        ctx.skip(reason);
+      }
       const work = realpathSync(scratchDir("infinitary-cask-"));
       // Homebrew reads a file as a cask by its place under Casks/, as in the tap.
       const dir = join(work, "Casks");

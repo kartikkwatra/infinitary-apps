@@ -188,6 +188,7 @@ export type OwnBatchWakeKind =
   | "batch-rebuild"
   | "batch-trial-failed"
   | "batch-trial-not-started"
+  | "batch-fix-stopped"
   | "approval-left-line"
   | "batch-clash-merged"
   | "merge-line";

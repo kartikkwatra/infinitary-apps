@@ -77,7 +77,7 @@ export const PLACED_SESSION_MEMBERS = {
   },
   stopSafely: {
     stays: "owns",
-    why: "an update's safe stop is asked of each computer's own sessions by that computer before its own update (docs/helper.md, 'Saving its work before an update'); the home's cost-limit stop of a turn there interrupts it instead, as Interrupt does (`CostLimits.stopSafely`), and its lane row carries it on",
+    why: "an update's safe stop is asked of each computer's own sessions by that computer before its own update (docs/helper.md, 'Saving its work before an update'); the home's stop of a turn there for a cost limit, or for an account that takes no turn, interrupts it instead, as Interrupt does (`stopTurnSafely`), and its lane row carries it on",
   },
 } as const satisfies Record<OptionalMember<ModelSession>, "serves" | Stays>;
 
@@ -92,6 +92,7 @@ type OrderField = "task";
 // i18n-exempt: reasons for the build and its readers, never shown to a person
 export const PLACED_SPEC_FIELDS = {
   homeSource: { carries: ["homeSource"] },
+  withoutSource: { carries: ["withoutSource"] },
   machine: { home: "names the computer the order goes to" },
   owner: { carries: ["task"] },
   cwd: {
@@ -176,6 +177,7 @@ export const PLACED_SPEC_FIELDS = {
       "secretUses",
       "secretAsks",
       "secretBrings",
+      "builderText",
       "tools",
     ],
   },

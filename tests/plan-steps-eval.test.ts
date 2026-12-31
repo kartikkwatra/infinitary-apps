@@ -216,8 +216,13 @@ describe("the plan-chain evaluation's planner fixtures", { timeout: 10_000 }, ()
     title: "The plan",
     body,
     actions: [
-      { id: "defer", label: "Save and defer" },
-      { id: "build", label: "Approve and build", default: true },
+      { id: "defer", label: "Save and defer", follows: "Its author takes it from here." },
+      {
+        id: "build",
+        label: "Approve and build",
+        follows: "Its author takes it from here.",
+        default: true,
+      },
     ],
     ...fields,
   });

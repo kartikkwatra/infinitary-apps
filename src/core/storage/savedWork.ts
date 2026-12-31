@@ -26,7 +26,7 @@ export const savedWorkNote = (of = ""): string =>
 /**
  * The saves the record names, a page of notes at a time: what each closed
  * task's work was saved as, then, on the last page, what a copy left on
- * another computer held once it came home (`PlacedCopies.keepAwayCopy`). A
+ * another computer held once it came home (`AwayCopies.keep`). A
  * ref saved more than once comes once per save, its newest last.
  */
 export function savedWorkPage(db: AppDatabase, after: number, limit: number): SavedWorkPage {

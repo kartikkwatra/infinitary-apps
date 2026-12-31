@@ -1,0 +1,7 @@
+# The staged copies of read-only files, in the Electron the app ships
+# (docs/devices.md, "Keeping a copy on another computer"): its rmSync refuses
+# a read-only file on Windows, which plain Node's does not, so the unit checks
+# cannot see it. It writes only throwaway folders under the runner account's
+# temporary folder.
+name: Clear the read-only files staged for a standby copy or a move
+test: src/core/standby/stagedReadOnly.windows.integration.test.ts

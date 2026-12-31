@@ -5,12 +5,16 @@ import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type Said, type SaidPart, said, saidPart, wordedLine } from "./i18n/said.ts";
 import type { RoomStart } from "./placement";
 import type { RecordBarNext } from "./recordBarRule.ts";
+import { ITS_SANDBOX } from "./runsIn";
 import type { ComputerMoveView } from "./tasks";
 
 /** The next slot's words, in the process's language. */
 export const RECORD_NEXT_LABELS: Readonly<Record<RecordBarNext, string>> = {
   get start() {
     return m.recordStart();
+  },
+  get "reopen-plan"() {
+    return m.recordReopenPlan();
   },
   get "try-again"() {
     return m.recordTryAgain();
@@ -42,6 +46,25 @@ const START_ANYWAY_ASK: Readonly<Record<RoomStart["short"], (at: { computer: str
     memory: m.taskStartAnywayMemory,
     processor: m.taskStartAnywayProcessor,
   };
+
+/**
+ * What Start says on a plan the captain saved, in the process's language:
+ * the button, what it does, the board's ask before it and its line after, and
+ * why such a plan is not queued.
+ */
+export const REOPEN_PLAN_WORDS = {
+  get label() {
+    return m.recordReopenPlan();
+  },
+  get detail() {
+    return m.taskReopenPlanDetail();
+  },
+  ask: (key: string) => m.taskReopenPlanAsk({ key }),
+  done: (key: string) => m.taskReopenPlanDone({ key }),
+  get first() {
+    return m.taskReopenPlanFirst();
+  },
+};
 
 /** What Start now asks once on a task that waits for room: the computer it starts on, and what that computer is short of. */
 export function startAnywayAsk({ computer, short }: RoomStart): string {
@@ -141,7 +164,9 @@ export function computerMoveLine(move: ComputerMoveView): string {
   const to = computer(move.to);
   const line =
     move.state === "retiring"
-      ? m.recordMoveRetiring({ to, from: computer(move.from) })
+      ? move.from === ITS_SANDBOX
+        ? m.recordMoveRetiringSandbox({ to })
+        : m.recordMoveRetiring({ to, from: computer(move.from) })
       : move.state === "moving"
         ? m.recordMoveCrossing({ to })
         : move.waitingFor.length

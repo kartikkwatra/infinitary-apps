@@ -42,7 +42,7 @@ export function compareInLine(a: InLine, b: InLine): number {
 
 /**
  * The memory each task's running runs hold: for each, the larger of its
- * declaration and the 90th percentile of its memory readings (`memoryHeld`) taken
+ * declaration and the 90th percentile of its memory readings (`memoryAsDeclared`) taken
  * since it started (INF-11418, the captain's "P90 of all memory usage reads so
  * far"). A reading with no process table adds nothing. Once a run has ten
  * readings no single high reading sets its holding; before its tenth, the

@@ -4,6 +4,10 @@ import { staleGeneratedFile } from "./github-errors.ts";
 
 // These defaults also serve plain-Node consumers, which cannot import Markdown.
 const sections = {
+  builderCarefulGuide: "care/builder-careful.md",
+  builderCareGuide: "care/builder.md",
+  builderNamingGuide: "naming/builder.md",
+  builderTestingGuide: "testing/builder.md",
   careRadarGuide: "care/radar.md",
   deliveryGuide: "delivery/crew.md",
   namingGuide: "naming/guide.md",

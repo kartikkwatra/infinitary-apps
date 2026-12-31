@@ -248,6 +248,7 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
   it("lets nothing inside lead a file of the app's elsewhere", async () => {
     const { task, cwd, evidence } = await project();
     const { enter, inside } = await environments().open(task);
+    const files = inside?.files as TaskFiles;
     const other = join(root, "other");
     mkdirSync(other);
     symlinkSync(other, join(evidence, "out"));
@@ -256,7 +257,7 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
       `mkdir -p '${evidence}/out' '${evidence}/.git'; echo x | tee '${evidence}/out/planted' >'${evidence}/.git/config'; echo y >'${evidence}/fine'`,
       cwd,
     );
-    await inside?.files.bringKept();
+    await files.bringKept();
     expect(readFileSync(join(evidence, "fine"), "utf8")).toBe("y\n");
     expect(existsSync(join(other, "planted"))).toBe(false);
     expect(existsSync(join(evidence, ".git"))).toBe(false);

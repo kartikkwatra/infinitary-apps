@@ -9,6 +9,7 @@
  * record, the feed and the words.
  */
 
+import type { AccountBudget } from "@shared/budget";
 import { HERE } from "@shared/deviceNames";
 import {
   deviceForgeGateRef,
@@ -53,7 +54,11 @@ import { seedTask } from "../tasks/seedTask";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
 import { seedProject } from "../workspace/seedProject";
 import { QUIT_SETTLE_MS } from "./crewRuntime";
-import { PLACED_WAIT_DAY_MS } from "./taskPlacement";
+import {
+  PLACED_WAIT_DAY_MS,
+  placedCutOffStartRefusal,
+  placedCutOffWaitLine,
+} from "./taskPlacement";
 
 fakeCrewTimersEachTest();
 
@@ -1125,3 +1130,31 @@ const DEVICE_ORDERS = deviceOrders(DEVICE_BOUND);
 const deviceOpening = (events: DeviceEvent[]) => events.slice(0, 2).join(", ");
 /** One case per opening two events, so no case nears Vitest's 5 s limit. */
 const DEVICE_OPENINGS = [...new Set(DEVICE_ORDERS.map(deviceOpening))];
+
+// Outside issue #3155: both lines called the person's own spent budget the provider's allowance.
+describe("a wait on another computer's spent sign-in", () => {
+  const NOW = new Date(2026, 10, 18, 15).getTime();
+  const spent = {
+    provider: "Team gateway",
+    class: "no_headroom" as const,
+    resetsAt: new Date(2026, 10, 23).getTime(),
+  };
+  const MINI_PLACE = { who: "the Mac mini", label: "Mac mini" };
+  const lines = (signIn: typeof spent & { budget?: AccountBudget }) => [
+    placedCutOffWaitLine("INF-7", MINI_PLACE, signIn, NOW),
+    placedCutOffStartRefusal("INF-7", MINI_PLACE, signIn, NOW),
+  ];
+
+  it("names a spending budget and its amount, and a provider's allowance as before", () => {
+    for (const line of lines({ ...spent, budget: { usd: 10, period: "week" } })) {
+      expect(line).toContain(
+        "INF-7 waits for Mac mini's Team gateway budget of $10 a week, which resets at ",
+      );
+      expect(line).not.toContain("allowance");
+    }
+    for (const line of lines(spent)) {
+      expect(line).toContain("waits for the Mac mini's Team gateway plan's allowance, which ");
+      expect(line).not.toContain("budget");
+    }
+  });
+});

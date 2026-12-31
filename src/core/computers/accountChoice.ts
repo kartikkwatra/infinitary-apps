@@ -217,6 +217,7 @@ export class AccountSelectors {
           providerId: held.providerId,
           class: cutOff.class,
           ...(cutOff.resetsAt !== undefined ? { resetsAt: cutOff.resetsAt } : {}),
+          ...(cutOff.spendingLimit ? { spendingLimit: true as const } : {}),
         }
       : undefined;
   }

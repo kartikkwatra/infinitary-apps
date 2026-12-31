@@ -155,10 +155,10 @@ describe("the list of signed-in sites", () => {
 });
 
 describe("which sites one allowance covers", () => {
-  it("takes a site and the names under it as one, whatever the port, never a sibling or a lookalike", () => {
+  it("takes a site and the names under it as one, a public name at every port and a local page only at its own, never a sibling or a lookalike", () => {
     expect(sameSignInSite("aurora.example", "www.aurora.example:8443")).toBe(true);
     expect(sameSignInSite("login.aurora.example", "aurora.example")).toBe(true);
-    expect(sameSignInSite("localhost:5173", "localhost:4000")).toBe(true);
+    expect(sameSignInSite("localhost:5173", "localhost:4000")).toBe(false);
     expect(sameSignInSite("aurora.example", "notaurora.example")).toBe(false);
     expect(sameSignInSite("login.aurora.example", "www.aurora.example")).toBe(false);
     expect(sameSignInSite("aurora.example", "skyfare.example")).toBe(false);

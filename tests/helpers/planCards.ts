@@ -85,7 +85,7 @@ export const strip = (body: string) => {
   ].map((row) => ({
     number: Number(row[1]) || Number.POSITIVE_INFINITY,
     words: (row[2] ?? "").replace(
-      /<label class="inf-plan-careful">[\s\S]*?<\/label>(<p class="inf-plan-careful-why">[^<]*<\/p>)?/g,
+      /<label class="inf-plan-careful"[^>]*>[\s\S]*?<\/label><span class="inf-plan-careful-rest"[^>]*>[^<]*<\/span>(<p class="inf-plan-careful-why">[^<]*<\/p>)?/g,
       "",
     ),
   }));
@@ -131,9 +131,14 @@ export async function plannerWithPlanCard(
       title: "Build the Gemini sign-in in three parts",
       body: "<p>Part 1 adds the guard. Part 2 is your request to Google. Part 3 adds the sign-in once Google answers.</p>",
       actions: [
-        { id: "abandon", label: "Abandon" },
-        { id: "defer", label: "Save and defer" },
-        { id: "build", label: "Approve and build", default: true },
+        { id: "abandon", label: "Abandon", follows: "Its author takes it from here." },
+        { id: "defer", label: "Save and defer", follows: "Its author takes it from here." },
+        {
+          id: "build",
+          label: "Approve and build",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
       ],
       ...fields,
     } as never);

@@ -683,7 +683,7 @@ const secretCommandCards: BrowserCommand<[argv: string[]], Promise<SecretCommand
   };
   const asked = row("report", "Build the weekly report", "Collect this week's usage", argv);
   const short = row("upload", "Upload the build", "Upload tonight's build", ["sh", "upload.sh"]);
-  const buttons = { task: true, always: true };
+  const buttons = { task: true, project: true, always: true };
   return {
     one: secretApprovalBody(asked.use, asked.ask, [secret], undefined, true),
     rows: secretRowsBody([asked, short], [secret], undefined, "here", [], buttons, false),

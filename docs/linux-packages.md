@@ -149,7 +149,8 @@ These libraries bring the TPM device rule on Ubuntu, not membership in `tss`, wh
 A newer systemd serves user credentials through its own socket.
 The restart card names the libraries when they are missing, including on AppImage and Nix installs.
 
-A session store is the only option without a usable TPM and keeps the recovery copy when both are available.
+A session store is the only option without a usable TPM.
+It keeps the recovery copy when both are in use; a computer with no person's screen, a usable TPM and no keyring yet uses the TPM alone and keeps no copy.
 So each package names the stores its system's package manager knows, GNOME Keyring first: the Ubuntu package recommends `gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)`, the Fedora package carries `(gnome-keyring or kf6-kwallet or keepassxc)` as a weak dependency and suggests `gnome-keyring`, and the Arch recipe lists `gnome-keyring`, `kwallet` and `keepassxc` as optional dependencies.
 KWallet's store is `kwallet6` on Ubuntu 26.04 and Debian 13 and `libkf5wallet-bin` on Ubuntu 24.04.
 Debian splits KeePassXC from 2.7.7 into `keepassxc-full` and `keepassxc-minimal`, whose minimal build has no Secret Service, so only the full build or an older unsplit `keepassxc`, such as Ubuntu 24.04's, counts as a store.

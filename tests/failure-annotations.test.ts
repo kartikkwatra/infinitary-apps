@@ -97,9 +97,13 @@ it("names a generated file out of step and the command that refreshes it, in the
   for (const file of [
     "scripts/generate-runbook-fallback.ts",
     "scripts/github-errors.ts",
+    "resources/runbooks/care/builder-careful.md",
+    "resources/runbooks/care/builder.md",
     "resources/runbooks/care/radar.md",
     "resources/runbooks/delivery/crew.md",
+    "resources/runbooks/naming/builder.md",
     "resources/runbooks/naming/guide.md",
+    "resources/runbooks/testing/builder.md",
     "resources/runbooks/testing/crew.md",
     "src/core/runbooks/fallback.generated.ts",
   ]) {

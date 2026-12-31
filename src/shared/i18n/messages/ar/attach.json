@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "أُلغي {name}"
+  "attachCancelled": "أُلغي {name}",
+  "attachTextGone": "النسخة المحفوظة من نص مرفق مفقودة أو تغيّرت: {files}. أرسل النص مرة أخرى حتى يتمكن فرد الطاقم من قراءته."
 }

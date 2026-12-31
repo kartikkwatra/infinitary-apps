@@ -29,10 +29,13 @@ export type PasswordMethod = "password" | "keyboard-interactive";
 
 /**
  * The password methods that Mac offered after it refused the key, read from
- * SSH's own `-v` note; `[]` when it offers none, null when SSH said nothing.
+ * SSH's own `-v` note or its last refusal, which names them at every log
+ * level; `[]` when it offers none, null when SSH said nothing.
  */
 export function passwordMethods(stderr: string): PasswordMethod[] | null {
-  const said = [...stderr.matchAll(/Authentications that can continue: (\S+)/g)].at(-1)?.[1];
+  const said = [
+    ...stderr.matchAll(/(?:Authentications that can continue: |Permission denied \()([^\s)]+)/g),
+  ].at(-1)?.[1];
   if (said === undefined) return null;
   const offered = said.split(",");
   return (["password", "keyboard-interactive"] as const).filter((method) =>
@@ -41,7 +44,7 @@ export function passwordMethods(stderr: string): PasswordMethod[] | null {
 }
 
 /**
- * The options of the one run that types the password: `SSH_OPTIONS` asking
+ * The options of a connection that types the password: `SSH_OPTIONS` asking
  * nothing but the password, once, with one method, its own connection (no
  * shared one, no proxy) and no key or agent offered.
  */
@@ -76,6 +79,30 @@ export function passwordSshOptions(methods: readonly PasswordMethod[] | null): s
     "-o",
     "NumberOfPasswordPrompts=1",
   ];
+}
+
+/**
+ * The program SSH asks for a password, written into `folder`, which only this
+ * user may enter: it says `line`, a word only this run knows, on SSH's notes,
+ * then reads one line from SSH's own input with the shell's read and printf,
+ * so the password is never a process's argument, in an environment or in a file.
+ */
+export function writeAskpass(folder: string): { line: string; env: Record<string, string> } {
+  const line = `infinitary:askpass=${randomBytes(16).toString("hex")}`;
+  const askpass = join(folder, "askpass");
+  writeFileSync(
+    askpass,
+    [
+      "#!/bin/sh",
+      `printf '%s\\n' '${line}' >&2`,
+      "IFS= read -r P || exit 1",
+      "printf '%s\\n' \"$P\"",
+      "",
+    ].join("\n"),
+    { mode: 0o700 },
+  );
+  chmodSync(askpass, 0o700);
+  return { line, env: { SSH_ASKPASS: askpass, SSH_ASKPASS_REQUIRE: "force" } };
 }
 
 /**
@@ -140,31 +167,17 @@ export async function placeOwnKey(options: PlaceKeyOptions): Promise<PlaceKeyOut
     password.fill(0);
     return { refusal: "host-unknown" };
   }
-  const nonce = randomBytes(16).toString("hex");
   const folder = mkdtempSync(join(tmpdir(), "infinitary-p-"));
   try {
     chmodSync(folder, 0o700);
-    const askpass = join(folder, "askpass");
-    // The shell's own read and printf: the password is never a process's argument.
-    writeFileSync(
-      askpass,
-      [
-        "#!/bin/sh",
-        `printf 'infinitary:askpass=%s\\n' '${nonce}' >&2`,
-        "IFS= read -r P || exit 1",
-        "printf '%s\\n' \"$P\"",
-        "",
-      ].join("\n"),
-      { mode: 0o700 },
-    );
-    chmodSync(askpass, 0o700);
+    const asks = writeAskpass(folder);
     const args = sshArguments(
       options.ssh,
       options.address,
       ["/bin/sh", "-c", PLACE, "firstmate", options.publicLine],
       [...passwordSshOptions(options.methods), ...options.trusted],
     );
-    const env = { ...sshEnv(), SSH_ASKPASS: askpass, SSH_ASKPASS_REQUIRE: "force" };
+    const env = { ...sshEnv(), ...asks.env };
     const ran = await new Promise<{
       code: number | null;
       stdout: string;
@@ -200,7 +213,7 @@ export async function placeOwnKey(options: PlaceKeyOptions): Promise<PlaceKeyOut
           if (SIGNED_IN.test(line)) {
             signedIn = true;
             if (!typed) letGo();
-          } else if (line === `infinitary:askpass=${nonce}` && !typed && !signedIn && input) {
+          } else if (line === asks.line && !typed && !signedIn && input) {
             typed = true;
             const once = Buffer.concat([password, Buffer.from("\n")]);
             password.fill(0);

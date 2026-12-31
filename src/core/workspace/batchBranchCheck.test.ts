@@ -145,7 +145,7 @@ describe("saving a project's batch branch name", () => {
     seedProject(db, { id: "meter", name: "meter", path: at.home, origin: at.bare });
     const save = async (batchBranch: string | null) => {
       await repos.checkDetails("meter", { batchBranch });
-      repos.configure("meter", { batchBranch });
+      repos.recordBatchNames("meter", { inUse: batchBranch ?? "" });
     };
     return { at, repos, save, saved: () => repos.get("meter")?.batchBranch };
   }

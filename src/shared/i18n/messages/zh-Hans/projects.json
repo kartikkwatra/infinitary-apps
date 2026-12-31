@@ -19,6 +19,7 @@
   "projectsFolderNotBundled": "无法打包 {path}：{reason}。",
   "projectsForgeAccountUpdate": "必须先更新 {name}，它才能处理在代码托管平台上使用多个账户之一的项目。",
   "projectsHost": "项目的托管平台",
+  "projectsLeftCopyStays": "这个任务留在 {copy} 的工作副本属于另一个仓库，无法先保存并移除，所以任务没有开始：{error}",
   "projectsMoveAfterNew": "单独的项目（{key}）",
   "projectsMoveAfterRevive": "重新成为单独的项目（{key}）",
   "projectsMoveApply": "应用移动",

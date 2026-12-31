@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-play-listing-own-request",
+      "reason": "Release work: the Google Play store listing goes in a request of its own and a build's move no longer sends it; nothing in the installed app changes."
+    }
+  ]
+}

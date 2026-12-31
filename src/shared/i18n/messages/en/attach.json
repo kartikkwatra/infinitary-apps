@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "Cancelled {name}"
+  "attachCancelled": "Cancelled {name}",
+  "attachTextGone": "The saved copy of an attached text is gone or changed: {files}. Send the text again so a crewmate can read it."
 }

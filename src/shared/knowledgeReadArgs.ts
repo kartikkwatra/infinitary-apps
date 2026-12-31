@@ -68,9 +68,34 @@ export const KNOWLEDGE_ID_EXACT = /^[cf]-[a-z0-9]{6}$/;
 /** The ids one body may link; past this, later ids stay text. */
 export const KNOWLEDGE_REFS_MAX = 32;
 
-export const knowledgeRefsArgsSchema = z.strictObject({
-  ids: z.array(entryIdSchema).min(1).max(KNOWLEDGE_REFS_MAX),
+/**
+ * A standing direction's id as text writes it (docs/knowledge.md,
+ * "Directions a card names"): `d:` and the direction's whole id or a start
+ * of it, a word of its own. Shape is only a candidate, as an entry's is.
+ */
+export const DIRECTION_ID_IN_TEXT =
+  "(?<![A-Za-z0-9_-])d:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?![A-Za-z0-9_-])";
+
+/** One direction id alone, as a bridge message and a read carry it. */
+export const DIRECTION_ID_EXACT = /^d:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+
+/** On a run of the host's own words in a card's body: the revision of the direction it names that it read. */
+export const DIRECTION_REVISION_MARK = "data-inf-direction-revision";
+
+/** A direction id a body writes, at the revision a host line read when its run carries one. */
+export const knowledgeDirectionAskSchema = z.strictObject({
+  id: z.string().regex(DIRECTION_ID_EXACT),
+  revision: z.number().int().positive().optional(),
 });
+export type KnowledgeDirectionAsk = z.infer<typeof knowledgeDirectionAskSchema>;
+
+export const knowledgeRefsArgsSchema = z
+  .strictObject({
+    ids: z.array(entryIdSchema).max(KNOWLEDGE_REFS_MAX),
+    /** The standing directions the body names (`directionAsksIn`). */
+    directions: z.array(knowledgeDirectionAskSchema).max(KNOWLEDGE_REFS_MAX).optional(),
+  })
+  .refine((args) => args.ids.length > 0 || Boolean(args.directions?.length));
 export type KnowledgeRefsArgs = z.infer<typeof knowledgeRefsArgsSchema>;
 
 export const knowledgeUsesArgsSchema = z.strictObject({ task: z.string().min(1).max(64) });

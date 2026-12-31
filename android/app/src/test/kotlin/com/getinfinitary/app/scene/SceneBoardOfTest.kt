@@ -38,4 +38,13 @@ class SceneBoardOfTest {
         ))
         assertEquals("phoneWorkStateStarting", board.tasks.single().state)
     }
+
+    /** Issue #1174: a task that only waits for a time, held or on its check-back, is idle in the scene. */
+    @Test
+    fun aTaskWaitingForATimeReadsIdle() {
+        val board = SceneBoards.board(1, listOf(
+            SceneBoards.task("waits", extra = arrayOf("activity" to "idle", "workPosture" to mapOf("state" to "active", "reason" to "timed-wait"))),
+        ))
+        assertEquals(false, PhoneSceneRoster.working(board.tasks.single()))
+    }
 }

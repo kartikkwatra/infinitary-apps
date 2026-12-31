@@ -26,6 +26,7 @@ type PairedBrowserHandlers = {
     | "inf:browsers:remove"
     | "inf:browsers:tailscale-certificate"
     | "inf:browsers:tailscale-permission"
+    | "inf:browsers:any-device"
     | FrameChannel
     | PushChannel
   >]: (...args: InvokeRequest<C>) => InvokeResponse<C> | Promise<InvokeResponse<C>>;
@@ -62,6 +63,7 @@ export function pairedBrowserHandlers(
     "inf:browsers:tailscale-permission": async () => ({
       page: await pairedBrowsers.tailscalePermissionPage(),
     }),
+    "inf:browsers:any-device": (asked) => pairedBrowsers.setAnyDevice(asked),
     "inf:browsers:frame-mount": framesOnly,
     "inf:browsers:frame-unmount": framesOnly,
     "inf:browsers:push-key": pushOnly,

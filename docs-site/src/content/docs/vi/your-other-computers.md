@@ -125,6 +125,12 @@ Nó điều khiển thuyền phó của bạn như một máy tính khác.
 Nếu ứng dụng Tailscale đã chạy trên máy tính đó, hãy nhấn **Nhận địa chỉ của tôi** thay vì đăng nhập.
 Điện thoại hoặc máy tính không mở được địa chỉ cũng cần ứng dụng Tailscale, đăng nhập bằng cùng tài khoản.
 
+Để mở địa chỉ trên thiết bị không có Tailscale, hãy bật **Cho phép mọi thiết bị mở địa chỉ web của bạn** bên cạnh địa chỉ.
+Khi bật, người lạ cũng có thể vào được trang thuyền phó của bạn, nhưng chỉ trình duyệt bạn kết nối bằng mã dùng một lần mới vào được bên trong.
+Lần đầu có thể mất đến mười phút mới hoạt động.
+Bạn có thể tắt ở cùng chỗ đó, hoặc trong **Trình duyệt** khi đã đóng bảng.
+Nếu địa chỉ đến từ ứng dụng Tailscale, trình duyệt bạn đã kết nối khi đang bật sẽ cần một liên kết mới sau khi bạn tắt.
+
 Để dùng trình duyệt trên máy tính nơi thuyền phó của bạn sống, nhấn **Mở** ở cuối chính bảng đó trên máy ấy.
 Cách này không cần Tailscale.
 
@@ -221,6 +227,7 @@ Hãy đăng nhập cho máy đó vào một gói đăng ký trong Cài đặt �
 Sau đó giao cho nó một dự án.
 
 Trong Cài đặt → **Dự án**, mở một dự án và đặt **Chạy trên**: **Tự động**, **Máy tính này**, tức là máy tính nơi thuyền phó của bạn sống, hoặc một trong **Máy tính của bạn**.
+Đó cũng có thể là **Sandbox đám mây** ở một nhà cung cấp bạn đã kết nối (xem [Sandbox đám mây](/vi/projects/#cloud-sandboxes)).
 Khi máy tính đó ở ngoài tầm với, các tác vụ của dự án sẽ chờ, và không bao giờ chạy trên máy tính nơi thuyền phó của bạn sống thay thế.
 
 Một dự án chỉ có trên máy tính nơi thuyền phó của bạn sống cũng có thể chạy trên các máy tính khác của bạn.
@@ -278,7 +285,8 @@ Các lượt chạy đang diễn ra vẫn tiếp tục trong cả hai trường 
 Sau bản cập nhật bổ sung nó, máy tính nào có thủy thủ đoàn đang có lượt chạy chờ hoặc đang chạy thì vẫn giữ nó bật; các máy còn lại bắt đầu với nó tắt.
 
 Khi một máy tính khác có thể nhận công việc đó ngay, nó không phải chờ hàng giờ.
-Sau khi một lượt chạy đã chờ 30 phút, ứng dụng chuyển tác vụ của nó sang một máy tính nhận công việc, đang trong khung giờ của mình, không có lượt chạy nặng nào và còn chỗ cho nó, trừ khi bạn đã chọn hoặc giữ máy tính của tác vụ hay chỉ dẫn của bạn nói khác.
+Sau khi một lượt chạy đã chờ 30 phút, ứng dụng chuyển tác vụ của nó sang một máy tính nhận công việc, còn hơn 30 phút trong khung giờ của mình, không có lượt chạy nặng nào đang chờ và còn chỗ cho nó, trừ khi bạn đã chọn hoặc giữ máy tính của tác vụ hay chỉ dẫn của bạn nói khác.
+Máy tính đó có thể đang chạy việc khác, miễn là **Bộ điều phối tài nguyên hệ thống** của chính nó đang bật; nếu tắt, chỉ máy tính không có lượt chạy nặng nào mới nhận tác vụ.
 Tác vụ chuyển khi hết lượt, lượt chạy của nó giữ nguyên chỗ trong hàng chờ, và **Hoạt động** của tác vụ cho biết nó đã chờ bao lâu và chuyển đến đâu.
 
 ## Dung lượng đĩa trên một máy tính chạy công việc {#disk-space-on-a-computer-that-runs-work}
@@ -336,6 +344,11 @@ Máy đó giữ các gói đăng ký và các lần đăng nhập khác mà thuy
 Những gì máy tính đó đã chạy cho bạn trở thành của thuyền phó: các gói đăng ký, các lần đăng nhập khác và các nhiệm vụ của nó, nên nó vẫn là một máy tính trong danh sách của bạn.
 Nếu thuyền phó đã chuyển sang đó ở một phiên bản trước, nó làm điều tương tự ở lần khởi động đầu tiên sau khi cập nhật, và Hoạt động báo một lần; nếu không làm được, hàng của máy tính đó trong Cài đặt → **Thiết bị** sẽ báo, công việc của nó vẫn chạy như trước, và thuyền phó thử lại sau lần cập nhật tiếp theo.
 Khi danh sách cho biết một máy tính thiếu dung lượng đĩa mà việc chuyển cần, **Tìm dung lượng để giải phóng** dưới dòng đó sẽ nhờ thuyền phó tìm ở đó; thẻ của thuyền phó liệt kê những gì có thể xóa, và không có gì bị xóa trừ khi bạn chọn.
+
+Trong khi việc chuyển đang hoàn tất ở đó, Infinitary trên máy tính mới chỉ mở một cửa sổ cho biết thuyền phó đang chuyển sang đó; hãy mở lại sau vài phút.
+Nếu việc chuyển không thể hoàn tất, máy tính mới hoàn tác những gì việc chuyển đã thay đổi, và thuyền phó khởi động lại ở nơi cũ.
+Khi một chương trình ở đó đang mở một tệp mà việc này cần, cả hai máy tính đều nêu tên tệp: hãy đóng chương trình đó, máy tính mới sẽ tự làm tiếp.
+Mọi thứ thuyền phó đã ghi ở đó trước lúc ấy đều được giữ lại, không bao giờ bị xóa, và máy tính mà nó rời đi nêu tên thư mục.
 
 ## Giữ một bản sao trên máy tính khác {#keep-a-copy-on-another-computer}
 
@@ -403,7 +416,8 @@ Các lần gộp, lần đẩy lên và lần dùng bí mật sẽ chờ cho đ�
 ## Cách các máy tính tìm thấy nhau {#how-computers-find-each-other}
 
 Trên máy tính nơi thuyền phó của bạn sống, Cài đặt → **Thiết bị** hiển thị **Cách các thiết bị khác tìm thấy máy tính này**: **Trên mạng này** và **Trên mạng riêng của bạn**.
-**Qua internet** ghi “Không bao giờ. Infinitary không mở máy tính này ra internet.”
+**Qua internet** cho biết Infinitary chỉ mở máy tính này ra internet khi **Cho phép mọi thiết bị mở địa chỉ web của bạn** đang bật.
+Mục này tắt cho đến khi bạn bật; khi bật, người lạ có thể vào được trang đó, nhưng chỉ trình duyệt bạn kết nối bằng mã dùng một lần mới vào được bên trong.
 Để điều khiển thuyền phó từ nơi khác, hãy đặt cả hai máy tính trên cùng một mạng riêng.
 
 ### Kết nối thuyền phó ở địa chỉ khác {#reach-your-first-mate-at-another-address}

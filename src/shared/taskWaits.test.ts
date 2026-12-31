@@ -195,3 +195,29 @@ it("leaves a failed start's Waiting for Start to its notice in the record's stat
   );
   expect(recordAttentionWaits(waiting)).toEqual([backlog]);
 });
+
+// The captain, 2026-12-29: a saved plan is reopened, not started. Its status says so once, and
+// what the plan itself waits on stays in the attention box.
+it("says a saved plan waits to be reopened in its status alone", () => {
+  const dependency: TaskWait = { id: "dependency:a", kind: "dependency", label: "WEB-41" };
+  const saved = {
+    ...task,
+    status: "active" as const,
+    activity: "idle" as const,
+    backlogSince: now - 60000,
+    savedPlan: true as const,
+    workPosture: { state: "idle" as const, reason: "dependency" as const },
+    blockedBy: ["WEB-41"],
+    waits: [
+      dependency,
+      { id: "backlog", kind: "backlog" as const, label: "Saved until you reopen the plan" },
+    ],
+  };
+  expect(recordAttentionWaits(saved)).toEqual([dependency]);
+  expect(recordAttentionWaits({ ...saved, blockedBy: [], waits: saved.waits.slice(1) })).toEqual(
+    [],
+  );
+  expect(taskWaitStatus(saved, taskStatusOf(saved), now).reason).toBe(
+    "Saved until you reopen the plan",
+  );
+});

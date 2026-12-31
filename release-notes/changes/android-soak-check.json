@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-soak-check",
+      "reason": "Repository release tooling: an hourly workflow, its scripts and the text of two rules that check an Android build on its way to everyone on Google Play; nothing in the apps changes."
+    }
+  ]
+}

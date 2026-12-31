@@ -296,9 +296,10 @@ export type Witnesses = {
    */
   mergeInLine?: boolean;
   /**
-   * A typed cut-off stands on the task's account (the cut-off contract):
-   * its lane waits on the account, which speaks for it, and goes on when
-   * the cut-off ends (`IdleLadder.cutOffHolds`).
+   * The task's account holds its work: a typed cut-off stands on it, or it
+   * is paused or used up (docs/quota.md, "An account that takes no turn").
+   * Its lane waits on the account, which speaks for it, and goes on when
+   * the hold ends (`IdleLadder.cutOffHolds`).
    */
   accountHeld: boolean;
   /**

@@ -190,7 +190,14 @@ export type GuardMediaReading = {
  */
 export type GuardCaptureCase = {
   wants: "camera" | "microphone" | "both";
-  path: "own" | "frame's own" | "borrowed from a frame" | "webkitGetUserMedia" | "getUserMedia";
+  path:
+    | "own"
+    | "frame's own"
+    | "borrowed from a frame"
+    | "webkitGetUserMedia"
+    | "getUserMedia"
+    | "two calls"
+    | "two calls, one older";
   copy:
     | "none"
     | "track clone"

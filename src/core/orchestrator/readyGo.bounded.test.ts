@@ -32,6 +32,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { firstmateCard } from "../../../tests/helpers/firstmateHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 
@@ -214,6 +215,9 @@ describe("a queued task's first start reaches placement only on a go", () => {
     const failures: string[] = [];
     for (const c of CASES) {
       const broken = await run(c);
+      // A spy left in place keeps the whole crew of the case it was set in.
+      vi.restoreAllMocks();
+      await freeSpentMemory();
       if (broken.length)
         failures.push(
           `${c.origin} / ${c.flavor} / ${c.seat} / ${c.turn} / card ${c.card}: ${broken.join("; ")}`,

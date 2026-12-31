@@ -64,7 +64,10 @@ describe("saved change publication", () => {
     const root = { taskId: TASK, worktree: at.worktree, dir: at.media };
     await expect(stageChangePresentation({ ...at.draft, checked: [] }, root)).rejects.toThrow();
     await expect(
-      stageChangePresentation({ ...at.draft, checked: Array(7).fill(at.draft.checked[0]) }, root),
+      stageChangePresentation(
+        { ...at.draft, checked: new Array(7).fill(at.draft.checked[0]) },
+        root,
+      ),
     ).rejects.toThrow();
     // The captain's 2026-10-19 reach ruling leaves brevity to the author,
     // not a character threshold the host invented for a sentence.

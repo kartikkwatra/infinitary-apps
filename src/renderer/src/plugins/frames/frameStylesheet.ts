@@ -363,7 +363,8 @@ export const FRAME_BASE_STYLE = `
      ok for checked with evidence, warn for one to recheck or with differing evidence. */
   a[data-inf-entry] { cursor: pointer; border-radius: var(--radius-s); font-family: var(--font-mono); white-space: nowrap; }
   a[data-inf-entry]:hover { background: var(--bg-3); }
-  a[data-inf-entry]::before {
+  /* A standing direction has no standing to mark, so its id is a link and nothing more. */
+  a[data-inf-entry]:not([data-inf-direction])::before {
     content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 1px; margin-inline: 1px 4px;
     border-radius: 50%; background: var(--fg-3); vertical-align: middle;
   }
@@ -428,6 +429,17 @@ export const FRAME_BASE_STYLE = `
   .inf-foot-ref { min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); font-size: var(--text-xs); color: var(--fg-3); white-space: nowrap; }
   .inf-foot-ref a, .inf-foot-ref [data-fact="lines"] { font-family: var(--font-mono); }
   .inf-foot-ref > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* On a card its window cuts off, the facts take one line (docs/card-authoring.md,
+     "The fact strip"): the change's name gives way, and with less than 120px left
+     for it the reference takes a line of its own. The name reads left to right in
+     every language, so its end is what a right-to-left card shortens. */
+  html[data-inf-facts-cut] .inf-foot-states { display: contents; }
+  html[data-inf-facts-cut] .inf-foot-ref { flex: 1 1 min-content; flex-wrap: nowrap; justify-content: flex-end; }
+  html[data-inf-facts-cut] .inf-foot-ref > [data-fact] { flex: none; }
+  html[data-inf-facts-cut] .inf-foot-ref > [data-fact="project"] { display: none; }
+  html[data-inf-facts-cut] .inf-foot-ref > [data-fact="into"] { flex: 0 1 auto; min-width: 0; }
+  html[data-inf-facts-cut] .inf-foot-ref > [data-fact="change"] { flex: 1 1 auto; width: var(--inf-foot-change, 120px); max-width: max-content; min-width: 0; border-radius: var(--radius-s); direction: ltr; }
+  .inf-foot-ref:has([data-fact="change"]:focus-visible, [data-fact="change"] :focus-visible) ~ .inf-foot-whole { display: block; }
   .inf-facts > .inf-foot-needs { flex-basis: 100%; min-width: 0; display: grid; gap: 6px; padding-inline-start: var(--space-4); }
   /* Why a state needs the captain, such as the batch's own words, wrapped whole (INF-3208). */
   .inf-foot-why { margin: 0; font-size: var(--text-sm); color: var(--fg-2); max-width: 76ch; overflow-wrap: anywhere; }
@@ -506,6 +518,8 @@ export const FRAME_BASE_STYLE = `
   .inf-plan-steps li > span { color: var(--fg-1); }
   /* A part's careful review tick, under its start and condition lines, and the planner's reason for recommending it. */
   .inf-plan-parts .inf-plan-careful { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--fg-2); }
+  .inf-plan-parts .inf-plan-careful-rest { padding-inline-start: calc(13px + var(--space-2)); font-size: var(--text-xs); color: var(--fg-3); }
+  .inf-plan-parts .inf-plan-careful:has(:focus-visible) + .inf-plan-careful-rest { display: block; }
   .inf-plan-parts .inf-plan-careful-why { padding-inline-start: calc(13px + var(--space-2)); color: var(--fg-3); }
   .inf-fact-dot { vertical-align: -1px; margin-inline-end: var(--space-1); }
   /* The Critique line of a plan card saved before the Critique block: the body's last line. */

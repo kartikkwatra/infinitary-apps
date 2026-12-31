@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "O tripulante dela parou esta tarefa e a moveu para o Backlog: {why}. Ela aguarda: {until}. O trabalho dela fica guardado.",
   "taskBacklogReviewStopped": "A revisão {review} parou esta tarefa e a moveu para o Backlog: {why}. Ela aguarda: {until}. O trabalho dela fica guardado.",
+  "taskBacklogSavedPlan": "Você salvou este plano. Ele aguarda no Backlog até você reabri-lo.",
   "taskBacklogStartedOnReason": "Seu imediato iniciou esta tarefa de novo a partir do Backlog: {reason}. O tripulante dela continua na mesma conversa.",
   "taskBacklogStartedOnReasonHeld": "Seu imediato iniciou esta tarefa de novo a partir do Backlog: {reason}. O app parou de forma inesperada duas vezes durante a vez dela, então a vez continua retida até seu imediato orientá-la, reiniciá-la ou movê-la.",
   "taskBacklogStartedOnWords": "Seu imediato iniciou esta tarefa de novo a partir do Backlog com base nas suas palavras: “{words}”. O tripulante dela continua na mesma conversa.",
@@ -150,6 +151,7 @@
   "taskHoldCostLimit": "o limite de custo",
   "taskHoldDecisions": "as decisões em aberto",
   "taskHoldLoadLine": "a fila de execuções pesadas",
+  "taskHoldOtherBranch": "a branch para onde vai o trabalho dela",
   "taskHoldParts": "as partes em aberto",
   "taskHoldProof": "a prova de entrega",
   "taskHoldRetired": "uma retenção que não existe mais",
@@ -274,10 +276,17 @@
   "taskRecordRenewedTools": "Ela passou para uma nova conversa porque as ferramentas com que a anterior começou mudaram. A anterior foi mantida.",
   "taskRecordRenewedUpdate": "Ela passou para uma nova conversa porque o app foi atualizado. A anterior foi mantida.",
   "taskRecordStartAgainRoom": "Iniciando de novo sozinha: uma assinatura onde ela roda tem folga agora",
+  "taskReopenPlanAsk": "Reabrir o plano de {key}? O cartão dele volta com o que você tinha escolhido. Nada é construído até você escolher nele.",
+  "taskReopenPlanDetail": "O cartão dele volta com o que você tinha escolhido. Nada é construído ainda.",
+  "taskReopenPlanDone": "{key} foi reaberta. O cartão dela está voltando.",
+  "taskReopenPlanFirst": "Este plano está salvo. Reabra o plano para continuar com ele.",
+  "taskReopenedPlanFirstmate": "Seu imediato reabriu este plano. O cartão dele voltou, e nada é construído até você escolher nele.",
+  "taskReopenedPlanYou": "Você reabriu este plano. O cartão dele voltou, e nada é construído até você escolher nele.",
   "taskStartAnywayCritical": "{computer} está com a memória em nível crítico. Iniciar esta tarefa pode deixar o computador lento.",
   "taskStartAnywayMemory": "{computer} tem pouca memória livre. Iniciar esta tarefa pode deixar o computador lento.",
   "taskStartAnywayProcessor": "{computer} está ocupado com outro trabalho. Iniciar esta tarefa pode deixar o computador lento.",
   "taskStartAnywayWarning": "{computer} está com pouca memória. Iniciar esta tarefa pode deixar o computador lento.",
+  "taskStartWaitsBudget": "{task} espera o orçamento de {budget} de {provider} em {name}, que é renovado às {time}. Ela começa sozinha assim que ele for renovado, e {here} nunca a roda no lugar.",
   "taskStartWaitsTag": "Ainda não é possível iniciar {task}: ela começa quando uma das tags do projeto contém todo o trabalho mesclado que ela aguarda.",
   "taskStartWithFirstmate": "{task} já está com seu imediato: ele faz o trabalho com as próprias ferramentas, então nenhum tripulante a inicia.",
   "taskStatusAnswerReady": "Resposta pronta",
@@ -306,6 +315,7 @@
     "other": "As {count} partes dela fazem o trabalho"
   },
   "taskStatusRunningOnGithub": "Rodando no GitHub",
+  "taskStatusSavedPlan": "Salvo até você reabrir o plano",
   "taskStatusStartedInBacklog": "Iniciada. O trabalho dela aguarda o seu Iniciar",
   "taskStatusStartsOnStart": "Inicia quando você pressionar Iniciar",
   "taskStatusStartsWhenReady": "Inicia sozinha quando estiver pronta",
@@ -377,6 +387,7 @@
   "taskWaitBackgroundRunningSince": "Trabalho em segundo plano, em execução desde {time}",
   "taskWaitBackgroundWork": "Trabalho em segundo plano",
   "taskWaitBacklog": "Aguardando Iniciar",
+  "taskWaitBudget": "Orçamento de {budget} de {provider}",
   "taskWaitChainUntil": "Aguardando {on}. {end} aguarda até {time}",
   "taskWaitChainUpdate": "Aguardando {on}. {end} aguarda uma atualização do app",
   "taskWaitChainVia": "Aguardando {on}, que aguarda {end}",
@@ -402,5 +413,6 @@
   "taskWaitOnUntil": "Aguardando {on}, que aguarda até {time}",
   "taskWaitOnUpdate": "Aguardando {on}, que aguarda uma atualização do app",
   "taskWaitScheduledContinuation": "Continuação agendada",
-  "taskWaitScheduledStart": "Início agendado"
+  "taskWaitScheduledStart": "Início agendado",
+  "taskWaitsBudgetThere": "{task} espera o orçamento de {budget} de {provider} em {name}, que é renovado às {time}."
 }

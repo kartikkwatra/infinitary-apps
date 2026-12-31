@@ -7,7 +7,6 @@ import type { CrewSpeed } from "@shared/crewSpeed";
 import { computerForgeName } from "@shared/deviceSetup";
 import { hasChangeRequests } from "@shared/forge";
 import { saidPart } from "@shared/i18n/said";
-import type { PlanChange } from "@shared/planParts";
 import { speedOfferFor } from "@shared/providers";
 import { compareSemver } from "@shared/semver";
 import type { ServedWakeOrigin } from "@shared/servedFrame";
@@ -30,12 +29,12 @@ import { type AskEnding, askEndingOf } from "./askEnding";
 import { BuildRows } from "./buildRows";
 import { CaptainOverrides } from "./captainOverrides";
 import { CardActions } from "./cardActions";
-import { FIRSTMATE_CARD_PREFIX, type OwnCardWrite } from "./cardEmit";
+import { choiceLane, type OwnCardWrite } from "./cardEmit";
 import { CardService } from "./cardService";
 import { CostLimits } from "./costLimits";
 import { CrewBrief } from "./crewBrief";
 import type { CrewCore } from "./crewCore";
-import { CrewFacts, serveabilityOf } from "./crewFacts";
+import { accountHoldFacts, CrewFacts } from "./crewFacts";
 import { CrewmateCards } from "./crewmateCards";
 import { PURGE_SETTLE_MS, QUIT_SETTLE_MS, SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
 import { crewSignInCardId } from "./crewServing";
@@ -81,7 +80,9 @@ import { endAdviceAway, REVIEW_ADVICE } from "./reviewAdvices";
 import { ReviewReads } from "./reviewReads";
 import { Reviews } from "./reviews";
 import { ownMergeThread, reworkHold } from "./reworkHold";
+import { reworkHoldHostOf } from "./reworkHoldHost";
 import { RuleNotes, type RuleNotesRules } from "./ruleNotes";
+import { SandboxLacks } from "./sandboxLacks";
 import { endReadsCutOff } from "./secondReads";
 import { SettleFacts } from "./settleCardFacts";
 import { createSettleOwners, type SettleOwners } from "./settleOwners";
@@ -126,7 +127,7 @@ export class CrewSupervisor {
   private readonly tasks = new Map<string, TaskRuntime>();
 
   /** The facts a settle card's task writes on the card: its fact strip and its follow-ups. */
-  private readonly settleFacts: SettleFacts;
+  readonly settleFacts: SettleFacts;
   /**
    * Every part a reworked merge card's hold reads is built (INF-6241): the
    * card stack restores before the watch's postures and the ladder exist,
@@ -160,6 +161,7 @@ export class CrewSupervisor {
   readonly updates: CrewUpdates;
   /** Each task's cost limit: the hold a task past it meets, and the captain's answer. */
   readonly costLimits: CostLimits;
+  readonly sandbox: SandboxLacks;
   /** The crew a restart or an update cut, watched until each carries on or stops. */
   private readonly restarts: RestartWatch;
   private readonly placedSessions: CrewSessionPlacement;
@@ -243,7 +245,7 @@ export class CrewSupervisor {
     this.now = now ? () => now() : () => Date.now();
     this.reviewReads = new ReviewReads({
       options,
-      reviewFacts: (builder, since) => this.reviews.reviewFacts(builder, since),
+      reviewFacts: (builder, earlier) => this.reviews.reviewFacts(builder, earlier),
       claimRepair: (builderId, reviewId, head) =>
         this.reviews.claimRepair(builderId, reviewId, head),
       taskDelivery: (taskId) => this.facts.taskDelivery(taskId),
@@ -358,6 +360,9 @@ export class CrewSupervisor {
       get reviews() {
         return supervisor.reviews;
       },
+      get sandbox() {
+        return supervisor.sandbox;
+      },
       get settling() {
         return supervisor.settling;
       },
@@ -402,6 +407,7 @@ export class CrewSupervisor {
     this.placedSessions = new CrewSessionPlacement(core, (taskId, held) =>
       this.placedLetGo(taskId, held),
     );
+    this.sandbox = new SandboxLacks(core);
     this.costLimits = new CostLimits(options, {
       now: this.now,
       runtimes: () => this.tasks.values(),
@@ -429,6 +435,7 @@ export class CrewSupervisor {
       now: this.now,
       taskDelivery: (taskId) => this.facts.taskDelivery(taskId),
       reviewOpen: (taskId) => this.reviewReads.openReviewOf(taskId) !== undefined,
+      redraw: () => this.cards.refreshSettleFacts(),
     });
     this.cards = new CardService({
       now: this.now,
@@ -447,6 +454,7 @@ export class CrewSupervisor {
       newerMessages: this.facts.newerMessages,
       settleFacts: (taskId, part, target) => this.settleFacts.strip(taskId, part, target),
       theirMark: (card) => this.settleFacts.theirMark(card),
+      ...(options.newVersions ? { newVersions: options.newVersions } : {}),
       withTheirStory: (card) =>
         options.theirStories?.draw(card, this.settleFacts.theirStory(card), () =>
           this.cards.scheduleBroadcast(),
@@ -454,22 +462,22 @@ export class CrewSupervisor {
       mergeLabel: (card) => this.cardActions.merges.mergeLabel(card),
       sendOnlyRound: (card) => this.cardActions.merges.sendOnlyRound(card),
       mergeAnyway: (card) => this.cardActions.merges.mergeAnyway(card),
+      mergeWithoutApproval: (card) => this.cardActions.merges.mergeWithoutApproval(card),
       mergeBehind: (card) => this.cardActions.merges.mergeBehind(card),
       mergeFellBehind: (cardId, behind) => this.cardActions.merges.mergeFellBehind(cardId, behind),
       holdsUntilMerge: (card) => this.storyNotes.holdsUntilMerge(card),
       closesUnshown: (card) => this.storyNotes.closesUnshown(card),
-      reworkHold: (card) =>
-        reworkHold(card, {
-          now: this.now,
-          tasks: options.tasks,
-          cardStore: options.cardStore,
-          readOwed: (record) => !this.holdReadable || this.watch.afterTurnReadOwed(record),
-          jobRunning: (taskId) => this.holdReadable && this.ladder.jobInBound(taskId, this.now()),
-          witnesses: (taskId) =>
-            this.holdReadable ? this.ladder.witnesses(taskId, this.now()) : undefined,
-          stuck: (taskId) => options.inbox.holds.stuck(taskId) !== undefined,
-          waitsForUpdate: (taskId) => this.updates.waitsForUpdateThere(taskId),
-        }),
+      reworkHold: (card, waitedAt) =>
+        reworkHold(
+          card,
+          reworkHoldHostOf(options, this.now, this.holdReadable, {
+            watch: this.watch,
+            ladder: this.ladder,
+            updates: this.updates,
+            reviewReads: this.reviewReads,
+          }),
+          waitedAt,
+        ),
       readAfterTurn: (taskId) => {
         if (this.holdReadable) this.watch.readAfterTurn(taskId);
       },
@@ -481,10 +489,8 @@ export class CrewSupervisor {
       mergedLine: (card) => this.storyNotes.mergedLineOf(card),
       otherChangeOpen: (taskId) => this.storyNotes.otherChangeOpen(taskId),
       followupNotice: (taskId) => this.settleFacts.followupNotice(taskId),
-      choiceUnheard: (card) => {
-        const lane = card.id.startsWith(FIRSTMATE_CARD_PREFIX) ? FIRSTMATE_RECIPIENT : card.taskId;
-        return lane !== undefined && options.inbox.holdsUndeliveredChoice(lane, card.id);
-      },
+      choiceUnheard: (card) => options.inbox.holdsUndeliveredChoice(choiceLane(card), card.id),
+      planSaved: (taskId) => this.hostOps.planSaved(taskId),
       broadcastCrewCounts: () => this.facts.broadcastCrewCounts(),
       broadcastEvent: options.broadcastEvent,
       broadcastCards: options.broadcastCards,
@@ -555,6 +561,9 @@ export class CrewSupervisor {
       placement: this.placement,
       runtime: (taskId) => this.tasks.get(taskId),
       releaseSession: (runtime) => this.sessions.releaseSession(runtime),
+      releaseForMove: (runtime) => this.sessions.releaseForMove(runtime),
+      moveWaits: (taskId) => this.sessions.moveWaits(taskId),
+      moveWaitsThere: (taskId) => this.sessions.moveWaitsThere(taskId),
       forgetRuntime: (taskId) => this.tasks.delete(taskId),
       resumeTask: (taskId, actor, move) => this.sessions.resumeTask(taskId, actor, move),
       deliverPendingToTask: (task) => this.turns.deliverPendingToTask(task),
@@ -579,6 +588,7 @@ export class CrewSupervisor {
       stopForSwitch: (taskId) => this.steer.interruptFromCrewmateTab(taskId, { switching: true }),
       carryOn: (task) => this.turns.carryOnUnlessHeld(task),
       tellFirstmate: (taskId, wake) => this.routeCrewEvent(taskId, wake, "agent"),
+      leavesSandbox: (taskId) => this.sandbox.leaving(taskId),
     });
     this.hoursEnd = options.hoursEnd && hoursEndOf(options.hoursEnd, options, this);
     const runbooks = options.runbooks;
@@ -620,7 +630,7 @@ export class CrewSupervisor {
       localRepair: (taskId, clash, actor) =>
         this.cardActions.merges.localRepair(taskId, clash, actor),
       answerDoneHeld: (card, stillAsks) => this.cardActions.tellAnswerDone(card, stillAsks),
-      appApprovalEnded: (taskId, ended, why) => this.crewmateCards.giveBack(taskId, ended, why),
+      appApprovalEnded: (...ended) => this.crewmateCards.giveBack(...ended),
       keptStopped: (taskId, wake) => {
         const still = this.options.tasks.get(taskId);
         if (!still || TaskService.isClosed(still)) return;
@@ -678,6 +688,7 @@ export class CrewSupervisor {
       },
       ...(options.closePullRequest ? { closePullRequest: options.closePullRequest } : {}),
       ...(options.readPull ? { readPull: options.readPull } : {}),
+      ...(options.openPulls ? { openPulls: options.openPulls } : {}),
       ...(options.mergedStory ? { mergedStory: options.mergedStory } : {}),
       assessRepair: (taskId) => this.reviews.assessRepair(taskId),
       fileFolderRepair: (merged, refusal) => this.inPlaceWork.fileFolderRepair(merged, refusal),
@@ -715,8 +726,9 @@ export class CrewSupervisor {
         ...(machines ? { placedStatus: (taskId: string) => machines.workStatus(taskId) } : {}),
         ...(machines?.retireMoved
           ? {
-              retireThere: (deviceId: string, taskId: string) =>
-                machines.retireMoved?.(deviceId, taskId, this.now()) ?? Promise.resolve(),
+              retireThere: async (deviceId: string, taskId: string) => {
+                await machines.retireMoved?.(deviceId, taskId, this.now());
+              },
             }
           : {}),
         moving: (taskId) => this.moves.isMoving(taskId),
@@ -780,6 +792,7 @@ export class CrewSupervisor {
         this.sessions.deliverHandover(taskId, path, name, sha256),
       knowledgeFor: (taskId) => this.toolHooks.knowledgeFor(taskId),
       backendOf: (taskId) => this.tasks.get(taskId)?.backend,
+      builderText: (taskId) => this.tasks.get(taskId)?.builderText !== undefined,
       workspaceRetired: (taskId) => this.settling.closing.workspaceRetired(taskId),
       ruleNotesSection: (taskId) =>
         this.ruleNotes?.briefSection(taskId) ?? Promise.resolve(undefined),
@@ -908,7 +921,6 @@ export class CrewSupervisor {
       finish: (program, end) => this.crewPrograms.finishProgram(program, end),
       bounded: (program, calls) => this.crewPrograms.programBounded(program, calls),
     });
-    const serveability = serveabilityOf(options);
     this.holdRules = new HoldRules({
       now: this.now,
       tasks: options.tasks,
@@ -953,9 +965,8 @@ export class CrewSupervisor {
       withdrawCard: (id, resolution) => this.cards.takeDown(id, resolution),
       answerOwed: (id) => this.cards.answerOwed(id),
       dispatchQueuedTask: (taskId) => this.starts.dispatchQueuedTask(taskId),
-      ...(serveability ? { serveability } : {}),
+      ...accountHoldFacts(options, () => this.turns),
       placedAccount: (deviceId, taskId) => options.machines?.accountOf(deviceId, taskId),
-      ...(options.router ? { spentMove: (taskId: string) => this.turns.spentMove(taskId) } : {}),
       disposed: () => this.disposed,
       outOfReach: (taskId) => this.facts.outOfReach(taskId),
       waitsForUpdate: (taskId) => this.updates.waitsForUpdateThere(taskId),
@@ -1097,15 +1108,16 @@ export class CrewSupervisor {
   }
 
   /**
-   * Run the cut-off watch now (`IdleLadder.checkCutOffs`): the vault just
-   * recorded or cleared a cut-off, or a computer that runs work said
-   * something new of its own sign-ins, so the Firstmate hears it and a held
-   * lane goes on without waiting for the tick.
+   * Run the cut-off watch now (`IdleLadder.checkCutOffs`), not at the tick: the vault just
+   * recorded or cleared a cut-off, an account's switches or reading changed, or a computer that
+   * runs work said something new of its own sign-ins, so the Firstmate hears it, a held lane goes
+   * on and an open card reads as its refusal now stands.
    */
   reconcileCutOffs(): void {
     this.hostOps.resumePendingStarts();
     this.placement.reconcileStartChecks();
     this.ladder.checkCutOffs();
+    this.turns.reviseGatewayCards();
   }
 
   /**
@@ -1263,7 +1275,7 @@ export class CrewSupervisor {
   /** The first mate's start_plan on an approved plan (`startApprovedPlan`). */
   startPlan(
     planId: string,
-    input: { changes?: PlanChange[]; careful?: string[] } = {},
+    input: Parameters<typeof startApprovedPlan>[2] = {},
   ): ReturnType<typeof startApprovedPlan> {
     return startApprovedPlan(this.planStarts(), planId, input);
   }
@@ -1272,7 +1284,7 @@ export class CrewSupervisor {
     remindUnfiledPlans(this.planStarts());
   }
 
-  private planStarts(): PlanStartHost {
+  planStarts(): PlanStartHost {
     return {
       options: this.options,
       cards: this.cards,

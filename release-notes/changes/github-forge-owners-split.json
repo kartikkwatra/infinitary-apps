@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-forge-owners-split",
+      "reason": "Internal: merging on GitHub, a branch's rules, project listing and pull request answers move out of the forge's file into their own modules, with every call and answer unchanged; nothing a person sees changes."
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Button, focusWithRing } from "../design";
 import { type LeavesFocusTo, useLeavesFocusTo } from "../design/focus";
 import { useHereAs } from "../devices/useFirstMatePlace";
+import { AnyDeviceSwitch, type AnyDeviceSwitchProps } from "./AnyDeviceSwitch";
 import { FirewallLine, useCopied } from "./DevicesLinks";
 import { linkTimeLeft } from "./devicesWords";
 import { PhoneCode } from "./PhoneCode";
@@ -24,6 +25,8 @@ export type WebAddressPanelProps = {
   account: string | undefined;
   /** The home's firewall that may keep browsers on other devices out, where the address names its port. */
   firewall: DeviceFirewall | undefined;
+  /** The switch that lets any device open the address; null where the first mate's computer offers none. */
+  anyDevice: AnyDeviceSwitchProps | null;
   /** Whether a step's page opened once already. */
   pageOpened: boolean;
   /** Whether a new link is on its way, which Try again beside a held port waits for. */
@@ -173,6 +176,7 @@ function Address({
   now,
   account,
   firewall,
+  anyDevice,
   onStop,
 }: WebAddressPanelProps & { step: Extract<WebAddressStep, { at: "address" }> }) {
   const here = useHereAs();
@@ -190,9 +194,12 @@ function Address({
         </Button>
       </div>
       {copied === "failed" && <SettingError error={m.settingsDevicesCopyLinkFailed()} />}
-      <div className="fm-devices-panel-say" data-browser-not-opening="">
-        {account ? m.devicesBrowserNotOpeningAs({ account }) : here(m.devicesBrowserNotOpening())}
-      </div>
+      {/* Open to any device, it needs no app, and the switch says how long the first time takes. */}
+      {anyDevice?.state !== "open" && (
+        <div className="fm-devices-panel-say" data-browser-not-opening="">
+          {account ? m.devicesBrowserNotOpeningAs({ account }) : here(m.devicesBrowserNotOpening())}
+        </div>
+      )}
       <div className="fm-devices-panel-foot">
         <span className="fm-devices-count" data-web-address-left="">
           {m.settingsDevicesWorksOnce({ left: linkTimeLeft(step.expiresAt, now) })}
@@ -201,6 +208,7 @@ function Address({
           {m.settingsDevicesStopIt()}
         </Button>
       </div>
+      {anyDevice && <AnyDeviceSwitch {...anyDevice} />}
     </>
   );
 }

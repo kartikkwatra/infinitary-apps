@@ -1,0 +1,8 @@
+# A move taken back on Windows while another program has a file of the placed
+# record open (docs/devices.md, "The app while a move is placed"): Windows
+# refuses to move that file and every folder it is in, and names only the
+# folder it was asked to move. The undo names the file itself and finishes
+# once the program lets go. It writes only throwaway folders under the runner
+# account's temporary folder.
+name: Take back a move while another program holds a file on Windows
+test: src/core/homeMove/undoHeld.windows.integration.test.ts

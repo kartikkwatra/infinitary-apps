@@ -125,6 +125,12 @@ Er steuert deinen ersten Offizier wie ein anderer Computer.
 Läuft auf diesem Computer schon die Tailscale-App, drück **Meine Adresse holen**, statt dich anzumelden.
 Ein Handy oder Computer, der die Adresse nicht öffnen kann, braucht ebenfalls die Tailscale-App, angemeldet mit demselben Konto.
 
+Um die Adresse auf einem Gerät ohne Tailscale zu öffnen, schalte daneben **Jedes Gerät darf deine Webadresse öffnen** ein.
+Solange das an ist, können auch Fremde die Seite deines ersten Offiziers erreichen, aber hinein kommt nur ein Browser, den du mit einem Einmalcode verbindest.
+Beim ersten Mal kann es bis zu zehn Minuten dauern, bis es klappt.
+Ausschalten kannst du es an derselben Stelle oder unter **Browser**, sobald das Panel geschlossen ist.
+Kam die Adresse von der Tailscale-App, braucht ein Browser, den du verbunden hast, während es an war, nach dem Ausschalten einen neuen Link.
+
 Um einen Browser auf dem Computer zu nutzen, auf dem dein erster Offizier lebt, drück dort unten im selben Bereich **Öffnen**.
 Dafür brauchst du kein Tailscale.
 
@@ -221,6 +227,7 @@ Melde ihn in den Einstellungen → **Intelligenz** bei einem Abo an, wo die Anme
 Gib ihm dann ein Projekt.
 
 Öffne in den Einstellungen → **Projekte** ein Projekt und stell **Läuft auf** ein: **Automatisch**, **Dieser Computer**, also der Computer, auf dem dein erster Offizier lebt, oder einen von **Deine Computer**.
+Es kann auch eine **Cloud-Sandbox** bei einem Anbieter sein, den du verbunden hast (siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes)).
 Solange dieser Computer außer Reichweite ist, warten die Aufgaben des Projekts und laufen nie stattdessen auf dem Computer, auf dem dein erster Offizier lebt.
 
 Auch ein Projekt, das nur auf dem Computer liegt, auf dem dein erster Offizier lebt, kann auf deinen anderen Computern laufen.
@@ -278,7 +285,8 @@ Läufe, die schon laufen, laufen in beiden Fällen weiter.
 Nach dem Update, das ihn eingeführt hat, blieb er auf jedem Computer an, dessen Crew Läufe wartend oder laufend hatte; die anderen beginnen mit ausgeschaltetem Planer.
 
 Kann ein anderer Computer diese Arbeit jetzt übernehmen, wartet sie nicht stundenlang.
-Wenn ein Lauf 30 Minuten gewartet hat, verschiebt die App seine Aufgabe auf einen Computer, der Arbeit übernimmt, innerhalb seiner Zeiten ist, keinen aufwendigen Lauf ausführt und Platz dafür hat, außer du hast den Computer der Aufgabe gewählt oder behalten oder deine Vorgaben sagen etwas anderes.
+Wenn ein Lauf 30 Minuten gewartet hat, verschiebt die App seine Aufgabe auf einen Computer, der Arbeit übernimmt, noch mehr als 30 Minuten innerhalb seiner Zeiten hat, keinen wartenden aufwendigen Lauf hat und Platz dafür hat, außer du hast den Computer der Aufgabe gewählt oder behalten oder deine Vorgaben sagen etwas anderes.
+Auf diesem Computer darf schon etwas laufen, solange sein eigener **Systemressourcen-Planer** eingeschaltet ist; ist er ausgeschaltet, übernimmt nur ein Computer ohne aufwendigen Lauf die Aufgabe.
 Sie zieht am Ende ihres Zugs um, ihr Lauf behält seinen Platz in der Warteschlange, und unter **Aktivität** der Aufgabe steht, wie lange er gewartet hat und wohin sie umgezogen ist.
 
 ## Speicherplatz auf einem Computer, der Aufgaben ausführt {#disk-space-on-a-computer-that-runs-work}
@@ -336,6 +344,11 @@ Damit deine [Geheimnisse](/de/secrets/#when-your-first-mate-moves) mitkommen, be
 Was dieser Computer schon für dich ausgeführt hat, gehört dann deinem ersten Offizier: seine Abos, seine anderen Anmeldungen und seine Aufgaben, sodass er ein Computer in deiner Liste bleibt.
 Ist dein erster Offizier mit einer früheren Version dorthin umgezogen, tut er dasselbe beim ersten Start nach einem Update, und Aktivität sagt es einmal; gelingt es nicht, sagt es die Zeile dieses Computers unter Einstellungen → **Geräte**, seine Arbeit läuft weiter wie bisher, und dein erster Offizier versucht es nach seinem nächsten Update erneut.
 Fehlt einem Computer der Speicherplatz, den der Umzug braucht, bittet **Platz zum Freigeben suchen** unter dieser Zeile deinen ersten Offizier, dort nachzusehen; seine Karte listet, was weg kann, und nichts wird gelöscht, solange du es nicht auswählst.
+
+Solange der Umzug dort abgeschlossen wird, öffnet Infinitary auf dem neuen Computer nur ein Fenster, das sagt, dass dein erster Offizier einzieht; öffne es in ein paar Minuten erneut.
+Kann der Umzug nicht abgeschlossen werden, macht der neue Computer rückgängig, was der Umzug geändert hat, und dein erster Offizier startet wieder dort, wo er war.
+Hat dort ein Programm eine Datei geöffnet, die dafür gebraucht wird, nennen beide Computer die Datei: Schließe dieses Programm, dann macht der neue Computer von selbst weiter.
+Was dein erster Offizier dort vorher geschrieben hat, bleibt erhalten und wird nie gelöscht, und der Computer, den er verlassen hat, nennt den Ordner.
 
 ## Eine Kopie auf einem anderen Computer behalten {#keep-a-copy-on-another-computer}
 
@@ -403,7 +416,8 @@ Zusammenführungen, Pushes und Nutzungen eines Geheimnisses warten, bis du wähl
 ## Wie Computer einander finden {#how-computers-find-each-other}
 
 Auf dem Computer, auf dem dein erster Offizier lebt, zeigt Einstellungen → **Geräte** **Wie andere Geräte diesen Computer finden**: **In diesem Netzwerk** und **In deinem privaten Netzwerk**.
-**Über das Internet** lautet „Nie. Infinitary öffnet diesen Computer nicht zum Internet.“
+**Über das Internet** sagt, dass Infinitary diesen Computer nur dann für das Internet öffnet, wenn **Jedes Gerät darf deine Webadresse öffnen** an ist.
+Das ist aus, bis du es einschaltest. Solange es an ist, können Fremde diese Seite erreichen, aber hinein kommt nur ein Browser, den du mit einem Einmalcode verbindest.
 Um deinen ersten Offizier von anderswo zu steuern, bring beide Computer in dasselbe private Netzwerk.
 
 ### Deinen ersten Offizier unter einer anderen Adresse erreichen {#reach-your-first-mate-at-another-address}

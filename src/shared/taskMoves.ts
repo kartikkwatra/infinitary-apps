@@ -79,7 +79,7 @@ export function taskMovesOf(task: TaskMovesInput): TaskMoves | undefined {
     ? heldStart
     : withFirstmate
       ? withFirstmate
-      : bar?.next === "start" || bar?.next === "try-again"
+      : bar?.next === "start" || bar?.next === "try-again" || bar?.next === "reopen-plan"
         ? bar.blocked
           ? no(`${keyList(task.blockedBy)} must finish first.`)
           : OK
@@ -128,7 +128,11 @@ export function taskMovesOf(task: TaskMovesInput): TaskMoves | undefined {
   const queue =
     queueGuard ??
     (underway
-      ? no("It has already started. Start picks it up from the backlog.")
+      ? no(
+          task.savedPlan
+            ? m.taskReopenPlanFirst()
+            : "It has already started. Start picks it up from the backlog.",
+        )
       : task.startPolicy === "when-ready"
         ? no("It is already queued.")
         : OK);

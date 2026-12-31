@@ -39,6 +39,7 @@ FI3-1014 piece 6 added what a panel that draws tasks draws them with, so its row
 | `foldForSearch` | A task's key or title folded the way the app's own search folds it |
 | `feedRelativeAge` | A feed line's age in the Activity panel's words, in the app's language (`3m`, `3 Min.`): draw it, and compare times, never its words |
 | `DROP_WORDS.task` (current language), `DROP_TASK_LABEL` (English), `dropConfirmLead`, `dropQuestionOf`, `dropReviewKeys`, `dropUnderwayLine`, `dropWaitingLine` | Drop task's question, in the task record's own sentences: `dropQuestionOf` gives them as lines for `NamedLines`, the others one sentence as text |
+| `REOPEN_PLAN_WORDS` | What Start says on a plan the person saved (`savedPlan` on its row): the button, what it does, the question before it, the line after it and why the plan is not queued |
 | `startAnywayAsk` | What Start now asks once on a task that waits for room, from its row's `queueWait.startNow`: the computer and what it is short of |
 | `NamedLines`, `NamesFold`, `NameRows`, `namedLine`, `namedLinesText`, `fewNames` | A long list: a sentence that names three and counts the rest, with a button opening every name as a row, and a list of files or models as a count that opens (docs/named-lists.md) |
 | `PanelExpandChevron` | The chevron a group or a strip opens with |
@@ -319,6 +320,8 @@ the first mate sets them with the `app_change` `panel` action's `projects` befor
 and never takes projects from what a panel shows (`docs/project-focus.md`,
 "Panels and the focus").
 The note stays on the captain's screen after the task closes; reading it acknowledges the already-completed build's message without ending work (`docs/card-authoring.md`, "Work that closed without the captain's click").
+When the build changed a panel or runbook the captain shared, that note also has Share new version (`docs/listing-share.md`,
+"Offered when a change is finished").
 A commit that fails closes nothing (`commitFailed`,
 `src/core/orchestrator/personalCommit.ts`):
 what the crewmate changed stays in the workspace uncommitted,
@@ -856,6 +859,7 @@ a picture is handed over only when its bytes have the fingerprint recorded for t
 
 A shared item opens on a page of its own over the four tabs (`CommunityItem.tsx`).
 It says how many adds the item has beside its author, what it holds, then the versions with the day each was shared, the license and the repository, then the author's other items, newest first.
+On the person's own item, Your copy says how theirs stands beside this one, and what changed (`docs/listing-share.md`, "Linked copies").
 Add, Update, Mine, Added or Blocked by your organization stands at its top as it does in Find's row (`useListedStands`, `ListedStands.tsx`).
 The repository link opens the listed commit's folder,
 and Report opens the issue form with the item and version filled in (`listingReportPage`,
@@ -870,6 +874,8 @@ Files that cannot be fetched or used say why, with Try again, and the list's own
 Everything an author wrote is drawn as text.
 A first mate's computer from before item pages answers a runbook's files and a panel's reach alone:
 the page shows those, and the version, license and repository its row knew.
+
+Each version its author wrote a note for says under its line what it brings ("What a version brings").
 
 The iPhone,
 iPad and Android apps have Find,
@@ -938,6 +944,16 @@ A stopped item is kept from serving beside one the organization's policy blocks:
 Its files and what its owner agreed to stay as they were.
 The stop holds, whatever the list says next, until its owner presses Turn back on, on the card or the row (`inf:settings:added:turn-on`); its switch, the first mate and another add of it are refused.
 Turned back on, it stays on while the list still calls it harmful; once a read no longer does, a later harmful mark stops it again.
+
+### What a version brings
+
+The author's note for a version stands in `CHANGES.md` beside the item's files (`docs/listing-share.md`, "A new version").
+`ListingNotes` (`src/core/plugins/listingNotes.ts`) reads that file from the author's repository at the newest listed commit, 256 KB at most, and keeps the answer in memory by its address.
+The item's page shows each version's note, and Update's line on an added item ends with the newer version's, in every window and on the phones.
+The added item's note is kept on its own record (`newerNote`) until the newer version changes, so it stands across a restart and with no network.
+A list read never waits for a note: the line shows the version first and gains its words once they are read.
+A file that is missing, too large or out of reach shows the version alone, and nothing is read for an item the organization blocks.
+A note is an author's text: at most two short sentences' worth of plain text is shown, never as markup.
 
 Settings, Community's Added holds every one of them together ("In Community").
 Settings,

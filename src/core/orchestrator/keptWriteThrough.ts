@@ -2,7 +2,7 @@ import type { ReviewVerdict } from "@shared/actionGate";
 import type { ApprovalMode } from "@shared/approvalMode";
 import type { ApiRoute } from "../forge";
 import type { TaskService } from "../tasks/taskService";
-import type { ApiCover, KeepReason } from "../yeses/outsideYeses";
+import type { AnswersField, ApiCover, KeepReason } from "../yeses/outsideYeses";
 import { coversRefusal } from "./cardYeses";
 import type { WriteAskSent } from "./githubGateway";
 import { noReasonWords, STANDING_NOT_OFFERED } from "./keptWriteYes";
@@ -23,8 +23,7 @@ export type KeptWriteHand = {
   connection: (taskId: string, signIn: string) => string | undefined;
   /**
    * Call that connection's write action for the task, as its integrations
-   * command would; `reviewed` is the reviewer's answer github_write already
-   * read on this write, so the reviewer is not asked again.
+   * command would, with what github_write already found on it (`HandedWrite`).
    */
   ask: (
     taskId: string,
@@ -32,7 +31,7 @@ export type KeptWriteHand = {
     input: WriteCall,
     reason: string,
     standing?: string,
-    reviewed?: ReviewVerdict,
+    handed?: HandedWrite,
   ) => Promise<{ text: string; refused?: string; asking?: boolean }>;
   /**
    * The crew's mode on the computer the task runs on, and the action gate's
@@ -49,6 +48,13 @@ export type KeptWriteHand = {
     outcome: "ran" | "refused" | "unknown",
   ) => void;
 };
+
+/**
+ * What the one check already found on a write github_write hands on: the
+ * reviewer's answer, so the reviewer is not asked again, and that it asks
+ * only because the task was told to change nothing, which its card says.
+ */
+export type HandedWrite = { review?: ReviewVerdict } & AnswersField;
 
 /** The write action's input: one JSON request. */
 export type WriteCall = { method: string; path: string; body?: string };
@@ -87,7 +93,10 @@ export async function askThrough(
     writeCall(route, call.body),
     reason,
     standing,
-    "review" in covered ? covered.review : undefined,
+    {
+      ...("review" in covered && covered.review ? { review: covered.review } : {}),
+      ...(covered.onlyAnswers ? { onlyAnswers: true as const } : {}),
+    },
   );
   const lines = [answer.text];
   // i18n-exempt: served to the crewmate as a tool answer

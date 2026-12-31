@@ -5,12 +5,14 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { type ComputerCopiesSide, retireCopy } from "../computers/copies";
 import { FolderHoldsMount } from "../folderMounts";
 import { seedTask } from "../tasks/seedTask";
+import { CopyInUse } from "../workspace/copyInUse";
 import type { SettleOwners } from "./settleOwners";
 
 /**
  * Intent (docs/task-record.md, "After the close answers", from the ask that
  * a close answer without waiting for its working copy; rule 5 from
- * docs/task-retention.md, "What is mounted in a task's folder"). Five rules:
+ * docs/task-retention.md, "What is mounted in a task's folder"; rule 6 from
+ * #3565). Six rules:
  *
  * 1. A close answers without waiting for the sweep of what the task left
  *    running, or for its working copy to be saved or removed.
@@ -23,6 +25,8 @@ import type { SettleOwners } from "./settleOwners";
  *    removes the copy, and the record says so.
  * 5. A copy something is, or may be, mounted in stays, the person's own
  *    discard included, until a try finds nothing mounted there.
+ * 6. A copy a program is using stays, whoever asks for its removal, and goes
+ *    at a later try that finds it free.
  *
  * A bounded check: every order of up to `BOUND` steps after each way a task
  * closes, on the real close, drop, task record and inbox and the real rule
@@ -45,6 +49,8 @@ type Step =
   /** The removal finds something mounted in the copy, or cannot read what is. */
   | "a mount found"
   | "mounts unread"
+  /** The system refuses to move the copy, since a program is using it. */
+  | "in use"
   /** The copy is gone, and the app quits before the record says so. */
   | "removed, then a quit"
   /** The app quits and starts again. */
@@ -53,7 +59,7 @@ type Step =
   | "discard again";
 
 type Wait = "sweep" | "save" | "removal";
-type Why = "unsaved" | "not-removed" | UnremovedMounts;
+type Why = "unsaved" | "in-use" | "not-removed" | UnremovedMounts;
 
 /** What a step's try meets in place of going well. */
 const FAILS: Partial<Record<Step, (tries: number) => Error>> = {
@@ -64,6 +70,7 @@ const FAILS: Partial<Record<Step, (tries: number) => Error>> = {
   "removal fails": (tries) => new Error(`removal fails (try ${tries})`),
   "a mount found": (tries) => new FolderHoldsMount("mounted", `/not-mounted/try-${tries}`),
   "mounts unread": (tries) => new FolderHoldsMount("unknown", `/not-mounted/try-${tries}`),
+  "in use": (tries) => new CopyInUse(`in use (try ${tries})`),
 };
 
 /** One task's working copy, whose slow work ends when a step says. */
@@ -153,6 +160,7 @@ const STAYS_FOR = {
   "removal fails": "not-removed",
   "a mount found": "mounted",
   "mounts unread": "unknown",
+  "in use": "in-use",
 } as const;
 
 function stays(at: Expected, why: Why): Expected {
@@ -198,6 +206,7 @@ function expected(from: Expected, step: Step, close: Close): Expected | undefine
     case "removal fails":
     case "a mount found":
     case "mounts unread":
+    case "in use":
       if (at.waiting !== "removal") return undefined;
       if (!at.chosen) return stays(at, STAYS_FOR[step]);
       if (step !== "removal fails" && !at.forced) return { ...at, forced: true };
@@ -235,6 +244,7 @@ const STEPS: readonly Step[] = [
   "removal fails",
   "a mount found",
   "mounts unread",
+  "in use",
   "removed, then a quit",
   "restart",
   "discard again",
@@ -400,6 +410,6 @@ describe("a closed task's working copy, behind the close's answer", () => {
         await runOrder(world, copies, `${close.replaceAll(" ", "-")}-${count}`, close, steps);
       }
       expect(count).toBeGreaterThan(100);
-      // Five times the slowest close's fastest run on a Linux check machine, 2.7 s (docs/test-cohorts.md, "Budgets").
-    }, 15_000);
+      // Five times the slowest close's fastest run on a Linux check machine, 5.6 s (docs/test-cohorts.md, "Budgets").
+    }, 30_000);
 });

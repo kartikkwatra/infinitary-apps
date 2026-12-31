@@ -1,5 +1,6 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -399,4 +400,70 @@ describe("Windows task command launchers (INF-9314 part 2)", () => {
     const received = result.stdout === "" ? [] : result.stdout.slice(0, -1).split("\0");
     expect(received).toEqual(dangerous);
   });
+
+  // Issue #2312. Git Bash's curl turns each argument into the ANSI code page
+  // before the app saves it. On a Western European code page only ó becomes
+  // U+FFFD; the other Polish letters lose their marks and never contain
+  // U+FFFD, so the saved field has to equal the whole argument. That conversion
+  // does not happen on Linux, so this case runs on Windows only.
+  it.skipIf(!windows)(
+    "saves a non-ASCII command argument as the whole string (#2312)",
+    async () => {
+      const phrase = "Zażółć gęślą jaźń. Привет. 你好. ’ “ ” —";
+      const dir = scratchDir("axi-letters-");
+      const keyFile = join(dir, "key");
+      writeFileSync(keyFile, "x-infinitary-axi-key: abc\n");
+      let saved = "";
+      const server = createServer((request, response) => {
+        const chunks: Buffer[] = [];
+        request.on("data", (chunk: Buffer) => chunks.push(chunk));
+        request.on("end", () => {
+          saved = Buffer.concat(chunks).toString("utf8");
+          response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+          response.end("0\nsaved\n");
+        });
+      });
+      await new Promise<void>((resolveListen) => {
+        server.listen(0, "127.0.0.1", () => resolveListen());
+      });
+      try {
+        const address = server.address();
+        if (address === null || typeof address === "string") throw new Error("no port");
+        const result = await new Promise<{ status: number | null; stderr: string; stdout: string }>(
+          (resolveRun, reject) => {
+            // Git Bash keeps $0's last slash as the name boundary. A Windows
+            // backslash makes the whole path the name, and the launcher refuses it.
+            const launcher = join(AXI_BIN, "infinitary-task-axi").replaceAll("\\", "/");
+            const child = spawn(SH, [launcher, "progress", "--text", phrase], {
+              env: {
+                ...process.env,
+                INFINITARY_AXI_ADDRESS: `127.0.0.1:${address.port}`,
+                INFINITARY_AXI_KEY: keyFile,
+                INFINITARY_AXI_VERSION: "test",
+              },
+              windowsHide: true,
+            });
+            const out: Buffer[] = [];
+            const err: Buffer[] = [];
+            child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+            child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+            child.on("error", reject);
+            child.on("close", (status) => {
+              resolveRun({
+                status,
+                stdout: Buffer.concat(out).toString("utf8"),
+                stderr: Buffer.concat(err).toString("utf8"),
+              });
+            });
+          },
+        );
+        expect(result.status, `${result.stderr}\n${result.stdout}`).toBe(0);
+        expect(new URLSearchParams(saved).getAll("arg")).toEqual(["progress", "--text", phrase]);
+      } finally {
+        await new Promise<void>((resolveClose) => {
+          server.close(() => resolveClose());
+        });
+      }
+    },
+  );
 });

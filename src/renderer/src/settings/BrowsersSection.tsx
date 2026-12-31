@@ -8,6 +8,7 @@ import type { DeviceFirewall } from "@shared/devices";
 import { formatDate, formatDateTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
+  TAILSCALE_CONSOLE_ACCESS_URL,
   TAILSCALE_CONSOLE_DNS_URL,
   TAILSCALE_DOWNLOAD_URL,
   type TailscaleStatus,
@@ -16,6 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, focusWithRing, WorkingMark } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { useHereAs } from "../devices/useFirstMatePlace";
+import { AnyDeviceSwitch, type AnyDeviceSwitchProps } from "./AnyDeviceSwitch";
 import { notifyWords, useNotificationsHere } from "./notificationsHere";
 import { pendingWhile } from "./PressedButton";
 import { rowStep } from "./panelsWords";
@@ -45,12 +47,14 @@ const openPage = (url: string) => void window.infinitary.app.openExternal(url);
  * While an address that names the door's port shows, its panel holds the line
  * about the home's firewall there, and `onLinkAtPort` says so, so the tab says
  * it in one place. An address at the built-in Tailscale device names no port here,
- * so no firewall on this computer stands in its way.
+ * so no firewall on this computer stands in its way. `onOpenToAnyone` says the
+ * address any device can open now, which the tab's Over the internet row names.
  */
 export function BrowsersSection({
   fromAView,
   firewall,
   onLinkAtPort,
+  onOpenToAnyone,
   tailscale: device,
   deviceName,
 }: {
@@ -58,6 +62,7 @@ export function BrowsersSection({
   /** The home's firewall that may keep browsers on other devices out. */
   firewall: DeviceFirewall | undefined;
   onLinkAtPort: (open: boolean) => void;
+  onOpenToAnyone: (address: string | null) => void;
   /** The home's built-in Tailscale; null until it is read. */
   tailscale: TailscaleStatus | null;
   /** The name the home's built-in Tailscale device takes (`tailscaleHostname`); null until it is read. */
@@ -82,12 +87,15 @@ export function BrowsersSection({
     null,
   );
   const [pageOpened, setPageOpened] = useState(false);
+  // The address the open link was last made again for, once for each the home moves to.
+  const [movedTo, setMovedTo] = useState<string | null>(null);
   // Cancel before signing in ended leaves built-in Tailscale as it was found.
   const turnedOn = useRef(false);
   const [expired, setExpired] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [certifying, setCertifying] = useState(false);
+  const [turning, setTurning] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const list = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
@@ -129,16 +137,26 @@ export function BrowsersSection({
   // Before the paint, so the line never shows in both places.
   useLayoutEffect(() => onLinkAtPort(atPort), [atPort, onLinkAtPort]);
 
-  // A link is made again when the name turns ready, or another becomes the one to use, and when it
-  // runs out while someone is still on the way to an address. The new one opens before the old one
-  // stops: with no browser paired and no link open the home drops its Tailscale reading, and the
-  // next link would again carry no address.
+  const openToAnyone = (view?.anyDevice?.state === "open" && view.address) || null;
+  useLayoutEffect(() => onOpenToAnyone(openToAnyone), [openToAnyone, onOpenToAnyone]);
+
+  // A link is made again when the name turns ready, or another becomes the one to use, when letting
+  // any device open the address changes that address, and when it runs out while someone is still
+  // on the way to an address. The new one opens before the old one stops: with no browser paired
+  // and no link open the home drops its Tailscale reading, and the next link would again carry no
+  // address.
   const readyName = view?.tailscale.state === "ready" ? view.tailscale.name : null;
   const linkName = invite?.tailscale ? new URL(invite.tailscale).hostname : null;
   const ranOut =
     invite !== null &&
     (invite.here !== undefined || invite.tailscale !== undefined) &&
     now >= invite.expiresAt;
+  const address = view?.address ?? null;
+  const moved =
+    address !== null &&
+    address !== movedTo &&
+    invite?.tailscale !== undefined &&
+    new URL(invite.tailscale).origin !== address;
   const addressRanOut = ranOut && readyName !== null && linkName === readyName;
   const renewing = invite !== null && renewal?.of === invite ? renewal : null;
   const renews =
@@ -147,8 +165,11 @@ export function BrowsersSection({
     !addressRanOut &&
     // Once for each name that turns ready: where another program holds the door's port at the
     // Tailscale address, no new link has one there either.
-    ((readyName !== null && linkName !== readyName && heldAt !== readyName) || ranOut);
-  if (renews) setRenewal({ of: invite, readyName });
+    ((readyName !== null && linkName !== readyName && heldAt !== readyName) || moved || ranOut);
+  if (renews) {
+    setRenewal({ of: invite, readyName });
+    setMovedTo(address);
+  }
   // Only the panel closing takes a new link back. With no link open before it, as beside a held
   // port, the home says the address is still being made until the new link has the door open.
   useEffect(() => {
@@ -215,6 +236,11 @@ export function BrowsersSection({
     );
     if (button) focusWithRing(button);
   };
+  // The button is off while the panel is open, so focus goes to the panel's own.
+  const restsAt = () =>
+    add.current && !add.current.disabled
+      ? add.current
+      : panel.current?.querySelector<HTMLElement>(STEP_BUTTON);
   const idsKey = ids.join(" ");
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs as the list changes, read by its ids.
   useEffect(() => {
@@ -226,11 +252,7 @@ export function BrowsersSection({
       focusRow(moving.next);
       return;
     }
-    // The button is off while the panel is open, so focus goes to the panel's own.
-    const target =
-      add.current && !add.current.disabled
-        ? add.current
-        : panel.current?.querySelector<HTMLElement>(STEP_BUTTON);
+    const target = restsAt();
     if (target) focusWithRing(target);
   }, [idsKey]);
 
@@ -247,6 +269,7 @@ export function BrowsersSection({
       setPresses(NO_PRESSES);
       setPageOpened(false);
       setHeldAt(null);
+      setMovedTo(null);
       turnedOn.current = false;
       setInvite(made);
     } catch {
@@ -267,16 +290,36 @@ export function BrowsersSection({
     setInvite(null);
     if (turnedOn.current && !signedIn(device, presses)) turnTailscale(false);
   };
-  const allowAddresses = () => {
+  const openPermission = (otherwise: string) => {
     setPageOpened(true);
     // A first mate's computer on an older version names no page, and its settings hold the same switch.
     void browsersApi()
       .tailscalePermission()
       .then(
         ({ page }) => openPage(page),
-        () => openPage(TAILSCALE_CONSOLE_DNS_URL),
+        () => openPage(otherwise),
       );
   };
+  const turnAnyDevice = (on: boolean) => {
+    if (view.tailscale.state !== "ready") return;
+    setTurning(true);
+    setProblem(null);
+    setPageOpened(false);
+    void browsersApi()
+      .anyDevice({ on, name: view.tailscale.name })
+      .then(apply, () => setProblem(m.devicesBrowserAnyDeviceNotChanged()))
+      .finally(() => setTurning(false));
+  };
+  const anyDevice: AnyDeviceSwitchProps | null = view.anyDevice
+    ? {
+        state: view.anyDevice.state,
+        turning,
+        onTurn: turnAnyDevice,
+        pageOpened,
+        onAllow: () => openPermission(TAILSCALE_CONSOLE_ACCESS_URL),
+        onLeave: restsAt,
+      }
+    : null;
   // Beside a held port: a new link shows whether the program in the way has quit.
   const again = () => {
     if (invite) setRenewal({ of: invite, readyName });
@@ -302,7 +345,7 @@ export function BrowsersSection({
       case "unavailable":
         return openPage(TAILSCALE_DOWNLOAD_URL);
       case "allow":
-        return allowAddresses();
+        return openPermission(TAILSCALE_CONSOLE_DNS_URL);
       case "agree":
         return setPresses({ ...presses, agreed: step.name.split(".")[0] ?? null });
       case "refused":
@@ -352,6 +395,7 @@ export function BrowsersSection({
                     : undefined
                 }
                 firewall={firewall}
+                anyDevice={anyDevice}
                 pageOpened={pageOpened}
                 renewing={renewing !== null}
                 onGo={go}
@@ -419,6 +463,10 @@ export function BrowsersSection({
               >
                 {m.devicesBrowserNotifyHomeScreen()}
               </div>
+            )}
+            {/* On with no address in the panel, it still stands where it can be turned off. */}
+            {anyDevice && anyDevice.state !== "off" && step?.at !== "address" && (
+              <AnyDeviceSwitch {...anyDevice} />
             )}
             <div className="fm-devices-foot">
               <button

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "refused-summary-new-conversation",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A conversation its provider will not summarize goes on in a new one",
+      "body": "When a provider refused to summarize a long conversation, your first mate or a crewmate stayed in it and met the same refusal again and again. That conversation now ends the first time and the work goes on in a new one, however the provider words the refusal. You are told once that the conversation could not be summarized, and the model is not marked as refused for it.",
+      "noPicture": "Only the words on Activity lines changed, not how they look.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

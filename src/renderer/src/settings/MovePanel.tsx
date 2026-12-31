@@ -123,11 +123,11 @@ function startDetail(step: HomeMoveStep): string {
   }
 }
 
-/** A finished step's end time, a running step's time so far, nothing for one not started. */
+/** A finished step's end time, a running step's time so far, how long a failed one ran, nothing for one not started. */
 function stepTime(step: HomeMoveStep, now: number): string {
   if (step.state === "done") return step.endedAt ? clock(step.endedAt) : "";
   if (step.state === "next" || step.startedAt === undefined) return "";
-  return spanWords(now - step.startedAt);
+  return spanWords((step.endedAt ?? now) - step.startedAt);
 }
 
 function mark(step: HomeMoveStep): { state: PlanItemState; tone?: "warn" } {

@@ -28,7 +28,7 @@ Esta página faz a mesma configuração à mão, com comandos.
 - **Uma conta comum lá, não o root.**
   Faça login nessa conta por SSH para cada passo abaixo.
 - **Uma rede em que os dois computadores estejam.**
-  O Infinitary nunca abre um computador para a internet, então coloque os dois computadores na mesma rede privada, como o Tailscale, a menos que eles compartilhem uma rede local.
+  Seus outros computadores não chegam a ele pela internet, então coloque os dois computadores na mesma rede privada, como o Tailscale, a menos que eles compartilhem uma rede local.
 - **O Infinitary no seu outro computador, ainda não configurado.**
   Você entra no seu imediato a partir da primeira abertura dele.
   Se você já configurou um imediato lá, veja [Se seu outro computador já tem um imediato](#if-your-other-computer-already-has-a-first-mate).
@@ -88,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 Depois de se conectar, você também encontra esse comando em **Ajustes → Dispositivos** se o computador ainda precisar de permissão para iniciar antes do login.
-Escolha **Executar via SSH** para executá-lo da sua janela com sua própria chave SSH.
+Escolha **Executar via SSH** para executá-lo da sua janela, com uma chave SSH ou a senha daquela conta.
 
 Para conferir se o Infinitary está rodando, use `infinitary status`.
 

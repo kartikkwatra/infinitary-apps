@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unmerged-commits-check-groups",
+      "reason": "Only a test changes: the check of a working copy's unmerged commits runs its same cases in smaller groups, each its own test with its own time limit; nothing a person sees changes."
+    }
+  ]
+}

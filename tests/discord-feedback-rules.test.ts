@@ -4,8 +4,9 @@ import { expect, it } from "vitest";
 import { checkWrite, FORM_KINDS, issueShape } from "../scripts/intake/feedback-check.mjs";
 import { ANA, answerTo, CREW, idAt, said } from "./helpers/discordFeedbackFixture";
 
-// INF-20737's approved plan: both rules' saved text is printed by rule-text.mjs, and the page quotes it.
-it.each(["discord-feedback", "discord-feedback-answers"])(
+// INF-20737's approved plan, and INF-23272's for the two Android rules: each rule's saved text is printed by
+// rule-text.mjs, and the page quotes it.
+it.each(["discord-feedback", "discord-feedback-answers", "android-soak", "android-build"])(
   "prints the %s prompt the page quotes, with the hash a reader compares",
   (rule) => {
     const run = (...args: string[]) =>

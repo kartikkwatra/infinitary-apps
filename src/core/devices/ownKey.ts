@@ -137,9 +137,8 @@ export async function makeOwnKey(dir: string): Promise<OwnKey> {
 }
 
 /**
- * What an ssh Firstmate starts adds for an address where its key is placed:
- * the key first, only the keys named (`IdentitiesOnly`), and none of them
- * handed to an agent.
+ * What an ssh Firstmate starts adds to offer its own key: the key first, only
+ * the keys named (`IdentitiesOnly`), and none of them handed to an agent.
  */
 export function ownKeySshOptions(key: OwnKey): string[] {
   return ["-i", key.privatePath, "-o", "IdentitiesOnly=yes", "-o", "AddKeysToAgent=no"];

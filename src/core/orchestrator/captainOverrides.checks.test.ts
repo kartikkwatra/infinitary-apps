@@ -671,9 +671,11 @@ describe("CrewSupervisor", () => {
             "Absence evidence stored for this version",
           );
         });
-        await vi.waitFor(() => expect(h.forge.merges).toEqual([NO_CI]));
+        await vi.waitFor(() =>
+          expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" }),
+        );
+        expect(h.forge.merges).toEqual([NO_CI]);
         expect(h.forge.sends).toBe(1);
-        expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" });
         expect(h.authorization()?.status).toBe("consumed");
         expect(h.tasks.get(h.taskId)?.delivery?.override).toBeUndefined();
       });

@@ -4,6 +4,7 @@ import { servedNumber } from "@shared/i18n/format";
 import { appTool } from "../axi/appToolWords";
 import {
   addTally,
+  besideOwner,
   type CallTally,
   callsByTask,
   countOwn,
@@ -237,9 +238,12 @@ export async function forRound<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Runs what a round's read sets off, such as a woken crewmate's turn, whose calls are its own. */
+/**
+ * Runs what a watch's read sets off, such as a woken crewmate's turn or a kept
+ * merge: its calls are its own, and it reads the host afresh.
+ */
 export function besideRound<T>(run: () => T): T {
-  return roundCalls.exit(run);
+  return roundCalls.exit(() => besideOwner(run));
 }
 
 /** The points the round's GraphQL answer cost, as the query's own `rateLimit` names them. */

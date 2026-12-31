@@ -76,8 +76,8 @@ async function crewmateCard(body = LAYOUT_BODY) {
     title: "Which layout should the settings page use",
     body,
     actions: [
-      { id: "two", label: "Two columns", default: true },
-      { id: "keep", label: "Keep it" },
+      { id: "two", label: "Two columns", follows: "Its author takes it from here.", default: true },
+      { id: "keep", label: "Keep it", follows: "Its author takes it from here." },
     ],
   });
   crewmate.emit({ type: "turn_end", taskId });
@@ -178,8 +178,13 @@ describe("a card button carries what waits in the card's field", () => {
       title: "Pick the settings layout",
       body: LAYOUT_BODY,
       actions: [
-        { id: "two", label: "Two columns", default: true },
-        { id: "keep", label: "Keep it" },
+        {
+          id: "two",
+          label: "Two columns",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "keep", label: "Keep it", follows: "Its author takes it from here." },
       ],
     });
     h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
@@ -283,8 +288,13 @@ describe("a card button carries what waits in the card's field", () => {
       title: "Two columns for the settings page",
       body: LAYOUT_BODY,
       actions: [
-        { id: "build", label: "Approve and build", default: true },
-        { id: "defer", label: "Save and defer" },
+        {
+          id: "build",
+          label: "Approve and build",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "defer", label: "Save and defer", follows: "Its author takes it from here." },
       ],
     });
     h.specs.at(-1)?.onReport?.("The plan is on its card.");

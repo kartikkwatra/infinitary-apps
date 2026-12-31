@@ -56,6 +56,8 @@
   "keptReview": "Oczekiwanie na recenzję: scalenie czeka, aż {who} je zatwierdzi. Twoje scalenie jest zachowane i zostanie wykonane po zatwierdzeniu.",
   "keptReviewChanges": "Poproszono o zmiany: {who} prosi o zmiany, a scalenie czeka na recenzję tej osoby. Twoje scalenie jest zachowane i zostanie wykonane po zatwierdzeniu.",
   "keptReviewChangesUnnamed": "Poproszono o zmiany: recenzent prosi o zmiany, a scalenie czeka na jego recenzję. Twoje scalenie jest zachowane i zostanie wykonane po zatwierdzeniu.",
+  "keptReviewProject": "Oczekiwanie na recenzję: scalenia w tym projekcie wymagają recenzji, a tej zmiany nikt jeszcze nie zatwierdził. Twoje scalenie jest zachowane i zostanie wykonane, gdy ktoś ją zatwierdzi.",
+  "keptReviewProjectUnread": "Oczekiwanie na recenzję: scalenia w tym projekcie wymagają recenzji, a serwis {place} nie podał, kto zatwierdził tę zmianę. Twoje scalenie jest zachowane i zostanie wykonane, gdy aplikacja odczyta zatwierdzenie.",
   "keptReviewUnnamed": "Oczekiwanie na recenzję: serwis {place} blokuje scalenie do czasu wymaganego zatwierdzenia. Twoje scalenie jest zachowane i zostanie wykonane po zatwierdzeniu.",
   "keptSignIn": "Nie można jeszcze scalić: aplikacja musi zalogować się do serwisu {place}. Twoje scalenie jest zachowane i zostanie wykonane, gdy zalogujesz się ponownie.",
   "keptUnclear": "Nie można jeszcze scalić: serwis {place} nie dał jasnej odpowiedzi. Twoje scalenie jest zachowane, a aplikacja wkrótce spróbuje ponownie."

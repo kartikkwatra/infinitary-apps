@@ -1,5 +1,8 @@
 import type { CutOff } from "@shared/authFailure";
 import { BATCH_CHECK, BATCH_STATUS_WORDS, BATCH_WAITING_WORDS } from "@shared/batches";
+import { type NowGroupInput, workingCountsOf } from "@shared/nowPanel";
+import { type RecordBarInput, recordBarOf } from "@shared/recordBarRule";
+import { type TaskStatusInput, taskStatusOf } from "@shared/taskPresentation";
 import { threadWaitWords } from "@shared/threadWait";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -541,5 +544,96 @@ describe("a held model group's wait words", () => {
     } finally {
       fixture.db.close();
     }
+  });
+});
+
+// Source: issue #1174 and the maintainers' answer there: a task that only waits for a set time counts as idle,
+// for a time the first mate sets and for one a crewmate sets itself, while an older view still reads it active.
+describe("a task that only waits for a time", () => {
+  const now = Date.parse("2026-12-27T02:00:00Z");
+  const until = Date.parse("2026-12-27T23:30:00Z");
+  function read(
+    wait: (tasks: TaskService) => void,
+    activity: "idle" | "interrupted" = "idle",
+    putOff?: "date",
+  ) {
+    const db = openInMemoryDatabase();
+    try {
+      const tasks = new TaskService({ db, now: () => now });
+      seedTask(tasks, { id: "t", title: "Work", status: "idle", worktreeDir: "/scratch" });
+      wait(tasks);
+      const record = tasks.get("t");
+      if (!record) throw new Error("missing fixture task");
+      const postures = new WorkPostures(
+        {
+          tasks,
+          inbox: { holds: { stuck: () => false, outage: () => ({ failures: 0 }) } },
+        } as never,
+        {
+          now: () => now,
+          witnesses: () => ({ timedWait: !putOff }),
+          putOffWait: () => (putOff ? { kind: putOff } : undefined),
+          heldBy: () => undefined,
+          runtime: () => undefined,
+        } as never,
+      );
+      const posture = postures.workPosture(record);
+      const task: NowGroupInput & TaskStatusInput & RecordBarInput = {
+        kind: "work",
+        status: "active",
+        activity,
+        closedReason: null,
+        startPolicy: "when-ready",
+        flags: { blocked: false, held: false, needsYou: false, ready: false },
+        waitingCardId: null,
+        children: { total: 0, closed: 0 },
+        blockedBy: [],
+        startedAt: now,
+        workPosture: posture,
+      };
+      return {
+        posture,
+        counts: workingCountsOf([task]),
+        mark: taskStatusOf(task).mark,
+        next: recordBarOf(task)?.next,
+      };
+    } finally {
+      db.close();
+    }
+  }
+  const hold = (tasks: TaskService) => {
+    tasks.turns.hold("t", { until, reason: "the maintainers must review it" });
+  };
+  const checkBack = (tasks: TaskService) => {
+    tasks.turns.recordReport("t", {
+      text: "The site is still down.",
+      declared: { checkBack: { minutes: 24 * 60, waitingFor: "the site to serve again" } },
+    });
+  };
+
+  it.each([
+    ["the first mate's hold", hold],
+    ["a crewmate's check-back", checkBack],
+  ])("counts %s as idle, with the idle mark, and stays active for older views", (_name, wait) => {
+    const back = read(wait);
+    expect(back.counts).toEqual({ waiting: 0, working: 0, idle: 1 });
+    expect(back.mark).toBe("idle");
+    expect(back.posture).toEqual({ state: "active", reason: "timed-wait" });
+  });
+
+  it.each([
+    ["the first mate's hold", hold],
+    ["a crewmate's check-back", checkBack],
+  ])("offers no Continue on %s whose last turn was interrupted", (_name, wait) => {
+    const back = read(wait, "interrupted");
+    expect(back.mark).toBe("idle");
+    expect(back.next).toBeNull();
+  });
+
+  it("keeps Continue on an interrupted task put off until a date", () => {
+    const put = read(() => {}, "interrupted", "date");
+    expect(put.posture).toEqual({ state: "idle", reason: "timed-wait", putOff: "date" });
+    expect(put.mark).toBe("interrupted");
+    expect(put.next).not.toBeNull();
   });
 });

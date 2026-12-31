@@ -389,8 +389,13 @@ describe("a crewmate's published story shows on a note and merges from its card"
       title: "What should happen to the failed journeys?",
       body: "<p>The new journeys failed on this change.</p>",
       actions: [
-        { id: "repair", label: "Repair the journeys", default: true },
-        { id: "defer", label: "Defer the journeys" },
+        {
+          id: "repair",
+          label: "Repair the journeys",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "defer", label: "Defer the journeys", follows: "Its author takes it from here." },
       ],
     };
     await emit.run(question);

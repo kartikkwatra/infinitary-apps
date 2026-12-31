@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-before-after-seen-report",
+      "reason": "Test-only fix: the completion card picture browser test answers the window's seen report, which a focused test page sends, so it passes wherever the page has focus. No app behavior changes."
+    }
+  ]
+}

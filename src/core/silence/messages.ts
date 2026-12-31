@@ -1,4 +1,6 @@
+import { type MemoryStopped, memoryStoppedSchema } from "@shared/memoryStopped";
 import { z } from "zod";
+import type { CrewChange } from "./memoryGuard";
 import type { SilenceEvent } from "./record";
 import type { SilenceTimes } from "./rule";
 
@@ -20,11 +22,30 @@ export type GuardOrder = {
   times: SilenceTimes;
   /** A file the guard's own notes go to, since a paused server's log takes none. */
   log: string;
+  /**
+   * The hard memory limit (docs/run.md), on a Mac only. `machines` begin the
+   * names of the programs that run a simulator or a virtual machine, and
+   * `machineHosts` are the whole names of those that keep one running;
+   * `reading` is a file a development run's test sets the Mac's memory in.
+   */
+  memory?: { machines: readonly string[]; machineHosts: readonly string[]; reading?: string };
+  /** Whether it guards memory alone: a window's own process is never woken or ended. */
+  memoryOnly?: boolean;
 };
 
-export type ToGuard = GuardOrder | { type: "beat"; tick: number } | { type: "told"; id: string };
+export type ToGuard =
+  | GuardOrder
+  | { type: "beat"; tick: number }
+  | { type: "told"; id: string }
+  | ({ type: "crew" } & CrewChange)
+  | { type: "stop-told"; id: string };
 
-export type FromGuard = { type: "untold"; events: SilenceEvent[] };
+export type FromGuard =
+  | { type: "untold"; events: SilenceEvent[] }
+  | { type: "stops"; stops: MemoryStopped[] };
 
 /** Read loosely: the two are built from one version, and only the guard's word has a shape to check. */
-export const fromGuardSchema = z.object({ type: z.literal("untold"), events: z.array(z.any()) });
+export const fromGuardSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("untold"), events: z.array(z.any()) }),
+  z.object({ type: z.literal("stops"), stops: z.array(memoryStoppedSchema) }),
+]);

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "short-text-for-builders",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crewmates that change your code start with far fewer rules to read",
+      "body": "A crewmate that builds, fixes or tidies something in a project now starts with a short set of instructions, on every model you use, and opens the longer rules only when the work calls for them. It rereads less at each step, so it uses less of your allowance. What needs your yes, how a change reaches you and the runbook copies you already have work as before. In a copy you make from now on, rules for these crewmates are in their own files.",
+      "noPicture": "Nothing on screen changes; only the instructions a crewmate is given are shorter.",
+      "docsSite": ["runbooks"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

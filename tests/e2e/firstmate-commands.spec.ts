@@ -53,7 +53,7 @@ const CHOICES = [
     default: true,
     effect: { kind: "open", target: "projects", folder: true },
   },
-  { id: "wait", label: "Leave it waiting" },
+  { id: "wait", label: "Leave it waiting", follows: "The folder waits until you choose it." },
 ];
 
 /** The captain sends `words`, the first mate answers with `lines`, and each line's answer comes back. */

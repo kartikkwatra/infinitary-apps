@@ -5,11 +5,11 @@ import { join, posix } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Exec, ExecEnd, ExecValues } from "../../../worker-environments/lib/client.ts";
 import { EnvironmentError } from "../../../worker-environments/lib/protocol.ts";
+import { nativeHead } from "../programFile";
 import {
   type Bound,
   keepsHostVariable,
   type LaunchResult,
-  nativeHead,
   operationKeys,
   type PreparedRecipient,
   type RecipientFacts,

@@ -1,12 +1,12 @@
 import { windowFrameText } from "@shared/browserFrames";
 import { type DrawnMark, keyStep, middleBox, movedBox, sizedBox } from "@shared/cardNoteMarks";
-import type { NotePlace } from "@shared/cardNotes";
+import type { NoteDrawn, NotePlace } from "@shared/cardNotes";
 import { isDrawingSource } from "@shared/cardPictures";
 import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../core/Button";
 import { fixedKeys } from "../core/fixedKeys";
 import { IconButton } from "../core/IconButton";
@@ -51,6 +51,8 @@ export type ViewerPicture = {
   of?: number | undefined;
   /** What the card calls the picture's place, such as its column's header, when it names one. */
   where?: string | undefined;
+  /** What the card showed around the picture when it opened, on a card whose own script draws. */
+  drawn?: NoteDrawn | undefined;
 };
 
 /**
@@ -268,15 +270,19 @@ export function PictureViewer({
   const gifMs = demo && demo.durationMs > 0 ? demo.durationMs : GIF_LONGEST_MS;
 
   const picture = pictures[index] as ViewerPicture;
-  const size: Size | null =
-    (demo ? recorded : null) ??
-    decoded[picture.src] ??
-    (picture.width > 0 && picture.height > 0
-      ? { width: picture.width, height: picture.height }
-      : null);
-  const box: Size | null = row
-    ? { width: Math.max(0, row.width - 2 * SIDE_GUTTER), height: row.height }
-    : null;
+  const known = (demo ? recorded : null) ?? decoded[picture.src];
+  const size = useMemo<Size | null>(
+    () =>
+      known ??
+      (picture.width > 0 && picture.height > 0
+        ? { width: picture.width, height: picture.height }
+        : null),
+    [known, picture.width, picture.height],
+  );
+  const box = useMemo<Size | null>(
+    () => (row ? { width: Math.max(0, row.width - 2 * SIDE_GUTTER), height: row.height } : null),
+    [row],
+  );
   // A diagram (INF-3107) is a drawing, sharp at any size: fitted, it fills
   // the room there is, larger than its own size where the window allows. A
   // picture is never drawn larger than its own pixels.

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { freeSpentMemory } from "../../../../../tests/helpers/spentMemory";
 
 /**
  * Which frame counts as holding focus in a paired browser, from the captain's
@@ -1086,6 +1087,7 @@ async function settle(ms: number) {
 
 /** Plays the acts in a fresh window; what first differs from what they make of it, or null. */
 async function play(setup: Setup, acts: Act[]): Promise<string | null> {
+  await freeSpentMemory();
   page = new Page(setup);
   vi.stubGlobal("window", page.window);
   vi.stubGlobal("document", page.document);

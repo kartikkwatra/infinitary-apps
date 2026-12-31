@@ -880,6 +880,9 @@ describe("shared story delivery boundaries", () => {
       const answer = await at.service.publication.preparePresentation("ab12cd34", story);
       expect(answer).toContain("Prepared presentation");
       expect(answer).toContain(`${hosted.fullName} ${said}`);
+      // The approved short text for builders leaves these to this answer.
+      expect(answer).toContain("no address, clock time, time zone, other project or record of");
+      expect(answer).toContain("Name a person who must act by their handle");
     },
   );
 

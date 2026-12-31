@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "card-menus-keep-rows",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "The menu beside Approve and build opens at once",
+      "body": "Setting several things in a row no longer waits each time: after its first opening on a card, the menu shows its choices right away and checks for changes behind them. Nothing moves once your pointer is on a choice. The model menus on Critique, Advise and Review carefully do the same, and so does a task's Model.",
+      "noPicture": "The menus look the same; only how soon their choices show changed.",
+      "noDocsSite": "The docs site says what the menus set, not how soon they open.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

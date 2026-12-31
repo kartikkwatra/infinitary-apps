@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "dein Konto hat dafür keine Berechtigung",
+  "pathFaultFileMessage": "Infinitary konnte {file} nicht lesen: {cause}. Deine gespeicherte Arbeit wurde nicht verändert.",
+  "pathFaultFileNext": "Erlaube deinem Konto, diese Datei zu lesen, und öffne Infinitary dann erneut.",
+  "pathFaultFileTitle": "Infinitary konnte deine gespeicherte Arbeit nicht lesen",
+  "pathFaultFolderMessage": "Infinitary konnte den Ordner {folder} nicht für temporäre Dateien nutzen: {cause}. Deine gespeicherte Arbeit wurde nicht verändert.",
+  "pathFaultFolderNext": "Stell sicher, dass es diesen Ordner gibt, dass dort Platz frei ist und dein Konto darin schreiben darf, und öffne Infinitary dann erneut.",
+  "pathFaultFolderTitle": "Infinitary konnte seinen temporären Ordner nicht nutzen",
+  "pathFaultFull": "dort ist kein Speicherplatz frei",
+  "pathFaultMissing": "nicht vorhanden",
+  "pathFaultReadOnly": "schreibgeschützt"
+}

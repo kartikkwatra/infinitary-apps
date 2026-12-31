@@ -41,6 +41,7 @@ import { useSettingSave } from "./useSettingSave";
 
 export function RunbooksTab() {
   const saved = useSettingSave(() => window.infinitary.settings.getRunbooks());
+  const { refresh } = saved;
   const thisMac = useShellStore((s) => s.thisMac);
   const policy = useManagedPolicy();
   const sharing = useShare();
@@ -73,15 +74,12 @@ export function RunbooksTab() {
       ?.focus();
   });
   useEffect(() => {
-    void saved.refresh();
-  }, [saved.refresh]);
+    void refresh();
+  }, [refresh]);
   // A policy that locks a runbook, or lets one go, changes what each row
   // serves, so the list is read again whenever the policy changes.
-  useEffect(() => followPolicyChanges(() => void saved.refresh()), [saved.refresh]);
-  useEffect(
-    () => window.infinitary.settings.onAddedChange(() => void saved.refresh()),
-    [saved.refresh],
-  );
+  useEffect(() => followPolicyChanges(() => void refresh()), [refresh]);
+  useEffect(() => window.infinitary.settings.onAddedChange(() => void refresh()), [refresh]);
   const open = async (id?: string) => {
     if (remote) {
       setFolder(expanded(id) ? null : { id });

@@ -327,6 +327,8 @@ function connect(startsAside: boolean): Home {
   });
   state().applyCards(copy(home.has.cards));
   state().applyThread("a", copy(home.has.threads.a ?? []));
+  // The window's first read of the cards has landed: an accepted press waits out one that has not.
+  useShellStore.setState({ cardsSnapshotLoaded: true });
   return home;
 }
 

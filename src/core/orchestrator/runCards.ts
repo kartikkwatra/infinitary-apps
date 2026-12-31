@@ -11,6 +11,7 @@ import {
   type CardAction,
   type CardAnswer,
   onStage,
+  passesHold,
 } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { FRAME_TEMPLATE_MAX_BYTES } from "@shared/plugins/frameDocument";
@@ -168,7 +169,7 @@ export function takesRow(card: Card, task: TaskRecord | undefined): boolean {
     (action) =>
       !action.until &&
       !action.care &&
-      !action.passes &&
+      !passesHold(action) &&
       (!action.effect || (action.effect.kind === "request_write" && !action.effect.pick)),
   );
   if (!plain) return false;

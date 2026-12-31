@@ -1,5 +1,5 @@
 import type { Card } from "@shared/cards";
-import type { ReworkHold } from "./reworkHold";
+import type { ReworkVerdict } from "./reworkHold";
 
 /**
  * What the stage holds back on one open card for its current lifecycle,
@@ -22,11 +22,11 @@ export type StageHold = {
   /** A story note held for its task's merge, not its author (INF-2533). */
   forMerge?: true;
   /**
-   * A reworked merge card held until its new version's checks end
-   * (INF-6241): the fact that held it last. Derived again from the record
+   * A reworked merge card held until its new version can be decided
+   * (INF-6241): the verdict that held it last. Derived again from the record
    * at every close-out, so a restart holds it the same way.
    */
-  forChecks?: ReworkHold;
+  forChecks?: Pick<ReworkVerdict, "hold" | "waitedAt">;
   /**
    * A plan card the captain's Critique press sent away, held until its
    * critique is in (docs/delivery-rigor.md, "Critiquing a plan"), or a Review
@@ -79,7 +79,7 @@ export class CardStage {
     return [...this.holds].filter(([, hold]) => hold.writer === writer).map(([id]) => id);
   }
 
-  /** The merge cards held for their new version's checks. */
+  /** The reworked merge cards held for their new version. */
   forChecks(): string[] {
     return [...this.holds].filter(([, hold]) => hold.forChecks).map(([id]) => id);
   }

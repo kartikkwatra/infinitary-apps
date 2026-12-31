@@ -23,7 +23,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | account | konto | |
 | action (an integration action) | działanie | |
 | administrative template (Windows) | szablon administracyjny | Windows' own Polish word; the Group Policy editor's folder is „Szablony administracyjne”. |
-| administrator password | Hasło administratora | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Hasło administratora | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | porada | The Advise button: "Doradź". |
 | adviser (the model an Advise press asks) | doradca | On its finding card's Advice block. |
 | agent plugins | wtyczki agenta | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
@@ -36,6 +36,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | Always allow (secrets approval button) | Zawsze zezwalaj | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | „Zawsze dozwolone” | Quoted mid-sentence; the status line writes it bare. |
 | Always use | Zawsze używaj | Quoted „Zawsze używaj” mid-sentence. |
+| any device (who the web address's switch lets in to the page) | każde urządzenie | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Wygląd | As macOS Polish names it. |
 | approval mode (`allowedApprovalModes`) | tryb zatwierdzania | One of the Crew actions modes an organization's policy allows. |
 | Approves secret uses (switch) | Zatwierdza użycia sekretów | The computer's Settings → Devices should show the same words. |
@@ -79,6 +80,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | claim (recorded claim) | twierdzenie | "Zapisane twierdzenie" |
 | clipboard | schowek | Where Copy value puts a secret's value. |
 | clone | sklonować | "Sklonowano", never "skopiowano". |
+| cloud sandbox (a provider's, where a task's commands run) | piaskownica w chmurze | Feminine, plural "piaskownice w chmurze". |
 | code host (where a project's repositories live, such as GitHub) | hosting kodu | Masculine; matches "hosting projektu". |
 | code owners | właściciele kodu | The project's own reviewers for a path, as GitHub names them. |
 | collection | kolekcja | |
@@ -216,6 +218,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | Notifications (the phone's Settings row) | Powiadomienia | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Na żądanie / Trudne / Zwykłe / Proste, Trudność | How hard the task is, agreeing with "zadanie"; never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (allowance verdicts) | w normie / wyczerpany | "wyczerpany za 2 godz.", "wyczerpany teraz". |
+| one-use code (what connects a browser) | jednorazowy kod | |
 | Only this time (secrets approval button) | Tylko tym razem | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | Kolejność | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | poza zasięgiem | Replaces offline and unreachable. |
@@ -301,6 +304,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | sign-in / sign in | logowanie / zalogować się | "zaloguj się ponownie". |
 | skills (an agent's) | umiejętności | |
 | spending budget (a pay-per-use account's own amount per day, week or month) | budżet wydatków | „Budżet” alone on the button, the row and the task's facts; the menu item says „Budżet wydatków” and the command „Ustaw budżet wydatków”; the crew "rozkłada pracę" (paces) within it. Kept apart from "limit" (a plan's allowance). |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | limit wydatków | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | Stable, Alpha (the update channels) | Stabilny, Alfa | Quoted in a sentence, so the name keeps its form: w kanale „Stabilny”. |
 | standing reply (your words kept on a task, which pass its holds) | stała odpowiedź | |

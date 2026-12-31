@@ -12,16 +12,19 @@ import type { FileSnapshot } from "@shared/files";
 import { pathRulesOf } from "../folderMove/pathRules";
 import { type AppPaths, crewmateCardPicturesDir } from "../paths";
 import type { FileRouter } from "./fileRouter";
+import { pieceBytes } from "./keptCopies";
 
 /**
  * The home's side of handing over a card's file (docs/card-authoring.md,
- * "Files for the captain"): a window whose Save the captain clicked, or a
- * phone whose Open the captain pressed (docs/ios.md, "Files on a card"), asks
- * for the file a piece at a time (`inf:cards:file`), and this reads it from
- * wherever its kept copy is - the home's own card copies, or a computer that
- * runs work, where it is set aside and read by the file orders
- * (docs/files.md). Nothing is read before that click or press, and nothing is
- * kept here once the last piece is served. A file may hold secrets: nothing here reads it into words or a log.
+ * "Files for the captain"): a window whose Save the captain clicked on a
+ * computer that keeps no copy of its own (`KeptCopies`), or a phone whose
+ * Open the captain pressed (docs/ios.md, "Files on a card"), asks for the
+ * file a piece at a time (`inf:cards:file`), and this reads it from wherever
+ * its kept copy is - the home's own card copies, or a computer that runs
+ * work, where it is set aside and read by the file orders (docs/files.md).
+ * Nothing is read before that click or press, and nothing is kept here once
+ * the last piece is served. A file may hold secrets: nothing here reads it
+ * into words or a log.
  */
 
 /** How long a copy set aside on another computer waits for the next piece before it is let go. */
@@ -32,6 +35,13 @@ type Reading = {
   snapshot: Promise<FileSnapshot>;
   /** The last piece read from that computer, which serves several smaller pieces. */
   held?: { offset: number; data: Buffer };
+  /**
+   * The piece after it, asked of that computer while the held one is still
+   * being served, so the two trips a file makes overlap instead of taking
+   * turns. It settles to nothing when that read failed: the piece that needs
+   * it asks again, so a link that dropped and came back meanwhile costs no Save.
+   */
+  ahead?: { offset: number; data: Promise<Buffer | undefined> };
   timer?: ReturnType<typeof setTimeout>;
 };
 
@@ -101,9 +111,7 @@ export class CardFileReads {
       const { size } = await handle.stat();
       if (size !== file.bytes)
         throw new Error(`The kept copy of ${file.name} changed. Ask for the file again.`);
-      const piece = Buffer.alloc(Math.max(0, Math.min(CARD_FILE_PIECE_BYTES, size - offset)));
-      if (piece.length > 0) await handle.read(piece, 0, piece.length, offset);
-      return piece;
+      return await pieceBytes(handle, size, offset);
     } finally {
       await handle.close();
     }
@@ -156,7 +164,11 @@ export class CardFileReads {
     }
     let held = reading.held;
     if (!held || offset < held.offset || offset + length > held.offset + held.data.length) {
-      const data = await this.options.router.readThere(machine, snapshot.id, offset);
+      const { ahead } = reading;
+      reading.ahead = undefined;
+      const data =
+        (ahead?.offset === offset ? await ahead.data : undefined) ??
+        (await this.options.router.readThere(machine, snapshot.id, offset));
       if (data.length < length) {
         await this.release(key);
         throw new Error(`The copy of ${file.name} stopped short; save it again.`);
@@ -164,6 +176,12 @@ export class CardFileReads {
       held = { offset, data };
       reading.held = held;
     }
+    const next = held.offset + held.data.length;
+    if (next < file.bytes && reading.ahead?.offset !== next)
+      reading.ahead = {
+        offset: next,
+        data: this.options.router.readThere(machine, snapshot.id, next).catch(() => undefined),
+      };
     const from = offset - held.offset;
     const piece = Buffer.from(held.data.subarray(from, from + length));
     if (offset + length >= file.bytes) await this.release(key);

@@ -41,9 +41,10 @@ function growFrom(el: HTMLElement, trigger: HTMLElement | null, growth: Animatio
  * inert and hidden from assistive technology, while it fades out over
  * `--dur-popover-out`, then removes it; reopening in the meantime, up to the
  * render that removes it, takes it back where it stands. Reduced motion makes
- * both a cut. It checks after every render, since a caller may draw the panel
- * a render after it opens, and may place it a render after that: a growing
- * panel takes its growing point again each time.
+ * both a cut. Opening checks after every render, since a caller may draw the
+ * panel a render after it opens, and may place it a render after that: a
+ * growing panel takes its growing point again each time. Closing starts once,
+ * as `open` turns false.
  */
 export function usePopoverPresence(
   open: boolean,
@@ -87,9 +88,12 @@ export function usePopoverPresence(
         );
       }
       growFrom(el, trigger.current, growth.current);
-      return;
     }
-    if (!shown.current || exit.current) return;
+  });
+  // After the effect above, which says whether the panel was drawn while open.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (open || !drawn || !el || !shown.current || exit.current) return;
     shown.current = false;
     const duration = motionToken(el, "--dur-popover-out");
     if (duration <= 0) {
@@ -111,6 +115,6 @@ export function usePopoverPresence(
     leaving.onfinish = () => {
       if (exit.current === leaving) setDrawn(false);
     };
-  });
+  }, [open, drawn, panel]);
   return drawn;
 }

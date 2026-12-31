@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "Son équipier a arrêté cette tâche et l’a déplacée dans Réserve : {why}. Elle attend : {until}. Son travail est conservé.",
   "taskBacklogReviewStopped": "Sa revue {review} a arrêté cette tâche et l’a déplacée dans Réserve : {why}. Elle attend : {until}. Son travail est conservé.",
+  "taskBacklogSavedPlan": "Vous avez enregistré ce plan. Il attend dans la réserve jusqu’à ce que vous le rouvriez.",
   "taskBacklogStartedOnReason": "Votre second a redémarré cette tâche depuis Réserve : {reason}. Son équipier continue dans la même conversation.",
   "taskBacklogStartedOnReasonHeld": "Votre second a redémarré cette tâche depuis Réserve : {reason}. L'app s'est arrêtée de façon inattendue deux fois pendant son tour, donc le tour reste retenu jusqu'à ce que votre second l'oriente, le relance ou le déplace.",
   "taskBacklogStartedOnWords": "Votre second a redémarré cette tâche depuis Réserve sur vos mots : « {words} ». Son équipier continue dans la même conversation.",
@@ -150,6 +151,7 @@
   "taskHoldCostLimit": "le plafond de coût",
   "taskHoldDecisions": "les décisions ouvertes",
   "taskHoldLoadLine": "la file des exécutions lourdes",
+  "taskHoldOtherBranch": "la branche où va son travail",
   "taskHoldParts": "les parties ouvertes",
   "taskHoldProof": "la preuve de livraison",
   "taskHoldRetired": "une retenue qui n’existe plus",
@@ -274,10 +276,17 @@
   "taskRecordRenewedTools": "Elle est passée à une nouvelle conversation, car les outils avec lesquels la précédente avait commencé ont changé. La précédente est conservée.",
   "taskRecordRenewedUpdate": "Elle est passée à une nouvelle conversation, car l'app a été mise à jour. La précédente est conservée.",
   "taskRecordStartAgainRoom": "Redémarre d’elle-même : un abonnement là où elle s’exécute a maintenant de la marge",
+  "taskReopenPlanAsk": "Rouvrir le plan de {key} ? Sa carte revient avec vos choix précédents. Rien n’est construit avant votre choix.",
+  "taskReopenPlanDetail": "Sa carte revient avec vos choix précédents. Rien n’est encore construit.",
+  "taskReopenPlanDone": "{key} est rouverte. Sa carte revient.",
+  "taskReopenPlanFirst": "Ce plan est enregistré. Rouvrez le plan pour le poursuivre.",
+  "taskReopenedPlanFirstmate": "Votre second a rouvert ce plan. Sa carte est de retour, et rien n’est construit avant votre choix.",
+  "taskReopenedPlanYou": "Vous avez rouvert ce plan. Sa carte est de retour, et rien n’est construit avant votre choix.",
   "taskStartAnywayCritical": "{computer} manque de mémoire à un niveau critique. Démarrer cette tâche peut ralentir l’ordinateur.",
   "taskStartAnywayMemory": "{computer} a peu de mémoire libre. Démarrer cette tâche peut ralentir l’ordinateur.",
   "taskStartAnywayProcessor": "{computer} est occupé par d’autres travaux. Démarrer cette tâche peut ralentir l’ordinateur.",
   "taskStartAnywayWarning": "{computer} manque de mémoire. Démarrer cette tâche peut ralentir l’ordinateur.",
+  "taskStartWaitsBudget": "{task} attend le budget {provider} de {budget} sur {name}, qui se réinitialise à {time}. Elle démarre d’elle-même dès qu’il est réinitialisé, et ne s’exécute jamais sur {here} à la place.",
   "taskStartWaitsTag": "Impossible de démarrer {task} pour l’instant : elle démarre dès qu’un des tags de son projet contient tout le travail fusionné qu’elle attend.",
   "taskStartWithFirstmate": "{task} est déjà chez votre second : il fait le travail avec ses propres outils, donc aucun membre d’équipage ne la démarre.",
   "taskStatusAnswerReady": "Réponse prête",
@@ -306,6 +315,7 @@
     "other": "{count} parties font le travail"
   },
   "taskStatusRunningOnGithub": "En cours sur GitHub",
+  "taskStatusSavedPlan": "Enregistré jusqu’à ce que vous rouvriez le plan",
   "taskStatusStartedInBacklog": "Démarrée. Son travail attend votre Démarrer",
   "taskStatusStartsOnStart": "Démarre quand vous appuyez sur Démarrer",
   "taskStatusStartsWhenReady": "Démarre d’elle-même quand elle est prête",
@@ -377,6 +387,7 @@
   "taskWaitBackgroundRunningSince": "Travail en arrière-plan, en cours depuis {time}",
   "taskWaitBackgroundWork": "Travail en arrière-plan",
   "taskWaitBacklog": "En attente de Démarrer",
+  "taskWaitBudget": "Budget {provider} de {budget}",
   "taskWaitChainUntil": "Attend {on}. {end} attend jusqu’à {time}",
   "taskWaitChainUpdate": "Attend {on}. {end} attend une mise à jour de l’app",
   "taskWaitChainVia": "Attend {on}, qui attend {end}",
@@ -402,5 +413,6 @@
   "taskWaitOnUntil": "Attend {on}, qui attend jusqu’à {time}",
   "taskWaitOnUpdate": "Attend {on}, qui attend une mise à jour de l’app",
   "taskWaitScheduledContinuation": "Reprise planifiée",
-  "taskWaitScheduledStart": "Démarrage planifié"
+  "taskWaitScheduledStart": "Démarrage planifié",
+  "taskWaitsBudgetThere": "{task} attend le budget {provider} de {budget} sur {name}, qui se réinitialise à {time}."
 }

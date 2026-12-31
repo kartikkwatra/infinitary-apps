@@ -21,6 +21,7 @@
   "projectsFolderNotBundled": "{path} could not be bundled: {reason}.",
   "projectsForgeAccountUpdate": "{name} must be updated before it can work on a project that uses one of several accounts on its code host.",
   "projectsHost": "the project's host",
+  "projectsLeftCopyStays": "The working copy this task left at {copy} belongs to another repository and could not be saved and removed first, so the task did not start: {error}",
   "projectsMoveAfterNew": "A project of its own ({key})",
   "projectsMoveAfterRevive": "Its own project again ({key})",
   "projectsMoveApply": "Apply move",

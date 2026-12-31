@@ -45,7 +45,7 @@ function tracker(signIn = false) {
     check: async () => {},
     remove: () => {},
     call: async () => ({ text: "" }),
-    ...(signIn ? { signInAgain: async () => {} } : {}),
+    ...(signIn ? { signInAgain: async (_id, _handle, commit) => commit(() => {}) } : {}),
   };
   const pushed: IntegrationsView[] = [];
   const service = new IntegrationsService({

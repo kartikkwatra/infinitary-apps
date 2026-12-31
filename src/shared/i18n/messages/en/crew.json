@@ -1,6 +1,7 @@
 {
   "crewAPart": "A part",
   "crewFirstmateLabel": "First mate - {state}",
+  "crewGatewayCannotStart": "No Claude account can start this now. {refusal} {way}",
   "crewLabelReview": "Review: {name}",
   "crewLabels": "Crew labels",
   "crewNextComputers": "Next computers",

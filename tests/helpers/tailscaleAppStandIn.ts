@@ -17,7 +17,13 @@ export const TAILSCALE_NAME = "studio-mac.tail4f2a9c.ts.net";
 
 /** `tailscale status --json` as the Tailscale app 1.98 writes it, cut to the fields the door reads and a few beside them. */
 export function tailscaleStatus(
-  overrides: { backend?: string; certDomains?: string[] | null; addresses?: string[] } = {},
+  overrides: {
+    backend?: string;
+    certDomains?: string[] | null;
+    addresses?: string[];
+    /** Whether the network allows Funnel for this computer. */
+    funnel?: boolean;
+  } = {},
 ): string {
   const addresses = overrides.addresses ?? ["100.101.102.103", "fd7a:115c:a1e0::1"];
   return JSON.stringify({
@@ -31,10 +37,44 @@ export function tailscaleStatus(
       OS: "macOS",
       TailscaleIPs: addresses,
       Online: true,
+      CapMap: {
+        https: null,
+        ...(overrides.funnel
+          ? { funnel: null, "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000": null }
+          : {}),
+      },
     },
     MagicDNSSuffix: "tail4f2a9c.ts.net",
     CertDomains: overrides.certDomains === undefined ? [TAILSCALE_NAME] : overrides.certDomains,
   });
+}
+
+/**
+ * The lines of a stand-in script that answer `tailscale funnel` in the
+ * foreground as the Tailscale app 1.106 does: it opens the port until the
+ * command ends, however it ends, and `funnel status --json` names it while it
+ * runs. `at` keeps what it opened: `pid` and `forward`. While one
+ * runs a second is refused in Tailscale's words (`validateServeConfigUpdate`,
+ * tailscale.com v1.106.4). `funnels` lists each run: its process, then what it
+ * was asked.
+ */
+export function tailscaleFunnel(at: string): string {
+  const open = `[ -f '${at}/pid' ] && kill -0 "$(cat '${at}/pid')" 2>/dev/null`;
+  return [
+    `[ "$1" = funnel ] && echo "$$ $*" >> '${at}/funnels'`,
+    `if [ "$*" = "funnel status --json" ]; then`,
+    `  if ${open}; then`,
+    `    printf '{"Foreground":{"c7f0a1":{"TCP":{"443":{"TCPForward":"%s"}},"AllowFunnel":{"${TAILSCALE_NAME}:443":true}}}}' "$(cat '${at}/forward')"`,
+    `  else echo '{}'; fi`,
+    "  exit 0",
+    "fi",
+    `if [ "$1 $2" = "funnel --tcp=443" ]; then`,
+    `  if ${open}; then echo 'error: listener already exists for port 443' >&2; exit 1; fi`,
+    `  printf '%s' "\${3#tcp://}" > '${at}/forward'`,
+    `  echo $$ > '${at}/pid'`,
+    "  exec sleep 600",
+    "fi",
+  ].join("\n");
 }
 
 /** `tailscale debug prefs` as the Tailscale app 1.106 writes it on Linux, cut to the setting the door reads and a few beside it. */

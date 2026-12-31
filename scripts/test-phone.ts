@@ -16,6 +16,7 @@ import { libraryPhotoAdded, photosOpened } from "../tests/helpers/phonePhotos.ts
 import { changePhoneTextSize, hardwareKeyboardArguments, observePhoneKeyboard, type PhoneChord, type PhoneDisplayReport, type PhoneTextSize, phoneApplicationPid, phoneDisplayDeadline, phoneTouchDeadline, withPhoneHardwareKeyboard } from "../tests/helpers/phoneKeyboard.ts";
 import { removeScratchDirs, scratchDir } from "../tests/helpers/scratchDirs.ts";
 import { ciModeRefusal } from "./checks-mode.ts";
+import { completeMigrationOrder } from "./migration-list.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import { takeHeavyRunPlace } from "./heavy-run-place.ts";
 import { startPhoneActivity } from "./phone-activity.ts";
@@ -204,6 +205,7 @@ process.env.INFINITARY_MANAGED_POLICY_DIR = join(root, "no-managed-policy");
 // token, whose refusal would raise a sign-in card on the phone's deck mid-step.
 process.env.INFINITARY_GITHUB_API_URL = "http://127.0.0.1:9";
 startPhoneLoadClock();
+completeMigrationOrder(REPO_ROOT);
 const runner = await openModuleRunner();
 const core = await runner.import<typeof import("../src/core/hostEnv")>(join(REPO_ROOT, "src/core/hostEnv.ts"));
 const { env, packageFetch } = phoneGateEnvs(core, home);
@@ -803,9 +805,10 @@ const onePart = async () => {
   keyboard = await observePhoneKeyboard({ simulator: owned, env, evidence, children });
   const { startPhoneHome } = await runner.import<typeof import("../tests/helpers/phoneHome")>(join(REPO_ROOT, "tests/helpers/phoneHome.ts"));
   await demo.prepare();
-  // INF-3563: only the parts that read the phone's Settings pages start their computer with accounts, projects,
-  // recorded usage, automations and Community's list; every other part's computer stays as it was.
-  fixture = await startPhoneHome(root, recording, { settings: values.part![0]!.startsWith("settings-"), call: ["call", "cards-capture"].includes(values.part![0]!),
+  // INF-3563: only the parts that read the phone's Settings pages, and the one whose card offers a new version of a
+  // shared runbook, start their computer with accounts, projects, recorded usage, automations and Community's list;
+  // every other part's computer stays as it was.
+  fixture = await startPhoneHome(root, recording, { settings: values.part![0]!.startsWith("settings-") || values.part![0] === "cards-new-version", call: ["call", "cards-capture"].includes(values.part![0]!),
     browser: values.part![0] === "browser",
     launch: values.test?.includes(PHONE_STORE_TEST) });
   writeFileSync(join(evidence, "published-client.json"), JSON.stringify(await fixture.checkPublishedClient(), null, 2));

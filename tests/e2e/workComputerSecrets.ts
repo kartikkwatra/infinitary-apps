@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
-import { type ElectronApplication, expect } from "@playwright/test";
+import { type ElectronApplication, expect, type Page } from "@playwright/test";
 import { joinHome } from "../../src/core/helper/join";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
@@ -66,6 +66,15 @@ export function projectWithOrigin(files: Record<string, string> = {}): string {
   git(website, ["-c", "user.name=E2E", "-c", "user.email=e2e@localhost", "commit", "-qm", "start"]);
   git(website, ["push", "--quiet", "origin", "HEAD:main"]);
   return website;
+}
+
+/** Adds a small project named `name` in an app, as the captain adds a folder; answers its registered id. */
+export async function adoptProject(page: Page, name: string): Promise<string> {
+  const { repo } = await page.evaluate(
+    (input) => window.infinitary.repos.setup({ kind: "adopt", ...input }),
+    { path: projectWithOrigin(), name },
+  );
+  return repo.id;
 }
 
 /**

@@ -25,6 +25,8 @@ export const APP_STORE_PAGE = "https://apps.apple.com/app/infinitary/id683848438
  */
 export const GOOGLE_PLAY_PAGE =
   "https://play.google.com/store/apps/details?id=com.getinfinitary.app";
+/** Where a person writes for help, as the docs site's Get help page says. */
+export const HELP_ADDRESS = "help@getinfinitary.com";
 /** Where the docs site is published; its own pages and the app's links to them name it. */
 export const DOCS_SITE = "https://docs.getinfinitary.com";
 /**

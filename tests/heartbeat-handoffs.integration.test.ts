@@ -21,7 +21,7 @@ async function fixture(id: string) {
   );
   const call = async (name: string, args: unknown) => {
     const tool = host.spec.tools.find((t) => t.name === name);
-    if (!tool) throw Error(name);
+    if (!tool) throw new Error(name);
     return (await tool.run(args)).text;
   };
   const state = () => (host.state() as unknown as { handoff: Observations }).handoff;
@@ -74,8 +74,18 @@ it("does not count a hidden story as a decision and recognizes a new reachable r
       body: "<p>The phone changes need a repair or a wait for the missing features.</p>",
       asking: true,
       actions: [
-        { id: "repair", label: "Separate the scenarios", default: true },
-        { id: "wait", label: "Wait for the features", declines: true },
+        {
+          id: "repair",
+          label: "Separate the scenarios",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "wait",
+          label: "Wait for the features",
+          follows: "Its author takes it from here.",
+          declines: true,
+        },
       ],
     });
     const options = receipts(cut, state());

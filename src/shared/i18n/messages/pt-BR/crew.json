@@ -1,6 +1,7 @@
 {
   "crewAPart": "Uma parte",
   "crewFirstmateLabel": "Imediato - {state}",
+  "crewGatewayCannotStart": "Nenhuma conta do Claude pode começar isto agora. {refusal} {way}",
   "crewLabelReview": "Revisão: {name}",
   "crewLabels": "Rótulos da tripulação",
   "crewNextComputers": "Próximos computadores",

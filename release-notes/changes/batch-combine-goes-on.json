@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "batch-combine-goes-on",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A batch goes on where a slow connection stopped it",
+      "body": "When your connection to GitHub, GitLab or Bitbucket stalls while the app combines your approved changes, the next try goes on from the last change it combined instead of starting over. A push that gets no answer is checked and sent again without combining anything twice, and approving more changes no longer keeps a held batch's fix waiting.",
+      "noPicture": "This changes how long a batch takes after a stalled connection, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

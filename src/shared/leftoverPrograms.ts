@@ -15,7 +15,7 @@ import { loadDemandSchema } from "./load";
  * The closes that keep a task's keeps running: the captain took the work,
  * by a merge, a release, an answer or the captain's word. A discard, cancel
  * or failure removes them (the captain's answer on INF-4381), and a task
- * carried on by another hands them on, as it hands its stops.
+ * carried on by another leaves them to that task's close (`keepsDecision`).
  */
 export const KEEPING_CLOSES = [
   "landed",
@@ -361,8 +361,9 @@ export function leftoversPartsSaid(report: LeftoversReport): SaidPart[] {
 
 /**
  * What `inf:session:close` carries for a task's leftovers
- * (docs/leftover-programs.md): the task on the same computer that carries
- * its work on and takes its stops (`carriedTo`), and the report of what
+ * (docs/leftover-programs.md): the task that carries its work on and takes
+ * its stops there, when it runs on that computer or has none yet
+ * (`carriedTo`), and the report of what
  * the close did there (`leftovers`), which the home writes on the task's
  * timeline. A computer on an older major ignores `carriedTo` and answers
  * no report.
@@ -376,9 +377,10 @@ export const closeOrder = {
     startedAt: z.number().int().nonnegative().optional(),
     /**
      * What the close does with the task's keeps (`kept-jobs.md`): a merged or
-     * answered close, or one of a task still open, as after a move off that
-     * computer, keeps them running; any other runs their removes.
-     * Absent, as from a home without the change, they are removed.
+     * answered close, one of a task still open, as after a move off that
+     * computer, or one carried on by a task that does not run there, keeps
+     * them running; any other runs their removes. Absent, as from a home
+     * without the change, they are removed, or go with the stops to `carriedTo`.
      */
     keeps: z.enum(["keep", "remove"]).optional(),
   },

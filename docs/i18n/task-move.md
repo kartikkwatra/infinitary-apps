@@ -16,3 +16,8 @@ A step that fails with such a reason throws `SaidError` (`src/shared/i18n/saidEr
 
 What a program or the system answered, such as git's own error, stays as it was written, inside a sentence that is worded.
 A refusal only an agent can get, such as an unknown task or a kept path outside the working copy, stays English.
+
+A task that leaves a cloud sandbox names no computer it was on,
+so each line that says where it was has a message of its own with Sandbox in its name (`recordMoveRetiringSandbox`),
+and `ITS_SANDBOX` (`src/shared/runsIn.ts`) is the English name agents read.
+What its crewmate says is missing stays as the crewmate wrote it, inside a sentence that is worded.

@@ -1,3 +1,4 @@
+import type { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import type { AccountView } from "@shared/accounts";
 import {
@@ -41,6 +42,7 @@ import {
   type RepoView,
 } from "@shared/repos";
 import type { RunbookView } from "@shared/runbooks";
+import { CLOUD } from "@shared/runsIn";
 import { devicePlace } from "@shared/signIns";
 import {
   isWindowChannel,
@@ -57,7 +59,7 @@ import { appPanelGatesOf } from "../personal/appPanelsServed";
 import { actionValue } from "../pi/appTools";
 import { listSurfaces, type SurfaceView } from "../pi/personalizeTool";
 import type { ViewWindows } from "../viewWindows";
-import { CHANGES_THERE } from "./accountHandlers";
+import { changeThere } from "./accountHandlers";
 import { accountTrail } from "./accountTrail";
 import type { createActionTrail } from "./actionTrail";
 
@@ -138,8 +140,8 @@ export function createCatalogDispatch({
   handlers: CoreHandlers;
   runOf: ReturnType<typeof createActionTrail>["runOf"];
   trail: ReturnType<typeof createActionTrail>["trail"];
-  /** What the Scheduler said of this change, set by the automation handlers. */
-  automation: { said: string | undefined };
+  /** What the Scheduler said of the running change, set by the automation handlers. */
+  automation: AsyncLocalStorage<{ said?: string }>;
   /** The windows the first mate asks their own Settings (`../viewWindows.ts`). */
   viewWindows: ViewWindows;
 }) {
@@ -260,11 +262,7 @@ export function createCatalogDispatch({
       );
     // A change to a computer that runs work's own account or project sign-in
     // is read from what that computer says, not this Mac's.
-    const thereAt = CHANGES_THERE[channel];
-    const at = thereAt !== undefined ? args[thereAt] : undefined;
-    // The computer, as the request names it: by id, or as its options' `deviceId`.
-    const named = typeof at === "string" ? at : (at as { deviceId?: unknown } | null)?.deviceId;
-    const there = typeof named === "string" ? named : undefined;
+    const there = changeThere(channel, args);
     const stateThere = (name: ActionName) => {
       const said = there ? services.deviceSignIns.lastSaid(there) : null;
       return name === "forge-sign-out" || name === "forge-commit-identity"
@@ -396,8 +394,10 @@ export function createCatalogDispatch({
         .filter((field) => !field.includes("=") && (!sets || sets.includes(field)))
         .map((field) => ({ field, was: base[field] }));
     }
-    if (names.length) automation.said = undefined;
-    const result = (await call(channel, args)) as InvokeResponse<C>;
+    const scheduler: { said?: string } = {};
+    const result = (await (names.length
+      ? automation.run(scheduler, () => call(channel, args))
+      : call(channel, args))) as InvokeResponse<C>;
     // Every line's trail reads the window's own value from just before, so
     // an edit made there since the first mate read it is no line of its own.
     if (windowBefore !== undefined) for (const name of names) before.set(name, windowBefore);
@@ -495,9 +495,11 @@ export function createCatalogDispatch({
         const where =
           repo.runsOn === AUTOMATIC_COMPUTER
             ? "automatically"
-            : repo.runsOn
-              ? devicePlace(services.devices.list(), repo.runsOn).said.where
-              : null;
+            : repo.runsOn === CLOUD
+              ? CLOUD
+              : repo.runsOn
+                ? devicePlace(services.devices.list(), repo.runsOn).said.where
+                : null;
         trail(name, { repo, fromHere: !was?.runsOn, where }, actor);
       } else if (name === "panel") {
         const old = before.get(name) as Layout;
@@ -604,7 +606,7 @@ export function createCatalogDispatch({
         }
       } else if (ACTIONS[name].area === "automation") {
         // The Scheduler's own words of the change, as its trail.
-        if (automation.said) trail(name, { text: automation.said }, actor);
+        if (scheduler.said) trail(name, { text: scheduler.said }, actor);
       } else if (name === "show-card") {
         // The captain's own click on the Cards row is not news; Firstmate's
         // pointing is, as one feed line and never a card.

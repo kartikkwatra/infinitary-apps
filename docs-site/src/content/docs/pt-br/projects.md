@@ -174,6 +174,32 @@ Em um Mac com Apple Silicon, a lista também oferece uma máquina virtual com Li
 A primeira máquina virtual de cada computador baixa seu sistema, muitas vezes com dezenas de gigabytes, e o macOS permite no máximo duas máquinas virtuais com macOS ao mesmo tempo em um Mac.
 Uma tarefa já iniciada fica onde está quando você muda isso.
 
+### Sandboxes na nuvem {#cloud-sandboxes}
+
+Um sandbox na nuvem roda os comandos da sua tripulação nos computadores de um provedor, pela sua própria conta lá.
+Conecte E2B, boat.dev ou Agent37 uma vez em **Ajustes → Integrações**, e qualquer projeto seu pode usá-lo (veja [como conectar um](/pt-br/integrations/#cloud-sandboxes)).
+
+Para mandar para lá todas as tarefas novas de um projeto, escolha **Sandbox na nuvem** em **Roda em**, na página do projeto em **Ajustes → Projetos**.
+Para mandar uma só tarefa, diga ao seu imediato antes que ela comece, por exemplo: "rode a correção da documentação em um sandbox na nuvem".
+Quando você aprova um plano, o menu ao lado do botão também oferece isso, em **Computador**.
+
+Quando você escolhe **Sandbox na nuvem** para um projeto, o Infinitary diz para quais provedores o código dele iria, e eles cobram da sua conta lá enquanto um sandbox roda.
+Ele não envia nada para lá antes de você apertar **Permitir**, e um provedor conectado depois pede o próprio sim.
+Quando uma só tarefa é a primeira a ir, quem pergunta é um cartão.
+Ele diz qual é o limite mensal e para quantas tarefas ele dá, mais ou menos.
+**Permitir** também vale para as próximas tarefas do projeto, e **Rodar em um computador** inicia a tarefa em um computador.
+Uma tarefa nova vai para o primeiro desses provedores, na sua ordem, cuja chave funciona e cujo limite mensal tem folga.
+Uma tarefa que nenhum provedor pode receber espera, por exemplo enquanto o limite mensal foi atingido ou o provedor está pausado, e nunca roda em um computador no lugar disso.
+Os detalhes dela dizem por que ela espera e, depois, qual provedor a roda e quanto ela custou até agora.
+Uma tarefa já iniciada fica com o provedor dela até você tirá-la de lá.
+Para isso, aperte **Mover para um computador** no registro dela ou diga ao seu imediato.
+Os arquivos e commits dela vão para o computador onde seu imediato mora, o sandbox é excluído depois que eles chegam, e a mesma conversa continua lá.
+Quando um tripulante diz que falta no sandbox algo de que o trabalho precisa, como o Xcode, um cartão pergunta se a tarefa deve ser movida.
+
+A chave de API fica em [Segredos](/pt-br/secrets/), no computador onde seu imediato mora, então é esse computador que roda essas tarefas.
+Por enquanto, ele precisa ser um Mac ou um computador com Linux.
+Os modelos do Antigravity não podem trabalhar lá.
+
 ## Focar em um projeto {#focus-on-one-project}
 
 Com dois projetos ou mais, a barra do topo mostra uma pílula de projeto.
@@ -217,8 +243,9 @@ Deixe vazio para usar o branch padrão do projeto.
 Um nome que não é um branch onde o projeto vive é recusado, e o trabalho não começa de outro branch.
 Uma pull request que você aponta para outro branch continua apontada para lá.
 Quando você nomeia um branch para um único trabalho, essa tarefa começa dele e a alteração dela vai para ele.
+Um plano que você aprova pode nomear um para cada parte: o cartão do plano o mostra abaixo dessa parte, e aprovar o plano cria um branch que o plano diz ser novo.
 Essa alteração abre a própria pull request e é mesclada sozinha quando você a aprova, mesmo quando o projeto mescla em lotes.
-Os detalhes da tarefa e o cartão de mesclagem dela nomeiam esse branch.
+Os detalhes da tarefa nomeiam esse branch, e todo cartão de mesclagem nomeia o branch para onde vai a alteração.
 **Para onde vão as alterações** oferece:
 
 - **solicitações de pull**: cada mudança é oferecida como uma solicitação de pull no GitHub, no GitLab ou no Bitbucket.
@@ -240,6 +267,7 @@ Esses botões funcionam do mesmo jeito na janela do Infinitary em outro computad
 As verificações dele ainda em andamento onde o projeto fica são canceladas, exceto no Bitbucket Data Center, cujas verificações outro serviço executa.
 **Tentar de novo** aparece em destaque em um lote retido quando uma configuração bloqueia a mesclagem, nenhum reparo está trabalhando nele ou nada está movendo ele (o reparo parou, nenhuma verificação está rodando e nenhuma correção está a caminho), combinando o lote novamente e rodando todas as verificações outra vez.
 Quando nada está movendo um lote retido, seu imediato fica sabendo uma vez e o faz andar: cutuca o reparo, tenta o lote de novo ou diz a você o que o impede.
+Quando uma correção aprovada para no caminho para um lote retido, porque a combinação falhou ou nada se moveu por cinco minutos, seu imediato e o reparo ficam sabendo uma vez, com o motivo.
 Um lote espera as verificações que a própria solicitação de pull dele executa, mesmo quando o branch de cada mudança não executou nenhuma.
 Quando um lote espera duas horas sem nenhuma verificação começar, seu imediato fica sabendo uma vez e oferece uma saída, como desligar **Exigir verificações nas solicitações de pull** em um projeto cujas solicitações de pull não executam verificações.
 Quando as verificações de um lote são aprovadas, o painel **Lotes** diz **mesclando** em vez de **verificando**.
@@ -279,6 +307,7 @@ O que falha ou precisa de você continua chegando como cartão, assim como uma n
 
 **Mesclagens precisam de revisão** liga sozinho quando as regras do projeto, ou a primeira solicitação de pull dele, mostram que uma mesclagem espera a revisão de uma pessoa, e você também pode ligar ou desligar.
 Enquanto está ligado, cada solicitação de pull abre como rascunho, e **Enviar para revisão** no cartão dela a marca como pronta para revisão.
+A mesclagem então espera até o Infinitary ler uma aprovação, mesmo quando o host do projeto não exige nenhuma, a menos que você clique em **Mesclar sem aprovação**.
 Se o serviço do projeto recusa rascunhos, a solicitação de pull não abre até você desligar esta opção.
 
 Mesmo com esta opção desativada, você pode enviar um rascunho existente da tarefa para revisão sem aprovar a mesclagem.

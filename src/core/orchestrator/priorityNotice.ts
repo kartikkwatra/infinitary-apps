@@ -39,7 +39,15 @@ export function isPriorityNotice(row: Pick<InboxRow, "facts">): row is NoticeRow
 
 type NoticeLane = Pick<
   InboxStore,
-  "allFor" | "enqueue" | "get" | "noteRead" | "putBack" | "revise" | "transaction" | "withdraw"
+  | "allFor"
+  | "allForOfKinds"
+  | "enqueue"
+  | "get"
+  | "noteRead"
+  | "putBack"
+  | "revise"
+  | "transaction"
+  | "withdraw"
 >;
 
 const isUnread = (row: NoticeRow) => row.facts.read === undefined;
@@ -83,7 +91,7 @@ export function markNoticesRead(inbox: NoticeLane, ids: readonly number[]): void
  */
 export function foldPriorityNotices(inbox: NoticeLane, taskId: string, now: number): void {
   const unread = inbox
-    .allFor(taskId)
+    .allForOfKinds(taskId, ["task-priority-changed"])
     .filter(isPriorityNotice)
     .filter((row) => row.escalatedAt === null && isUnread(row));
   if (unread.length > 0) inbox.transaction(() => fold(inbox, unread, now));

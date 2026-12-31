@@ -79,7 +79,7 @@ In order; the order IS the rule.
 | 2c | This report declares a wait on the captain and no card is up (INF-11), and neither guidance its lane will still deliver that a turn would serve nor a captured settle will start its crewmate again | the first mate's, which owes the card | wake, whatever else of row 3 moves (#2004) | `rule:captain-gate` |
 | 3 | A job running inside its bound, guidance its lane will still deliver that a turn would serve, inside its bound, a captured settle, a timed wait on its gate, the host watching its change's checks or a named run (`docs/forge.md`), the captain's kept merge approval waiting in the batch line, the host's merge queue, the review its host requires, its checks still running with none failed or the host working out the merge while its version is the task's current one (`mergeInLine`), or a wait on work underway (FI3-250) | the crewmate's | no wake | `rule:still-moving` |
 | 4 | The gate holds it for the captain with no card up, and this report declares no wait itself, as while its reviewer's question card is still being written | the first mate's, which owes the card | wake | `rule:captain-gate` |
-| 4a | A typed cut-off holds its account, or the computer that runs work it runs on is out of reach or not yet caught up (`docs/helper.md`, "The home's side") | the crewmate's, when the account serves again or that computer is back | no wake | `rule:still-moving` |
+| 4a | Its account holds its work (a typed cut-off, a pause or a used-up allowance; `docs/quota.md`, "An account that takes no turn"), or the computer that runs work it runs on is out of reach or not yet caught up (`docs/helper.md`, "The home's side") | the crewmate's, when the account serves again or that computer is back | no wake | `rule:still-moving` |
 | 4r | None of the above, and the turn left a typed work stall or read-only recovery findings (INF-1550; "Self-resolving work waits" below) | the first mate's, which takes the next consent-free way | wake, with the stall and findings | `rule:recovery` |
 | 4b | None of the above, and the first mate declared the task an internal step (`shape.internal_step`) | the first mate's, which decides the next step | wake on any backend | `rule:step-answered` |
 | 5 | None of the above, and the host can see all of this backend's work | nobody's | **wake**, with the report's own words; it may ride the next turn | `rule:stopped` |
@@ -686,7 +686,13 @@ The order is the rule's own:
    The clock is read, but the nudge never fires (the crewmate cannot act): the first wake comes at the nudge's time plus ten and carries the gate's own reason (`held: captain-gate`).
    The repeat and the host's card follow as below.
    It sits below the moving witnesses here, unlike row 2c: the report's own wake has already asked for the card, and the ladder only reminds once nothing moves.
-7. A typed cut-off holds its account (`accountHeld`), or the computer that runs work it runs on is out of reach or not yet caught up (`outOfReach`): moving, nothing - the crewmate's turn comes when the account serves again, or once that computer is back and its work caught up here.
+7. Its account holds its work (`accountHeld`:
+   a typed cut-off,
+   a pause or a used-up allowance),
+   or the computer that runs work it runs on is out of reach or not yet caught up (`outOfReach`):
+   moving,
+   nothing - the crewmate's turn comes when the account serves again,
+   or once that computer is back and its work caught up here.
 8. Otherwise nobody's turn, and the clock is read.
 
 **A gate change restarts the clock.**
@@ -841,9 +847,21 @@ A turn the provider failed releases its guidance for the honest retry (`docs/inb
 A lane stuck at its provider is the exception (`docs/inbox.md`, "Stuck at its provider"): its kept rows are not deliverable, so the task reads as idle and the ladder climbs from it while the first mate has not answered its `provider-stuck` wake.
 
 **Nor is a cut-off.**
-A lane whose account a typed cut-off holds keeps its guidance (`docs/inbox.md`, "A lane on a withheld account"), and the hold is its own witness (`accountHeld`), read after the gate: the crewmate's own turn reads as moving, so nothing climbs - not even the thread nudge, which nothing could answer yet - while a card the first mate owes is still owed and its reminders still come.
-The account speaks for its lanes: one `provider-cut-off` wake when a typed cut-off pauses them and one `provider-back` when it ends, each once per cut-off even across a restart, each recorded as a `sort` row per task it names (`rule:provider-cut-off`, `rule:provider-back`) with its facts.
-The still-down wake stays quiet while a cut-off stands.
+A lane whose account a typed cut-off,
+a pause or a used-up allowance holds keeps its guidance (`docs/inbox.md`,
+"A lane on a withheld account"),
+and the hold is its own witness (`accountHeld`),
+read after the gate:
+the crewmate's own turn reads as moving,
+so nothing climbs - not even the thread nudge,
+which nothing could answer yet - while a card the first mate owes is still owed and its reminders still come.
+The account speaks for its lanes:
+one `provider-cut-off` wake when a typed cut-off,
+a pause or a used-up allowance holds them and one `provider-back` when that ends,
+each once per hold even across a restart,
+each recorded as a `sort` row per task it names (`rule:provider-cut-off`,
+`rule:provider-back`) with its facts.
+The still-down wake stays quiet while the hold stands.
 
 **Nor is a computer out of reach.**
 A task whose crewmate runs on a computer that runs work, while that computer is out of reach or back and not yet caught up, is its own witness (`outOfReach`, `CrewFacts.outOfReach`), read where `accountHeld` is: its turn goes on there unseen, so nothing climbs and the quiet watchdog skips it, while a card the first mate owes is still owed.

@@ -6,6 +6,7 @@ import {
   type BoardMenuEntry,
   type BoardMoveContext,
   type BoardTarget,
+  boardDoneText,
   boardMenuOf,
   boardMovable,
   boardMoveOf,
@@ -170,6 +171,29 @@ describe("the task board's moves", () => {
     });
     expect(move(parked, "backlog").kind).toBe("none");
     expect(labels(boardMenuOf(parked, "backlog", NO_CARD))).not.toContain("Back to backlog");
+  });
+
+  // The captain, 2026-12-29: starting a saved plan reactivates its own task and builds nothing.
+  it("says a saved plan reopens, where other started work would start building", () => {
+    const saved = task({ ...working, activity: "idle", backlogSince: 9, savedPlan: true });
+    expect(move(saved, "working")).toEqual({
+      kind: "ask",
+      op: "start-task",
+      lines: [
+        {
+          text: "Reopen the plan of FI3-12? Its card comes back with your earlier picks. Nothing is built until you choose on it.",
+        },
+      ],
+      confirm: "Reopen the plan",
+    });
+    expect(move(saved, "queued")).toEqual({
+      kind: "refused",
+      text: "This plan is saved. Reopen the plan to go on with it.",
+    });
+    const entries = labels(boardMenuOf(saved, "backlog", NO_CARD));
+    expect(entries).toContain("Reopen the plan");
+    expect(entries).not.toContain("Start now");
+    expect(boardDoneText(saved, "start-task")).toBe("FI3-12 is reopened. Its card is coming back.");
   });
 
   it("reads its completion card off the row: a waiting card that settles with a merge", () => {

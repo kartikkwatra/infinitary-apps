@@ -28,6 +28,8 @@ export const placedCardSchema = z.object({
     z.object({
       id: z.string(),
       label: z.string().optional(),
+      /** What follows its press (`card-action-follows.md`); an older home drops it. */
+      follows: z.string().optional(),
       default: z.boolean().optional(),
       effect: cardEffectSchema.optional(),
       danger: z.boolean().optional(),

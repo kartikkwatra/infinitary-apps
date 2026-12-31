@@ -458,6 +458,16 @@ describe("the data folder on Windows", () => {
     expect(await readdir(temp)).toEqual([]);
   });
 
+  // INF-19546 point 4, for outside issue #2897: the lock is taken before the folder is cleared.
+  it("leaves the folder that holds a running app's lock", async () => {
+    const temp = scratchDir("fm-owner-only-");
+    await mkdir(join(temp, "scoped_dirAb12Cd"));
+    await writeFile(join(temp, "scoped_dirAb12Cd", "SingletonSocket"), "");
+    await mkdir(join(temp, "infinitary-saved-data-old"));
+    await clearPrivateTemp(temp);
+    expect(await readdir(temp)).toEqual(["scoped_dirAb12Cd"]);
+  });
+
   it("moves temporary files into it when the system's temporary folder lets others in", async () => {
     const dataDir = join(scratchDir("fm-owner-only-"), "infinitary");
     const temp = join(scratchDir("fm-owner-only-"), "Temp");

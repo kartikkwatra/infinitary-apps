@@ -977,6 +977,8 @@ describe("what the collapsed panel says it holds", () => {
       posture("batch", { state: "active", reason: "checks", batch: "waiting" }),
       posture("dependency", { state: "idle", reason: "dependency" }),
       posture("clock", { state: "idle", reason: "timed-wait" }),
+      // Issue #1174: the posture the host writes for a hold or a check-back.
+      posture("waiting for a time", { state: "active", reason: "timed-wait" }),
       posture("inactive", { state: "idle", reason: "inactive" }),
       posture("paused", { state: "paused", reason: "access" }),
       posture("unknown", { state: "unknown", reason: "unobserved" }),
@@ -984,7 +986,7 @@ describe("what the collapsed panel says it holds", () => {
     expect(summaryOf(board({ tasks }))).toEqual([
       { text: "0 waiting" },
       { text: "4 working" },
-      { text: "7 idle" },
+      { text: "8 idle" },
     ]);
     expect(summaryOf(board({ tasks: tasks.slice(0, 2) }))).toEqual([
       { text: "0 waiting" },

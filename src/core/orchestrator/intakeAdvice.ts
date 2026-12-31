@@ -67,6 +67,8 @@ export class IntakeAdvice {
     if (!headSha) throw new Error("The review records no version its findings read.");
     const read = await this.host.reviews.reviewFacts(builder).catch(() => undefined);
     const base = read?.builtOn?.head ?? read?.base;
+    // Where the change starts on a batch version is that head's own fact, never a later one's.
+    const onBatch = read?.headSha === headSha ? read.onBatch : undefined;
     const { served, files } = handedCard(this.options, card, FINDING_CARD_FILE);
     return {
       facts: {
@@ -83,6 +85,7 @@ export class IntakeAdvice {
           .map(renderFinding),
         headSha,
         ...(base ? { base } : {}),
+        ...(onBatch ? { onBatch } : {}),
         builderReport: builder.outcome ?? "",
       },
       files,

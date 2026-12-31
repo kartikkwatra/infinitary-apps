@@ -50,6 +50,7 @@ describe("which cards offer Share", () => {
     ["signs in where projects live", { kind: "open", target: "projects", signIn: "github.com" }],
     ["signs in again on an account", { kind: "host", op: "restore-account", arg: "claude" }],
     ["pays past a cost limit", { kind: "host", op: "allow-cost", arg: "limit-1" }],
+    ["lets a project's code leave", { kind: "host", op: "allow-cloud", arg: "{}" }],
     ["opens a secret", { kind: "host", op: "secrets-bring", arg: "{}" }],
     ["grants an integration's write", { kind: "request_write", ask: "ask-1" }],
     ["hands the task's browser over", { kind: "open", target: "browser" }],

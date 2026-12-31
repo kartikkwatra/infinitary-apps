@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { workRequests } from "@shared/work";
 import { describe, expect, it } from "vitest";
@@ -24,7 +27,12 @@ const EVERY_CHANGE = [
  * parsed by its declared schema as the connection parses it, then answered
  * by the home's own `answerCall` with the home's callbacks.
  */
-function crossing(home: Partial<CrewmateToolDelegate>, homeChanges: readonly string[]) {
+function crossing(
+  home: Partial<CrewmateToolDelegate>,
+  homeChanges: readonly string[],
+  // A stand-in home that takes each proof piece, for a report that sends proof before it.
+  takesMedia = false,
+) {
   const asked: WorkInvokeChannel[] = [];
   const placed = {
     task: TASK,
@@ -36,6 +44,7 @@ function crossing(home: Partial<CrewmateToolDelegate>, homeChanges: readonly str
     task: TASK,
     call: async (channel, fields) => {
       asked.push(channel);
+      if (takesMedia && channel === "inf:work:media") return undefined as never;
       const [request] = workRequests[channel as keyof typeof workRequests].request.parse([
         { task: TASK, ...fields },
       ]);
@@ -51,6 +60,7 @@ function crossing(home: Partial<CrewmateToolDelegate>, homeChanges: readonly str
   const tasks = new PlacedTasks(scratchDir("infinitary-tool-crossing-"));
   return {
     asked,
+    tasks,
     computer: toolCallbacks(asks, tasks.ensure(TASK), { tasks, homeChanges: () => homeChanges }),
   };
 }
@@ -476,5 +486,66 @@ describe("a crewmate tool on a computer that runs work", () => {
       "Filed.",
     );
     expect(asked).toEqual(["inf:work:followup"]);
+  });
+
+  // Issue #2231: an older home reads only BOM-less UTF-8, so it must hear nothing of a transcript with a mark.
+  describe("a kept transcript with a byte order mark", () => {
+    const text = "guest proof: exit 0\r\n";
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    const run = (bytes: Buffer, tasks: PlacedTasks) => {
+      const sha = createHash("sha256").update(bytes).digest("hex");
+      const file = `${TASK}-${sha}.txt`;
+      const cards = tasks.folders(TASK).cards;
+      mkdirSync(cards, { recursive: true });
+      writeFileSync(join(cards, file), bytes);
+      return {
+        kind: "run" as const,
+        id: "run-1",
+        head: "a".repeat(40),
+        scenarioRevision: 1,
+        completion: "complete" as const,
+        verdict: "go" as const,
+        reason: "Kept transcript crossing",
+        observations: [],
+        evidence: [{ id: "t", description: "t", file, bytes: bytes.length, digest: sha }],
+      };
+    };
+    const report = async (bytes: Buffer, changes: readonly string[]) => {
+      const heard: unknown[][] = [];
+      const { computer, tasks, asked } = crossing(
+        {
+          onReport: (...args) => {
+            heard.push(args.slice(0, 1));
+            return "Report kept.";
+          },
+        },
+        changes,
+        true,
+      );
+      const answer = await computer.onReport?.("Done.", undefined, {
+        validation: run(bytes, tasks),
+      } as never);
+      return { answer, asked, heard };
+    };
+    it("is refused before anything is sent when the home is older", async () => {
+      const { answer, asked, heard } = await report(utf16, []);
+      expect(answer).toMatch(
+        /older Infinitary that cannot verify a transcript that starts with a byte order mark/,
+      );
+      expect(asked).toEqual([]);
+      expect(heard).toEqual([]);
+    });
+    it("still goes to an older home without the mark", async () => {
+      const { answer, asked, heard } = await report(Buffer.from(text), []);
+      expect(answer).toBe("Report kept.");
+      expect(asked).toEqual(["inf:work:media", "inf:work:report"]);
+      expect(heard).toEqual([["Done."]]);
+    });
+    it("goes to a home that verifies the mark", async () => {
+      const { answer, asked, heard } = await report(utf16, ["transcript-byte-order-marks"]);
+      expect(answer).toBe("Report kept.");
+      expect(asked).toEqual(["inf:work:media", "inf:work:report"]);
+      expect(heard).toEqual([["Done."]]);
+    });
   });
 });

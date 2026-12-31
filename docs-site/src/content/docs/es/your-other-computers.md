@@ -125,6 +125,12 @@ Controla a tu primer oficial como lo hace otra computadora.
 Si la app de Tailscale ya está en marcha en esa computadora, presiona **Obtener mi dirección** en lugar de iniciar sesión.
 Un teléfono o una computadora que no pueda abrir la dirección también necesita la app de Tailscale, con la misma cuenta.
 
+Para abrir la dirección en un dispositivo sin Tailscale, activa **Permitir que cualquier dispositivo abra tu dirección web** junto a ella.
+Mientras esté activado, también pueden llegar desconocidos a la página de tu primer oficial, pero solo entra un navegador que conectes con un código de un solo uso.
+La primera vez puede tardar hasta diez minutos en funcionar.
+Desactívalo en el mismo lugar, o en **Navegadores** cuando el panel esté cerrado.
+Si la dirección viene de la app de Tailscale, un navegador que conectaste mientras estaba activado necesita un enlace nuevo después de desactivarlo.
+
 Para usar un navegador en la computadora donde vive tu primer oficial, presiona ahí **Abrir**, al final del mismo panel.
 Para eso no hace falta Tailscale.
 
@@ -221,6 +227,7 @@ Inicia su sesión en una suscripción en Configuración → **Inteligencia**, do
 Luego dale un proyecto.
 
 En Configuración → **Proyectos**, abre un proyecto y define **Se ejecuta en**: **Automático**, **Esta computadora**, que es la computadora donde vive tu primer oficial, o una de **Tus computadoras**.
+También puede ser un **Sandbox en la nube** de un proveedor que conectaste (consulta [Sandboxes en la nube](/es/projects/#cloud-sandboxes)).
 Mientras esa computadora está fuera de alcance, las tareas del proyecto esperan, y nunca se ejecutan en la computadora donde vive tu primer oficial en su lugar.
 
 Un proyecto que vive solo en la computadora donde vive tu primer oficial también puede ejecutarse en tus otras computadoras.
@@ -278,7 +285,8 @@ Las ejecuciones que ya están en marcha siguen en marcha en ambos casos.
 Tras la actualización que lo añadió, una computadora cuya tripulación tenía ejecuciones en espera o en marcha lo mantuvo activado; las demás empiezan con él desactivado.
 
 Cuando otra computadora puede tomar ese trabajo ahora, no espera durante horas.
-Cuando una ejecución lleva 30 minutos esperando, la app pasa su tarea a una computadora que acepta trabajo, está dentro de su horario, no tiene ninguna ejecución pesada y tiene espacio para ella, salvo que hayas elegido o mantenido la computadora de la tarea o que tus directrices digan otra cosa.
+Cuando una ejecución lleva 30 minutos esperando, la app pasa su tarea a una computadora que acepta trabajo, le quedan más de 30 minutos de su horario, no tiene ninguna ejecución pesada en espera y tiene espacio para ella, salvo que hayas elegido o mantenido la computadora de la tarea o que tus directrices digan otra cosa.
+Esa computadora ya puede tener algo en marcha, siempre que su propio **Programador de recursos del sistema** esté activado; si está desactivado, solo toma la tarea una computadora sin ninguna ejecución pesada.
 Se muda al final de su turno, su ejecución conserva su lugar en la cola, y la **Actividad** de la tarea dice cuánto esperó y adónde fue.
 
 ## Espacio en disco en un equipo que ejecuta tareas {#disk-space-on-a-computer-that-runs-work}
@@ -336,6 +344,11 @@ Para llevar tus [Secretos](/es/secrets/#when-your-first-mate-moves), confirma en
 Lo que esa computadora ya ejecutaba para ti pasa a ser de tu primer oficial: sus suscripciones, sus otros inicios de sesión y sus tareas, así que sigue siendo una sola computadora en tu lista.
 Si tu primer oficial se mudó ahí con una versión anterior, hace lo mismo la primera vez que se inicia después de una actualización, y Actividad lo dice una vez; si no puede, la fila de esa computadora en Configuración → **Dispositivos** lo dice, su trabajo sigue funcionando como antes y tu primer oficial lo vuelve a intentar después de su próxima actualización.
 Cuando a una computadora le falta el espacio en disco que necesita la mudanza, **Buscar espacio para liberar** bajo esa línea le pide a tu primer oficial que revise ahí; su tarjeta lista lo que se puede quitar, y no se borra nada que no elijas.
+
+Mientras la mudanza termina ahí, Infinitary en la computadora nueva abre solo una ventana que dice que tu primer oficial se está mudando a ella; vuelve a abrirlo en unos minutos.
+Si la mudanza no puede terminar, la computadora nueva deshace lo que cambió la mudanza, y tu primer oficial vuelve a iniciarse donde estaba.
+Cuando un programa de ahí tiene abierto un archivo que hace falta para eso, las dos computadoras nombran el archivo: cierra ese programa y la computadora nueva sigue por sí sola.
+Todo lo que tu primer oficial escribió ahí antes de eso se conserva y nunca se borra, y la computadora que dejó nombra la carpeta.
 
 ## Guardar una copia en otra computadora {#keep-a-copy-on-another-computer}
 
@@ -403,7 +416,8 @@ Las fusiones, las inserciones y los usos de un secreto esperan hasta que elijas,
 ## Cómo se encuentran las computadoras {#how-computers-find-each-other}
 
 En la computadora donde vive tu primer oficial, Configuración → **Dispositivos** muestra **Cómo encuentran esta computadora otros dispositivos**: **En esta red** y **En tu red privada**.
-**Por internet** dice «Nunca. Infinitary no abre esta computadora a internet».
+**Por internet** dice que Infinitary abre esta computadora a internet solo mientras **Permitir que cualquier dispositivo abra tu dirección web** está activado.
+Está desactivado hasta que lo actives; mientras está activado, los desconocidos pueden llegar a esa página, pero solo entra un navegador que conectes con un código de un solo uso.
 Para controlar a tu primer oficial desde otro lugar, pon las dos computadoras en la misma red privada.
 
 ### Llegar a tu primer oficial en otra dirección {#reach-your-first-mate-at-another-address}

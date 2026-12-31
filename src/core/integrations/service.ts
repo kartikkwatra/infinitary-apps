@@ -27,6 +27,7 @@ import {
 import type { KeptOutsideData } from "@shared/savedOutsideData";
 import type { WriteAskOutcome } from "@shared/writeAsk";
 import { zodRefusal } from "@shared/zodRefusal";
+import type { HandedWrite } from "../orchestrator/keptWriteThrough";
 import type { LegacyCalls } from "../storage/outsideDataScrub";
 import {
   actionSignature,
@@ -79,6 +80,7 @@ import {
   sameAction,
   sendingRef,
 } from "./connectionRows";
+import { connectionFacts } from "./connectionView";
 import { answerWithMedia, saveDeliveredFile } from "./deliveredFile";
 import { eventView } from "./eventViews";
 import { IntegrationRoster } from "./integrationRoster";
@@ -89,7 +91,14 @@ import { KEYS_NOT_READY_WORDS } from "./keysReady";
 import { mcpRefusal, mcpToolDenied } from "./mcpLimits";
 import { CONNECTION_REF, unknownName } from "./nameRefusals";
 import { keptOutsideKinds, legacyOutsideCalls } from "./outsideDataInventory";
-import { answerOtherAccount, keepClientFile, otherAccountOf } from "./ownAccounts";
+import {
+  answerOtherAccount,
+  forgetClient,
+  keepClientFile,
+  otherAccountOf,
+  signInAttempt,
+  signInRow,
+} from "./ownAccounts";
 import { PanelGrants } from "./panelGrants";
 import { panelReach } from "./panelReach";
 import { chooseAsks, placeAsks, reasonRefusal } from "./placeAsks";
@@ -103,8 +112,7 @@ import {
 } from "./readerReach";
 import { freshFence, keptLabelOf } from "./rowFence";
 import { grantRule, pressGroup } from "./rulePresses";
-import { writeRules } from "./ruleWrites";
-import { type PlacedCall, placedLine, screenCall, stillHeld } from "./screenCall";
+import { type PlacedCall, placedLine, savedYesLine, screenCall, stillHeld } from "./screenCall";
 import {
   type IntegrationListen,
   IntegrationRefusal,
@@ -112,6 +120,7 @@ import {
   type PanelIntegrationsReach,
   type TaskIntegrations,
 } from "./serviceTypes";
+import { SignInTurns } from "./signInTurns";
 import { ConnectionUseOnGate } from "./useOn";
 
 /**
@@ -149,7 +158,7 @@ export class IntegrationsService {
   private readonly yeses: IntegrationYeses;
   private readonly names: IntegrationConnectionNames;
   /** Use on (docs/integrations.md, "Use on"), read before any rule or yes. */
-  private readonly useOn: ConnectionUseOnGate;
+  readonly useOn: ConnectionUseOnGate;
   private readonly keeps: IntegrationPlaceKeeps;
   private readonly placeNames: KeptPlaceNames;
   private readonly grants: PanelGrants;
@@ -161,6 +170,7 @@ export class IntegrationsService {
   private readonly edits: ConnectionEdits;
   /** The names calls reached a removed row by, which its binding no longer says while its words are deleted. */
   private readonly removedCalls: LegacyCalls[] = [];
+  private readonly signInTurns: SignInTurns;
   readonly keyHandOver: KeyHandOver;
   /** The connection references kept (`StandingRefs`): the crew withdraws an ask kept for any other. */
   readonly standing: StandingRefs;
@@ -168,6 +178,7 @@ export class IntegrationsService {
   constructor(private readonly options: IntegrationsServiceOptions) {
     this.standing = new StandingRefs(options.store);
     this.yeses = new IntegrationYeses(options.store, options.asks, options.now ?? Date.now);
+    this.signInTurns = new SignInTurns(this.yeses, options.store);
     this.keeps = new IntegrationPlaceKeeps(options.store, options.now ?? Date.now);
     this.placeNames = new KeptPlaceNames(this.yeses, () => this.changed());
     this.consent = new CallConsent(this.yeses, options);
@@ -283,9 +294,10 @@ export class IntegrationsService {
     /**
      * The reviewer's answer on this same write, which github_write already
      * asked before handing it on (`KeptWriteHand.ask`), so it reads each
-     * write once.
+     * write once, and whether it found the write asks only because the task
+     * was told to change nothing.
      */
-    reviewed?: ReviewVerdict,
+    handed?: HandedWrite,
     /**
      * The caller's own waiting ask this call takes the place of on its card.
      * It always waits there, even under a yes that would let it run: running
@@ -304,13 +316,13 @@ export class IntegrationsService {
     const unexplained = reasonRefusal(row, view.name, spec.name, this.callerKind(caller), reason);
     if (unexplained) return audit(unexplained, checked, "none", "refused");
     const instead = await this.consent.insteadOfAsking(caller, row, spec, parsed);
-    if (instead) return audit(instead, checked, "none", "refused");
+    if (instead.answer) return audit(instead.answer, checked, "none", "refused");
     // The yes is read once, before the run, so a rule changed while a slow call runs does not rewrite what let it run.
     const covered = await coverReviewed(
       this.consent.write(row, spec, parsed),
       this.consent.outside(caller),
-      reviewed !== undefined
-        ? async () => reviewed
+      handed?.review !== undefined
+        ? async () => handed.review ?? "failed"
         : () => this.consent.reviewCall(caller, view.name, spec, parsed, reason),
     );
     if ("refused" in covered)
@@ -319,10 +331,17 @@ export class IntegrationsService {
     if (spec.effect !== "reads" && !sameAction(this.rows(), checked, parsed))
       return audit(actionChanged(view.name, spec.name), checked, "none", "refused");
     const mode = modeKeepOf(covered);
+    const onlyAnswers =
+      ("onlyAnswers" in covered && covered.onlyAnswers) ||
+      instead.onlyAnswers === true ||
+      handed?.onlyAnswers === true;
     const asks = (words?: string) =>
       keepAsk(
         {
-          ...this.consent.withWhy(this.asked(caller, row, view.name, spec, parsed, words), mode),
+          ...this.consent.withWhy(this.asked(caller, row, view.name, spec, parsed, words), {
+            mode,
+            onlyAnswers,
+          }),
           reason:
             caller.kind === "panel"
               ? this.grants.entryOf(caller.panel, row, this.rowsForPanels())?.why
@@ -360,6 +379,9 @@ export class IntegrationsService {
     audit(answer, at, yes ?? "job", callOutcome(answer, unknown));
     if (placed && caller.kind === "task")
       this.options.jobs?.note(caller.taskId, placedLine(placed, answer, unknown));
+    const line = yes && savedYesLine(yes, at, parsed, answer, unknown);
+    if (line && caller.kind === "task")
+      this.options.jobs?.note(caller.taskId, line, { news: true });
     if (heldBack && caller.kind === "task")
       this.options.jobs?.note(
         caller.taskId,
@@ -482,7 +504,7 @@ export class IntegrationsService {
         if (!("spec" in checked)) return { refused: checked };
         const { row, view, spec, parsed } = checked;
         const instead = await this.consent.insteadOfAsking(caller, row, spec, parsed);
-        if (instead) return { refused: instead };
+        if (instead.answer) return { refused: instead.answer };
         const covered = this.consent.ahead(caller, row, spec, parsed);
         if ("goes" in covered) return { covered: scopeOf(spec, parsed).words };
         // Under Ask first no yes lets a change or send go, so none is kept ahead.
@@ -491,7 +513,9 @@ export class IntegrationsService {
         const named = await this.consent.scopeWords(caller, row, spec, parsed);
         if ("refused" in named) return { refused: this.redacted(named.refused) };
         const asked = this.asked(caller, row, view.name, spec, parsed, named.words);
-        return { call: this.consent.withWhy(asked) };
+        const onlyAnswers =
+          ("onlyAnswers" in covered && covered.onlyAnswers) || instead.onlyAnswers === true;
+        return { call: this.consent.withWhy(asked, { onlyAnswers }) };
       },
     });
   }
@@ -597,6 +621,7 @@ export class IntegrationsService {
     } catch (error) {
       return done({ kind: "refused", why: this.redact(String(error)) });
     }
+    const clicked = row;
     row = this.rows().find((entry) => entry.connection.id === ask.integration);
     if (!row) return done({ kind: "refused", why: `${ask.place} is no longer connected` });
     // The id alone can name a connection added after this one was removed.
@@ -606,6 +631,9 @@ export class IntegrationsService {
         why: `it was kept before the app could tell one ${ask.place} connection from another; ask again`,
       });
     if (ask.connection !== row.ref) return done({ kind: "refused", why: replacedWhy(ask.place) });
+    // Before the click keeps any yes: it was given under the sign-in there as it was made.
+    const ended = this.signInTurns.refused(clicked, ask.place);
+    if (ended) return done({ kind: "refused", why: ended });
     const view = this.viewOf(row);
     const spec = row.connection.actions.find((entry) => entry.name === ask.action);
     if (view.paused) return done({ kind: "refused", why: `${view.name} is paused` });
@@ -762,10 +790,7 @@ export class IntegrationsService {
       return `${redact(within(marked))}\n${fencedListReminder(keptLabel)}`;
     };
     try {
-      if (
-        row.connection.canEditRuns &&
-        this.options.store.connections()[row.connection.id]?.ref !== row.ref
-      )
+      if (this.signInTurns.replaced(row))
         return { answer: { text: m.integrationsMcpEditChanged(), refused: "refused" } };
       // Read again here, the one door to the place, whatever let the call this far.
       const outside = this.useOn.refused(caller, row);
@@ -841,26 +866,6 @@ Do not repeat this call; read ${name} to check what happened first.`
     return refusal ? `Not run: ${refusal}` : undefined;
   }
 
-  /**
-   * What an ask's card offers past Only this time: the scope, always for a
-   * crewmate and for the first mate or a panel where Always allow keeps a
-   * place or none, and what Always allow saves (INF-7339 piece 2).
-   */
-  private offered(
-    caller: IntegrationCaller,
-    spec: IntegrationActionSpec,
-    input: unknown,
-    words?: string,
-  ) {
-    const own = scopeOf(spec, input);
-    const scope = words === undefined ? own : { ...own, words };
-    const always = lastingYes(spec, scope);
-    return {
-      ...(caller.kind === "task" || always ? { scope } : {}),
-      ...(always ? { always } : {}),
-    };
-  }
-
   /** The call a kept ask names (`AskedCall`), as this service resolved it. */
   private asked(
     caller: IntegrationCaller,
@@ -882,7 +887,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       input,
       reader,
       signature: actionSignature(spec),
-      ...(reader ? {} : this.offered(caller, spec, input, words)),
+      ...(reader ? {} : this.consent.offered(caller, spec, input, words)),
       now: this.options.now ?? Date.now,
     };
   }
@@ -1008,8 +1013,7 @@ Do not repeat this call; read ${name} to check what happened first.`
 
   /**
    * Sign one connection in again in the person's browser (an MCP server
-   * whose sign-in ended). Its switches stay as they were; Always allow
-   * ends on each of its actions, since the sign-in may be another account.
+   * whose sign-in ended). Its switches stay; its yeses end (`SignInTurns`).
    */
   async signInAgain(id: string): Promise<IntegrationsView> {
     const row = this.byId(id);
@@ -1017,7 +1021,8 @@ Do not repeat this call; read ${name} to check what happened first.`
       throw new IntegrationRefusal(m.integrationsSignInNoneAgain({ name: this.viewOf(row).name }));
     const waiting = this.browserSignIn.start(this.viewOf(row).name);
     try {
-      await row.binding.signInAgain(row.connection.id, waiting.handle);
+      const keep = this.signInTurns.keep(row, waiting, () => this.rows());
+      await row.binding.signInAgain(row.connection.id, waiting.handle, keep);
     } catch (error) {
       const ended = waiting.ended();
       if (ended) throw new IntegrationRefusal(ended);
@@ -1025,12 +1030,6 @@ Do not repeat this call; read ${name} to check what happened first.`
     } finally {
       waiting.done();
     }
-    const after = this.byId(id);
-    const reads = this.options.store.ruleReads();
-    const allowed = after.connection.actions.filter((spec) => this.allowed(after, spec, reads));
-    writeRules(this.options.store, after.ref, allowed, false);
-    this.yeses.forgetConnection(after.ref);
-    this.yeses.forgetGroups(after.ref);
     const view = this.changed();
     this.options.ruleChanged?.();
     return view;
@@ -1047,13 +1046,22 @@ Do not repeat this call; read ${name} to check what happened first.`
     return this.adds.signIn(...to);
   }
 
-  /** Keep one account's own client from its file (`keepClientFile`, `ownAccounts.ts`). */
+  /** Keep one account's client (`ownAccounts.ts`), then end its sign-in waiting with the old. */
   async keepClient(
     kind: IntegrationKind,
     file: string,
     target?: IntegrationSignInTarget,
   ): Promise<IntegrationsView> {
+    const row = signInRow(this.rows(), kind, target)?.connection.id;
     await keepClientFile(this.options.bindings, kind, file, target);
+    this.browserSignIn.cancel(signInAttempt(kind, row));
+    return this.changed();
+  }
+
+  /** End the next account's waiting sign-in, then forget its client (`ownAccounts.ts`). */
+  async forgetClient(kind: IntegrationKind): Promise<IntegrationsView> {
+    this.browserSignIn.cancel(signInAttempt(kind));
+    await forgetClient(this.options.bindings, kind);
     return this.changed();
   }
 
@@ -1125,7 +1133,8 @@ Do not repeat this call; read ${name} to check what happened first.`
    * Forget the connection's sign-in and its settings, and for a kind that
    * keeps words from outside, what agents read through it. The binding first
    * tells the place to forget it where it can (Google's revocation), and
-   * the row goes whatever the place answered.
+   * the row goes whatever the place answered, unless the binding refuses
+   * because work of the person's would be lost with it.
    */
   async remove(id: string): Promise<IntegrationsView> {
     const row = this.byId(id);
@@ -1140,6 +1149,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     try {
       await row.binding.remove(row.connection.id);
     } catch (error) {
+      if (error instanceof IntegrationRefusal) throw error;
       console.warn(
         `[integrations] ${id} could not be signed out where it lives; forgetting it here: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -1227,6 +1237,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     const away = reconcileRows(this.options.store, rows);
     this.yeses.prune(rows.map(yesRow), away);
     this.keeps.prune(rows.map((row) => row.ref));
+    this.signInTurns.note(rows);
     return rows;
   }
 
@@ -1248,13 +1259,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.runs !== undefined ? { runs: row.connection.runs } : {}),
       ...(row.connection.runsAt ? { runsAt: row.connection.runsAt } : {}),
       ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
-      ...(row.connection.door ? { door: row.connection.door } : {}),
-      ...(row.connection.signIn ? { signIn: true as const } : {}),
-      ...(row.connection.firstSignIn ? { firstSignIn: true as const } : {}),
-      ...(row.connection.held ? { held: row.connection.held } : {}),
-      ...(row.connection.blocked ? { blocked: true as const } : {}),
-      ...(row.connection.outOfCredits ? { outOfCredits: true as const } : {}),
-      ...(row.connection.discord ? { discord: row.connection.discord } : {}),
+      ...connectionFacts(row.connection),
       ...(row.binding.client ? { client: row.binding.client(row.connection.id) } : {}),
       ...(row.binding.asksItself ? { asker: row.binding.asksItself.name } : {}),
       groupRules: [...(reads.groupRules()[row.ref]?.allow ?? [])],

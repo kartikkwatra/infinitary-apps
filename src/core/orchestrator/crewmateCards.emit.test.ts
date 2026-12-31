@@ -295,8 +295,19 @@ describe("CrewSupervisor", () => {
 <label><input type="radio" name="depth-unit" value="fathoms"> Fathoms</label>
 <label><input type="radio" name="depth-unit" value="else" data-inf-write-in> Something else</label></fieldset>`,
         actions: [
-          { id: "send", label: "Send my answers", default: true, ...(send && { effect: send }) },
-          { id: "not-now", label: "Not now", ...(notNow && { effect: notNow }) },
+          {
+            id: "send",
+            label: "Send my answers",
+            follows: "Its author takes it from here.",
+            default: true,
+            ...(send && { effect: send }),
+          },
+          {
+            id: "not-now",
+            label: "Not now",
+            follows: "Its author takes it from here.",
+            ...(notNow && { effect: notNow }),
+          },
         ],
       } as never);
     await expect(emit(SETTLE_DISCARD, SETTLE_DISCARD)).rejects.toThrow(
@@ -329,7 +340,7 @@ describe("CrewSupervisor", () => {
       asking: true,
       body: "<p>The default branch already fixes this the same way, so my branch adds nothing.</p>",
       actions: [
-        { id: "keep", label: keep },
+        { id: "keep", label: keep, follows: "Its author takes it from here." },
         { id: "drop", label: drop, default: true, effect: SETTLE_DISCARD },
       ],
     } as never);

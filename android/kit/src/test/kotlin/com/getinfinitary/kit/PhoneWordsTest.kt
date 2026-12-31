@@ -128,6 +128,31 @@ class PhoneWordsTest {
     }
 
     /**
+     * The captain, on the plan that gave each choice its line: "we can have a tooltip per button that has what the "a line
+     * per button" has". A phone reads the same line to TalkBack: the author's as written, the app's own in the phone's
+     * language, none on a card written before the line or once the card is past.
+     */
+    @Test fun readsWhatFollowsEachButton() {
+        val actions = listOf(
+            mapOf("id" to "orders", "label" to "Orders first", "follows" to "Orders starts now. Customers waits for it."),
+            mapOf("id" to "decline", "label" to "Decline", "follows" to "Refuse tout et ferme la carte.",
+                "followsSaid" to mapOf("m" to "cardFollowsDecline")),
+            mapOf("id" to "customers", "label" to "Customers first"),
+        )
+        fun lines(past: Boolean) = PhoneCard.read(json(buildMap {
+            put("id", "card-order"); put("title", "Which list first"); put("author", "crewmate")
+            put("body", "<p>Orders is exported most.</p>"); put("actions", actions)
+            if (past) put("ending", mapOf("how" to "acted", "actionId" to "orders"))
+        })).let { card -> card.actions.map(card::follows) }
+        assertEquals(listOf(
+            "Orders starts now. Customers waits for it.",
+            "Says no to every choice and closes this card. None of them starts; words you type say why.",
+            null,
+        ), lines(past = false))
+        assertEquals(listOf(null, null, null), lines(past = true))
+    }
+
+    /**
      * INF-15160's goal: a task record's Cards row says how each closed card ended in the app's language, as the past
      * card's own line does, from the fact the Mac sends beside its English (`pastCardEndingSaid`), and an older Mac's
      * row with no fact, or a fact this catalog cannot word, as the Mac wrote it. The words beside the facts are German,

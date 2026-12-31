@@ -2,7 +2,8 @@
  * The words of the wakes batches of your own queue, byte for byte
  * (`tests/helpers/wakeWords.ts` says why): the hold, the stuck batch, the batch no check
  * started on and the batch whose checks passed that has not merged that the first mate
- * hears, the send-back a change's own crewmate hears
+ * hears, the approved fix that stopped on its way into a held batch that it and the
+ * batch's repair hear (docs/forge.md, "An approved fix that stops moving"), the send-back a change's own crewmate hears
  * (docs/forge.md, "Batches of your own"),
  * the one steer telling a crewmate its approved change waits in a line, and the
  * one telling it to rebuild on the open batch's version (docs/forge.md, "A change
@@ -592,6 +593,116 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
       },
       words:
         'MTR-14\'s declared fix at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c started no early run in its held batch #31 (https://github.com/acme/meter/pull/31): "fix(chart): keep the legend inside the chart" would wait for the change it was built on, which is neither merged nor ahead of it in the batch, so the run would not carry every held change with the fix. Nothing was pushed, and the batch stays held at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, so no checks run with the fix before approval. An approval of 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c combines the fix with the held changes, as without an early run.',
+    },
+  ],
+  "batch-fix-stopped": [
+    {
+      // The approved plan for a batch that waited in silence after its fix was approved: a failed
+      // combine reaches the first mate at once, with its step and a safe reason.
+      name: "the first mate hears that a combine with an approved fix failed",
+      wake: {
+        facts: {
+          kind: "batch-fix-stopped",
+          lane: "firstmate",
+          project: { id: "p-7a21", name: "meter" },
+          wait: "5f0c2a9e:6000:task-fix:3c2b1a09::7000:7010",
+          fix: { task: "MTR-19", head: "3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1" },
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          stage: "combining",
+          waitedMs: 20_000,
+          passes: 1,
+          reason: "fatal: bad object 9d1c7e2a4b6f8091a3c5e7d9f1b3a5c7e9d1f3b5",
+        },
+      },
+      words: `[fm-op] an approved fix stopped on its way into a held batch in project "meter" (repo_id p-7a21): MTR-19's fix at 3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1, for the held batch #31 (https://github.com/acme/meter/pull/31), did not join it: a pass failed while it combined the held changes with the fix, with "fatal: bad object 9d1c7e2a4b6f8091a3c5e7d9f1b3a5c7e9d1f3b5". The app looks at the batch again each minute, which ends a failure that passes; one that stays needs its cause repaired, not another try. The fix's approval, its place in line and the batch's hold at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 stand. Do not press Try again, push or merge the batch's branch by hand, or ask for the fix's approval again: none of these ends what stopped it. The batch's repair, or the fix's own task where none is recorded, heard this too: have the cause found and repaired, by it or by a task of its own, and tell the captain only when the way out needs them. You hear a failed pass once for this wait, however many follow, and once more only if five minutes then go by with no pass ending.`,
+    },
+    {
+      // The same plan, and the ask to cover a read that never ends, not only one that fails.
+      name: "the first mate hears that a git read never ended",
+      wake: {
+        facts: {
+          kind: "batch-fix-stopped",
+          lane: "firstmate",
+          project: { id: "p-7a21", name: "meter" },
+          wait: "5f0c2a9e:6000:task-fix:3c2b1a09::7000:7010",
+          fix: { task: "MTR-19", head: "3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1" },
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          stage: "combining",
+          waitedMs: 320_000,
+          passes: 0,
+          quiet: {
+            ms: 310_000,
+            state: "running",
+            doing: { kind: "pass", reads: "git", ms: 310_000 },
+          },
+        },
+      },
+      words: `[fm-op] an approved fix stopped on its way into a held batch in project "meter" (repo_id p-7a21): MTR-19's fix at 3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1, for the held batch #31 (https://github.com/acme/meter/pull/31), has not moved for 5m: a pass began to combine the held changes with it, and no pass has ended since. Now a read of the project's git has run for 5m and has not ended. The app starts no second pass beside it, so the batch waits until it ends or the app restarts. The fix's approval, its place in line and the batch's hold at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 stand. Do not press Try again, push or merge the batch's branch by hand, or ask for the fix's approval again: none of these ends what stopped it. The batch's repair, or the fix's own task where none is recorded, heard this too: have the cause found and repaired, by it or by a task of its own, and tell the captain only when the way out needs them. You hear this once for this wait, and a failed pass once if you have not already.`,
+    },
+    {
+      // The same plan: an unknown push stays held, and the repair hears it as the first mate does.
+      name: "the repair hears that a push's answer is unknown",
+      wake: {
+        facts: {
+          kind: "batch-fix-stopped",
+          lane: "crewmate",
+          project: { id: "p-7a21", name: "meter" },
+          wait: "5f0c2a9e:6000:task-fix:3c2b1a09::7000:7010",
+          fix: { task: "MTR-19", head: "3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1", own: true },
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          change: "#31",
+          stage: "pushing",
+          waitedMs: 420_000,
+          passes: 2,
+          reason: "git ran past its time limit",
+          quiet: { ms: 360_000, state: "unknown" },
+        },
+      },
+      words: `Your approved fix at 3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1, for the held batch #31, has not moved for 6m: a pass began to push the combined version, and 2 passes ended without taking it, the last failing with "git ran past its time limit". The app sent a push or merge whose answer it does not know, or could not read the batch's branch. Treat what the branch holds as unknown until it is read where the project lives. The fix's approval, its place in line and the batch's hold at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 stand. Do not press Try again, push or merge the batch's branch by hand, or ask for the fix's approval again: none of these ends what stopped it. The first mate heard this too. Confirm nothing again for this version: a new one only starts the wait over. If the cause lies in the fix or its branch, repair it there; otherwise report what you can read of the cause.`,
+    },
+    {
+      // The same plan: truly idle, one ordinary pass is asked for.
+      name: "another task's repair hears that nothing runs and one pass was asked for",
+      wake: {
+        facts: {
+          kind: "batch-fix-stopped",
+          lane: "crewmate",
+          project: { id: "p-7a21", name: "meter" },
+          wait: "5f0c2a9e:6000:task-fix:3c2b1a09::7000:7010",
+          fix: { task: "MTR-19", head: "3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1" },
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          stage: "waiting",
+          waitedMs: 300_000,
+          passes: 0,
+          quiet: { ms: 300_000, state: "idle", asked: true },
+        },
+      },
+      words:
+        "MTR-19's approved fix at 3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1, for the held batch, has not moved for 5m: no pass has started since, and no pass has ended since. Nothing runs, and the batch's branch holds a version the app recorded, so the app asked for one ordinary pass. The fix's approval, its place in line and the batch's hold at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 stand. Do not press Try again, push or merge the batch's branch by hand, or ask for the fix's approval again: none of these ends what stopped it. The first mate heard this too. Confirm nothing again for this version: a new one only starts the wait over. If the cause lies in the fix or its branch, repair it there; otherwise report what you can read of the cause.",
+    },
+    {
+      // The same plan: a branch at a version nobody recorded is left alone.
+      name: "the first mate hears that the branch holds another version",
+      wake: {
+        facts: {
+          kind: "batch-fix-stopped",
+          lane: "firstmate",
+          project: { id: "p-7a21", name: "meter" },
+          wait: "5f0c2a9e:6000:task-fix:3c2b1a09::7000:7010",
+          fix: { task: "MTR-19", head: "3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1" },
+          held: "5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0",
+          change: "#31",
+          stage: "reading",
+          waitedMs: 360_000,
+          passes: 5,
+          quiet: { ms: 360_000, state: "elsewhere" },
+        },
+      },
+      words: `[fm-op] an approved fix stopped on its way into a held batch in project "meter" (repo_id p-7a21): MTR-19's fix at 3c2b1a0918f7e6d5c4b3a2918070f6e5d4c3b2a1, for the held batch #31, has not moved for 6m: a pass read the batch and got no further, and 5 passes ended without taking it. Nothing runs, and the batch's branch holds a version the app's record does not name, so the app asked for nothing more. The fix's approval, its place in line and the batch's hold at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0 stand. Do not press Try again, push or merge the batch's branch by hand, or ask for the fix's approval again: none of these ends what stopped it. The batch's repair, or the fix's own task where none is recorded, heard this too: have the cause found and repaired, by it or by a task of its own, and tell the captain only when the way out needs them. You hear this once for this wait, and a failed pass once if you have not already.`,
     },
   ],
   "approval-left-line": [

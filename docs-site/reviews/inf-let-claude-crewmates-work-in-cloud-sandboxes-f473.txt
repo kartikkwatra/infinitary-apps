@@ -1,0 +1,11 @@
+reviewed ar/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed de/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed es/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed fr/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed ja/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed ko/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed pt-br/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed ru/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed vi/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed zh-hans/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb
+reviewed zh-hant/projects.md #cloud-sandboxes read=66182ee3858a7b4c lines=e87f518d,0de6a8fb

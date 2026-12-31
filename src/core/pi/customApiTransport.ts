@@ -25,6 +25,7 @@ import {
 import { CustomReplyRefusedError } from "./customApiReplyRefused";
 
 import { CustomApiTokenError, type CustomTokenCommand, customApiToken } from "./customApiToken";
+import { isOpenRouterAddress, openRouterAppHeaders } from "./openRouterApp";
 
 const MAX_BYTES = 1024 * 1024;
 /**
@@ -32,7 +33,7 @@ const MAX_BYTES = 1024 * 1024;
  * size bound, not a token estimate: Pi decides whether the request fits.
  */
 export const CUSTOM_API_BYTES_PER_TOKEN = 3;
-/** Bytes of a server error read, only to tell an overflow from any other failure. */
+/** Bytes of a refused generation's body read (`classifyServerError`). */
 const ERROR_CLASSIFY_BYTES = 16 * 1024;
 
 /**
@@ -83,10 +84,11 @@ export const CUSTOM_API_TURN_LIMITS: CustomApiReplyLimits = {
 
 /**
  * `model/info` is LiteLLM's model info, read only for the sizes its model list
- * leaves out (`listCustomApiModels`); like the list, it is a bounded GET.
+ * leaves out (`listCustomApiModels`), and `key` is OpenRouter's account of a
+ * key's limits (`openRouterTransport`); like the list, each is a bounded GET.
  */
-type Operation = "models" | "model/info" | "chat/completions" | "responses" | "messages";
-const LISTINGS: readonly Operation[] = ["models", "model/info"];
+type Operation = "models" | "model/info" | "key" | "chat/completions" | "responses" | "messages";
+const LISTINGS: readonly Operation[] = ["models", "model/info", "key"];
 /** Anthropic's documented API version; the Messages request carries it, never the connection. */
 const ANTHROPIC_VERSION = "2023-06-01";
 export type CustomApiHeader = Readonly<{ name: string; value: string; secret: boolean }>;
@@ -212,8 +214,13 @@ export function createCustomApiTransport(
   const opencodeSession =
     isOpenCodeAddress(destination.hostname) &&
     !headers.some((header) => header.name.toLowerCase() === OPENCODE_SESSION_HEADER);
+  const app = isOpenRouterAddress(destination.baseUrl)
+    ? openRouterAppHeaders(headers.map((header) => header.name))
+    : {};
   const generation =
     options.generation === "turn" ? CUSTOM_API_TURN_LIMITS : CUSTOM_API_CHECK_LIMITS;
+  // A turn's refusal there is read for why (`openRouterTransport`); a connection check keeps its own words.
+  const openRouterTurns = options.generation === "turn" && isOpenRouterAddress(destination.baseUrl);
   let closed = false;
   const active = new Set<(reason: CustomApiError) => void>();
 
@@ -228,7 +235,9 @@ export function createCustomApiTransport(
   ): Promise<Response> {
     if (closed) throw new CustomApiError("closed");
     if (
-      !["models", "model/info", "chat/completions", "responses", "messages"].includes(operation)
+      !["models", "model/info", "key", "chat/completions", "responses", "messages"].includes(
+        operation,
+      )
     ) {
       throw new CustomApiError("address");
     }
@@ -315,6 +324,7 @@ export function createCustomApiTransport(
               } else callback(null, address, isIP(address));
             },
             headers: {
+              ...app,
               ...extra,
               ...(opencodeSession && session && !listing
                 ? { [OPENCODE_SESSION_HEADER]: session }
@@ -324,7 +334,8 @@ export function createCustomApiTransport(
                 ? {
                     "anthropic-version": ANTHROPIC_VERSION,
                     ...(requestKey !== undefined ? { "x-api-key": requestKey } : {}),
-                    ...(token && requestKey !== undefined
+                    // OpenRouter documents its key read with the bearer header alone.
+                    ...((token || operation === "key") && requestKey !== undefined
                       ? { Authorization: `Bearer ${requestKey}` }
                       : {}),
                   }
@@ -346,11 +357,23 @@ export function createCustomApiTransport(
             if (status < 200 || status >= 300) {
               const category = statusCategory(status);
               // Listing, redirects and auth failures are classified without
-              // reading. A generation failure is read only far enough to tell
-              // an overflow, which Pi compacts on, from any other server error,
-              // and to keep a short excerpt of a refusal's reason.
-              if (category === "server" && !listing) {
-                classifyServerError(reply, status, fail, heard, (text) => !echoes(text));
+              // reading, except a turn's 402 or 403 from OpenRouter, whose body
+              // alone says whether a spending limit, the key or the request was
+              // refused. A generation failure is read only far enough to tell
+              // an overflow, which Pi compacts on, and Claude's refusal of
+              // earlier thinking, which goes again without it, from any other
+              // server error, and to keep a short excerpt of a refusal's reason.
+              const openRouterRefused =
+                openRouterTurns && !listing && (status === 402 || status === 403);
+              if (openRouterRefused || (category === "server" && !listing)) {
+                classifyServerError(
+                  reply,
+                  status,
+                  fail,
+                  heard,
+                  (text) => !echoes(text),
+                  openRouterRefused ? category : undefined,
+                );
                 return;
               }
               fail(
@@ -555,9 +578,13 @@ const certificateCodes = new Set([
 
 /**
  * Read at most 16 KiB of bytes from a generation error, test the decoded text
- * with Pi's overflow check, and discard it. Only the yes or no leaves the
- * transport, and for a refusal a short excerpt of its reason, kept only when
+ * with Pi's overflow check, and discard it. Only that yes or no leaves the
+ * transport, and for a refusal whether Claude refused earlier thinking
+ * (`refusesBoundThinking`) and a short excerpt of its reason, kept only when
  * `safe` finds no echoed secret in the excerpt or the whole reason it was cut from.
+ * The one exception is OpenRouter's 402 or 403 (`openRouterRefused`): the bytes
+ * read leave whole on `CustomApiError.openRouterBody`, since their fields say why
+ * it refused, and empty when `safe` finds an echoed secret anywhere in them.
  */
 function classifyServerError(
   reply: IncomingMessage,
@@ -565,6 +592,8 @@ function classifyServerError(
   fail: (error: CustomApiError) => void,
   heard: () => void,
   safe: (text: string) => boolean,
+  /** OpenRouter's 402 or 403: the category it fails with, its body kept for `openRouterTransport`. */
+  openRouterRefused?: CustomApiFailure,
 ): void {
   const chunks: Buffer[] = [];
   let bytes = 0;
@@ -578,7 +607,7 @@ function classifyServerError(
       stopReason: "error",
       errorMessage: text,
     } as AssistantMessage);
-    if (overflow) fail(new CustomApiError("context-limit", status));
+    if (overflow && !openRouterRefused) fail(new CustomApiError("context-limit", status));
     // Only a 4xx is a refusal whose reason may be shown; a 5xx keeps no text.
     else if (status < 400 || status >= 500) fail(new CustomApiError("server", status));
     else {
@@ -586,7 +615,34 @@ function classifyServerError(
       const cut = said === undefined ? undefined : excerpt(said);
       const reason =
         said !== undefined && cut !== undefined && safe(said) && safe(cut) ? cut : undefined;
-      fail(new CustomApiError("server", status, undefined, undefined, reason));
+      fail(
+        openRouterRefused
+          ? new CustomApiError(
+              openRouterRefused,
+              status,
+              undefined,
+              undefined,
+              reason,
+              customRetryAfterMs(reply.headers["retry-after"]),
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              safe(text) ? text : "",
+            )
+          : new CustomApiError(
+              "server",
+              status,
+              undefined,
+              undefined,
+              reason,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              status === 400 && said !== undefined && refusesBoundThinking(said) ? true : undefined,
+            ),
+      );
     }
     reply.destroy();
   };
@@ -603,6 +659,18 @@ function classifyServerError(
   reply.on("end", finish);
   reply.on("error", finish);
   reply.on("aborted", finish);
+}
+
+/**
+ * Claude's refusal of a thinking block whose instructions, tools or earlier
+ * messages changed since Claude wrote it. The refusal has no error code, and
+ * Claude's docs name this sentence as the only part to match ("Handle the
+ * error in code", platform.claude.com, Preserved thinking). Read on the whole
+ * message: a gateway may put enough before it that the kept excerpt loses it.
+ */
+function refusesBoundThinking(said: string): boolean {
+  // i18n-exempt: the server's own sentence, matched and never shown
+  return said.includes("The block is bound to a different conversation");
 }
 
 /**
@@ -665,7 +733,7 @@ function serverSaid(text: string, contentType: string | undefined): string | und
  * One line for the form: control, format and line-separator characters (direction
  * overrides among them) become spaces, and a reason over the limit is cut and marked.
  */
-function excerpt(said: string): string | undefined {
+export function excerpt(said: string): string | undefined {
   const line = said
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
     .replace(/\s+/g, " ")

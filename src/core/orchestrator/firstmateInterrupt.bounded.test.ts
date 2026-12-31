@@ -9,6 +9,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/firstmateHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { BoundsWatcher } from "../session/bounds";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { INTERRUPTED_CALL_REFUSAL } from "./firstmateInterrupt";
@@ -226,6 +227,7 @@ describe("every order of a turn's interrupt, its late return, its command and Tr
       };
       const got = await run(c).catch((caught: unknown) => ({ threw: String(caught) }));
       if (JSON.stringify(got) !== JSON.stringify(expected)) wrong.push({ c, got, expected });
+      await freeSpentMemory();
     }
     expect(CASES).toHaveLength(264);
     expect(wrong.slice(0, 5)).toEqual([]);

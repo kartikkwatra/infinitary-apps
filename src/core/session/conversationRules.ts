@@ -96,6 +96,8 @@ export const keptExitSchema = z.object({
   outcome: z.enum(["completed", "failed", "stopped"]).optional(),
   unseen: z.literal(true).optional(),
   paused: z.literal(true).optional(),
+  /** With `interrupted`: its task's move to another account or model ended the client (`JobExit.moved`). */
+  moved: z.literal(true).optional(),
 });
 export type KeptExit = z.infer<typeof keptExitSchema>;
 
@@ -231,6 +233,8 @@ export class JobEnds {
   private readonly client = new Map<string, Map<string, ClientTask>>();
   /** The same for each owner whose client this computer's stop is ending (`clientStopping`). */
   private readonly stopping = new Map<string, Map<string, ClientTask>>();
+  /** The owners whose client a move is ending now (`clientMoving`). */
+  private readonly moving = new Set<string>();
   private closed = false;
 
   constructor(
@@ -385,7 +389,10 @@ export class JobEnds {
   }
 
   private exitOf(row: JobRow, ended: ClientTaskEnd, saving: boolean): KeptExit {
-    return clientExit(ended, Math.max(0, this.options.now() - row.startedAt), saving);
+    const exit = clientExit(ended, Math.max(0, this.options.now() - row.startedAt), saving);
+    return exit.interrupted === "client" && this.moving.has(row.ownerId)
+      ? { ...exit, moved: true }
+      : exit;
   }
 
   private letGo(row: JobRow): void {
@@ -410,8 +417,11 @@ export class JobEnds {
    * next start instead.
    */
   clientEnded(ownerId: string): void {
+    // The stop closed the store: what this run marked is told at the next start.
+    if (this.closed) return;
     const kept = this.client.get(ownerId);
     this.client.delete(ownerId);
+    const moved = this.moving.delete(ownerId);
     for (const task of kept?.values() ?? []) {
       if (task.told) continue;
       this.settle(
@@ -424,11 +434,30 @@ export class JobEnds {
                 durationMs: Math.max(0, this.options.now() - task.row.startedAt),
                 tail: "",
                 interrupted: "client",
+                ...(moved ? { moved: true as const } : {}),
               },
             },
         true,
       );
     }
+  }
+
+  /**
+   * The owner's task moves to another account or model, which ends its
+   * client: each background task the move stops says so, once `clientEnded`
+   * tells it. Until then its row keeps that mark, so a stop of this computer
+   * in between tells the same at the next start. Answers whether any task
+   * still ran, whose own word is worth waiting for: it names its output.
+   */
+  clientMoving(ownerId: string): boolean {
+    this.moving.add(ownerId);
+    const running = [...this.clientTasks(ownerId).values()];
+    for (const row of running)
+      this.options.store.keep({
+        ...row,
+        exit: this.exitOf(row, { status: "stopped", by: "close" }, false),
+      });
+    return running.length > 0;
   }
 
   /**
@@ -469,6 +498,7 @@ export class JobEnds {
   clientClosed(ownerId: string): void {
     const kept = this.client.get(ownerId);
     this.client.delete(ownerId);
+    this.moving.delete(ownerId);
     for (const { row, told } of kept?.values() ?? []) if (!told) this.letGo(row);
   }
 

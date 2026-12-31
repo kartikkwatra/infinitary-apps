@@ -502,6 +502,8 @@ describe("CrewSupervisor", () => {
         seedDelivery(h.tasks, h.taskId, {
           checkTarget: { ...target, id: "new-review", number: 8, branch: "fm/task-next" },
           prNumber: 8,
+          prUrl: "https://github.com/o/r/pull/8",
+          changeLabel: "#8",
           headSha: REPAIRED,
           ci: "green",
         });

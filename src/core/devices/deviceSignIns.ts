@@ -48,6 +48,7 @@ import {
   contractChange,
   listsChange,
 } from "../connection/contractChanges";
+import { OrderUnansweredError } from "../connection/orderLimits";
 import type { CoreEventSink } from "../events";
 import { narrowServedThere, withoutComingSoon } from "../models/piAccountLists";
 import type { WorkDevices } from "../placed/workDevices";
@@ -1214,6 +1215,7 @@ export class DeviceSignIns {
               listsChange(this.options.work.version(device.id)?.changes, ANTIGRAVITY_ON_COMPUTERS)),
         )
         .map(async (device) => {
+          let silent = false;
           if (this.takesAccountSettings(device.id))
             await this.options.work
               .ask(
@@ -1223,8 +1225,11 @@ export class DeviceSignIns {
                   ? [{ recheck: true }]
                   : [],
               )
-              .catch(() => undefined);
-          await this.refresh(device.id);
+              .catch((error: unknown) => {
+                silent = error instanceof OrderUnansweredError;
+              });
+          // One that left this unanswered would keep Refresh waiting for its sign-ins too.
+          if (!silent) await this.refresh(device.id);
         }),
     );
   }
@@ -1484,7 +1489,11 @@ export class DeviceSignIns {
         },
         (error: unknown) => {
           // Out of reach is a state, not an answer; anything else is a refusal.
-          if (!(error instanceof DeviceOutOfReachError)) {
+          // A computer that gave no answer in time refused nothing: what it said last stands.
+          if (
+            !(error instanceof DeviceOutOfReachError) &&
+            !(error instanceof OrderUnansweredError && this.said.get(deviceId)?.signIns)
+          ) {
             this.said.set(deviceId, { signIns: null, unanswered: true });
             this.options.unanswered?.(deviceId);
           }
@@ -1524,13 +1533,13 @@ export class DeviceSignIns {
     if (step.outcome === "signed-in" || step.outcome === "cancelled") this.running.delete(signInId);
     else this.running.set(signInId, { ...identity, phase: "ended", ended: step });
     this.tell(signInId, running, step, this.askUseOn.delete(signInId));
-    const use = this.uses.get(signInId);
+    const used = this.uses.get(signInId);
     const turned = this.switching.get(signInId);
     this.uses.delete(signInId);
     this.switching.delete(signInId);
-    use?.(step);
+    used?.(step);
     turned?.(step);
-    if (running.accountId && !use && !turned) {
+    if (running.accountId && !used && !turned) {
       if (step.outcome !== "signed-in")
         this.options.accountSignInEnded?.(running.deviceId, running.accountId);
       else {
@@ -1539,7 +1548,7 @@ export class DeviceSignIns {
       }
     }
     // A saved reset used, or the switch turned on, there signed nothing new in; each says what it came to.
-    if (step.outcome === "signed-in" && !use && !turned)
+    if (step.outcome === "signed-in" && !used && !turned)
       this.options.broadcastEvent({
         type: "device_signed_in",
         deviceId: running.deviceId,

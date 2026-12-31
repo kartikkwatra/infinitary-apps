@@ -19,7 +19,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { LeftoverPrograms, openSuccessor } from "../tasks/leftoverPrograms";
+import { keepsDecision, LeftoverPrograms } from "../tasks/leftoverPrograms";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { readStops, taskStopsCommand } from "../tasks/taskStops";
 
@@ -118,6 +118,6 @@ describe("the close's sweep of leftover programs", () => {
     expect(tasks.get(retry.taskId)?.status).toBe("dropped");
     expect(begun).toEqual([previous.id, retry.taskId]);
     const closedPrevious = tasks.get(previous.id);
-    expect(closedPrevious && openSuccessor(tasks, closedPrevious)).toBeUndefined();
+    expect(closedPrevious && keepsDecision(tasks, closedPrevious).next).toBeUndefined();
   });
 });

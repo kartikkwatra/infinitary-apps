@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "organization-hook-shell",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "An organization's hook that asks for another shell now stops its calls and says why",
+      "body": "Claude Code lets a hook name the shell its command runs in. Infinitary runs an organization's hook in the system shell, so one that names a shell other than bash, such as PowerShell, stops every call it covers, and the crewmate reads the reason. Settings → General → Hooks shows such a hook as stopping its calls, with the shell as the reason.",
+      "picture": {
+        "dark": "organization-hook-shell-dark.webp",
+        "light": "organization-hook-shell-light.webp",
+        "alt": "Settings, General, Hooks: an organization's hook marked as stopping its calls, with a line saying its shell field asks for a shell other than bash"
+      },
+      "docsSite": [
+        "manage-in-your-organization"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

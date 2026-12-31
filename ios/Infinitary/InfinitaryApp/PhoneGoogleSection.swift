@@ -334,11 +334,29 @@ private struct PhoneGoogleNotice: View {
                         }
                     }
                     Text(PhoneGoogleWords.noticeClosing).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
+                    if let problem = google.problem {
+                        Text(problem).font(PhoneFont.callout).foregroundStyle(PhoneTheme.danger)
+                            .accessibilityIdentifier("google-notice-problem")
+                    }
                     PhoneChoiceRow {
                         Button(PhoneGoogleWords.accept) { google.accept() }
-                            .buttonStyle(PhoneChoiceStyle(.primary)).accessibilityIdentifier("google-accept")
+                            .buttonStyle(PhoneChoiceStyle(.primary)).disabled(google.busy)
+                            .accessibilityIdentifier("google-accept")
                         Button(PhoneGoogleWords.cancel) { google.declineNotice() }
-                            .buttonStyle(PhoneChoiceStyle(.secondary)).accessibilityIdentifier("google-notice-cancel")
+                            .buttonStyle(PhoneChoiceStyle(.secondary)).disabled(google.busy)
+                            .accessibilityIdentifier("google-notice-cancel")
+                        if google.clientReplaceable {
+                            Button(PhoneMessages.integrationsGoogleClientReplace()) { google.replaceClient() }
+                                .buttonStyle(PhoneChoiceStyle(.secondary)).disabled(google.busy)
+                                .accessibilityIdentifier("google-replace-client")
+                        }
+                        if google.clientRemovable {
+                            Button(google.busy ? PhoneMessages.integrationsGoogleClientRemoving() : PhoneMessages.integrationsGoogleClientRemove()) {
+                                Task { await google.removeClient() }
+                            }
+                            .buttonStyle(PhoneChoiceStyle(.secondary)).disabled(google.busy)
+                            .accessibilityIdentifier("google-remove-client")
+                        }
                     }
                 }.padding(PhoneTheme.space5).frame(maxWidth: .infinity, alignment: .leading)
             }

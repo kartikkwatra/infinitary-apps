@@ -138,16 +138,8 @@ function release({ haltWaits = false } = {}) {
       whatsNew: step === "closed" ? "Please try three things" : "",
       ...extra,
     };
-    let editId: string | undefined;
-    if (step === "closed" || step === "production") {
-      play.answer({ method: "POST", path: `${API}/edits`, query: new URLSearchParams() }, "{}");
-      editId = play.openEdit();
-    }
     try {
-      const said = await runStep(call, records, request, {
-        ...(editId ? { editId } : {}),
-        now: world.now,
-      });
+      const said = await runStep(call, records, request, { now: world.now });
       world.runs = world.runs.map((held) =>
         held === run ? { ...run, conclusion: "success" } : held,
       );
@@ -362,13 +354,13 @@ describe("the steps from testers to everyone", () => {
   });
 });
 
-// The testers' time counts from the soaking job by its name, so the workflow's job and the script must agree on it, and a
-// halt must not wait for the listing's pictures.
+// The testers' time counts from the soaking job by its name, so the workflow's job and the script must agree on it, and no
+// step captures or sends the store listing (INF-23271's plan), whose failed picture could then stop an app update.
 describe("android-release.yml's step jobs", () => {
-  const LISTING_JOB = "Requested Play move · Publish the listing and move the build";
+  const MOVE_JOB = "Requested Play move · Move the build";
   it.each([
-    ["closed", LISTING_JOB],
-    ["production", LISTING_JOB],
+    ["closed", MOVE_JOB],
+    ["production", MOVE_JOB],
     ...["soaking", "publishable", "halted", "resumed"].map(
       (step) => [step, `Requested Play move · ${STEP_JOB}`] as const,
     ),
@@ -386,11 +378,10 @@ describe("android-release.yml's step jobs", () => {
             source_commit: "45334c2816cc738a8a7f21f3d2c9d85ddeae04af",
           },
         },
-        "play-pictures": { result: job === LISTING_JOB ? "success" : "skipped" },
       },
     });
-    expect(names.filter((name) => name === LISTING_JOB || name.endsWith(STEP_JOB))).toEqual([job]);
-    expect(names.some((name) => name.includes("Play listing pictures"))).toBe(job === LISTING_JOB);
+    expect(names.filter((name) => name === MOVE_JOB || name.endsWith(STEP_JOB))).toEqual([job]);
+    expect(names.filter((name) => /listing/i.test(name))).toEqual([]);
   });
 });
 

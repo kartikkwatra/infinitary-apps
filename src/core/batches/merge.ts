@@ -14,10 +14,10 @@ import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import { type Forge, type ForgeChange, ForgeError, isTransientForgeFailure } from "../forge";
 import { sendMerge } from "../forge/sendMerge";
-import { gitFailure } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
 import { landedCommits, missingCredit } from "./combine";
 import { batchList } from "./description";
+import { failedRead } from "./failedRead";
 import {
   abandoned,
   declarationsOf,
@@ -547,7 +547,7 @@ export class BatchMerges {
       // Nothing reads a landed commit again once the receipts are saved and the batch is gone,
       // so the batch stays until its changes' commits can be read: the next pass finishes it.
       console.warn(
-        `[batches] ${repo.name}: ${this.host.label(repo, open)} merged and its commits could not be read; the next pass reads them again: ${gitFailure(caught)}`,
+        `[batches] ${repo.name}: ${this.host.label(repo, open)} merged and its commits could not be read; the next pass reads them again: ${failedRead(caught)}`,
       );
       return record;
     }
@@ -569,6 +569,7 @@ export class BatchMerges {
         open.members.flatMap((member) => declarationsOf(record, member)),
       ),
     );
+    this.host.options.batchMerged?.(repo.id, open, record.repairSet?.passed?.head === open.head);
     this.host.options.note(BATCH_WORDS.merged(repo.name, label, members.length));
     for (const member of members) {
       const people = lost.get(member.taskId);

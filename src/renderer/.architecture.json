@@ -413,6 +413,11 @@
     },
     {
       "from": "cards",
+      "to": "settings",
+      "why": "words a refused share as Community does"
+    },
+    {
+      "from": "cards",
       "to": "shared",
       "why": "reads card shapes and words"
     },

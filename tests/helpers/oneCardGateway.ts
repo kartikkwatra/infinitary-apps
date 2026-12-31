@@ -57,6 +57,7 @@ export async function oneCard(
       }),
     ],
     store: new IntegrationSettingsStore(join(scratchDir("fm-one-card-"), "integrations")),
+    shapeOf: (taskId) => tasks.get(taskId)?.shape,
     crew: {
       mode: () => crew.mode,
       review: async (taskId, call) => {

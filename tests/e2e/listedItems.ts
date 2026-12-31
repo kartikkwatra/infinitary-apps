@@ -146,6 +146,13 @@ export async function standInIndex(listings: Listing[], facts: RegistryFacts = {
   let failing = false;
   let held: Promise<void> | undefined;
   const files = new Map<string, Buffer>();
+  /** An author's own file at the item's newest listed commit, as GitHub's file host serves it. */
+  const put = (item: Listing, name: string, bytes: Buffer) => {
+    const commit = item.versions.at(-1)?.commit;
+    const folder = item.folder ? `${item.folder}/` : "";
+    const at = `/files/${new URL(item.repository).pathname.slice(1)}/${commit}/${folder}`;
+    files.set(`${at}${name}`, bytes);
+  };
   const server = createServer(async (request, response) => {
     requests.push({ method: request.method, url: request.url, headers: request.headers });
     await held;
@@ -183,6 +190,7 @@ export async function standInIndex(listings: Listing[], facts: RegistryFacts = {
     tell: (next: RegistryFacts) => {
       told = next;
     },
+    put,
     /** Records a panel's pictures; `held` is what its author's repository answers in their place. */
     draw: (
       item: Listing,
@@ -195,10 +203,9 @@ export async function standInIndex(listings: Listing[], facts: RegistryFacts = {
         commit,
         pictures: (["dark", "light"] as const).map((theme) => recorded(theme, pictures[theme])),
       });
-      const at = `/files/${new URL(item.repository).pathname.slice(1)}/${commit}/${item.folder ? `${item.folder}/` : ""}`;
       for (const theme of ["dark", "light"] as const) {
         const file = held[theme];
-        if (file) files.set(`${at}preview-${theme}.png`, file);
+        if (file) put(item, `preview-${theme}.png`, file);
       }
     },
     /** Out of reach, or back. */

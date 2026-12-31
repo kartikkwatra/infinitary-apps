@@ -46,6 +46,7 @@ export function standInCore() {
         capabilities: [...HOME_CAPABILITIES],
       };
     if (channel === "inf:cards:close") return { ok: true };
+    if (channel === "inf:cards:act") return {};
     if (channel === "inf:home-move:start-here")
       return { ok: true, text: "Your first mate starts here again." };
     // A change the home reads against its real contract, as its dispatcher does.
@@ -231,6 +232,8 @@ export function follow(
 ) {
   const states: HomeLinkState[] = [];
   const pushes: { channel: string; payload: unknown }[] = [];
+  /** Each time the link said it is behind, or caught up again, and how many pushes had been handed on by then. */
+  const behinds: { behind: boolean; pushes: number }[] = [];
   /** Each push's place: sent again by a welcome, or new. */
   const replays: boolean[] = [];
   /** Each `live` frame, for this connection alone and never numbered. */
@@ -306,7 +309,12 @@ export function follow(
     },
     onDropped: () => drops.push(catchUps.length),
     onReplayed: () => replayed.push(pushes.length),
-    onState: (state) => states.push(state),
+    onState: (state) => {
+      const behind = state.behind === true;
+      if (behind !== (states.at(-1)?.behind === true))
+        behinds.push({ behind, pushes: pushes.length });
+      states.push(state);
+    },
     ...(options.onInvoke ? { onInvoke: options.onInvoke } : {}),
     ...(options.homeNumber ? { homeNumber: options.homeNumber } : {}),
     ...(options.onHomeNumber ? { onHomeNumber: options.onHomeNumber } : {}),
@@ -326,6 +334,7 @@ export function follow(
   return {
     link,
     states,
+    behinds,
     pushes,
     replays,
     lives,

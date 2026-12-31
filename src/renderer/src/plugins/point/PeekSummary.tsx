@@ -15,6 +15,7 @@ import { CrewSummary } from "../../character/crew/CrewSummary";
 import {
   type Box,
   CREW_HOVER,
+  keySummaryHeight,
   placeKeySummary,
   placeRowSummary,
   type SummaryPlacement,
@@ -30,9 +31,17 @@ import {
 import { useBoardProjects, useBoardTasks } from "../../character/crew/useCrewBoard";
 import { RAIL_CONTENTS_SELECTOR } from "../railRoom";
 import { appReadExecutor } from "../reads/appExecutor";
+import { DirectionSummary, directionSpoken } from "./DirectionSummary";
 import { LineSummary } from "./LineSummary";
 import { ProjectSummary } from "./ProjectSummary";
-import { panelPeekBox, projectOfPeek, type TaskPeek, taskPeek, useTaskPeek } from "./taskPeek";
+import {
+  directionOfPeek,
+  panelPeekBox,
+  projectOfPeek,
+  type TaskPeek,
+  taskPeek,
+  useTaskPeek,
+} from "./taskPeek";
 
 /**
  * The summary beside a task a panel rests on, or a task key
@@ -44,7 +53,8 @@ import { panelPeekBox, projectOfPeek, type TaskPeek, taskPeek, useTaskPeek } fro
  * stage's side, level with the task; a task in a panel's card - a task
  * board tile - and a key sit outside their card, level with the task or the
  * key. It lives in a window-wide layer above the rails and the cards, and
- * never takes the pointer.
+ * never takes the pointer. A standing direction's id in a card is a key too
+ * (docs/knowledge.md, "Directions a card names"), whose summary is its words.
  *
  * A panel's page reports its task (`point.peekTask`, ../panelPoint.ts), a
  * card body's frame reports the key (`../../cards/taskLinks.ts`), and a key
@@ -160,7 +170,10 @@ export function PeekSummary() {
   );
 
   const feedLine = peek && "page" in peek ? peek.line : undefined;
-  const open = peek !== null && (feedLine !== undefined || task !== undefined || project !== null);
+  const direction = directionOfPeek(peek);
+  const open =
+    peek !== null &&
+    (feedLine !== undefined || task !== undefined || project !== null || direction !== null);
   const openRef = useRef(open);
   openRef.current = open;
   const resting = pointed === null ? null : kindOf(pointed);
@@ -352,10 +365,16 @@ export function PeekSummary() {
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const line = lineRef.current;
-    if (!peek || (!task && !project && !("page" in peek && peek.line)) || !panel || !line) return;
+    if (
+      !peek ||
+      (!task && !project && !direction && !("page" in peek && peek.line)) ||
+      !panel ||
+      !line
+    )
+      return;
     const from = poseOf(panel, line);
     place();
-    const target = `${kindOf(peek)}:${peek.taskId}:${projectOfPeek(peek) ?? ""}:${"page" in peek && peek.line ? `${peek.line.at}:${peek.line.text}` : ""}`;
+    const target = `${kindOf(peek)}:${peek.taskId}:${projectOfPeek(peek) ?? ""}:${direction ? `${direction.id}@${direction.revision}` : ""}:${"page" in peek && peek.line ? `${peek.line.at}:${peek.line.text}` : ""}`;
     const before = placedFor.current?.panel === panel ? placedFor.current.target : null;
     if (before === null) openSummary(panel, line, angleRef.current);
     else if (before !== target) moveSummary(panel, line, from, true);
@@ -366,16 +385,31 @@ export function PeekSummary() {
     // Read the frame's current origin, rather than keeping the old window-space anchor.
     if ("page" in peek && peek.pageFrame) observer.observe(peek.pageFrame);
     return () => observer.disconnect();
-  }, [peek, task, project, place]);
+  }, [peek, task, project, direction, place]);
   useSummaryFade(layerRef, leaving);
 
-  if (!open) return null;
+  // The room the window leaves beside or around the direction's id.
+  const directionHeight = useCallback(() => {
+    const at = peekRef.current;
+    if (!at || "page" in at) return 0;
+    return keySummaryHeight(at.key, at.card, CREW_HOVER.maxWidthPx, summaryRoom());
+  }, []);
+
+  // Always in the page, since a live line that arrives with its words is not
+  // read out: the id is in the card's own document, which is never given them.
+  const spoken = (
+    <div className="fm-direction-spoken" aria-live="polite" data-direction-spoken="">
+      {open && direction && !leaving ? directionSpoken(direction) : ""}
+    </div>
+  );
+  if (!open) return spoken;
   const kind = kindOf(peek);
-  return (
+  const summary = (
     <div
       ref={layerRef}
       className="fm-row-summary-layer"
-      data-key-summary={kind === "key" && !projectId ? peek.taskId : undefined}
+      data-key-summary={kind === "key" && !projectId && !direction ? peek.taskId : undefined}
+      data-direction-summary={direction?.id}
       data-project-summary={projectId ?? undefined}
       data-point-summary={kind === "page" && !feedLine ? peek.taskId : undefined}
       data-line-summary={feedLine ? String(feedLine.at) : undefined}
@@ -390,7 +424,13 @@ export function PeekSummary() {
         aria-hidden="true"
       />
       <div ref={panelRef}>
-        {project ? (
+        {direction ? (
+          <DirectionSummary
+            key={`${direction.id}@${direction.revision}`}
+            direction={direction}
+            height={directionHeight}
+          />
+        ) : project ? (
           <ProjectSummary summary={project} />
         ) : feedLine ? (
           <LineSummary line={feedLine} task={task} />
@@ -399,5 +439,11 @@ export function PeekSummary() {
         )}
       </div>
     </div>
+  );
+  return (
+    <>
+      {spoken}
+      {summary}
+    </>
   );
 }

@@ -178,7 +178,9 @@ export function signedInAs(account: string): (homeDir: string) => void {
  * `userDataDir` yet, which a spec may have seeded with a project first -
  * seeds both accounts and a signed-in Claude store, and slots the
  * Firstmate's model; a relaunch keeps them, and `homeDir` keeps the Claude
- * store and its transcripts. `env` rides beside the allowance fixture's.
+ * store and its transcripts. `env` rides beside the allowance fixture's, and
+ * an empty `INFINITARY_QUOTA_FIXTURE_DIR` there reads the allowance from a
+ * stand-in of the spec's own (`INFINITARY_CLAUDE_USAGE_URL`).
  */
 export async function launchClaudeCrew(
   options: Pick<
@@ -189,6 +191,7 @@ export async function launchClaudeCrew(
     | "scenarios"
     | "prepareHome"
     | "claudeTurns"
+    | "entry"
     | "env"
   > & {
     /**
@@ -216,18 +219,19 @@ export async function launchClaudeCrew(
     claudeTurns: options.claudeTurns ?? true,
     userDataDir,
     ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+    ...(options.entry ? { entry: options.entry } : {}),
     prepareHome: (homeDir) => {
       options.prepareHome?.(homeDir);
     },
     env: {
       USER: NO_CLAUDE_LOGIN_USER,
-      ...options.env,
       INFINITARY_QUOTA_FIXTURE_DIR: writeQuotaFixture(
         Date.now(),
         options.catalog,
         options.allowance,
         options.otherClaude,
       ),
+      ...options.env,
     },
   });
   if (relaunch) {

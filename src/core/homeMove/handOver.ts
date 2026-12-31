@@ -82,6 +82,7 @@ const KEPT_IN_WORK = new Set([
   "service.log",
   "guard.log",
   "silence-guard.json",
+  "memory-stops.json",
   "chromium",
   // On Linux, its display's key: that display reads it, and the service's
   // later children find the display by it (`XAUTHORITY`).

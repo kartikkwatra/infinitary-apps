@@ -184,6 +184,8 @@ export const WORK_TOOL_REQUESTS = {
               owner: z.enum(CREW_STOP_OWNERS).optional(),
             })
             .optional(),
+          /** What its cloud sandbox is missing (`leave-sandbox.md`); the home refuses it for a task in none. */
+          sandboxLacks: z.string().optional(),
         })
         .optional(),
     }),

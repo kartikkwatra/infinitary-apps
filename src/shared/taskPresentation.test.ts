@@ -111,6 +111,12 @@ describe("one task status", () => {
     expect(parked).toMatchObject({ mark: "backlog", word: "Backlog", since: 9 });
     expect(taskStatusLabel(parked)).toBe("Backlog\u2003Started. Its work waits for your Start");
   });
+  // The captain, 2026-12-29: starting a saved plan reactivates its own task and builds nothing.
+  it("reads a saved plan as Backlog, waiting for the captain to reopen it", () => {
+    const saved = read({ status: "active", activity: "idle", backlogSince: 9, savedPlan: true });
+    expect(saved).toMatchObject({ mark: "backlog", word: "Backlog", since: 9 });
+    expect(saved.reason).toBe("Saved until you reopen the plan");
+  });
   // #357: a stop the crew declared names who stopped it and why on the tile.
   it("reads a crew stop as Backlog with who stopped it and why", () => {
     const why = "CONTRIBUTING.md asks a maintainer first";

@@ -3,7 +3,8 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { awayWord } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { catalogEntry } from "@shared/providers";
-import { RUNTIME_NAMES } from "@shared/runsIn";
+import { cloudRunsOnlyHere } from "@shared/repos";
+import { CLOUD, RUNTIME_NAMES } from "@shared/runsIn";
 import type { PlacedSpec, WorkOrderChannel, WorkOrderResponse } from "@shared/work";
 import { DeviceOutOfReachError } from "../connection/connection";
 import {
@@ -61,7 +62,7 @@ import {
   withReplacementBrowser,
   withToolsNow,
 } from "./placedSpecs";
-import { type Device, heldSession, type Placed, trackPlacedReopen } from "./placedState";
+import { type Device, heldSession, type Placed, trackPlacedReopen, turnThere } from "./placedState";
 
 /**
  * The opens the home asks of a computer that runs work, for `PlacedSessions`
@@ -131,6 +132,7 @@ export class PlacedOpens {
         deviceId,
         FENCED_READER,
       );
+    if (spec.runsIn === CLOUD) throw new Error(cloudRunsOnlyHere());
     if (spec.runsIn && !this.reach.listsChange(deviceId, runsInChange(spec.runsIn)))
       throw new ComputerBehindError(
         `${this.reach.nameOf(deviceId)} must be updated before it can run this task's commands in ${RUNTIME_NAMES[spec.runsIn]}.`,
@@ -194,7 +196,8 @@ export class PlacedOpens {
       task,
       refresh ? { ...placedSpec, fresh: true } : placedSpec,
     );
-    if ("notOpened" in outcome) throw new NothingOpenedThere(outcome.notOpened, outcome.leftOut);
+    if ("notOpened" in outcome)
+      throw new NothingOpenedThere(outcome.notOpened, outcome.leftOut, outcome.folderMissing);
     if (!("state" in outcome)) throw new NeedsNewConversation(task);
     const { state } = outcome;
     placed.reopening = undefined;
@@ -335,9 +338,17 @@ export class PlacedOpens {
     placed.session = session;
     // Follow a turn from the roster only if it belongs to the conversation the computer just
     // opened, with the open's state: a replacement resuming the same record keeps its id.
-    const there = device.roster?.tasks.get(task);
-    if (there?.state?.sessionId === state.sessionId)
-      session.adopt({ ...there, state }, there.seq >= placed.through);
+    const row = device.roster?.tasks.get(task);
+    const listed = row?.state?.sessionId === state.sessionId ? row : undefined;
+    const turn = turnThere(placed, row);
+    // A turn whose start was taken here is followed only while the conversation says it works: a
+    // conversation replaced there meanwhile may never send that turn's end.
+    const running = turn.taken ? (state.streaming ? turn.running : undefined) : listed?.running;
+    if (listed || running)
+      session.adopt(
+        { state, ...(running ? { running } : {}) },
+        listed !== undefined && listed.seq >= placed.through,
+      );
     // A report its turn already gave before this Mac restarted, once its owner listens.
     const replays = placed.replays.filter((replay) => replay.after <= placed.through);
     placed.replays = placed.replays.filter((replay) => replay.after > placed.through);
@@ -493,7 +504,8 @@ export class PlacedOpens {
         !placed.spec &&
         roster?.browsers === true &&
         !this.reach.listsChange(deviceId, BROWSER_POLICY) &&
-        (!held || (held.workingCopy && !held.open && !held.closed && !held.running)) &&
+        (!held ||
+          (held.workingCopy && !held.open && !held.closed && !turnThere(placed, held).running)) &&
         this.reach.listsChange(deviceId, FRESH_OPEN);
       const asked = freshBrowserless ? { ...spec, fresh: true as const } : spec;
       return await openWithBrowserPolicy(deviceId, task, asked, browser, () =>

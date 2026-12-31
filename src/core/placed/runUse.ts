@@ -1,9 +1,9 @@
-import { memoryHeld } from "@shared/resources";
 import type { GraphicsReading } from "./graphicsStretch";
 import type { GroupOwners } from "./groupOwners";
 import { groupSize, type MemorySize } from "./heldMemory";
 import { addReading, round } from "./loadOrder";
 import { type Held, type RunPeak, shownTheTasks } from "./loadRunCalls";
+import { memoryAsDeclared } from "./overAsk";
 import { memoryOf, type ProcessReading } from "./processResources";
 import { type FindServers, RunPrograms } from "./runPrograms";
 import { heldGroups, RunStretches } from "./runStretches";
@@ -84,10 +84,11 @@ export class RunUse {
       if (facts.uncollected.has(run.id) || size === undefined) continue;
       const peak: RunPeak = this.peaks.get(run.id) ?? { bytes: 0, readings: 0, reads: [] };
       const most = sizeOf(whole.get(run.id) ?? []);
-      if (most.heldBytes !== undefined) peak.footprint = true;
-      peak.bytes = Math.max(peak.bytes, memoryHeld(most));
+      if (most.committedBytes !== undefined) peak.committed = true;
+      else if (most.heldBytes !== undefined) peak.footprint = true;
+      peak.bytes = Math.max(peak.bytes, memoryAsDeclared(most));
       peak.readings++;
-      addReading(peak.reads, memoryHeld(size));
+      addReading(peak.reads, memoryAsDeclared(size));
       this.peaks.set(run.id, peak);
     }
   }

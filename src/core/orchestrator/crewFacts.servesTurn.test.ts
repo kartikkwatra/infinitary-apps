@@ -84,6 +84,29 @@ describe("CrewFacts.servesTurn", () => {
     expect(supervisor.facts.servesTurn(taskId, due + SERVABLE_BOUND_MS)).toBe(false);
   });
 
+  // docs/crew-orbits.md, "Continuing-work posture": active is guidance a turn will take. A started
+  // task in the backlog keeps the app's own notices until a Start, and takes only words sent to it.
+  it("counts words sent to a task in the backlog, never a notice that waits there for a Start", async () => {
+    const { supervisor, inbox, crewmate, taskId } = await idleTask();
+    crewmate.finishPrompt();
+    await tick();
+    supervisor.hostOps.moveToBacklog(taskId, {
+      actor: "captain",
+      via: "task-card",
+      decision: null,
+    });
+    await tick();
+    const notice = inbox.enqueue(taskId, "The check you started finished.");
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(false);
+
+    const words = inbox.enqueue(taskId, "Say where the branch stands.");
+    supervisor.facts.admit(taskId, words);
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(true);
+    inbox.ack([notice, words]);
+    inbox.enqueue(taskId, "Another check finished.");
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(false);
+  });
+
   // INF-10903 measured the presentation refresh decoding every leftover on a
   // started task's lane only for this witness to drop it.
   it("reads off the lane only the rows inside the bound, never the leftovers before it", async () => {

@@ -1,0 +1,37 @@
+/* A standing direction's words beside its id: the summary's own panel, with
+   the words at reading size and their own line breaks kept. */
+.fm-direction-summary .head {
+  margin-bottom: var(--space-2);
+}
+.fm-direction-summary .facts {
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+  white-space: normal;
+}
+/* A box so a line clamp, set only past the window's room, ends it in an ellipsis. */
+.fm-direction-summary .words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--fg-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fm-direction-summary .foot {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+  white-space: normal;
+}
+/* What assistive technology hears of the summary (PeekSummary). */
+.fm-direction-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

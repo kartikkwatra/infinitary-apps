@@ -7,6 +7,7 @@ import type { FirstMatesView, ShowFirstMateRefusal } from "@shared/firstMates";
 import type { FirstmateTurnView } from "@shared/firstmateTurn";
 import type { CrewWord, FirstRunView } from "@shared/firstRun";
 import type { LastRound, LastTurn } from "@shared/lastTurn";
+import { isLostAnswer } from "@shared/lostAnswer";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
 import type { TaskBoard, TaskStatus } from "@shared/tasks";
 import { create, type StoreApi } from "zustand";
@@ -41,6 +42,7 @@ import { keepWordsByFirstMate } from "./firstMateWords";
 import { focusMode } from "./focusMode";
 import { followPolicy } from "./followPolicy";
 import { followOverlayLending } from "./lendDraft";
+import { type MenuReadSlice, menuReadSlice } from "./menuReads";
 import { type PredictionSlice, predictionSlice } from "./predictedCards";
 import { conversationFocus, projectFocus } from "./projectFocus";
 import { mirrorReviewModelPicks } from "./reviewModelPicks";
@@ -57,7 +59,8 @@ import { type VoiceSlice, voiceSlice } from "./voice";
  * Shell state on real orchestrator data, composed of one slice per owner:
  * the look (./appearance.ts), the card stack (./stackActions.ts over the
  * pure ./stack.ts), the main message (./composer.ts), hold-to-talk
- * (./voice.ts) and what the captain does on a card (./cardActions.ts).
+ * (./voice.ts), what the captain does on a card (./cardActions.ts) and what
+ * its menus last read (./menuReads.ts).
  * This file keeps the window's own state, its boot, its reconnect and the
  * core's events. Any stack entry claims the Working layout; Firstmate
  * mid-turn is `firstmateBusy`; crew work never heats the character (a
@@ -144,6 +147,8 @@ type ShellCore = {
    * again (applyThisMac), as sightings wait on a loaded stack (useSeenReport).
    */
   cardsReadFailed: boolean;
+  /** The failed read was refused over a standing connection, not lost with it. */
+  cardsReadRefused: boolean;
   bootCardId: string | null;
   /**
    * Settings section to select when opening Settings (the restore card
@@ -320,7 +325,8 @@ export type ShellState = ShellCore &
   PredictionSlice &
   ComposerSlice &
   VoiceSlice &
-  CardSlice;
+  CardSlice &
+  MenuReadSlice;
 /** The store's own writer and reader, as each slice (`(set, get)`) is handed them. */
 export type ShellSet = StoreApi<ShellState>["setState"];
 export type ShellGet = StoreApi<ShellState>["getState"];
@@ -388,10 +394,14 @@ function loadCards(
   loaded: () => Partial<ShellState>,
   round?: ReadRound,
 ): Promise<boolean> {
-  return readCardsAgain(get, () => set({ ...loaded(), cardsReadFailed: false }), round).then(
+  return readCardsAgain(
+    get,
+    () => set({ ...loaded(), cardsReadFailed: false, cardsReadRefused: false }),
+    round,
+  ).then(
     () => true,
-    () => {
-      set({ cardsReadFailed: true });
+    (error: unknown) => {
+      set({ cardsReadFailed: true, cardsReadRefused: !isLostAnswer(error, "inf:cards:list") });
       return false;
     },
   );
@@ -457,6 +467,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   ...composerSlice(set, get),
   ...voiceSlice(set, get),
   ...cardSlice(set, get),
+  ...menuReadSlice(set),
   view: "home",
   readyCardId: null,
   cardOverlayArriving: false,
@@ -479,6 +490,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   initialized: false,
   cardsSnapshotLoaded: false,
   cardsReadFailed: false,
+  cardsReadRefused: false,
   bootCardId: null,
   settingsSection: null,
   settingsItem: null,

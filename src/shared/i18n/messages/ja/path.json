@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "お使いのアカウントには権限がありません",
+  "pathFaultFileMessage": "Infinitary は {file} を読めませんでした（{cause}）。保存した作業は変更されていません。",
+  "pathFaultFileNext": "お使いのアカウントでそのファイルを読めるようにしてから、Infinitary をもう一度開いてください。",
+  "pathFaultFileTitle": "Infinitary は保存した作業を読めませんでした",
+  "pathFaultFolderMessage": "Infinitary はフォルダ {folder} を一時ファイルに使えませんでした（{cause}）。保存した作業は変更されていません。",
+  "pathFaultFolderNext": "そのフォルダが存在し、空き容量があり、お使いのアカウントで書き込めることを確認してから、Infinitary をもう一度開いてください。",
+  "pathFaultFolderTitle": "Infinitary は一時フォルダを使えませんでした",
+  "pathFaultFull": "空き容量がありません",
+  "pathFaultMissing": "見つかりません",
+  "pathFaultReadOnly": "読み取り専用です"
+}

@@ -5,9 +5,9 @@ import type { IntegrationSettingsStore } from "./store";
 
 /**
  * Set the rule of some of one connection's actions, writing the approvals
- * and the rule marks once however many actions change: signing a connection
- * in again ends Always allow on every action of a server that may list
- * hundreds, and writing both files per action held the app's main thread.
+ * and the rule marks once however many actions change: a group line sets
+ * every action of a server that may list hundreds, and writing both files
+ * per action held the app's main thread.
  */
 export function writeRules(
   store: IntegrationSettingsStore,

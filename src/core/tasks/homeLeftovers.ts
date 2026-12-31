@@ -45,5 +45,6 @@ export function startHomeLeftovers({
   // Jobs a closed task left running on a computer it moved off, which a
   // quit kept its close from deciding, are decided once now.
   void leftoverPrograms.decideLeftKept();
+  void leftoverPrograms.nameLeft().catch((caught) => console.warn("[leftovers]", caught));
   return { keptRunning, leftoverPrograms, leftBehind: leftoverPrograms.leftBehind(runs) };
 }

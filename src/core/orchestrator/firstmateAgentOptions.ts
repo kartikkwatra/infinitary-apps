@@ -35,6 +35,8 @@ import type { LocalOrchestratorSeat } from "./localOrchestrator";
 import type { ReportHold } from "./routineWakes";
 
 export type FirstmateAgentOptions = {
+  /** The default branch the project's host names now (`branchProjectMergesInto`); the folder's own reading without it. */
+  hostDefaultBranch?: import("./projectBranch").HostDefaultBranch;
   paths: AppPaths;
   /**
    * Runs each turn's end as a named step for the freeze recorder

@@ -52,6 +52,8 @@ A press is `sent`, then `accepted`, `refused` or `lost`:
 
 - **Sent**: drawn over the last list, in the order made.
 - **Accepted**: it stays drawn until a list shows it, or for 15 seconds (`PRESS_WAIT_MS`), then goes with nothing said.
+  While updates its answer went ahead of are still on their way (`linkNow().behind`, `docs/connection.md`, "Pacing and liveness"), the wait starts over, since the list that shows it is among them.
+  It also starts over while the window reads the cards again after a drop, until that read lands or fails.
 - **Refused**, by an error or by a `{ refusal }` or `{ ok: false }` inside the answer:
   it goes at once,
   the card is back in its place with the words of the refusal,

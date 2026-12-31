@@ -1,7 +1,7 @@
 import type { DirectionCitation } from "@shared/actions";
 import type { CaptainAllowance } from "@shared/captainAllowances";
 import { mergeEffectOf } from "@shared/cardActionEffects";
-import { anythingElseOf, type Card, requestWriteEffectOf } from "@shared/cards";
+import { anythingElseOf, type Card, passesHold, requestWriteEffectOf } from "@shared/cards";
 import {
   choiceWords,
   type HoldOverride,
@@ -936,7 +936,7 @@ export class CaptainOverrides {
   private clickApprovesMerge(card: Card, actionId: string | undefined): boolean {
     const action = actionId ? card.actions.find((entry) => entry.id === actionId) : undefined;
     const effect = action ? mergeEffectOf(action) : undefined;
-    if (!action || !effect || action.passes) return false;
+    if (!action || !effect || passesHold(action)) return false;
     if (!effect.review) return true;
     const review = card.taskId
       ? this.options.tasks

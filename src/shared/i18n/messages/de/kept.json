@@ -54,6 +54,8 @@
   "keptReview": "Wartet auf Review: Das Zusammenführen wartet auf die Genehmigung von {who}. Dein Zusammenführen bleibt vorgemerkt und läuft nach der Genehmigung.",
   "keptReviewChanges": "Änderungen angefordert: {who} hat Änderungen angefordert, und das Zusammenführen wartet auf das Review. Dein Zusammenführen bleibt vorgemerkt und läuft nach der Genehmigung.",
   "keptReviewChangesUnnamed": "Änderungen angefordert: Im Review wurden Änderungen angefordert, und das Zusammenführen wartet darauf. Dein Zusammenführen bleibt vorgemerkt und läuft nach der Genehmigung.",
+  "keptReviewProject": "Wartet auf Review: Zusammenführen braucht in diesem Projekt ein Review, und hier hat noch niemand genehmigt. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald jemand genehmigt.",
+  "keptReviewProjectUnread": "Wartet auf Review: Zusammenführen braucht in diesem Projekt ein Review, und {place} hat nicht angegeben, wer hier genehmigt hat. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald die App eine Genehmigung liest.",
   "keptReviewUnnamed": "Wartet auf Review: {place} hält das Zusammenführen für eine erforderliche Genehmigung zurück. Dein Zusammenführen bleibt vorgemerkt und läuft nach der Genehmigung.",
   "keptSignIn": "Noch kein Zusammenführen möglich: Die App braucht ihre Anmeldung bei {place}. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald du dich erneut anmeldest.",
   "keptUnclear": "Noch kein Zusammenführen möglich: {place} hat keine eindeutige Antwort gegeben. Dein Zusammenführen bleibt vorgemerkt, und die App versucht es gleich noch einmal."

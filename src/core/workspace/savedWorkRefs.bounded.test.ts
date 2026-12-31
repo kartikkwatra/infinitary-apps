@@ -10,11 +10,13 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type * as Git from "./git";
 import { git } from "./git";
+import { cleanUp } from "./gitCleanup";
 import { makeMissingRefs, nameSavedWorkAgain } from "./savedWorkRefs";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -356,6 +358,8 @@ async function dueForCleanup(): Promise<{ project: string; save: string }> {
   for (const [name, value] of [
     ["user.name", "Test"],
     ["user.email", "test@localhost"],
+    // A person can turn the cleanup off for every project (`git config --global`).
+    ["maintenance.auto", "true"],
     ["gc.autoPackLimit", "1"],
     // Git 2.54's default one drops old history on a schedule of its own.
     ["maintenance.strategy", "gc"],
@@ -446,4 +450,22 @@ describe("saved work named again beside git's cleanup", () => {
       expect(await makeMissingRefs(repo, named)).toEqual({ made: 1, left: 0 });
     },
   );
+
+  // INF-24275: the app's own packing deletes nothing, and one the app quit during leaves its lock.
+  it("names a save while the app packs the project, and not once git's own cleanup has the lock", async () => {
+    const { project, save } = await dueForCleanup();
+    const nameIt = () => makeMissingRefs(project, new Map([[refOf("a"), save]]));
+    let said: unknown;
+    await cleanUp(join(project, ".git"), {
+      run: async (args, options) => {
+        if (args.includes("pack-objects") && !said) said = await nameIt();
+        return git(project, args, options);
+      },
+      queued: (prune) => prune(),
+    });
+    expect(said).toEqual({ made: 1, left: 0 });
+    await git(project, ["update-ref", "-d", refOf("a")]);
+    writeFileSync(join(project, ".git/gc.pid"), `${process.pid} ${hostname()}`);
+    await expect(nameIt()).rejects.toThrow("git is cleaning up there");
+  });
 });

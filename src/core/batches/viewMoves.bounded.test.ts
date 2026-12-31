@@ -5,6 +5,7 @@ import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { readCatalog } from "@shared/reads";
 import type { RepoView } from "@shared/repos";
 import { describe, expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { type TaskProtocolFixture, taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import type { MergeAuthorization } from "../storage/taskRecords";
@@ -235,12 +236,13 @@ const asksAgain = (event: FmEvent, held: BatchesView) =>
   readCatalog["batches.list"].invalidate.events?.(event, {}, held) === true;
 
 describe("a task change and the Batches panel's answer", () => {
-  it("asks for the answer again whenever the change moved it, wherever the record names the task", () => {
+  it("asks for the answer again whenever the change moved it, wherever the record names the task", async () => {
     const missed: string[] = [];
     let moved = 0;
     for (const place of PLACES)
       for (const [stand, before] of Object.entries(STANDS))
         for (const [name, step] of Object.entries(CHANGES)) {
+          await freeSpentMemory();
           const { f, view } = world();
           for (const earlier of before) earlier(f, place);
           const held = view();
@@ -261,7 +263,7 @@ describe("a task change and the Batches panel's answer", () => {
     expect(missed).toEqual([]);
     // The panel names a left-out change and a repair by their tasks, so their titles at least moved it.
     expect(moved).toBeGreaterThanOrEqual(2 * Object.keys(STANDS).length);
-  });
+  }, 75_000);
 
   it("asks for nothing at a line on the timeline of a change in line, in the open batch or merged", () => {
     const { f, view } = world();

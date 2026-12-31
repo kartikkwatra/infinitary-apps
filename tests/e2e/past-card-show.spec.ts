@@ -8,6 +8,7 @@ import { launchApp } from "./launch";
 import { APP_CATALOG_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { feedLine } from "./rails";
+import { shownEntry } from "./stack";
 
 const PLAN_TITLE = "How to make every view of a task consistent";
 
@@ -48,7 +49,7 @@ test("asking Firstmate for an earlier plan shows it read-only on the stage and m
     await promptInput(page).press("Enter");
     const past = page.locator('[data-past-card="plan-views"]');
     await expect(past).toBeVisible();
-    await expect(page.locator("[data-past-title]")).toHaveText(PLAN_TITLE);
+    await expect(shownEntry(page).locator("[data-card-title]")).toHaveText(PLAN_TITLE);
     const chosen = page.locator('[data-past-action="build"]');
     await expect(chosen).toBeDisabled();
     await expect(chosen).toHaveAttribute("data-past-chosen", "");

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "claude-gateway-own-key",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Claude works with a gateway that takes its own key",
+      "body": "When your Claude Code settings name an address and its own key, Claude in Infinitary now signs in with that key, as Claude Code does. Before, the address refused and Infinitary kept asking you to sign in again. When an address refuses, Infinitary now shows its answer and offers Try again, with Sign in beside it in case Anthropic refused your sign-in.",
+      "picture": {
+        "dark": "claude-gateway-own-key-dark.webp",
+        "light": "claude-gateway-own-key-light.webp",
+        "alt": "The Claude account row says the address in your Claude Code settings refused the request, quotes its answer, and offers Try again."
+      },
+      "noDocsSite": "No page describes the gateway settings Claude Code itself reads.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

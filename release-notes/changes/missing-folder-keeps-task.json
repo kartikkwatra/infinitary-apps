@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "missing-folder-keeps-task",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A task stays open when its folder is missing",
+      "body": "If a task's folder was moved or its disk was not there, a task running on Claude could close itself as failed, and putting the folder back did not always help, since the project could have forgotten it. Now the task stays open, its Activity says which folder is missing and where it belongs, and your messages wait. Once the folder is back in its place, the task goes on by itself, on its own branch.",
+      "noPicture": "The change is one line of words in a task's Activity; no view looks different.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

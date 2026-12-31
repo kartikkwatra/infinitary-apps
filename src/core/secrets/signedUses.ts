@@ -13,7 +13,8 @@ export function checkSignedUses(
 ) {
   const authority = owner.authority();
   if (!authority) return undefined;
-  const lasting = decision.kind === "always" || decision.kind === "short";
+  const lasting =
+    decision.kind === "always" || decision.kind === "short" || decision.kind === "project";
   if (lasting && !computer) return undefined;
   if (decision.kind === "always" && !owner.standing()) return undefined;
   const visible = new Set(keys.filter((entry) => entry.discoverable).map((entry) => entry.ref));
@@ -23,6 +24,7 @@ export function checkSignedUses(
     const broker = owner.describeBrokered(request);
     if (!program && !broker) return undefined;
     if (decision.kind === "task" && !program?.forTask) return undefined;
+    if (decision.kind === "project" && !owner.offersProject(request)) return undefined;
     if (decision.kind === "short" && (!broker?.shortReadEligible || uses.length !== 1))
       return undefined;
     if (decision.kind === "always" && broker?.shortReadEligible) return undefined;

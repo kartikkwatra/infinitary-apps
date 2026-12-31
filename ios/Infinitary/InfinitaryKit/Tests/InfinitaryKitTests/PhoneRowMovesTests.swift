@@ -135,8 +135,9 @@ struct PhoneRowMovesTests {
                 let entry = try #require(entries.first { $0.id == .rowStart }, "\(name): the row's Start")
                 #expect(entry.label == start.label, "\(name): Start, or Try again after a start that failed")
                 #expect(entry.disabled == (start.reason != nil), "\(name): dim exactly when the Mac's row says it cannot start")
-                #expect(entry.detail == (start.reason ?? PhoneMessages.phoneRowMoveRowStartDetail()),
-                        "\(name): the Mac's reason, or that it starts at once as the board's moves say")
+                let does = reading.row.savedPlan == true ? PhoneMessages.taskReopenPlanDetail() : PhoneMessages.phoneRowMoveRowStartDetail()
+                #expect(entry.detail == (start.reason ?? does),
+                        "\(name): the Mac's reason, that it starts at once, or that a saved plan's card comes back")
                 #expect(!entries.contains { $0.id == .start }, "\(name): one Start, the row's, in Start now's place")
             } else {
                 #expect(!entries.contains { $0.id == .rowStart }, "\(name): the Mac's row shows no Start")

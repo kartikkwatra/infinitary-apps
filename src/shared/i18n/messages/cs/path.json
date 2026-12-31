@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "váš účet k tomu nemá oprávnění",
+  "pathFaultFileMessage": "Aplikace Infinitary nemohla přečíst {file}: {cause}. Vaše uložená práce se nezměnila.",
+  "pathFaultFileNext": "Povolte svému účtu tento soubor číst a pak aplikaci Infinitary znovu otevřete.",
+  "pathFaultFileTitle": "Aplikace Infinitary nemohla přečíst vaši uloženou práci",
+  "pathFaultFolderMessage": "Aplikace Infinitary nemohla použít složku {folder} pro dočasné soubory: {cause}. Vaše uložená práce se nezměnila.",
+  "pathFaultFolderNext": "Zkontrolujte, že tato složka existuje, má volné místo a váš účet do ní může zapisovat, a pak aplikaci Infinitary znovu otevřete.",
+  "pathFaultFolderTitle": "Aplikace Infinitary nemohla použít svou dočasnou složku",
+  "pathFaultFull": "není tam volné místo",
+  "pathFaultMissing": "neexistuje",
+  "pathFaultReadOnly": "je jen pro čtení"
+}

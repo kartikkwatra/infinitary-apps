@@ -1,4 +1,5 @@
 import { WRITE_ANSWERED_LEAD } from "../../../src/core/orchestrator/deliveryWakes";
+import { WRITE_ASK_ANSWER_MARKER } from "../apiWriteCases";
 import { STUB_OPEN_ISSUE } from "../githubStub";
 import type { Scenario } from "../mockProvider";
 import { calledTool, sinceLastUser } from "../providerRequest";
@@ -65,6 +66,21 @@ export const GITHUB_LATER_CALLS = [
   { method: "DELETE", path: "/repos/octo/meterlab/issues/comments/1" },
 ] as const;
 
+/**
+ * A task told to change nothing (`integration-place-always.spec.ts`): the
+ * marker files it as only answering, and it then files one issue in the
+ * project another task's Always allow here covers.
+ */
+export const GITHUB_LOOK_MARKER = `check the meter readings, ${WRITE_ASK_ANSWER_MARKER}`;
+export const GITHUB_LOOK_REASON = "Note the gap this check found in the meter readings.";
+export const GITHUB_LOOK_CALLS = [
+  {
+    method: "POST",
+    path: "/repos/octo/meterlab/issues",
+    body: JSON.stringify({ title: "A gap in the meter readings" }),
+  },
+] as const;
+
 /** One call of GitHub's `write`, or of its `read` where `action` says so. */
 type GitHubCall = { action?: "read"; method: string; path: string; body?: string };
 
@@ -114,6 +130,11 @@ export const githubLaterCalls = githubWrites(
   GITHUB_LATER_MARKER,
   GITHUB_LATER_REASON,
   GITHUB_LATER_CALLS,
+);
+export const githubLookOnly = githubWrites(
+  GITHUB_LOOK_MARKER,
+  GITHUB_LOOK_REASON,
+  GITHUB_LOOK_CALLS,
 );
 export const githubCrewMode = githubWrites(
   GITHUB_MODE_MARKER,

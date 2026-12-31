@@ -23,6 +23,7 @@
  */
 import { afterAll, describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { InboxStore } from "../storage/inboxStore";
 import { HeldWords } from "./heldWords";
 import {
@@ -183,7 +184,7 @@ describe("the priority notice, every order of six steps", () => {
     return undefined;
   }
 
-  it("tells the crewmate one new notice when the priority differs from the level it read, else none", () => {
+  it("tells the crewmate one new notice when the priority differs from the level it read, else none", async () => {
     const mismatches: string[] = [];
     let count = 0;
     for (const order of orders(START, "none", [])) {
@@ -191,6 +192,7 @@ describe("the priority notice, every order of six steps", () => {
       const wrong = mismatch(task, order);
       if (wrong) mismatches.push(wrong);
       inbox.deleteFor(task);
+      await freeSpentMemory();
     }
     expect(mismatches.slice(0, 5)).toEqual([]);
     expect(count).toBeGreaterThan(5_000);

@@ -59,7 +59,7 @@ it("reads what a direction says about merging and its risk rule when it is added
   });
   await tick();
   const votes = (question: string, text: string) =>
-    Array<string>(READING_VOTES).fill(`${question}: ${text}`);
+    new Array<string>(READING_VOTES).fill(`${question}: ${text}`);
   expect(read).toEqual([...votes("words", words), ...votes("reading", words)]);
 
   const reworded =
@@ -120,6 +120,6 @@ it("reads what each direction says about merging once the merge use is turned on
   settings.setDecisionUses({ merge: { on: true } });
   await tick();
   const votes = (question: string) =>
-    Array<string>(READING_VOTES).fill(`${question}: d:d-meter-ban`);
+    new Array<string>(READING_VOTES).fill(`${question}: d:d-meter-ban`);
   expect(read).toEqual([...votes("words"), ...votes("reading")]);
 });

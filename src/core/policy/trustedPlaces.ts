@@ -1,3 +1,4 @@
+import { withoutSignIn } from "@shared/forge";
 import { git } from "../workspace/git";
 
 /**
@@ -19,23 +20,12 @@ export async function trustedPlaces(
   for (const line of listed.split("\n")) {
     const address = line.split(/\s+/)[1];
     if (!address) continue;
-    const bare = withoutCredentials(address);
+    const bare = withoutSignIn(address);
     places.add(bare);
     const host = hostOf(bare);
     if (host) places.add(host);
   }
   return [...places];
-}
-
-function withoutCredentials(address: string): string {
-  try {
-    const url = new URL(address);
-    url.username = "";
-    url.password = "";
-    return url.toString();
-  } catch {
-    return address;
-  }
 }
 
 /** A remote's host: from a URL, or from scp-like `user@host:path`. */

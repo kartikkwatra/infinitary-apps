@@ -52,7 +52,10 @@ export class EndedCards {
   private readonly cards = new Map<string, Card>();
 
   constructor(
-    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "moveEnded" | "putOffOf">,
+    private readonly store: Pick<
+      CardStore,
+      "markEnded" | "cardsWithThread" | "listEnded" | "moveEnded" | "putOffOf"
+    >,
     /** The open stack: its snapshot and its push. */
     private readonly open: {
       snapshot(): Card[];
@@ -249,16 +252,22 @@ export class EndedCards {
    * The stack the views draw, and only they: the stage's snapshot, which
    * every reader in the crew reads, less the cards a run card lists, with
    * what only the views draw (`open.drawn`), and the ended cards in their
-   * places.
+   * places, each saying whether its thread holds a line (`Card.hasThread`).
    */
   stack(): Card[] {
     const rows = this.open.runCardRows?.();
     const snapshot = this.open.snapshot();
     const listed = rows?.size ? snapshot.filter((card) => !rows.has(card.id)) : snapshot;
     const open = listed.map((card) => this.open.drawn?.(card) ?? card);
-    if (this.cards.size === 0) return open;
-    const all = [...open, ...[...this.cards.values()].map(endedView)];
+    if (this.cards.size === 0) return this.withThreadMarks(open);
+    const all = this.withThreadMarks([...open, ...[...this.cards.values()].map(endedView)]);
     return this.order ? this.order.sort(all) : all.sort(compareStack);
+  }
+
+  private withThreadMarks(cards: Card[]): Card[] {
+    if (cards.length === 0) return cards;
+    const threads = this.store.cardsWithThread(cards.map((card) => card.id));
+    return cards.map((card) => ({ ...card, hasThread: threads.has(card.id) }));
   }
 
   /** The ended cards as they ended, for the order the stack draws them in. */

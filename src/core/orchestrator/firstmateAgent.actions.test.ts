@@ -412,8 +412,8 @@ describe("FirstmateAgent", () => {
         title: "The fix is ready to settle",
         body: "<p>Keep the work for now.</p><ul><li>PR open, CI green.</li></ul>",
         actions: [
-          { id: "keep", label: "Keep", default: true },
-          { id: "discard", label: "Discard" },
+          { id: "keep", label: "Keep", follows: "Its author takes it from here.", default: true },
+          { id: "discard", label: "Discard", follows: "Its author takes it from here." },
         ],
         task_id: "t58",
       }),
@@ -471,8 +471,13 @@ describe("FirstmateAgent", () => {
       title: "The thread settings were prototyped, but never built",
       body: "<p>The prototype task closed after the prototype.</p><p>Nothing was built.</p>",
       actions: [
-        { id: "build-now", label: "Build it now", default: true },
-        { id: "leave-it", label: "Leave it" },
+        {
+          id: "build-now",
+          label: "Build it now",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "leave-it", label: "Leave it", follows: "Its author takes it from here." },
       ],
     };
     // Emit and click agree: the decision is refused with its ways out...

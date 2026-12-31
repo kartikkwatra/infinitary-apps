@@ -137,6 +137,8 @@ Demandez à votre second de copier une procédure intégrée, par exemple « Co
 1. Votre second copie toute la procédure dans **Votre dossier de procédures**, sous un nouveau nom.
 2. La copie est listée sous **Les vôtres** et démarre désactivée, donc rien ne change encore.
 3. Modifiez la copie vous-même, ou demandez à votre second de la modifier.
+   Règles de test, Niveaux de soin et Nommage des commits et des demandes de tirage gardent des règles à part, plus courtes, pour les équipiers qui modifient vos projets, dans les fichiers dont le nom commence par `builder`.
+   Faites aussi votre modification à cet endroit, sinon ces équipiers ne la suivront pas.
 4. Activez la copie.
    La procédure intégrée se désactive au même moment.
 

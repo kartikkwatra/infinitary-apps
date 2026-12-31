@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "它的船員停止了這個任務並移到待辦清單：{why}。它在等待：{until}。工作會保留。",
   "taskBacklogReviewStopped": "它的審查 {review} 停止了這個任務並移到待辦清單：{why}。它在等待：{until}。工作會保留。",
+  "taskBacklogSavedPlan": "你儲存了這項計畫。它在待辦清單中等你重新開啟。",
   "taskBacklogStartedOnReason": "你的大副從待辦清單重新開始了這個任務：{reason}。它的船員會在同一段對話中繼續。",
   "taskBacklogStartedOnReasonHeld": "你的大副從待辦清單重新開始了這個任務：{reason}。應用程式在它的回合中意外停止了兩次，所以這個回合會一直暫停，直到你的大副給它指引、重新開始它或移走它。",
   "taskBacklogStartedOnWords": "你的大副依照你的話從待辦清單重新開始了這個任務：「{words}」。它的船員會在同一段對話中繼續。",
@@ -120,6 +121,7 @@
   "taskHoldCostLimit": "費用上限",
   "taskHoldDecisions": "未決的決定",
   "taskHoldLoadLine": "繁重執行的排隊",
+  "taskHoldOtherBranch": "工作要合入的分支",
   "taskHoldParts": "未完成的部分",
   "taskHoldProof": "交付證明",
   "taskHoldRetired": "已停用的項目",
@@ -240,10 +242,17 @@
   "taskRecordRenewedTools": "它已轉到新的對話，因為之前的對話開始時所用的工具有了變化。之前的對話已保留。",
   "taskRecordRenewedUpdate": "它已轉到新的對話，因為應用程式已更新。之前的對話已保留。",
   "taskRecordStartAgainRoom": "自動重新開始：執行處的訂閱方案現在有餘裕了",
+  "taskReopenPlanAsk": "重新開啟 {key} 的計畫嗎？它的卡片會帶著你先前的選擇回來。在你做出選擇前不會建置任何內容。",
+  "taskReopenPlanDetail": "它的卡片會帶著你先前的選擇回來。暫時不會建置任何內容。",
+  "taskReopenPlanDone": "{key} 已重新開啟。它的卡片正在回來。",
+  "taskReopenPlanFirst": "這項計畫已儲存。要繼續，請重新開啟計畫。",
+  "taskReopenedPlanFirstmate": "你的大副重新開啟了這項計畫。它的卡片回來了，在你做出選擇前不會建置任何內容。",
+  "taskReopenedPlanYou": "你重新開啟了這項計畫。它的卡片回來了，在你做出選擇前不會建置任何內容。",
   "taskStartAnywayCritical": "{computer} 的記憶體嚴重不足。開始這個任務可能會讓它變慢。",
   "taskStartAnywayMemory": "{computer} 的可用記憶體不多。開始這個任務可能會讓它變慢。",
   "taskStartAnywayProcessor": "{computer} 正忙於其他工作。開始這個任務可能會讓它變慢。",
   "taskStartAnywayWarning": "{computer} 的記憶體不足。開始這個任務可能會讓它變慢。",
+  "taskStartWaitsBudget": "{task} 在等 {name} 上 {provider} {budget}的預算，將在 {time} 重設。重設後它會自動開始，絕不會改在{here}上執行。",
   "taskStartWaitsTag": "暫時無法開始 {task}：當其專案的某個標籤包含它所等待的全部已合併工作時，它才會開始。",
   "taskStartWithFirstmate": "{task} 已交給你的大副：它用自己的工具完成這項工作，所以不會有船員開始它。",
   "taskStatusAnswerReady": "答案已準備好",
@@ -270,6 +279,7 @@
     "other": "由它的 {count} 個部分進行工作"
   },
   "taskStatusRunningOnGithub": "正在 GitHub 上執行",
+  "taskStatusSavedPlan": "已儲存，等你重新開啟計畫",
   "taskStatusStartedInBacklog": "已開始。它的工作在等你按「開始」",
   "taskStatusStartsOnStart": "你按下「開始」時開始",
   "taskStatusStartsWhenReady": "準備好後自動開始",
@@ -339,6 +349,7 @@
   "taskWaitBackgroundRunningSince": "背景工作，自 {time} 起執行中",
   "taskWaitBackgroundWork": "背景工作",
   "taskWaitBacklog": "等待開始",
+  "taskWaitBudget": "{provider} {budget}的預算",
   "taskWaitChainUntil": "正在等待 {on}。{end} 等到 {time}",
   "taskWaitChainUpdate": "正在等待 {on}。{end} 在等待應用程式更新",
   "taskWaitChainVia": "正在等待 {on}，它在等待 {end}",
@@ -364,5 +375,6 @@
   "taskWaitOnUntil": "正在等待 {on}。它等到 {time}",
   "taskWaitOnUpdate": "正在等待 {on}。它在等待應用程式更新",
   "taskWaitScheduledContinuation": "排定繼續",
-  "taskWaitScheduledStart": "排定開始"
+  "taskWaitScheduledStart": "排定開始",
+  "taskWaitsBudgetThere": "{task} 在等 {name} 上 {provider} {budget}的預算，將在 {time} 重設。"
 }

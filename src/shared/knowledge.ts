@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { directionChangeTextSchema } from "./directionText";
-import { KNOWLEDGE_ID_IN_TEXT, KNOWLEDGE_REFS_MAX, scopeSchema } from "./knowledgeReadArgs.ts";
+import {
+  DIRECTION_ID_IN_TEXT,
+  DIRECTION_REVISION_MARK,
+  KNOWLEDGE_ID_IN_TEXT,
+  KNOWLEDGE_REFS_MAX,
+  type KnowledgeDirectionAsk,
+  knowledgeDirectionAskSchema,
+  scopeSchema,
+} from "./knowledgeReadArgs.ts";
 
 /**
  * The knowledge browser's reads (docs/knowledge.md, "The browser"): what
@@ -530,6 +538,31 @@ export const KNOWLEDGE_STANDING_WORDS: Record<KnowledgeStanding, string> = {
   retired: "Retired",
 };
 
+const MARKED_RUN = new RegExp(
+  `<[^<>]*\\s${DIRECTION_REVISION_MARK}="(\\d{1,9})"[^<>]*>([^<]*)`,
+  "g",
+);
+
+/** Every direction a card's body names: each marked host line's at its revision, then each id as written. */
+export function directionAsksIn(html: string): KnowledgeDirectionAsk[] {
+  const asks = new Map<string, KnowledgeDirectionAsk>();
+  const add = (text: string, revision?: number) => {
+    for (const [id] of text.matchAll(new RegExp(DIRECTION_ID_IN_TEXT, "g"))) {
+      const key = directionRefKey(id, revision);
+      if (asks.size < KNOWLEDGE_REFS_MAX && !asks.has(key))
+        asks.set(key, { id, ...(revision ? { revision } : {}) });
+    }
+  };
+  for (const [, revision, words] of html.matchAll(MARKED_RUN)) add(words ?? "", Number(revision));
+  add(html);
+  return [...asks.values()];
+}
+
+/** One ask's name among a body's: the id, and `@` its revision when a host line named one. */
+export function directionRefKey(id: string, revision?: number): string {
+  return revision ? `${id}@${revision}` : id;
+}
+
 export function knowledgeIdsIn(text: string): string[] {
   const ids: string[] = [];
   for (const match of text.matchAll(new RegExp(KNOWLEDGE_ID_IN_TEXT, "g"))) {
@@ -554,13 +587,36 @@ export const knowledgeRefSchema = z.object({
 });
 export type KnowledgeRef = z.infer<typeof knowledgeRefSchema>;
 
+/** A standing direction a card body names, as its summary shows it. */
+export const knowledgeDirectionRefSchema = z.object({
+  /** What the body wrote, and the revision its host line read. */
+  asked: knowledgeDirectionAskSchema,
+  /** The direction's whole id, without its `d:`. */
+  id: z.string(),
+  scope: scopeSchema,
+  scopeName: z.string(),
+  authority: z.enum(["instruction", "advice"]),
+  /** The revision `text` is from: the asked one while the history holds it, else the current one. */
+  revision: z.number().int().positive(),
+  text: z.string(),
+  /** Whether the direction got new words, or a new scope, after `revision`. */
+  revised: z.boolean(),
+  retired: z.boolean(),
+});
+export type KnowledgeDirectionRef = z.infer<typeof knowledgeDirectionRefSchema>;
+
 /**
  * `knowledge.refs`: the entries among `ids` that a collection the window
  * reads holds, in the order asked; an id no such collection holds is left
  * out, exactly as one that does not exist.
  */
 export const knowledgeRefsSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("ready"), refs: z.array(knowledgeRefSchema) }),
+  z.object({
+    state: z.literal("ready"),
+    refs: z.array(knowledgeRefSchema),
+    /** The asked directions the reader may see, in the order asked; absent when none was asked. */
+    directions: z.array(knowledgeDirectionRefSchema).optional(),
+  }),
   unavailableSchema,
 ]);
 export type KnowledgeRefs = z.infer<typeof knowledgeRefsSchema>;

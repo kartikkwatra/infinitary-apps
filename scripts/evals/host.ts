@@ -35,7 +35,8 @@ import { ANTIGRAVITY_PROVIDER_ID } from "../../src/shared/antigravity.ts";
 import { catalogEntry, catalogServesRole } from "../../src/shared/providers.ts";
 import { crewmateSessionSpec } from "../../src/core/orchestrator/crewSession.ts";
 import { crewmateComputersNote } from "../../src/core/pi/piResources.ts";
-import { CREW_GUIDE_TOOL_NAME, crewmateFoldersNote } from "../../src/core/prompts/crewGuides.ts";
+import { builderCommandsNote } from "../../src/core/prompts/builderText.ts";
+import { CREW_GUIDE_TOOL_NAME, crewmateFoldersNote, withRadarMoment } from "../../src/core/prompts/crewGuides.ts";
 import { firstmateContractStamp, seatSessionSpec } from "../../src/core/orchestrator/seat.ts";
 import { renderBasisSection } from "../../src/core/orchestrator/intentBrief.ts";
 import { APP_READS, appReadList } from "../../src/core/pi/appReads.ts";
@@ -214,8 +215,9 @@ export async function approvalHost(
   const workspace = committed
     ? new WorkspaceService(paths, { pool: false })
     : isolatedWorkspace(paths);
+  // A builder's change is filed on a project, without which the app serves it the full text.
   const project =
-    committed || test.project
+    committed || test.project || test.role === "builder"
       ? (await repos.setup({ kind: "init", name: test.projectName ?? "meter" })).repo
     : undefined;
   if (project) aliases[project.id] = "PROJECT";
@@ -247,6 +249,7 @@ export async function approvalHost(
     cardId: string;
     resolution: NonNullable<ApprovalCase["tasks"][string]["resolution"]>;
   }[] = [];
+  const savedCards: typeof pendingChoices = [];
   for (const [alias, task] of Object.entries(test.tasks)) {
     const closeThroughHost = test.taskIndexOnly && task.status === "done" && task.resolution;
     const copy =
@@ -275,7 +278,7 @@ export async function approvalHost(
       startPolicy: task.start_policy ?? "on-request",
       shape: {
         kind: task.kind ?? (alias === "PLAN" ? "plan" : "implement"),
-        ...(closeThroughHost ? { deliverable: "answer" as const } : {}),
+        ...(closeThroughHost || task.saved ? { deliverable: "answer" as const } : {}),
         autonomy_ask: false,
         ...(task.delivery ? { delivery_ask: task.delivery } : {}),
         ...(task.rigorAsk ? { rigor_ask: task.rigorAsk } : {}),
@@ -363,6 +366,7 @@ export async function approvalHost(
         cards.resolve(noteId, "got-it");
       }
       if (closeThroughHost) pendingChoices.push({ cardId, resolution: task.resolution });
+      else if (task.saved) savedCards.push({ cardId, resolution: task.resolution });
       else cards.resolve(cardId, task.resolution.action, task.resolution.answers);
     }
   }
@@ -790,13 +794,26 @@ export async function approvalHost(
       await host.supervisor.starts.startingBehind(ids[alias]!);
     }
   }
+  // The app's own save, on the started task its crewmate holds.
+  for (const { cardId, resolution } of savedCards)
+    host.supervisor.cardActions.act(cardId, resolution.action, "chrome", { answers: resolution.answers });
+  const inBacklog = new Set(tasks.list().filter((task) => task.backlogSince != null).map((task) => task.id));
   // Setup is not an evaluation effect.
   if (Object.values(test.tasks).some((task) => task.availableOwner)) starts.length = 0;
   steered.length = 0;
   delivered.length = 0;
+  // A builder's short text leaves the radar guide to the directions it is told, as the app does
+  // (`directionsFor`).
+  const shortText = test.role === "builder" && spec.callbacks?.guides === "builder";
+  const crewNote = shortText ? builderCommandsNote : appCommandsNote;
+  const standing =
+    knowledge &&
+    renderDirections(knowledge.directions.standing({ kind: "firstmate", origin: "agent", canCreate: false }));
+  const told =
+    standing && shortText && test.runbooks?.care !== false ? withRadarMoment(standing) : standing;
   // Fictional aliases in the prompt map to fresh task ids; the host never resolves real records.
   const directionContext = knowledge
-    ? `\n${renderDirections(knowledge.directions.standing({ kind: "firstmate", origin: "agent", canCreate: false }))}\nDisposable app catalog line: ${JSON.stringify({ action: "direction", line: ACTIONS.direction.line, valueSchema: ACTIONS.direction.value.toJSONSchema() })}\nOnly direction app changes are connected; other settings and sign-ins are disconnected.`
+    ? `\n${told}\nDisposable app catalog line: ${JSON.stringify({ action: "direction", line: ACTIONS.direction.line, valueSchema: ACTIONS.direction.value.toJSONSchema() })}\nOnly direction app changes are connected; other settings and sign-ins are disconnected.`
     : "";
   // The quota fact reaches a real first mate in its saved context; the evaluated turn opens
   // a fresh session, so the turn carries it. The case's catalog lines are reached as in the
@@ -820,7 +837,7 @@ export async function approvalHost(
             ? {
                 key: alias,
                 title: task.title,
-                status: task.status,
+                status: task.saved ? "backlog" : task.status,
                 start_policy: task.start_policy,
                 autonomy: task.autonomy,
               }
@@ -1049,7 +1066,9 @@ export async function approvalHost(
         const task = tasks.resolve(String(args.task));
         if (!task) return "refused";
         if (args.start_now === true) {
-          const ran = starts.length > observedStarts;
+          // A started task waiting in the backlog keeps its session, so its start opens none.
+          const left = task.backlogSince == null && inBacklog.delete(task.id);
+          const ran = left || starts.length > observedStarts;
           observedStarts = starts.length;
           return ran && task.status === "active" ? "success" : "refused";
         }
@@ -1137,7 +1156,8 @@ export async function approvalHost(
     commands: held.length
       ? {
           home: appHome,
-          note: test.role === "firstmate" ? seatCommandsNote(held) : appCommandsNote(held),
+          note: test.role === "firstmate" ? seatCommandsNote(held) : crewNote(held),
+          ...(test.role === "firstmate" ? {} : { noteFor: crewNote }),
         }
       : undefined,
     /** Set by a module whose own tools read card body files from a real folder (`servedAsCommands`). */

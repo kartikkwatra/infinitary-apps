@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "rested-task-stays-idle-there",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task waiting on another computer no longer goes back to Working by itself",
+      "body": "A task running on another of your computers could show Working for about 20 minutes after its crewmate had stopped, such as while an approved change waited to merge. A message you sent it in that time waited just as long. The task now stays as it is until there is work, and your message starts it at once.",
+      "noPicture": "No view changes; the fix stops a wrong Working status and the wait it caused.",
+      "noDocsSite": "The docs site already says a task shows Working only while its crewmate works; this fix makes that hold.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

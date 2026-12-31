@@ -170,13 +170,18 @@ const LABEL: Record<CustodySlot, string> = {
   "authority-head": "Infinitary Secrets rules check",
   // i18n-exempt: an item's name in the person's keyring, kept beside its English siblings' names
   "task-uses-head": "Infinitary Secrets task access check",
+  // i18n-exempt: an item's name in the person's keyring, kept beside its English siblings' names
+  "project-uses-head": "Infinitary Secrets project access check",
+  // i18n-exempt: an item's name in the person's keyring, kept beside its English siblings' names
+  "standby-locks-head": "Infinitary Secrets copies check",
   "post-quantum": "Infinitary Standby Secrets post-quantum lock",
   "forge-sign-ins": "Infinitary sign-ins where projects live",
 };
 /**
- * What Unlock and setup wait on. `task-uses-head` is left out: it is missing
- * until the first task allowance, and a missing item here asks for the default
- * keyring. Where it alone reads locked, a kept allowance asks again.
+ * What Unlock and setup wait on. `task-uses-head`, `project-uses-head` and
+ * `standby-locks-head` are left out: each is missing until it is first made,
+ * and a missing item here asks for the default keyring. Where only one of them
+ * reads locked, a kept yes asks again, or a copy's locks wait to be saved.
  */
 const SLOTS: readonly CustodySlot[] = ["root", "authority-head"];
 

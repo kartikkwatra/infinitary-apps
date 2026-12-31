@@ -32,6 +32,36 @@ const MAX_VALIDATION_TEXT_BYTES = 1024 * 1024;
 const TEXT_EXTENSIONS = [".txt", ".json", ".log"];
 const PICTURE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp"];
 const RECORDING_EXTENSIONS = CARD_MEDIA_KINDS.map((kind) => `.${kind}`);
+const hasByteOrderMark = (bytes: Buffer) =>
+  (bytes[0] === 0xff && bytes[1] === 0xfe) ||
+  (bytes[0] === 0xfe && bytes[1] === 0xff) ||
+  (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf);
+/**
+ * A kept transcript's display text, decoded from its
+ * exact bytes by their byte order mark: UTF-16 LE (FF FE), UTF-16 BE (FE FF),
+ * UTF-8 with or without EF BB BF. The bytes stay as selected.
+ */
+export function transcriptText(bytes: Buffer): string {
+  const utf16 =
+    bytes[0] === 0xff && bytes[1] === 0xfe
+      ? "utf-16le"
+      : bytes[0] === 0xfe && bytes[1] === 0xff
+        ? "utf-16be"
+        : undefined;
+  let text: string;
+  try {
+    text = new TextDecoder(utf16 ?? "utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(
+      "Validation transcripts must be UTF-8 text, or UTF-16 text that starts with its byte order mark.",
+    );
+  }
+  if (text.includes("\0"))
+    throw new Error(
+      "Validation transcripts must be text, not binary data: keep UTF-8, or UTF-16 that starts with its byte order mark.",
+    );
+  return text;
+}
 /** Keep selected proof with the existing contained picture/media owner, not seven-day scratch. */
 export async function keepValidationEvidence(
   input: LiveValidationInput,
@@ -77,9 +107,7 @@ export async function keepValidationEvidence(
         throw new Error(
           `Selected text across this validation report is ${servedNumber(textTotal)} bytes, over the ${servedNumber(MAX_VALIDATION_TEXT_BYTES)}-byte (1 MB) limit; keep smaller excerpts or fewer text files.`,
         );
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (text.includes("\0"))
-        throw new Error("Validation transcripts must be text, not binary data.");
+      const text = transcriptText(bytes);
       const sha256 = digest(bytes);
       const name = `${root.taskId}-${sha256}${extension}`;
       await mkdir(root.dir, { recursive: true });
@@ -155,13 +183,18 @@ function keptPath(path: string): string {
   }
 }
 
-/** The last send boundary is synchronous: it must not yield between its guard and dispatch. */
+/**
+ * The last send boundary is synchronous: it must not yield between its guard and dispatch.
+ * Answers whether a kept transcript starts with a byte order mark, which a home that
+ * predates `transcript-byte-order-marks` cannot verify.
+ */
 export function verifyKeptValidationEvidenceSync(
   evidence: ValidationEvidence[],
   dir: string,
   taskId: string,
-): void {
-  if (!evidence.length) return;
+): boolean {
+  let marked = false;
+  if (!evidence.length) return marked;
   const home = keptPath(dir);
   let total = 0;
   let textTotal = 0;
@@ -210,24 +243,22 @@ export function verifyKeptValidationEvidenceSync(
       const bytes = readFileSync(path);
       if (file === item.file && bytes.length !== item.bytes)
         throw new Error("Kept proof has a different byte count.");
-      if (
-        file === item.file &&
-        item.text !== undefined &&
-        !bytes.equals(Buffer.from(item.text, "utf8"))
-      )
+      if (file === item.file && item.text !== undefined && transcriptText(bytes) !== item.text)
         throw new Error("The transcript does not match the kept bytes.");
       if (file === item.file && text) {
         textTotal += bytes.length;
         if (textTotal > 1024 * 1024)
           throw new Error("Kept transcripts exceed 1 MB in this report.");
-        const transcript = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        if (bytes.length > 1024 * 1024 || transcript.includes("\0"))
+        if (bytes.length > 1024 * 1024)
           throw new Error("Kept transcripts must be text of at most 1 MB.");
+        transcriptText(bytes);
       }
       if (digest(bytes) !== expected)
         throw new Error("Kept validation proof changed; record and review fresh evidence.");
+      if (file === item.file && text && hasByteOrderMark(bytes)) marked = true;
     }
   }
+  return marked;
 }
 
 /**
@@ -273,9 +304,7 @@ export function readKeptValidationEvidence(
         throw new Error("Keep only selected text of at most 1 MB.");
       const bytes = readFileSync(path);
       if (bytes.length !== item.bytes) throw new Error("The transcript changed during its read.");
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (text.includes("\0")) throw new Error("The transcript is not text.");
-      return { ...item, text };
+      return { ...item, text: transcriptText(bytes) };
     } catch {
       return {
         ...item,

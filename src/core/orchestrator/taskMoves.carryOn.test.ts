@@ -6,6 +6,7 @@
  * resets, when only a lower level has room. Each case drives the
  * supervisor's own door (`TaskMoves.requestMove`) over the real router.
  */
+import type { AccountBudget } from "@shared/budget";
 import { offeringKey } from "@shared/modelSlots";
 import { resetWhen } from "@shared/modelWhy";
 import { describe, expect, it, vi } from "vitest";
@@ -23,10 +24,15 @@ fakeCrewTimersEachTest();
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The Grok account the task runs on, spent until `resetsAt`. */
-const spentGrok = (resetsAt: number) => ({
+const spentGrok = (resetsAt: number, budget?: AccountBudget) => ({
   cutOff: (accountId: string) =>
     accountId === "acct-grok"
-      ? { class: "no_headroom" as const, since: Date.now(), resetsAt }
+      ? {
+          class: "no_headroom" as const,
+          since: Date.now(),
+          resetsAt,
+          ...(budget ? { budget } : {}),
+        }
       : undefined,
   providerName: () => "xAI",
 });
@@ -333,6 +339,38 @@ describe("a carry-on move", () => {
         ),
       ),
     );
+  });
+
+  // Outside issue #3155: the person's own spent budget was called the provider's allowance.
+  it("names the spending budget it moved off, and the one that keeps it waiting, with the amount", async () => {
+    const resetsAt = Date.now() + 7 * DAY;
+    const budget = { usd: 10, period: "week" } as const;
+    const moved = await startedOnGrok({ serveability: spentGrok(resetsAt, budget) });
+    await endTurn(moved.opened[0] as FakeCrewmate, moved.taskId, "Started on the meter.");
+    moved.left.set(offeringKey(grok), 0);
+
+    expect((await moved.supervisor.turns.unstick(moved.taskId, "move")).ok).toBe(true);
+
+    await vi.waitFor(() =>
+      expect(moved.tasks.timeline(moved.taskId).map((event) => event.text)).toContainEqual(
+        expect.stringMatching(/: xAI's budget of \$10 a week is spent until .+$/),
+      ),
+    );
+
+    const waits = await startedOnGrok({ serveability: spentGrok(resetsAt, budget) });
+    await endTurn(waits.opened[0] as FakeCrewmate, waits.taskId, "Started on the meter.");
+    for (const model of [grok, sol, sonnet]) waits.left.set(offeringKey(model), 0);
+    const key = waits.tasks.get(waits.taskId)?.key;
+
+    const answer = await waits.supervisor.moves.requestMove(waits.taskId, {
+      by: "firstmate",
+      carryOn: true,
+    });
+
+    expect(answer).toEqual({
+      ok: false,
+      text: `No model for high work can take ${key} "Build the meter" now, so it stays where it runs and the captain's spending budget of $10 a week on its account resets at ${formatServedLocalTime(resetsAt)}.`,
+    });
   });
 
   // Goal (1): "refusals name what passes".

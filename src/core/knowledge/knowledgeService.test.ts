@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type KnowledgeActor, PRIVATE_SCOPE, scopesFor } from "./access";
 import { type KnowledgeProject, KnowledgeService } from "./knowledgeService";
@@ -583,6 +583,35 @@ describe("KnowledgeService", () => {
     expect(write.text).toContain("newer version");
     expect(snapshot()).toEqual(before);
   });
+
+  // INF-19546 point 8, for outside issue #2897.
+  it.runIf(process.getuid?.() !== 0)(
+    "reads the collection again once the folder its check needs is mended, with no restart",
+    async () => {
+      const dir = scratchDir("fm-knowledge-copy-");
+      const writer = fixture({ dir });
+      await seedConcepts(writer);
+      const saved = writer.service.count([ALPHA.id]);
+      writer.service.close();
+      const reader = fixture({ dir });
+      const temp = join(scratchDir("fm-knowledge-temp-"), "gone");
+      vi.stubEnv("TMPDIR", temp);
+      chmodSync(dir, 0o555);
+      try {
+        const unavailable = reader.service.availability();
+        expect(unavailable).toMatchObject({ state: "unavailable" });
+        expect(JSON.stringify(unavailable)).toContain(temp);
+        expect(JSON.stringify(unavailable)).not.toContain("newer version");
+        mkdirSync(temp);
+        chmodSync(dir, 0o755);
+        expect(reader.service.availability()).toEqual({ state: "ready" });
+        expect(reader.service.count([ALPHA.id])).toBe(saved);
+      } finally {
+        chmodSync(dir, 0o755);
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it("purges the whole collection, its folder included", async () => {
     const dir = scratchDir("fm-knowledge-purge-");

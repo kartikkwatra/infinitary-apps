@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "browser-any-device",
+      "kind": "feature",
+      "title": "Let any device open your web address",
+      "body": "Beside the address in Control from a web browser, a switch lets any device open it, with no Tailscale app on that device. It is off until you turn it on. While it is on, strangers can reach your first mate's page too; on or off, only a browser you connect with a one-use code gets in. Settings -> Devices says when this computer is open to the internet.",
+      "area": "devices",
+      "picture": {
+        "dark": "browser-any-device-dark.webp",
+        "light": "browser-any-device-light.webp",
+        "alt": "Settings, Devices with your web address open: a code to scan, the address with Copy link, and under them the switch Let any device open your web address, on"
+      },
+      "docsSite": ["your-other-computers", "what-leaves-your-computer", "a-computer-with-no-screen"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

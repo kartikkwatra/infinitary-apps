@@ -42,8 +42,9 @@ name: ci
 # A push to main starts none of these jobs (INF-2340): main.yml's full check
 # runs the same commands in verify.yml's linux-checks lane and its Linux test
 # groups, every probe included.
-# Which Linux machines (INI-9's plan, approved by the captain): every job
-# runs on the label the repository variable LINUX_RUNNER names - the
+# Which Linux machines (INI-9's plan, approved by the captain): every job but
+# focused-files, which always runs on GitHub's hosted ubuntu-24.04, runs on
+# the label the repository variable LINUX_RUNNER names - the
 # placement service's shell-pc-linux, a fresh VM per job on the Windows PC,
 # five at once - and on GitHub's hosted ubuntu-24.04 when it is unset.
 # The repository variable LINUX_QUEUES (DOP-251's plan) can send a job's
@@ -57,10 +58,11 @@ name: ci
 # pnpm cache (DOP-66 fix 1).
 # An outside contributor's pull request (docs/public-ci.md, "Outside
 # contributors") runs only on GitHub's own machines, whatever the variables
-# say: these jobs on hosted Ubuntu, and contributors.yml's run of the swept
-# batch's tests, its edited journeys' rounds and its Windows build on hosted
-# Ubuntu, Mac and Windows. The fresh
-# Windows 11 check waits for the next alpha's release check; the signed
+# say: these jobs on hosted Ubuntu, contributors.yml's run of the swept
+# batch's Linux tests, its edited journeys' rounds and its Windows build on
+# hosted Ubuntu and Windows, and contributors-mac.yml's of the batch's Mac
+# tests on hosted Macs. The fresh
+# Windows check waits for the next alpha's release check; the signed
 # installer checks, signing and TestFlight run only from main. A pull request runs the
 # check files it carries, so GitHub's hold on each outside run until a review
 # passed it, not this routing, keeps a contributor off the project's machines.
@@ -90,6 +92,18 @@ on:
         required: false
         type: string
         default: ""
+      # A held batch's repair checks a likely second failure on one exact
+      # version, and marks no commit (docs/testing/first-repair.md).
+      focused_version:
+        description: Run only focused_files on this full commit, which a branch holds, as a diagnostic that marks nothing; send it on main
+        required: false
+        type: string
+        default: ""
+      focused_files:
+        description: Up to 8 unit test files by path, separated by spaces, that focused_version runs three rounds each
+        required: false
+        type: string
+        default: ""
   # Each push of a task's branch; the app's own batch branches
   # (infinitary-batch/*), check-only branches (tmp/**) and main start nothing
   # here (docs/testing.md, "A diagnostic branch").
@@ -107,8 +121,10 @@ permissions:
   actions: read
 
 concurrency:
-  # A request for one version's rounds never cancels another version's.
-  group: ci-${{ github.ref }}${{ inputs.edited_rounds && format('-rounds-{0}', inputs.edited_rounds) }}
+  # A request for one version's rounds never cancels another version's, and a
+  # focused one, whose file list can pass GitHub's limit on a group's name,
+  # cancels nothing.
+  group: ci-${{ github.ref }}${{ inputs.edited_rounds && format('-rounds-{0}', inputs.edited_rounds) }}${{ (inputs.focused_version || inputs.focused_files) && format('-focused-{0}', github.run_id) }}
   cancel-in-progress: true
 
 # A git fetch that stops receiving data never fails on its own. git gives up
@@ -147,7 +163,7 @@ jobs:
   # repository itself into the default branch, which the swept batch checks
   # whole. A branch push starts parts 1–4 without waiting for the list.
   code-checks:
-    if: ${{ !inputs.edited_rounds && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
+    if: ${{ !inputs.edited_rounds && !inputs.focused_version && !inputs.focused_files && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
     name: ${{ github.event_name == 'pull_request' && 'Pull request · Code checks (Linux)' || github.event_name == 'push' && 'Branch push · Code checks (Linux)' || 'Manual request · Code checks (Linux)' }}
     # An outside contributor's pull request takes hosted Ubuntu before any variable.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
@@ -995,7 +1011,7 @@ jobs:
         timeout-minutes: 5
         env: &rounds-checkout-env
           TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.edited_rounds }}
+          VERSION: ${{ inputs.edited_rounds || inputs.focused_version }}
         run: &rounds-checkout-run |
           if ! [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error title=Not a full commit::edited_rounds takes the 40 characters of a pushed commit."
@@ -1145,10 +1161,122 @@ jobs:
               target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
             });
 
+  # A held batch's repair names the unit test files another task's report saw
+  # fail and the exact version to run them on (docs/testing/first-repair.md).
+  # The run stands on main's commit, or on a tmp/ branch's own while this
+  # request itself is being changed, and writes no status, so neither the held
+  # version nor the repair's gains a check from it.
+  focused-files:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.focused_version != '' || inputs.focused_files != '') }}
+    name: Manual request · Focused test files, diagnostic only (Linux)
+    # Never one of the project's own machines, whatever the runner variables say.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check what the request names
+        env:
+          VERSION: ${{ inputs.focused_version }}
+          FILES: ${{ inputs.focused_files }}
+          BESIDE: ${{ inputs.edited_rounds != '' || inputs.sweep || inputs.branch_check }}
+        run: |
+          refuse() {
+            echo "::error title=Focused request refused::$1"
+            exit 1
+          }
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || refuse "focused_version takes the 40 characters of a pushed commit."
+          [ -n "$FILES" ] || refuse "focused_files names the test files to run."
+          [ "$BESIDE" = false ] || refuse "A focused request names no other check of this workflow."
+          [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/tmp/* ]] || refuse "Send a focused request on main: on a change's branch its result would stand among that change's checks."
+          [ "$GITHUB_SHA" != "$VERSION" ] || refuse "This run stands on the version it names, so its result would stand among that version's checks. Send it on main."
+      # The same step in every workflow a request can name a version to;
+      # tests/requested-version.test.ts holds them equal and runs it.
+      - name: Check a branch of this project holds the requested version
+        timeout-minutes: 5
+        env:
+          VERSION: ${{ inputs.focused_version }}
+          SERVER: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          # The branches' and tags' commits alone: no file of any version, and
+          # nothing more once fetched (GIT_NO_LAZY_FETCH), since GitHub would
+          # hand out the named commit whoever holds it.
+          [ -n "$VERSION" ] || exit 0
+          git init --quiet "$RUNNER_TEMP/requested-version"
+          cd "$RUNNER_TEMP/requested-version"
+          git remote add origin "$SERVER/$REPOSITORY"
+          # The sign-in reaches git in its environment, never its command line.
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$SERVER/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            git fetch --quiet --filter=tree:0 origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          export GIT_NO_LAZY_FETCH=1
+          # The name as actions/checkout reads it: a full commit id, a branch
+          # or tag by its full name, or a short name of a branch, else of a
+          # tag. Any other full name, refs/pull/ among them, is no branch's.
+          case "$VERSION" in
+            refs/heads/*) commit="refs/remotes/origin/${VERSION#refs/heads/}" ;;
+            refs/tags/*) commit="$VERSION" ;;
+            [Rr][Ee][Ff][Ss]/*) commit= ;;
+            *)
+              if [[ "$VERSION" =~ ^[0-9a-fA-F]{40}$ ]]; then
+                commit="$VERSION"
+              elif git rev-parse --verify --quiet "refs/remotes/origin/$VERSION" > /dev/null; then
+                commit="refs/remotes/origin/$VERSION"
+              else
+                commit="refs/tags/$VERSION"
+              fi
+              ;;
+          esac
+          holder=
+          if [ -n "$commit" ]; then
+            holder=$(git for-each-ref --contains "$commit" --count=1 --format='%(refname:lstrip=3)' refs/remotes/origin 2> /dev/null) || holder=
+          fi
+          if [ -z "$holder" ]; then
+            echo "::error title=No branch holds the requested version::No branch of $REPOSITORY holds $VERSION, so this run checks nothing. A request checks only a version a branch of the project holds: push its branch, then request again. A pull request from another copy of the project runs its own checks on GitHub's machines (docs/public-ci.md, \"Outside contributors\")."
+            exit 1
+          fi
+          echo "Branch $holder holds $VERSION."
+      - name: Check this run stands on no change's branch
+        run: |
+          held=$(git -C "$RUNNER_TEMP/requested-version" for-each-ref --points-at "$GITHUB_SHA" --format='%(refname:lstrip=3)' refs/remotes/origin | grep -vE '^(main$|tmp/)' || true)
+          if [ -n "$held" ]; then
+            echo "::error title=Focused request refused::This run's commit is also the newest of ${held//$'\n'/, }, so its result would stand among that branch's checks. Send it on main."
+            exit 1
+          fi
+      - *rounds-checkout
+      - *checkout-wait
+      - *rounds-checkout-again
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Check the version holds each named test file
+        env: &focused-files-env
+          VERSION: ${{ inputs.focused_version }}
+          FILES: ${{ inputs.focused_files }}
+        run: node "$RUNNER_TEMP/rounds/scripts/focused-files.ts" --root "$GITHUB_WORKSPACE" --version "$VERSION" --files "$FILES"
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        # Scope Node headers to this install, never to Electron rebuilds.
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      # Every time, since test files outside tests/browser/ start it too.
+      - uses: ./.github/actions/browser-chromium
+      - uses: ./.github/actions/linux-test-tools
+      - name: Hide main's ref from the tests
+        run: git update-ref -d refs/remotes/origin/main
+      - name: Run each named test file three rounds
+        env: *focused-files-env
+        run: node "$RUNNER_TEMP/rounds/scripts/focused-rounds.ts" --root "$GITHUB_WORKSPACE" --version "$VERSION" --files "$FILES"
+        shell: *own-session
+        timeout-minutes: 60
+
   # The build and the critical path. A request builds; a change, and a
   # request that names branch_check, builds only when the paths step says so.
   build:
-    if: ${{ !inputs.edited_rounds && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
+    if: ${{ !inputs.edited_rounds && !inputs.focused_version && !inputs.focused_files && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
     name: ${{ github.event_name == 'pull_request' && 'Pull request · Build and critical path (Linux)' || github.event_name == 'push' && 'Branch push · Build and critical path (Linux)' || inputs.branch_check && 'Manual request · Build and critical path (Linux)' || 'Manual request · Build (Linux)' }}
     # An outside contributor's pull request takes hosted Ubuntu before any variable.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
@@ -1202,6 +1330,8 @@ jobs:
       # (docs/testing.md, "The critical path"). A change that edits it runs
       # it three rounds and alone, as any edited journey.
       - uses: ./.github/actions/linux-desktop
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.paths.outputs.build == 'true' }}
+      - uses: ./.github/actions/window-recorder
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.paths.outputs.build == 'true' }}
       - name: Critical-path journey
         id: critical-path

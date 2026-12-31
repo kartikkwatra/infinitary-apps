@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BuildIdentity } from "@shared/buildIdentity";
+import { CARDS_DELTA_CHANNEL, HeldCards } from "@shared/cardChanges";
 import {
   channelIn,
   FIRST_SPELLING,
@@ -65,6 +66,7 @@ import { localYesRefusalOf } from "../policy/localYes";
 import { dialHome } from "./dial";
 import { FIRST_HOME_NUMBER, type HeardTakeOver } from "./homeNumber";
 import { keptRoutes } from "./reachAnother";
+import type { AnswerWait, SlowAnswers } from "./slowAnswers";
 
 /** A window tells each of two homes with one number of the other (`tellTwoHomes`). */
 const STANDBY_OTHER_HOME = "inf:standby:other-home";
@@ -159,6 +161,12 @@ export type HomeLinkState = {
    * Absent until one answered.
    */
   readonly twoHomes?: { readonly name: string | null };
+  /**
+   * A click's answer went ahead of pushes still on their way (`after`,
+   * `answers-between-parts`), so what the click changed may be among them.
+   * Only while one is.
+   */
+  readonly behind?: boolean;
 };
 
 /** What one welcome said that a device keeps on its grant (`HomeLinkOptions.onWelcome`). */
@@ -380,6 +388,8 @@ export type HomeLinkOptions = {
   /** The destination's worker alone can confirm the same home installed beside it. */
   movedHere?: (moved: HomeMoved) => DeviceGrant | null;
   now?: () => number;
+  /** Notes each answer a window waited long for (docs/freeze-recorder.md, "A window's own waits"). */
+  slowAnswers?: SlowAnswers;
   /** Waits between attempts while the home is out of reach; the last repeats. */
   retryMs?: readonly number[];
   /** How often the device pings the home; nothing arriving from one ping to the next drops it. */
@@ -441,7 +451,7 @@ type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => vo
 type Named = { readonly once: string; readonly epoch: string; giveUp?: NodeJS.Timeout };
 
 /** A view's own request, and for a read the answer it holds to it (`held-answers`). */
-type Sent = Pending & { read?: HeldRead; named?: Named };
+type Sent = Pending & { read?: HeldRead; named?: Named; wait?: AnswerWait };
 
 /** A work request: asked again on each new connection until the home answers it. */
 type Asked = Pending & {
@@ -501,6 +511,8 @@ export class HomeLink {
   private welcomes = 0;
   /** This device's place: the newest push it holds, with every one before it. */
   private cursor: ConnectionCursor | undefined;
+  /** The newest push an answer went ahead of; the state says `behind` until this device holds it. */
+  private passed = 0;
   /** Whether the welcoming home numbers every push of a replay, a replaced one included. */
   private wholeReplays = false;
   private attempting = false;
@@ -761,10 +773,15 @@ export class HomeLink {
       let wire: { readonly bytesRead: number } | undefined;
       // A connection that skipped a push number hands on nothing after it.
       let holed = false;
+      const heldCards = new HeldCards();
       let endedHere: EndedHere | undefined;
       let welcomedAt = 0;
       // A long frame comes as parts when this hello listed `frame-parts`.
-      const parts = new FramePartsReader();
+      const { slowAnswers } = this.options;
+      slowAnswers?.connected();
+      const parts = new FramePartsReader(
+        slowAnswers && ((message, of) => slowAnswers.heard(message, of)),
+      );
       const out = new Outbox(socket, DEVICE_PACING);
       this.outboxes.set(socket, out);
       let heartbeat: NodeJS.Timeout | undefined;
@@ -880,25 +897,40 @@ export class HomeLink {
           return;
         }
         if (frame.t === "push") {
-          if (this.skipped(frame.seq)) {
+          const missed = this.skipped(frame.seq);
+          let channel = ownChannel(frame.channel);
+          let payload: unknown = frame.payload;
+          let astray = false;
+          if (!missed && channel === "inf:cards") heldCards.whole(frame.seq, payload);
+          else if (!missed && channel === CARDS_DELTA_CHANNEL) {
+            channel = "inf:cards";
+            payload = heldCards.changed(frame.seq, payload);
+            astray = payload === null;
+            if (astray)
+              console.warn(
+                `[home-link] push ${frame.seq} changed cards this window does not hold: dialing again for the whole list`,
+              );
+          }
+          // The place stays before a change that did not follow, so the replay brings the list whole.
+          if (missed || astray) {
             holed = true;
             endedHere = "hole";
             socket.terminate();
             return;
           }
           if (this.cursor) this.cursor = { epoch: this.cursor.epoch, seq: frame.seq };
-          // A replayed push a later whole list replaced moves the cursor and carries nothing.
-          if (ownChannel(frame.channel) !== REPLACED_PUSH_CHANNEL) {
+          // A replayed push a later whole list replaced moves the cursor and carries no list, only `by`, read below.
+          if (channel !== REPLACED_PUSH_CHANNEL) {
             try {
-              this.options.onPush(
-                ownChannel(frame.channel),
-                frame.payload,
-                frame.seq <= this.welcomedAt,
-              );
+              this.options.onPush(channel, payload, frame.seq <= this.welcomedAt);
             } catch {
               // One listener's failure is not the connection's.
             }
           }
+          // After the push was handed on, so a window hears it is caught up with that push in hand.
+          if (frame.by !== undefined && frame.seq <= this.passed)
+            this.passed = Math.max(this.passed, frame.by);
+          this.notePassed();
           if (frame.seq === this.welcomedAt) {
             try {
               this.options.onReplayed?.();
@@ -937,6 +969,10 @@ export class HomeLink {
           if (frame.ok) {
             // Said before the answer, so a window that hears both shows the change with it.
             if (frame.unconfirmed) this.options.onSaveUnconfirmed?.();
+            if (frame.after !== undefined) {
+              this.passed = Math.max(this.passed, frame.after);
+              this.notePassed();
+            }
             pending.resolve(!asked && sent?.read ? sent.read.answered(frame) : frame.value);
           } else if (frame.missed) pending.reject(wentMidRequest());
           else pending.reject(new HomeRefusalError(frame.error));
@@ -995,7 +1031,10 @@ export class HomeLink {
     // major 16 left a replaced whole list out of a replay, so only its live
     // pushes are counted (`skipped`).
     this.wholeReplays = speaksSince(frame.protocolVersion, FOLDED_INTO_16_SINCE);
-    if (!replay) this.cursor = { epoch: frame.epoch, seq: frame.seq };
+    if (!replay) {
+      this.cursor = { epoch: frame.epoch, seq: frame.seq };
+      this.passed = 0;
+    }
     this.welcomedAt = frame.seq;
     this.spelling = spellingFor(
       readSpellings(frame.spellings),
@@ -1030,6 +1069,7 @@ export class HomeLink {
       onHomeMac: frame.onHomeMac ?? this.current.onHomeMac,
       abilities: frame.abilities ?? null,
       controlOff: false,
+      behind: this.isBehind(),
     });
     try {
       this.options.onCaughtUp?.(frame.catchUp);
@@ -1370,6 +1410,7 @@ export class HomeLink {
       }
       const id = this.nextId++;
       this.pending.set(id, sent);
+      sent.wait?.sentAs(id);
       this.write(socket, JSON.stringify({ t: "outcome", id, of: named.once }));
     }
   }
@@ -1464,11 +1505,19 @@ export class HomeLink {
     );
     if (!packed) return Promise.reject(new Error(FRAME_REFUSAL));
     return new Promise((resolve, reject) => {
+      const wait = this.options.slowAnswers?.asked(channel, id);
       this.pending.set(id, {
-        resolve,
-        reject,
+        resolve: (value) => {
+          wait?.ended("answered");
+          resolve(value);
+        },
+        reject: (error) => {
+          wait?.ended(error instanceof HomeRefusalError ? "refused" : "lost");
+          reject(error);
+        },
         ...(read ? { read } : {}),
         ...(named ? { named } : {}),
+        ...(wait ? { wait } : {}),
       });
       for (const frame of packed.frames) this.write(socket, frame);
     });
@@ -1522,6 +1571,14 @@ export class HomeLink {
     this.wake();
   }
 
+  private isBehind(): boolean {
+    return this.cursor !== undefined && this.passed > this.cursor.seq;
+  }
+
+  private notePassed(): void {
+    this.update({ behind: this.isBehind() });
+  }
+
   /** A change of contact also records when the home was last heard. */
   private update(change: Partial<HomeLinkState>): void {
     const contactChanged = change.contact !== undefined && change.contact !== this.current.contact;
@@ -1543,6 +1600,7 @@ export class HomeLink {
       next.removed === this.current.removed &&
       sameAbilities(next.abilities, this.current.abilities) &&
       (next.controlOff ?? false) === (this.current.controlOff ?? false) &&
+      (next.behind ?? false) === (this.current.behind ?? false) &&
       next.twoHomes?.name === this.current.twoHomes?.name &&
       (next.twoHomes === undefined) === (this.current.twoHomes === undefined)
     )

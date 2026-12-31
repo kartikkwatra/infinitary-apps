@@ -65,7 +65,7 @@ import { endedUnsent, onceDraftsSettle } from "./cardDrafts";
 import { readCardsAgain } from "./cardsReadAgain";
 import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "./composer";
 import { withDraftAnswers } from "./draftSync";
-import { sendPress } from "./predictedCards";
+import { homeCardsOf, sendPress } from "./predictedCards";
 import { pressesSoFar } from "./presses";
 import type { ThreadLine } from "./pressLedger";
 import { messageProjectFilter } from "./projectFocus";
@@ -829,9 +829,18 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     },
     loadThread: (cardId) => {
       if (get().threads[cardId]) return;
+      // A card the home listed with no thread is drawn at once, never held
+      // blank behind a long list on a slow link (docs/renderer.md); the read
+      // still goes, so a line the list came too early for opens the thread.
+      const none = homeCardsOf(get()).some(
+        (card) => card.id === cardId && card.hasThread === false,
+      );
       // Claim the slot before the round trip so a re-render mid-flight does
       // not fire a second read for the same card.
-      set((s) => ({ threads: { ...s.threads, [cardId]: [] } }));
+      set((s) => ({
+        threads: { ...s.threads, [cardId]: [] },
+        ...(none ? { threadsLoaded: { ...s.threadsLoaded, [cardId]: true as const } } : {}),
+      }));
       void askThread(get, cardId, () => window.infinitary.cards.thread(cardId)).catch(() => {
         // An unreadable thread still releases the current card body.
         set((s) => ({ threadsLoaded: { ...s.threadsLoaded, [cardId]: true } }));

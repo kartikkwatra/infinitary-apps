@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "kept-job-next-task",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A job you asked to keep survives its task being carried on",
+      "body": "When another task carries a task's work on, or a stronger model retries it, a job you asked to keep, such as a nightly backup, now keeps running wherever the next task runs, and stays listed under Kept running. The next task's own close decides it: finished keeps the job, discarded removes it. Before, the job was removed when the next task ran on another computer or had not started. A retry on the same computer also keeps the servers and machines the first attempt started, instead of stopping them.",
+      "noPicture": "No screen changes: Kept running lists the job as it lists any other.",
+      "noDocsSite": "The Automation page already says Kept running shows jobs that keep running after their task closed; this fix makes it hold when another task carries the work on.",
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "kept-job-stays-removed",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A kept job you removed stays removed",
+      "body": "A job you removed or forgot under Kept running no longer comes back to the list after the app restarts, when it ran on another computer.",
+      "noPicture": "No screen changes: the list no longer brings back a job that was taken off it.",
+      "noDocsSite": "The Automation page already says how to remove a kept job; this fix makes the removal last.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

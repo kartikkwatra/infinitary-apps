@@ -311,6 +311,7 @@ async function serveStall(
       ...host,
       ending: supervisor.askEnding,
       waits: supervisor.waits,
+      savedPlans: () => supervisor.cards.putOffs.savedTasks(),
       capacity: capacityOf(stall, ids, beatAt),
     };
     beatHost = standing;

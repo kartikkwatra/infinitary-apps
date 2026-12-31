@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "look-only-tasks-ask",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A task you asked only for an answer always asks before it changes anything",
+      "body": "A task that was only meant to answer now asks before each change or send it makes on GitHub, GitLab or another integration, even where you chose Always allow. Where a yes you saved would have let it run, its card says it asks only because the task was not originally allowed to change anything. The card offers Only this time and Allow for this task. When a yes you saved lets a task's change or send run without a card, the task's timeline now names that yes.",
+      "noPicture": "Only the sentence beside Why it asks changed, and the card offers fewer choices it already had.",
+      "docsSite": [
+        "integrations"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

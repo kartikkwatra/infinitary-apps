@@ -39,6 +39,7 @@ A menu with submenus opens under a trigger of words (the Model value with a chev
 One level deep only: a submenu's items never open another.
 Where a group's current choice is worth reading before it opens, the item shows it in its `trailing`, before the caret.
 A submenu may end in one short row of its own under its items (`foot`), such as "At", a time field and Set: its controls carry `MENU_FIELD`, so the up and down arrows reach them, a field keeps its own keys, and nothing is picked until its button or `Enter`.
+A menu whose rows are read as it opens shows one dim row saying so only the first time; after that it opens on the rows it last had and changes them in place, and from the moment the pointer comes onto a row nothing already drawn moves until it closes (`onPointed`, `useMenuRead` in `src/renderer/src/cards/useMenuRead.ts`).
 In the app this is `MenuCascade` (`src/renderer/src/design/core/MenuCascade.tsx`), sharing the panel and items with the kebab's (`MenuPanel.tsx`; an item's `submenu` and `expanded`).
 
 **A right-click opening.**

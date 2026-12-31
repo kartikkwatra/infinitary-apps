@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { DeviceGrant, SteppedDown } from "@shared/devices";
@@ -25,12 +25,16 @@ import {
   homeReachAnswerSchema,
   type MovedProject,
 } from "@shared/homeMove";
+import type { z } from "zod";
 import { DeviceOutOfReachError } from "../connection/connection";
+import { removeTreeSync } from "../removeWhole";
 import { isHalfKey, isLockKey } from "../standby/sealedSecrets";
 import type { KeptJobs } from "../tasks/keptJobs";
 import { git } from "../workspace/git";
 import { ARRIVE_STEPS_ASK_MS, askArriveSteps } from "./arriveSteps";
+import { STILL_UNDOING } from "./arriving";
 import { type DialFound, devicesDialAt, devicesLines } from "./devicesReach";
+import { keepEnded, takeEnded } from "./endedMove";
 import { MoveSizes } from "./moveSizes";
 import { readRemotes } from "./outgoingProjectReads";
 import { OutgoingRecord } from "./outgoingRecord";
@@ -89,6 +93,7 @@ export type MoveSpaceLine = "space" | "space-here";
 
 /** What the destination answers once the first mate is in place there. */
 type Arrived = { addresses: string[] };
+type Abandoned = z.infer<(typeof homeMoveOrders)[typeof HOME_ABANDON_ORDER]["response"]>;
 
 /** How long the old home waits before asking a destination out of reach again, after the stop. */
 const ASK_AGAIN_MS = 2_000;
@@ -324,6 +329,8 @@ export class OutgoingHomeMove {
   private readonly record: OutgoingRecord;
   /** The move's last push, which a window opened mid-move reads at once (`now`). */
   private latest: HomeMoveProgress | null = null;
+  /** The last line of a move this app started again after, once asked for (`ended`). */
+  private last: Promise<HomeMoveProgress | null> | null = null;
   private readonly clock = () => this.host.now?.() ?? Date.now();
 
   constructor(private readonly host: OutgoingHost) {
@@ -758,6 +765,7 @@ export class OutgoingHomeMove {
       ...(secrets ? { secrets } : {}),
     };
     this.running = running;
+    this.last = takeEnded(this.host.stagingDir).then(() => null);
     void this.run(running).finally(() => {
       if (this.running === running) this.running = null;
     });
@@ -826,13 +834,8 @@ export class OutgoingHomeMove {
     )
       return { ok: false, text: HOME_MOVE_WORDS.stillAsking(running.name) };
     running.startedHere = true;
-    this.host.moveSecrets?.drop(pending.move, pending.to);
     this.host.raiseHomeNumber(pending.homeNumber + 1);
-    this.takeBackMovedHome(pending.movedHome.deviceId);
-    rmSync(this.host.stagingDir, { recursive: true, force: true });
-    running.steps.failed();
-    this.say(running, "failed", HOME_MOVE_WORDS.startedHere(running.name));
-    this.host.onStopped();
+    this.endCommit(running, pending, HOME_MOVE_WORDS.startedHere(running.name));
     return { ok: true, text: HOME_MOVE_WORDS.startedHere(running.name) };
   }
 
@@ -876,6 +879,37 @@ export class OutgoingHomeMove {
   /** Where the running move stands, as its last push said, or null with no move running. */
   now(): HomeMoveProgress | null {
     return this.running ? this.latest : null;
+  }
+
+  /**
+   * How the move ended that this app started again after, or null: a Devices
+   * tab opened in this run says it until another move starts.
+   */
+  ended(): Promise<HomeMoveProgress | null> {
+    this.last ??= takeEnded(this.host.stagingDir);
+    return this.last;
+  }
+
+  /** The first mate starts again whole here, in an app that starts anew: `text`, the move's last line, is kept for it. */
+  private startAgain(running: Running, text: string): void {
+    running.steps.failed();
+    this.say(running, "failed", text);
+    const last = this.latest;
+    this.last = Promise.resolve(last);
+    try {
+      if (last) keepEnded(this.host.stagingDir, last);
+    } catch (caught) {
+      console.warn(`[home move] could not keep how the move ended: ${String(caught)}`);
+    }
+    this.host.onStopped();
+  }
+
+  /** Nothing of the move is left at its destination, or the captain went on without its answer: it ends here. */
+  private endCommit(running: Running, pending: PendingMove, text: string): void {
+    this.host.moveSecrets?.drop(pending.move, pending.to);
+    this.takeBackMovedHome(pending.movedHome.deviceId);
+    removeTreeSync(this.host.stagingDir);
+    this.startAgain(running, text);
   }
 
   private async run(running: Running): Promise<void> {
@@ -990,16 +1024,15 @@ export class OutgoingHomeMove {
           ])
           .catch(() => {});
       if (movedHome) this.takeBackMovedHome(movedHome.deviceId);
-      rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
+      removeTreeSync(join(this.host.stagingDir, running.move));
       // A cancel before the stop ends the pass too, which nothing sealed with yet.
       this.host.moveSecrets?.drop(running.move, running.to);
-      if (!cancelled) running.steps.failed();
       if (running.frozen) {
-        // The first mate stopped: it starts again whole, here.
-        this.say(running, "failed", words.failedAfterStop(running.name, reason(caught)));
-        this.host.onStopped();
+        // None ran there: no arrive was asked.
+        this.startAgain(running, words.failedAfterStop(running.name, reason(caught), null));
         return;
       }
+      if (!cancelled) running.steps.failed();
       this.say(
         running,
         cancelled ? "cancelled" : "failed",
@@ -1062,9 +1095,10 @@ export class OutgoingHomeMove {
     const abandon = () =>
       this.untilAnswered(running, () =>
         this.host.ask(running.to, HOME_ABANDON_ORDER, [{ move: running.move }]),
-      ) as Promise<{ dropped: boolean }>;
+      ) as Promise<Abandoned>;
     let arrived: Arrived | null = null;
-    let refusal: unknown = null;
+    let refusal: string | null = null;
+    let kept: Abandoned["kept"];
     const stopAsking = this.askArriveSteps(running);
     // Each refusal is followed by the abandon; one that did not drop the move
     // asks the arrive again, which answers the arrival once it is there.
@@ -1077,13 +1111,28 @@ export class OutgoingHomeMove {
           break;
         } catch (caught) {
           if (caught instanceof StartedHere) return;
-          refusal = caught;
+          // The first one is why the move failed; a later one only says the undo is not done,
+          // as may the first one an app that started again hears.
+          if (reason(caught) !== STILL_UNDOING) refusal ??= reason(caught);
         }
         try {
-          if ((await abandon()).dropped) break;
-          this.say(running, "arriving", words.waitingFor(running.name));
+          const abandoned = await abandon();
+          if (abandoned.dropped) {
+            kept = abandoned.kept;
+            break;
+          }
+          // The panel shows these words only beside a step that waits, and they name the held file.
+          running.steps.waiting(abandoned.held !== undefined);
+          this.say(
+            running,
+            "arriving",
+            abandoned.held
+              ? words.undoHeld(running.name, abandoned.held.path)
+              : words.waitingFor(running.name),
+          );
         } catch (refused) {
           if (refused instanceof StartedHere) return;
+          running.steps.waiting(true);
           this.say(running, "arriving", words.notDropped(running.name, reason(refused)));
         }
         await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
@@ -1092,18 +1141,12 @@ export class OutgoingHomeMove {
       stopAsking();
     }
     if (!arrived) {
-      this.host.moveSecrets?.drop(pending.move, pending.to);
-      this.takeBackMovedHome(pending.movedHome.deviceId);
-      rmSync(this.host.stagingDir, { recursive: true, force: true });
-      running.steps.failed();
-      // The first mate stopped: it starts again whole, here.
-      this.say(running, "failed", words.failedAfterStop(running.name, reason(refusal)));
-      this.host.onStopped();
+      this.endCommit(running, pending, words.failedAfterStop(running.name, refusal, kept));
       return;
     }
     // The first mate runs on the destination now: nothing here starts it
     // again, and the mark stays until this computer starts again as a Mac of it.
-    rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
+    removeTreeSync(join(this.host.stagingDir, running.move));
     // The addresses that answered before the stop go first, so every device dials one that answered.
     const addresses = answeredFirst(arrived.addresses, pending.reached ?? []);
     const [at, ...also] = addresses as [string, ...string[]];

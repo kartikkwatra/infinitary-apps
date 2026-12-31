@@ -100,6 +100,15 @@ export const UNFILED_CHAIN = `CASE WHEN json_valid(required_action_offer_json)
 // i18n-exempt: SQL, never shown to a person
 export const UNTOLD_PRESS = `instr(write_asks_json, '"untold":') > 0`;
 
+/**
+ * A share kept for the person's click (`WriteAsk.share`). A start reads every
+ * one, closed tasks' included, so the partial index `task_permissions_share`
+ * (queryIndexes.ts) holds these rows alone; it reads the saved text for
+ * `UNTOLD_PRESS`'s reason.
+ */
+// i18n-exempt: SQL, never shown to a person
+export const SHARE_ASK = `instr(write_asks_json, '"share":') > 0`;
+
 export const EVIDENCE_OF_TASKS =
   "SELECT * FROM task_delivery_evidence WHERE task_id IN (SELECT value FROM json_each(?))";
 export const PERMISSIONS_OF_TASKS =
@@ -147,6 +156,17 @@ export class TaskDeliveryStore {
       // i18n-exempt: SQL, never shown to a person
       `SELECT task_id FROM task_permissions
       WHERE (${UNRESOLVED_SEND}) = 1`,
+    ).all() as { task_id: string }[];
+    return rows.map((row) => row.task_id);
+  }
+
+  /** The tasks that ever kept a share for the captain's click (docs/listing-share.md). */
+  shareAskTaskIds(): string[] {
+    if (!this.exists()) return [];
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT task_id FROM task_permissions WHERE (${SHARE_ASK}) = 1`,
     ).all() as { task_id: string }[];
     return rows.map((row) => row.task_id);
   }

@@ -1,0 +1,11 @@
+reviewed ar/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed de/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed es/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed fr/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed ja/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed ko/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed pt-br/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed ru/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed vi/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed zh-hans/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8
+reviewed zh-hant/subscriptions-and-quota.md #name-your-accounts read=015bdedaf9bde3d0 lines=1f5eae6c,793b84f8

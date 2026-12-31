@@ -315,7 +315,12 @@ export type TaskServiceOptions = {
       id: string,
     ):
       | (PolicyRepo &
-          Partial<Pick<RepoView, "name" | "origin" | "kind" | "runsIn" | "batchBranch">>)
+          Partial<
+            Pick<
+              RepoView,
+              "name" | "origin" | "kind" | "runsIn" | "runsOn" | "batchBranch" | "batchNames"
+            >
+          >)
       | undefined;
   };
   now?: () => number;
@@ -651,6 +656,12 @@ export class TaskService {
 
   listLive(): TaskRecord[] {
     return this.writer.store.listByStatus("open", "active");
+  }
+
+  /** The tasks, closed ones included, that ever kept a share for the captain's click. */
+  withShareAsks(): TaskRecord[] {
+    const { store } = this.writer;
+    return store.delivery.shareAskTaskIds().flatMap((id) => store.get(id) ?? []);
   }
 
   /** Unacknowledged external eligibility removals, including tasks that already closed. */
@@ -1271,7 +1282,9 @@ export class TaskService {
   /** A repository by id, as the project settings hold it now. */
   repoOf(
     repoId: string,
-  ): (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "batchBranch">>) | undefined {
+  ):
+    | (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "batchBranch" | "batchNames">>)
+    | undefined {
     return this.options.repos?.get(repoId);
   }
 
@@ -1424,13 +1437,15 @@ export class TaskService {
   /**
    * Started work with no commits of its own starts again in another
    * repository of its project (`restartInRepository`), once the caller has
-   * stopped its crewmate and removed its empty working copy.
+   * stopped its crewmate and removed its empty working copy. What waited on
+   * the stay that ended is told.
    */
   restartInRepository(id: string, target: ProjectRepositoryRef, actor: TaskEventActor): void {
     const at = this.writer.now();
     this.writer.write(() => {
       restartInRepository(this.moves, this.writer.mustGet(id), target, actor, at);
     })();
+    this.placement.stayChanged(id);
   }
 
   /**

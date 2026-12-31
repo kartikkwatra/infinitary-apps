@@ -3,9 +3,10 @@ name: worker-environments
 # The worker environments standard's check kit (docs/worker-environments.md,
 # "The kit on every change"): each pushed task branch and pull request that
 # touches the standard, the app's driver host or a driver runs it against the
-# container driver on Docker and on Podman, and beside it a crewmate's journey
-# through a container of each ("The container journey"). It holds no secret and
-# publishes nothing.
+# container driver on Docker and on Podman, and against the cloud driver over
+# each provider's published requests answered on the machine itself, and beside
+# it a crewmate's journey through a container of each ("The container
+# journey"). It reaches no provider, holds no secret and publishes nothing.
 # A pushed task branch runs it through ci.yml, which calls it when the
 # branch's own files are on the list below (scripts/own-files-checks.ts).
 on:
@@ -29,6 +30,7 @@ on:
       - "src/core/jobs/jobManager.ts"
       - "src/core/pi/insideTools.ts"
       - "src/core/secrets/insideRecipient.ts"
+      - "src/core/storage/cloudSpendingStore.ts"
       - "src/core/tasks/leftoverPrograms.ts"
       - "src/core/workspace/cloneCommands.ts"
       - "src/core/workspace/cloneSettings.ts"
@@ -39,6 +41,7 @@ on:
       - "resources/axi-bin/infinitary-crew-shell"
       - "package.json"
       - "tests/containers/**"
+      - "tests/worker-environments/cloudStandIn.ts"
       - "playwright.containers.config.ts"
       - ".github/workflows/worker-environments.yml"
 
@@ -135,6 +138,63 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The cloud driver, whose providers are stand-ins with containers for machines
+  # (tests/worker-environments/cloudStandIn.ts), so its keys are made up.
+  cloud:
+    name: ${{ format('{0} · Worker environment kit for {1} (Linux)', inputs.trigger || 'Pull request', matrix.provider) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { provider: e2b, template: base }
+          - { provider: boat, template: boat }
+          - { provider: agent37, template: agent37-base }
+    # The kit's reason.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &cloud-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *cloud-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Download the machines' image
+        run: docker pull docker.io/library/node:24-bookworm
+      - name: Run the kit
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          TEMPLATE: ${{ matrix.template }}
+          E2B_API_KEY: stand-in-key
+          BOAT_API_KEY: stand-in-key
+          AGENT37_API_KEY: stand-in-key
+        run: |
+          node tests/worker-environments/cloudStandIn.ts docker "$RUNNER_TEMP/bin" > "$RUNNER_TEMP/address" &
+          for _ in $(seq 1 40); do [ -s "$RUNNER_TEMP/address" ] && break; sleep 0.5; done
+          WORKENV_CLOUD_ADDRESS="$(cat "$RUNNER_TEMP/address")"
+          export WORKENV_CLOUD_ADDRESS WORKENV_DRIVER_STATE="$RUNNER_TEMP/state" PATH="$RUNNER_TEMP/bin:$PATH"
+          node worker-environments/kit/run.ts --template "$TEMPLATE" --report "$RUNNER_TEMP/report.json" -- node "$GITHUB_WORKSPACE/worker-environments/drivers/cloud/main.ts" --provider "$PROVIDER"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: worker-environments-${{ matrix.provider }}
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # A crewmate's work in a container of a real runtime, in the running app.
   journey:
     name: ${{ format('{0} · A crewmate in a container on {1} (Linux)', inputs.trigger || 'Pull request', matrix.runtime) }}
@@ -173,6 +233,7 @@ jobs:
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - uses: ./.github/actions/linux-desktop
+      - uses: ./.github/actions/window-recorder
       - uses: ./.github/actions/demo-encoder
       # The journey's time is the crewmate's, not the image's download.
       - name: Download the container's image

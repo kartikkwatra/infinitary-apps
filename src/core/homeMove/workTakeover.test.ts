@@ -34,7 +34,7 @@ import {
   MOVE,
   reading,
   recordOf,
-  row,
+  serviceFolder,
   world,
   writeJson,
 } from "../../../tests/helpers/workTakeoverWorld";
@@ -471,18 +471,6 @@ describe("the kept jobs and stops a hand-over finds", () => {
   );
 });
 
-/** A work service's sign-ins and grant in the destination's work folder, as `world` lays them, with no git. */
-function serviceFolder(workDir: string): void {
-  writeJson(join(workDir, "accounts", "registry.json"), {
-    version: 1,
-    accounts: [row("svc-codex", CODEX, "b@x")],
-    pins: {},
-  });
-  writeJson(join(workDir, "accounts", CODEX, "svc-codex", "auth.json"), {});
-  writeJson(join(workDir, "forges", "gitlab.com", "sign-in.json"), { from: "service" });
-  writeJson(join(workDir, "home.json"), { grant: "kept until the first mate starts" });
-}
-
 /** The work service as the arrive asks it, noting each ask and what its folder held then. */
 function serviceHost(calls: string[]) {
   return (homeData: string): HandOverHost => {
@@ -590,8 +578,12 @@ describe("the hand-over inside the arrive", () => {
       const before = filesUnder(workDir);
       const { outgoing, progress } = move(oldHome(), to);
       await outgoing.start("mini");
+      // The line names what the system holds (outside issue #2774).
       await vi.waitFor(
-        () => expect(progress.at(-1)?.text).toBe(HOME_MOVE_WORDS.waitingFor("Mac mini")),
+        () =>
+          expect(progress.at(-1)?.text).toBe(
+            HOME_MOVE_WORDS.undoHeld("Mac mini", join(forges, "gitlab.com")),
+          ),
         { timeout: TIMEOUT_MS },
       );
       expect(calls).toEqual(["stop, its sign-ins there", "first step"]);
@@ -866,7 +858,13 @@ describe("the hand-over inside the arrive", () => {
       ).toMatchObject({
         accounts: [{ id: "svc-claude" }, { id: "svc-codex" }],
       });
-      expect(JSON.parse(readFileSync(arrivingFile, "utf8"))).toEqual(state);
+      // Its undo has begun, so no first mate opens the record left there. An earlier version's mark
+      // says of none that it did not open it (outside issue #2774).
+      expect(JSON.parse(readFileSync(arrivingFile, "utf8"))).toEqual({
+        ...state,
+        undoing: true,
+        written: true,
+      });
       expect(existsSync(stepLog)).toBe(false);
       expect(incoming().holdsHandOver()).toBe(false);
     },

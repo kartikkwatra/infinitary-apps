@@ -84,6 +84,7 @@ internal fun ReviewModelButton(
     muted: Boolean,
     enabled: Boolean,
     armed: Boolean,
+    follows: String?,
     onPress: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -123,10 +124,8 @@ internal fun ReviewModelButton(
         // taller than the pill, so the pill's own halves draw their presses, inside its border.
         Row(Modifier.matchParentSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().testTag("card-action-$id")
-                .semantics {
-                    text = words
-                    if (armed) stateDescription = PhoneMessages.`uiCallArmed`()
-                }
+                .then(described(if (armed) PhoneMessages.`uiCallArmed`() else null, follows))
+                .semantics { text = words }
                 .combinedClickable(wordsTouch, indication = null, enabled = enabled, role = Role.Button, onLongClickLabel = chevronLabel, onLongClick = { open = true }, onClick = onPress))
             Box(Modifier.width(CHEVRON_TOUCH).fillMaxHeight().testTag("review-model-$id")
                 .semantics {

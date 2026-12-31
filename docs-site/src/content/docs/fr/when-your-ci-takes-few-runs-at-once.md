@@ -108,8 +108,16 @@ Ces lignes suivent la documentation de Bitbucket et n’ont pas été exécutée
 
 Pour donner aux branches des lots un nom à vous, ouvrez le projet dans **Réglages → Projets** et écrivez-le dans **Nom de branche des lots**, par exemple `acme/batch-`.
 Le prochain lot reçoit alors une branche comme `acme/batch-1a2b3c4d` ; un lot déjà ouvert garde sa branche.
-Avant d’enregistrer, ajoutez le nouveau nom à côté de `infinitary-batch/` dans les lignes ci-dessus et dans toute règle hors de vos fichiers, comme un jeu de règles de branches ou un motif Jenkins : une vérification qui ne démarre que sur l’ancien nom ne démarre pas sur le nouveau.
-Sur GitHub, un workflow qui ne démarre pas sur le premier lot portant un nouveau nom, ou une vérification exécutée auparavant et ignorée sur ce lot, retient ce lot, et le lot indique son nom.
+
+Quand vous enregistrez, l’app cherche l’ancien nom dans les fichiers de votre projet. Si vos fichiers de vérifications le nomment, rien n’est encore enregistré, et vous choisissez :
+
+- **Ajouter d’abord `acme/batch-`** : un équipier ajoute le nouveau nom à côté de l’ancien, et les lots gardent l’ancien nom jusqu’à la fusion de ce changement.
+- **L’utiliser maintenant** : le prochain lot prend le nouveau nom, et les vérifications qui ne démarrent que sur l’ancien ne s’y exécutent pas.
+
+L’équipier lit aussi les règles hors de vos fichiers auxquelles il a accès, comme un ensemble de règles de branches, et vous demande avant d’en modifier une ; un motif dans Jenkins ou un autre service de vérification reste à modifier par vous.
+Une fois qu’un lot au nouveau nom a fusionné avec ses vérifications réussies et que plus rien n’utilise l’ancien nom, un second changement retire l’ancien nom, avec votre accord.
+Sur GitHub, GitLab et Bitbucket Cloud, une vérification exécutée sur le dernier lot qui ne démarre pas sur le premier lot portant un nouveau nom, ou qui y est ignorée, retient ce lot, et le lot indique son nom.
+Cela ne concerne ni Bitbucket Data Center, ni les résultats qu’un autre service de CI envoie à GitLab ou à Bitbucket.
 
 ## Demander au second {#ask-the-first-mate}
 

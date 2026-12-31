@@ -13,6 +13,10 @@ export type CrewMemoryFacts = {
   refused?: true;
   program?: string;
   memoryBytes: number;
+  /** The most memory the refused run had committed (`CrewMemoryEvent.committedPeakBytes`). */
+  committedPeakBytes?: number;
+  /** That computer's heavy-run line is off, so a declaration there holds nothing back. */
+  lineOff?: true;
   ceilingBytes: number;
 };
 
@@ -53,6 +57,10 @@ export class CrewMemoryNotices {
           ...(event.refused ? { refused: true as const } : {}),
           ...(event.program === undefined ? {} : { program: event.program }),
           memoryBytes: event.memoryBytes,
+          ...(event.committedPeakBytes === undefined
+            ? {}
+            : { committedPeakBytes: event.committedPeakBytes }),
+          ...(event.refused && load?.scheduler === "off" ? { lineOff: true as const } : {}),
           ceilingBytes: event.ceilingBytes,
         };
         this.options.activity(event.taskId, facts);

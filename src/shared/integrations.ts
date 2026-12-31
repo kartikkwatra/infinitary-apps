@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { useOnSchema } from "./accountUseOn";
+import { integrationCloudViewSchema } from "./cloudSandboxes";
 import { DISCORD_ID, DISCORD_NAME } from "./discord";
 import { isForgeSignInKey } from "./forgeAccounts";
 import {
@@ -42,7 +43,8 @@ import {
 /**
  * The kinds the app can connect: GitHub, per-host GitLab and GitHub Enterprise, Google (one row for Gmail and
  * Calendar, signed in once), a Discord bot of the person's own (one row per
- * bot, the `discord-integration` change), and any MCP server the person adds (each its
+ * bot, the `discord-integration` change), the cloud sandbox providers a
+ * person's tasks run at (one row per account, the `cloud-sandboxes` change), and any MCP server the person adds (each its
  * own row), the person's own panels that offer actions (one row per panel,
  * the `panel-offers` change), and the inbox, a door the person's own programs drop events
  * through (`docs/integrations.md`, "The inbox"). A new kind is one more binding. `stand-in` is a development or
@@ -56,6 +58,7 @@ export const integrationKindSchema = z.enum([
   "bitbucket",
   "google",
   "discord",
+  "cloud-sandboxes",
   "mcp",
   "panel",
   "inbox",
@@ -70,6 +73,8 @@ export const INTEGRATION_KIND_NAMES: Record<IntegrationKind, string> = {
   bitbucket: "Bitbucket",
   google: "Google",
   discord: DISCORD_NAME,
+  // i18n-exempt: names the kind to the first mate and the crew; Settings shows each row's provider
+  "cloud-sandboxes": "Cloud sandboxes",
   mcp: "MCP server",
   // i18n-exempt: names the kind to the first mate and the crew; Settings shows the panel's own name
   panel: "Panel",
@@ -520,6 +525,8 @@ export const integrationViewSchema = z
     outOfCredits: z.literal(true).optional(),
     /** A Discord row's bot, for Settings alone (`discord-integration` change); absent on every other kind. */
     discord: integrationDiscordViewSchema.optional(),
+    /** An account at a cloud sandbox provider, for Settings alone (`cloud-sandboxes` change); absent on every other kind. */
+    cloud: integrationCloudViewSchema.optional(),
     /**
      * The effects whose group line the captain set to Always allowed, so a
      * tool the place adds later takes that rule (docs/integrations.md,

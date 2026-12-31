@@ -1554,7 +1554,11 @@ export function keptFeedSaid(
       const who = review && reviewHolds(review) ? reviewWho(review) : "";
       if (review?.state === "changes-requested")
         return who ? said("keptReviewChanges", { who }) : said("keptReviewChangesUnnamed");
-      return who ? said("keptReview", { who }) : said("keptReviewUnnamed", where);
+      if (who) return said("keptReview", { who });
+      if (!review?.projectRule) return said("keptReviewUnnamed", where);
+      return review.state === "unknown"
+        ? said("keptReviewProjectUnread", where)
+        : said("keptReviewProject");
     }
     case "computing":
     case "transient":
@@ -1645,6 +1649,7 @@ export function keptNote(
   skip?: PrOutcome["skip"],
   guidance: GuidanceHold = {},
   exactOffer = false,
+  review?: KeptPullReview,
 ): string {
   const kept = KEPT_APPROVAL_WORDS[issuer];
   // i18n-exempt: repair guidance served to the model
@@ -1684,6 +1689,9 @@ export function keptNote(
         return `${kept} ${place}'s rules on the main branch hold the merge (a required review or another protection), and the captain's sign-in cannot skip them: ${skip.why} The host tries again on its own; an approval or a change to the rule where the project lives clears it. Nothing is needed from the crewmate.`;
       return `${kept} ${place}'s rules on the main branch hold the merge (a required review or another protection); the host never bypasses them and tries again on its own. Nothing is needed from the crewmate.`;
     case "review":
+      if (review?.projectRule)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `${kept} This project's merges need a review (its Merges need a review setting), and no approval ${place} lists clears ${head} yet, whatever ${place}'s own rules require: it merges on its own once someone approves, reading the pull request every 5 minutes. Nothing is needed from the crewmate. When the captain says to merge without an approval, take this kept approval back with update_task withdraw_merge, since a version it covers takes no new card, then steer the crewmate to put its merge card up again: that card carries Merge without an approval, and only the captain's click on it does that. Never merge another way, such as from a shell.`;
       // i18n-exempt: served to the first mate, never shown to a person
       if (skip?.may)
         return `${kept} ${place} holds the merge for a review its rules require, and ${place} says the captain's sign-in may skip every rule set that holds it, with squash allowed: ${skip.rules.map((rule) => `${rule.rule} (${rule.ruleset})`).join("; ")}. The host reads the pull request every 5 minutes and merges ${head} on its own once the review clears it. Steer the crewmate to prepare ${appTool("check_change")} skipRules at ${head} and put up its merge card: the kept approval never merges past the rules, so that card is the one new card this wait calls for, and only the captain's click on it sends the merge past the rules. Never merge another way, such as from a shell, and never push just to bring the branch up to date while the review is pending unless ${place} reads it behind.`;

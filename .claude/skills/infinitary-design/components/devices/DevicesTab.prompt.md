@@ -577,9 +577,10 @@ Map and List show when a connected device cannot take work, when SSH is connecti
 Use the warning color and the explicit Out of reach label when neither contact nor an attempt is present; a computer being updated counts as an attempt and reads "Updating".
 A way this computer has reads a green dot, its address in mono, and ready, or "1 computer" in accent when a device reached it there.
 A way it lacks reads idle, with what gives it, and off.
-Over the internet always reads idle: "Never.
-Infinitary does not open this computer to the internet.
-A private network covers that."
+Over the internet reads idle and off: "Not open.
+Infinitary opens this computer to the internet only while you let any device open your web address."
+While any device can open it, it takes a green dot, the address in mono and ready: "Strangers can reach your first mate's page at this address.
+Only a browser you connect with a one-use code gets in."
 With no network at all, one line says a link works only on this computer, and the copy buttons stay off.
 A foot line says a link or command carries every way at once, so there is nothing to choose, and Copy a link and Copy a command stand under it.
 One click makes one, copies it and opens the panel at the top reading Copied.
@@ -630,6 +631,21 @@ Its micro label is "Your web address" at every step.
 - Being made: "Making your address.
   This can take a minute or two.", with no button but Cancel.
 - The address: "Scan the code with your phone, or open this address in a browser on any of your devices." over the code (`PhoneCode`), the address in mono with "Copy link", the line for a device that cannot open it, and "works once · 9:41 left" with a ghost "Stop it".
+
+**Let any device open your web address** (the captain's pick: "Private at first, with a switch for any device") stands under the address, after a hairline: that name at `--text-sm --fg-1`, its Switch at the right, and one line that is there before the press and true after it, "While this is on, strangers can reach your first mate's page too.
+On or off, only a browser you connect with a one-use code gets in."
+A second line says where it stands, and is empty while it is off:
+- "Opening it to any device…"
+- "Any device can open it now.
+  The first time, it can take up to ten minutes to work.", and the line that asks for the Tailscale app goes.
+- "One thing left: allow this in Tailscale.
+  Your address then opens to any device by itself.", over a secondary "Open Tailscale".
+- "Tailscale has not opened it to any device yet.
+  Infinitary keeps trying.", in `--warn`, with no button.
+- "No browser is connected, so nothing is open now.
+  It opens again with your next link."
+  While it is on and no address shows, the same row stands last in the Browsers list, so what is open can always be closed; it is never in both places.
+  It never says Funnel.
 
 Time left and "Stop it" stand only beside an address: before one, nothing has started.
 The panel's words name what the person gets or does, and never a certificate, HTTPS, DNS or a port.

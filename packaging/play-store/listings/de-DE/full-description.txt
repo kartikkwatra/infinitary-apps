@@ -1,17 +1,28 @@
-Infinitary für Android hält dich mit Infinitary auf deinem Computer in Verbindung. Dort arbeiten ein erster Offizier und eine Crew aus KI-Agenten mit deinen eigenen Modell-Abos an deinen Projekten.
+Infinitary ist dein eigenes KI-Studio. Ein erster Offizier nimmt deinen Auftrag an, plant ihn und gibt jedes Stück an eine Crew aus KI-Agenten weiter. Sie arbeiten nebeneinander auf deinem eigenen Computer. Was dich braucht, kommt als Karte zurück.
 
-Auf deinem Telefon kannst du:
-- Die Karten beantworten, die dir dein erster Offizier vorlegt: eine Auswahl, einen Plan zum Freigeben, eine Änderung zum Zusammenführen.
-- Deinem ersten Offizier Nachrichten und Fotos schicken und Aufgaben starten, fortsetzen, lenken oder anhalten.
-- Jede Aufgabe sehen und was jedes Crewmitglied gerade tut, und die Aktivität deines Computers live verfolgen.
-- Mehrere Computer behalten, etwa einen zu Hause und einen bei der Arbeit, und zwischen ihnen wechseln.
+Diese App bringt die Crew auf dein Telefon.
 
-Das Widget auf dem Startbildschirm zeigt, was auf dich wartet. Halte das App-Symbol gedrückt, um eine Nachricht zu senden, nachzusehen, was wartet, oder eine Karte zu öffnen. Auf Tablets und faltbaren Geräten siehst du bei genügend Platz deine Aufgaben neben der Startseite. Auf unterstützten faltbaren Geräten kann sich die Ansicht am Falz teilen.
+Karten beantworten statt chatten
+Jede Karte fragt nach einer Entscheidung und zeichnet sie auf: einen Plan zum Freigeben, Optionen zum Vergleichen oder eine fertige Änderung mit ihren Risiken und Belegen. Antworte mit einem Tippen oder in deinen eigenen Worten.
 
-Deine Arbeit bleibt deine. Deine Nachrichten und Antworten gehen nur an deinen eigenen Computer, über eine verschlüsselte Verbindung, die nur dem Schlüssel deines Computers vertraut. Damit dich die Karten deines Computers auch bei geschlossener App erreichen, meldet sich das Telefon außerdem beim Benachrichtigungs-Relay von Infinitary an, das versiegelte Karten weiterleitet, die es nicht lesen kann. Es sendet nichts an KI-Anbieter, braucht kein Konto und zeigt keine Werbung.
+Arbeit von überall starten
+Sag deinem ersten Offizier, was du willst, und füg Fotos hinzu, wenn sie helfen. Starte, lenke oder stoppe jede Aufgabe, setz sie fort und sieh, was jedes Crewmitglied gerade tut.
+
+Routinearbeit abgeben
+Dein erster Offizier kann Arbeit nach Zeitplan wiederholen und dir das Ergebnis als Karte bringen.
+
+Alles im Blick
+Ein Widget auf dem Startbildschirm zeigt, was auf dich wartet und wer arbeitet. Die Panels, die du auf deinem Computer gebaut hast, sind dabei. Tablets und faltbare Geräte zeigen Aufgaben und Startseite nebeneinander.
+
+Deine Computer, deine Abos
+Die Crew läuft auf deinen eigenen Mac-, Windows- oder Linux-Computern, mit den KI-Abos, die du schon hast. Verbinde mehrere Computer und wechsle zwischen ihnen.
+
+Deine Arbeit bleibt deine
+Deine Nachrichten und Antworten gehen nur an deinen eigenen Computer, über eine verschlüsselte Verbindung, die nur dem Schlüssel deines Computers vertraut. Damit dich die Karten deines Computers auch bei geschlossener App erreichen, meldet sich das Telefon außerdem beim Benachrichtigungs-Relay von Infinitary an, das versiegelte Karten weiterleitet, die es nicht lesen kann. Es sendet nichts an KI-Anbieter, braucht kein Konto und zeigt keine Werbung. Der Code der App ist Open Source.
 
 Manche Karten können deine Kamera oder dein Mikrofon verwenden, solange sie geöffnet sind, etwa ein kleines Spiel, das deinen Bewegungen folgt. Du erlaubst es jedes Mal auf der Karte, die App zeigt es an, solange es an ist, und nichts, was die Karte sieht oder hört, wird gesendet, bis du etwas in ihr drückst.
 
-So startest du: Installiere Infinitary auf deinem Mac-, Windows- oder Linux-Computer von getinfinitary.com, öffne dann Einstellungen, Geräte, Ein Telefon und scanne den Code mit dieser App.
+So startest du
+Installiere Infinitary auf deinem Mac-, Windows- oder Linux-Computer von getinfinitary.com, öffne dann Einstellungen, Geräte, Ein Telefon und scanne den Code mit dieser App.
 
 Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Arbeit auszuprobieren.

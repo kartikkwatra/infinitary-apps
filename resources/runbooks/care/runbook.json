@@ -19,6 +19,21 @@
         "care": [
           "standard",
           "reviewed"
+        ],
+        "builder": [
+          false
+        ]
+      }
+    },
+    {
+      "file": "builder.md",
+      "when": {
+        "care": [
+          "standard",
+          "reviewed"
+        ],
+        "builder": [
+          true
         ]
       }
     },
@@ -27,6 +42,20 @@
       "when": {
         "care": [
           "reviewed"
+        ],
+        "builder": [
+          false
+        ]
+      }
+    },
+    {
+      "file": "builder-careful.md",
+      "when": {
+        "care": [
+          "reviewed"
+        ],
+        "builder": [
+          true
         ]
       }
     },

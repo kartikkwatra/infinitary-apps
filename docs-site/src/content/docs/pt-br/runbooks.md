@@ -137,6 +137,8 @@ Peça ao seu imediato para copiar um manual incluído, como “Copie Common work
 1. Seu imediato copia o manual inteiro para **Sua pasta de manuais**, com um nome novo.
 2. A cópia aparece em **Seus** e começa desativada, então nada muda ainda.
 3. Mude a cópia você mesmo, ou peça ao seu imediato para mudá-la.
+   Testing rules, Rigor levels e Commit and PR naming guardam regras separadas, mais curtas, para os tripulantes que mudam seus projetos, nos arquivos cujo nome começa com `builder`.
+   Faça sua mudança ali também, ou esses tripulantes não vão segui-la.
 4. Ative a cópia.
    O manual incluído é desativado ao mesmo tempo.
 

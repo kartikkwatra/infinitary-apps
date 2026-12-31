@@ -108,8 +108,16 @@ These lines follow Bitbucket's documentation and have not been run on a test rep
 
 To give batch branches a name of your own, open the project in **Settings → Projects** and write it in **Batch branch name**, such as `acme/batch-`.
 The next batch then gets a branch such as `acme/batch-1a2b3c4d`; a batch already open keeps its branch.
-Before you save, add the new name beside `infinitary-batch/` in the lines above, and in any rule outside your files, such as a branch rule set or a Jenkins pattern: a check that starts only on the old name does not start on the new one.
-On GitHub, a workflow that does not start on the first batch with a new name, or a check that ran before and is skipped there, holds that batch, and the batch names it.
+
+When you save, the app looks for the old name in your project's files. If your check files name it, nothing is saved yet, and you choose:
+
+- **Add `acme/batch-` first**: a crewmate adds the new name beside the old one, and batches keep the old name until that change merges.
+- **Use it now**: the next batch takes the new name, and checks that start only on the old one do not run on it.
+
+The crewmate also reads the rules outside your files that it can reach, such as a branch rule set, and asks you before it changes one; a pattern in Jenkins or another check service is yours to change.
+Once a batch under the new name merged with its checks passed and nothing uses the old name, a second change takes the old name out, for you to approve.
+On GitHub, GitLab and Bitbucket Cloud, a check that ran on the last batch and does not start on the first batch with a new name, or is skipped there, holds that batch, and the batch names it.
+This leaves out Bitbucket Data Center, and results that another CI service sends to GitLab or Bitbucket.
 
 ## Ask the first mate
 

@@ -82,6 +82,7 @@ describe("moving the first mate to a computer that runs work", () => {
         text: HOME_MOVE_WORDS.failedAfterStop(
           "Mac mini",
           "This computer could not start the first mate.",
+          null,
         ),
       }),
     );
@@ -138,6 +139,7 @@ describe("moving the first mate to a computer that runs work", () => {
     const [{ move: moveId }] = order as [{ move: string }];
     expect(await restarted.answer("inf:home:abandon", [{ move: moveId }])).toEqual({
       dropped: true,
+      kept: null,
     });
     expect(filesUnder(join(to.homeData, "work", HOME_ARRIVING_DIR, moveId))).toEqual([]);
     expect(progress.at(-1)?.stage).toBe("arriving");

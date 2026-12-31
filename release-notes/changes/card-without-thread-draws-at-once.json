@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "card-without-thread-draws-at-once",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Cards no longer stay blank on a slow connection",
+      "body": "When you controlled your first mate from another computer over a slow connection, a card could stay blank for a minute or more, even though its contents had already arrived. A card with no replies now shows its contents right away. This starts when both computers have this update.",
+      "noPicture": "The card looks the same; its contents show sooner.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

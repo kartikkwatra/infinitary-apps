@@ -494,11 +494,12 @@ async function paused(service: Service, stop: Promise<StopAnswer>): Promise<void
 
 /**
  * Whether the folder runs work for a home on a separate Mac: its agent then
- * starts the run as an app, and its crewmates' builds and tests run at the
- * run's own priority. On the home's own Mac, or with no grant to read, the
- * run keeps low priority (captain on INF-255). The grant tells
- * (`onHomeMac`): what the home's welcome said and the grant keeps, read
- * each time the agent's file is written and each time the run starts.
+ * starts the run as an app, and its crewmates' builds and tests and the
+ * app's git run at the run's own priority. On the home's own Mac, or with
+ * no grant to read, the run keeps low priority (captain on INF-255). The
+ * grant tells (`onHomeMac`): what the home's welcome said and the grant
+ * keeps, read each time the agent's file is written, the run starts or its
+ * home welcomes it.
  */
 export function separateMac(
   dataDir: string,

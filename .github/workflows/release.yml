@@ -1017,7 +1017,7 @@ jobs:
   # The Windows installer of every alpha and stable (docs/windows.md; the
   # captain's picks on INF-4243, "on every alpha", and INF-6684, Windows on
   # stable marked experimental): built at the release's version from its one
-  # source commit and checked on a fresh Windows 11 virtual machine before
+  # source commit and checked on fresh hosted Windows machines before
   # anything publishes, so a failed check holds the whole release. It
   # publishes nothing itself: the upload job publishes the installer this
   # check tested and the zip of the same app folder, unsigned until Windows
@@ -1033,10 +1033,6 @@ jobs:
       trigger: ${{ needs.resolve.outputs.trigger }}
       ref: ${{ needs.resolve.outputs.source_commit }}
       version: ${{ needs.resolve.outputs.version }}
-      # A publishing release's fresh Windows 11 jobs start ahead of every
-      # other waiting Windows 11 job; a rehearsal waits in the ordinary
-      # queue, as its Mac jobs do.
-      queue: ${{ needs.resolve.outputs.dry_run == 'false' && 'release' || '' }}
       # An alpha's Windows-only tests confirm a failed file as the desktop
       # checks do (docs/alpha.md, "Failed alpha checks").
       confirm_tests: ${{ needs.resolve.outputs.channel == 'alpha' }}
@@ -1449,8 +1445,9 @@ jobs:
       # probe replaces the source's once the app is packaged, before any
       # launch; the app's bytes stay the source's. The Electron zips'
       # reader the package step runs is the workflow's own too, since that
-      # older commit may predate it, and so is the notarization both the app
-      # and the disk image go through.
+      # older commit may predate it, and so are the notarization both the app
+      # and the disk image go through and the finder of a zip an earlier
+      # attempt kept.
       - id: tooling
         name: Check out the workflow's own launch gate, Electron zips reader and notarization
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -1466,6 +1463,9 @@ jobs:
             scripts/app-runtime-version.mjs
             scripts/notarize.ts
             scripts/gh-patience.sh
+            scripts/release-zip.mjs
+            scripts/ci-job-names.mjs
+            scripts/github-patience.mjs
             .github/actions/electron-download/zips.mjs
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
@@ -1671,6 +1671,71 @@ jobs:
             echo "sha256=$SHA256"
           } >> "$GITHUB_OUTPUT"
 
+      # One run hands over one zip. GitHub's Re-run failed jobs keeps an update
+      # check that passed, and it tested the zip an earlier attempt kept, so a
+      # signing job run again hands over that zip, never its own rebuild, which
+      # the upload would refuse as untested (alpha run 302 lost its Mac after
+      # its zip passed, and its rerun published nothing). The record's zip
+      # comes first. A listing GitHub refuses fails the job, since a rebuild
+      # handed over beside a kept zip would.
+      - name: Find the zip an earlier attempt kept
+        id: earlier
+        if: ${{ github.run_attempt != '1' && steps.recorded.outputs.zip == '' }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          script: |
+            const {pathToFileURL} = require('node:url');
+            const scripts = `${process.env.GITHUB_WORKSPACE}/.release-tooling/scripts`;
+            const {findKeptZip} = await import(pathToFileURL(`${scripts}/release-zip.mjs`).href);
+            const {waitOutGitHub} = await import(pathToFileURL(`${scripts}/github-patience.mjs`).href);
+            waitOutGitHub(github, {log: core.info});
+            const kept = await findKeptZip({github, repo: context.repo, runId: context.runId, attempt: Number(process.env.GITHUB_RUN_ATTEMPT), log: core.info});
+            core.setOutput('id', kept === null ? '' : String(kept));
+      - name: Fetch the zip an earlier attempt kept
+        id: kept-fetch
+        if: ${{ steps.earlier.outputs.id != '' }}
+        timeout-minutes: 10
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: &kept-zip
+          artifact-ids: ${{ steps.earlier.outputs.id }}
+          path: ${{ runner.temp }}/kept-zip
+          merge-multiple: true
+      - name: Fetch the zip an earlier attempt kept again
+        if: ${{ steps.kept-fetch.outcome == 'failure' }}
+        timeout-minutes: 10
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: *kept-zip
+      # Any job of the run could have uploaded an artifact of that name, so the
+      # zip passes the distribution zip's own gate, and its sealed catalog
+      # names this version and source, before a disk image is signed from it.
+      # Re-run all jobs resolves the version again, which a stable published
+      # since moves on; the update check runs again then, so a zip of the
+      # version before is left for this attempt's own.
+      - name: Check the zip an earlier attempt kept
+        id: kept
+        if: ${{ steps.earlier.outputs.id != '' }}
+        run: |
+          set -euo pipefail
+          KEPT_ZIP="$RUNNER_TEMP/kept-zip/zip/$ZIP_NAME"
+          if [[ ! -e "$KEPT_ZIP" && ! -L "$KEPT_ZIP" ]]; then
+            echo "An earlier attempt of this run kept a zip of another version than $VERSION: this attempt's is the one to hand over."
+            exit 0
+          fi
+          [[ -f "$KEPT_ZIP" && ! -L "$KEPT_ZIP" ]]
+          EXTRACT_DIR="$RUNNER_TEMP/kept-verify"
+          rm -rf "$EXTRACT_DIR" && mkdir -p "$EXTRACT_DIR"
+          ditto -x -k "$KEPT_ZIP" "$EXTRACT_DIR"
+          scripts/verify-app.sh "$EXTRACT_DIR/$APP_NAME" --signed --gatekeeper
+          node scripts/release-notes.ts verify-package --catalog "$EXTRACT_DIR/$APP_NAME/Contents/Resources/release-notes.json" --version "$VERSION" --source "$SOURCE_COMMIT"
+          scripts/check-app-launch.sh "$EXTRACT_DIR/$APP_NAME" "$VERSION"
+          SHA256="$(shasum -a 256 "$KEPT_ZIP" | awk '{print $1}')"
+          echo "An earlier attempt of this run kept $ZIP_NAME (sha256 $SHA256): it is the zip this release hands over."
+          {
+            echo "zip=$KEPT_ZIP"
+            echo "sha256=$SHA256"
+          } >> "$GITHUB_OUTPUT"
+
       # The disk image overlaps the zip's own gate and upload (INF-3193): most
       # of its time is Apple's notarization wait, so it runs in the
       # background from here, and the next steps check the zip and keep it
@@ -1680,7 +1745,7 @@ jobs:
         id: dmg
         if: ${{ needs.resolve.outputs.dry_run == 'true' || steps.visibility.outputs.direct == 'true' }}
         env:
-          RECORDED_ZIP: ${{ steps.recorded.outputs.zip }}
+          HELD_ZIP: ${{ steps.recorded.outputs.zip || steps.kept.outputs.zip }}
           CSC_KEYCHAIN: ${{ steps.developer_id_cert.outputs.keychain_path }}
           APPLE_API_KEY: ${{ steps.asc-key.outputs.key_path }}
           APPLE_API_KEY_ID: ${{ secrets[format('{0}APP_STORE_CONNECT_KEY_ID', needs.resolve.outputs.signing_secrets)] }}
@@ -1692,7 +1757,7 @@ jobs:
           rm -rf "$WORK" "$RUNNER_TEMP/dmg-source" "$RUNNER_TEMP/dmg" && mkdir -p "$WORK"
           cat > "$WORK/build.sh" <<'SH'
           set -euo pipefail
-          FINAL_ZIP="${RECORDED_ZIP:-$dist_zip}"
+          FINAL_ZIP="${HELD_ZIP:-$dist_zip}"
           FINAL="$RUNNER_TEMP/dmg-source"
           mkdir -p "$FINAL"
           ditto -x -k "$FINAL_ZIP" "$FINAL"
@@ -1739,8 +1804,8 @@ jobs:
       - name: Prepare the checked zip for publication
         id: handoff-zip
         env:
-          RECORDED_ZIP: ${{ steps.recorded.outputs.zip }}
-          RECORDED_SHA256: ${{ steps.recorded.outputs.sha256 }}
+          HELD_ZIP: ${{ steps.recorded.outputs.zip || steps.kept.outputs.zip }}
+          HELD_SHA256: ${{ steps.recorded.outputs.sha256 || steps.kept.outputs.sha256 }}
           CHECKED_SHA256: ${{ steps.checksum.outputs.sha256 }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
@@ -1751,15 +1816,15 @@ jobs:
           const env = process.env;
           const out = join(env.RUNNER_TEMP, 'handoff-zip');
           rmSync(out, { recursive: true, force: true });
-          // The zip an earlier attempt recorded, or else this attempt's, which
-          // the zip gate checked; a rehearsal reads no record.
-          const zip = env.RECORDED_ZIP || env.dist_zip;
-          const sha256 = env.RECORDED_ZIP ? env.RECORDED_SHA256 : env.CHECKED_SHA256;
+          // The zip the record or an earlier attempt of this run holds, or else
+          // this attempt's, which the zip gate checked; a rehearsal reads no record.
+          const zip = env.HELD_ZIP || env.dist_zip;
+          const sha256 = env.HELD_ZIP ? env.HELD_SHA256 : env.CHECKED_SHA256;
           if (!zip || basename(zip) !== env.ZIP_NAME) throw new Error(`No checked ${env.ZIP_NAME} to hand off`);
           if (!lstatSync(zip).isFile()) throw new Error(`Not a regular file: ${zip}`);
           mkdirSync(join(out, 'zip'), { recursive: true });
           copyFileSync(zip, join(out, 'zip', basename(zip)));
-          if (createHash('sha256').update(readFileSync(join(out, 'zip', basename(zip)))).digest('hex') !== sha256) throw new Error('The zip to hand off is not the checked or recorded zip');
+          if (createHash('sha256').update(readFileSync(join(out, 'zip', basename(zip)))).digest('hex') !== sha256) throw new Error('The zip to hand off is not the checked or held zip');
           appendFileSync(env.GITHUB_OUTPUT, `path=${out}\nname=release-handoff-${env.RUN_ATTEMPT}-zip\n`);
           JS
 
@@ -1796,8 +1861,8 @@ jobs:
       - name: Prepare the checked files for publication
         id: handoff
         env:
-          RECORDED_ZIP: ${{ steps.recorded.outputs.zip }}
-          RECORDED_SHA256: ${{ steps.recorded.outputs.sha256 }}
+          HELD_ZIP: ${{ steps.recorded.outputs.zip || steps.kept.outputs.zip }}
+          HELD_SHA256: ${{ steps.recorded.outputs.sha256 || steps.kept.outputs.sha256 }}
           CHECKED_SHA256: ${{ steps.checksum.outputs.sha256 }}
           CHECKED_ZIP: ${{ steps.handoff-zip.outputs.path }}
           CHECKED_DMG: ${{ steps.dmg.outputs.path }}
@@ -1817,7 +1882,7 @@ jobs:
           mkdirSync(out, { recursive: true });
           const dryRun = env.DRY_RUN === 'true';
           const direct = env.DIRECT === 'true';
-          const sha256 = env.RECORDED_ZIP ? env.RECORDED_SHA256 : env.CHECKED_SHA256;
+          const sha256 = env.HELD_ZIP ? env.HELD_SHA256 : env.CHECKED_SHA256;
           const files = [];
           // Each file is listed as the bytes its artifact carries; only the
           // disk image is placed here, since the zip went up on its own.
@@ -1832,7 +1897,7 @@ jobs:
           };
           if (!env.CHECKED_ZIP) throw new Error(`No checked ${env.ZIP_NAME} to hand off`);
           list('zip', join(env.CHECKED_ZIP, 'zip', env.ZIP_NAME), false);
-          if (files[0].sha256 !== sha256) throw new Error('The zip to hand off is not the checked or recorded zip');
+          if (files[0].sha256 !== sha256) throw new Error('The zip to hand off is not the checked or held zip');
           if (dryRun || direct) {
             if (!env.CHECKED_DMG || basename(env.CHECKED_DMG) !== env.DMG_NAME) throw new Error(`No checked ${env.DMG_NAME} to hand off`);
             list('dmg', env.CHECKED_DMG, true);
@@ -1866,7 +1931,7 @@ jobs:
         if: always()
         continue-on-error: true
         env:
-          SHA256: ${{ steps.recorded.outputs.sha256 || steps.checksum.outputs.sha256 }}
+          SHA256: ${{ steps.recorded.outputs.sha256 || steps.kept.outputs.sha256 || steps.checksum.outputs.sha256 }}
           HANDOFF: artifacts ${{ steps.handoff-zip-upload.outputs.artifact-id || 'none' }} (zip) and ${{ steps.handoff-upload.outputs.artifact-id || 'none' }}, manifest sha256 ${{ steps.handoff.outputs.manifest || 'none' }}
           GATES: >-
             visibility=${{ steps.visibility.outcome }} capability=${{ steps.capability.outcome }}
@@ -1877,6 +1942,7 @@ jobs:
             notary-wait=${{ steps.notary-wait.outcome }} notarize=${{ steps.notarize.outcome }}
             zip=${{ steps.zip.outcome }} checksum=${{ steps.checksum.outcome }}
             zip-build=${{ steps.zip-build.outcome }} read-record=${{ steps.recorded.outcome }}
+            read-kept=${{ steps.earlier.outcome }} kept-zip=${{ steps.kept.outcome }}
             dmg=${{ steps.dmg.outcome }} dmg-done=${{ steps.dmg-done.outcome }}
             handoff-zip=${{ steps.handoff-zip.outcome }} handoff-zip-upload=${{ steps.handoff-zip-upload.outcome }}
             handoff=${{ steps.handoff.outcome }} handoff-upload=${{ steps.handoff-upload.outcome }}
@@ -2238,8 +2304,9 @@ jobs:
   # taps' tokens) and no Apple signing material. It validates the handoff
   # before any effect. Published bytes never change (docs/alpha.md): the
   # record takes the zip first, alone, so no place can hold a zip the record
-  # lacks, and a retry's signing job, which reads only the record, hands
-  # over the zip every place gets; then every place is read, and a disk
+  # lacks, and a retry's signing job, which reads the record before the zips
+  # this run's earlier attempts kept, hands over the zip every place gets;
+  # then every place is read, and a disk
   # image or Linux package any place already holds - a retry's - is the one
   # every place gets, or the release fails before any upload when two places
   # disagree. One upload of a version runs at a time, so two runs of it
@@ -2422,8 +2489,9 @@ jobs:
           if (manifest.files.find((file) => file.path === `zip/${zip}`).sha256 !== env.ZIP_SHA256) fail('its zip is not the one the signing job checked');
           // The update check starts from the zip while the signing job still
           // builds the disk image, so it names the zip it tested. A signing
-          // job that failed after its zip and ran again in a later attempt
-          // built another zip, which that check never tested.
+          // job run again hands over the zip an earlier attempt kept, which
+          // GitHub keeps for 7 days; after that it hands over a rebuild that
+          // check never tested.
           if (env.UPDATE_RESULT === 'success' && env.UPDATE_SHA256 !== env.ZIP_SHA256) fail(`its zip is not the one the update check tested (${env.UPDATE_SHA256 || 'none named'}); re-run all jobs so the update check tests this one`);
           const dmg = inFolder('dmg');
           const wantsDmg = expected.dryRun || expected.direct;
@@ -2530,7 +2598,7 @@ jobs:
         with: *upload-packages-arm64
 
       # The release's Windows installer and the zip of the same app, the ones
-      # the windows job built and its fresh Windows 11 check installed and ran
+      # the windows job built and its fresh Windows check installed and ran
       # (docs/windows.md): checked against the build's own SHA256SUMS, carried
       # as a job output so it never trusts a list from the same download,
       # before anything publishes either file.

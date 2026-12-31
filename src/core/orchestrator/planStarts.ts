@@ -4,6 +4,7 @@ import { parseOfferingKey } from "@shared/modelSlots";
 import { isAnswerPart, type PlanChange, type PlanEvent, type PlanPart } from "@shared/planParts";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { RequiredAction } from "@shared/requiredActions";
+import { CLOUD } from "@shared/runsIn";
 import { appTool } from "../axi/appToolWords";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import { CardRefusedError } from "../session/tools";
@@ -13,7 +14,9 @@ import {
   eventWaitRefusal,
   mergedNeedRefusal,
   missingKindRefusal,
+  type PlanBranches,
   planChainRefusal,
+  plannedStart,
   type StartedPlan,
   splitPlanDeclaration,
   startPlan,
@@ -27,6 +30,7 @@ import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOpti
 import type { TaskIntake } from "./intake";
 import { carefulAskRefusal } from "./planPartsStrip";
 import { planUnfiledWake } from "./startWakes";
+import { checkPlanBranches } from "./taskInto";
 import type { TaskPlacement } from "./taskPlacement";
 import { choiceOrigin } from "./turnOrigins";
 
@@ -40,7 +44,9 @@ export { keepPlanSteps } from "../tasks/planSteps";
  */
 export type PlanStartHost = {
   options: Pick<CrewSupervisorOptions, "tasks" | "repos" | "machines" | "router">;
-  cards: Pick<CardService, "newestResolutionForTask" | "holdStepsForTurn">;
+  cards: Pick<CardService, "newestResolutionForTask" | "holdStepsForTurn"> & {
+    putOffs: Pick<CardService["putOffs"], "savedAnswers">;
+  };
   intake: Pick<TaskIntake, "plan" | "announcePlanned" | "closeUnhandled" | "dropTask">;
   /** The captain's pending Starts (`HostOps.pendingStarts`), and ending one without a start. */
   pendingStarts: { has(taskId: string): boolean; forget(taskId: string): boolean };
@@ -221,14 +227,81 @@ export function checkPlanDeclaration(
   return unsaidSteps;
 }
 
+/** The captain's answer that closed the plan's card, which decides its conditional parts. */
+function planResolution(host: Pick<PlanStartHost, "options" | "cards">, planId: string) {
+  const offer = host.options.tasks.get(planId)?.delivery?.requiredActionOffer;
+  return offer ? host.cards.newestResolutionForTask(planId, offer.cardId, true) : undefined;
+}
+
+/**
+ * The answers that decide a plan's conditional parts. A saved plan is read from
+ * its save, since a choice clicked on its card before that may be older; the
+ * branch check and the filing must read the same ones, or a branch would be
+ * checked or made for a part the filing leaves out.
+ */
+function planAnswers(
+  host: Pick<PlanStartHost, "options" | "cards">,
+  planId: string,
+  resolution: ReturnType<typeof planResolution>,
+) {
+  const offer = host.options.tasks.get(planId)?.delivery?.requiredActionOffer;
+  const saved = offer && host.cards.putOffs.savedAnswers(planId, offer.cardId);
+  return saved ?? resolution?.answers ?? [];
+}
+
+/** What the filing and the check before it both read of the record. */
+function planReads(host: PlanStartHost): Parameters<typeof plannedStart>[0] {
+  return {
+    tasks: host.options.tasks,
+    repos: host.options.repos,
+    computer: (handle, repoId, named) => {
+      let id: string;
+      try {
+        id = host.placement.resolveRunsOn(named);
+      } catch (caught) {
+        return { refused: caught instanceof Error ? caught.message : String(caught) };
+      }
+      const refused = host.placement.placeRefusal(handle, { repoId: repoId ?? null }, id);
+      return refused ? { refused } : { id };
+    },
+    ...(host.events ? { events: host.events.refusal } : {}),
+  };
+}
+
+/**
+ * The branches the parts this start would file go into, checked where each
+ * project lives, with each one the plan declares new made there
+ * (`checkPlanBranches`). It runs before the filing's write, which cannot
+ * wait on git, and only once the record itself would file the chain, so a
+ * refused call makes no branch.
+ */
+export async function planStartBranches(
+  host: PlanStartHost,
+  planId: string,
+  input: { changes?: PlanChange[]; careful?: string[] },
+): Promise<PlanBranches | { refused: string }> {
+  const resolution = planResolution(host, planId);
+  const ready = plannedStart(planReads(host), planId, {
+    ...input,
+    changes: input.changes ?? [],
+    answers: planAnswers(host, planId, resolution),
+    ...(resolution?.buildSettings ? { settings: resolution.buildSettings } : {}),
+  });
+  if ("refused" in ready) return ready;
+  return checkPlanBranches(host.options, planId, ready.resolved.parts, {
+    declared: ready.chain.parts,
+  });
+}
+
 /**
  * The first mate's start of an approved plan (`startPlan`): its parts and
  * steps for the captain, filed in one write with the changes the words sent
- * with the approval make. The captain's answers on the plan's card decide its
- * conditional parts and its careful ones, and what their press set for the
- * builds is filed on each (`settingsOfPart`). Each step's card goes up at the end
- * of the first mate's turn, once what it waits on is done, and one sweep
- * starts each part nothing holds. A saved build of the plan the captain
+ * with the approval make. The captain's answers on the plan's card, a saved
+ * plan's as its save kept them (`planAnswers`), decide its conditional parts
+ * and its careful ones, and what their press set for the builds is filed on
+ * each (`settingsOfPart`). Each step's card goes up at the end of the first
+ * mate's turn, once what it waits on is done, and one sweep starts each part
+ * nothing holds. A saved build of the plan the captain
  * pressed Start on is their approval, so the parts take its place
  * (`giveWay`) and its Start ends with nothing started; other open work on
  * the plan stays for the first mate to read.
@@ -236,7 +309,7 @@ export function checkPlanDeclaration(
 export function startApprovedPlan(
   host: PlanStartHost,
   planId: string,
-  input: { changes?: PlanChange[]; careful?: string[] },
+  input: { changes?: PlanChange[]; careful?: string[]; branches?: PlanBranches },
 ):
   | (StartedPlan & {
       replaced: TaskRecord[];
@@ -247,19 +320,15 @@ export function startApprovedPlan(
       pressed?: string;
     })
   | { refused: string } {
-  const offer = host.options.tasks.get(planId)?.delivery?.requiredActionOffer;
-  const resolution = offer
-    ? host.cards.newestResolutionForTask(planId, offer.cardId, true)
-    : undefined;
-  const answers = resolution?.answers ?? [];
+  const resolution = planResolution(host, planId);
+  const answers = planAnswers(host, planId, resolution);
   // The captain's click that approved the plan is each part's own origin
   // (docs/card-authoring.md, "The You asked line"); one that is no approval
   // of theirs leaves the parts the origin their walk reaches through the plan.
   const origin = choiceOrigin(resolution);
   const started = startPlan(
     {
-      tasks: host.options.tasks,
-      repos: host.options.repos,
+      ...planReads(host),
       // Saved in the filing's write, before the sweep below can start a part
       // and mint its brief, which reads the origin.
       file: (filing) => {
@@ -267,17 +336,6 @@ export function startApprovedPlan(
         if (origin) host.options.tasks.capture.saveOrigin(part.id, origin);
         return part;
       },
-      computer: (handle, repoId, named) => {
-        let id: string;
-        try {
-          id = host.placement.resolveRunsOn(named);
-        } catch (caught) {
-          return { refused: caught instanceof Error ? caught.message : String(caught) };
-        }
-        const refused = host.placement.placeRefusal(handle, { repoId: repoId ?? null }, id);
-        return refused ? { refused } : { id };
-      },
-      ...(host.events ? { events: host.events.refusal } : {}),
     },
     planId,
     {
@@ -285,6 +343,7 @@ export function startApprovedPlan(
       answers,
       ...(input.careful ? { careful: input.careful } : {}),
       ...(resolution?.buildSettings ? { settings: resolution.buildSettings } : {}),
+      ...(input.branches ? { branches: input.branches } : {}),
     },
   );
   if ("refused" in started) return started;
@@ -343,7 +402,9 @@ function pressedWords(host: PlanStartHost, settings: PressedBuildSettings): stri
     ...(settings.computer
       ? [
           // i18n-exempt: served to the first mate's tool, never shown to a person
-          `runs on ${settings.computer === RUNS_ON_THIS_MAC ? "the computer you live on" : (machines?.nameOf(settings.computer) ?? settings.computer)}`,
+          settings.computer === CLOUD
+            ? "runs in a cloud sandbox"
+            : `runs on ${settings.computer === RUNS_ON_THIS_MAC ? "the computer you live on" : (machines?.nameOf(settings.computer) ?? settings.computer)}`,
         ]
       : []),
     ...(settings.startAt === undefined

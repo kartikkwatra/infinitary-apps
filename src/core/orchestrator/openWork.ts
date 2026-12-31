@@ -10,6 +10,7 @@ import {
 import { characterBoundary, cutText } from "@shared/textCut";
 import { AttachmentUnavailableError, loadImages } from "../attachments";
 import { seatTool } from "../axi/appToolWords";
+import { keptFilePath } from "../keptFile";
 import { fieldLines } from "../pi/shortOverview";
 import type { AskRecord } from "../storage/askStore";
 import type { CardSearchInput, CardSearchRow } from "../storage/cardSearch";
@@ -18,6 +19,7 @@ import { TaskService } from "../tasks/taskService";
 import type { AskEnding, AskState, AskThread } from "./askEnding";
 import { servedCardParts, servedChoice } from "./cardReadParts";
 import type { ThreadOwed } from "./cardThreads";
+import type { ServedChoiceNotes } from "./choiceNotes";
 import type { CrewSupervisor } from "./crewSupervisor";
 import { answersWithAuthorWordsMarked } from "./readerData";
 import { servedReplyStart } from "./readerReplies";
@@ -55,6 +57,7 @@ export type OpenWorkHost = {
     servedCardWords: (card: Pick<Card, "id" | "author" | "taskId">, words: string) => string;
     servedReply: (card: Pick<Card, "id" | "author" | "taskId">, reply: CardMessage) => string;
     servedAsk: (ask: AskRecord) => string | undefined;
+    choiceNotes: (card: Pick<Card, "id" | "author" | "taskId">) => ServedChoiceNotes[];
   };
 };
 
@@ -542,7 +545,7 @@ function readAsk(host: OpenWorkHost, askId: string): Read {
         ? { pictures: ask.attachments.map((ref) => picture(ref, images)) }
         : {}),
       ...(ask.messageFiles?.length
-        ? { files: ask.messageFiles.map((file) => ({ name: file.name, path: file.path })) }
+        ? { files: ask.messageFiles.map((file) => ({ name: file.name, path: keptFilePath(file) })) }
         : {}),
       ...(ask.hintTaskId ? { pointed_at: ask.hintTaskId } : {}),
       work: work.map((task) => ({
@@ -598,6 +601,7 @@ function readCard(host: OpenWorkHost, cardId: string): string {
       state: "open",
       ...servedCardParts(open.body, words),
       ...threadLines(host, open, host.thread(cardId).messages),
+      ...choiceNoteLines(host, open),
     });
   }
   const past = host.pastCard(cardId);
@@ -624,6 +628,7 @@ function readCard(host: OpenWorkHost, cardId: string): string {
       ? { answers: answersWithAuthorWordsMarked(past.answers, words) }
       : {}),
     ...threadLines(host, past, past.messages),
+    ...choiceNoteLines(host, past),
   });
 }
 
@@ -644,6 +649,21 @@ function threadLines(
 ) {
   return messages.length > 0
     ? { messages: messages.map((message) => threadLine(host, card, message)) }
+    : {};
+}
+
+/** The notes the captain sent with a choice on the card, which no thread line holds. */
+function choiceNoteLines(host: OpenWorkHost, card: Pick<Card, "id" | "author" | "taskId">) {
+  const presses = host.served.choiceNotes(card);
+  return presses.length > 0
+    ? {
+        choice_notes: presses.map(({ at, choice, onCard, notes }) => ({
+          at: iso(at),
+          chose: choice,
+          ...(onCard ? { on_card: onCard } : {}),
+          notes,
+        })),
+      }
     : {};
 }
 

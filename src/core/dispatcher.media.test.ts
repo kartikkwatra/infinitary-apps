@@ -48,6 +48,35 @@ it("answers a kept proof log's text by its name, and refuses a name it never kee
       data: text.toString("base64"),
     });
     await expect(core.dispatch("inf:cards:log", ["task-log-session.jsonl"])).rejects.toThrow();
+    // Issue #2231 and the choice on PR #2232 to decode at the home. The rule:
+    // a kept log in any supported encoding is answered as its text in UTF-8,
+    // and the kept file is left as written.
+    const alphabet = ["a", "\u00e9", "\u20ac", "\ud83d\ude00", "\r\n"];
+    const texts = [""];
+    for (const first of alphabet) {
+      texts.push(first);
+      for (const second of alphabet) texts.push(first + second);
+    }
+    for (const body of texts) {
+      const marked = Buffer.from(`\ufeff${body}`, "utf16le");
+      // UTF-8 without a mark, UTF-8 with one, then both UTF-16 orders.
+      const encodings = [
+        Buffer.from(body),
+        Buffer.from(`\ufeff${body}`),
+        marked,
+        Buffer.from(marked).swap16(),
+      ];
+      for (const [encoding, kept] of encodings.entries()) {
+        const keptName = `task-log-${createHash("sha256").update(kept).digest("hex")}.txt`;
+        writeFileSync(join(directory, keptName), kept);
+        const which = `encoding ${encoding} of ${JSON.stringify(body)}`;
+        expect(await core.dispatch("inf:cards:log", [keptName]), which).toEqual({
+          contentType: CARD_LOG_TYPES.txt,
+          data: Buffer.from(body).toString("base64"),
+        });
+        expect(readFileSync(join(directory, keptName)), which).toEqual(kept);
+      }
+    }
   } finally {
     await core.dispose();
     await catalogRefreshesSettled();

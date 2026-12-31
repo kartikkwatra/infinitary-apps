@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, win32 } from "node:path";
-import type { CardFile } from "@shared/cardFiles";
+import { CARD_FILE_PIECE_BYTES, type CardFile, cardFileId } from "@shared/cardFiles";
 import type { Card } from "@shared/cards";
 import type { FileSnapshot } from "@shared/files";
 import { describe, expect, it } from "vitest";
@@ -85,6 +85,55 @@ function workComputer(onDisk: (path: string) => string = (path) => path) {
     },
   };
   return { router, asked, asideIds, paths };
+}
+
+const PIECE = CARD_FILE_PIECE_BYTES;
+/** A meter's readings, nine pieces and a half long and no two alike, so bytes from a wrong offset show. */
+const NUMBERS = (() => {
+  const lines: string[] = [];
+  for (let at = 0, length = 0; length < 9.5 * PIECE; at += 1) {
+    const line = `Reading ${at}: ${(at * 7919) % 1000} litres at the boiler's meter\n`;
+    lines.push(line);
+    length += line.length;
+  }
+  return Buffer.from(lines.join("")).subarray(0, 9.5 * PIECE);
+})();
+const NUMBERS_SHA256 = sha256(NUMBERS);
+
+/** A home whose card carries the readings, kept on a computer over a link the test can take down. */
+async function numbersKeptThere() {
+  const id = cardFileId("t1", NUMBERS_SHA256);
+  const file: CardFile = {
+    id,
+    name: "readings.txt",
+    bytes: NUMBERS.length,
+    sha256: NUMBERS_SHA256,
+    path: `/work/tasks/t1/cards/${id}.file`,
+    computer: "device-work",
+  };
+  const link = { down: false };
+  const asked: string[] = [];
+  const router = {
+    setAsideThere: async (_machine: string, path: string): Promise<FileSnapshot> => {
+      asked.push("set aside");
+      return {
+        id: "00000000-0000-4000-8000-000000000000",
+        path,
+        size: file.bytes,
+        sha256: file.sha256,
+      };
+    },
+    readThere: async (_machine: string, _id: string, offset: number): Promise<Buffer> => {
+      asked.push(`read ${offset}`);
+      await new Promise((resolve) => setImmediate(resolve));
+      if (link.down) throw new Error("The other computer is out of reach.");
+      return NUMBERS.subarray(offset, offset + 4 * PIECE);
+    },
+    releaseThere: async () => void asked.push("release"),
+  };
+  const card = cardWith([file]);
+  const reads = new CardFileReads({ card: () => card, localDir: () => "/nowhere", router });
+  return { file, link, reads, computer: { asked } };
 }
 
 describe("files for the captain on a card", () => {
@@ -256,6 +305,54 @@ describe("files for the captain on a card", () => {
     );
     await expect(gone).rejects.not.toThrow(there);
   });
+
+  // docs/files.md, "Files on a card": over a slow link the two trips of a file overlap instead of taking turns.
+  it("asks the computer that keeps a copy for each part of it once, the next part as this one is served", async () => {
+    const { file, computer, reads } = await numbersKeptThere();
+    await reads.piece("card-t1", file.id, 0);
+    expect(computer.asked).toEqual(["set aside", "read 0", `read ${4 * PIECE}`]);
+    for (let offset = PIECE; offset < NUMBERS.length; offset += PIECE)
+      await reads.piece("card-t1", file.id, offset);
+    expect(computer.asked).toEqual([
+      "set aside",
+      "read 0",
+      `read ${4 * PIECE}`,
+      `read ${8 * PIECE}`,
+      "release",
+    ]);
+  });
+
+  // The rule: each piece the home serves of a file another computer keeps is that file's own bytes
+  // at the offset asked, whatever was asked before it and even when the link drops between two pieces.
+  it("serves the file's own bytes at every offset, in every order of three asks, over a link that holds or drops between them", async () => {
+    // Each block's first piece, one inside it and its last, as far as this file has them.
+    const offsets = [0, 1, 3, 4, 5, 9].map((piece) => piece * PIECE);
+    const wrong: string[] = [];
+    let cases = 0;
+    for (const drops of [false, true])
+      for (const first of offsets)
+        for (const second of offsets)
+          for (const third of offsets) {
+            cases += 1;
+            const { file, link, reads } = await numbersKeptThere();
+            for (const offset of [first, second, third]) {
+              const served = await reads.piece("card-t1", file.id, offset).then(
+                ({ data }) => Buffer.from(data, "base64"),
+                (error: Error) => Buffer.from(error.message),
+              );
+              if (!served.equals(NUMBERS.subarray(offset, offset + PIECE)))
+                wrong.push(
+                  `${[first, second, third].map((at) => at / PIECE)}, ${drops ? "dropping" : "holding"}: wrong at ${offset / PIECE}`,
+                );
+              link.down = drops;
+              await new Promise((resolve) => setImmediate(resolve));
+              link.down = false;
+            }
+            await reads.close();
+          }
+    expect(wrong).toEqual([]);
+    expect(cases).toBe(2 * 6 ** 3);
+  }, 60_000);
 
   // Outside issue #1396: a Mac home refused every file a Windows computer attached, before asking for it.
   it("saves a copy kept on a Windows computer, asked for by the path that computer wrote", async () => {

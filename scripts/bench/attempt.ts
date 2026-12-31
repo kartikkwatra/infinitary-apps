@@ -391,7 +391,7 @@ function assertLiveEnvironment(): void {
  * clients and shells would otherwise inherit through `hostEnv()`.
  */
 function leaveCrewShell(env: NodeJS.ProcessEnv = process.env): void {
-  leaveRunnerSession(env);
+  leaveRunnerSession(env, { providerKeys: "keep" });
   for (const name of [AXI_ADDRESS_ENV, AXI_KEY_ENV, AXI_VERSION_ENV]) delete env[name];
 }
 

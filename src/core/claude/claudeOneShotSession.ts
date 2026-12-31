@@ -9,7 +9,6 @@ import { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeNormalizeResult, ClaudeTurnFailure } from "./claudeEvents";
 import { claudeModelName } from "./claudeModels";
 import { claudeRequestedMode } from "./claudePermissionMode";
-import { withoutProxyAddresses } from "./claudePersonEnv";
 import {
   CLAUDE_CONTROL_PROFILE,
   CLAUDE_MODEL_PROVIDER,
@@ -101,6 +100,7 @@ export class ClaudeOneShotSession extends ClaudeQueryCore<SessionEvent> implemen
     const input = new MessageQueue();
     const exit = new ClaudeClientExit();
     let query: Query;
+    const shown = this.clientStarts(this.env, this.access);
     try {
       const configDir = configDirFor(this.deps, this.accountId);
       const policy = await readClaudeWorkSettings(this.deps.resolveWorkSettings, configDir);
@@ -109,7 +109,7 @@ export class ClaudeOneShotSession extends ClaudeQueryCore<SessionEvent> implemen
         env: this.env,
         configDir,
         executable: resolveClaudeExecutable(this.env),
-        stderr: (data) => this.deps.log?.(withoutProxyAddresses(this.env)(data).trimEnd()),
+        stderr: (data) => this.deps.log?.(shown(data).trimEnd()),
         exit,
         ...(this.access ? { access: this.access } : {}),
         mode: claudeRequestedMode(policy, "app-tools"),

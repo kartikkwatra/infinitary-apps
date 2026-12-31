@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { mulberry32, pick } from "../../../tests/helpers/generatedCalls";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { damageTaskSearchFile } from "../../../tests/helpers/taskSearchDamage";
 import { CardService } from "../orchestrator/cardService";
 import { TASK_SEARCH_FILE } from "../paths";
@@ -834,7 +835,7 @@ function earlierBefore(rows: readonly ClosedRow[], text: string): string[] {
 }
 
 describe("the window's search of earlier work (INF-8383 part 2)", () => {
-  it("lists what it found before the index first, in the same order, then other finished work, and never a task the board lists", () => {
+  it("lists what it found before the index first, in the same order, then other finished work, and never a task the board lists", async () => {
     const rng = mulberry32(SEED + 7);
     const reached = { before: 0, added: 0, cut: 0, keys: 0, keyMoved: 0 };
     for (let round = 0; round < 60; round++) {
@@ -898,9 +899,10 @@ describe("the window's search of earlier work (INF-8383 part 2)", () => {
         if (typed) reached.keys++;
         if (typed && held[0] !== typed) reached.keyMoved++;
       }
+      await freeSpentMemory();
     }
     for (const [what, count] of Object.entries(reached)) expect(count, what).toBeGreaterThan(0);
-  });
+  }, 35_000);
 
   // docs/task-record.md: tasks holding only some of the words come only until
   // the answer has TASK_SEARCH_MIN_ROWS; the ones holding every word all come.

@@ -327,12 +327,16 @@ export type BrowsersCore = {
    * installed browser's typed refusal, or nothing when it failed otherwise.
    */
   engineRefusal(taskId: string): HostEngineRefused | undefined;
-  /** The browser's pages reopen at `url` in the kept profile, or out of it; false when they could not. */
+  /**
+   * The browser's pages reopen at `url` in the kept profile, or out of it; nothing when they
+   * could not. `replaced` runs once the new page has taken the old ones' place, before it loads.
+   */
   moveProfile(
     taskId: string,
     browser: Browser,
     kept: boolean,
     url: string,
+    replaced?: () => void,
   ): Promise<HostLoadOutcome | undefined>;
   /**
    * The browser goes; with a reason the captain keeps reading why. `returned`: Return

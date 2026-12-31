@@ -233,10 +233,13 @@ export const ROWS_DECISION_TASK = `${ROWS_DECISION_FORMAT}:allow-task`;
 
 export const ROWS_DECISION_ALWAYS = `${ROWS_DECISION_FORMAT}:allow-always`;
 export const ROWS_DECISION_SHORT = `${ROWS_DECISION_FORMAT}:allow-short`;
-export type RowsDecisionKind = "once" | "task" | "always" | "short";
+/** For this project (docs/secrets.md, "For this project"), which only a home that lists it reads. */
+export const ROWS_DECISION_PROJECT = `${ROWS_DECISION_FORMAT}:allow-project`;
+export type RowsDecisionKind = "once" | "task" | "project" | "always" | "short";
 const decisionLines: Record<RowsDecisionKind, string> = {
   once: DECISION_ALLOW,
   task: DECISION_ALLOW_TASK,
+  project: "decision:allow-project",
   always: "decision:allow-always",
   short: "decision:allow-short",
 };

@@ -1,5 +1,7 @@
 import {
   BROWSER_DOOR_PORT,
+  type BrowserAnyDevice,
+  type BrowserAnyDeviceRequest,
   type BrowserInvite,
   type BrowsersView,
   type BrowserTailscale,
@@ -10,7 +12,9 @@ import {
   tailscaleOrigin,
 } from "@shared/browsers";
 import type { FrameMountAnswer, FrameMountRequest } from "@shared/plugins/frameDocument";
-import { TAILSCALE_CONSOLE_DNS_URL } from "@shared/tailscale";
+import { TAILSCALE_CONSOLE_ACCESS_URL, TAILSCALE_CONSOLE_DNS_URL } from "@shared/tailscale";
+import { AnyDeviceSwitch } from "./anyDeviceSwitch";
+import { listenThroughApp } from "./appAnyDevice";
 import { BrowserPairing } from "./browserPairing";
 import { BrowserPushRecords } from "./browserPushRecords";
 import {
@@ -63,6 +67,9 @@ export type ServingDoor = {
   serves(address: string): boolean;
   /** Whether the built-in Tailscale device passes `name`'s connections to the door now. */
   servesName(name: string): boolean;
+  /** Whether any device on the internet reaches the door at `name` now. */
+  servesAnyDevice(name: string): boolean;
+  followAnyDevice(): Promise<void>;
 };
 
 export type HomeBrowserDoorOptions = {
@@ -72,6 +79,8 @@ export type HomeBrowserDoorOptions = {
   computer: string | null;
   /** The Tailscale app's command on this computer, or null where none is installed, looked for off the main thread. */
   tailscaleCommand: Promise<string | null>;
+  /** Infinitary's own Tailscale helper, which ends what it has the app open (`appAnyDevice.ts`), or null where there is none. */
+  tailscaleHelper?: string | null;
   /** Whether the organization's policy allows other computers' windows, which a browser is, here or over Tailscale. */
   allows: () => boolean;
   emit: (view: BrowsersView) => void;
@@ -107,6 +116,7 @@ export class HomeBrowserDoor {
   private builtInRead: NameReading = { state: "none" };
   private readonly builtInName: DoorName;
   private stopBuiltIn: (() => void) | undefined;
+  private readonly anyDevice: AnyDeviceSwitch;
   private readonly connected = new Map<string, number>();
   private readonly callers = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
@@ -149,6 +159,11 @@ export class HomeBrowserDoor {
         return keepCertificate(dir, name, given, BUILT_IN_CERTIFICATE, this.now());
       },
     });
+    this.anyDevice = new AnyDeviceSwitch(
+      dir,
+      () => this.changed(),
+      () => this.options.emit(this.view()),
+    );
     this.pairing = new BrowserPairing({
       dir: options.dir,
       now: this.now,
@@ -184,6 +199,8 @@ export class HomeBrowserDoor {
   }
 
   view(): BrowsersView {
+    const anyDevice = this.anyDeviceState();
+    const address = this.servedOrigin();
     return {
       browsers: this.pairing.list().map((browser) => {
         const tailscaleCaller = this.callers.get(browser.id);
@@ -198,6 +215,8 @@ export class HomeBrowserDoor {
       }),
       tailscale: this.tailscale(),
       allowed: this.options.allows(),
+      ...(anyDevice ? { anyDevice } : {}),
+      ...(address ? { address } : {}),
     };
   }
 
@@ -242,6 +261,63 @@ export class HomeBrowserDoor {
     };
   }
 
+  /** The name links use, once its certificate is kept: the one any device may be let open. */
+  private address(): DoorCertificate | null {
+    const { door, reading } = this.linked();
+    return door.served(reading);
+  }
+
+  /**
+   * The way any device reaches the name links use, while the person's switch
+   * is on for that very name. The door asks only while there is a browser it
+   * could be for: with none paired and no link open, nothing is open to anyone.
+   */
+  doorAnyDevice(): TailnetDoor | null {
+    const certificate = this.address();
+    if (!certificate || !this.anyDevice.isOn(certificate.name)) return null;
+    const { name } = certificate;
+    const device = this.linked().door === this.builtInName ? this.builtIn : null;
+    return {
+      certificate,
+      listen: (accept, signal) =>
+        this.anyDevice.opening(async () => {
+          if (device) {
+            await device.ensureStarted();
+            return device.listen(TAILNET_DOOR_PORT, accept, { anyDevice: true, signal });
+          }
+          const command = await this.options.tailscaleCommand;
+          const holder = this.options.tailscaleHelper;
+          if (!command || !holder) throw new Error("no Tailscale app to ask");
+          return listenThroughApp({ command, holder, name, accept, signal });
+        }, signal),
+    };
+  }
+
+  /** Where the switch stands, or null while there is no address for it to open. */
+  private anyDeviceState(): BrowserAnyDevice | null {
+    const name = this.address()?.name;
+    if (!name || this.tailscale().state !== "ready") return null;
+    if (!this.anyDevice.isOn(name)) return { state: "off" };
+    if (!this.mayListen()) return { state: "waiting" };
+    if (this.door?.servesAnyDevice(name)) return { state: "open" };
+    return { state: this.anyDevice.refused() ?? "opening" };
+  }
+
+  /**
+   * The captain's switch, for the address they were shown: on only while that
+   * is still this computer's, and off whatever it is now.
+   */
+  async setAnyDevice(asked: BrowserAnyDeviceRequest): Promise<BrowsersView> {
+    if (asked.on && asked.name !== this.address()?.name) return this.view();
+    const saved = this.anyDevice.set(asked.on ? asked.name : null);
+    // Off answers once nothing is open; on says it is opening, which can take Tailscale seconds.
+    const followed = this.door?.followAnyDevice();
+    if (!asked.on) await followed;
+    await saved;
+    this.options.emit(this.view());
+    return this.view();
+  }
+
   /** The built-in Tailscale device, which the home starts after this (`startHomeTailscale`). */
   attachBuiltIn(device: BuiltInTailscale): void {
     this.builtIn = device;
@@ -263,6 +339,7 @@ export class HomeBrowserDoor {
   private servedOrigin(): string | null {
     const { reading } = this.linked();
     if (reading.state !== "ready") return null;
+    if (this.door?.servesAnyDevice(reading.name)) return tailnetOrigin(reading.name);
     if ("addresses" in reading) {
       const held = reading.addresses.every((address) => this.door?.serves(address));
       return held && this.doorTailscale() ? tailscaleOrigin(reading.name, this.port) : null;
@@ -335,17 +412,22 @@ export class HomeBrowserDoor {
   }
 
   /**
-   * Where a person allows HTTPS certificates on their Tailscale network: the
-   * page Tailscale names for it, which asks for that alone, or its DNS settings
-   * where it names none.
+   * Where a person allows HTTPS certificates on their Tailscale network, or
+   * any device once the switch waits for that: the page Tailscale names for
+   * it, which asks for that alone, or its console where it names none.
    */
   async tailscalePermissionPage(): Promise<string> {
     const { door } = this.linked();
+    const anyDevice = this.anyDeviceState()?.state === "allow";
+    const feature = anyDevice ? "funnel" : "serve";
     const named =
       door === this.builtInName
-        ? await this.builtIn?.permissionPage().catch(() => null)
-        : await tailscalePermissionPage(await this.options.tailscaleCommand);
-    return onTailscale(named ?? null) ?? TAILSCALE_CONSOLE_DNS_URL;
+        ? await this.builtIn?.permissionPage(feature).catch(() => null)
+        : await tailscalePermissionPage(await this.options.tailscaleCommand, feature);
+    return (
+      onTailscale(named ?? null) ??
+      (anyDevice ? TAILSCALE_CONSOLE_ACCESS_URL : TAILSCALE_CONSOLE_DNS_URL)
+    );
   }
 
   /**

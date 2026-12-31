@@ -5,6 +5,7 @@ import {
   liveValidationInputSchema,
   observationEvidenceRefRefusal,
 } from "@shared/liveValidation";
+import { SANDBOX_LACKS_MAX } from "@shared/placement";
 import { RECOVERY_APPROACHES, type RecoveryApproach } from "@shared/recovery";
 import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS } from "@shared/taskTitle";
 import type { WorkTool } from "@shared/workTools";
@@ -117,7 +118,7 @@ export const SIGNS_OFF_DESCRIPTION = "Closes your answer as Done does.";
  * (`putOffRefusal`, `checkPutOffUntil`).
  */
 export const PUTS_OFF_DESCRIPTION =
-  "On your card whose captain's message asks to see it later: the moment, as an action's until.";
+  "On your card whose captain's message asks to see it later: the moment, as an action's until. On your plan card, when it asks to save the plan, kind word with backlog true.";
 
 /**
  * What a crewmate's settling line does (#454, the captain's pick on
@@ -490,6 +491,11 @@ export const REPORT_TOOL = crewmateTool({
         },
       ),
     ),
+    sandbox_lacks: Type.Optional(
+      Type.String({
+        description: `Only while your shell runs in a cloud sandbox that cannot do this work: the program, system, memory or access it is missing, in up to ${SANDBOX_LACKS_MAX} characters, never a guess. The app moves your task to the first mate's computer, or asks the captain first when the sandbox was named for it.`,
+      }),
+    ),
     finished: Type.Optional(
       Type.Boolean({
         description: `True after the captain's click (Got it, Done, a choice or a merge) or words saying the work is over end your outcome and nothing remains; the first mate is woken to close it. Their thanks or acknowledgement in a reply alone ends nothing. ${ORDINARY_NOTE_READ_ACK} Aside is not acknowledgement; saved answers await Done: use waiting_on_captain.`,
@@ -591,6 +597,7 @@ export const REPORT_TOOL = crewmateTool({
                 }
               : {}),
             ...(params.finished ? { finished: true } : {}),
+            ...(params.sandbox_lacks !== undefined ? { sandboxLacks: params.sandbox_lacks } : {}),
             ...(params.stop
               ? {
                   stop: {

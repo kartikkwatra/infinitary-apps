@@ -1,3 +1,4 @@
+import type { OpenRouterRefusal } from "@shared/authFailure";
 import { OPENROUTER_PROVIDER_ID } from "@shared/budgetProviders";
 import type { FmUsage } from "@shared/events";
 import {
@@ -40,6 +41,7 @@ import {
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { BedrockVoiceMiss, BedrockVoicePlace, ConnectNova } from "../pi/bedrockVoice";
 import type { OpenAiVoice } from "../pi/openAiVoiceSocket";
+import { openRouterAppHeaders } from "../pi/openRouterApp";
 import type { ModelRuntime } from "../pi/types";
 import {
   CALL_SETUP,
@@ -182,6 +184,8 @@ export type LiveVoiceModelsOptions = {
   openRouter: {
     accounts(): VoiceAccount[];
     key(accountId: string): Promise<string | undefined>;
+    /** Names a 402 or 403 it refused the account's call with (`ProviderSpendingLimits.refused`). */
+    refused?(accountId: string, status: number): Promise<OpenRouterRefusal | undefined>;
     /** OpenRouter's realtime address, or a stand-in's. */
     url?: string;
   };
@@ -923,7 +927,7 @@ export class LiveVoiceModels {
       openRealtimeVoice({
         socket: (this.options.openSocket ?? openSocket)(
           url,
-          requestHeaders({ apiKey: key, headers: {}, usingOAuth: false }),
+          requestHeaders({ apiKey: key, headers: openRouterAppHeaders(), usingOAuth: false }),
         ),
         dialect: GROK_REALTIME,
         setup,
@@ -931,7 +935,26 @@ export class LiveVoiceModels {
         ...(carry ? { carry } : {}),
         fields,
       }),
-    );
+    ).catch(async (error: unknown) => {
+      const cause = error instanceof NoVoice ? error.cause : undefined;
+      const status = /\b(402|403)\b/.exec(cause instanceof Error ? cause.message : "")?.[1];
+      if (!status) throw error;
+      const refusal = await this.options.openRouter
+        .refused?.(account.id, Number(status))
+        .catch(() => undefined);
+      throw new NoVoice(
+        {
+          outcome: "unreachable",
+          reason:
+            refusal?.kind === "sign_in"
+              ? "sign-in"
+              : refusal?.kind === "spending_limit" || status === "402"
+                ? "limited"
+                : "network",
+        },
+        { cause },
+      );
+    });
     return {
       session,
       model: { provider: OPENROUTER_PROVIDER_ID, id: model },

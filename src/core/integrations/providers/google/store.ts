@@ -80,6 +80,20 @@ const clientSchema = z
   .strict();
 export type GoogleClientRecord = z.infer<typeof clientSchema>;
 
+const endingSchema = z
+  .object({
+    key: recordSchema.shape.key,
+    /** Whose sign-in it was, only when Google is to be told to forget it. */
+    account: recordSchema.shape.account.optional(),
+    client: recordSchema.shape.client,
+    /** The account's own client that goes with it, which also renews `key` to revoke it. */
+    own: clientSchema.pick({ id: true, secret: true }).strict().optional(),
+  })
+  .strict();
+/** A sign-in or a client that ended, until Google was told and its keys left Secrets (`EndingKeys`). */
+export type GoogleEnding = z.infer<typeof endingSchema>;
+export const googleEndingsSchema = z.object({ endings: z.array(endingSchema) }).strict();
+
 export class GoogleSignInStore {
   constructor(readonly root: string) {}
 

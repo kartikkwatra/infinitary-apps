@@ -145,6 +145,7 @@ export function CardPictureViewer({
               kind,
               // The picture's caption is the note's excerpt, as a part's words are.
               excerpt: (picture.alt || kind).slice(0, 240),
+              ...(picture.drawn ? { drawn: picture.drawn } : {}),
             });
           if (!base) return;
           const note: CardNote = { ...base, place };

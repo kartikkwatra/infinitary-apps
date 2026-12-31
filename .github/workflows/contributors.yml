@@ -5,23 +5,21 @@ name: contributors
 # GitHub's own machines only, on the pull request's merge commit with main.
 # ci.yml runs its branch check on hosted Ubuntu - the code checks, the
 # release notes check and the critical path - and this workflow runs the
-# batch's full check: verify.yml's code checks, every Linux test group and
-# every Linux journey on hosted Ubuntu, its three Mac lanes on GitHub's
-# hosted Mac with every journey but the last desktop group's, which the batch
-# runs on the project's Mac, the Linux startup fixtures, and the Windows
+# batch's full check but its Mac lanes: verify.yml's code checks, every Linux
+# test group and every Linux journey, the Linux startup fixtures, the Windows
 # installer's build on hosted Windows when the change reaches it
 # (scripts/windows-paths.ts, windows.yml), and the whole Android check, its
 # emulator journeys included, when the change reaches the Android app
 # (scripts/affected-android.ts, android.yml). Each journey file the change edits
-# also runs three rounds and then by itself on hosted Ubuntu, and once on
-# GitHub's Mac (journeys.yml), the proof a task branch requests for its own
-# edited journeys, since a contributor cannot request a run. The fresh Windows 11 check needs
-# the project's own Windows PC, so it waits for the next alpha's release
-# check; the phone check, the signed installer checks, signing and TestFlight
+# also runs three rounds and then by itself (journeys.yml), the proof a task
+# branch requests for its own edited journeys, since a contributor cannot
+# request a run. contributors-mac.yml runs the Mac lanes, in a run of its own
+# that waits until this one and ci.yml's passed. The fresh Windows check
+# waits for the next alpha's release check; the phone check, the signed installer checks, signing and TestFlight
 # run only from main. The owner's merge click puts it in the next swept
-# batch, which runs its checks again on the project's own machines, that
-# desktop group included, and whose alpha ships it (docs/forge.md, "An
-# outside pull request in a batch").
+# batch, which runs its checks again on the project's own machines, the Mac
+# group no outside run takes included, and whose alpha ships it (docs/forge.md,
+# "An outside pull request in a batch").
 # A pull request of this project itself starts this file and skips every job.
 # A pull request runs the check files it carries, so GitHub's hold on each
 # outside run until a review passed it, not this routing, keeps a contributor
@@ -153,16 +151,14 @@ jobs:
           BASE: ${{ needs.paths.outputs.base }}
         run: node scripts/affected-android.ts --batch --base "$BASE"
 
-  # The batch's full check (batch-checks.yml's sweep), every job on GitHub's
-  # hosted machines: hosted Ubuntu for the Linux jobs, the test groups
-  # included, and GitHub's Mac for the three Mac lanes, whatever MAC_QUEUES
-  # and MAC_RUNNER say. It confirms failed test files as the batch does,
-  # each three more rounds on the same version and machine, but in the
-  # failed job itself, as main's check confirms its Linux test groups: this
-  # run has no verdict job, so a test group, Mac lane or Linux journey group
-  # whose files pass their confirm passes in its own job. The contributor
-  # stop and the failed-check note then read it as passed, and the stop
-  # waits for the confirm, since the job has not ended until it does.
+  # The Linux lanes of the batch's full check (batch-checks.yml's sweep), on
+  # hosted Ubuntu. It confirms failed test files as the batch does, each three
+  # more rounds on the same version and machine, but in the failed job itself,
+  # as main's check confirms its Linux test groups: this run has no verdict
+  # job, so a test group or journey group whose files pass their confirm passes
+  # in its own job. The contributor stop and the failed-check note then read it
+  # as passed, and the stop waits for the confirm, since the job has not ended
+  # until it does.
   sweep:
     concurrency: contributors-${{ github.run_id }}-${{ github.run_attempt }}-sweep
     needs: paths
@@ -175,42 +171,21 @@ jobs:
       trigger: Pull request
       ref: ${{ github.sha }}
       profile: stable
-      all_journeys: true
+      part: linux
       hosted: true
-      mac_runner: macos-15
-      native_runner: macos-15
-      # An outside pull request reaches none of the project's own Macs, and
-      # GitHub's runs the last desktop group's journeys too close to their
-      # fixed lines (PROJECT_MAC_JOURNEYS, tests/e2e/lanes.ts), failing a
-      # change that touches none of what they measure. So the run leaves
-      # that group to the batch the merge click puts the change in, which
-      # runs it on the project's Mac before anything reaches main.
-      skip_project_mac_group: true
-      # At most 12 of GitHub's Macs at once for the whole run, so that two
-      # outside versions fit beside a batch's 22 (docs/public-ci.md, "Starting
-      # a reviewed version"). The edited journeys' one Mac is among them.
-      lanes_at_once: ${{ needs.paths.outputs.journeys != '' && 11 || 12 }}
-      # Should that group ever run here, it still takes GitHub's Mac.
-      project_mac_runner: macos-15
       confirm_in_group: true
       confirm_lanes_in_group: true
-      # As in the batch, a pi.dev drift warns rather than failing a change
-      # that did not cause it; the alpha still gates on the probe.
-      live_catalog: warn
 
   # Each edited journey file three rounds and then by itself (the run-alone
-  # pass) on hosted Ubuntu, and once on GitHub's Mac, with base naming the
-  # change's base parent so scripts/journey-runs.ts counts them as edited.
-  # The sweep runs every journey once; this is the repeat it does not.
+  # pass) on hosted Ubuntu, with base naming the change's base parent so
+  # scripts/journey-runs.ts counts them as edited. The sweep runs every
+  # journey once; this is the repeat it does not.
   journeys:
     concurrency: contributors-${{ github.run_id }}-${{ github.run_attempt }}-journeys
     needs: paths
     if: ${{ needs.paths.outputs.journeys != '' }}
     name: Pull request · Contributor's edited journeys
-    # journeys.yml's request-replacing job asks to cancel runs and its
-    # marking job to post a commit status, and GitHub refuses a call whose
-    # grant is short of any called job's ask, even one that skips; an outside
-    # pull request's token stays read-only whatever this grants.
+    # As contributors-mac.yml's call: GitHub refuses a grant short of any called job's ask.
     permissions:
       contents: read
       actions: write
@@ -220,9 +195,8 @@ jobs:
       trigger: Pull request
       hosted: true
       files: ${{ needs.paths.outputs.journeys }}
-      platforms: both
+      platforms: linux
       base: ${{ needs.paths.outputs.base }}
-      mac_once: true
 
   # The Linux automatic startup fixtures, which the batch runs in a job of
   # its own; linux-startup.yml names hosted Ubuntu itself.
@@ -236,7 +210,7 @@ jobs:
       ref: ${{ github.sha }}
 
   # The Windows installer built on GitHub's hosted Windows; the fresh
-  # Windows 11 check needs the PC's clean machine and waits for the alpha.
+  # Windows check waits for the alpha.
   windows:
     concurrency: contributors-${{ github.run_id }}-${{ github.run_attempt }}-windows
     needs: paths

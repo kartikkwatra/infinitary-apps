@@ -20,7 +20,8 @@ import {
   readCatalogs,
 } from "../scripts/generate-messages.ts";
 import { WORDING_FILE } from "../scripts/generate-review-fingerprints.ts";
-import { LIST_FILE, ORDER_FILE, orderText, STEPS_FOLDER } from "../scripts/migration-order.ts";
+import { ORDER_FILE, orderText, STEPS_FOLDER } from "../scripts/migration-list.ts";
+import { LIST_FILE } from "../scripts/migration-order.ts";
 import { changeBase } from "../scripts/review-records.ts";
 import { phoneFile } from "./helpers/phoneFiles";
 import {

@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "votre compte n’y est pas autorisé",
+  "pathFaultFileMessage": "Infinitary n’a pas pu lire {file} : {cause}. Votre travail enregistré n’a pas été modifié.",
+  "pathFaultFileNext": "Autorisez votre compte à lire ce fichier, puis rouvrez Infinitary.",
+  "pathFaultFileTitle": "Infinitary n’a pas pu lire votre travail enregistré",
+  "pathFaultFolderMessage": "Infinitary n’a pas pu utiliser le dossier {folder} pour les fichiers temporaires : {cause}. Votre travail enregistré n’a pas été modifié.",
+  "pathFaultFolderNext": "Vérifiez que ce dossier existe, qu’il a de l’espace libre et que votre compte peut y écrire, puis rouvrez Infinitary.",
+  "pathFaultFolderTitle": "Infinitary n’a pas pu utiliser son dossier temporaire",
+  "pathFaultFull": "il n’y a plus d’espace libre",
+  "pathFaultMissing": "introuvable",
+  "pathFaultReadOnly": "en lecture seule"
+}

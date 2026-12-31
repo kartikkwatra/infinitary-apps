@@ -81,6 +81,7 @@ describe("the command catalog", () => {
       "computers.next",
       "project-focus.clear",
       "cards.done",
+      "cards.share-version", // The approved plan: a finished change's Share new version, chosen by name.
       "cards.decline",
       "cards.maximize",
       "cards.link-input", // INF-14427's plan: a shared card's From the link view, chosen by name.
@@ -219,6 +220,7 @@ describe("the command catalog", () => {
       "cards.minimize",
       "cards.minimize-all",
       "cards.done",
+      "cards.share-version",
       "cards.decline",
       "cards.maximize",
       // INF-14427's plan: the shell opens the shown card's Share panel.

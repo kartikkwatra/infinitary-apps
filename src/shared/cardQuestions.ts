@@ -1,4 +1,5 @@
 import { parseDocument } from "htmlparser2";
+import type { CardAnswer } from "./cardAnswers";
 import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "./cardHeadings";
 import { hasHook } from "./codeNames";
 
@@ -352,4 +353,46 @@ export function questionForms(
   };
   walk(document.children as unknown as DomNode[]);
   return [...found.values()];
+}
+
+/**
+ * What a press sends for each question the captain left untouched, as the
+ * card's frame sends it on a click (`frameFormScript.ts`, `answerOf`): the
+ * answer the body opens with (a checked option, a select's opening value, a
+ * field's prefilled words), unchanged; else, for a question the captain may
+ * skip (not required, with options its author marked), those options as its
+ * Default, marked skipped (INF-4425). `given` holds only the captain's own
+ * changes, so a question absent from it is untouched.
+ */
+export function untouchedAnswers(
+  forms: readonly QuestionForm[],
+  given: readonly Pick<CardAnswer, "name">[],
+): CardAnswer[] {
+  return forms.flatMap((question): CardAnswer[] => {
+    if (given.some((answer) => answer.name === question.name)) return [];
+    const labelled = (options: QuestionOption[]) =>
+      options.some((option) => option.label !== "")
+        ? { labels: options.map((option) => option.label) }
+        : {};
+    if (question.opening.length > 0)
+      return [
+        {
+          name: question.name,
+          values: question.opening.map((option) => option.value),
+          ...labelled(question.opening),
+          changed: false,
+        },
+      ];
+    const marked = question.options.filter((option) => option.recommended);
+    if (question.required || marked.length === 0) return [];
+    return [
+      {
+        name: question.name,
+        values: marked.map((option) => option.value),
+        ...labelled(marked),
+        changed: false,
+        skipped: true,
+      },
+    ];
+  });
 }

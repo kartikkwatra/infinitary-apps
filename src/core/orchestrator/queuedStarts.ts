@@ -6,6 +6,7 @@ import {
   isPullRepair,
   type WorkShape,
 } from "@shared/routingPolicy";
+import { CLOUD } from "@shared/runsIn";
 import { capWithOverflow } from "../overflow";
 import { KIND_SOURCE, kindEstablished } from "../routing/kindClassifier";
 import { legacyShapeFromDifficulty, tierFor } from "../routing/policy";
@@ -14,6 +15,7 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import { gateFacts, liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
+import type { CloudHolds } from "./cloudHold";
 import { briefCarriesPictures } from "./crewBrief";
 import type { CrewCore } from "./crewCore";
 import { handToFirstmate } from "./firstmateHandoff";
@@ -59,6 +61,7 @@ export class QueuedStarts {
     private readonly settle: StartSettle,
     private readonly reasoning: ReasoningHolds,
     private readonly spent: SpentStarts,
+    private readonly cloud: CloudHolds,
     /** `CrewStarts.captainStarts`: whether this start is one the captain asked for. */
     private readonly captainStarts: ReadonlySet<string>,
     /** `CrewStarts.lostAt`: the computer this start waits for, until the task no longer needs it. */
@@ -285,7 +288,10 @@ export class QueuedStarts {
       // A task that waits for its computer chooses its model once that
       // computer is back, among its own subscriptions.
       const automatic = this.core.placement.automaticFor(record);
-      if (!automatic) this.core.options.tasks.placement.setPlacementWait(taskId, null);
+      const cloud = startsAt === CLOUD;
+      // A cloud task keeps its wait until its account answered below: the card that asks for a yes is
+      // drawn from the tasks that wait (`CloudHolds.refresh`), which another sweep may read meanwhile.
+      if (!automatic && !cloud) this.core.options.tasks.placement.setPlacementWait(taskId, null);
       // A Start past a reasoning wait that lost its computer is still past it.
       const ignoreAsk =
         options.ignoreAsk ||
@@ -295,6 +301,12 @@ export class QueuedStarts {
       if (heldForPremium(this.core, taskId, record, ignoreAsk)) return;
       // Nor for one whose source's work is still on its way home.
       if (heldForSourceHome(this.core, taskId, record, ignoreAsk)) return;
+      // Nor on a computer for one whose Runs on names a cloud sandbox that cannot take it now.
+      if (cloud) {
+        if (await this.cloud.held(record, ignoreAsk)) return;
+        if (moved()) return this.dispatchOnce(taskId, options);
+        this.core.options.tasks.placement.setPlacementWait(taskId, null);
+      }
       const repo = record.repoId ? this.core.options.repos.get(record.repoId) : undefined;
       // The captain's pictures its brief will carry: a model that takes text only is skipped.
       const images = briefCarriesPictures(
@@ -456,6 +468,7 @@ export class QueuedStarts {
         return;
       }
       if (heldWithNoModel(this.core, record, routed, ignoreAsk)) return;
+      if (cloud && routed && this.cloud.heldForModel(record, routed, named, ignoreAsk)) return;
       // The same sign-in wait here, read only once routing found nothing: a
       // model this computer serves with no account of its own never waits
       // on one.

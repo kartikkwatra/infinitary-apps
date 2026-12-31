@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "windows-command-letters",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Card titles, replies and notes keep their letters and quotes on Windows",
+      "body": "On Windows, card titles, replies and notes now keep letters beyond English, such as Polish, German, Cyrillic or Chinese, as well as curly quotes and dashes. Before, they could show a question mark, a replacement character or a letter without its mark.",
+      "noPicture": "No screen or control changes: the same cards and notes now show the text as it was written.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -136,7 +136,7 @@ describe("a wait the first mate owns wakes it again and never asks the captain (
     expect(told()[0]).toContain("This wait is yours (its stop said you end the wait)");
     expect(h.cards().find((card) => card.id === nextMoveCardId("review"))).toBeUndefined();
     expect(h.sorts.filter((row) => row.taskId === "review").map((row) => row.rule)).toEqual(
-      Array(5).fill("next-move-wake"),
+      new Array(5).fill("next-move-wake"),
     );
   });
 });

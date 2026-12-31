@@ -58,6 +58,10 @@ const opening: GuardCaptureCase[] = PATHS.map((path) => ({
   release: "while opening",
 }));
 
+const twoCalls: GuardCaptureCase[] = (["two calls", "two calls, one older"] as const).flatMap(
+  (path) => WANTS.map((wants) => ({ ...plain, path, wants })),
+);
+
 const all = (states: string[], state: string): boolean => states.every((each) => each === state);
 
 const nothingLive = ({ after }: GuardCaptureReading): boolean =>
@@ -89,6 +93,12 @@ test("no camera or microphone track, nor any copy of one, is live after the capt
   );
   expect(broken(own, ({ before }) => all(before.copies, "live"))).toEqual([]);
 }, 120_000);
+
+test("no track of a page's two calls is live after the captain gives control back", async () => {
+  const readings = await commands.pageGuardCaptures(twoCalls);
+  expect(readings).toHaveLength(6);
+  expect(broken(readings, (each) => nothingLive(each) && workedUntilThen(each))).toEqual([]);
+}, 60_000);
 
 test("a page that replaced its built-ins to be handed the stream first keeps no live track", async () => {
   const readings = await commands.pageGuardCaptures(tampered);

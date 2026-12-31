@@ -47,6 +47,7 @@ Until the sign-in's first step comes back, the band says "Connecting Claude" wit
 An add whose first step has not come within a minute (`FIRST_STEP_MS`, `src/renderer/src/accounts/signInFlight.ts`) ends there, in Settings → Intelligence too: the band says the provider did not answer, so its sign-in never started, with Try again, and the home is asked to stop whatever may still run.
 `tests/browser/first-launch-connecting.test.tsx` drives both Cancels against a home that never answers, and `signInFlight.test.ts` the limit.
 While the gate is up the input is hidden, since nobody can type yet, and the band takes its room, so every line of a step shows (INF-17677).
+The band is wider than the input, so in a short window its foot comes down less than the input's (`--gate-floor`, `app/firstRunGate.css`), which keeps it off the side panels at the window's foot.
 It wears a mark, `data-gate-up`, that the styles read (`docs/renderer.md`, "Styles that follow a state").
 The input comes back when the gate closes, with any words already in it.
 A card takes the stage from the gate, so the input then shows, disabled, and its own line ("connect a subscription first") says why nobody can type.

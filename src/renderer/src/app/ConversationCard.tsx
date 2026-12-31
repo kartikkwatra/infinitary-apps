@@ -718,11 +718,13 @@ export function ConversationCard({
   const newestMessage = rounds.find(sentAsMessage)?.id;
   const list = useRef<HTMLOListElement | null>(null);
   const [gap, setGap] = useState(0);
+  // The list comes and goes with the view and its rounds; its gap is one token, so each drawing reads it once.
+  const listed = everything && (loaded === null || oldestFirst.length > 0);
   useLayoutEffect(() => {
-    if (!list.current) return;
+    if (!listed || !list.current) return;
     const read = Number.parseFloat(getComputedStyle(list.current).rowGap);
-    if (Number.isFinite(read) && read !== gap) setGap(read);
-  });
+    if (Number.isFinite(read)) setGap(read);
+  }, [listed]);
   const follows = useCallback(
     () =>
       atFoot.current &&
@@ -966,8 +968,8 @@ export function ConversationCard({
         {reading && view === "everything" && (
           <p className="conversation-notice">{m.shellConversationReadingEarlier()}</p>
         )}
-        {view === "everything" ? (
-          loaded && oldestFirst.length === 0 ? (
+        {everything ? (
+          !listed ? (
             <p className="conversation-empty">{m.shellConversationEmpty()}</p>
           ) : (
             <Everything

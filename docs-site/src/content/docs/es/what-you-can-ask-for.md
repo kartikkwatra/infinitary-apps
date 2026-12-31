@@ -39,6 +39,9 @@ Antes de que aparezca la tarjeta, compara el plan con lo que tu proyecto ya hace
 Cualquier tarjeta que recomiende empezar, archivar u omitir un cambio hace lo mismo, y dice a la vista cuando el cambio no deshace ninguna de tus decisiones anteriores.
 Una tarjeta que recomienda a favor o en contra de un cambio dice junto a su recomendación lo grave que es el problema, y qué notarían, perderían o arriesgarían tú y los demás si la sigues.
 **Aprobar y construir** empieza el trabajo, y **Guardar y aplazar** guarda el plan para más adelante.
+Un plan guardado espera en Pendientes, y no se construye nada a partir de él.
+Pulsa **Reabrir el plan**, pide reabrirlo o di qué quieres cambiar, y vuelve la misma tarjeta con tus respuestas anteriores ya elegidas, salvo un permiso que diste.
+Su tripulante comprueba qué ha cambiado en tu proyecto desde que lo guardaste y actualiza la tarjeta si algo cambió.
 
 Pide un prototipo o una maqueta, y la tarjeta contiene una vista previa que puedes probar y ajustar antes de que se construya nada.
 Para comparar, pide varios prototipos uno al lado del otro y, si quieres, nombra el modelo de cada uno: «Muéstrame dos versiones de la página de registro, una de Claude y otra de Codex».

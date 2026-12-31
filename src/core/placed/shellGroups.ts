@@ -24,6 +24,7 @@ export type ShellGroup = { owner: string; shellEnded: boolean; started?: string 
 export class ShellGroups {
   private readonly groups = new Map<number, ShellGroup>();
   private readonly owners = new Map<string, Set<number>>();
+  private readonly listeners = new Set<(group: number, shell: ShellGroup | null) => void>();
 
   /** `open` says whether an owner's task is still open; absent, every owner's is. */
   constructor(private readonly open: (owner: string) => boolean = () => true) {}
@@ -39,9 +40,22 @@ export class ShellGroups {
     const owned = this.owners.get(owner) ?? new Set<number>();
     owned.add(group);
     this.owners.set(owner, owned);
+    this.say(group);
     return () => {
       shell.shellEnded = true;
     };
+  }
+
+  /** Hears every group there is, each new one, and each one forgotten (null). */
+  follow(listener: (group: number, shell: ShellGroup | null) => void): () => void {
+    this.listeners.add(listener);
+    for (const [group, shell] of this.groups) listener(group, shell);
+    return () => this.listeners.delete(listener);
+  }
+
+  private say(group: number): void {
+    const shell = this.groups.get(group) ?? null;
+    for (const listener of [...this.listeners]) listener(group, shell);
   }
 
   of(group: number): ShellGroup | undefined {
@@ -55,8 +69,12 @@ export class ShellGroups {
 
   /** The owner's task closed; opened again, it does not get these groups back. */
   forget(owner: string): void {
-    for (const group of this.owners.get(owner) ?? []) this.groups.delete(group);
+    const owned = this.owners.get(owner) ?? [];
     this.owners.delete(owner);
+    for (const group of owned) {
+      this.groups.delete(group);
+      this.say(group);
+    }
   }
 }
 

@@ -661,7 +661,7 @@ struct PhoneTaskRecord: View {
             choice(label, id: "start-again", kind: .primary) { run("start-again") }.disabled(blocked)
         case .startAnyway:
             choice(label, id: "start-anyway", kind: .primary) { askedStart = task.queueWait?.startNow }
-        case .start, .tryAgain, .continue:
+        case .start, .reopenPlan, .tryAgain, .continue:
             let move = next.move ?? "start-task"
             choice(label, id: move, kind: .primary) {
                 change(.start(task: task.id, move: move), .run, args: [task.id, move], from: move)

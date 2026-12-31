@@ -35,6 +35,7 @@ import { WebSignIns } from "./browser/webSignIns";
 import { SYSTEM_DNS_SD } from "./devices/dnsSd";
 import { createKeyIdentity } from "./devices/identity";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
+import { ArrivingHeldError } from "./homeMove/arrivingHeld";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
 import { type Core, startCore } from "./index";
@@ -1515,6 +1516,43 @@ describe("a join of the work beside the first mate held part way", () => {
     ).rejects.toBeInstanceOf(JoinHeldError);
     expect(existsSync(join(userData, "firstmate.db"))).toBe(false);
     expect(readFileSync(join(userData, JOINING_STEPS_FILE), "utf8")).toBe(steps);
+  });
+});
+
+// Outside issue #2774: the app opened on the computer a move goes to, while the move was placed or
+// taken back there, started a second first mate and stopped the work service that was undoing it.
+describe("a move placed or taken back on this computer", () => {
+  it.each([
+    [{ aside: true }, { doing: "placing" }],
+    [
+      {
+        aside: true,
+        starting: true,
+        undoing: true,
+        held: "/data/crewmates/t1/evidence/review.txt",
+      },
+      { doing: "undoing", held: "/data/crewmates/t1/evidence/review.txt" },
+    ],
+  ])("stops before the record opens or the work joins it, for %o", async (went, here) => {
+    const userData = scratchDir("fm-core-arriving-");
+    const move = join(userData, "work", "home-arriving", "7c0f4b52-3f0e-4e0f-9d53-1f8f5a4f2f10");
+    mkdirSync(move, { recursive: true, mode: 0o700 });
+    const mark = JSON.stringify({ homeNumber: null, clones: [], guarded: true, ...went });
+    writeFileSync(join(move, "arriving.json"), mark);
+    // The work service's own sign-ins, which a join would hand to this first mate.
+    const signIn = join(userData, "work", "forges", "gitlab.com", "sign-in.json");
+    mkdirSync(join(signIn, ".."), { recursive: true });
+    writeFileSync(signIn, "{}\n");
+
+    const refused = startCore(fakeHost(userData).host, {
+      joinWork: { version: "1.0.0", service: null, log: () => {} },
+    });
+    await expect(refused).rejects.toBeInstanceOf(ArrivingHeldError);
+    await expect(refused).rejects.toMatchObject({ here });
+    expect(existsSync(join(userData, "firstmate.db"))).toBe(false);
+    expect(existsSync(signIn)).toBe(true);
+    expect(existsSync(join(userData, JOINING_FILE))).toBe(false);
+    expect(readFileSync(join(move, "arriving.json"), "utf8")).toBe(mark);
   });
 });
 

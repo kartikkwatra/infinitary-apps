@@ -22,6 +22,7 @@ import {
   type SecretDecision,
   type SecretEnrollConfirm,
   type SecretsView,
+  type SecretUseAnswer,
   secretRowReading,
   secretUseAnswerOf,
 } from "@shared/secrets";
@@ -35,6 +36,7 @@ import {
   type RemoteDecision,
   ROWS_DECISION_ALWAYS,
   ROWS_DECISION_FORMAT,
+  ROWS_DECISION_PROJECT,
   ROWS_DECISION_SHORT,
   ROWS_DECISION_TASK,
   type RowsDecisionKind,
@@ -49,6 +51,14 @@ import {
   readApproverKey,
 } from "../../core/secrets/approverKey";
 import type { SecretCustody } from "../../core/secrets/custody";
+
+/** The kind each longer yes is signed as, and the format its home lists to read it. */
+const SIGNED_KINDS = {
+  "allow-task": ["task", ROWS_DECISION_TASK],
+  "allow-project": ["project", ROWS_DECISION_PROJECT],
+  "allow-short": ["short", ROWS_DECISION_SHORT],
+  "allow-always": ["always", ROWS_DECISION_ALWAYS],
+} as const satisfies Partial<Record<SecretUseAnswer, readonly [RowsDecisionKind, string]>>;
 
 /**
  * A Mac's signer: its P-256 key read once from its custody, made and kept
@@ -153,6 +163,8 @@ export class MacApprover {
   /** Whether the home reads Allow for this task signed here (`ROWS_DECISION_TASK`), as its last read answered. */
   private signsTask = false;
   private signsSettings = false;
+  /** Whether the home reads For this project signed here (`ROWS_DECISION_PROJECT`), as its last read answered. */
+  private signsProject = false;
   /** The use cards this window last drew with Allow for this task, so a lasting press there names it as this window's other answer. */
   private taskCards = new Set<string>();
   /** The cards of the home's waiting brings that hand kept keys to their program, as its last read answered. */
@@ -245,6 +257,7 @@ export class MacApprover {
         approvals.formats?.includes(ROWS_DECISION_TASK) === true,
         approvals.formats?.includes(ROWS_DECISION_ALWAYS) === true &&
           approvals.formats.includes(ROWS_DECISION_SHORT),
+        approvals.formats?.includes(ROWS_DECISION_PROJECT) === true,
       );
       const lacks = existing ? undefined : await this.signer()?.needs?.();
       if (lacks !== this.lacks) {
@@ -309,23 +322,30 @@ export class MacApprover {
     this.options.changed?.();
   }
 
-  private standing(approves: boolean, signsTask: boolean, signsSettings: boolean): void {
+  private standing(
+    approves: boolean,
+    signsTask: boolean,
+    signsSettings: boolean,
+    signsProject: boolean,
+  ): void {
     if (
       approves === this.approves &&
       signsTask === this.signsTask &&
-      signsSettings === this.signsSettings
+      signsSettings === this.signsSettings &&
+      signsProject === this.signsProject
     )
       return;
     this.approves = approves;
     this.signsTask = signsTask;
     this.signsSettings = signsSettings;
+    this.signsProject = signsProject;
     this.options.changed?.();
   }
 
   /**
    * The home's own cards as this Mac's window shows them, as a phone shows
-   * them: a use card offers Only this time, Allow for this task where the
-   * card and the home offer it, a give's one Allow, and Not now while this Mac approves, and
+   * them: a use card offers Only this time, Allow for this task and For
+   * this project where the card and the home offer them, a give's one Allow, and Not now while this Mac approves, and
    * only Not now with where to set it up while it does not, or where to
    * answer where no approver can exist here. Only a home listing both lasting
    * formats can take a signed setting or short read. A bring that hands kept keys to its
@@ -385,6 +405,7 @@ export class MacApprover {
           answer === "deny" ||
           ((answer === "allow-once" || answer === "allow-give") && this.approves) ||
           (answer === "allow-task" && this.approves && this.signsTask) ||
+          (answer === "allow-project" && this.approves && this.signsProject) ||
           ((answer === "allow-short" || answer === "allow-always") &&
             this.approves &&
             this.signsSettings)
@@ -512,8 +533,9 @@ export class MacApprover {
     const answer = secretUseAnswerOf(action);
     if (!answer || answer === "deny") return undefined;
     const home = this.options.home();
-    const lasting = answer === "allow-short" || answer === "allow-always";
-    if (lasting && !this.signsSettings)
+    const lasting =
+      answer === "allow-short" || answer === "allow-always" || answer === "allow-project";
+    if (lasting && !(answer === "allow-project" ? this.signsProject : this.signsSettings))
       return {
         reason: "older",
         refusal: this.taskCards.has(card)
@@ -533,16 +555,8 @@ export class MacApprover {
     // Allow for this task is signed here only for a home that reads it, over
     // every ticked row of the card, one or several (INF-10968's plan, part 3).
     if (lasting || answer === "allow-task") {
-      const kind = answer === "allow-task" ? "task" : answer === "allow-short" ? "short" : "always";
-      if (
-        !approvals.formats?.includes(
-          kind === "task"
-            ? ROWS_DECISION_TASK
-            : kind === "short"
-              ? ROWS_DECISION_SHORT
-              : ROWS_DECISION_ALWAYS,
-        )
-      )
+      const [kind, format] = SIGNED_KINDS[answer];
+      if (!approvals.formats?.includes(format))
         return { reason: "older", refusal: this.words().saveOnHome(home) };
       return this.allowRows(
         held,
@@ -663,7 +677,9 @@ export class MacApprover {
           ? SECRET_MAC_WORDS.confirmShort(home)
           : kind === "task"
             ? SECRET_MAC_WORDS.confirmTask(home, uses.length)
-            : SECRET_MAC_WORDS.confirmRows(home, uses.length),
+            : kind === "project"
+              ? SECRET_MAC_WORDS.confirmProject(home, uses.length)
+              : SECRET_MAC_WORDS.confirmRows(home, uses.length),
     );
     if (!signature) return { refusal: this.words().notConfirmed };
     const decision = (await this.options.invoke("inf:secrets:decide", [

@@ -41,11 +41,15 @@ afterEach(() => vi.unstubAllEnvs());
 const panel = (version = "1.0.0", files: Record<string, string> = {}) =>
   readyPanel(join(root, `made-${version}`), { version, files });
 
+/** What every version after the first is drafted with (docs/listing-share.md, "A new version"). */
+const TOLD = { note: "The clock keeps your notes.", changed: ["The clock keeps notes."] };
+
 const draftHost = (now = CLICKED_AT) => ({
   github: new ShareGitHub(hub),
   registry: REGISTRY,
   builtinRunbooksDir: RUNBOOKS,
   held: async () => [],
+  isTaskKey: () => false,
   now: () => now,
 });
 
@@ -182,7 +186,7 @@ describe("a share", () => {
     await publish(await drafted(panel()));
     const first = hub.accept(100);
 
-    const next = await drafted(panel("1.1.0", { "NOTES.md": "Now with seconds.\n" }));
+    const next = await drafted(panel("1.1.0", { "NOTES.md": "Now with seconds.\n" }), TOLD);
     expect(next.files?.find((file) => file.path === "NOTES.md")?.change).toBe("new");
     expect(next.files?.find((file) => file.path === "LICENSE")?.change).toBe("same");
     await publish(next);
@@ -221,7 +225,7 @@ describe("a share", () => {
       hub.branches("octocat/infinitary-apps"),
     ];
     const before = there();
-    await drafted(panel("1.1.0"));
+    await drafted(panel("1.1.0"), TOLD);
     await draftWithdrawal(join(root, "share"), "tokyo-clock", draftHost());
     expect(there()).toEqual(before);
   });
@@ -257,15 +261,15 @@ describe("a share", () => {
   it("refuses at the draft a listed version, another author's listing and one withdrawn as harmful", async () => {
     await publish(await drafted(panel()));
     const listed = hub.accept(100);
-    expect(await stopped(panel())).toContain("must list each version number once");
+    expect(await stopped(panel())).toContain("1.0.0 is already listed");
 
     const relist = (listing: Listing) =>
       hub.commit(REGISTRY, "registry", { "listings/tokyo-clock.json": listingText(listing) });
     relist({ ...listed, withdrawn: { reason: "harmful" } });
-    expect(await stopped(panel("1.1.0"))).toContain("withdrawn as harmful");
+    expect(await stopped(panel("1.1.0"), TOLD)).toContain("withdrawn as harmful");
     const theirs = hub.make("hubot/tokyo-clock", { id: 9, login: "hubot" });
     relist({ ...listed, author: "hubot", repositoryId: theirs.id });
-    expect(await stopped(panel("1.1.0"))).toContain("does not own");
+    expect(await stopped(panel("1.1.0"), TOLD)).toContain("does not own");
     expect(hub.pulls).toHaveLength(1);
   });
 
@@ -273,7 +277,7 @@ describe("a share", () => {
     await publish(await drafted(panel()));
     hub.accept(100);
     hub.rename("octocat/tokyo-clock", "octocat/clocks");
-    expect(await stopped(panel("1.1.0"))).toContain('add as "clocks", not "tokyo-clock"');
+    expect(await stopped(panel("1.1.0"), TOLD)).toContain('add as "clocks", not "tokyo-clock"');
   });
 
   it("keeps another project of the same name whole, though its top holds a manifest.json", async () => {

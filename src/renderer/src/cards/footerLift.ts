@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useState } from "react";
 
 /**
  * Where a card's buttons stand: its buttons' row, and beside its field the
@@ -28,49 +28,55 @@ export const FIELD_KEEPS = 280;
  */
 export function useFooterLift(card: RefObject<HTMLElement | null>, enabled: boolean): boolean {
   const [lifted, setLifted] = useState(false);
+  const decide = useCallback(() => {
+    const footer = enabled ? footerOf(card.current) : null;
+    setLifted(footer !== null && standsBeside(footer));
+  }, [card, enabled]);
   // Every render: a lift moves the groups, and the elements watched move with them.
   useLayoutEffect(() => {
-    const section = card.current?.closest<HTMLElement>("[data-response-card]");
-    const actions = section?.querySelector<HTMLElement>(":scope > [data-card-actions]");
-    const comment = section?.querySelector<HTMLElement>(":scope > [data-card-comment-row]");
-    if (!enabled || !section || !actions || !comment) {
-      setLifted(false);
-      return;
-    }
-    const decide = () => {
-      const queue = section.querySelector<HTMLElement>("[data-card-footer-queue]");
-      const quiet = section.querySelector<HTMLElement>('[data-card-footer-group="quiet"]');
-      const choices = section.querySelector<HTMLElement>('[data-card-footer-group="choices"]');
-      const moving = [queue, quiet].filter((group): group is HTMLElement => group !== null);
-      if (moving.length === 0 || !choices) {
-        setLifted(false);
-        return;
-      }
-      // Buttons on fewer rows for the reading give the middle room, which drops its scroll.
-      const middle = section.querySelector<HTMLElement>(":scope > [data-card-middle]");
-      const scrolled = middle?.scrollTop ?? 0;
-      const widths = moving.map(oneRowWidth);
-      const choicesWidth = oneRowWidth(choices);
-      if (middle && middle.scrollTop !== scrolled) middle.scrollTop = scrolled;
-      const rowGap = Number.parseFloat(getComputedStyle(actions).columnGap) || 0;
-      const together =
-        widths.reduce((sum, width) => sum + width, 0) + choicesWidth + rowGap * moving.length;
-      const fieldGap = Number.parseFloat(getComputedStyle(section).getPropertyValue("--space-3"));
-      const beside = widths.reduce((sum, width) => sum + width + (fieldGap || 0), 0);
-      setLifted(
-        together > innerWidth(actions) + 0.5 && innerWidth(comment) - beside >= FIELD_KEEPS,
-      );
-    };
     decide();
+    const footer = enabled ? footerOf(card.current) : null;
+    if (!footer) return;
     const observer = new ResizeObserver(decide);
-    observer.observe(section);
-    for (const group of section.querySelectorAll(
+    observer.observe(footer.section);
+    for (const group of footer.section.querySelectorAll(
       "[data-card-footer-queue], [data-card-footer-group]",
     ))
       observer.observe(group);
     return () => observer.disconnect();
   });
   return enabled && lifted;
+}
+
+type Footer = { section: HTMLElement; actions: HTMLElement; comment: HTMLElement };
+
+/** The card around `body` with its buttons' row and its field's, or null while either is not drawn. */
+function footerOf(body: HTMLElement | null): Footer | null {
+  const section = body?.closest<HTMLElement>("[data-response-card]");
+  const actions = section?.querySelector<HTMLElement>(":scope > [data-card-actions]");
+  const comment = section?.querySelector<HTMLElement>(":scope > [data-card-comment-row]");
+  return section && actions && comment ? { section, actions, comment } : null;
+}
+
+/** Whether the footer as drawn now wants its count and Decline beside the field. */
+function standsBeside({ section, actions, comment }: Footer): boolean {
+  const queue = section.querySelector<HTMLElement>("[data-card-footer-queue]");
+  const quiet = section.querySelector<HTMLElement>('[data-card-footer-group="quiet"]');
+  const choices = section.querySelector<HTMLElement>('[data-card-footer-group="choices"]');
+  const moving = [queue, quiet].filter((group): group is HTMLElement => group !== null);
+  if (moving.length === 0 || !choices) return false;
+  // Buttons on fewer rows for the reading give the body room, which drops its scroll.
+  const body = section.querySelector<HTMLElement>(":scope > [data-card-middle] > [data-card-body]");
+  const scrolled = body?.scrollTop ?? 0;
+  const widths = moving.map(oneRowWidth);
+  const choicesWidth = oneRowWidth(choices);
+  if (body && body.scrollTop !== scrolled) body.scrollTop = scrolled;
+  const rowGap = Number.parseFloat(getComputedStyle(actions).columnGap) || 0;
+  const together =
+    widths.reduce((sum, width) => sum + width, 0) + choicesWidth + rowGap * moving.length;
+  const fieldGap = Number.parseFloat(getComputedStyle(section).getPropertyValue("--space-3"));
+  const beside = widths.reduce((sum, width) => sum + width + (fieldGap || 0), 0);
+  return together > innerWidth(actions) + 0.5 && innerWidth(comment) - beside >= FIELD_KEEPS;
 }
 
 function innerWidth(row: HTMLElement): number {

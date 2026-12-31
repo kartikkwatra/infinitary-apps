@@ -54,6 +54,13 @@ Nothing else from your project goes with them.
 Turn **Video generation** off in Settings → **Intelligence** and nothing goes.
 See [Video generation](/subscriptions-and-quota/#video-generation).
 
+## Code in a cloud sandbox
+
+When you let a project's tasks, or one of them, run in a cloud sandbox, the project's code, the task's files and the commands go to the provider you allowed: E2B, boat.dev or Agent37.
+They go to your own account there, and only after you allow it for that project.
+Your sign-ins stay on your computer, and a secret goes into a sandbox only for a run you allow.
+See [Cloud sandboxes](/projects/#cloud-sandboxes).
+
 ## Your projects go where they live
 
 A crewmate works in a working copy of your project on your computer.
@@ -66,7 +73,8 @@ When a crewmate prepares a working copy or does its task, it may fetch what your
 
 The computers and phones you add talk to the computer where your first mate lives.
 Settings → **Devices** says how they find it.
-**Over the internet** reads "Never. Infinitary does not open this computer to the internet."
+**Over the internet** says that Infinitary opens this computer to the internet only while **Let any device open your web address** is on.
+It is off until you turn it on; while it is on, strangers can reach that page, but only a browser you connect with a one-use code gets in.
 
 When you turn on notifications in a browser you paired, your computer sends each new card's title and first words to that browser's own push service, run by Google, Mozilla, Microsoft or Apple.
 They are end-to-end encrypted, so only that browser can read them: the service can tell one arrived, but never what it says.

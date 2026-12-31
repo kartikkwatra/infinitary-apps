@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "Thủy thủ của tác vụ đã dừng tác vụ này và chuyển về Kho chờ: {why}. Đang chờ: {until}. Công việc vẫn được giữ lại.",
   "taskBacklogReviewStopped": "Lượt rà soát {review} đã dừng tác vụ này và chuyển về Kho chờ: {why}. Đang chờ: {until}. Công việc vẫn được giữ lại.",
+  "taskBacklogSavedPlan": "Bạn đã lưu kế hoạch này. Nó chờ trong Kho chờ cho đến khi bạn mở lại.",
   "taskBacklogStartedOnReason": "Thuyền phó của bạn đã bắt đầu lại tác vụ này từ Kho chờ: {reason}. Thủy thủ tiếp tục trong cùng cuộc trò chuyện.",
   "taskBacklogStartedOnReasonHeld": "Thuyền phó của bạn đã bắt đầu lại tác vụ này từ Kho chờ: {reason}. Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ, nên lượt đó vẫn được giữ lại cho đến khi thuyền phó của bạn định hướng, khởi động lại hoặc chuyển nó.",
   "taskBacklogStartedOnWords": "Thuyền phó của bạn đã bắt đầu lại tác vụ này từ Kho chờ theo lời bạn: “{words}”. Thủy thủ tiếp tục trong cùng cuộc trò chuyện.",
@@ -120,6 +121,7 @@
   "taskHoldCostLimit": "giới hạn chi phí",
   "taskHoldDecisions": "các quyết định đang mở",
   "taskHoldLoadLine": "hàng chờ tác vụ nặng",
+  "taskHoldOtherBranch": "nhánh mà công việc của nó đi vào",
   "taskHoldParts": "các phần đang mở",
   "taskHoldProof": "bằng chứng bàn giao",
   "taskHoldRetired": "một mục tạm giữ không còn dùng",
@@ -240,10 +242,17 @@
   "taskRecordRenewedTools": "Tác vụ đã chuyển sang cuộc trò chuyện mới vì các công cụ có từ khi cuộc trò chuyện trước bắt đầu đã thay đổi. Cuộc trò chuyện trước vẫn được giữ lại.",
   "taskRecordRenewedUpdate": "Tác vụ đã chuyển sang cuộc trò chuyện mới vì ứng dụng đã được cập nhật. Cuộc trò chuyện trước vẫn được giữ lại.",
   "taskRecordStartAgainRoom": "Tự khởi chạy lại: một gói đăng ký nơi nó chạy giờ đã còn hạn mức",
+  "taskReopenPlanAsk": "Mở lại kế hoạch của {key}? Thẻ của nó trở lại với các lựa chọn trước đây của bạn. Chưa có gì được xây dựng cho đến khi bạn chọn trên thẻ.",
+  "taskReopenPlanDetail": "Thẻ của nó trở lại với các lựa chọn trước đây của bạn. Chưa có gì được xây dựng.",
+  "taskReopenPlanDone": "Đã mở lại {key}. Thẻ của nó đang trở lại.",
+  "taskReopenPlanFirst": "Kế hoạch này đã được lưu. Hãy mở lại kế hoạch để tiếp tục.",
+  "taskReopenedPlanFirstmate": "Thuyền phó của bạn đã mở lại kế hoạch này. Thẻ của nó đã trở lại, và chưa có gì được xây dựng cho đến khi bạn chọn trên thẻ.",
+  "taskReopenedPlanYou": "Bạn đã mở lại kế hoạch này. Thẻ của nó đã trở lại, và chưa có gì được xây dựng cho đến khi bạn chọn trên thẻ.",
   "taskStartAnywayCritical": "{computer} còn cực ít bộ nhớ. Bắt đầu tác vụ này có thể làm máy chậm lại.",
   "taskStartAnywayMemory": "{computer} còn ít bộ nhớ trống. Bắt đầu tác vụ này có thể làm máy chậm lại.",
   "taskStartAnywayProcessor": "{computer} đang bận việc khác. Bắt đầu tác vụ này có thể làm máy chậm lại.",
   "taskStartAnywayWarning": "{computer} còn ít bộ nhớ. Bắt đầu tác vụ này có thể làm máy chậm lại.",
+  "taskStartWaitsBudget": "{task} chờ ngân sách {budget} của {provider} trên {name}, đặt lại lúc {time}. Tác vụ tự bắt đầu khi ngân sách đặt lại, và không bao giờ chạy trên {here} thay vào đó.",
   "taskStartWaitsTag": "Chưa thể khởi chạy {task}: tác vụ sẽ khởi chạy khi một tag của dự án chứa tất cả công việc đã gộp mà nó đang chờ.",
   "taskStartWithFirstmate": "{task} đã ở chỗ thuyền phó của bạn: thuyền phó tự thực hiện bằng các công cụ của mình, nên không có thủy thủ nào khởi chạy nó.",
   "taskStatusAnswerReady": "Đã có câu trả lời",
@@ -270,6 +279,7 @@
     "other": "{count} phần của tác vụ này thực hiện công việc"
   },
   "taskStatusRunningOnGithub": "Đang chạy trên GitHub",
+  "taskStatusSavedPlan": "Đã lưu cho đến khi bạn mở lại kế hoạch",
   "taskStatusStartedInBacklog": "Đã khởi chạy. Công việc đang chờ bạn nhấn Bắt đầu",
   "taskStatusStartsOnStart": "Khởi chạy khi bạn nhấn Bắt đầu",
   "taskStatusStartsWhenReady": "Tự khởi chạy khi sẵn sàng",
@@ -339,6 +349,7 @@
   "taskWaitBackgroundRunningSince": "Công việc chạy nền, đang chạy từ {time}",
   "taskWaitBackgroundWork": "Công việc chạy nền",
   "taskWaitBacklog": "Đang chờ Bắt đầu",
+  "taskWaitBudget": "Ngân sách {budget} của {provider}",
   "taskWaitChainUntil": "Đang chờ {on}. {end} chờ đến {time}",
   "taskWaitChainUpdate": "Đang chờ {on}. {end} chờ cập nhật ứng dụng",
   "taskWaitChainVia": "Đang chờ {on}, đang chờ {end}",
@@ -364,5 +375,6 @@
   "taskWaitOnUntil": "Đang chờ {on}. Chờ đến {time}",
   "taskWaitOnUpdate": "Đang chờ {on}. Chờ cập nhật ứng dụng",
   "taskWaitScheduledContinuation": "Tiếp tục theo lịch",
-  "taskWaitScheduledStart": "Bắt đầu theo lịch"
+  "taskWaitScheduledStart": "Bắt đầu theo lịch",
+  "taskWaitsBudgetThere": "{task} chờ ngân sách {budget} của {provider} trên {name}, đặt lại lúc {time}."
 }

@@ -1,3 +1,4 @@
+import { withoutSignIns } from "@shared/forge";
 import { saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { processRoots } from "../placed/processRoots";
@@ -59,7 +60,8 @@ export async function runGitProcess(
 ): Promise<string> {
   const { env, maxBuffer, timeoutMs, limitMs, input, signal, onStart } = options;
   const cmd = [file, ...args].join(" ");
-  if (signal?.aborted) throw Object.assign(abortError(signal), { cmd, stdout: "", stderr: "" });
+  if (signal?.aborted)
+    throw Object.assign(abortError(signal), { cmd: withoutSignIns(cmd), stdout: "", stderr: "" });
   const program = {
     file,
     args,
@@ -100,9 +102,13 @@ export async function runGitProcess(
   return end.stdout;
 }
 
-/** The failure an end stands for, or undefined for a git that did its work; `why` is the reason it was stopped, which a time limit has none of. */
-function gitError(cmd: string, end: ProgramEnd, why: Error | undefined): Error | undefined {
-  const { stdout, stderr, code, signal, stopped, late, over } = end;
+/**
+ * The failure an end stands for, or undefined for a git that did its work; `why` is the reason it was stopped, which a time limit has none of.
+ * Failures are logged, kept on records and served, so the command and git's own words lose any
+ * sign-in in an address they name.
+ */
+function gitError(ran: string, end: ProgramEnd, why: Error | undefined): Error | undefined {
+  const { stdout, code, signal, stopped, late, over } = end;
   let error = end.error;
   if (over)
     error = Object.assign(new RangeError(`${over} maxBuffer length exceeded`), {
@@ -110,14 +116,14 @@ function gitError(cmd: string, end: ProgramEnd, why: Error | undefined): Error |
     });
   else if (late) error = new GitTookTooLong();
   else if (stopped) error ??= why;
-  if (!error) {
-    if (code === 0 && signal === null) return undefined;
-    error = Object.assign(new Error(`Command failed: ${cmd}\n${stderr}`), {
-      code,
-      killed: stopped,
-      signal,
-    });
-  }
+  if (!error && code === 0 && signal === null) return undefined;
+  const cmd = withoutSignIns(ran);
+  const stderr = withoutSignIns(end.stderr);
+  error ??= Object.assign(new Error(`Command failed: ${cmd}\n${stderr}`), {
+    code,
+    killed: stopped,
+    signal,
+  });
   return Object.assign(error, { cmd, stdout, stderr });
 }
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "minimatch-tar-security-fix",
+      "reason": "Library upgrade: the packager and the native-module build move to tar 8.2.2, and the packager, the lint tools and the bundled Pi library move to minimatch 11.0.31, to fix their open security alerts; file searches match the same files as before, so nothing a person does in the app changes."
+    }
+  ]
+}

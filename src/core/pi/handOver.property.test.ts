@@ -197,8 +197,17 @@ describe("work handed over with no words of its own", () => {
         title: "Which button does nothing?",
         body: "<p>You asked me to fix the export button. Two screens have one.</p>",
         actions: [
-          { id: "list", label: "The one on the list", default: true },
-          { id: "detail", label: "The one on the detail page" },
+          {
+            id: "list",
+            label: "The one on the list",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          {
+            id: "detail",
+            label: "The one on the detail page",
+            follows: "Its author takes it from here.",
+          },
         ],
         ask_id: ask,
       });

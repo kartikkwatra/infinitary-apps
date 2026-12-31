@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedTask } from "../tasks/seedTask";
 import { fixture, HOUR, T0 } from "./standingWork.fixture";
 
@@ -73,13 +74,13 @@ function worlds() {
   return all;
 }
 
-it("lists every standing task on a due row, itself or through what it waits for, for every three tasks", () => {
+it("lists every standing task on a due row, itself or through what it waits for, for every three tasks", async () => {
   const away = new Set<string>();
   const f = fixture({ outOfReach: (ref) => away.has(ref) });
   const all = worlds();
   const id = (world: number, task: number) => `w${world}-${task}`;
-  f.db.transaction(() => {
-    for (const [world, { states, waits }] of all.entries()) {
+  for (const [world, { states, waits }] of all.entries()) {
+    f.db.transaction(() => {
       for (const [task, state] of states.entries()) {
         const parent = PAIRS.findIndex(([, on], pair) => on === task && child(waits[pair]!));
         const running = state === "working" || state === "out of reach";
@@ -123,8 +124,9 @@ it("lists every standing task on a due row, itself or through what it waits for,
       for (const [pair, [waiter, on]] of PAIRS.entries())
         if (waits[pair] === "link")
           f.tasks.graph.link(id(world, on), id(world, waiter), "blocks", "firstmate");
-    }
-  })();
+    })();
+    await freeSpentMemory();
+  }
   f.at(NOW);
   const due = new Set(
     f

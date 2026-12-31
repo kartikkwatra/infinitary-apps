@@ -166,8 +166,13 @@ describe("FirstmateAgent answer delivery", () => {
         title: "Memory pressure on the Mac mini has two likely causes",
         body: "<p>A file indexer or a build is holding the most memory.</p>",
         actions: [
-          { id: "find", label: "Find what's using the memory", default: true },
-          { id: "wait", label: "Leave it for now" },
+          {
+            id: "find",
+            label: "Find what's using the memory",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "wait", label: "Leave it for now", follows: "Its author takes it from here." },
         ],
       });
     const cardId = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -360,8 +365,18 @@ describe("FirstmateAgent answer delivery", () => {
       body: "<p>Both panels pieces are planned there.</p>",
       answering: true,
       actions: [
-        { id: "ok", label: "That's what I meant", default: true },
-        { id: "other", label: "I meant other work", declines: true },
+        {
+          id: "ok",
+          label: "That's what I meant",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "other",
+          label: "I meant other work",
+          follows: "Its author takes it from here.",
+          declines: true,
+        },
       ],
     };
     const replyUnderDecision = async (f: Fixture, card: Record<string, unknown> = decision) => {
@@ -557,8 +572,8 @@ describe("FirstmateAgent answer delivery", () => {
       body: "<p>2 + 2 = 4.</p>",
       answering: true,
       actions: [
-        { id: "ok", label: "Thanks", default: true },
-        { id: "more", label: "Explain more" },
+        { id: "ok", label: "Thanks", follows: "Its author takes it from here.", default: true },
+        { id: "more", label: "Explain more", follows: "Its author takes it from here." },
       ],
     });
     const id = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -582,8 +597,13 @@ describe("FirstmateAgent answer delivery", () => {
       title: "The panels plan is already in the apps repo",
       body: "<p>Did you mean that plan?</p>",
       actions: [
-        { id: "meant", label: "That's what I meant", default: true },
-        { id: "other", label: "I meant other work" },
+        {
+          id: "meant",
+          label: "That's what I meant",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "other", label: "I meant other work", follows: "Its author takes it from here." },
       ],
     });
     const id = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";

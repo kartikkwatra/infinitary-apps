@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "account-move-keeps-commands",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A move to another Claude account no longer cuts off background commands without saying so",
+      "body": "When a Claude account runs out, a task still running a command in the background now stays on it until the command ends or something waits for the task. When a move does stop a command, the task's timeline names it, the crewmate hears where its output is, and a heavy run still in line keeps its place.",
+      "noPicture": "The change is when a task moves and what its timeline says; no screen looks different.",
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

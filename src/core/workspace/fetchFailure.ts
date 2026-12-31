@@ -92,7 +92,7 @@ function gitSaid(caught: unknown, ownWords: boolean): string {
  * echoes as given may hold a slash or a quote, and everything before the
  * last `@` ahead of the host in git's `user@host:path` form.
  */
-function withoutSignIn(text: string): string {
+export function withoutSignIn(text: string): string {
   return text
     .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)\S*@/gi, "$1")
     .replace(/(?<![^\s'"(])[^\s'"(]\S*@(?=[a-z0-9.-]+:)/gi, "");

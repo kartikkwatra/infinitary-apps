@@ -112,6 +112,10 @@ export const COMPUTER_TAILNET = contractChange("computer-tailnet");
 export const BROWSER_DOOR_TAILNET = contractChange("browser-door-tailnet");
 /** What `unreadLook` names for a view without `browser-door-tailnet`, apart from a device's own caller. */
 export const BROWSER_CALLER_UNREAD = "browserTailscaleCaller";
+/** Whether any device may open the web address, and that address, on the browsers list (`browser-any-device.md`). */
+export const BROWSER_ANY_DEVICE = contractChange("browser-any-device");
+/** What `unreadLook` names for a view without `browser-any-device`. */
+export const BROWSER_ANY_DEVICE_UNREAD = "browserAnyDevice";
 /** Addresses a window gave its home, and Remove on one (`home-added-addresses.md`). */
 export const HOME_ADDED_ADDRESSES = contractChange("home-added-addresses");
 /** A Linux home's firewall at the browser door's port, beside where devices find it (`browser-door-firewall.md`). */
@@ -154,6 +158,10 @@ export const X_INTEGRATION = contractChange("x-integration");
 export const DISCORD_INTEGRATION = contractChange("discord-integration");
 /** What `unreadLook` names for a view without `discord-integration`. */
 export const DISCORD_UNREAD = "discord";
+/** The accounts at cloud sandbox providers and their request (`cloud-sandboxes.md`). */
+export const CLOUD_INTEGRATION = contractChange("cloud-sandboxes");
+/** What `unreadLook` names for a view without `cloud-sandboxes`. */
+export const CLOUD_UNREAD = "cloudSandboxes";
 /** A panel's kind, the rows of the panels that offer actions (`panel-offers.md`). */
 export const PANEL_OFFERS = contractChange("panel-offers");
 /** What `unreadLook` names for a view without `panel-offers`. */
@@ -346,6 +354,8 @@ export const CARD_LIVE_READS = contractChange("card-live-reads");
 
 /** A note Infinitary wrote from its own copy, marked `appNote` (`card-app-note.md`). */
 export const CARD_APP_NOTE = contractChange("card-app-note");
+/** Whether a listed card has a thread (`card-has-thread.md`). */
+export const CARD_HAS_THREAD = contractChange("card-has-thread");
 
 /** The app's own card answered by the crewmate that asked (`card-answered-by-crewmate.md`). */
 export const CARD_ANSWERED_BY_CREWMATE = contractChange("card-answered-by-crewmate");
@@ -520,11 +530,17 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
   )
     return (value as { grouping?: unknown }).grouping === "none" ? { grouping: "computer" } : value;
   if (ADDRESS_CHANNELS.has(channel)) return without(value, unread);
-  if (browsersRead(channel, unread) && "browsers" in value && Array.isArray(value.browsers))
-    return {
-      ...value,
-      browsers: value.browsers.map((browser) => without(browser, ["tailscaleCaller"])),
-    };
+  if (browsersRead(channel, unread) && "browsers" in value && Array.isArray(value.browsers)) {
+    const read = unread.includes(BROWSER_ANY_DEVICE_UNREAD)
+      ? without(value, ["anyDevice", "address"])
+      : value;
+    return unread.includes(BROWSER_CALLER_UNREAD)
+      ? {
+          ...(read as object),
+          browsers: value.browsers.map((browser) => without(browser, ["tailscaleCaller"])),
+        }
+      : read;
+  }
   if (devicesRead(channel, unread)) {
     const fields = DEVICE_FIELDS.filter((field) => unread.includes(field));
     // An update's question for the address carries the line by hand, and a
@@ -559,7 +575,8 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     };
     const view = value as Partial<Listed> & { view?: Listed };
     const strip = (whole: Listed): object => {
-      const known = unread.includes(DISCORD_UNREAD) ? withoutKind(whole, "discord") : whole;
+      const plain = unread.includes(CLOUD_UNREAD) ? withoutKind(whole, "cloud-sandboxes") : whole;
+      const known = unread.includes(DISCORD_UNREAD) ? withoutKind(plain, "discord") : plain;
       const read = unread.includes(PANEL_OFFERS_UNREAD) ? withoutKind(known, "panel") : known;
       const listed = unread.includes(GOOGLE_ACCOUNTS_UNREAD) ? firstGoogleOnly(read) : read;
       const rowFields = [
@@ -641,9 +658,12 @@ function withNarrowedKind(device: unknown): unknown {
   };
 }
 
-/** The browsers list's answer or push, for a view that cannot read the device a browser is open from. */
+/** The browsers list's answer or push, holding a field the view cannot read. */
 function browsersRead(channel: string, unread: readonly string[]): boolean {
-  return channel.startsWith("inf:browsers") && unread.includes(BROWSER_CALLER_UNREAD);
+  return (
+    channel.startsWith("inf:browsers") &&
+    (unread.includes(BROWSER_CALLER_UNREAD) || unread.includes(BROWSER_ANY_DEVICE_UNREAD))
+  );
 }
 
 /** A device list's answer or push, or a device's, holding a field or a system word the view cannot read. */
@@ -704,6 +724,7 @@ function integrationRowsRead(channel: string, unread: readonly string[]): boolea
     (channel === "inf:integrations" || channel.startsWith("inf:integrations:")) &&
     (unread.includes(GOOGLE_ACCOUNTS_UNREAD) ||
       unread.includes(DISCORD_UNREAD) ||
+      unread.includes(CLOUD_UNREAD) ||
       unread.includes(PANEL_OFFERS_UNREAD) ||
       unread.includes("runsRevision") ||
       unread.includes("runsAt") ||
@@ -819,6 +840,8 @@ export type CardReads = {
   modelEffort?: boolean;
   /** Whether the view reads `appNote` on Infinitary's own notes (`CARD_APP_NOTE`). */
   appNote?: boolean;
+  /** Whether the view reads `hasThread` on a listed card (`CARD_HAS_THREAD`). */
+  hasThread?: boolean;
 };
 
 function askedFor(asked: unknown, readsAskedReplied: boolean): unknown {
@@ -858,10 +881,12 @@ export function legacyCardSnapshot(value: unknown, reads: CardReads): unknown {
       actions,
       asked,
       appNote,
+      hasThread,
       ...card
     }) => ({
       ...card,
       ...(reads.appNote && appNote !== undefined ? { appNote } : {}),
+      ...(reads.hasThread && hasThread !== undefined ? { hasThread } : {}),
       ...(reads.modelEffort && modelEffort !== undefined ? { modelEffort } : {}),
       ...(asked !== undefined ? { asked: askedFor(asked, reads.askedReplied === true) } : {}),
       ...(!reads.planSteps && typeof card.body === "string"
@@ -909,7 +934,8 @@ function readsEveryCardField(reads: CardReads): boolean {
     reads.fseventsdAutomatic === true &&
     reads.askedReplied === true &&
     reads.modelEffort === true &&
-    reads.appNote === true
+    reads.appNote === true &&
+    reads.hasThread === true
   );
 }
 

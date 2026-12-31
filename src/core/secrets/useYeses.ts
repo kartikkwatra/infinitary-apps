@@ -24,8 +24,10 @@ type Covers = {
   computer?: string;
   /** The secrets the title names, which the phone apps repeat above their buttons otherwise. */
   named?: readonly string[];
-  /** Always allow would be offered but for the administrator's policy. */
-  alwaysOff: boolean;
+  /** The project For this project would cover; on a card of several uses, absent. */
+  project?: string;
+  /** The yeses past one task the card would offer but for the administrator's policy. */
+  off: { project: boolean; always: boolean };
 };
 
 /**
@@ -43,9 +45,17 @@ export function secretYeses(answers: readonly UseAnswer[], covers: Covers): UseA
   const start =
     yeses.find(({ kind }) => kind === "allow-task") ?? yeses.find(({ kind }) => kind !== "deny");
   if (!start?.yes) return yeses;
+  const why = said("allowOffPolicy");
   const without: WithheldYes[] =
-    covers.alwaysOff && yeses.filter(({ yes }) => yes).length > 1
-      ? [{ kind: "always", row: said("allowRowAlways"), why: said("allowOffPolicy") }]
+    yeses.filter(({ yes }) => yes).length > 1
+      ? [
+          ...(covers.off.project
+            ? [{ kind: "project" as const, row: projectRow(covers.rows), why }]
+            : []),
+          ...(covers.off.always
+            ? [{ kind: "always" as const, row: said("allowRowAlways"), why }]
+            : []),
+        ]
       : [];
   const drawn: UseAnswer = {
     ...start,
@@ -102,6 +112,20 @@ function yesOf(kind: SecretUseAnswer, covers: Covers): AllowYes | undefined {
                 : said("allowReachTaskPrograms"),
             ],
           };
+    case "allow-project":
+      return {
+        kind: "project",
+        row: projectRow(rows),
+        detail: covers.project
+          ? said("allowDetailProject", { project: covers.project })
+          : said("secretsRowsEachProject"),
+        button: said(rows ? "secretsAllowEachProject" : "secretsAllowProject"),
+        reach: [
+          covers.project
+            ? said("allowReachProjectSecret", { project: covers.project })
+            : said("allowReachEachProject"),
+        ],
+      };
     case "allow-always":
       return {
         kind: "always",
@@ -113,6 +137,10 @@ function yesOf(kind: SecretUseAnswer, covers: Covers): AllowYes | undefined {
     default:
       return undefined;
   }
+}
+
+function projectRow(rows: boolean): Said {
+  return said(rows ? "allowRowEachProject" : "allowRowProject");
 }
 
 function taskDetail(many: boolean, computer?: string): Said {

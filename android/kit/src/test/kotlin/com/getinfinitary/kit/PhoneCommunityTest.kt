@@ -191,6 +191,44 @@ class PhoneCommunityTest {
         assertEquals(emptyList<String>(), wrong)
     }
 
+    /** Answers Mine's rows as they stand and every look with a page, and keeps what the looks named. */
+    private class MadeHome(var mine: Map<String, String>) : CommunityHome {
+        val looks = mutableListOf<String?>()
+        override val canChange = true
+        override val name = "Test Mac mini"
+        override fun reach(side: PhoneCommunity.Side) = PhoneCommunity.Reach.Ready
+        override val itemsReach = PhoneCommunity.Reach.Ready
+        override val picturesReach = PhoneCommunity.Reach.Ready
+        override suspend fun ask(channel: PhoneRequest, args: List<JsonElement>, waits: Boolean): JsonElement {
+            if (channel == PhoneRequest.`listingsMine`) return StandInComputer.json(listOf(mine))
+            assertEquals(PhoneRequest.`listingLook`, channel)
+            looks += args.first().text
+            return StandInComputer.json(mapOf("state" to "panel"))
+        }
+    }
+
+    /**
+     * INF-21991: a panel shared under another name ("computers, listed as infinitary-panel-computers") opens its listing's
+     * page from Mine, and that page follows its row as an item shared under its own name does.
+     */
+    @Test fun aRenamedItemsPageFollowsItsRowInMine() = runTest {
+        val listing = "infinitary-panel-computers"
+        val row = mapOf("kind" to "panel", "id" to "computers", "name" to "Computers", "listing" to listing, "stands" to "shared", "version" to "1.0.0")
+        val home = MadeHome(row)
+        val community = PhoneCommunity(home, script = null)
+        community.choose(PhoneCommunity.Side.Mine)
+        community.open(PhoneCommunityPage.Open(listing, "panel", "Computers"))
+        assertEquals(listOf(listing), home.looks)
+        community.read(fresh = false)
+        assertEquals("Nothing changed, so the page is not asked for again", listOf(listing), home.looks)
+        home.mine = row + ("version" to "1.1.0")
+        community.read(fresh = false)
+        assertEquals("A new version went live", listOf(listing, listing), home.looks)
+        home.mine = row + mapOf("version" to "1.1.0", "stands" to "taken-back")
+        community.read(fresh = false)
+        assertEquals("The listing was taken back", listOf(listing, listing, listing), home.looks)
+    }
+
     private enum class Step { OpenFirst, OpenSecond, Back, AnswerOldest, AnswerNewest }
 
     /** Holds each look until it is answered with a file that says whose it is. */

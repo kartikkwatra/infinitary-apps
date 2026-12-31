@@ -63,8 +63,9 @@ class BrowserJourney : SecretsJourney() {
         waitUntilEnabled(By.res(SIGN_IN), "Open browser and sign in")
         reveal(SIGN_IN).tapWhenStill()
         answerScreenLock()
-        requireVisible(PAGE, "the task's page", 40_000)
-        requireVisible(By.res("browser-return"), "Return control")
+        // The page is watched at once; it is the person's once the computer has it in the profile that keeps their sign-in.
+        requireVisible(By.res("browser-return"), "Return control", 40_000)
+        requireVisible(PAGE, "the task's page")
         requireVisible(By.res("browser-hidden"), "that the crewmate cannot see the page")
 
         // Held, the page has this phone's room, so a place on the page is that place on the picture.

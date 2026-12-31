@@ -80,14 +80,17 @@ const JOB_COMPLETION_PORT = 7;
 const JOB_COMPLETION_PORT_BYTES = 16;
 /**
  * `JobObjectExtendedLimitInformation` and its 64-bit layout: `LimitFlags` in
- * the basic limits at 16, `JobMemoryLimit` at 120, 144 bytes in all, and
- * the flag `JOB_OBJECT_LIMIT_JOB_MEMORY`.
+ * the basic limits at 16, `JobMemoryLimit` at 120, `PeakJobMemoryUsed` at
+ * 136, 144 bytes in all, and the flag `JOB_OBJECT_LIMIT_JOB_MEMORY`.
  */
 const JOB_EXTENDED_INFO = 9;
 const JOB_EXTENDED_INFO_BYTES = 144;
 const JOB_FLAGS_AT = 16;
 const JOB_MEMORY_AT = 120;
+const JOB_PEAK_MEMORY_AT = 136;
 const JOB_MEMORY_FLAG = 0x200;
+/** The most ended jobs whose peak is kept, oldest dropped first: a run's wrapper and the crew's watch read one within seconds. */
+const ENDED_PEAKS_MAX = 256;
 /** The job messages the crew reads: a program joined, ended, or was refused memory past the crew's limit. */
 const JOB_OBJECT_MSG_NEW_PROCESS = 6;
 const JOB_OBJECT_MSG_EXIT_PROCESS = 7;
@@ -128,7 +131,7 @@ export function isWindowsBirth(started: string): boolean {
  */
 export function processesFromSystemInformation(buffer: Buffer): ProcessReading[] | null {
   const rows: (ProcessReading & { created: bigint })[] = [];
-  for (let offset = 0; offset + SPI.workingSet + 8 <= buffer.length; ) {
+  for (let offset = 0; offset + SPI.pagefileUsage + 8 <= buffer.length; ) {
     const pid = Number(buffer.readBigUInt64LE(offset + SPI.pid));
     const created = buffer.readBigInt64LE(offset + SPI.createTime);
     if (pid > 0) {
@@ -142,10 +145,16 @@ export function processesFromSystemInformation(buffer: Buffer): ProcessReading[]
         started: windowsBirth(created),
         cpuMs: Number(cpu) / Number(TICKS_PER_MS),
         residentBytes: Number(buffer.readBigUInt64LE(offset + SPI.workingSet)),
+        committedBytes: Number(buffer.readBigUInt64LE(offset + SPI.pagefileUsage)),
         created,
         ...(created > 0n ? { bornMs: Number(created / TICKS_PER_MS - FILETIME_EPOCH_MS) } : {}),
       };
-      if (!Number.isSafeInteger(row.pid) || !Number.isSafeInteger(row.residentBytes)) return null;
+      if (
+        !Number.isSafeInteger(row.pid) ||
+        !Number.isSafeInteger(row.residentBytes) ||
+        !Number.isSafeInteger(row.committedBytes)
+      )
+        return null;
       rows.push(row);
     }
     const next = buffer.readUInt32LE(offset + SPI.next);
@@ -815,6 +824,13 @@ function joinStarted(job: Handle, leader: number): void {
 /** The task a task program's job runs for, and the words that name the program where the app has them. */
 export type CrewTask = { owner: string; label?: string };
 
+/**
+ * A program Windows refused memory past the crew's limit, and the most memory
+ * its run had committed, the refused request included (`jobPeakMemory`): of the heavy run
+ * it was in, else of the task program it ran for; absent when unreadable.
+ */
+export type CrewRefusal = { pid: number; task: CrewTask; peakBytes?: number };
+
 /** Points the job's messages at the port under `key`; a null port takes the job's port away. */
 function associate(job: Handle, port: Handle | null, key: number): boolean {
   const info = Buffer.alloc(JOB_COMPLETION_PORT_BYTES);
@@ -840,6 +856,18 @@ function limitJobMemory(job: Handle, bytes: number): boolean {
   return system().setJob(job, JOB_EXTENDED_INFO, info, info.length) !== 0;
 }
 
+/**
+ * The most private memory the job's programs had committed together at any
+ * moment; undefined when unreadable. Windows counts a request it refused too,
+ * so a refused job's peak can pass the limit that refused it.
+ */
+function jobPeakMemory(job: Handle): number | undefined {
+  const info = Buffer.alloc(JOB_EXTENDED_INFO_BYTES);
+  if (system().queryJob(job, JOB_EXTENDED_INFO, info, info.length, [0]) === 0) return undefined;
+  const bytes = Number(info.readBigUInt64LE(JOB_PEAK_MEMORY_AT));
+  return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : undefined;
+}
+
 function jobMembers(job: Handle): number[] | null {
   const { queryJob } = system();
   let room = 64;
@@ -857,18 +885,21 @@ function jobMembers(job: Handle): number[] | null {
 
 /**
  * The Windows job objects the app makes in place of process groups: one for
- * each crewmate shell, each Claude crewmate's command, each heavy run and
- * each run of the Antigravity allowance read, led by the program the app put in it first. Every program a program in a
- * job starts is in the job too, after the program that started it ends; no
+ * each crewmate shell, each Claude crewmate's command, each task page's
+ * start, each heavy run and each run of the Antigravity allowance read, led
+ * by the program the app put in it first. Every program a program in a job
+ * starts is in the job too, after the program that started it ends; no
  * program in it may leave, since Git Bash's programs leave every job that
  * lets them. A job is named after its leader's number and birth (`jobName`),
  * so the app finds a heavy run's or a task program's job again after it
  * restarts (`adopt`, `adoptCrewTask`). Windows drops a job's name once no
  * program holds a handle to it, even while programs are still in it, so
  * each program in a heavy run's job, a task program's job or the crew job is
- * handed one (`handOut`). A program's own job sets no limit: nothing in it
- * is slowed, capped or ended for being in it, until the app ends its
- * programs (`end`, `stop`).
+ * handed one (`handOut`). A program's own job has no limit: nothing
+ * in it is slowed, capped or ended for being in it, until the app ends its
+ * programs (`end`, `stop`). Give it no memory limit, however high: .NET reads
+ * any on its innermost job as a container's and caps its heap at 75% of the
+ * PC's memory. Windows counts the job's peak without one (`jobPeakMemory`).
  *
  * A program led for a task also joins the crew job first (`openCrew`), so its
  * own job nests inside it: the crew job holds every task program together
@@ -894,6 +925,14 @@ export class WindowsJobs {
   private readonly tasks = new Map<number, CrewTask>();
   /** Each program in a task program's job, by the leader of that job, from the port's messages. */
   private readonly leaders = new Map<number, number>();
+  /**
+   * The innermost job each program of the crew was last listed in, as a heavy
+   * run's inside its shell's. A refused program has often ended before its
+   * refusal is read, so its job is noted while it runs (`members`).
+   */
+  private readonly innermost = new Map<number, { leader: number; started: string }>();
+  /** The peak of each job let go (`letGo`), by its name. */
+  private readonly endedPeaks = new Map<string, number>();
 
   /**
    * Makes the crew job, once, holding every task program led from now on to
@@ -978,10 +1017,10 @@ export class WindowsJobs {
    * Hands each program in the crew job a handle to it, so the job's name
    * outlives this run of the app while a task program runs.
    */
-  crewRefusals(): { pid: number; task: CrewTask }[] {
+  crewRefusals(): CrewRefusal[] {
     const crew = this.crew;
     if (!crew) return [];
-    const refused: { pid: number; task: CrewTask }[] = [];
+    const refused: CrewRefusal[] = [];
     try {
       const { readPort } = system();
       for (let read = 0; read < PORT_READS_MAX; read++) {
@@ -1001,10 +1040,17 @@ export class WindowsJobs {
         ) {
           // The crew's own message for an ending program comes after any refusal
           // it had; a job outside the crew has no other.
-          if (leader === CREW_KEY || !this.tasks.has(leader)) this.leaders.delete(pid);
+          if (leader === CREW_KEY || !this.tasks.has(leader)) {
+            this.leaders.delete(pid);
+            this.innermost.delete(pid);
+          }
         } else if (kind === JOB_OBJECT_MSG_MEMORY_REFUSED) {
-          const task = this.tasks.get(leader) ?? this.tasks.get(this.leaders.get(pid) ?? -1);
-          if (task) refused.push({ pid, task });
+          const led = this.tasks.has(leader) ? leader : (this.leaders.get(pid) ?? -1);
+          const task = this.tasks.get(led);
+          if (!task) continue;
+          const inner = this.innermost.get(pid) ?? { leader: led, started: this.started(led) };
+          const peakBytes = inner.started && this.peakBytes(inner.leader, inner.started);
+          refused.push({ pid, task, ...(peakBytes ? { peakBytes } : {}) });
         }
       }
     } catch {
@@ -1019,6 +1065,35 @@ export class WindowsJobs {
     for (const leader of [...this.tasks.keys()])
       if (!this.jobs.has(leader)) this.tasks.delete(leader);
     return refused;
+  }
+
+  /**
+   * The most private memory the programs of the job led by `pid`, born at
+   * `started`, had committed together, by Windows' own count: of a job the app
+   * keeps, or of one it let go lately. Undefined when neither has a count.
+   */
+  peakBytes(pid: number, started: string): number | undefined {
+    const held = this.jobs.get(pid);
+    if (held?.started !== started) return this.endedPeaks.get(jobName(pid, started));
+    try {
+      return jobPeakMemory(held.handle);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Closes the job kept under `pid`, keeping its peak for whoever asks after its programs ended. */
+  private letGo(pid: number): void {
+    const held = this.jobs.get(pid);
+    if (!held) return;
+    const peak = this.peakBytes(pid, held.started);
+    if (peak !== undefined) this.endedPeaks.set(jobName(pid, held.started), peak);
+    for (const name of this.endedPeaks.keys()) {
+      if (this.endedPeaks.size <= ENDED_PEAKS_MAX) break;
+      this.endedPeaks.delete(name);
+    }
+    system().closeHandle(held.handle);
+    this.jobs.delete(pid);
   }
 
   /** The task programs' own jobs, by leader, with the task each runs for, for measuring a task's memory. */
@@ -1064,17 +1139,17 @@ export class WindowsJobs {
           if (crew && task && associate(job, crew.port, pid) && assign(crew.job, process))
             this.tasks.set(pid, task);
           else this.tasks.delete(pid);
-          // The job sets no rule, not even leaving on request: Git Bash's
-          // programs leave every job that allows it, which would let a
-          // program a shell left running escape its group.
+          // The job lets no program leave on request: Git Bash's programs
+          // leave every job that allows it, which would let a program a shell
+          // left running escape its group.
           if (!assign(job, process)) {
             this.tasks.delete(pid);
             closeHandle(job);
             return undefined;
           }
-          if (held) closeHandle(held.handle);
-          // Kept in the order made, which `setGroupsFromJobs` reads for nesting.
-          this.jobs.delete(pid);
+          // Let go before the new job is set, so it is kept in the order
+          // made, which `setGroupsFromJobs` reads for nesting.
+          this.letGo(pid);
           // A task's job is handed out as a heavy run's is, so its name lasts
           // for the next run's `adoptCrewTask`.
           this.jobs.set(pid, {
@@ -1147,16 +1222,21 @@ export class WindowsJobs {
       for (const [leader, { handle, given }] of [...this.jobs]) {
         const pids = jobMembers(handle);
         if (!pids) return null;
-        if (pids.length === 0) {
-          system().closeHandle(handle);
-          this.jobs.delete(leader);
-        } else {
+        if (pids.length === 0) this.letGo(leader);
+        else {
           lists.set(leader, pids);
           if (given) this.handOut(handle, given, pids);
         }
       }
     } catch {
       return null;
+    }
+    for (const [pid, leaders] of jobsHolding(lists)) {
+      const [leader = 0] = leaders;
+      const started = this.started(leader);
+      // Only a program of the crew: the port's message for its end is what drops the note.
+      if (started && leaders.some((each) => this.tasks.has(each)))
+        this.innermost.set(pid, { leader, started });
     }
     return lists;
   }
@@ -1173,10 +1253,8 @@ export class WindowsJobs {
     const held = this.jobs.get(pid);
     if (!held || held.started !== started) return false;
     try {
-      const { terminateJob, closeHandle } = system();
-      if (terminateJob(held.handle, 1) === 0) return false;
-      closeHandle(held.handle);
-      this.jobs.delete(pid);
+      if (system().terminateJob(held.handle, 1) === 0) return false;
+      this.letGo(pid);
       return true;
     } catch {
       return false;

@@ -85,7 +85,14 @@ A window on that computer itself shows its own folder picker in that pill's plac
 
 `RepoRegistry.setup` (`bringOver`, `src/core/workspace/repoRegistry.ts`, through `FolderArrivals`, `src/core/workspace/folderArrivals.ts`) asks that computer through the computer port (`ComputerFoldersSide`, `src/core/computers/folders.ts`):
 
-1. `look` reads the folder with git's read-only commands: its name, whether it is a git repository's top, its branch and its remotes, each address with any sign-in taken out.
+1. `look` reads the folder with git's read-only commands:
+   its name,
+   whether it is a git repository's top,
+   its branch and its remotes,
+   each address as the folder's git settings hold it,
+   before git rewrites it for a request (`savedRemoteAddress`,
+   `src/core/workspace/git.ts`),
+   with any sign-in taken out.
    A folder with the origin of a project already on the list is answered as that project.
 2. `bundle` makes a git bundle there of every branch and tag and, as one commit on `refs/infinitary/folder-worktree`, the files git does not ignore that differ from the checkout: edited, staged, untracked and deleted ones.
    The bundle is made in a git folder of the app's own outside the folder, so nothing is written into it, its `.git` included (`bundleFolder`, `src/core/files/folderBundle.ts`).
@@ -200,6 +207,7 @@ Where it lives is the approved address, not whatever git currently says.
 The app notices a changed origin at startup and before starting a task, and proposes the exact address on the same card; no detection writes the registry or moves its API write fence.
 The address must still match git when the captain approves it, and a read failure never clears an address.
 Detection and registration read the configured origin address before git's transport rewrites, so a local mirror does not become the approved hosting address.
+The approved address holds no sign-in; the folder's own git settings keep the one written there (`docs/saved-data/project-addresses.md`).
 Removing the origin also chooses Local merge and returns Runs on to this computer.
 A project with no approved address cannot choose Pull requests in Settings or through the first mate.
 The expanded Settings row offers Name, Scope, Folder and Where it lives with Save details, using the same dispatcher; its hosting field accepts the address the folder already points at rather than editing git configuration.

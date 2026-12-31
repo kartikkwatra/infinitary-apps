@@ -480,7 +480,8 @@ export class AutomaticPlacement {
       task: shape.placement_requirements,
       home,
       workingCopy: true,
-      runsIn: runsInOf(record, repo),
+      // It compares computers alone: a task its Runs on sends to a cloud sandbox never comes here.
+      runsIn: runsInOf(record, repo, null),
     });
     // The same round that views use, finished before the probes below start: a
     // quiet feed's first window is a quarter second, which the processes those
@@ -1356,7 +1357,7 @@ export class AutomaticPlacement {
         : {}),
       home: this.options.home?.() ?? thisDeviceSystem(),
       workingCopy: true,
-      runsIn: runsInOf(record, repo),
+      runsIn: runsInOf(record, repo, null),
     });
     const there = computerId === null ? null : name;
     const read = await this.facts(

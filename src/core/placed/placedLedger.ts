@@ -276,9 +276,9 @@ export class PlacedLedger {
    */
   setAside(to: string): void {
     // Its answers' file stays unread, in `unread`, and goes on as `to`'s
-    // (`follow`): the log thread reads it there (`indexed`). A computer with
-    // no stay numbers sets it aside as its roster loads the task, so reading
-    // it here would hold the main thread at every start of the app.
+    // (`follow`): the log thread reads it there (`indexed`). A place
+    // found an earlier conversation's is set aside as its roster loads the task,
+    // so reading it here would hold the main thread at a start of the app.
     this.readBegun();
     mkdirSync(to, { recursive: true });
     const { callLog, placeFile } = this;

@@ -80,7 +80,7 @@ describe("a past card on the stage", () => {
       },
     } as const;
     const root = column({ ...past, risk });
-    const title = find(root, (n) => n.attribs?.["data-past-title"] !== undefined)[0] as Node;
+    const title = find(root, (n) => n.attribs?.["data-card-lead"] !== undefined)[0] as Node;
     const chart = find(title, (n) => n.attribs?.["data-risk-chart"] !== undefined);
     expect(chart).toHaveLength(1);
     const dots = find(title, (n) => n.attribs?.["data-risk-dot"] !== undefined);

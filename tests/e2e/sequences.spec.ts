@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { buildRowShape } from "../../src/core/orchestrator/buildRows";
 import { renderBasisSection } from "../../src/core/orchestrator/intentBrief";
 import { droppedLine, settlingText } from "../../src/core/orchestrator/settleWords";
+import { REOPENED_PLAN_FIRST } from "../../src/core/orchestrator/startWakes";
 import { openDatabase } from "../../src/core/storage/db";
 import { DISCARDED_LINE } from "../../src/core/tasks/taskFeed";
 import { TaskService } from "../../src/core/tasks/taskService";
@@ -13,6 +14,7 @@ import { builtinOfferRow, CLICKED_ROW_PROVENANCE } from "../helpers/readerOffers
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { type LaunchedApp, launchApp } from "./launch";
+import { type MockProviderServer, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
 import {
   expandDock,
@@ -24,6 +26,7 @@ import {
   nowRowGroup,
   openGroup,
   pressRow,
+  recordAttention,
   recordBarButton,
   recordCard,
   rowAtRest,
@@ -72,10 +75,12 @@ import {
   SEQ_SAVED,
   SEQ_SAVED_ASK,
   SEQ_SAVED_BOTTOM_LABEL,
+  SEQ_SAVED_BUILD_CHOICE,
   SEQ_SAVED_BUILD_GOAL,
   SEQ_SAVED_CARD_BODY,
   SEQ_SAVED_CARD_TITLE,
   SEQ_SAVED_CHOICE,
+  SEQ_SAVED_PLAN_GOAL,
   SEQ_SAVED_SPEC,
   SEQ_SHOWN_FIX_LABEL,
   SEQ_SHOWN_REPRO_TITLE,
@@ -130,6 +135,8 @@ const DISCARD_WORDS = [DISCARDED_LINE, settlingText("discard", undefined, false)
 
 let launched: LaunchedApp;
 let userDataDir: string;
+/** Outlives a relaunch, so a journey that restarts the app keeps its scripted crew. */
+let mockProvider: MockProviderServer;
 
 test.beforeAll(async () => {
   userDataDir = scratchDir("infinitary-sequences-");
@@ -156,11 +163,13 @@ test.beforeAll(async () => {
     });
   }
   db.close();
-  launched = await launchApp({ withMockProvider: true, scenarios: [sequences], userDataDir });
+  mockProvider = await startMockProvider({ scenarios: [sequences] });
+  launched = await launchApp({ reuseMockProvider: mockProvider, userDataDir });
 });
 
 test.afterAll(async () => {
-  await launched.close();
+  await launched?.close();
+  await mockProvider?.close();
 });
 
 async function ask(page: Page, words: string): Promise<void> {
@@ -374,12 +383,13 @@ test("a feature ask: plan, the captain's choice, the grounded implement step, an
 });
 
 // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture signature.
-test("a plan saved for later: Save and defer files its build on request, and Start builds it from the plan", async ({}, testInfo) => {
-  const { page } = launched;
+test("a plan saved for later: Save and defer puts the plan back in the backlog, and Reopen the plan brings its card back after a restart", async ({}, testInfo) => {
+  let { page } = launched;
   await ask(page, SEQ_SAVED_ASK);
 
   const plan = await rowTitled(page, SEQ_SAVED.plan);
-  const planDetail = detailOf(page, plan.id);
+  // Read through the window that is open, since the app restarts below.
+  const planDetail = () => detailOf(page, plan.id)();
   await expect.poll(planDetail, { timeout: 30_000 }).toMatchObject({
     status: "active",
     parentId: null,
@@ -387,56 +397,97 @@ test("a plan saved for later: Save and defer files its build on request, and Sta
   });
 
   await cardShown(page, SEQ_SAVED_CARD_TITLE);
+  const saved = (await page.evaluate(() => window.infinitary.cards.list())).find(
+    (card) => card.title === SEQ_SAVED_CARD_TITLE,
+  );
   await shownCardFrame(page)
     .getByLabel(SEQ_SAVED_BOTTOM_LABEL)
     .evaluate((element) => (element as HTMLInputElement).click());
   await page.screenshot({ path: testInfo.outputPath("saved-plan-card.png") });
   await page.getByRole("button", { name: SEQ_SAVED_CHOICE, exact: true }).click();
+
+  // The captain asked for this on 2026-12-29: saving puts the same task back
+  // in the backlog, and starting it reactivates that task, never a new one.
+  const titled = async (title: string) =>
+    (await board(page)).filter((task) => task.title === title);
+  const parts = async () => [
+    ...(await titled(SEQ_SAVED.build)),
+    ...(await titled(SEQ_SAVED.credits)),
+  ];
+  await expect
+    .poll(async () => (await board(page)).find((task) => task.id === plan.id), { timeout: 30_000 })
+    .toMatchObject({ status: "active", backlogSince: expect.any(Number), savedPlan: true });
+  expect(await parts()).toEqual([]);
+
+  await launched.close();
+  launched = await launchApp({ reuseMockProvider: mockProvider, userDataDir });
+  page = launched.page;
+
+  await expandDock(page, "now");
+  await openGroup(page, "backlog");
+  await expect.poll(() => nowRowGroup(page, plan.key), { timeout: 30_000 }).toBe("backlog");
+  await rowAtRest(page, plan.key);
+  await page.screenshot({ path: testInfo.outputPath("saved-plan-row.png") });
+  await pressRow(page, plan.key);
+  await expect(recordCard(page)).toHaveAttribute("data-task-record", plan.id);
+  await expectRecordBody(page);
+  expect(await expectRecordBar(page)).toMatchObject({ next: "reopen-plan" });
+  // The save put the plan away, so its record asks for no decision.
+  await expect(recordAttention(page)).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("saved-plan-record.png") });
+  await recordBarButton(page, "next").click();
+
+  // The same task and the same card, with the earlier answer picked.
+  await cardShown(page, SEQ_SAVED_CARD_TITLE);
+  await expect(shownCardFrame(page).getByLabel(SEQ_SAVED_BOTTOM_LABEL)).toBeChecked();
+  await expect.poll(planDetail, { timeout: 30_000 }).toMatchObject({ status: "active" });
+  expect((await planDetail()).backlogSince).toBeUndefined();
+  expect(
+    (await page.evaluate(() => window.infinitary.cards.list())).filter(
+      (card) => card.taskId === plan.id,
+    ),
+  ).toMatchObject([{ id: saved?.id }]);
+  expect(await parts()).toEqual([]);
+  // Its crewmate hears to check what changed since the save.
+  const told = await servedBrief(REOPENED_PLAN_FIRST);
+  writeFileSync(testInfo.outputPath("reopened-plan-told.json"), told);
+  expect(told).toContain(SEQ_SAVED_PLAN_GOAL);
+  await page.screenshot({ path: testInfo.outputPath("reopened-plan-card.png") });
+
+  await page.getByRole("button", { name: SEQ_SAVED_BUILD_CHOICE, exact: true }).click();
   await expect.poll(planDetail, { timeout: 30_000 }).toMatchObject({
     status: "done",
     closedReason: "answered",
   });
+  // Each part its card declared is filed once: the first starts, the second waits on it.
+  await expect.poll(parts, { timeout: 30_000 }).toMatchObject([
+    { title: SEQ_SAVED.build, status: "active" },
+    { title: SEQ_SAVED.credits, status: "open" },
+  ]);
+  writeFileSync(
+    testInfo.outputPath("saved-plan-parts.json"),
+    JSON.stringify(await parts(), null, 2),
+  );
 
-  const build = await rowTitled(page, SEQ_SAVED.build);
-  const buildDetail = detailOf(page, build.id);
-  await expect(feedLine(page, new RegExp(SEQ_SAVED.build))).toBeVisible({ timeout: 30_000 });
-  expect(await buildDetail()).toMatchObject({
-    status: "open",
-    startPolicy: "on-request",
-    assignee: null,
-    parentId: null,
-  });
-  expect((await board(page)).filter((task) => task.title === SEQ_SAVED.build)).toHaveLength(1);
-  await expandDock(page, "now");
-  await openGroup(page, "backlog");
-  await expect.poll(() => nowRowGroup(page, build.key), { timeout: 30_000 }).toBe("backlog");
-  await rowAtRest(page, build.key);
-  await page.screenshot({ path: testInfo.outputPath("saved-build-planned.png") });
-
-  await pressRow(page, build.key);
-  await expect(recordCard(page)).toHaveAttribute("data-task-record", build.id);
-  await expectRecordBody(page);
-  expect(await expectRecordBar(page)).toMatchObject({ next: "start" });
-  await page.screenshot({ path: testInfo.outputPath("saved-build-record.png") });
-  await recordBarButton(page, "next").click();
-  await expect.poll(buildDetail, { timeout: 30_000 }).toMatchObject({ status: "active" });
-
-  // The builder starts from the saved plan: its recorded spec, the card
+  // The builder starts from the reopened plan: its recorded spec, the card
   // whole, the answer picked and the choice, under the captain's words.
-  const brief = await servedBrief(SEQ_SAVED_BUILD_GOAL);
+  const brief = await servedBrief(`Goal: ${SEQ_SAVED_BUILD_GOAL}`);
   writeFileSync(testInfo.outputPath("saved-build-brief.json"), brief);
   expect(brief).toContain(`grounded in ${plan.key}`);
   expect(brief).toContain(SEQ_SAVED_SPEC);
-  expect(brief).toContain(`The captain closed it by choosing \\"${SEQ_SAVED_CHOICE}\\".`);
+  expect(brief).toContain(`The captain closed it by choosing \\"${SEQ_SAVED_BUILD_CHOICE}\\".`);
   expect(brief).toContain(
     JSON.stringify(`version_line: "${SEQ_SAVED_BOTTOM_LABEL}" (bottom)`).slice(1, -1),
   );
-  expect(handedCard(brief).body).toBe(SEQ_SAVED_CARD_BODY);
+  // The app draws the parts' order after what the planner wrote.
+  expect(handedCard(brief).body.startsWith(SEQ_SAVED_CARD_BODY)).toBe(true);
   const words = brief.indexOf(
     `outrank every elaboration below, including your own:\\n${SEQ_SAVED_ASK}`,
   );
   expect(words).toBeGreaterThan(-1);
-  expect(brief.indexOf(`Constraints:\\n- ${SEQ_IMPLEMENT_LINE}`)).toBeGreaterThan(words);
+  expect(
+    brief.indexOf(`Constraints:\\n- Part about-page of ${plan.key}'s approved plan`),
+  ).toBeGreaterThan(words);
 });
 
 // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture signature.

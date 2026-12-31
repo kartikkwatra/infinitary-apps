@@ -7,6 +7,7 @@
   "allowDetailHereRows": "Ces mêmes emplacements, depuis n’importe quelle tâche, jusqu’à leur retrait dans les Réglages",
   "allowDetailMore": "Redemande à {amount}",
   "allowDetailNoLimit": "Se termine sans redemander",
+  "allowDetailProject": "N’importe quelle tâche de {project}, jusqu’à ce que vous y mettiez fin dans les Réglages",
   "allowDetailShort": {
     "plural": "uses",
     "one": "Cette lecture exacte, jusqu’à {uses} fois",
@@ -32,6 +33,7 @@
   "allowReachAlwaysAction": "Couvre chaque utilisation de cette action, depuis n’importe quelle tâche, jusqu’à son retrait dans les Réglages.",
   "allowReachAlwaysActions": "Couvre chaque utilisation de ces actions, depuis n’importe quelle tâche, jusqu’à leur retrait dans les Réglages.",
   "allowReachAlwaysSecret": "Couvre n’importe quel programme de n’importe quelle tâche, jusqu’à ce que vous le désactiviez dans les Réglages.",
+  "allowReachEachProject": "Couvre n’importe quel programme de n’importe quelle tâche du projet de chaque ligne cochée, jusqu’à ce que vous y mettiez fin dans les Réglages.",
   "allowReachEachTask": "Couvre n’importe quel programme de la tâche de chaque ligne cochée, jusqu’à la fin de cette tâche.",
   "allowReachHere": "Couvre {place}, depuis n’importe quelle tâche, jusqu’à son retrait dans les Réglages.",
   "allowReachHereChanges": "Couvre tout ajout ou toute modification dans {project}, depuis n’importe quelle tâche, jusqu’à son retrait dans les Réglages.",
@@ -39,6 +41,7 @@
   "allowReachHereRows": "Couvre les requêtes cochées et les suivantes aux mêmes emplacements, depuis n’importe quelle tâche, jusqu’à leur retrait dans les Réglages.",
   "allowReachMore": "Couvre cette tâche et ses parties, jusqu’à {amount}.",
   "allowReachNoLimit": "Couvre cette tâche et ses parties, jusqu’à la fin de la tâche.",
+  "allowReachProjectSecret": "Couvre n’importe quel programme de n’importe quelle tâche de {project}, jusqu’à ce que vous y mettiez fin dans les Réglages.",
   "allowReachRequest": "Couvre cette seule requête.",
   "allowReachRun": "Couvre cette exécution.",
   "allowReachShort": {
@@ -61,9 +64,11 @@
   "allowReachTickedRuns": "Couvre chaque exécution cochée, cette fois seulement.",
   "allowRowAlways": "Toujours",
   "allowRowAlwaysHere": "Toujours ici",
+  "allowRowEachProject": "Pour chaque projet",
   "allowRowEachTask": "Pour chaque tâche",
   "allowRowMore": "{amount} de plus",
   "allowRowNoLimit": "Aucune limite pour cette tâche",
+  "allowRowProject": "Pour ce projet",
   "allowRowShort": {
     "plural": "minutes",
     "one": "Pendant {minutes} minute",
@@ -99,6 +104,9 @@
   "allowWhyAsksEach": "Vous avez réglé ce secret pour demander à chaque fois.",
   "allowWhyEnded": "Votre autorisation précédente pour cette tâche a pris fin.",
   "allowWhyEndedChanged": "Votre autorisation pour cette tâche a pris fin quand l’action a changé.",
+  "allowWhyEndedProject": "Votre autorisation précédente pour ce projet a pris fin.",
+  "allowWhyEndedProjectPolicy": "La stratégie de votre administrateur a désactivé votre autorisation pour ce projet.",
+  "allowWhyEndedProjectSettings": "Vous avez mis fin à votre autorisation pour ce projet dans les Réglages.",
   "allowWhyEndedRule": "Votre autorisation pour cette tâche a pris fin quand vous avez changé la règle de cette action dans les Réglages.",
   "allowWhyEndedSettings": "Vous avez mis fin à votre autorisation pour cette tâche dans les Réglages.",
   "allowWhyFirst": "Cette tâche ne l’a pas encore demandé.",
@@ -109,10 +117,13 @@
     "other": "Cette tâche ne l’a pas encore demandé. Vos autorisations d’aujourd’hui pour {count} autres tâches ne couvraient que ces tâches."
   },
   "allowWhyOnce": "Votre dernière autorisation pour cette tâche était « Cette fois seulement ».",
+  "allowWhyOnlyAnswers": "Votre accord est demandé uniquement parce qu’à l’origine, cette tâche n’était pas autorisée à modifier quoi que ce soit.",
   "allowWhyOtherComputer": "Votre autorisation pour cette tâche couvrait un autre ordinateur.",
   "allowWhyOtherPlace": "Votre autorisation pour cette tâche couvrait un autre emplacement.",
   "allowWhyOtherRequest": "Votre autorisation pour cette tâche ne couvrait pas cette requête.",
+  "allowWhyOtherRequestProject": "Votre autorisation pour ce projet ne couvrait pas cette requête.",
   "allowWhyOtherSecret": "Votre autorisation pour cette tâche couvrait un autre secret.",
   "allowWhyReplaced": "Ce secret a été remplacé après votre autorisation pour cette tâche.",
+  "allowWhyReplacedProject": "Ce secret a été remplacé après votre autorisation pour ce projet.",
   "allowWhyReviewed": "La revue automatique ne l’a pas validée, donc on vous demande."
 }

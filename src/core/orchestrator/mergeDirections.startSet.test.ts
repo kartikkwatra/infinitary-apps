@@ -50,7 +50,7 @@ async function harbor() {
   const tools = toolsOf(h.specs);
   const run = async (name: string, params: Record<string, unknown>) => {
     const tool = tools.get(name);
-    if (!tool) throw Error(`Missing tool ${name}`);
+    if (!tool) throw new Error(`Missing tool ${name}`);
     try {
       return (await tool.execute(name, params)).content[0]?.text ?? "";
     } catch (e) {

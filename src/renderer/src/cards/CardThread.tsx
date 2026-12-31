@@ -21,6 +21,7 @@ import { wordedLine } from "@shared/i18n/said";
 import { hasNotTypingKeys } from "@shared/keyboard";
 import { questionSendKeyLabel } from "@shared/questionSend";
 import { hostLineShown } from "@shared/threadLines";
+import type { ThreadWaitCard } from "@shared/threadWait";
 import { CAPTAIN_COMMAND, THROUGH_THE_VOICE } from "@shared/through";
 import {
   type CSSProperties,
@@ -771,7 +772,7 @@ export function ThreadCue({
   onOpen,
 }: {
   cardId: string;
-  card: Pick<Card, "author" | "awaiting" | "taskId">;
+  card: ThreadWaitCard;
   working?: boolean;
   /** Opens the thread; `byKey` when a key pressed the row. */
   onOpen: (byKey: boolean) => void;
@@ -894,8 +895,7 @@ export function LiveMessageList({
 }
 
 /** What a thread reads of its card; an ended card's line needs its id and offer too. */
-type ThreadCard = Pick<Card, "author" | "awaiting" | "taskId" | "sentBackAt"> &
-  Partial<Pick<Card, "id" | "ended" | "lifecycleId" | "offerId">>;
+type ThreadCard = ThreadWaitCard & Partial<Pick<Card, "id" | "ended" | "lifecycleId" | "offerId">>;
 
 /**
  * An ended card's app line (INF-3071): who ended it, its reason and that
@@ -1208,10 +1208,11 @@ function StatusLine({ version, children }: { version: string; children: ReactNod
   useLayoutEffect(() => setHeld(0), [version]);
   // The row's layout height, never its drawn box, which its entrance moves.
   useLayoutEffect(() => {
-    const row = ref.current?.firstElementChild;
+    const row = children ? ref.current?.firstElementChild : null;
     const tall = row instanceof HTMLElement ? row.offsetHeight : 0;
-    setHeld((was) => Math.max(was, tall));
-  });
+    // `held` read here measures the row again after a hold started over.
+    if (tall > held) setHeld(tall);
+  }, [children, held]);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;

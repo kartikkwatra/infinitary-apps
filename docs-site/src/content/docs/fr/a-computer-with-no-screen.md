@@ -28,7 +28,7 @@ Cette page fait la même installation à la main, avec des commandes.
 - **Un compte ordinaire là-bas, pas root.**
   Connectez-vous à ce compte par SSH pour chaque étape ci-dessous.
 - **Un réseau commun aux deux ordinateurs.**
-  Infinitary n’ouvre jamais un ordinateur à Internet : placez donc les deux ordinateurs sur le même réseau privé, comme Tailscale, sauf s’ils partagent un réseau local.
+  Vos autres ordinateurs ne peuvent pas l’atteindre par Internet : placez donc les deux ordinateurs sur le même réseau privé, comme Tailscale, sauf s’ils partagent un réseau local.
 - **Infinitary sur votre autre ordinateur, pas encore configuré.**
   Vous rejoignez votre second depuis son premier lancement.
   Si vous y avez déjà configuré un second, voir [Si votre autre ordinateur a déjà un second](#if-your-other-computer-already-has-a-first-mate).
@@ -88,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 Après la connexion, vous trouverez aussi cette commande dans **Réglages → Appareils** si l’ordinateur a encore besoin d’une autorisation pour démarrer avant votre connexion.
-Choisissez **Exécuter via SSH** pour l’exécuter depuis votre fenêtre avec votre propre clé SSH.
+Choisissez **Exécuter via SSH** pour l’exécuter depuis votre fenêtre, avec une clé SSH ou le mot de passe de ce compte.
 
 Pour vérifier qu’Infinitary s’exécute, utilisez `infinitary status`.
 

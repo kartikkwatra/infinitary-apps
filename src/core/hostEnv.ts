@@ -238,7 +238,8 @@ function settingsSearchPath(
  * Git that never prompts, and reaches a code host the app signs in to only
  * through the app's git endpoint (`docs/forge.md`, "Crew git through the
  * app"). Every child the core starts - host git, a crewmate's shell,
- * Claude's client and whatever it runs - carries:
+ * Claude's client and whatever it runs - carries (the app's own git that only
+ * prints an address goes without the route, `printsAddress` in `workspace/git.ts`):
  *
  * - `GIT_TERMINAL_PROMPT=0`: no child ever waits on a terminal nobody sees.
  * - `GIT_CONFIG_PARAMETERS`, read at each spawn, so a sign-in made since

@@ -66,7 +66,7 @@ describe("sealing a push", () => {
     const [key, auth] = [bytes(EXAMPLE.browserPrivate), bytes(EXAMPLE.auth)];
     const plain = Buffer.from(Array.from({ length: PUSH_PLAIN_LIMIT + 1 }, (_, at) => at % 251));
     // Every length around the cipher's block, then every 61st, and the limit itself.
-    const lengths = [...Array(50).keys()];
+    const lengths = [...new Array(50).keys()];
     for (let length = 50; length < PUSH_PLAIN_LIMIT; length += 61) lengths.push(length);
     for (const length of [...lengths, PUSH_PLAIN_LIMIT]) {
       const body = sealWebPush(plain.subarray(0, length), to);

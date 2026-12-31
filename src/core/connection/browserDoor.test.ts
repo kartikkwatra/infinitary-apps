@@ -1,11 +1,12 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { join } from "node:path";
 import type { BrowserPushShown } from "@shared/browserPush";
 import { BROWSER_CHALLENGE_PATH, BROWSER_PAIR_PATH, BROWSER_UPGRADE_QUERY } from "@shared/browsers";
 import { afterEach, describe, expect, it } from "vitest";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
+import { writeDoorBuild } from "../../../tests/helpers/doorBuild";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { BrowserPairing } from "../browsers/browserPairing";
 import { HomeBrowserDoor } from "../browsers/homeBrowserDoor";
@@ -77,22 +78,12 @@ async function opened(
 ) {
   const port = await claimedPort();
   const root = scratchDir("browser-door-");
-  const renderer = join(root, "renderer");
-  mkdirSync(join(renderer, "assets"), { recursive: true });
-  // The shape electron-vite writes for the window's page.
-  writeFileSync(
-    join(renderer, "index.html"),
-    '<!doctype html><html><head><script type="module" crossorigin src="./assets/index-Bx1.js"></script><link rel="stylesheet" crossorigin href="./assets/index-Cq2.css"></head><body><div id="root"></div></body></html>',
-  );
-  writeFileSync(join(renderer, "assets", "index-Bx1.js"), "export {};\n");
+  const files = await writeDoorBuild(root);
   writeFileSync(join(root, "outside.txt"), "not the build\n");
-  mkdirSync(join(root, "web"));
-  writeFileSync(join(root, "web", "bridge.js"), "export {};\n");
-  writeFileSync(join(root, "web", "notifications.js"), "/* the page's worker */\n");
   pairing = new BrowserPairing({ dir: join(root, "browsers") });
   door = startBrowserDoor({
     browsers: pairing,
-    files: () => ({ renderer, web: join(root, "web") }),
+    files: () => files,
     accept: (_request, socket) => socket.destroy(),
     allows,
     tailscale: () => null,
@@ -244,6 +235,57 @@ describe("the browser door", () => {
     expect((await ask(port, "/%")).status).toBe(404);
   });
 
+  // The approved plan for a faster web page: one file waited for another, three times over.
+  it("names every script and style the window starts with in the page itself, under its policy", async () => {
+    const { port, pairing } = await opened();
+    pairing.invite();
+    await door?.reconcile();
+    const page = await ask(port, "/");
+    const linked = [
+      ...page.body.matchAll(/<link rel="(modulepreload|preload)"[^>]*href="([^"]+)"/g),
+    ];
+    expect(linked.map(([, rel, href]) => `${rel} ${href?.split("/").at(-1)}`)).toEqual([
+      "modulepreload index-Bx1.js",
+      "modulepreload styles-Dk7.js",
+      "preload index-Cq2.css",
+    ]);
+    const entry = page.body.match(/<script type="module" src="([^"]+)"/)?.[1] ?? "";
+    for (const path of [entry, ...linked.map(([, , href]) => href ?? "")])
+      expect((await ask(port, path)).status, path).toBe(200);
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self' ");
+  });
+
+  // From the captain's ask for a loading state in place of a black screen: the first answer alone
+  // draws and says it, and names each file with the bytes the door then sends for it, packed.
+  it("answers with the opening screen, and the size of every file it counts", async () => {
+    const { port, pairing } = await opened();
+    pairing.invite();
+    await door?.reconcile();
+    const { body, headers } = await ask(port, "/");
+    expect(body).toMatch(
+      /<main class="inf-opening"[\s\S]*Reaching your first mate&#39;s computer…/,
+    );
+    expect(body).toContain('<script src="/web/opening.js"></script>');
+    expect(String(headers["content-security-policy"])).not.toMatch(/script-src[^;]*unsafe-inline/);
+    const facts = JSON.parse(/id="inf-browser-page">(.*?)<\/script>/.exec(body)?.[1] ?? "");
+    expect(
+      facts.files.map(({ path }: { path: string }) => path.replace(/^\/app\/[0-9a-f]{32}/, "")),
+    ).toEqual([
+      "/web/bridge.js",
+      "/assets/styles-Dk7.js",
+      "/assets/index-Bx1.js",
+      "/assets/index-Cq2.css",
+    ]);
+    for (const { path, bytes } of facts.files) {
+      const sent = await ask(port, path, { headers: { "accept-encoding": "gzip, br" } });
+      expect(Number(sent.headers["content-length"]), path).toBe(bytes);
+    }
+    // A slow connection brings what the screen runs on before what it waits for.
+    expect(body.indexOf('src="/web/opening.js"')).toBeLessThan(
+      Math.min(...facts.files.map(({ path }: { path: string }) => body.indexOf(`="${path}"`))),
+    );
+  });
+
   // The captain's choice on the review (2026-12-22): cards, pictures and panels draw in a paired
   // browser, from frames that have no origin of its own and that no other page reads.
   it("serves a key's frames to the frames' own null origin and the page, and to no other page", async () => {
@@ -344,7 +386,7 @@ describe("the browser door", () => {
     });
     const held = startBrowserDoor({
       browsers: home.pairing,
-      files: () => ({ renderer: join(root, "renderer"), web: join(root, "web") }),
+      files: () => null,
       accept: (_request, socket) => socket.destroy(),
       allows: () => true,
       tailscale: () => null,
@@ -388,7 +430,7 @@ describe("the browser door", () => {
     pairing = browsers;
     const made = startBrowserDoor({
       browsers,
-      files: () => ({ renderer: join(root, "renderer"), web: join(root, "web") }),
+      files: () => null,
       accept: (_request, socket) => socket.destroy(),
       allows: () => true,
       tailscale: () => null,

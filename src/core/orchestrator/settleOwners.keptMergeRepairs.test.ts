@@ -789,11 +789,13 @@ describe("CrewSupervisor", () => {
       expect(harness.tasks.timeline(harness.taskId).map((event) => event.text)).toContain(
         "Your kept merge approval ended: its crewmate said its fix changed the approved work. The task merges on its own, so the app approves its new merge card once its checks pass.",
       );
-      await vi.waitFor(() => expect(harness.forge.merges).toEqual([REPAIRED]));
-      expect(harness.tasks.get(harness.taskId)).toMatchObject({
-        status: "done",
-        closedReason: "merged",
-      });
+      await vi.waitFor(() =>
+        expect(harness.tasks.get(harness.taskId)).toMatchObject({
+          status: "done",
+          closedReason: "merged",
+        }),
+      );
+      expect(harness.forge.merges).toEqual([REPAIRED]);
     });
 
     it("ends on changed-work with a hold when the task asks before merging, which autonomy turned on later cannot pass", async () => {
@@ -1447,10 +1449,12 @@ describe("CrewSupervisor", () => {
           };
         }
         await repairTurn(h, async () => {});
-        await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
+        await vi.waitFor(() =>
+          expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" }),
+        );
+        expect(h.forge.merges).toEqual([APPROVED]);
         expect(firstmateCard).toBeDefined();
         expect(h.authorization()).toMatchObject({ id: approvedId, status: "consumed" });
-        expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" });
         const evidence = process.env.INFINITARY_MERGE_OFFER_EVIDENCE;
         if (evidence)
           writeFileSync(

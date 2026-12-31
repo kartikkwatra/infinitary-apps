@@ -55,6 +55,8 @@
   "keptReview": "En attente de revue : la fusion attend l’approbation de {who}. Votre fusion est conservée et s’exécutera une fois approuvée.",
   "keptReviewChanges": "Modifications demandées : {who} a demandé des modifications, et la fusion attend sa revue. Votre fusion est conservée et s’exécutera une fois approuvée.",
   "keptReviewChangesUnnamed": "Modifications demandées : un relecteur a demandé des modifications, et la fusion attend sa revue. Votre fusion est conservée et s’exécutera une fois approuvée.",
+  "keptReviewProject": "En attente de revue : les fusions de ce projet demandent une revue, et personne n’a encore approuvé celle-ci. Votre fusion est conservée et s’exécutera dès que quelqu’un l’approuvera.",
+  "keptReviewProjectUnread": "En attente de revue : les fusions de ce projet demandent une revue, et {place} n’a pas indiqué qui a approuvé celle-ci. Votre fusion est conservée et s’exécutera dès que l’app lira une approbation.",
   "keptReviewUnnamed": "En attente de revue : {place} retient la fusion pour une approbation requise. Votre fusion est conservée et s’exécutera une fois approuvée.",
   "keptSignIn": "Fusion impossible pour l’instant : la connexion {place} de l’app est nécessaire. Votre fusion est conservée et s’exécutera dès que vous vous reconnecterez.",
   "keptUnclear": "Fusion impossible pour l’instant : {place} n’a pas donné de réponse claire. Votre fusion est conservée et l’app réessaie sous peu."

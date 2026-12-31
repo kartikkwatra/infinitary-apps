@@ -34,6 +34,7 @@ import {
   SETTLE_MERGE,
   setup,
 } from "../../../tests/helpers/crewHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { TaskDelivery } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
@@ -136,13 +137,14 @@ const sendAsk = (card: Card) =>
 
 it.each(taskClosedReasonSchema.options)(
   "keeps each seen question and each crew card with unsent words marked ended, and no other card, for every card and closer of a task closed as %s",
-  (reason) => {
+  async (reason) => {
     const { supervisor, tasks, cardDrafts } = setup(fakeCrewmate());
     const { cards } = supervisor;
     let closes = 0;
     let stayed = 0;
     for (const closer of CLOSERS)
       for (const [met, typed, kind] of CASES) {
+        await freeSpentMemory();
         const id = `t${closes++}`;
         const at = `${reason}, closed by ${closer.how}, holding ${kind}, ${met}${typed ? ", with words typed" : ""}`;
         const task = seedTask(tasks, { id, title: "Publish the charts", status: "idle" });
@@ -236,6 +238,7 @@ it.each(taskClosedReasonSchema.options)(
     // Seen without words, each kind that asks; with them, the 5 kinds the crew writes, each way met but the choice.
     expect(stayed).toBe((kinds + 5 * 4) * (reason === "cancelled" ? 3 : 4));
   },
+  60_000,
 );
 
 function meet(

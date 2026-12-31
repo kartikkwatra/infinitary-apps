@@ -39,6 +39,9 @@ Before the card goes up, it checks the plan against what your project already do
 Any card that recommends starting, filing or skipping a change does the same, and says in the open when the change undoes none of your earlier choices.
 A card recommending for or against a change says beside its recommendation how serious the problem is, and what you and others would notice, lose or risk if you follow it.
 **Approve and build** starts the work, and **Save and defer** keeps the plan for later.
+A saved plan waits in your backlog, and nothing is built from it.
+Press **Reopen the plan** on it, ask to reopen it, or say what you want changed, and the same card comes back with your earlier answers picked, except a permission you gave.
+Its crewmate checks what changed in your project since you saved it, and updates the card if something did.
 
 Ask for a prototype or a mock-up, and the card holds a preview you can try and adjust before anything is built.
 To compare, ask for several prototypes side by side, and name the model for each one if you like: "Show me two takes on the sign-up page, one from Claude and one from Codex."

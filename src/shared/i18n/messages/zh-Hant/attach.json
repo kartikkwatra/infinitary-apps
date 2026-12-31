@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "已取消 {name}"
+  "attachCancelled": "已取消 {name}",
+  "attachTextGone": "附加文字的已儲存副本已遺失或遭變更：{files}。請重新傳送該文字，讓船員能夠讀取。"
 }

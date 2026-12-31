@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "它的船员停止了这个任务并移到待办列表：{why}。它在等待：{until}。工作已保留。",
   "taskBacklogReviewStopped": "它的审查 {review} 停止了这个任务并移到待办列表：{why}。它在等待：{until}。工作已保留。",
+  "taskBacklogSavedPlan": "你保存了这个计划。它在待办列表中等你重新打开。",
   "taskBacklogStartedOnReason": "你的大副从待办列表重新开始了这个任务：{reason}。它的船员在同一对话中继续。",
   "taskBacklogStartedOnReasonHeld": "你的大副从待办列表重新开始了这个任务：{reason}。应用在它的回合中意外停止了两次，所以这个回合会一直暂停，直到你的大副给它指引、重新开始它或移走它。",
   "taskBacklogStartedOnWords": "你的大副根据你的话从待办列表重新开始了这个任务：“{words}”。它的船员在同一对话中继续。",
@@ -120,6 +121,7 @@
   "taskHoldCostLimit": "费用上限",
   "taskHoldDecisions": "未决的决定",
   "taskHoldLoadLine": "繁重运行的排队",
+  "taskHoldOtherBranch": "工作要合入的分支",
   "taskHoldParts": "未完成的部分",
   "taskHoldProof": "交付证明",
   "taskHoldRetired": "已停用的项目",
@@ -240,10 +242,17 @@
   "taskRecordRenewedTools": "它已转到新的对话，因为之前的对话开始时所用的工具有了变化。之前的对话已保留。",
   "taskRecordRenewedUpdate": "它已转到新的对话，因为应用已更新。之前的对话已保留。",
   "taskRecordStartAgainRoom": "自动重新开始：运行处的订阅现在有余量了",
+  "taskReopenPlanAsk": "重新打开 {key} 的计划吗？它的卡片会带着你之前的选择回来。在你做出选择前不会构建任何内容。",
+  "taskReopenPlanDetail": "它的卡片会带着你之前的选择回来。暂时不会构建任何内容。",
+  "taskReopenPlanDone": "{key} 已重新打开。它的卡片正在回来。",
+  "taskReopenPlanFirst": "这个计划已保存。要继续，请重新打开计划。",
+  "taskReopenedPlanFirstmate": "你的大副重新打开了这个计划。它的卡片回来了，在你做出选择前不会构建任何内容。",
+  "taskReopenedPlanYou": "你重新打开了这个计划。它的卡片回来了，在你做出选择前不会构建任何内容。",
   "taskStartAnywayCritical": "{computer} 的内存严重不足。开始这个任务可能会让它变慢。",
   "taskStartAnywayMemory": "{computer} 的可用内存不多。开始这个任务可能会让它变慢。",
   "taskStartAnywayProcessor": "{computer} 正忙于其他工作。开始这个任务可能会让它变慢。",
   "taskStartAnywayWarning": "{computer} 的内存不足。开始这个任务可能会让它变慢。",
+  "taskStartWaitsBudget": "{task} 在等 {name} 上 {provider} {budget}的预算，将在 {time} 重置。重置后它会自己开始，绝不会改在{here}上运行。",
   "taskStartWaitsTag": "暂时无法开始 {task}：当其项目的某个标签包含它所等待的全部已合并工作时，它才会开始。",
   "taskStartWithFirstmate": "{task} 已交给你的大副：它用自己的工具完成这项工作，所以不会有船员开始它。",
   "taskStatusAnswerReady": "回答已就绪",
@@ -270,6 +279,7 @@
     "other": "由它的 {count} 个部分完成工作"
   },
   "taskStatusRunningOnGithub": "正在 GitHub 上运行",
+  "taskStatusSavedPlan": "已保存，等你重新打开计划",
   "taskStatusStartedInBacklog": "已开始。它的工作在等你点击“开始”",
   "taskStatusStartsOnStart": "在你点击“开始”时开始",
   "taskStatusStartsWhenReady": "准备就绪时自动开始",
@@ -339,6 +349,7 @@
   "taskWaitBackgroundRunningSince": "后台工作，自 {time} 起运行",
   "taskWaitBackgroundWork": "后台工作",
   "taskWaitBacklog": "等待开始",
+  "taskWaitBudget": "{provider} {budget}的预算",
   "taskWaitChainUntil": "正在等待 {on}。{end} 等到 {time}",
   "taskWaitChainUpdate": "正在等待 {on}。{end} 在等待应用更新",
   "taskWaitChainVia": "正在等待 {on}，它在等待 {end}",
@@ -364,5 +375,6 @@
   "taskWaitOnUntil": "正在等待 {on}。它等到 {time}",
   "taskWaitOnUpdate": "正在等待 {on}。它在等待应用更新",
   "taskWaitScheduledContinuation": "计划继续",
-  "taskWaitScheduledStart": "计划开始"
+  "taskWaitScheduledStart": "计划开始",
+  "taskWaitsBudgetThere": "{task} 在等 {name} 上 {provider} {budget}的预算，将在 {time} 重置。"
 }

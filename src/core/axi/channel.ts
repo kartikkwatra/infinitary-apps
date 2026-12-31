@@ -1276,23 +1276,48 @@ export class AxiChannel {
     const { share } = grant.tools;
     // i18n-exempt: the share command's answers are read by a crewmate, in English
     if (!share) return { text: "This task has no share command.", refused: "refused" };
-    const input = (message.input ?? {}) as Partial<ShareOpInput["share.draft"]> & { id?: unknown };
+    const input = (message.input ?? {}) as Partial<
+      ShareOpInput["share.draft"] & ShareOpInput["share.bring-draft"]
+    > & { id?: unknown };
     const words = (value: unknown) => (typeof value === "string" ? value : "");
     const meantPublic = Array.isArray(input.meantPublic) ? input.meantPublic.map(String) : [];
+    const item = typeof input.item === "string" ? { item: input.item } : {};
+    const settles = Array.isArray(input.settles)
+      ? input.settles.map((one) => ({ path: words(one?.path), words: words(one?.words) }))
+      : undefined;
     try {
       switch (message.op) {
         case "share.list":
           return await share.items();
         case "share.check":
           return await share.check({ folder: words(input.folder), meantPublic });
+        case "share.version":
+          return await share.version({ folder: words(input.folder), ...item });
+        case "share.bring":
+          return await share.bring({ folder: words(input.folder), ...item });
+        case "share.bring-draft":
+          return await share.bringDraft({
+            folder: words(input.folder),
+            ...item,
+            says: Array.isArray(input.says) ? input.says.map(String) : [],
+            reach: words(input.reach),
+            settles: settles ?? [],
+          });
         case "share.draft":
           return await share.draft({
             folder: words(input.folder),
-            name: words(input.name),
-            description: words(input.description),
-            license: words(input.license),
+            ...(typeof input.name === "string" ? { name: input.name } : {}),
+            ...(typeof input.description === "string" ? { description: input.description } : {}),
+            ...(typeof input.license === "string" ? { license: input.license } : {}),
+            ...(typeof input.note === "string" ? { note: input.note } : {}),
+            ...(Array.isArray(input.changed) ? { changed: input.changed.map(String) } : {}),
+            ...(settles ? { settles } : {}),
             ...(typeof input.repository === "string" ? { repository: input.repository } : {}),
             meantPublic,
+            ...item,
+            ...(Array.isArray(input.sharesKept)
+              ? { sharesKept: input.sharesKept.map(String) }
+              : {}),
           });
         case "share.withdraw":
           return await share.withdraw({ id: words(input.id) });

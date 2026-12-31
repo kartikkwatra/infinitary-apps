@@ -1,17 +1,28 @@
-Infinitary for Android keeps you in touch with Infinitary on your computer, where a first mate and a crew of AI agents work on your projects with your own model subscriptions.
+Infinitary is your own AI studio. One first mate takes what you ask, plans it, and hands each piece to a crew of AI agents. They work side by side on your own computer. What needs you comes back as a card.
 
-From your phone you can:
-- Answer the cards your first mate puts in front of you: a choice, a plan to approve, a change to merge.
-- Send messages and photos to your first mate, and start, continue, steer or stop tasks.
-- See every task and what each crewmate is doing, and follow your computer's activity as it happens.
-- Keep several computers, such as one at home and one at work, and switch between them.
+This app brings that crew to your phone.
 
-See what’s waiting on your home screen with the widget. Press and hold the app icon to send a message, check what’s waiting, or open a card. On tablets and foldables, keep your tasks and Home side by side when there’s room. On supported foldables, the layout can split at the fold.
+Answer cards, not chats
+Each card asks for one decision and draws it out: a plan to approve, options to compare, or a finished change with its risks and proof. Answer with a tap, or reply in your own words.
 
-Your work stays yours. Your messages and answers go only to your own computer, over an encrypted connection that trusts only your computer's key. So your computer's cards reach you while the app is closed, the phone also registers with Infinitary's notification relay, which passes on sealed cards it cannot read. It sends nothing to AI providers, needs no account and shows no ads.
+Start work from anywhere
+Tell your first mate what you want, and add photos if they help. Start, continue, steer or stop any task, and watch what each crewmate is doing.
+
+Hand over the chores
+Your first mate can repeat work on a schedule and bring you the result as a card.
+
+Keep it in view
+A home screen widget shows what is waiting and who is working. The panels you made on your computer come along. Tablets and foldables keep tasks and Home side by side.
+
+Your computers, your subscriptions
+The crew runs on your own Mac, Windows or Linux computers, with the AI subscriptions you already have. Join several computers and switch between them.
+
+Your work stays yours
+Your messages and answers go only to your own computer, over an encrypted connection that trusts only your computer's key. So your computer's cards reach you while the app is closed, the phone also registers with Infinitary's notification relay, which passes on sealed cards it cannot read. The app sends nothing to AI providers, needs no account and shows no ads. Its code is open source.
 
 Some cards can use your camera or microphone while they are open, such as a small game that follows your movements. You allow it on the card each time, the app shows it for as long as it is on, and nothing the card sees or hears is sent until you press something in it.
 
-Getting started: install Infinitary on your Mac, Windows or Linux computer from getinfinitary.com, then open Settings, Devices, A phone, and scan the code with this app.
+Getting started
+You need Infinitary on a Mac, Windows or Linux computer. Install it from getinfinitary.com, open Settings, Devices, A phone, and scan the code with this app.
 
 No computer yet? Tap Look around a sample to try the app with made-up work.

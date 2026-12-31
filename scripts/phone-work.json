@@ -39,6 +39,12 @@
       "launches": 1
     }
   },
+  "cards-new-version": {
+    "iphone": {
+      "reads": 110,
+      "launches": 1
+    }
+  },
   "cards-copy": {
     "iphone": {
       "reads": 200,

@@ -1,7 +1,7 @@
-import type { CardMessage, CardThread } from "@shared/cards";
+import type { Card, CardMessage, CardThread } from "@shared/cards";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useShellStore } from "./store";
-import { resetShell, settle } from "./storeTestKit";
+import { card, resetShell, settle } from "./storeTestKit";
 
 // Intent: INF-17508, "fix the cause so an accepted line always appears": a teacher's answer that the
 // first mate's computer had accepted never showed under its lesson card. The answer to a reply holds
@@ -10,10 +10,12 @@ import { resetShell, settle } from "./storeTestKit";
 //
 // Rule: whatever order the requests for a card's thread, their answers and its pushes land in, no
 // answer takes away a line the window has shown, and once everything has landed the window shows
-// every line the first mate's computer accepted.
+// every line the first mate's computer accepted. That holds too for a card drawn before its thread was
+// read, because the card list said it had none (docs/renderer.md, "Initial thread history").
 //
 // Bounded check: every order of the steps below on the window's real store, with one open, one
-// reply, one line from the author and at most one gap, whose pushes are lost. The first mate's
+// reply, one line from the author and at most one gap, whose pushes are lost, on a card whose thread
+// has begun and on one listed with none. The first mate's
 // computer and the link between are a stand-in that keeps what the real ones promise
 // (docs/connection.md, "Pacing and liveness"): pushes land in the order they were sent, an answer
 // lands before or after any of them, and a drop refuses every request under way. Not reached: two
@@ -41,9 +43,7 @@ const shown = () => (state().threads[CARD] ?? []).map((line) => line.text);
 
 /** The first mate's computer and its link: one append-only thread, its pushes and its answers under way. */
 class Home {
-  readonly lines: CardMessage[] = [
-    { id: 1, cardId: CARD, who: "crewmate", text: OPENING, at: 1_001 },
-  ];
+  readonly lines: CardMessage[];
   /** Requests on their way there, oldest first. */
   private asked: { serve: () => void; refuse: () => void }[] = [];
   private pushes: CardThread[] = [];
@@ -51,6 +51,14 @@ class Home {
   /** Whose answers landed holding fewer lines than the window showed. */
   readonly older = new Set<Asker>();
   asker: Asker = "open";
+
+  constructor(begun: boolean) {
+    this.lines = begun ? [{ id: 1, cardId: CARD, who: "crewmate", text: OPENING, at: 1_001 }] : [];
+  }
+  /** The card list as it stands now, each card saying whether its thread holds a line. */
+  list(): Card[] {
+    return [card({ id: CARD, status: "ready", hasThread: this.lines.length > 0 })];
+  }
 
   private thread(): CardThread {
     return { cardId: CARD, messages: this.lines.map((line) => ({ ...line })) };
@@ -107,27 +115,28 @@ class Home {
 }
 
 /** A fresh window linked to a fresh first mate's computer. */
-function connect(): Home {
+function connect(begun: boolean): Home {
   resetShell();
-  const home = new Home();
+  const home = new Home(begun);
   vi.stubGlobal("window", {
     infinitary: {
       cards: {
         thread: () => home.request(() => {}),
         reply: (_card: string, text: string) => home.request(() => home.accept("captain", text)),
-        list: async () => [],
+        list: async () => home.list(),
       },
       app: { firstRun: async () => null },
       conversation: { lastTurn: async () => null },
       tasks: { board: async () => null },
     },
   });
+  state().applyCards(home.list());
   return home;
 }
 
 /** Runs these steps in a fresh window; answers what can come next and what each side then holds. */
-async function run(path: readonly Step[]) {
-  const home = connect();
+async function run(path: readonly Step[], begun = true) {
+  const home = connect(begun);
   const did = new Set<Step>();
   let before: string[] = [];
   for (const [at, step] of path.entries()) {
@@ -189,28 +198,42 @@ describe("a card's thread keeps every accepted line", () => {
   const atHome = (step: Step) => HOME_STEPS.some((each) => each === step);
   const commute = (a: Step, b: Step) => a !== "gap" && b !== "gap" && atHome(a) !== atHome(b);
 
-  it("keeps every line in every order of an open, a reply, an author's line and a gap", async () => {
-    const older = new Set<Asker>();
-    const explore = async (path: Step[], asleep: ReadonlySet<Step>): Promise<void> => {
-      const { next, shown: lines, accepted, older: landed } = await run(path);
-      if (next.length === 0) {
-        for (const asker of landed) older.add(asker);
-        if (lines.join() !== accepted.join())
-          expect.fail(`Shown: ${lines.join(" ")}\nafter ${path.join(", ")}`);
-        return;
-      }
-      const tried: Step[] = [];
-      for (const step of next) {
-        if (asleep.has(step)) continue;
-        await explore(
-          [...path, step],
-          new Set([...asleep, ...tried].filter((other) => commute(other, step))),
-        );
-        tried.push(step);
-      }
-    };
-    await explore([], new Set());
-    // The orders reach the hazard on every path that asks for a thread.
-    expect([...older].sort()).toEqual(["gap", "open", "reply"]);
+  it("holds the body for the thread's first read only on a card the list gives a thread", () => {
+    for (const begun of [true, false]) {
+      connect(begun);
+      state().loadThread(CARD);
+      expect(state().threadsLoaded[CARD] === true).toBe(!begun);
+    }
   });
+
+  it.each([
+    ["begun", true],
+    ["listed with none", false],
+  ])(
+    "keeps every line in every order of an open, a reply, an author's line and a gap, its thread %s",
+    async (_, begun) => {
+      const older = new Set<Asker>();
+      const explore = async (path: Step[], asleep: ReadonlySet<Step>): Promise<void> => {
+        const { next, shown: lines, accepted, older: landed } = await run(path, begun);
+        if (next.length === 0) {
+          for (const asker of landed) older.add(asker);
+          if (lines.join() !== accepted.join())
+            expect.fail(`Shown: ${lines.join(" ")}\nafter ${path.join(", ")}`);
+          return;
+        }
+        const tried: Step[] = [];
+        for (const step of next) {
+          if (asleep.has(step)) continue;
+          await explore(
+            [...path, step],
+            new Set([...asleep, ...tried].filter((other) => commute(other, step))),
+          );
+          tried.push(step);
+        }
+      };
+      await explore([], new Set());
+      // The orders reach the hazard on every path that asks for a thread.
+      expect([...older].sort()).toEqual(["gap", "open", "reply"]);
+    },
+  );
 });

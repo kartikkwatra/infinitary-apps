@@ -4,10 +4,11 @@ import { PROTOCOL_VERSION, requireShape } from "../lib/protocol.ts";
 import { Bench, expect } from "./bench.ts";
 import { ALL, APART, type Check, FIRST, LAST, type Level, SHARED } from "./checks.ts";
 
-const USAGE = `node kit/run.ts [--image REFERENCE | --vm-image REFERENCE]
-  [--os linux|macos] [--beside-vm-image REFERENCE]
+const USAGE = `node kit/run.ts [--image REFERENCE | --template NAME | --vm-image REFERENCE]
+  [--os linux|macos] [--one-by-one] [--beside-vm-image REFERENCE]
   [--open-network] [--report PATH] -- DRIVER COMMAND...
 
+--one-by-one is for an account that may have only a few environments at a time.
 --beside-vm-image is for a computer that runs one guest of the first kind at a
 time: the checks then run one by one, and the one check that needs two at once
 makes its second, a Linux guest, from it.
@@ -37,8 +38,10 @@ const { values } = parseArgs({
   args: process.argv.slice(2, split),
   options: {
     image: { type: "string", default: IMAGE },
+    template: { type: "string" },
     "vm-image": { type: "string" },
     os: { type: "string", default: "linux" },
+    "one-by-one": { type: "boolean", default: false },
     "beside-vm-image": { type: "string" },
     "open-network": { type: "boolean", default: false },
     report: { type: "string" },
@@ -50,10 +53,11 @@ if (os !== "linux" && os !== "macos") {
   process.exit(64);
 }
 
+const { image, template } = values;
 const bench = new Bench(
   { command, args, env: process.env },
   {
-    base: vmImage === undefined ? { image: values.image } : { vmImage },
+    base: template ? { template } : vmImage ? { vmImage } : { image },
     os,
     open: values["open-network"],
     ...(beside !== undefined && { beside: { vmImage: beside } }),
@@ -100,16 +104,13 @@ try {
   await perform(FIRST);
   if (outcomes.get(FIRST.id)?.outcome === "passed") {
     for (const check of SHARED) await perform(check);
-    if (beside === undefined) {
-      await Promise.all(APART.map(perform));
-      await perform(LAST);
-    } else {
-      await perform(LAST);
+    await perform(LAST);
+    if (values["one-by-one"] || beside !== undefined) {
       for (const check of APART) {
         await perform(check);
         await bench.cleanUp();
       }
-    }
+    } else await Promise.all(APART.map(perform));
   }
 } finally {
   await bench.cleanUp();

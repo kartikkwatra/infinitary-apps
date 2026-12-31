@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "loading-maximized-card-stays-in-place",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A maximized card stays in place while it loads",
+      "body": "When a card's contents took more than a few seconds to arrive, maximizing it could push its buttons past the bottom of the window and under the stack's arrows. It now fills its proper place from the start.",
+      "noPicture": "The card looks as a maximized card always does; only its misplaced moment while loading is gone.",
+      "noDocsSite": "The docs site describes maximizing a card, which works as it says; this repairs a fault while a card loads.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

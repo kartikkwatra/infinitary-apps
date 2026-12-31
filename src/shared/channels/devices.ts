@@ -8,6 +8,7 @@ import {
   notificationsHereSchema,
 } from "../browserPush";
 import {
+  browserAnyDeviceRequestSchema,
   browserIdSchema,
   browserInviteSchema,
   browsersViewSchema,
@@ -67,6 +68,7 @@ import {
 import { schedulerAnswerSchema } from "../loadScheduler";
 import { macPromptSchema, macQuestionSchema } from "../macosQuestions";
 import { managedPolicySchema } from "../managedPolicy";
+import { memoryStoppedSchema } from "../memoryStopped";
 import { nearbyMacsViewSchema } from "../nearbyMacs";
 import { phonePushAnswerSchema, phonePushRegistrationSchema } from "../phonePush";
 import { computerDirectedSchema } from "../placement";
@@ -282,8 +284,9 @@ export const deviceChannels = {
     response: z.strictObject({ ok: z.boolean(), text: z.string().min(1).max(600) }),
   },
   // Where the running move stands, as its last push said, so a Devices tab
-  // opened mid-move shows it at once rather than at the next push; null with
-  // no move running (`home-move-steps.md`).
+  // opened mid-move shows it at once rather than at the next push; with none
+  // running, how the move ended that this app started again after, or null
+  // (`home-move-steps.md`, `home-move-undo-kept.md`).
   "inf:home-move:now": {
     effect: "read",
     surface: "core",
@@ -507,6 +510,16 @@ export const deviceChannels = {
       }),
     ]),
     response: z.strictObject({ ok: z.literal(true) }),
+  },
+  // A computer that runs work says its guard stopped a program of the crew's
+  // before the computer ran out of memory (docs/run.md, "The hard memory limit").
+  // `kept` is false until the home has it for good, and the computer says it again.
+  "inf:work:memory-stopped": {
+    effect: "change",
+    surface: "core",
+    reach: "work",
+    request: z.tuple([memoryStoppedSchema]),
+    response: z.strictObject({ kept: z.boolean() }),
   },
   // A computer that runs work says its administrator's policy whole as it
   // reaches the home and on each change (docs/managed-policy.md, "On every computer").
@@ -1200,6 +1213,15 @@ export const deviceChannels = {
     reach: "views",
     request: z.tuple([]),
     response: browserTailscalePermissionSchema,
+  },
+  // Any device: the captain's switch beside the address, after the words that strangers can then
+  // reach the page.
+  "inf:browsers:any-device": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([browserAnyDeviceRequestSchema]),
+    response: browsersViewSchema,
   },
   // The card bodies and panels a paired browser mounts, which the door serves it under the key
   // its welcome named (docs/browser-door.md, "Frames").

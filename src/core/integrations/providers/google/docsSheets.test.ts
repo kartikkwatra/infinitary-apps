@@ -412,10 +412,10 @@ describe("Checking Docs and Sheets on the row", () => {
     // The probe names no file of the captain's: Google answers "not found" for its id.
     // Three probes ran: the sign-in's and each Check now.
     expect(world.google.calls("docs").map((entry) => entry.args)).toEqual(
-      Array(3).fill({ documentId: "infinitary-probe" }),
+      new Array(3).fill({ documentId: "infinitary-probe" }),
     );
     expect(world.google.calls("sheets").map((entry) => entry.args)).toEqual(
-      Array(3).fill({ spreadsheetId: "infinitary-probe", fields: ["spreadsheetId"] }),
+      new Array(3).fill({ spreadsheetId: "infinitary-probe", fields: ["spreadsheetId"] }),
     );
   });
 });

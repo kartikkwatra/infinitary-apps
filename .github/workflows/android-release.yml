@@ -1,20 +1,21 @@
 name: Infinitary to Google Play
-run-name: Infinitary for Android ${{ inputs.version }}${{ inputs.move != 'none' && format(' — move build {0} to {1}', inputs.build, inputs.move) || (inputs.hand_upload && ' — build for a hand upload' || inputs.source && format(' — internal track from {0}', inputs.source) || ' — internal track') }}
+run-name: Infinitary for Android ${{ inputs.listing_run && format('— store listing from capture run {0}', inputs.listing_run) || inputs.version }}${{ !inputs.listing_run && (inputs.move != 'none' && format(' — move build {0} to {1}', inputs.build, inputs.move) || (inputs.hand_upload && ' — build for a hand upload' || inputs.source && format(' — internal track from {0}', inputs.source) || ' — internal track')) || '' }}
 
 # Part android-release of INF-10335's approved plan (docs/android.md, "Releases on Google Play").
 # Only a deliberate dispatch on main releases. Every job runs on GitHub's free hosted Ubuntu; none takes a Mac.
 # The upload key and Play's service account live in the android-release environment, which only main may use.
-# An upload and a step to testers ask nothing more; pressing Publish for everyone and resuming a stopped build wait for
-# the captain's yes (docs/android/release-steps.md). A crashed build's replacement is built from the source input, a
+# An upload and a step to testers ask nothing more; pressing Publish for everyone, resuming a stopped build and sending
+# the store listing, which goes in a request of its own, wait for the captain's yes (docs/android/release-steps.md,
+# docs/android/play-listing-request.md). A crashed build's replacement is built from the source input, a
 # commit off main that the resolve job recomputes from main before anything else runs. No automatic retries: the bundle and upload jobs refuse a rerun of
 # an upload.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Android version, for example 0.1.0
-        required: true
+        description: Android version, for example 0.1.0; empty only when sending the store listing
         type: string
+        default: ''
       move:
         description: The next step of an uploaded build (docs/android/release-steps.md); none uploads a new build
         type: choice
@@ -45,6 +46,10 @@ on:
         description: Build, sign and keep the bundle without sending it to Play, for the app's first upload by hand
         type: boolean
         default: false
+      listing_run:
+        description: Send only the store listing this capture run kept, by the run's id; leave every other field as it is
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -55,7 +60,7 @@ env:
 jobs:
   # Each job's name leads with what was requested (scripts/ci-job-names.mjs).
   resolve:
-    name: ${{ inputs.move != 'none' && 'Requested Play move · Check source and request' || 'Requested Play upload · Check source and version' }}
+    name: ${{ inputs.listing_run && 'Requested Play listing · Check source and request' || inputs.move != 'none' && 'Requested Play move · Check source and request' || 'Requested Play upload · Check source and version' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     outputs:
@@ -130,6 +135,7 @@ jobs:
           THINGS_TO_TRY: ${{ inputs.things_to_try }}
           REPLACES: ${{ inputs.replaces }}
           CAPTAIN_CHOICE: ${{ inputs.captain_choice }}
+          LISTING_RUN: ${{ inputs.listing_run }}
         run: node scripts/android-release.ts resolve
       # Every job after this one builds or signs the source, so a change that is neither in the starting build nor on
       # main ends the run here. The commits it names and the starting build's tag need main's whole history.
@@ -495,18 +501,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/android-release.ts tag
 
-  play-pictures:
-    needs: resolve
-    if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
-    name: Requested Play move · Play listing pictures
-    uses: ./.github/workflows/android-play-pictures.yml
-    with:
-      ref: ${{ needs.resolve.outputs.source_commit }}
-      trigger: Requested Play move
-
   move:
-    name: Requested Play move · Publish the listing and move the build
-    needs: [resolve, play-pictures]
+    name: Requested Play move · Move the build
+    needs: resolve
     if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
     environment: android-release
     # The step's stops and testers' time are this workflow's own runs.
@@ -519,8 +516,6 @@ jobs:
       queue: max
       cancel-in-progress: false
     timeout-minutes: 25
-    env:
-      ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
     steps:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -542,35 +537,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-        with:
-          cache-read-only: true
-      - *retries
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: play-store-listing
-          path: packaging/play-store/listings
-      - name: Check the listing
-        run: node scripts/android-release.ts check-listing packaging/play-store --move
-      # Gradle Play Publisher reads a listing only from the app's src/main/play folder, which git ignores. It leaves
-      # its edit open (play.commit false), and the next step puts the build's track in that edit and commits both at
-      # once: a listing committed first would be in review, and Play would refuse the build's commit after it.
-      - name: Put the listing in an open Play edit
-        working-directory: android
-        run: |
-          rm -rf app/src/main/play
-          mkdir -p app/src/main/play
-          cp -R ../packaging/play-store/listings app/src/main/play/listings
-          # The Android Publisher API has no foldable slot; keep those PNGs in the Console staging artifact.
-          find app/src/main/play/listings -type d -name foldable-screenshots -prune -exec rm -r {} +
-          find app/src/main/play/listings -path '*/graphics/*' -name '*.txt' -delete
-          ./gradlew --stacktrace :app:publishListing
-      - name: Move the build and commit it with the listing unless Google is reviewing
+      - name: Move the build
         env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           MODE: ${{ needs.resolve.outputs.mode }}
           VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
           THINGS_TO_TRY: ${{ inputs.things_to_try }}
@@ -578,7 +547,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/android-release.ts move
 
-  # The steps that carry no listing, so a stop waits for no picture and no Gradle.
+  # The steps that send no new build to a track.
   step:
     # scripts/android-release-steps.ts dates testers having a build from this job's success on a soaking request.
     name: Requested Play move · Read or change the build on Play's tracks
@@ -622,3 +591,84 @@ jobs:
           CAPTAIN_CHOICE: ${{ inputs.captain_choice }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/android-release.ts move
+
+  listing:
+    name: Requested Play listing · Publish the store listing
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'listing'
+    environment: android-release
+    # It reads the files another run of this repository kept.
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: android-play
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 25
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &listing-checkout
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *listing-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - id: capture
+        name: Find the listing the named capture run kept
+        env:
+          LISTING_RUN: ${{ inputs.listing_run }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-release.ts find-listing
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+      - *retries
+      # The checkout holds main's words and graphics, which may be newer than the reviewed ones or lack their pictures,
+      # and the download only adds files, so the capture's files take the whole folder's place.
+      - name: Clear the checkout's own listing
+        run: rm -rf packaging/play-store/listings
+      # The action refuses an archive whose digest is not the one GitHub recorded at its upload.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.capture.outputs.artifact }}
+          run-id: ${{ inputs.listing_run }}
+          github-token: ${{ github.token }}
+          path: packaging/play-store/listings
+      - name: Check the listing
+        run: node scripts/android-release.ts check-listing packaging/play-store --move
+      # Gradle Play Publisher reads a listing only from the app's src/main/play folder, which git ignores.
+      - name: Publish the listing
+        working-directory: android
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          rm -rf app/src/main/play
+          mkdir -p app/src/main/play
+          cp -R ../packaging/play-store/listings app/src/main/play/listings
+          # The Android Publisher API has no foldable slot; keep those PNGs in the Console staging artifact.
+          find app/src/main/play/listings -type d -name foldable-screenshots -prune -exec rm -r {} +
+          find app/src/main/play/listings -path '*/graphics/*' -name '*.txt' -delete
+          ./gradlew --stacktrace :app:publishListing
+      - name: Commit the listing unless Google is reviewing
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/android-release.ts commit listing

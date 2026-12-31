@@ -63,6 +63,11 @@ export function formatLanguageDateTime(at: When, options?: Intl.DateTimeFormatOp
   return new Date(at).toLocaleString(languageLocale(), options);
 }
 
+/** The language's own word for a day `ago` days back: `today` and `yesterday` in English. */
+export function formatDaysAgo(ago: number): string {
+  return new Intl.RelativeTimeFormat(languageLocale(), { numeric: "auto" }).format(-ago, "day");
+}
+
 /** A date-time formatter for a place that formats many times, in the computer's own form as `formatDate`. */
 export function dateTimeFormat(options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat(regionalLocale(), options);

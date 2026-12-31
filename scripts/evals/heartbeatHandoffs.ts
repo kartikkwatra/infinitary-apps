@@ -261,7 +261,7 @@ async function prepareCut(
           tries: 0,
         },
       });
-    const listHost = { ...host, ending: host.supervisor.askEnding, waits: host.supervisor.waits, capacity: { plans: () => [], computers: () => [] } };
+    const listHost = { ...host, ending: host.supervisor.askEnding, waits: host.supervisor.waits, savedPlans: () => host.supervisor.cards.putOffs.savedTasks(), capacity: { plans: () => [], computers: () => [] } };
     const list = () => heartbeatInventory(listHost, clock());
     if (cut.seen) list().seen();
     const standing = list();

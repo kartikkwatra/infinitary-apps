@@ -96,10 +96,12 @@ function onQuestion(
 
 /**
  * A note as the host keeps it. A window from before `PLACE_QUESTION` was a part sends the words
- * themselves, as a part the saved card does not hold.
+ * themselves, as a part the saved card does not hold. What the frame showed around a pick may hold
+ * them too, so a card with such a question keeps none of it.
  */
-export function withoutQuestionWords(body: string, note: CardNote): CardNote {
-  if (note.page || !body.includes(PLACE_QUESTION)) return note;
+export function withoutQuestionWords(body: string, sent: CardNote): CardNote {
+  if (sent.page || !body.includes(PLACE_QUESTION)) return sent;
+  const { drawn: _drawn, ...note } = sent;
   const parts = cardNoteParts(body);
   const question = onQuestion(parts, noteTarget(parts, note));
   if (!question) return note;

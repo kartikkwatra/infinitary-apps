@@ -48,6 +48,7 @@ export function tellCopyStays(
 
 function lineOf(copy: StayingCopy): Said {
   if (copy.mounts) return said("recordNoteCopyKeptMounts", { why: mountsSaid(copy.mounts) });
+  if (copy.why === "in-use") return said("recordNoteHostCopyInUse");
   return copy.why === "unsaved"
     ? said("recordNoteHostCopyKept")
     : said("recordNoteHostCopyNotRemoved");

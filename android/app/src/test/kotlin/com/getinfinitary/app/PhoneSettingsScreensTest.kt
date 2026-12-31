@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -19,7 +20,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import com.getinfinitary.kit.ApprovalKey
 import com.getinfinitary.kit.ApprovalKeys
 import com.getinfinitary.kit.JoinedMac
@@ -27,6 +30,7 @@ import com.getinfinitary.kit.PhoneAutomationPage
 import com.getinfinitary.kit.PhoneDotTone
 import com.getinfinitary.kit.PhoneIntelligencePage
 import com.getinfinitary.kit.PhoneContract
+import com.getinfinitary.kit.PhoneGoogleWords
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneKeptMacs
 import com.getinfinitary.kit.PhoneMessages
@@ -39,6 +43,7 @@ import com.getinfinitary.kit.PhoneSettings
 import com.getinfinitary.kit.SettingsHome
 import com.getinfinitary.kit.SecretsHome
 import com.getinfinitary.kit.StandInComputer
+import com.getinfinitary.kit.text
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
@@ -125,6 +130,102 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
         compose.onNode(hasText("ada@example.com", substring = true) and hasTestTag("google-account")).assertIsDisplayed()
         compose.onNodeWithTag("google-client-state").assertTextEquals("Drive, Docs and Sheets not added")
         picture("settings-google")
+    }
+
+    /**
+     * Issue 2439: "A control to replace or remove the added file while the integration is not connected". The notice of
+     * an account that asks to sign in again offers Replace client file, which opens the setup, and Cancel keeps the
+     * file; the notice of a connected account, here to add Drive, offers none.
+     */
+    @Test fun googlesNoticeReplacesTheClientFileOnlyWhileItsAccountIsNotConnected() {
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`integrations`.raw to PhoneJson.parse(
+                """{"integrations":[{"id":"google","kind":"google","account":"ada@example.com","health":"ok","client":{"kept":true,"withoutDrive":true}},{"id":"google-second01","kind":"google","account":"bo@example.com","health":"needs_reauth","client":{"kept":true}}],"addable":[]}""",
+            ),
+        ))
+        inReach(computer, changes = listOf(PhoneGoogleWords.signInReturn, PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("settings-button").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("settings-integrations").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("settings-sheet").performScrollToNode(hasTestTag("settings-integrations"))
+        compose.onNodeWithTag("settings-integrations").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("google-sign-in").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("google-client-next").performScrollTo().performClick()
+        compose.onNodeWithTag("google-accept").assertExists()
+        compose.onNodeWithTag("google-replace-client").assertDoesNotExist()
+        compose.onNodeWithTag("google-notice-cancel").performScrollTo().performClick()
+
+        compose.onNodeWithTag("google-sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("google-remove-client").assertDoesNotExist()
+        compose.onNodeWithTag("google-replace-client").performScrollTo().assertTextEquals("Replace client file")
+        picture("google-notice-replace")
+        compose.onNodeWithTag("google-replace-client").performClick()
+        compose.onNodeWithTag("google-setup-file").assertExists()
+        compose.onNodeWithTag("google-notice").assertDoesNotExist()
+        compose.onNodeWithTag("google-setup-cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("google-setup").assertDoesNotExist()
+        assertEquals(0, computer.invokes.count { it["channel"].text == PhoneRequest.`keepClient`.raw })
+    }
+
+    /** Google's notice for an account not added yet, whose client file [changes]' computer keeps. */
+    private fun noticeOfAKeptFile(changes: List<String>): StandInComputer {
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`integrations`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":true}}]}"""),
+            PhoneRequest.`keepClient`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":true}}]}"""),
+            PhoneRequest.`forgetClient`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":false}}]}"""),
+        ))
+        inReach(computer, changes = listOf(PhoneGoogleWords.signInReturn) + changes)
+        compose.onNodeWithTag("settings-button").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("settings-integrations").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("settings-sheet").performScrollToNode(hasTestTag("settings-integrations"))
+        compose.onNodeWithTag("settings-integrations").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("google-sign-in").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("google-replace-client").assertExists()
+        return computer
+    }
+
+    /**
+     * The maintainers' review of issue 2439's fix, points 2 and 4: "Offer Remove client file in the iPhone, iPad and
+     * Android apps too", "only when the computer lists `integration-forget-client`", then "open the setup"; and the
+     * notice's buttons are held while the file is being removed.
+     */
+    @Test fun googlesNoticeRemovesTheClientFileOfAnAccountNotAddedYet() {
+        val computer = noticeOfAKeptFile(listOf(PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("google-remove-client").performScrollTo().assertTextEquals("Remove client file")
+        picture("google-notice-remove")
+        compose.onNodeWithTag("google-remove-client").performClick()
+        until { computer.invokes.any { it["channel"].text == PhoneRequest.`forgetClient`.raw } }
+        compose.onNodeWithTag("google-remove-client").assertTextEquals("Removing…").assertIsNotEnabled()
+        for (tag in listOf("google-accept", "google-notice-cancel", "google-replace-client")) compose.onNodeWithTag(tag).assertIsNotEnabled()
+        until { computer.answer(); compose.onAllNodesWithTag("google-setup-file").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice").assertDoesNotExist()
+        assertEquals(1, computer.invokes.count { it["channel"].text == PhoneRequest.`forgetClient`.raw })
+    }
+
+    /** The review of the phones' Remove: a refusal stays on the notice, and is gone once another file took its place. */
+    @Test fun aRefusedRemoveLeavesGooglesNoticeOnceTheFileIsReplaced() {
+        val refusal = "Google waits for Secrets, which is locked, not set up or cannot open now. Unlock or set it up in Settings -> Secrets."
+        val computer = noticeOfAKeptFile(listOf(PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("google-remove-client").performScrollTo().performClick()
+        until { computer.invokes.any { it["channel"].text == PhoneRequest.`forgetClient`.raw } }
+        val asked = computer.invokes.first { it["channel"].text == PhoneRequest.`forgetClient`.raw }
+        computer.frame("t" to "result", "id" to asked["id"], "ok" to false, "error" to refusal)
+        until { compose.onAllNodesWithTag("google-notice-problem").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice-problem").assertTextEquals(refusal)
+        compose.onNodeWithTag("google-remove-client").performScrollTo()
+        picture("google-notice-remove-refused")
+
+        compose.onNodeWithTag("google-replace-client").performScrollTo().performClick()
+        compose.onNodeWithTag("google-setup-file").performScrollTo().performTextReplacement("the file Google gave")
+        compose.onNodeWithTag("google-setup-keep").performScrollTo().performClick()
+        until { computer.answer(only = PhoneRequest.`keepClient`.raw); compose.onAllNodesWithTag("google-accept").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice-problem").assertDoesNotExist()
+    }
+
+    @Test fun googlesNoticeOffersNoRemoveToAComputerThatDoesNotKnowIt() {
+        noticeOfAKeptFile(emptyList())
+        compose.onNodeWithTag("google-remove-client").assertDoesNotExist()
     }
 
     /**

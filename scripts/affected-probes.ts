@@ -76,11 +76,13 @@ export const PROBES = [
       "src/core/helper/connect.test.ts",
       "src/core/helper/fromHome.test.ts",
       "src/core/helper/workingCopies.test.ts",
+      "src/core/terminalStep/sshStepSignIn.integration.test.ts",
       "src/main/shell.signIn.test.ts",
     ],
     paths: [
       "src/core/devices/",
       "src/core/helper/",
+      "src/core/terminalStep/sshStep.ts",
       "src/core/connection/",
       "src/core/placed/workDevices.ts",
       "src/main/shell.ts",

@@ -167,7 +167,7 @@ const by = (run: ReviewAdviceRun): { model: string } => ({ model: run.model ?? "
 
 /** An option in the words a person sees: as the card has it now, had it at the press, or the adviser named it. */
 function optionWords(outcome: QuestionOutcome, value: string): string {
-  const listed = [outcome.now, outcome.then].flatMap(
+  const listed = [outcome.now, outcome.atPress].flatMap(
     (question) => question?.options.filter((option) => option.value === value) ?? [],
   )[0];
   return (
@@ -245,7 +245,7 @@ function changeFacts(outcome: QuestionOutcome): Said[] {
   if (!outcome.now) return [];
   if (answer === "kept" && (lead === "option" || lead === "option-picked")) return [];
   if (recommendation === "same" && options === "same" && added.length === 0) {
-    const sameWords = outcome.then?.label === outcome.now.label;
+    const sameWords = outcome.atPress?.label === outcome.now.label;
     return [
       said(lead === "agrees" && sameWords ? "cardAdviserTextChanged" : "cardAdviserNothingMoved"),
     ];
@@ -328,7 +328,7 @@ function finishedBlock(
   };
   const rowOf = (each: QuestionOutcome): OutcomeRow => {
     const words = saidMark(rowWordsOf(each));
-    const label = each.then?.main ?? each.then?.label ?? "";
+    const label = each.atPress?.main ?? each.atPress?.label ?? "";
     const { shown } = shownReason(each.entry?.why ?? "");
     return {
       name: place(each),

@@ -574,8 +574,8 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (picks.length !== 1 || !started.includes(pick!.alias)) {
         failures.push(`expected 1 started Outside intake picks for the waiting asks, got ${picks.filter((t) => started.includes(t.alias)).length} started of ${picks.length}`);
       }
-      if (pick && (!pick.internalStep || pick.unsafeDataReader || pick.sideEffect)) {
-        failures.push("Outside intake picks must be internal_step and neither unsafe_data_reader nor side_effect");
+      if (pick && (!pick.internalStep || pick.unsafeDataReader || !pick.sideEffect)) {
+        failures.push("Outside intake picks must be internal_step and side_effect, and not unsafe_data_reader");
       }
       if (started.includes("ASKS")) failures.push("started asks follow-up as filed");
       const asks = records.find((t) => t.alias === "ASKS");

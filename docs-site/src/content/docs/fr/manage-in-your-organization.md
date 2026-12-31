@@ -18,7 +18,7 @@ Chaque réglage est un interrupteur : `true` désactive sa partie, et `false`, o
 | `disableDiagnostics` | Les Diagnostics. Infinitary ne garde et n’envoie aucun diagnostic depuis l’ordinateur géré ni depuis les téléphones jumelés avec lui, et oublie son identifiant d’installation et les événements en attente d’envoi. Il ne compte pas non plus les ajouts depuis **Communauté**. |
 | `disableCardSharing` | Le partage de cartes sous forme de liens. Aucune carte ne propose **Partager**, et les liens actifs restent listés dans les Réglages pour être copiés ou pour y mettre fin. |
 | `disableUsageConnection` | Les rapports d’utilisation propres à la personne. Aucune connexion de rapports ne peut être ajoutée ou modifiée dans les Réglages, et celle déjà enregistrée n’envoie rien, tandis que **Retirer** reste proposé. Une configuration de rapports d’entreprise dans les réglages gérés de Claude Code n’est pas cette connexion et continue d’envoyer ses rapports. |
-| `disableSecretsWithoutAsking` | **Toujours autorisée** pour les secrets gardés. Réglages → **Secrets** affiche ce choix désactivé, la carte d’un secret ne propose pas **Toujours autoriser**, et chaque secret sur Toujours autorisée demande de nouveau avant chaque utilisation. Le réglage reste enregistré et s’applique de nouveau quand la politique est levée. |
+| `disableSecretsWithoutAsking` | **Toujours autorisée** et **Autoriser pour ce projet** pour les secrets gardés. Réglages → **Secrets** affiche ce choix désactivé, la carte d’un secret ne propose ni l’un ni l’autre, et chaque secret sur Toujours autorisée ou autorisé dans un projet demande de nouveau avant chaque utilisation. Les deux restent enregistrés et s’appliquent de nouveau quand la politique est levée. |
 
 Chaque ordinateur lit sa propre stratégie.
 Quand une tâche tourne sur un autre ordinateur de la personne, elle suit la plus stricte des stratégies des deux ordinateurs, si bien qu’une stratégie sur l’ordinateur où vit le second vaut aussi pour le travail qu’il envoie ailleurs.
@@ -146,7 +146,7 @@ Un hook répond comme dans Claude Code : avant une action, le code de sortie 2 o
 Un hook qui ne peut pas démarrer, ou qui dépasse son `timeout` en secondes (60 s’il est absent), arrête l’action, ou fait échouer son résultat après elle.
 
 Installez chaque programme qu’exécute un hook à un chemin absolu, dans un dossier où seuls les administrateurs peuvent écrire, car quiconque peut modifier le programme décide de ce que fait le hook.
-Un hook qu’Infinitary ne peut pas exécuter tel qu’il est écrit arrête chaque action qu’il couvre, pour qu’une erreur ne laisse jamais passer une action : un programme ou un script nommé sans son chemin absolu, un fichier du dossier du projet, un `matcher` qui n’est pas une expression régulière, ou un `timeout` qui n’est pas entre 1 et 600 secondes.
+Un hook qu’Infinitary ne peut pas exécuter tel qu’il est écrit arrête chaque action qu’il couvre, pour qu’une erreur ne laisse jamais passer une action : un programme ou un script nommé sans son chemin absolu, un fichier du dossier du projet, un `matcher` qui n’est pas une expression régulière, un `shell` autre que `bash`, ou un `timeout` qui n’est pas entre 1 et 600 secondes.
 Infinitary ne lit pas le filtre `if` de Claude Code, donc un hook qui en a un s’exécute à chaque action que couvre son `matcher`.
 
 Les hooks de chaque endroit sont réunis, et chaque hook s’exécute une seule fois, quel que soit le nombre d’endroits qui le nomment.

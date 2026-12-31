@@ -137,12 +137,16 @@ public enum PhoneRowMoves {
             return .now(op: "unqueue-task", text: PhoneRowMoveWords.startedBacklog,
                         done: PhoneMessages.phoneRowMoveStartedBacklogDone(key: key))
         }
+        if target == .working && from == .backlog && task.savedPlan == true {
+            return .ask(op: "start-task", sentence: PhoneMessages.taskReopenPlanAsk(key: key), confirm: PhoneMessages.recordReopenPlan())
+        }
         if target == .working && from == .backlog {
             return .ask(op: "start-task",
                         sentence: PhoneMessages.phoneRowMoveStartAgainAsk(key: key),
                         confirm: PhoneRowMoveWords.start)
         }
-        return .refused(from == .backlog ? PhoneMessages.phoneRowMoveAlreadyStartedBacklog() : PhoneMessages.phoneRowMoveAlreadyStarted())
+        return .refused(from != .backlog ? PhoneMessages.phoneRowMoveAlreadyStarted()
+            : task.savedPlan == true ? PhoneMessages.taskReopenPlanFirst() : PhoneMessages.phoneRowMoveAlreadyStartedBacklog())
     }
 
     /// The Drop task tray: the record's own end, as the row says it - Drop task before the work starts, its stop once it
@@ -213,7 +217,9 @@ public enum PhoneRowMoves {
                                       label: lane == .backlog ? PhoneRowMoveWords.queue : PhoneRowMoveWords.unqueue,
                                       detail: detail, disabled: refusal(shift) != nil, danger: false, target: target)))
             let start = self.move(task, from: lane, to: .working)
-            items.append(.entry(Entry(id: .start, label: PhoneRowMoveWords.startNow, detail: refusal(start) ?? PhoneMessages.phoneRowMoveStartDetail(),
+            let saved = task.savedPlan == true
+            items.append(.entry(Entry(id: .start, label: saved ? PhoneMessages.recordReopenPlan() : PhoneRowMoveWords.startNow,
+                                      detail: refusal(start) ?? (saved ? PhoneMessages.taskReopenPlanDetail() : PhoneMessages.phoneRowMoveStartDetail()),
                                       disabled: refusal(start) != nil, danger: false, target: .working)))
         }
         // INF-3127: after the moves, as on the Mac, so a move stays where it was in the menu.
@@ -236,7 +242,8 @@ public enum PhoneRowMoves {
 
     public static func rowStart(_ task: PhoneTask) -> Start? {
         guard let allowance = task.moves?["start-task"] else { return nil }
-        return Start(label: task.startNotice != nil ? PhoneTaskRowWords.tryAgain : PhoneTaskRowWords.start,
+        return Start(label: task.startNotice != nil ? PhoneTaskRowWords.tryAgain
+                         : task.savedPlan == true ? PhoneMessages.recordReopenPlan() : PhoneTaskRowWords.start,
                      reason: allowance.ok ? nil : allowance.text)
     }
 
@@ -265,7 +272,8 @@ public enum PhoneRowMoves {
         // The board keeps its moves before the line above Drop task.
         let moves = { items.firstIndex(of: .separator) ?? items.count }
         if let start = controls.start {
-            let entry = Item.entry(Entry(id: .rowStart, label: start.label, detail: start.reason ?? PhoneMessages.phoneRowMoveRowStartDetail(),
+            let entry = Item.entry(Entry(id: .rowStart, label: start.label, detail: start.reason ?? (task.savedPlan == true ? PhoneMessages.taskReopenPlanDetail()
+                                             : PhoneMessages.phoneRowMoveRowStartDetail()),
                                          disabled: start.reason != nil, danger: false, target: nil))
             if let at = items.firstIndex(where: { $0.id == .start }) { items[at] = entry }
             else { items.insert(entry, at: items.firstIndex(where: { $0.id == .pin }) ?? moves()) }

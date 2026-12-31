@@ -77,6 +77,18 @@ export function readListingDetails(value: unknown): ReadonlyMap<string, Entry> |
 
 const fingerprint = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
+/** One file of a listed item at the commit its newest version names, on the plain file host. */
+export function publicFileAddress(filesUrl: string, listing: Listing, file: string): string {
+  const at = [
+    // Its author names the folder, so each part is only ever a name.
+    ...new URL(listing.repository).pathname.slice(1).split("/"),
+    newestListed(listing).commit,
+    ...(listing.folder?.split("/") ?? []),
+    file,
+  ];
+  return filesUrl + at.map(encodeURIComponent).join("/");
+}
+
 export type ListingPicturesOptions = {
   /** Holds the kept `details.json` and the pictures; this class is its one writer. */
   dir: string;
@@ -152,9 +164,10 @@ export class ListingPictures {
       return kept;
     }
     if (this.mismatched.has(which)) return null;
+    const address = publicFileAddress(this.options.filesUrl, listing, panelPreviewFile(theme));
     let found: Buffer | undefined;
     try {
-      const response = await this.fetchImpl(this.address(listing, theme), {
+      const response = await this.fetchImpl(address, {
         headers: { "User-Agent": "infinitary" },
         redirect: "error",
         signal: AbortSignal.timeout(READ_TIMEOUT_MS),
@@ -177,17 +190,6 @@ export class ListingPictures {
       console.warn("[infinitary] a shared panel's picture could not be kept:", error);
     });
     return found;
-  }
-
-  private address(listing: Listing, theme: PanelPreviewTheme): string {
-    const at = [
-      // Its author names the folder, so each part is only ever a name.
-      ...new URL(listing.repository).pathname.slice(1).split("/"),
-      newestListed(listing).commit,
-      ...(listing.folder?.split("/") ?? []),
-      panelPreviewFile(theme),
-    ];
-    return this.options.filesUrl + at.map(encodeURIComponent).join("/");
   }
 
   private async keep(file: string, bytes: Buffer): Promise<void> {

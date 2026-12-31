@@ -191,6 +191,12 @@
   color: var(--settings-quiet-fg, var(--fg-3));
 }
 
+.fm-mine-line {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
 /* Its adds beside how it stands, one above the other once they would take half the row. */
 .fm-shared-side {
   display: flex;
@@ -358,6 +364,30 @@
   margin: 0;
 }
 
+.fm-item-version-note {
+  display: block;
+  margin-block-end: var(--space-2);
+  color: var(--settings-quiet-fg, var(--fg-3));
+  overflow-wrap: anywhere;
+}
+
+.fm-item-own {
+  padding: 14px 18px;
+}
+
+.fm-item-own-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.fm-item-own-line > p {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
 .fm-item-conditions {
   display: flex;
   flex-wrap: wrap;
@@ -399,4 +429,98 @@
 .fm-item-door:hover .fm-item-door-name {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Which copy changed, under a shared item's line (CopyStory.tsx). */
+.fm-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--settings-quiet-fg, var(--fg-3));
+  font-size: var(--text-sm);
+}
+
+.fm-copy:empty {
+  display: none;
+}
+
+.fm-copy p,
+.fm-copy h3,
+.fm-copy ul {
+  margin: 0;
+}
+
+.fm-copy p[data-copy-read] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+
+.fm-copy p[data-copy-error] {
+  color: var(--danger);
+}
+
+.fm-copy-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.fm-copy-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fm-copy-open[aria-expanded="true"] .fm-shared-chevron {
+  transform: rotate(90deg);
+}
+
+/* Right to left the closed chevron is mirrored, so it turns the other way to point down. */
+.fm-copy-open[aria-expanded="true"] .fm-shared-chevron:dir(rtl) {
+  transform: rotate(-90deg) scaleX(-1);
+}
+
+.fm-copy-told {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.fm-copy-told section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fm-copy-told h3 {
+  color: var(--fg-1);
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.fm-copy-told ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  color: var(--fg-1);
+  list-style: none;
+}
+
+.fm-copy-by {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  color: var(--settings-quiet-fg, var(--fg-3));
 }

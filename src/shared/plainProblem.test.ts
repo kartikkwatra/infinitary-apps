@@ -324,6 +324,18 @@ describe("plainProblem for a typed failure", () => {
     );
   });
 
+  // Outside issue #2408
+  it("names an address that refused and what it answered, never a sign-in to redo", () => {
+    const line = plainProblem("API Error: 401", {
+      cutOff: {
+        class: "signed_out",
+        gateway: { source: "claude-settings", said: "Only its own key." },
+      },
+    });
+    expect(line).toContain("Only its own key.");
+    expect(line).not.toContain("sign in again");
+  });
+
   it("never reads a sign-in, an allowance or a slow-down out of a typed failure's words", () => {
     expect(plainProblem("API Error: 401 Unauthorized", {})).toBe(PLAIN_PROBLEM_FALLBACK);
     expect(plainProblem("Server is temporarily limiting requests (not your usage limit)", {})).toBe(

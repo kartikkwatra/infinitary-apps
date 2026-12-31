@@ -8,6 +8,7 @@ import type { HostAppInfo } from "./host";
 import type { AppPaths } from "./paths";
 import { ownedBranches } from "./tasks/ownedBranches";
 import type { TaskService } from "./tasks/taskService";
+import { keepAwayCopies, samePlace } from "./workspace/awayCopies";
 import type { RepoRegistry } from "./workspace/repoRegistry";
 
 export function homeProjectWorkspace(
@@ -16,6 +17,12 @@ export function homeProjectWorkspace(
   tasks: () => TaskService,
   repos: () => RepoRegistry,
 ) {
+  // By its record's folder, since a handed-over copy stays where it was, outside the app's own.
+  keepAwayCopies(paths.worktreesDir, async (dir) => {
+    for (const { worktreeDir } of tasks().listLive())
+      if (worktreeDir !== "" && (await samePlace(worktreeDir, dir))) return true;
+    return false;
+  });
   return homeCopyKeeper(
     paths,
     knownHosts,

@@ -179,6 +179,8 @@ function OptionPill({
   );
 }
 
+const NO_PROJECTS: readonly ProjectPill[] = [];
+
 export function ProjectFocusControl({ room }: { room: () => BarRoom | null }) {
   const state = useProjectFocus();
   const { pills, focus, shown: pillShown, elsewhere } = state;
@@ -202,7 +204,7 @@ export function ProjectFocusControl({ room }: { room: () => BarRoom | null }) {
     else pillRefs.current.delete(id);
   }, []);
 
-  const projects: readonly ProjectPill[] = pills?.projects ?? [];
+  const projects: readonly ProjectPill[] = pills?.projects ?? NO_PROJECTS;
   const focused = projects.find((project) => project.id === focus) ?? null;
   const items: Item[] = [
     {
@@ -293,7 +295,7 @@ export function ProjectFocusControl({ room }: { room: () => BarRoom | null }) {
     setPlacement({ left, shown, from });
     setStop(focus ?? "all");
     setPhase("open");
-  });
+  }, [phase, room, projects, focus]);
 
   useEffect(() => {
     if (phase !== "open" || !byKey.current) return;

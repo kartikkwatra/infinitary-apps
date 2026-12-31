@@ -55,7 +55,8 @@ export function initAttachmentsDir(dir: string): void {
   attachmentsDir = dir;
 }
 
-function rootDir(): string {
+/** The folder message-owned copies are kept in, one folder for each message. */
+export function attachmentsRoot(): string {
   return attachmentsDir ?? join(tmpdir(), "infinitary-attachments");
 }
 
@@ -83,7 +84,7 @@ const EXTENSIONS: Record<AttachmentRef["mimeType"], string> = {
 
 /** The path a ref names, only ever inside the attachments folder. */
 export function attachmentPath(ref: Pick<AttachmentRef, "file">): string {
-  const root = resolve(rootDir());
+  const root = resolve(attachmentsRoot());
   const full = resolve(root, ref.file);
   const rel = relative(root, full);
   if (rel === "" || rel.startsWith("..") || rel.split(sep).includes("..")) {
@@ -140,7 +141,7 @@ export function keepImages(
       });
     }
   } catch (caught) {
-    rmSync(join(resolve(rootDir()), messageId), { recursive: true, force: true });
+    rmSync(join(resolve(attachmentsRoot()), messageId), { recursive: true, force: true });
     throw caught;
   }
   return refs;

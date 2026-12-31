@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "migration-order-completed-per-run",
+      "reason": "Repository's own checks: a build or test run on a combined version whose list of database steps misses one adds it first, as the merge batch does; main's list never misses one, so nothing in the app changes."
+    }
+  ]
+}

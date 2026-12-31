@@ -13,6 +13,7 @@ const ON_HOME: ReadonlySet<string> = new Set<ShellCommandId>([
   "cards.next",
   "cards.next-new",
   "cards.done",
+  "cards.share-version",
   "cards.decline",
   "cards.link-input",
   "cards.cursor",

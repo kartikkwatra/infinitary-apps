@@ -2,6 +2,7 @@ import type { KeymapSnapshot } from "@shared/keymap";
 import type { FrameLibPins } from "@shared/plugins/frameLib";
 import type { ResourceMemory, ResourceMemoryGate } from "@shared/resources";
 import type { SecretsDesktop } from "@shared/secrets";
+import type { SecretsUnlock } from "@shared/secretsUnlock";
 import type { TaskBrowserField, TaskBrowserInput } from "@shared/taskBrowser";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { VoiceDownloadProgress } from "@shared/voice";
@@ -151,7 +152,8 @@ export type HostKeychainOutcome =
 
 export type HostKeychainUnlockOutcome =
   | { kind: "unlocked" }
-  | { kind: "failed"; code?: number; message: string };
+  /** `timedOut`: the dialog's allowance ran out, so macOS gave no code. */
+  | { kind: "failed"; code?: number; message: string; timedOut?: true };
 
 export type HostKeychain = {
   /** Attribute probe: never reads the secret, so it never raises the grant dialog. */
@@ -561,7 +563,10 @@ export type HostBrowserPage = {
   watch: (onFrame: (frame: HostBrowserFrame) => void) => () => void;
   /**
    * The visible page as a JPEG at two pixels per point, as base64, or
-   * nothing where the engine cannot take one safely. The page sees no
+   * nothing where the engine cannot take one safely, or when the page changed
+   * its size or document meanwhile or never answered: the page may then be
+   * asked for another. Rejects when the browser refuses one on a page that
+   * stayed, where asking again would only be refused again. The page sees no
    * resize. A watched page's still is answered only after the page's next
    * picture was handed to the watcher, so a page that changed around it is
    * known to have. One at a time: the caller waits for the last to answer.
@@ -894,8 +899,8 @@ export type HostCapabilities = {
   readonly secrets?: {
     custody: SecretCustody;
     authentication?: FreshAuthentication;
-    /** The person's explicit Unlock gesture; ordinary reads must never prompt. */
-    unlock?: () => Promise<boolean>;
+    /** The person's explicit Unlock gesture and what it came to; ordinary reads must never prompt. */
+    unlock?: () => Promise<SecretsUnlock>;
     /**
      * GNOME Keyring's own password methods (docs/secrets.md, "From a window
      * on another computer"), which Unlock and Set up keyring use with a

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ContainerRuntime } from "@shared/runsIn";
+import { CLOUD, type EnvironmentKind } from "@shared/runsIn";
 import type { Size } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { PROGRAMS } from "./containerDriver";
 import type { HostSpec } from "./driverHost";
@@ -36,8 +36,8 @@ const FILES = [".devcontainer/devcontainer.json", ".devcontainer.json"];
  * environment. It never chooses to have one, opens a port, mounts a folder,
  * names a secret or a machine of the computer's, so a pull request cannot.
  */
-export async function projectBase(cwd: string, runtime: ContainerRuntime): Promise<ProjectBase> {
-  const { os, size } = PROGRAMS[runtime];
+export async function projectBase(cwd: string, runtime: EnvironmentKind): Promise<ProjectBase> {
+  const { os, size } = runtime === CLOUD ? PROGRAMS.docker : PROGRAMS[runtime];
   const { image, guests, resources } = await described(cwd);
   if (os !== "linux" && os !== "macos")
     return { base: { image: image ?? DEFAULT_IMAGE }, ...resources };

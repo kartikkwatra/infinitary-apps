@@ -56,6 +56,7 @@ import {
   type PlacedHost,
   REATTACH_ONLY_OPEN,
 } from "./crewMachines";
+import { HandedAhead } from "./handedAhead";
 import { type HomePersonal, PersonalSync } from "./personalSync";
 import { accountKey, PlacedAccounts, type PlacedAccountsOptions } from "./placedAccounts";
 import type { CallbackReach } from "./placedCallbacks";
@@ -82,6 +83,7 @@ import {
   nextMark,
   type Placed,
   recordedOn,
+  turnThere,
 } from "./placedState";
 import type { PlacedWork } from "./placedWork";
 import { RecordCopy } from "./recordCopy";
@@ -295,6 +297,8 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
   readonly keptJobs: KeptJobs;
   /** The close orders it sends those computers (`placedCloses.ts`). */
   private readonly closes: PlacedCloses;
+  /** The stops closed tasks handed on there to tasks with no computer yet. */
+  private readonly ahead: HandedAhead;
   /** The home's personal set on each computer (docs/personal-resources.md). */
   private readonly personal: PersonalSync | undefined;
   /** The opens it asks there (`placedOpens.ts`). */
@@ -306,14 +310,22 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     this.startedAt = options.now();
     this.keptJobs = options.keptJobs ?? keptJobsAt(options.paths.crewmatesDir, options.now);
     this.log = options.log ?? ((line) => console.warn(`[placed] ${line}`));
+    this.ahead = new HandedAhead({
+      tasks: options.tasks,
+      retire: (deviceId, task) =>
+        void this.copies.retireLeftover(deviceId, task, this.folders(deviceId, task)?.work),
+    });
     this.closes = new PlacedCloses({
       tasks: options.tasks,
       devices: options.devices,
       keptJobs: this.keptJobs,
       listsStops: (deviceId) => this.listsStops(deviceId),
-      leftComputer: (task, deviceId, report, order) =>
-        this.host?.leftComputer?.(task, deviceId, report, order),
+      leftComputer: (task, deviceId, report, order) => {
+        if (!this.ahead.onlyHandedOn(deviceId, task, order))
+          this.host?.leftComputer?.(task, deviceId, report, order);
+      },
       decideKept: (task) => this.host?.decideKept?.(task),
+      handedAhead: (deviceId, task) => this.ahead.handed(deviceId, task),
       crewmatesDir: options.paths.crewmatesDir,
       unrecorded: (deviceId, task, report) => {
         const name = this.nameOf(deviceId);
@@ -356,6 +368,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       now: options.now,
       log: this.log,
       closeThere: (deviceId, task, orderId) => this.closes.closeThere(deviceId, task, orderId),
+      stopsWait: (deviceId, task) => this.ahead.waits(deviceId, task),
       awayCopyKept: (taskId) => this.host?.awayCopyKept?.(taskId),
       closedCopyStays: (taskId, copy) => this.host?.closedCopyStays?.(taskId, copy),
       workHome: (taskId) => this.host?.workHome?.(taskId),
@@ -435,6 +448,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       for (const taskId of change.taskIds) {
         this.closeIfClosed(taskId);
         this.removeAwayCopiesIfClosed(taskId);
+        this.ahead.changed(taskId);
       }
       if (change.removed.length > 0 || change.reset) this.sweepLeftovers();
     });
@@ -788,7 +802,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     return this.copies.removeAwayCopy(machine, taskId, this.folders(machine, taskId)?.work);
   }
 
-  retireMoved(machine: string, taskId: string, stay: number): Promise<void> {
+  retireMoved(machine: string, taskId: string, stay: number): Promise<string | undefined> {
     return this.copies.retireMoved(machine, taskId, stay);
   }
 
@@ -871,6 +885,12 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     return accountId ? accountKey(machine, accountId) : undefined;
   }
 
+  openUnheld(machine: string, taskId: string): boolean {
+    const placed = this.current(taskId);
+    if (placed && (heldSession(placed) || placed.letGoAccount !== undefined)) return false;
+    return this.devices.get(machine)?.roster?.tasks.get(taskId)?.open === true;
+  }
+
   personalOf(taskId: string): PersonalVersion | undefined {
     const placed = this.current(taskId);
     return placed ? heldSession(placed)?.personalVersion() : undefined;
@@ -882,6 +902,10 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
 
   accessOf(account: string): ReturnType<PlacedAccounts["accessOf"]> {
     return this.accounts.accessOf(account);
+  }
+
+  stopOf(account: string, model?: string): ReturnType<PlacedAccounts["stopOf"]> {
+    return this.accounts.stopOf(account, model);
   }
 
   modelHeldOf(account: string, model: string): ReturnType<PlacedAccounts["modelHeldOf"]> {
@@ -928,7 +952,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     const roster = this.devices.get(machine)?.roster;
     if (!roster || this.current(taskId)?.adopting) return true;
     const there = roster.tasks.get(taskId);
-    return there?.open === true || there?.running !== undefined;
+    return there?.open === true || turnThere(this.current(taskId), there).running !== undefined;
   }
 
   reattachOnly(machine: string): boolean {
@@ -1167,12 +1191,12 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     }
     // Copies kept there are named once, as this Mac's own are at boot.
     void Promise.all(retiring)
-      .then((results) =>
-        this.copies.listKept(
-          device.id,
-          results.filter((result) => result.outcome === "kept").map((result) => result.task),
-        ),
-      )
+      .then((results) => {
+        const tasksOf = (outcome: "kept" | "in-use") =>
+          results.filter((result) => result.outcome === outcome).map((result) => result.task);
+        this.copies.listKept(device.id, tasksOf("kept"));
+        this.copies.listInUse(device.id, tasksOf("in-use"));
+      })
       .catch(() => undefined);
     // A closed task whose working copy it no longer holds has nothing left there to bring home.
     if (roster.worktreesDir)
@@ -1285,14 +1309,12 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
    * earlier conversation's (INF-14979). Once an event is taken, a lower count
    * is only an answer older than that event.
    *
-   * A computer that numbers stays never sends an earlier conversation's
-   * count: each stay counts from its start there, and a place kept here of
-   * an ended stay is set aside when the stay ends (`loadPlaced`), so its
-   * count is never read as an earlier place's. Only a computer without the
-   * change is read so (docs/helper.md, "A task's stay").
+   * It holds within one stay too, so it is read of every computer: an earlier
+   * home gave a task that moved to another repository a new conversation in
+   * the same stay, and its place stays the old one's until this finds it
+   * (docs/helper.md, "A place of one conversation").
    */
   private earlierPlace(placed: Placed, counted: number): boolean {
-    if (this.listsChange(placed.deviceId, STAY_NUMBERS)) return false;
     return placed.placeFrom === "disk" && counted < placed.through;
   }
 
@@ -1324,6 +1346,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     placed.through = through;
     placed.kept = through;
     placed.ended = through;
+    placed.turn = undefined;
     placed.placeFrom = "count";
     // The earlier conversation's reports and open calls are not this one's.
     placed.replays = [];
@@ -1593,7 +1616,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     this.load(taskId, deviceId).closed = true;
     await this.closes.closeThere(deviceId, taskId);
     const outcome = await this.copies.retire(taskId);
-    return outcome === "waiting" ? "kept" : outcome;
+    return outcome === "waiting" || outcome === "in-use" ? "kept" : outcome;
   }
 
   private closeIfClosed(taskId: string): void {

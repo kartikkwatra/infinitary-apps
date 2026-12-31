@@ -64,18 +64,17 @@ describe("R2: one answer through github_write and the integrations call", () => 
             } else if (held !== "none") {
               // A shipping task's own write raises no ask to click, but one github_write refuses does,
               // and a yes to it covers the same project though the write itself never goes.
-              const ownWrite = caller === "task-1" && target === "own";
+              // An answer task's card offers no lasting yes, so the place's comes from another task's card.
+              const giver = caller === "task-3" && held === "place" ? "task-side-effect" : caller;
+              const ownWrite = giver === "task-1" && target === "own";
               const refused = { ...input, body: "Fixed." };
               await (ownWrite
-                ? integrations.forTask(caller).call("GitHub", "write", refused, undefined, REASON)
-                : call());
-              const ask = asksOf(caller).at(-1);
-              expect(ask?.always, label).toBe("place");
+                ? integrations.forTask(giver).call("GitHub", "write", refused, undefined, REASON)
+                : integrations.forTask(giver).call("GitHub", "write", input, undefined, REASON));
+              const ask = asksOf(giver).at(-1);
+              expect(ask?.always, label).toBe(giver === "task-3" ? "none" : "place");
               const choice = held === "task" ? "task" : "always";
-              expect(
-                await integrations.sendAsk(caller, ask?.id ?? "", choice),
-                label,
-              ).toMatchObject(
+              expect(await integrations.sendAsk(giver, ask?.id ?? "", choice), label).toMatchObject(
                 ownWrite
                   ? {
                       ok: false,
@@ -108,7 +107,9 @@ describe("R2: one answer through github_write and the integrations call", () => 
             // under Ask first or a reviewer's block it asks whatever yes is held.
             const modeKeeps =
               crew.mode === "ask" || ("verdict" in crew && crew.verdict !== "allow");
-            const expected: Outcome = held === "none" || modeKeeps ? "asked" : "sent";
+            // A task that only answers asks whatever lasting yes is saved: only its own card's task yes lets it go.
+            const covers = caller === "task-3" ? held === "task" : held !== "none";
+            const expected: Outcome = covers && !modeKeeps ? "sent" : "asked";
             if (caller === "task-1" && target === "own") {
               // The shipping task's own write is not kept: github_write sends it at once in every mode.
               // A yes runs the call too where no mode comes before it, and any other call names
@@ -125,6 +126,14 @@ describe("R2: one answer through github_write and the integrations call", () => 
               // Under Ask first both cards offer Only this time alone.
               const once = presented.slice(-2).map((ask) => ask.once === true);
               expect(once, label).toEqual(crew.mode === "ask" ? [true, true] : [false, false]);
+              // Both cards say the task is the one reason exactly where a shipping task's write
+              // would have gone: on its own project, or on a lasting yes.
+              const only =
+                caller === "task-3" && !modeKeeps && (target === "own" || held !== "none");
+              expect(
+                presented.slice(-2).map((ask) => ask.why?.reason === "only-answers"),
+                label,
+              ).toEqual([only, only]);
             }
           }
       expect(cases).toBe(2 * 4 * 4);

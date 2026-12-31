@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "languages-on-main-stale-version",
+      "reason": "Changes only how this project's own branch check reads a branch built on a batch's or practice version; nothing in the app changes."
+    }
+  ]
+}

@@ -274,14 +274,12 @@ it("names a moved project's old saves before any cleanup its launch would start"
   for (const [name, value] of [
     ["remote.origin.url", origin],
     ["remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"],
+    // A person can turn the cleanup off for every project (`git config --global`).
+    ["maintenance.auto", "true"],
     ["fetch.unpackLimit", "1"],
     ["gc.autoPackLimit", "1"],
     // Git 2.54's default one drops old history on a schedule of its own.
     ["maintenance.strategy", "gc"],
-    // The app names gc's jobs one by one, and their repack leaves a large pack
-    // beside a small one, so nothing would be deleted here; at this factor it
-    // makes one pack of all and drops what is old and unnamed, as gc does.
-    ["maintenance.geometric-repack.splitFactor", "1000"],
     // Git's own cleanup after a command the app runs here, such as the
     // launch's fast-forward, stays inside that command: one that detaches
     // drops its maintenance lock (git 2.53) before its gc takes `gc.pid`, so
@@ -336,8 +334,8 @@ it("names a moved project's old saves before any cleanup its launch would start"
     },
     { timeout: 20_000, interval: 250 },
   );
-  // One pack is the cleanup's repack done, not the cleanup: it keeps its lock
-  // through the prune after, and the test's own gc refuses to start beside it
+  // One pack is the cleanup's packing done, not the cleanup: it keeps its lock
+  // a moment longer, and the test's own gc refuses to start beside it
   // (INF-14733). Nothing from here adds a pack, so a cleanup that starts later
   // finds nothing to do and takes no lock the gc needs.
   await vi.waitFor(async () => expect(await cleaningUp(shop)).toEqual([]), {

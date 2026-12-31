@@ -67,6 +67,7 @@ import type { CardFind } from "../../design/cards/CardFind";
 import { CardMenu } from "../../design/cards/CardMenu";
 import { type CardSize, CardSizeContext } from "../../design/cards/CardSize";
 import { type CardViewSwitch, drawsLane } from "../../design/cards/CardStack";
+import { leadHeight } from "../../design/cards/cardLead";
 import { cardFace } from "../../design/cards/drawingFaces";
 import { LogReader, type ViewerLog } from "../../design/cards/LogReader";
 import type { ViewerDemo } from "../../design/cards/PictureViewer";
@@ -130,6 +131,7 @@ import { ListColumn, type ListColumnProps } from "./ListColumn";
 import {
   CARD_COLUMN_LAYOUT,
   focusRoundStop,
+  maximizedHeight,
   sidePanels,
   useListBeside,
 } from "./listBesideMaximized";
@@ -158,22 +160,8 @@ const STAGE_CEILING = `calc(100vw - 2 * max(var(--occupied-rail-left, 0px), var(
  * `components/cards/ResponseCard.prompt.md`, "Maximize").
  */
 const MAXIMIZED_TOP = `calc(${TOP_BAR_HEIGHT}px + var(--space-4))`;
-/**
- * The stack's own lane under a maximized card: its 10 px of air and the 28 px
- * row of the pager or the view switch.
- */
-const STACK_LANE = 40;
 /** The conversation's column with nothing opened in it yet: the latest rounds. */
 const LATEST_ROUNDS: ConversationEntry = {};
-/**
- * The room a maximized card has, top to bottom: the window less the top bar,
- * 16 px of air at each end, and the stack's lane whenever the stack draws one
- * (`drawsLane`). It is the stage's `--card-max-height` while the card is
- * maximized, so every card's own cap (`CARD_MAX_HEIGHT`) reads it.
- */
-const maximizedHeight = (lane: boolean) =>
-  `calc(100vh - ${TOP_BAR_HEIGHT}px - 2 * var(--space-4)${lane ? ` - ${STACK_LANE}px` : ""})`;
-
 /**
  * How long the shown entry may wait to get ready, holding the previous
  * drawing or behind a card that left the stack: the frame watchdog's own
@@ -797,6 +785,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     `${layout.windowWidth}:${layout.left}:${layout.right}:${dragging}:${theme}:${maximized}`,
     shownReady,
     (id) => noteMotionRef.current("height", id),
+    stage.revealed,
   );
   useLayoutEffect(() => {
     lastShown.current = card && view ? { entry: card, view } : null;
@@ -1110,6 +1099,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             top: body.scrollTop,
             height: body.clientHeight,
             scrollHeight: body.scrollHeight,
+            lead: leadHeight(body),
           }),
         }
       : null;

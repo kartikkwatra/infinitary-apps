@@ -55,6 +55,8 @@
   "keptReview": "Esperando revisión: la fusión espera a que {who} la apruebe. Tu fusión queda pendiente y se hace cuando la aprueben.",
   "keptReviewChanges": "Cambios solicitados: {who} pidió cambios y la fusión espera su revisión. Tu fusión queda pendiente y se hace cuando la aprueben.",
   "keptReviewChangesUnnamed": "Cambios solicitados: un revisor pidió cambios y la fusión espera su revisión. Tu fusión queda pendiente y se hace cuando se apruebe.",
+  "keptReviewProject": "Esperando revisión: las fusiones de este proyecto necesitan revisión y esta aún no la aprobó nadie. Tu fusión queda pendiente y se hace cuando alguien la apruebe.",
+  "keptReviewProjectUnread": "Esperando revisión: las fusiones de este proyecto necesitan revisión y {place} no indicó quién aprobó esta. Tu fusión queda pendiente y se hace cuando la app lea una aprobación.",
   "keptReviewUnnamed": "Esperando revisión: {place} retiene la fusión por una aprobación obligatoria. Tu fusión queda pendiente y se hace cuando se apruebe.",
   "keptSignIn": "Todavía no se puede fusionar: hace falta el inicio de sesión de la app en {place}. Tu fusión queda pendiente y se hace cuando vuelvas a iniciar sesión.",
   "keptUnclear": "Todavía no se puede fusionar: {place} no dio una respuesta clara. Tu fusión queda pendiente y la app lo vuelve a intentar en breve."

@@ -73,7 +73,7 @@ Voir [Clavier](/fr/keyboard/#command-search).
 ### Ordinateur qui exécute le travail {#computer-that-runs-work}
 
 Un autre ordinateur que vous avez ajouté et qui fait le travail de vos projets, sans fenêtre ouverte et avec ses propres abonnements.
-**S’exécute sur**, dans Réglages → **Projets**, choisit l’ordinateur de chaque projet.
+**S’exécute sur**, dans Réglages → **Projets**, choisit l’ordinateur, ou une sandbox cloud, de chaque projet.
 Voir [Vos autres ordinateurs](/fr/your-other-computers/#a-computer-that-runs-work).
 
 ### Ordinateur où vit votre second {#computer-where-your-first-mate-lives}
@@ -207,6 +207,7 @@ Voir [Connaissances](/fr/knowledge/#tell-your-first-mate-about-yourself).
 
 Une carte qu’un équipier apporte avant de construire quelque chose de plus important, et qui ne pose que les questions qu’il vous revient de trancher.
 **Approuver et construire** lance le travail, et **Garder pour plus tard** conserve le plan pour la suite.
+Appuyez sur **Rouvrir le plan** sur un plan gardé, ou demandez-le, et la même carte revient avec vos réponses précédentes déjà sélectionnées.
 Voir [Ce que vous pouvez demander](/fr/what-you-can-ask-for/#a-plan-before-building).
 
 ### Sites privés {#private-sites}

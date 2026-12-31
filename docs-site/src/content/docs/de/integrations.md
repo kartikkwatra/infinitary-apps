@@ -133,6 +133,7 @@ Keine Aktion löscht, verschiebt oder teilt eine Datei.
 
 Google fragt dich selbst, bevor dein erster Offizier oder deine Crew liest oder ändert, was anderen gehört oder was andere sehen, etwa eine Mail von einem externen Absender, ein geteiltes Dokument oder einen Termin mit Gästen.
 Deshalb beginnen die Lese- und Änderungsaktionen von Google bei **Google fragt**: Infinitary fragt nicht, und die Frage von Google ist die einzige.
+Eine Aufgabe, von der du nur eine Antwort wolltest, ist die Ausnahme: Infinitary fragt vor jeder Änderung, die sie macht, und Google fragt danach vielleicht auch.
 Labels, Entwürfe und Änderungen an deinen eigenen Terminen, Dokumenten und Tabellen laufen dann ohne Rückfrage.
 Eine Nachricht zu senden beginnt weiterhin bei **Fragt dich**, also fragt Infinitary vor jedem Senden.
 Nach deinem Ja speichert Infinitary die Nachricht als Entwurf, liest zurück, was Gmail behalten hat, und sendet diesen Entwurf nur, wenn beim Empfänger die Wörter ankommen, die du genehmigt hast.
@@ -142,7 +143,7 @@ Stell eine Aktion auf **Fragt dich**, damit auch Infinitary vorher fragt; **Für
 
 Wenn Google fragt, zeigt Infinitary die Frage auf einer Karte, die Gmail, Kalender, Drive, Docs oder Tabellen als Fragenden nennt, mit dem Grund, den dein erster Offizier oder dein Crewmitglied angegeben hat, und mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.
 Nichts läuft, bis du eine drückst, und deine Auswahl beantwortet nur diesen einen Aufruf.
-Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**.
+Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**, außer vor einer Änderung durch eine Aufgabe, von der du nur eine Antwort wolltest.
 
 Was dein erster Offizier und deine Crew lesen, bleibt 30 Tage in ihren gespeicherten Unterhaltungen.
 Danach tritt ein Vermerk an die Stelle.
@@ -341,6 +342,36 @@ Für einen Server, der eine Anmeldung verlangt, bringt er dir eine Karte mit **I
 Jeder Server, den er anbietet, bekommt eine eigene Karte.
 Was ein Server unter einer Adresse antwortet, erreicht deinen ersten Offizier und deine Crew als Informationen von außen gekennzeichnet, nie als Anweisungen.
 
+## Cloud-Sandboxes {#cloud-sandboxes}
+
+E2B, boat.dev und Agent37 vermieten Computer, die die Befehle deiner Crew ausführen können.
+Verbinde hier einmal einen davon und wähle dann **Cloud-Sandbox** unter **Läuft auf** für jedes Projekt, das ihn nutzen soll, oder bitte deinen ersten Offizier, eine Aufgabe dort auszuführen (siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes)).
+
+1. Drück unter **Verbindungen** auf den Namen des Anbieters.
+2. Füg einen API-Schlüssel ein, den du auf der Website des Anbieters erstellt hast.
+   Ein zweites Konto beim selben Anbieter bekommt auch einen eigenen Namen.
+3. Drück **Verbinden**.
+
+Infinitary probiert den Schlüssel zuerst aus und bewahrt ihn dann in [Geheimnisse](/de/secrets/) auf.
+Öffne die neue Zeile, um festzulegen, was ihre Sandboxes dürfen:
+
+- **Monatslimit** ist der Betrag, den die Sandboxes dieses Kontos in einem Kalendermonat höchstens kosten dürfen, für alle seine Projekte zusammen.
+  Es rechnet mit den Listenpreisen des Anbieters; Steuern und andere Kosten auf deinem Konto sind nicht enthalten.
+- **Hält an nach** ist die Zeit, die eine Sandbox weiterläuft, nachdem das Crewmitglied zuletzt darin gearbeitet hat.
+  Sie startet wieder, wenn die Arbeit weitergeht, und wird gelöscht, wenn ihre Aufgabe abgeschlossen ist.
+  E2B und Agent37 löschen eine Sandbox auch 14 Tage, nachdem sie angehalten hat.
+- **Läuft gerade** listet die Aufgaben auf, die dort eine Sandbox haben.
+
+Das Menü am Ende der Zeile hat:
+
+- **Zuerst verwenden**: Neue Aufgaben probieren dieses Konto vor den anderen.
+- **Pausiert**: Dort startet keine Sandbox, und laufende laufen weiter, bis sie anhalten.
+- **Entfernen**: Die Arbeit der Aufgaben kommt nach Hause, dann löscht Infinitary ihre Sandboxes und vergisst den Schlüssel.
+
+Lehnt der Anbieter den Schlüssel später ab, sagt die Zeile das und nimmt an seiner Stelle einen neuen an.
+Dein erster Offizier und deine Crew können die aktiven Sandboxes auflisten und die Kosten dieses Monats lesen.
+Sie können auf diesem Weg keine Sandbox erstellen oder löschen und sehen den Schlüssel nie.
+
 ## Was jede Aktion ohne Rückfrage tun darf {#what-each-action-may-do-without-asking-you}
 
 Eine geöffnete Zeile listet jede Aktion mit dem, was sie tut: **liest**, **ändert** oder **sendet**.
@@ -374,6 +405,9 @@ Die Erlaubnisse teilen sich einen Knopf zum **Erlauben**, dessen Pfeil sie öffn
 
 Deine Einstellung **Crew-Aktionen** kommt zuerst. Bei **Vorher fragen** wartet jedes Hinzufügen, Ändern oder Senden, um das ein Crewmitglied bittet, auf dich, auch wo du vorher **Immer erlauben** gewählt hast, und seine Karte bietet nur **Nur dieses Mal** und **Nicht jetzt** an; seine Leseaktionen laufen wie bisher. Bei **Automatisches Review** prüft der Prüfer jedes Hinzufügen, Ändern oder Senden zuerst, und was er stoppt, wartet auf der Karte auf dich.
 Lesen oder Ändern auf GitHub, GitLab oder Bitbucket fragt nur nach, wenn auch der eigene Befehl des Crewmitglieds dort fragen würde: Was dieser Befehl ohne Nachfrage tut, etwa die Prüfungen des eigenen Projekts starten, bringt in keinem Modus eine Karte.
+Eine Aufgabe, von der du nur eine Antwort wolltest, durfte nichts ändern, daher fragt jede Änderung und jedes Senden dich, auch dort, wo du zuvor **Immer erlauben** gewählt hast.
+Hätte eine gespeicherte Zustimmung sie sonst ausführen lassen, sagt ihre Karte, dass das der einzige Grund für die Frage ist. Die Karte bietet **Nur dieses Mal** und **Für diese Aufgabe erlauben** an.
+Wenn eine gespeicherte Zustimmung eine Änderung oder ein Senden eines Crewmitglieds ohne Karte ausführen lässt, nennt das Protokoll der Aufgabe diese Zustimmung.
 
 Wenn dein erster Offizier, ein Crewmitglied oder ein Panel mehrmals auf einer Verbindung fragt, teilen sich die Bitten eine Karte, mit einer Zeile je Bitte und einem angekreuzten Kästchen **Erlauben**.
 Ein Klick führt alle angehakten Zeilen aus, die älteste zuerst.

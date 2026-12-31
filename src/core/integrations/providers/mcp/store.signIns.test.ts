@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../../../tests/helpers/scratchDirs";
@@ -149,6 +149,43 @@ describe("mcp-sign-ins.json", () => {
     ]);
     new McpSignInStore(root).write([record("mcp-notes")]);
     expect(new McpSignInStore(root).read()?.map((entry) => entry.account)).toEqual([undefined]);
+  });
+
+  // INF-23444: the next start asks a server to revoke a sign-in under the
+  // network class the server was added with, once no server names it.
+  it("keeps the server an ending sign-in was made for beside the sign-ins file, which keeps its older shape", () => {
+    const root = scratchDir("mcp-sign-in-ending-");
+    const local = { name: "Notes", network: "local" } as const;
+    const ended = { ...record("ended"), ending: { name: "Mail", network: "private" } as const };
+    const store = new McpSignInStore(root);
+    const read = () =>
+      new McpSignInStore(root).read()?.map((entry) => [entry.id, entry.ending] as const);
+    store.write([record("mcp-notes"), { ...record("tried"), ending: local }]);
+    expect(read()).toEqual([
+      ["mcp-notes", undefined],
+      ["tried", local],
+    ]);
+    expect(fileOf(root).signIns).toEqual([record("mcp-notes"), record("tried")]);
+
+    // A stop as either file is replaced: nothing writes where a folder is.
+    for (const file of ["mcp-sign-ins-ending.json", "mcp-sign-ins.json"]) {
+      const temp = join(root, `${file}.${process.pid}.tmp`);
+      mkdirSync(temp);
+      expect(() => store.write([record("mcp-notes"), ended]), file).toThrow();
+      expect(read(), file).toEqual([
+        ["mcp-notes", undefined],
+        ["tried", local],
+      ]);
+      rmdirSync(temp);
+    }
+
+    store.write([record("mcp-notes"), ended]);
+    expect(read()).toEqual([
+      ["mcp-notes", undefined],
+      ["ended", ended.ending],
+    ]);
+    store.write([record("mcp-notes")]);
+    expect(existsSync(join(root, "mcp-sign-ins-ending.json"))).toBe(false);
   });
 
   it("reads none of a file that is not a list of sign-ins", () => {

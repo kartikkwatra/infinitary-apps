@@ -53,6 +53,8 @@
   "keptReview": "正在等待審查：合併要等 {who} 核准。你的合併會保留，核准後就會執行。",
   "keptReviewChanges": "已要求修改：{who} 要求修改，合併要等他們的審查。你的合併會保留，核准後就會執行。",
   "keptReviewChangesUnnamed": "已要求修改：一位審查者要求修改，合併要等審查。你的合併會保留，核准後就會執行。",
+  "keptReviewProject": "正在等待審查：這個專案的合併需要審查，還沒有人核准它。你的合併會保留，有人核准後就會執行。",
+  "keptReviewProjectUnread": "正在等待審查：這個專案的合併需要審查，但 {place} 沒有給出誰核准了它。你的合併會保留，應用程式讀到核准後就會執行。",
   "keptReviewUnnamed": "正在等待審查：{place} 因為必要的核准而擋下合併。你的合併會保留，核准後就會執行。",
   "keptSignIn": "還不能合併：Infinitary 需要 {place} 的登入。你的合併會保留，等你重新登入後就會執行。",
   "keptUnclear": "還不能合併：{place} 沒有給出明確的回應。你的合併會保留，Infinitary 稍後會再試一次。"

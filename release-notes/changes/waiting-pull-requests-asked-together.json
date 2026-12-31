@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "waiting-pull-requests-asked-together",
+      "reason": "Internal: the five-minute refresh of waiting pull requests asks GitHub about up to 30 in one request and reads whole only those that changed, and the calls log counts it by name; nothing a person sees changes."
+    }
+  ]
+}

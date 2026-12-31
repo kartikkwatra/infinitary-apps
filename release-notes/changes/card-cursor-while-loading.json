@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "card-cursor-while-loading",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The card cursor and its key strip stay together while a card loads",
+      "body": "A key pressed just as a card appeared could show the cursor with no strip of keys along the bottom, and Esc then did not hide the cursor. On a card still drawing its text, the press could be lost. Now the cursor and its strip always show together, and a press made while the card loads takes effect once its text is ready.",
+      "noPicture": "The cursor and the strip look as before; they now appear together where one could be missing.",
+      "noDocsSite": "The docs site does not describe what a key does while a card is still loading.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

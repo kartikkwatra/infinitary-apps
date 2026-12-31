@@ -151,6 +151,7 @@ it("retains the unlock dialog's longer allowance and reports its unanswered time
   expect(await unlocking).toEqual({
     kind: "failed",
     message: "The password dialog timed out without an answer.",
+    timedOut: true,
   });
 });
 

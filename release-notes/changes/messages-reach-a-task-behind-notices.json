@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "messages-reach-a-task-behind-notices",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Your messages reach a crewmate however many notices wait",
+      "body": "A task that had gathered 50 or more unread notices, such as changes to its care or its permissions, stopped taking your messages and card replies while it rested, and a restart did not help. Messages, finished background jobs and the app's own reminders now always get through, on tasks that were already stuck too, and older notices that a newer one replaces are folded into it.",
+      "noPicture": "The message reaches the crewmate; no screen changes.",
+      "noDocsSite": "No page describes how notices wait for a crewmate's next turn.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

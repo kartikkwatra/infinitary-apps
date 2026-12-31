@@ -1,8 +1,9 @@
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
+import { digestFile } from "../programFile";
 import type { BrokerInput, ProgramFacts, SecretBroker } from "./brokers";
 import { canonical, sha256 } from "./custody";
-import { digestFile, regularFile, scriptInterpreter } from "./recipient";
+import { regularFile, scriptInterpreter } from "./recipient";
 
 /**
  * A consumer's program as it would start it (docs/secrets.md, "Programs that

@@ -662,7 +662,7 @@ describe("the signed channel workflow", () => {
         (match) => match[1],
       ),
     );
-    const launchStages = ["launch", "zip"];
+    const launchStages = ["launch", "kept", "zip"];
     expect(launches).toEqual(launchStages.map(() => "$VERSION"));
     for (const id of launchStages) expect(step(id).run).toContain("scripts/check-app-launch.sh");
     expect(step("fetch-back").run).toContain(".release-tooling/scripts/fetch-back-copies.sh ");
@@ -701,6 +701,15 @@ describe("the signed channel workflow", () => {
     // Its read of what the record holds waits out a spent GitHub limit
     // (INF-19644; tests/release-workflows-handoff.test.ts runs the step).
     const patience = "scripts/gh-patience.sh";
+    // A signing job run again finds the zip an earlier attempt kept with the
+    // workflow's own finder and what it loads, which that older commit may
+    // predate (docs/alpha.md, "The update check";
+    // tests/release-zip-rerun.bounded.test.ts runs it from this checkout).
+    const finder = [
+      "scripts/release-zip.mjs",
+      "scripts/ci-job-names.mjs",
+      "scripts/github-patience.mjs",
+    ];
     // The publish job's install restores Electron's and git's downloads
     // through the workflow's own action as well, which an older alpha's
     // commit may predate (docs/testing.md, "Downloads from GitHub's release
@@ -727,7 +736,7 @@ describe("the signed channel workflow", () => {
       "packaging/mac-installation.json",
     ];
     for (const [job, jobSteps, tooling] of [
-      ["release", signingSteps, [...gate, notarizer, patience, zipsReader]],
+      ["release", signingSteps, [...gate, notarizer, patience, ...finder, zipsReader]],
       ["publish", publishSteps, [...gate, ...packageCheck, ...downloads, ...fetcher, ...feeds]],
     ] as const) {
       const fetched = jobSteps.findIndex(

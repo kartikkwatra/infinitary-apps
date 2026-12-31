@@ -8,7 +8,9 @@ import { z } from "zod";
 import { appTool, renderAppToolMentions } from "../../src/core/axi/appToolWords";
 import { hostEnv } from "../../src/core/hostEnv";
 import { alreadyAllowedWords, type CaptainAllowance } from "../../src/shared/captainAllowances";
-import { RIGOR_SAFETY } from "../../src/core/prompts/validationResources";
+import { buildCrewmateSystemPrompt } from "../../src/core/pi/piResources";
+import { crewGuideText } from "../../src/core/prompts/crewGuides";
+import { crewRunbookText, Runbooks } from "../../src/core/runbooks/runbooks";
 import { keepValidationEvidence } from "../../src/core/pi/validationEvidence";
 import { renderReviewBrief } from "../../src/core/orchestrator/intentBrief";
 import { recordValidation } from "../../src/core/tasks/liveValidation";
@@ -171,6 +173,47 @@ async function save(path: string, value: unknown): Promise<void> {
 }
 
 /**
+ * What a Careful builder on a project is served, short text and bundled runbooks included. The
+ * packet's reader opens no guide, so the one on consent, which these cases turn on, follows as its
+ * command answers it.
+ */
+function carefulBuilderPrompt(family: "claude" | "codex", bundled: string): string {
+  const backend = family === "claude" ? "claude" : "pi";
+  const books = new Runbooks(bundled, { getRunbookStates: () => ({}), setRunbookStates: () => {} });
+  const procedure = { delivery: "direct-pr", rigor: "reviewed", builder: true } as const;
+  const crew = books.crew({
+    kind: "implement",
+    place: "project",
+    delivery: procedure.delivery,
+    care: procedure.rigor,
+    backend,
+    builder: true,
+  });
+  const nothing = undefined;
+  const prompt = buildCrewmateSystemPrompt(
+    backend,
+    true,
+    nothing,
+    procedure,
+    nothing,
+    nothing,
+    nothing,
+    crewRunbookText(crew),
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    true,
+  );
+  return `${prompt}\n\n${crewGuideText("consent", { builder: true })}`;
+}
+
+/**
  * Prepare the packet: the builder's Careful contract and the reviewer's brief name the app's tools
  * as a crewmate reads them.
  */
@@ -184,17 +227,12 @@ export async function prepareCarefulRun(
   if (!isAbsolute(output) || below.split(sep)[0] !== "..")
     throw new Error("Use an absolute new output folder outside the working copy.");
   await mkdir(out, { recursive: false });
+  const bundled = resolve(dirname(fileURLToPath(import.meta.url)), "../../resources/runbooks");
   // The Careful contract the care runbook's skill serves to a Careful builder (INF-1868, piece 5).
   const careful = renderAppToolMentions(
-    await readFile(
-      resolve(
-        dirname(fileURLToPath(import.meta.url)),
-        "../../resources/runbooks/care/skills/careful-change/SKILL.md",
-      ),
-      "utf8",
-    ),
+    await readFile(join(bundled, "care/skills/careful-change/SKILL.md"), "utf8"),
   );
-  const instructions = `${RIGOR_SAFETY}\n\n${careful}`;
+  const instructions = `${carefulBuilderPrompt(family, bundled)}\n\n${careful}`;
   const sheet = {
     head,
     family,

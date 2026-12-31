@@ -200,10 +200,11 @@ export class PluginRecords {
     };
     if (!listing) return item;
     const stopped = said.halt === "stopped";
+    const update = !stopped && said.newer !== listing.version ? said.newer : undefined;
     return {
       ...item,
       commit: spec.slice(hash + 1),
-      ...(said.newer && said.newer !== listing.version && !stopped ? { update: said.newer } : {}),
+      ...(update ? { update, ...(said.newerNote ? { updateNote: said.newerNote } : {}) } : {}),
       ...(record.pending ? { asking: true as const } : {}),
       ...(said.withdrawn ? { withdrawn: said.withdrawn } : {}),
       ...(stopped ? { stopped: true as const } : {}),

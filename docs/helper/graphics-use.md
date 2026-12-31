@@ -35,6 +35,7 @@ It ends when its input does, even while the driver holds a read, so it never out
   and each later one waits twice as long as the one before.
 - A reading waits at most 250 ms for the answer, then goes on without it.
   A program silent for 10 seconds is ended.
+- A program that sends a line that is not whole JSON is ended, and nothing it sent after that line counts.
 - A Mac whose chip answers nothing, such as an Intel Mac, has the program ended, and started again only by the same waits.
 
 The program starts with the first reading, so the first readings after the app starts may carry no graphics figures.

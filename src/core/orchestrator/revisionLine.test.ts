@@ -51,6 +51,23 @@ describe("revisionLine", () => {
     ).toBe("Changed “Findings” and the choices");
   });
 
+  // INF-22223's approved plan gives each button a line on what its press starts, so a new line
+  // is a changed choice (docs/card-threads.md, "A quiet revision").
+  it("names the choices when only a button's line changed, never a line no person sees", () => {
+    const body = review("The export skips empty rows.", "Reviewed at 3d60118.");
+    const lined = (follows: string, more = {}) =>
+      card(body, {
+        actions: [{ ...actions[0], follows, ...more }, actions[1]] as typeof actions,
+      });
+    expect(savedEnglish(lined("The fix starts now."), lined("The fix waits for Friday."))).toBe(
+      "Changed the choices",
+    );
+    const off = { until: { kind: "word" } };
+    expect(
+      savedEnglish(lined("The fix starts now.", off), lined("The fix waits for Friday.", off)),
+    ).toBe("Changed the card; the question and its choices are unchanged");
+  });
+
   it("names a changed question", () => {
     const narrower = question.replace("Something else", "Ask me again");
     expect(

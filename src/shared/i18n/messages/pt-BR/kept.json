@@ -55,6 +55,8 @@
   "keptReview": "Aguardando revisão: a mesclagem espera {who} aprovar. Sua mesclagem está guardada e acontece assim que aprovarem.",
   "keptReviewChanges": "Mudanças solicitadas: {who} pediu mudanças, e a mesclagem espera a revisão. Sua mesclagem está guardada e acontece assim que aprovarem.",
   "keptReviewChangesUnnamed": "Mudanças solicitadas: um revisor pediu mudanças, e a mesclagem espera a revisão. Sua mesclagem está guardada e acontece assim que for aprovada.",
+  "keptReviewProject": "Aguardando revisão: as mesclagens deste projeto precisam de revisão, e ninguém aprovou esta ainda. Sua mesclagem está guardada e acontece assim que alguém aprovar.",
+  "keptReviewProjectUnread": "Aguardando revisão: as mesclagens deste projeto precisam de revisão, e o {place} não informou quem aprovou esta. Sua mesclagem está guardada e acontece assim que o app ler uma aprovação.",
   "keptReviewUnnamed": "Aguardando revisão: o {place} retém a mesclagem por uma aprovação obrigatória. Sua mesclagem está guardada e acontece assim que for aprovada.",
   "keptSignIn": "Ainda não é possível mesclar: o app precisa do login no {place}. Sua mesclagem está guardada e acontece assim que você fizer login de novo.",
   "keptUnclear": "Ainda não é possível mesclar: o {place} não deu uma resposta clara. Sua mesclagem está guardada e o app tenta de novo em breve."

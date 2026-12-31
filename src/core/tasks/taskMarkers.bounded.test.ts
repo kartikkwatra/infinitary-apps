@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import type { MarkerMatch } from "../storage/taskMarkerStore";
 import { seedProject } from "../workspace/seedProject";
 import { seedTask } from "./seedTask";
@@ -21,8 +22,8 @@ import { TaskService } from "./taskService";
  * The records of one state triple share a database: record g's tasks carry, for
  * each of the eight carrying sets c, the marker g<g>c<c>/item:1 or
  * g<g>c<c>/other:1, so a find for one record and set never reaches another's
- * tasks. Only a database's close frees the statements the app prepared on it,
- * and one database for every record held 5.8 GB of them.
+ * tasks. A database closes once its records are read, which frees the statements
+ * the app prepared on it; one database for every record held 5.8 GB of them.
  */
 
 type State = "open" | "done" | "dropped";
@@ -127,7 +128,7 @@ function build(start: number, end: number) {
 }
 
 describe("a marker finds a task through replaced-by and retry-of chains", () => {
-  it("finds exactly the tasks the rule names, with each marker's origin, in every record of three tasks", () => {
+  it("finds exactly the tasks the rule names, with each marker's origin, in every record of three tasks", async () => {
     let app = build(0, RECORDS_PER_DATABASE);
     let checked = 0;
     for (let g = 0; g < RECORDS; g++) {
@@ -163,6 +164,7 @@ describe("a marker finds a task through replaced-by and retry-of chains", () => 
           checked += 1;
         }
       }
+      await freeSpentMemory();
     }
     app.db.close();
     // 27 state triples x 27 link triples x 6 retry triples x 8 carrying sets x 2 finds.

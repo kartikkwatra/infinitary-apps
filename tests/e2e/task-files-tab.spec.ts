@@ -240,7 +240,7 @@ test("a task's Files tab gathers what its cards hold, open and past, and opens, 
       await runFromSearch(app, page, "cards.show-files");
       await expect(filesView(page)).toBeVisible();
       await pressKey(groups.nth(1).locator("[data-task-files-card-link]"), "Enter");
-      await expect(shownEntry(page).locator("[data-past-title]")).toHaveText(
+      await expect(shownEntry(page).locator("[data-card-title]")).toHaveText(
         TASK_FILES_FIRST_TITLE,
       );
     });

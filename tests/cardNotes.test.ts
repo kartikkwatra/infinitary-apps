@@ -189,9 +189,9 @@ describe("a note's place in a picture (accepted Point at plan)", () => {
     expect(refused({ box: { x: 450.5, y: 25, width: 280, height: 70 } })).toBe(true);
     expect(refused({ box: { x: -1, y: 25, width: 280, height: 70 } })).toBe(true);
     const point = { x: 40, y: 72 };
-    expect(refused({ lines: [Array(NOTE_LINE_POINTS_MAX).fill(point)] })).toBe(false);
-    expect(refused({ lines: [Array(NOTE_LINE_POINTS_MAX + 1).fill(point)] })).toBe(true);
-    expect(refused({ lines: Array(NOTE_PLACE_LINES_MAX + 1).fill([point]) })).toBe(true);
+    expect(refused({ lines: [new Array(NOTE_LINE_POINTS_MAX).fill(point)] })).toBe(false);
+    expect(refused({ lines: [new Array(NOTE_LINE_POINTS_MAX + 1).fill(point)] })).toBe(true);
+    expect(refused({ lines: new Array(NOTE_PLACE_LINES_MAX + 1).fill([point]) })).toBe(true);
     expect(refused({ lines: [[]] })).toBe(true);
   });
 

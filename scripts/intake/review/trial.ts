@@ -2,8 +2,8 @@
  * Past versions of outside pull requests as they stood at a moment, for a trial of GitHub's review
  * against answers people already gave (docs/outside-intake.md, "Reviewed on GitHub", "A trial"). What
  * was said, labeled, closed or merged after the moment would show the reader the answer, so
- * every read here leaves it out or refuses the version. One thing is today's: the titles of the other
- * open pull requests (`openAt`). It decides nothing and writes nothing.
+ * every read here leaves it out or refuses the version. Two things are today's: the titles of the other
+ * open pull requests (`openAt`), and the account GitHub links each commit to. It decides nothing and writes nothing.
  */
 
 import { ACCEPTED } from "../../intake-labels.mjs";
@@ -99,7 +99,7 @@ export function asItStood(gh: GitHubReader, edits: Edits, { number, head, at }: 
       return gh.calls;
     },
     async read(path) {
-      if (/^\/\{repo\}\/collaborators\/[^/]+\/permission$/.test(path)) return gh.read(path);
+      if (/^\/\{repo\}\/collaborators\/[^/]+\/permission$/.test(path) || /^\/\{repo\}\/commits\/[0-9a-f]{40}$/.test(path)) return gh.read(path);
       if (path === `/{repo}/pulls/${number}`) {
         const pull = await gh.read(path);
         // Named one by one: GitHub's other fields say what the pull request is now.

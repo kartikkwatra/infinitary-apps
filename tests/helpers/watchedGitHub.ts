@@ -56,6 +56,37 @@ export type WatchedRunFixture = {
   answeredAs?: number;
 };
 
+/** What a pull request's own page says, over both of GitHub's readings of it. */
+export type PullFixture = {
+  updated: string;
+  state: "open" | "closed";
+  merged: boolean;
+  draft: boolean;
+  title: string;
+  base: string;
+  mergeState: "clean" | "unstable" | "dirty" | "behind" | "blocked" | "unknown";
+  /** GraphQL answers null for it, as for an item it left out. */
+  leftOut: boolean;
+  /** REST still answers this merge state: GitHub's servers catch up with one another in a moment. */
+  restMergeState?: PullFixture["mergeState"];
+  /** GraphQL says its version holds this many check suites, past the page it answered. */
+  suites?: number;
+  /** A check of another app, whose suite keeps its last update when the check moves (Vercel's, Dec 30, 2026). */
+  otherApp?: { conclusion: string | null; ended: string | null };
+  /** GraphQL says the other app's suite holds this many checks, past the page it answered. */
+  otherChecks?: number;
+};
+
+const OTHER_SUITE = 141_456_437_715;
+const otherAppsCheck = (check: NonNullable<PullFixture["otherApp"]>) => ({
+  id: 161_793_200_647,
+  name: "Vercel Agent Approval",
+  status: check.conclusion ? "completed" : "in_progress",
+  conclusion: check.conclusion,
+  started_at: CREATED,
+  completed_at: check.ended,
+});
+
 export const OWNER = "acme";
 export const PROJECT = "meter";
 /** Where GitHub's signed redirect leads a log's reader; its reads count toward no limit. */
@@ -119,7 +150,13 @@ export function watchedGitHub(
     limits?: GitHubLimits;
     /** A job's stored log, by its storage path. */
     log: (path: string) => string;
+    /** What a pull request's page says past an open one's that nobody touched, by its number. */
+    pulls: Record<number, Partial<PullFixture>>;
+    /** The checks a rule set on the base branch requires. */
+    required: string[];
   } = {
+    pulls: {},
+    required: [],
     refuse: () => undefined,
     log: (path) => `2026-12-25T21:00:50Z log of job ${path.slice(1)}`,
     statuses: {},
@@ -136,18 +173,35 @@ export function watchedGitHub(
           },
         ]
       : [];
-  const pull = (run: WatchedRunFixture) => ({
-    number: run.pull,
-    html_url: `${PAGE}/pull/${run.pull}`,
-    title: "Keep the round together",
-    body: null,
+  const pullState = (number: number | undefined): PullFixture => ({
+    updated: CREATED,
     state: "open",
     merged: false,
-    head: { ref: run.branch, sha: run.head, repo: repository },
-    base: { ref: "main" },
-    mergeable: true,
-    mergeable_state: "clean",
+    draft: false,
+    title: "Keep the round together",
+    base: "main",
+    mergeState: "clean",
+    leftOut: false,
+    ...control.pulls[number ?? 0],
   });
+  const pull = (run: WatchedRunFixture) => {
+    const is = pullState(run.pull);
+    const mergeState = is.restMergeState ?? is.mergeState;
+    return {
+      number: run.pull,
+      html_url: `${PAGE}/pull/${run.pull}`,
+      title: is.title,
+      body: null,
+      state: is.state,
+      merged: is.merged,
+      ...(is.draft ? { draft: true } : {}),
+      updated_at: is.updated,
+      head: { ref: run.branch, sha: run.head, repo: repository },
+      base: { ref: is.base },
+      mergeable: mergeState === "unknown" ? null : mergeState !== "dirty",
+      mergeable_state: mergeState,
+    };
+  };
 
   const stepsOf = (job: WatchedJob) => [
     { name: "Set up job", status: "completed", conclusion: "success", number: 1 },
@@ -193,6 +247,7 @@ export function watchedGitHub(
   function rest(path: string): unknown {
     const url = new URL(path, "https://api.github.com");
     const at = url.pathname.slice(REPO.length);
+    if (at === "") return { ...repository, default_branch: "main" };
     const one = /^\/actions\/runs\/(\d+)(\/jobs)?$/.exec(at);
     if (one) {
       const run = runs().find((item) => item.id === Number(one[1]));
@@ -240,17 +295,37 @@ export function watchedGitHub(
           })),
         )
         .sort((a, b) => b.id - a.id);
-      return { total_count: checks.length, check_runs: checks };
+      const others = runs()
+        .filter((run) => run.head === commit[1])
+        .flatMap((run) => pullState(run.pull).otherApp ?? [])
+        .map((check) => ({
+          ...otherAppsCheck(check),
+          check_suite: { id: OTHER_SUITE },
+          app: { slug: "vercel" },
+          pull_requests: [],
+        }));
+      return {
+        total_count: checks.length + others.length,
+        check_runs: [...checks, ...others],
+      };
     }
     const branch = /^\/git\/ref\/heads\/(.+)$/.exec(at);
     if (branch) {
       const name = decodeURIComponent(branch[1] as string);
-      const run = runs().findLast((item) => item.branch === name);
+      const run =
+        runs().findLast((item) => item.branch === name) ??
+        (name === "main" ? { head: "d".repeat(40) } : undefined);
       return run && { ref: `refs/heads/${name}`, object: { type: "commit", sha: run.head } };
     }
     if (at === "/pulls") {
       const named = url.searchParams.get("head");
-      const run = runs().findLast((item) => item.pull && `${owner}:${item.branch}` === named);
+      const open = url.searchParams.get("state") === "open";
+      const run = runs().findLast(
+        (item) =>
+          item.pull &&
+          `${owner}:${item.branch}` === named &&
+          !(open && pullState(item.pull).state !== "open"),
+      );
       return run ? [pull(run)] : [];
     }
     const numbered = /^\/pulls\/(\d+)$/.exec(at);
@@ -258,7 +333,13 @@ export function watchedGitHub(
       const run = runs().findLast((item) => item.pull === Number(numbered[1]));
       return run && pull(run);
     }
-    if (at.startsWith("/rules/branches/") || at.endsWith("/annotations")) return [];
+    if (at.startsWith("/rules/branches/"))
+      return control.required.map((context) => ({
+        type: "required_status_checks",
+        parameters: { required_status_checks: [{ context }] },
+      }));
+    if (at.startsWith("/branches/")) return { name: at.slice("/branches/".length) };
+    if (at.endsWith("/annotations")) return [];
     return undefined;
   }
 
@@ -351,6 +432,89 @@ export function watchedGitHub(
               },
             };
     }
+    for (const [, alias, id] of query.matchAll(/(i\d+): pullRequest\(number: (\d+)\)/g)) {
+      const at = runs().filter((run) => run.pull === Number(id));
+      const [run] = at;
+      const is = pullState(Number(id));
+      items[alias as string] =
+        !run || is.leftOut
+          ? null
+          : {
+              number: run.pull,
+              state: is.merged ? "MERGED" : upper(is.state),
+              isDraft: is.draft,
+              updatedAt: is.updated,
+              headRefOid: run.head,
+              baseRefName: is.base,
+              reviewDecision: null,
+              mergeStateStatus: upper(is.mergeState),
+              commits: {
+                nodes: [
+                  {
+                    commit: {
+                      oid: run.head,
+                      status: {
+                        contexts: (
+                          (control.statuses[run.head] ?? []) as Record<string, string>[]
+                        ).map((status) => ({
+                          context: status.context,
+                          state: upper(status.state ?? null),
+                          createdAt: status.created_at,
+                        })),
+                      },
+                      checkSuites: {
+                        totalCount: is.suites ?? at.length + (is.otherApp ? 1 : 0),
+                        nodes: [
+                          ...at.map((own) => ({
+                            id: `CS_${own.suite}`,
+                            app: { slug: "github-actions" },
+                            status: upper(own.status),
+                            conclusion: upper(own.conclusion),
+                            updatedAt: own.updated,
+                          })),
+                          ...(is.otherApp
+                            ? [
+                                {
+                                  id: `CS_${OTHER_SUITE}_${id}`,
+                                  app: { slug: "vercel" },
+                                  status: "COMPLETED",
+                                  conclusion: "SUCCESS",
+                                  updatedAt: CREATED,
+                                },
+                              ]
+                            : []),
+                        ],
+                      },
+                    },
+                  },
+                ],
+              },
+            };
+    }
+    if (query.includes("nodes(ids:"))
+      items.nodes = [...query.matchAll(/"CS_\d+_(\d+)"/g)].map(([node, number]) => {
+        const is = pullState(Number(number));
+        const check = is.otherApp && otherAppsCheck(is.otherApp);
+        return {
+          id: JSON.parse(node),
+          checkRuns: {
+            totalCount: is.otherChecks ?? (check ? 1 : 0),
+            nodes: check
+              ? [
+                  {
+                    databaseId: check.id,
+                    name: check.name,
+                    status: upper(check.status),
+                    conclusion: upper(check.conclusion),
+                    startedAt: check.started_at,
+                    completedAt: check.completed_at,
+                    detailsUrl: "https://vercel.com/acme/meter",
+                  },
+                ]
+              : [],
+          },
+        };
+      });
     return {
       data: {
         ...(query.includes("rateLimit { cost }") ? { rateLimit: { cost } } : {}),

@@ -45,6 +45,7 @@ import {
   crewScriptAnswer,
   MOCK_CLAUDE_HELD_PROGRESS,
 } from "./crewScripts";
+import { asDeclared, withFollowsLines } from "./mockCardFields";
 import { MOCK_MODEL_ID } from "./mockModels";
 import {
   contextRepos,
@@ -82,41 +83,6 @@ export const SCRIPT_CARD_TITLES = {
   runaway: "Runaway probe",
   figure: "Figure probe",
 } as const;
-
-/**
- * The risk every mock crewmate declares on its completion decision
- * (FI3-1128; docs/card-authoring.md "The risk chart"): the real emit_card
- * refuses a merge card without one, so a scripted crewmate call that
- * merges and names none is given this one on the wire, as a crewmate is
- * told to give its own. A saved-story card takes its risk from that story instead.
- */
-export const MOCK_RISK = {
-  blast: { level: "medium", why: "The meter and its settings row" },
-  behavior: { level: "low", why: "Corrects how the meter reads" },
-  undo: { level: "low", why: "A revert restores the old meter" },
-  evidence: { level: "medium", why: "The meter test" },
-  sensitivity: { level: "low", why: "No sign-in, data or release code" },
-  novelty: { level: "low", why: "Edits the existing reading" },
-  deps: { level: "low", why: "Nothing added" },
-} as const;
-
-function withDeclaredRisk(call: ScriptedCall): ScriptedCall {
-  if (call.name !== "emit_card") return call;
-  // Named, not narrowed: the live tool set is a union too wide for the
-  // compiler to narrow by name alone.
-  const args = call.args as ScriptedArgs<"emit_card">;
-  const merges = args.actions?.some((action) => action.effect?.kind === "merge");
-  return merges && (!("presentation" in args) || args.presentation === undefined)
-    ? ({
-        ...call,
-        args: {
-          ...args,
-          risk: ("risk" in args ? args.risk : undefined) ?? MOCK_RISK,
-          required_actions: args.required_actions ?? [],
-        },
-      } as ScriptedCall)
-    : call;
-}
 
 /**
  * Delivery rigor, phase 1 (the standard tier): a spawn whose title carries
@@ -682,17 +648,18 @@ export async function startMockProvider(
           /** Where these calls stand in the answer a script gave: this request's own, or an earlier one's. */
           place = { request: requestNumber, index: 0 },
         ) => {
-          // A crewmate's completion decision carries its risk, as the real
-          // tool asks; the Firstmate's cards carry none. The mock first
-          // mate's own answers name the captain's message they answer, as
-          // the prompt asks beside any wake (INF-11307); a spec's scripted
-          // calls go as written.
+          // Every choice carries its line, and a crewmate's completion
+          // decision its risk, as the real tool asks; the Firstmate's cards
+          // carry no risk. The mock first mate's own answers name the
+          // captain's message they answer, as the prompt asks beside any
+          // wake (INF-11307); a spec's scripted calls name only what the
+          // spec named.
           const spoken = isFirstmate
             ? (asWritten || !captainAsk
                 ? scripted
                 : scripted.map((call) => namingAsk(call, captainAsk))
-              ).map(withDeclaredKind)
-            : scripted.map(withDeclaredRisk);
+              ).map((call) => withFollowsLines(withDeclaredKind(call)))
+            : scripted.map(asDeclared);
           const served = spoken.map((call) => asServed(rawBody, call, isFirstmate));
           // Pi runs the shell calls of one answer at once, so two commands of a
           // batch race: its calls go one by one, in the order the script wrote.

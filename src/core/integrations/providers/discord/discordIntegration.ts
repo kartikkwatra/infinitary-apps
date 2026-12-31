@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { CustomNetworkMode } from "../../../pi/customApiPolicy";
 import { httpSecretBroker } from "../../../secrets/httpBroker";
 import type { IntegrationBinding, IntegrationConnection, IntegrationKeyField } from "../../binding";
+import { EndingKeys } from "../../endingKeys";
 import type { IntegrationKeys } from "../../secrets";
 import { heldApiFetch } from "../mcp/guardedFetch";
 import {
@@ -72,6 +73,8 @@ const botSchema = z.strictObject({
 });
 type SavedBot = z.infer<typeof botSchema>;
 const fileSchema = z.strictObject({ bots: z.array(botSchema) });
+/** A token no bot names once its write is through, still to leave Secrets (`EndingKeys`). */
+const endingSchema = z.strictObject({ token: z.string().min(1).max(256) });
 
 export type DiscordIntegrationOptions = {
   root: string;
@@ -86,6 +89,8 @@ export type DiscordIntegrationOptions = {
 };
 
 export type DiscordBinding = IntegrationBinding & {
+  /** Once at start: forget the tokens an earlier run could not (`EndingKeys`). */
+  moveKeys: () => Promise<void>;
   /** Check a pasted token with Discord and keep its bot's row; a Discord row is only ever added this way. */
   add: NonNullable<IntegrationBinding["add"]>;
   /** Keep a new token for a row whose token Discord refused; it must be the same bot's. */
@@ -170,6 +175,26 @@ export function discordIntegration(options: DiscordIntegrationOptions): DiscordB
     // The caller's promise carries a failed write; the queue only keeps the order.
     saving = written.catch(() => undefined);
     return written;
+  };
+  const endings = new EndingKeys<z.infer<typeof endingSchema>>({
+    root: options.root,
+    file: "discord-ending.json",
+    schema: z.strictObject({ endings: z.array(endingSchema) }),
+    keys: options.keys,
+    refsOf: ({ token }) => [token],
+    named: (ref) => (kept.whole ? kept.bots.some((bot) => bot.token === ref) : undefined),
+  });
+  /**
+   * Run a write that changes which tokens the bots name, then forget each of
+   * these tokens no bot names after it, whether the write went through or not.
+   */
+  const ending = async (tokens: readonly string[], change: () => Promise<void>): Promise<void> => {
+    const begun = tokens.map((token) => endings.begin({ token }));
+    try {
+      await change();
+    } finally {
+      for (const one of begun) await endings.end(one);
+    }
   };
   const changeOne = (id: string, change: (bot: SavedBot) => SavedBot) => (bots: SavedBot[]) =>
     bots.map((bot) => (bot.id === id ? change(bot) : bot));
@@ -437,13 +462,7 @@ export function discordIntegration(options: DiscordIntegrationOptions): DiscordB
     // i18n-exempt: never reached with fewer than 99 bots
     if (id === undefined) throw new Error("Too many Discord bots.");
     const ref = await keep(tokenLabel(found.bot.name), token);
-    try {
-      await write((bots) => [...bots, { id, token: ref, ...found }]);
-    } catch (error) {
-      // A forget refused now leaves the entry for Forget on the Secrets page.
-      await options.keys.forgetHidden(ref).catch(() => false);
-      throw error;
-    }
+    await ending([ref], () => write((bots) => [...bots, { id, token: ref, ...found }]));
     options.changed();
     return id;
   };
@@ -457,16 +476,19 @@ export function discordIntegration(options: DiscordIntegrationOptions): DiscordB
     const ref = await keep(tokenLabel(found.bot.name), value);
     holds.forget(id);
     unreachable.delete(id);
-    await update(id, (saved) => {
-      const { signedOut: _out, ...rest } = saved;
-      return {
-        ...rest,
-        ...found,
-        token: ref,
-        ...(found.team && saved.team?.you ? { team: { ...found.team, you: saved.team.you } } : {}),
-      };
-    });
-    await options.keys.forgetHidden(bot.token).catch(() => false);
+    await ending([bot.token, ref], () =>
+      update(id, (saved) => {
+        const { signedOut: _out, ...rest } = saved;
+        return {
+          ...rest,
+          ...found,
+          token: ref,
+          ...(found.team && saved.team?.you
+            ? { team: { ...found.team, you: saved.team.you } }
+            : {}),
+        };
+      }),
+    );
   };
 
   const check = async (id: string): Promise<void> => {
@@ -544,6 +566,10 @@ export function discordIntegration(options: DiscordIntegrationOptions): DiscordB
 
   return {
     kind: "discord",
+    moveKeys: async () => {
+      await loaded;
+      await endings.endLeft();
+    },
     fence: DISCORD_DATA_FENCE,
     keyField,
     connections: () => read().map(connectionOf),
@@ -555,11 +581,11 @@ export function discordIntegration(options: DiscordIntegrationOptions): DiscordB
       await loaded;
       const bot = read().find((each) => each.id === id);
       if (!bot) return;
-      await write((bots) => bots.filter((each) => each.id !== id));
-      holds.forget(id);
-      unreachable.delete(id);
-      // A forget refused now leaves the entry for Forget on the Secrets page.
-      await options.keys.forgetHidden(bot.token).catch(() => false);
+      await ending([bot.token], async () => {
+        await write((bots) => bots.filter((each) => each.id !== id));
+        holds.forget(id);
+        unreachable.delete(id);
+      });
       options.changed();
     },
     call: async (id, action, input) => {

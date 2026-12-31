@@ -19,6 +19,7 @@
   "projectsFolderNotBundled": "無法打包 {path}：{reason}。",
   "projectsForgeAccountUpdate": "必須先更新 {name}，它才能處理在程式碼主機上使用多個帳號之一的專案。",
   "projectsHost": "專案的主機",
+  "projectsLeftCopyStays": "這個任務留在 {copy} 的工作副本屬於另一個存放庫，無法先儲存並移除，所以任務沒有開始：{error}",
   "projectsMoveAfterNew": "單獨的專案（{key}）",
   "projectsMoveAfterRevive": "重新成為單獨的專案（{key}）",
   "projectsMoveApply": "套用移動",

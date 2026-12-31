@@ -125,6 +125,12 @@ Il pilote votre second comme le fait un autre ordinateur.
 Si l’app Tailscale est déjà ouverte sur cet ordinateur, appuyez sur **Obtenir mon adresse** au lieu de vous connecter.
 Un téléphone ou un ordinateur qui ne peut pas ouvrir l’adresse a lui aussi besoin de l’app Tailscale, connectée au même compte.
 
+Pour ouvrir l’adresse sur un appareil sans Tailscale, activez **Autoriser tout appareil à ouvrir votre adresse web** à côté d’elle.
+Tant que c’est activé, des inconnus peuvent aussi atteindre la page de votre second, mais seul un navigateur que vous connectez avec un code à usage unique peut entrer.
+La première fois, cela peut prendre jusqu’à dix minutes.
+Désactivez-le au même endroit, ou sous **Navigateurs** une fois le panneau fermé.
+Si l’adresse vient de l’app Tailscale, un navigateur connecté pendant que c’était activé a besoin d’un nouveau lien une fois que vous l’avez désactivé.
+
 Pour utiliser un navigateur sur l’ordinateur où vit votre second, appuyez là-bas sur **Ouvrir**, en bas du même panneau.
 Tailscale n’est pas nécessaire pour cela.
 
@@ -221,6 +227,7 @@ Connectez-le à un abonnement dans Réglages → **Intelligence**, où les conne
 Confiez-lui ensuite un projet.
 
 Dans Réglages → **Projets**, ouvrez un projet et réglez **S’exécute sur** : **Automatiquement**, **Cet ordinateur**, c’est-à-dire l’ordinateur où vit votre second, ou l’un de **Vos ordinateurs**.
+Ce peut aussi être une **Sandbox cloud** chez un fournisseur que vous avez connecté (voir [Sandbox cloud](/fr/projects/#cloud-sandboxes)).
 Tant que cet ordinateur est hors de portée, les tâches du projet attendent, et ne s’exécutent jamais sur l’ordinateur où vit votre second à la place.
 
 Un projet qui n’existe que sur l’ordinateur où vit votre second peut aussi s’exécuter sur vos autres ordinateurs.
@@ -278,7 +285,8 @@ Les exécutions déjà en cours continuent dans les deux cas.
 Après la mise à jour qui l’a ajouté, un ordinateur dont l’équipage avait des exécutions en attente ou en cours l’a gardé activé ; les autres commencent avec lui désactivé.
 
 Quand un autre ordinateur peut prendre ce travail maintenant, il n’attend pas des heures.
-Quand une exécution attend depuis 30 minutes, l’app déplace sa tâche vers un ordinateur qui prend du travail, est dans ses horaires, n’a aucune exécution lourde et a de la place pour elle, sauf si vous avez choisi ou gardé l’ordinateur de la tâche ou si vos consignes disent autre chose.
+Quand une exécution attend depuis 30 minutes, l’app déplace sa tâche vers un ordinateur qui prend du travail, a encore plus de 30 minutes dans ses horaires, n’a aucune exécution lourde en attente et a de la place pour elle, sauf si vous avez choisi ou gardé l’ordinateur de la tâche ou si vos consignes disent autre chose.
+Cet ordinateur peut déjà exécuter quelque chose, tant que son propre **Planificateur de ressources système** est activé ; s’il est désactivé, seul un ordinateur sans aucune exécution lourde prend la tâche.
 Elle se déplace à la fin de son tour, son exécution garde sa place dans la file, et l’**Activité** de la tâche dit combien de temps elle a attendu et où elle est allée.
 
 ## Espace disque sur un ordinateur qui exécute des tâches {#disk-space-on-a-computer-that-runs-work}
@@ -336,6 +344,11 @@ Pour emporter vos [Secrets](/fr/secrets/#when-your-first-mate-moves), confirmez 
 Ce que cet ordinateur exécutait déjà pour vous revient à votre second : ses abonnements, ses autres connexions et ses tâches, si bien qu’il reste un seul ordinateur dans votre liste.
 Si votre second s’y est installé avec une version antérieure, il fait de même au premier démarrage après une mise à jour, et Activité le dit une fois ; s’il n’y arrive pas, la ligne de cet ordinateur dans Réglages → **Appareils** le dit, son travail continue comme avant, et votre second réessaie après sa prochaine mise à jour.
 Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, **Chercher de l’espace à libérer** sous cette ligne demande à votre second d’y regarder ; sa carte liste ce qui peut partir, et rien n’est supprimé sans votre choix.
+
+Pendant que le déplacement se termine là-bas, Infinitary n’ouvre sur le nouvel ordinateur qu’une fenêtre disant que votre second s’y déplace ; rouvrez-le dans quelques minutes.
+Si le déplacement ne peut pas se terminer, le nouvel ordinateur annule ce que le déplacement a changé, et votre second redémarre là où il était.
+Quand un programme y a ouvert un fichier dont cela a besoin, les deux ordinateurs nomment le fichier : fermez ce programme, et le nouvel ordinateur continue tout seul.
+Tout ce que votre second y a écrit avant cela est conservé, jamais supprimé, et l’ordinateur qu’il a quitté nomme le dossier.
 
 ## Garder une copie sur un autre ordinateur {#keep-a-copy-on-another-computer}
 
@@ -403,7 +416,8 @@ Les fusions, les envois et les utilisations de secret attendent votre choix, et 
 ## Comment les ordinateurs se trouvent {#how-computers-find-each-other}
 
 Sur l’ordinateur où vit votre second, Réglages → **Appareils** affiche **Comment les autres appareils trouvent cet ordinateur** : **Sur ce réseau** et **Sur votre réseau privé**.
-**Par Internet** indique « Jamais. Infinitary n’ouvre pas cet ordinateur à Internet. »
+**Par Internet** indique qu’Infinitary n’ouvre cet ordinateur à Internet que lorsque **Autoriser tout appareil à ouvrir votre adresse web** est activé.
+C’est désactivé tant que vous ne l’activez pas ; une fois activé, des inconnus peuvent atteindre cette page, mais seul un navigateur que vous connectez avec un code à usage unique peut entrer.
 Pour piloter votre second depuis ailleurs, placez les deux ordinateurs sur le même réseau privé.
 
 ### Joindre votre second à une autre adresse {#reach-your-first-mate-at-another-address}

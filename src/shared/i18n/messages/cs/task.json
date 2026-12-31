@@ -1,6 +1,7 @@
 {
   "taskBacklogCrewStopped": "Jeho člen posádky tento úkol zastavil a přesunul do backlogu: {why}. Čeká na: {until}. Jeho práce zůstává zachována.",
   "taskBacklogReviewStopped": "Jeho posouzení {review} tento úkol zastavilo a přesunulo do backlogu: {why}. Čeká na: {until}. Jeho práce zůstává zachována.",
+  "taskBacklogSavedPlan": "Tento plán je uložený. Čeká v backlogu, dokud ho znovu neotevřete.",
   "taskBacklogStartedOnReason": "Váš první důstojník tento úkol znovu spustil z backlogu: {reason}. Jeho člen posádky pokračuje ve stejné konverzaci.",
   "taskBacklogStartedOnReasonHeld": "Váš první důstojník tento úkol znovu spustil z backlogu: {reason}. Aplikace se během jeho kola dvakrát nečekaně ukončila, takže kolo zůstává zadržené, dokud ho váš první důstojník nenasměruje, nespustí znovu nebo nepřesune.",
   "taskBacklogStartedOnWords": "Váš první důstojník tento úkol na základě vašich slov znovu spustil z backlogu: „{words}“. Jeho člen posádky pokračuje ve stejné konverzaci.",
@@ -165,6 +166,7 @@
   "taskHoldCostLimit": "limit nákladů",
   "taskHoldDecisions": "otevřená rozhodnutí",
   "taskHoldLoadLine": "fronta náročných běhů",
+  "taskHoldOtherBranch": "větev, do které jde její práce",
   "taskHoldParts": "otevřené části",
   "taskHoldProof": "důkaz doručení",
   "taskHoldRetired": "zadržení, které už neexistuje",
@@ -291,10 +293,17 @@
   "taskRecordRenewedTools": "Přešel do nové konverzace, protože se změnily nástroje, se kterými začala ta předchozí. Předchozí konverzace zůstává zachována.",
   "taskRecordRenewedUpdate": "Přešel do nové konverzace, protože se aplikace aktualizovala. Předchozí konverzace zůstává zachována.",
   "taskRecordStartAgainRoom": "Znovu se spouští sám: předplatné, na kterém běží, teď má volný limit",
+  "taskReopenPlanAsk": "Znovu otevřít plán úkolu {key}? Jeho karta se vrátí s vašimi dřívějšími volbami. Nic se nevytvoří, dokud na ní nezvolíte.",
+  "taskReopenPlanDetail": "Jeho karta se vrátí s vašimi dřívějšími volbami. Zatím se nic nevytvoří.",
+  "taskReopenPlanDone": "Plán úkolu {key} je znovu otevřený. Jeho karta se vrací.",
+  "taskReopenPlanFirst": "Tento plán je uložený. Chcete-li pokračovat, znovu ho otevřete.",
+  "taskReopenedPlanFirstmate": "Váš první důstojník znovu otevřel tento plán. Jeho karta je zpět a nic se nevytvoří, dokud na ní nezvolíte.",
+  "taskReopenedPlanYou": "Tento plán je na váš pokyn znovu otevřený. Jeho karta je zpět a nic se nevytvoří, dokud na ní nezvolíte.",
   "taskStartAnywayCritical": "{computer} má kriticky málo paměti. Spuštění tohoto úkolu ho může zpomalit.",
   "taskStartAnywayMemory": "{computer} má málo volné paměti. Spuštění tohoto úkolu ho může zpomalit.",
   "taskStartAnywayProcessor": "{computer} je zaneprázdněný jinou prací. Spuštění tohoto úkolu ho může zpomalit.",
   "taskStartAnywayWarning": "{computer} má málo paměti. Spuštění tohoto úkolu ho může zpomalit.",
+  "taskStartWaitsBudget": "{task} čeká na rozpočet {budget} u poskytovatele {provider} na počítači {name}, který se obnoví v {time}. Potom se spustí sám a {here} ho nikdy nepřevezme.",
   "taskStartWaitsTag": "Úkol {task} zatím nelze spustit: spustí se, až některý z tagů jeho projektu bude obsahovat veškerou sloučenou práci, na kterou čeká.",
   "taskStartWithFirstmate": "Úkol {task} už má váš první důstojník: udělá ho vlastními nástroji, takže ho žádný člen posádky nespouští.",
   "taskStatusAnswerReady": "Odpověď připravena",
@@ -324,6 +333,7 @@
     "other": "Práci dělá jeho {count} částí"
   },
   "taskStatusRunningOnGithub": "Běží na GitHubu",
+  "taskStatusSavedPlan": "Uložen, dokud plán znovu neotevřete",
   "taskStatusStartedInBacklog": "Spuštěn. Práce čeká, až stisknete „Spustit“",
   "taskStatusStartsOnStart": "Spustí se, až stisknete „Spustit“",
   "taskStatusStartsWhenReady": "Spustí se sám, až bude připraven",
@@ -396,6 +406,7 @@
   "taskWaitBackgroundRunningSince": "Práce na pozadí, běží od {time}",
   "taskWaitBackgroundWork": "Práce na pozadí",
   "taskWaitBacklog": "Čeká na „Spustit“",
+  "taskWaitBudget": "Rozpočet {budget} u poskytovatele {provider}",
   "taskWaitChainUntil": "Čeká na úkol {on}. Úkol {end} čeká do {time}",
   "taskWaitChainUpdate": "Čeká na úkol {on}. Úkol {end} čeká na aktualizaci aplikace",
   "taskWaitChainVia": "Čeká na úkol {on}, ten čeká na úkol {end}",
@@ -421,5 +432,6 @@
   "taskWaitOnUntil": "Čeká na úkol {on}, ten čeká do {time}",
   "taskWaitOnUpdate": "Čeká na úkol {on}, ten čeká na aktualizaci aplikace",
   "taskWaitScheduledContinuation": "Naplánované pokračování",
-  "taskWaitScheduledStart": "Naplánované spuštění"
+  "taskWaitScheduledStart": "Naplánované spuštění",
+  "taskWaitsBudgetThere": "{task} čeká na rozpočet {budget} u poskytovatele {provider} na počítači {name}, který se obnoví v {time}."
 }

@@ -1288,6 +1288,8 @@ export class CrewSteer {
     if (record?.status !== "active" || record.backlogSince == null) return;
     const once = `backlog-news:${record.backlogSince}`;
     if (this.core.options.inbox.woken(taskId, once)) return;
+    // A saved plan waits for the captain alone; its crewmate reads the news once it reopens.
+    if (this.core.cards.putOffs.savedOn(taskId).length > 0) return;
     this.core.routeCrewEvent(
       taskId,
       {

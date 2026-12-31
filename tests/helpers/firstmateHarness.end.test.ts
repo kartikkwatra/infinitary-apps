@@ -8,9 +8,13 @@
 import { expect, it, onTestFinished, vi } from "vitest";
 import { notifyProse, setup } from "./firstmateHarness";
 
-it("waits at the end of a case for a conversation its last wake is still opening", async () => {
+it.each([
+  { made: "the case's only first mate", earlier: 0 },
+  { made: "a first mate made after another", earlier: 1 },
+])("waits at the end of a case for a conversation $made is still opening", async ({ earlier }) => {
   // Vitest runs these last in, first out: this one, registered before the harness's, runs after it.
   onTestFinished(() => expect(h.agent.conversationBusy()).toBe(false));
+  for (let n = 0; n < earlier; n += 1) setup({ silent: true });
   let open = () => {};
   const opened = new Promise<void>((resolve) => {
     open = resolve;

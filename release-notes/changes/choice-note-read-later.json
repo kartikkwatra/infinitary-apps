@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "choice-note-read-later",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Your first mate can look up a note you sent with a card's button",
+      "body": "When you press a card's button with a note on it, your first mate can now read that note again later, with where you wrote it, from the card. On an automation's card it can also read it from the card of the task whose row you wrote in. Before, only the conversation that received your choice held the note, so when you asked about it days later, your first mate had nowhere to check where you wrote it.",
+      "noPicture": "No screen changes: what your first mate and crewmates can read of a card changes.",
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

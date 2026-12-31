@@ -137,6 +137,8 @@ Pide a tu primer oficial que copie un manual incluido, como «Copia Common workf
 1. Tu primer oficial copia el manual entero en **Tu carpeta de manuales**, con un nombre nuevo.
 2. La copia aparece en **Tuyos** y empieza desactivada, así que todavía no cambia nada.
 3. Cambia la copia tú mismo, o pide a tu primer oficial que la cambie.
+   Testing rules, Rigor levels y Commit and PR naming guardan reglas aparte, más cortas, para los tripulantes que cambian tus proyectos, en los archivos cuyo nombre empieza por `builder`.
+   Haz tu cambio también ahí, o esos tripulantes no lo seguirán.
 4. Activa la copia.
    El manual incluido se desactiva al mismo tiempo.
 

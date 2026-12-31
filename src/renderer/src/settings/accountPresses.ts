@@ -25,6 +25,8 @@ export const ACCOUNT_DRAWS = {
       accounts.map((account) =>
         account.providerId === providerId ? { ...account, pinned: account.id === id } : account,
       ),
+  /** The address's refusal goes; the next message is the attempt. */
+  tryAgain: (id: string) => on(id, (account) => ({ ...account, cutOff: undefined })),
   keepGoing: (id: string, keepsGoing: boolean) =>
     on(id, (account) => ({ ...account, keepGoingOnCredits: keepsGoing || undefined })),
   setUseSavedResets: (id: string, uses: boolean) =>

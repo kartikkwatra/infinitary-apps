@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-refresh-in-turns",
+      "reason": "The minute's refresh of every open card's facts runs over several turns of the main process instead of one, so it no longer holds it for about 60 ms with some 95 cards open; every card reads the same as before."
+    }
+  ]
+}

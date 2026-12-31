@@ -137,8 +137,13 @@ describe("a new body a first mate sends a step's card", () => {
           ...(withActions
             ? {
                 actions: [
-                  { id: "published", label: "I published it", default: true },
-                  { id: "later", label: "Not now" },
+                  {
+                    id: "published",
+                    label: "I published it",
+                    follows: "Its author takes it from here.",
+                    default: true,
+                  },
+                  { id: "later", label: "Not now", follows: "Its author takes it from here." },
                 ],
               }
             : {}),

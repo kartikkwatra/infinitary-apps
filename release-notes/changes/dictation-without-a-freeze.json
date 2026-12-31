@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "dictation-without-a-freeze",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "Dictation no longer loads its speech model twice",
+      "body": "The part of Infinitary that turns speech into text loaded a second copy of its speech model that it never used. Clearing that copy could hold up your words for several seconds, often on the first dictation after a break. It now loads the model once. In a test of that part alone on one Mac, a short clip became text in about 1 second instead of up to 8, and the part held 2.8 GB of memory instead of 4.1 GB. Other computers were not measured.",
+      "noPicture": "Nothing looks different; the change is in how the speech model is loaded.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

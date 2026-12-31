@@ -13,11 +13,13 @@ import { formatDurationShort } from "@shared/durationWords";
 import { englishOf } from "@shared/i18n/said";
 import { LOAD_COMMAND, type LoadRun } from "@shared/load";
 import { isMacosQuestion, MACOS_QUESTIONS } from "@shared/macosQuestions";
+import { clockTime } from "@shared/quota";
 import { JOB_ID } from "../jobs/jobManager";
 import { capWithOverflow } from "../overflow";
 import type { CaptureStopFacts } from "../placed/captureStopNotices";
 import type { CrewMemoryFacts } from "../placed/crewMemoryNotices";
 import type { GraphicsRunFacts } from "../placed/graphicsRunNotice";
+import type { MemoryStopFacts } from "../placed/memoryStopNotices";
 import { ASK_TIMES, overMemoryBytes } from "../placed/overAsk";
 import type { OverAskFacts } from "../placed/overAskNotice";
 import type { QuestionEndedFacts } from "../placed/privacyWaitNotices";
@@ -46,6 +48,7 @@ export type JobFacts =
    * stopped one of them, on a Linux computer (#480); the app stopped nothing.
    */
   | CrewMemoryFacts
+  | MemoryStopFacts
   | CaptureStopFacts
   | QuestionEndedFacts
   | {
@@ -134,6 +137,8 @@ export type JobFacts =
       unseen?: true;
       /** Infinitary's pause for an update stopped it (`JobExit.paused`). */
       paused?: true;
+      /** The task's move to another account or model ended it (`JobExit.moved`). */
+      moved?: true;
     };
 
 export type RunningJob = { jobId: string; command: string; startedAt: number };
@@ -410,7 +415,7 @@ function renderJobExit(facts: Extract<WakeFacts, { kind: "job-exit" }>): string 
     return `${job} did not report an end: "${facts.command}" had run for ${ran} when a stop signal nobody asked for ended Infinitary on this computer, and nobody saw how it ended. It may have finished. No exit will come. ${checkFirst}`;
   if (facts.unseen && facts.interrupted !== "crash")
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
-    return `${job} did not report an end: "${facts.command}" had run for ${ran} when ${facts.interrupted === "quit" ? "Infinitary stopped on the computer running it" : "the Claude Code process it ran in ended"}, and nobody saw how it ended. It may have finished. No exit will come; ${leftWords(facts) || "check what it left before you run it again."}`;
+    return `${job} did not report an end: "${facts.command}" had run for ${ran} when ${facts.interrupted === "quit" ? "Infinitary stopped on the computer running it" : facts.moved ? MOVE_ENDED : "the Claude Code process it ran in ended"}, and nobody saw how it ended. It may have finished. No exit will come; ${leftWords(facts) || "check what it left before you run it again."}`;
   if (strayStop)
     // i18n-exempt: a wake served to the owner's model, never shown to a person
     return `${job} did not finish: "${facts.command}" was stopped after ${ran}, when a stop signal nobody asked for ended Infinitary on this computer. No exit will come. ${checkFirst}`;
@@ -421,7 +426,7 @@ function renderJobExit(facts: Extract<WakeFacts, { kind: "job-exit" }>): string 
     return `${job} did not finish there: "${facts.command}" was still running when Infinitary ended unexpectedly on the computer running it, and it may have kept running, even to the end. No exit will come; check what it left before you run it again.`;
   if (facts.interrupted === "client")
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
-    return `${job} did not finish: "${facts.command}" was stopped after ${ran}, when ${facts.paused ? "Infinitary paused this task for an update" : "the Claude Code process it ran in ended"}. No exit will come; ${leftWords(facts) || "run it again if you still need its result."}`;
+    return `${job} did not finish: "${facts.command}" was stopped after ${ran}, when ${facts.paused ? "Infinitary paused this task for an update" : facts.moved ? MOVE_ENDED : "the Claude Code process it ran in ended"}. No exit will come; ${leftWords(facts) || "run it again if you still need its result."}${facts.moved ? MOVED_PLACE : ""}`;
   if (facts.stopped === "owner")
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
     return `${job} stopped: you stopped "${facts.command}" after ${formatJobDuration(facts.durationMs)}, and it exited ${facts.exitCode ?? "by signal"}${facts.tail !== undefined ? `. Output tail:\n${facts.tail}` : " with no output"}`;
@@ -433,6 +438,13 @@ function renderJobExit(facts: Extract<WakeFacts, { kind: "job-exit" }>): string 
     return `${job} ${facts.outcome === "completed" ? "finished" : "failed"}: "${facts.command}" ended after ${ran}.${facts.outcome === "completed" ? " If its result has not reached you yet, use it from here rather than running it again." : ""}${facts.output ? ` ${outputWords(facts.output)}.` : ""}${facts.tail !== undefined ? ` Its result:\n${facts.tail}` : ""}`;
   return `${job} finished: "${facts.command}" exited ${facts.exitCode ?? "by signal"} after ${formatJobDuration(facts.durationMs)}${facts.tail !== undefined ? `. Output tail:\n${facts.tail}` : " with no output"}`;
 }
+
+// i18n-exempt: wake words served to the crewmate's model, never shown to a person
+const MOVE_ENDED =
+  "this task's move to another account or model ended the Claude Code process it ran in";
+// i18n-exempt: wake words served to the crewmate's model, never shown to a person
+const MOVED_PLACE =
+  " If it was a heavy run still waiting in line, it keeps its place for 30 minutes: run the same command again with the same processors and memory.";
 
 /** Where a job's output is, a subagent's being its transcript. */
 function outputWords(output: { path: string; transcript?: true }): string {
@@ -479,6 +491,7 @@ export const JOB_WORDS: KindWords<JobFacts> = {
   "heavy-run-over-ask": (facts) => renderOverAsk(facts),
   "heavy-run-graphics": (facts) => renderGraphicsRun(facts),
   "crew-memory": (facts) => renderCrewMemory(facts),
+  "memory-stopped": (facts) => renderMemoryStop(facts),
   "capture-stopped": (facts) => renderCaptureStop(facts),
   "question-ended": (facts) => renderQuestionEnded(facts),
 };
@@ -495,6 +508,33 @@ function captainCardWords(card: { title?: string }): string {
 
 const gigabytes = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
+/**
+ * What a refused run had committed, and the declaration that keeps the next one waiting for its
+ * room (#3556): the refused figure can fall short of the need, since the run was cut off growing.
+ */
+function refusedPeakWords(facts: CrewMemoryFacts): string {
+  if (facts.committedPeakBytes === undefined) return "";
+  const mebibytes = Math.ceil(facts.committedPeakBytes / 1024 ** 2);
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  const peak = ` The refused run had committed at most ${mebibytes} MiB, the request Windows refused included, and may need more. Windows counts committed memory, touched or not.`;
+  // The line refuses any declaration past the ceiling, so none would make this work wait its turn.
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  if (pastCeiling(facts))
+    return `${peak} That is as much as the whole memory ceiling or more, so no declaration fits it here: this work must use less memory.`;
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  return facts.lineOff
+    ? peak
+    : `${peak} If you start it again, use \`${LOAD_COMMAND} run\` and declare more than ${mebibytes} MiB, as much as the whole run needs, so it waits until that much is free.`;
+}
+
+/** No declaration above the refused run's peak fits under the ceiling, in the whole MiB a run declares. */
+function pastCeiling({ committedPeakBytes, ceilingBytes }: CrewMemoryFacts): boolean {
+  return (
+    committedPeakBytes !== undefined &&
+    Math.ceil(committedPeakBytes / 1024 ** 2) >= Math.floor(ceilingBytes / 1024 ** 2)
+  );
+}
+
 /** What the system did with a crewmate's programs, the program, its memory and the ceiling. */
 function renderCrewMemory(facts: CrewMemoryFacts): string {
   // i18n-exempt: a wake served to the crewmate, never shown to a person
@@ -504,19 +544,46 @@ function renderCrewMemory(facts: CrewMemoryFacts): string {
     const which =
       facts.program === undefined ? "One of your programs" : `Your program \`${facts.program}\``;
     // i18n-exempt: a wake served to the crewmate, never shown to a person
-    return `${which} asked for more memory on ${facts.label} than the system allows your task's programs: together they use ${gigabytes(facts.memoryBytes)}, at the ${ceiling}. The system refused the request instead of letting it starve the app, so a program may now fail or end with an out-of-memory error. Your other programs and the app keep running. If a program is running away, end it; if the work needs this much memory, run less at once or wait for other programs to end, and say what you did in your next report. The app stopped nothing.`;
+    const rest = pastCeiling(facts)
+      ? "If a program is running away, end it; otherwise make the work use less memory, such as fewer workers or smaller parts,"
+      : // i18n-exempt: a wake served to the crewmate, never shown to a person
+        "If a program is running away, end it; if the work needs this much memory, run less at once or wait for other programs to end,";
+    // i18n-exempt: a wake served to the crewmate, never shown to a person
+    return `${which} asked for more memory on ${facts.label} than the system allows your task's programs: together they use ${gigabytes(facts.memoryBytes)}, at the ${ceiling}. The system refused the request instead of letting it starve the app, so a program may now fail or end with an out-of-memory error.${refusedPeakWords(facts)} Your other programs and the app keep running. ${rest} and say what you did in your next report. The app stopped nothing.`;
   }
   if (facts.event === "held") {
     // i18n-exempt: a wake served to the crewmate, never shown to a person
     const most = facts.program === undefined ? "" : ` The largest is \`${facts.program}\`.`;
     // i18n-exempt: a wake served to the crewmate, never shown to a person
-    return `The system is slowing your task's programs on ${facts.label}: together they use ${gigabytes(facts.memoryBytes)}, at the ${ceiling}.${most} While they stay there the system slows them rather than stopping one, so they may seem stuck. If a program is running away, end it; if the work needs this much memory, run less at once or wait for other programs to end. The app stopped nothing.`;
+    return `The system is slowing your task's programs on ${facts.label}: together they use ${gigabytes(facts.memoryBytes)}, at the ${ceiling}.${most} The system slows them first, so they may seem stuck, and stops one only if that does not free enough. If a program is running away, end it; if the work needs this much memory, run less at once or wait for other programs to end. The app stopped nothing.`;
   }
   // i18n-exempt: a wake served to the crewmate, never shown to a person
   const which =
     facts.program === undefined ? "one of your programs" : `your program \`${facts.program}\``;
   // i18n-exempt: a wake served to the crewmate, never shown to a person
   return `The system stopped ${which} on ${facts.label} when memory ran out: it last used ${gigabytes(facts.memoryBytes)}, under the ${ceiling}. Your other programs and the app keep running, and whatever started it sees it killed by a signal (status 137 in a shell). Decide whether to run it again with less running beside it or with a smaller job, and say what you did in your next report. The app stopped nothing itself.`;
+}
+
+/** A command or run the hard memory limit stopped, as whoever ran it hears it. */
+function renderMemoryStop({ label, stop, line, firstmate }: MemoryStopFacts): string {
+  const { run, most } = stop;
+  // i18n-exempt: a wake served to the model that ran the command, never shown to a person
+  const what = run ? `heavy run ${run.id}` : "command";
+  // i18n-exempt: a wake served to the model that ran the command, never shown to a person
+  const mostly = `most of it in ${most.count === 1 ? "one" : most.count} \`${most.name || "unnamed"}\` ${most.count === 1 ? "program" : "programs"}`;
+  // i18n-exempt: a wake served to the model that ran the command, never shown to a person
+  const held = run
+    ? `It held ${gigabytes(stop.heldBytes)}, ${mostly}, and you declared ${gigabytes(run.declaredBytes)}.`
+    : line
+      ? `It held ${gigabytes(stop.heldBytes)}, ${mostly}, and it was outside the heavy-run line.`
+      : `It held ${gigabytes(stop.heldBytes)}, ${mostly}.`;
+  // i18n-exempt: a wake served to the model that ran the command, never shown to a person
+  const again =
+    run || line
+      ? "through infinitary-load-axi run with the memory it needs"
+      : "or with a limit on the memory it may take";
+  // i18n-exempt: a wake served to the model that ran the command, never shown to a person
+  return `${firstmate ? "[fm-op] " : ""}Infinitary stopped your ${what} on ${label} at ${clockTime(stop.at)} because the computer was about to run out of memory. ${held} Your files, your session and your other commands were left alone. A file it was writing or a git lock may be half done, so check before you run it again. Run it again only in smaller parts${run || line ? "," : ""} ${again}.${firstmate ? "" : " Say in your next report what you changed."}`;
 }
 
 /** A program the app stopped for opening a device or asking macOS for it, as its crewmate hears it. */
@@ -551,7 +618,7 @@ function renderOverAsk(facts: OverAskFacts): string {
   const words =
     use.resource === "memory"
       ? // i18n-exempt: a wake served to the crewmate, never shown to a person
-        `has held at least ${gigabytes(overMemoryBytes(demand, use.times))} for ${formatDurationShort(use.overMs)} and holds ${gigabytes(use.heldBytes)} now${use.footprint ? ", graphics and compressed memory included" : ""}. You declared ${gigabytes(demand.memoryBytes)}. That is at least ${ASK_TIMES * use.times} times your ask, so other work there can run short of memory. If the run was not meant to grow this far, such as a cache with no limit or more workers than you planned, ${stop}${use.footprint ? "; on a Mac, `taskpolicy -m <MiB>` before the program ends that program if it passes the limit" : ""}. If the work needs this much`
+        `has held at least ${gigabytes(overMemoryBytes(demand, use.times))} for ${formatDurationShort(use.overMs)} and holds ${gigabytes(use.heldBytes)} now${use.footprint ? ", graphics and compressed memory included" : use.committed ? ", counted as the committed memory Windows limits" : ""}. You declared ${gigabytes(demand.memoryBytes)}. That is at least ${ASK_TIMES * use.times} times your ask, so other work there can run short of memory. If the run was not meant to grow this far, such as a cache with no limit or more workers than you planned, ${stop}${use.footprint ? "; on a Mac, `taskpolicy -m <MiB>` before the program ends that program if it passes the limit" : ""}. If the work needs this much`
       : // i18n-exempt: a wake served to the crewmate, never shown to a person
         `has used ${use.used.toFixed(1)} processors on average over the last ${formatDurationShort(use.overMs)}. You declared ${demand.cpu}. That is at least ${ASK_TIMES * use.times} times your ask, so other work there slows. If the run was not meant to spread this far, such as more workers than you planned, ${stop}. If the work needs this many`;
   // i18n-exempt: a wake served to the crewmate, never shown to a person

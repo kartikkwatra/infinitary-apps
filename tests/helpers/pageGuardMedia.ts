@@ -323,6 +323,28 @@ const CAPTURE_PAGE = `<!doctype html>
   };
   const called = (call, owner, constraints) =>
     new Promise((resolve, reject) => call.call(owner, constraints, (stream) => { kept.called.push(stream); resolve([stream]); }, reject));
+  const twoCalls = async (older, constraints) => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const { MediaDevices: D, Navigator: N } = frame.contentWindow;
+    const own = navigator.mediaDevices.getUserMedia;
+    define(older ? navigator : navigator.mediaDevices, older ? "webkitGetUserMedia" : "getUserMedia", undefined);
+    let second;
+    const start = () => {
+      second ??= older
+        ? called(N.prototype.webkitGetUserMedia, navigator, constraints)
+        : D.prototype.getUserMedia.call(navigator.mediaDevices, constraints).then(take);
+      second.catch(() => {});
+      return undefined;
+    };
+    const asked = {};
+    if (constraints.video) asked.video = { get width() { return start(); } };
+    if (constraints.audio) asked.audio = { get channelCount() { return start(); } };
+    const stream = await own.call(navigator.mediaDevices, asked);
+    if (!second) throw new Error("no second call");
+    await second.catch(() => {});
+    frame.remove();
+    return stream;
+  };
   const request = async (path, constraints) => {
     const same = document.getElementById("same").contentWindow;
     if (path === "own") return navigator.mediaDevices.getUserMedia(constraints);
@@ -334,6 +356,7 @@ const CAPTURE_PAGE = `<!doctype html>
       frame.remove();
       return stream;
     }
+    if (path.startsWith("two calls")) return twoCalls(path !== "two calls", constraints);
     const [stream] = await called(navigator[path], navigator, constraints);
     return stream;
   };

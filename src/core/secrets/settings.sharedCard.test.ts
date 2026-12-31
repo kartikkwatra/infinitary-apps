@@ -69,7 +69,7 @@ describe("crew secret uses that wait together share one card", () => {
     const asked = [];
     for (let i = 1; i <= 7; i++)
       asked.push(await ask(f, w, `task-${i}`, `u${i}`, ["/bin/sh", w.script, `--n${i}`]));
-    expect(asked.map((one) => one.state)).toEqual(Array(7).fill("waiting"));
+    expect(asked.map((one) => one.state)).toEqual(new Array(7).fill("waiting"));
     const [card] = f.up();
     expect(f.up()).toHaveLength(1);
     expect(card?.title).toBe("Give secrets to 7 programs?");
@@ -106,7 +106,7 @@ describe("crew secret uses that wait together share one card", () => {
     for (const [i, [program, ref]] of plan.entries())
       asked.push(await ask(f, w, "one-task", `u${i + 1}`, [...program, `--n${i + 1}`], ref));
     expect(await Promise.all(asked.map((one) => f.state(one.request)))).toEqual(
-      Array(5).fill("waiting"),
+      new Array(5).fill("waiting"),
     );
     expect(f.up()).toHaveLength(1);
     // One task asked every row, so the card is that task's.
@@ -495,7 +495,7 @@ describe("one confirmation allows exactly the ticked uses its offer listed", () 
       for (const late of [false, true])
         cases.push({
           rows,
-          ticked: [...Array(rows).keys()].filter((i) => mask & (2 ** i)),
+          ticked: [...new Array(rows).keys()].filter((i) => mask & (2 ** i)),
           late,
         });
 
@@ -569,7 +569,7 @@ describe("an approving device answers a shared card with one signature", () => {
       return [item?.state, item?.approval ?? null, item?.device ?? null];
     });
     expect(ends).toEqual([
-      ...Array(6).fill(["completed", "remote", DEVICE]),
+      ...new Array(6).fill(["completed", "remote", DEVICE]),
       ["denied", null, null],
     ]);
     expect(f.heard).toContainEqual({ task: "task-7", state: "denied" });

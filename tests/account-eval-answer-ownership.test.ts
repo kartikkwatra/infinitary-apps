@@ -253,8 +253,17 @@ describe("answer ownership evaluation", () => {
             ...(test.id === "ownership-reviewer-question"
               ? {
                   actions: [
-                    { id: "compat", label: "Keep compatibility", default: true },
-                    { id: "size", label: "Keep the smaller package" },
+                    {
+                      id: "compat",
+                      label: "Keep compatibility",
+                      follows: "Its author takes it from here.",
+                      default: true,
+                    },
+                    {
+                      id: "size",
+                      label: "Keep the smaller package",
+                      follows: "Its author takes it from here.",
+                    },
                   ],
                 }
               : {}),

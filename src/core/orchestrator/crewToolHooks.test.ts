@@ -236,6 +236,7 @@ describe("the load command while a computer's System resource scheduler is off",
           forTask: (taskId) => line.forTask(taskId),
           available: () => true,
           scheduled: () => on,
+          onWindows: () => on,
         },
         taskCommands: {
           grant: (taskId, tools) => {
@@ -252,6 +253,8 @@ describe("the load command while a computer's System resource scheduler is off",
       const spec = specs[0];
       expect(spec?.load).toBe(true);
       expect(spec?.schedulerOff).toBe(on ? undefined : true);
+      // #3556: the session learns that its computer runs Windows, whose runs declare committed memory.
+      expect(spec?.loadOnWindows).toBe(on ? true : undefined);
       expect(granted.at(-1)?.load).toBeDefined();
       // The bash tool takes this flag as its receipt's `stoppable` (`createEventBashTool`).
       expect(backgroundJobReceipt("30d411a0", undefined, spec?.load)).toBe(

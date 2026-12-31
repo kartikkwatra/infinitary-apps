@@ -1202,8 +1202,18 @@ describe("programs (INF-799 piece 2)", () => {
       title: "Which limit should the meter use?",
       body: `<p>The meter needs one limit before the rest is capped.</p><fieldset data-inf-options-only><legend>Which limit?</legend><label><input type="radio" name="limit" value="four" required> 4 KiB, shorter lines</label><label><input type="radio" name="limit" value="eight"> 8 KiB, whole lines</label></fieldset>`,
       actions: [
-        { id: "send", label: "Send my answer", default: true },
-        { id: "not-now", label: "Not now", declines: true as const },
+        {
+          id: "send",
+          label: "Send my answer",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "not-now",
+          label: "Not now",
+          follows: "Its author takes it from here.",
+          declines: true as const,
+        },
       ],
     };
     type OpenPart = {

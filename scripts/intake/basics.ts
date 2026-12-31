@@ -515,7 +515,7 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
 }
 
 /** Runs `work` over every item, a few at a time. */
-async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+export async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
   const queue = [...items];
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {

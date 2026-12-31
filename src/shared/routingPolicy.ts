@@ -274,9 +274,9 @@ export const workShapeSchema = z.object({
   autonomy_direction: startDirectionSchema.optional(),
   /**
    * The captain said in words where this task runs (docs/helper.md, "A
-   * task's own Runs on"): a computer that runs work by its device id, or
-   * `this-mac` (`RUNS_ON_THIS_MAC`). The Firstmate passes it only then, at
-   * spawn or with update_task before the task starts; it wins over the
+   * task's own Runs on"): a computer that runs work by its device id,
+   * `this-mac` (`RUNS_ON_THIS_MAC`) or `cloud` (a cloud sandbox). The
+   * Firstmate passes it only then, at spawn or with update_task before the task starts; it wins over the
    * project's Runs on for this task and for each part of it with none of
    * its own. Absent follows the parent's, else the project's.
    */

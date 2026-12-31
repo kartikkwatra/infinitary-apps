@@ -94,7 +94,7 @@ describe("the branch of a batch under a project's own name", () => {
       run(at.bare, "for-each-ref", "--format=%(refname:short)", "refs/heads/").split("\n");
     const saved = () => app.record().ownBranches?.map((own) => own.branch);
 
-    app.repos.configure(REPO, { batchBranch: "acme/batch-" });
+    app.repos.recordBatchNames(REPO, { inUse: "acme/batch-" });
     const parser = change(at, PARSER);
     await app.start(parser);
     const first = app.record().open?.branch as string;
@@ -103,7 +103,7 @@ describe("the branch of a batch under a project's own name", () => {
     await app.withdraw(PARSER.taskId);
     expect(app.record().open).toBeUndefined();
 
-    app.repos.configure(REPO, { batchBranch: "train/" });
+    app.repos.recordBatchNames(REPO, { inUse: "train/" });
     await app.start(
       change(at, {
         taskId: "task-legend",
@@ -115,7 +115,7 @@ describe("the branch of a batch under a project's own name", () => {
     const second = app.record().open?.branch as string;
     expect(second).toMatch(/^train\/[0-9a-f]{8}$/);
     await app.withdraw("task-legend");
-    app.repos.configure(REPO, { batchBranch: null });
+    app.repos.recordBatchNames(REPO, { inUse: "infinitary-batch/" });
     expect(branches()).toEqual(expect.arrayContaining([first, second]));
     expect(saved()).toEqual([first, second]);
 

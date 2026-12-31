@@ -1176,9 +1176,7 @@ describe("the crew's approval modes and review rules", () => {
       "a review rule list past its cap",
       {
         autoReview: {
-          allow: Array(257)
-            .fill("x")
-            .map((x, n) => `${x}${n}`),
+          allow: new Array(257).fill("x").map((x, n) => `${x}${n}`),
         },
       },
     ],

@@ -16,6 +16,7 @@ import { hostEnv } from "../hostEnv";
 import { killGroup } from "../jobs/jobManager";
 import { windowsBash } from "../pi/windowsBash";
 import { processRoots } from "../placed/processRoots";
+import { windowsJobs } from "../placed/windowsProcesses";
 import { hostPlatform } from "../platform";
 import { asTaskProgram } from "../taskPrograms";
 import { atUtilityQos } from "../utilityQos";
@@ -65,6 +66,8 @@ export type StartOutcome =
 type Running = {
   child: ChildProcess;
   windows: boolean;
+  /** The birth of the Windows job this start's shell leads, when it leads one. */
+  led?: string;
   origin: string;
   outcome: Promise<StartOutcome>;
   /** Ends its wait now, with this outcome, and clears its timers. */
@@ -185,10 +188,14 @@ export class PageStarts {
       return Promise.resolve({ kind: "failed", exit: null, log });
     }
     const release = child.pid ? processRoots.add(child.pid, taskId, true) : () => undefined;
+    // On Windows a job ends exactly the programs this start launched, even
+    // after the shell itself exited, without taskkill /T's stale PID tree (#2088).
+    const led = windows && child.pid ? windowsJobs.lead(child.pid) : undefined;
     const probe = answerProbeOf(this.options, taskId);
     const run: Running = {
       child,
       windows,
+      ...(led === undefined ? {} : { led }),
       origin: start.origin,
       stopped: false,
       answered: false,
@@ -208,8 +215,14 @@ export class PageStarts {
       // A shell that never started (its folder gone) ends the run as an exit does, saying why.
       const ended = (code: number | null, error?: Error) => {
         release();
-        if (this.running.get(taskId) === run) this.running.delete(taskId);
         if (error) writeLog(log, `${error.message}\n`);
+        // On Windows an answered program keeps its record and job until the
+        // host stops it: the shell may exit while the listener it left still
+        // serves, and the job's birth keeps a reused PID out of it. Elsewhere
+        // the record goes on shell exit, so a later stop never signals a
+        // recycled process-group id.
+        if (run.windows && run.answered && !run.stopped) return;
+        if (this.running.get(taskId) === run) this.running.delete(taskId);
         settle(run.stopped ? { kind: "stopped" } : { kind: "failed", exit: code, log });
       };
       child.once("error", (error) => ended(null, error));

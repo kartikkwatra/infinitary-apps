@@ -11,6 +11,7 @@ import {
   repoSetupSpecSchema,
 } from "./repos";
 import { rigorSchema } from "./rigor";
+import { CLOUD } from "./runsIn";
 import { devicePlace } from "./signIns";
 import {
   AUTONOMY_SWITCH_NAME,
@@ -251,7 +252,13 @@ export function setupSettingsWords(
   repo: RepoView,
   devices: Parameters<typeof devicePlace>[0],
 ): string {
-  const where = repo.runsOn ? devicePlace(devices, repo.runsOn).where : `on ${HERE.this}`;
+  const where =
+    repo.runsOn === CLOUD
+      ? // i18n-exempt: told only to the first mate, whose text stays English
+        "in a cloud sandbox"
+      : repo.runsOn
+        ? devicePlace(devices, repo.runsOn).where
+        : `on ${HERE.this}`;
   return [
     `changes go as ${PROJECT_DELIVERY_WORDS[repo.delivery]} (${repo.delivery})`,
     repo.autonomy

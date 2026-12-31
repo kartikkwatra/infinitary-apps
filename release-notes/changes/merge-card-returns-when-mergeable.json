@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-returns-when-mergeable",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card you asked to change comes back when you can decide it",
+      "body": "When you reply under a merge card asking for a change, the card now also stays away while the new version waits on another task or on a review of it, and comes back once with Merge. Before, it came back as soon as the new version’s checks finished, even when it could not merge yet. The card still comes back when its crewmate needs you, or when nothing else will move the change. While you wait, its thread says it comes back when the new version is ready for you to decide.",
+      "noPicture": "This changes when a merge card comes back; the one new sentence in its thread needs no picture.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

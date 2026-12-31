@@ -76,7 +76,7 @@ export const DECISION_DRAWS = {
         ? {}
         : { pinned: undefined }),
     }),
-  use:
+  switched:
     (id: string, on: boolean): SettingDraw<DecisionsView> =>
     (view) =>
       view.uses

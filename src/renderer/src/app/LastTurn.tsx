@@ -509,7 +509,7 @@ function CardName({
       </span>
     );
   return (
-    <button {...rest} {...button} className="card-name" data-last-turn-card={card.id}>
+    <button {...rest} {...button} type="button" className="card-name" data-last-turn-card={card.id}>
       {glyph}
       {words}
     </button>

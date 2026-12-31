@@ -12,8 +12,7 @@ import { appTool, seatTool } from "../axi/appToolWords";
  * kind's words, are in `wakes.ts`.
  */
 
-import { attachmentWords } from "@shared/attachments";
-import { cardAnswerLines, REPLY_SETTINGS_HEAD } from "@shared/cardAnswerLines";
+import { REPLY_SETTINGS_HEAD } from "@shared/cardAnswerLines";
 import { ANSWER_DONE_LABEL, DECLINE_ACTION_ID, NOTE_GOT_IT_LABEL } from "@shared/cardLeave";
 import {
   type CardAnswer,
@@ -47,7 +46,14 @@ import {
 import { pageUnansweredWords } from "../prompts/pageUnanswered";
 import { morePicturesOnChoiceHint } from "./handedPictures";
 import type { MessageStillAsking, StillAsking } from "./keepsOpen";
-import { readerSavedLine, withReaderDataReminder } from "./readerData";
+import { withReaderDataReminder } from "./readerData";
+import {
+  carriedLines,
+  type QuotedCard,
+  quotedAnswerLines,
+  quotedNoteLines,
+  quotedWords,
+} from "./readerReplies";
 import type { KindWords, TypedWake, WakeFacts, WakeLane } from "./wakes";
 
 /**
@@ -304,6 +310,8 @@ export type CaptainFacts =
       words: string;
       answers?: CardAnswer[];
       notes?: CardNote[];
+      /** An unsafe data reader's words reach the card, so its words in the notes and settings are marked when served. */
+      readerCard?: true;
       /**
        * The text files that rode the message, as the crewmate reads them: each one's name, its
        * start and where its full copy is. Kept apart from the captain's words, which overrides and
@@ -600,7 +608,21 @@ export type WakeChoice = {
    * the turn. A crewmate's pictures ride its steer instead.
    */
   carried?: ChoiceCarriedRecord;
+  /**
+   * An unsafe data reader's words reach the card (`readerWroteCard`), so the
+   * message marks what it quotes of it. Every sender of a choice sets it, since
+   * a message without it serves the card's words as written. The label, value,
+   * answers and notes stay as written here, since the turn's origin the captain
+   * reads takes them from it.
+   */
+  readerCard?: true;
 };
+
+/** The card a choice was made on, as the message that carries the choice quotes it. */
+function choiceCard(facts: Extract<WakeFacts, { kind: "card-choice" }>): QuotedCard {
+  // A row saved before the card's id was names no reader's card either.
+  return { id: facts.card.id ?? "", reader: facts.choice.readerCard === true };
+}
 
 /**
  * What the card's field sent with a choice besides its words, as its reader
@@ -608,24 +630,15 @@ export type WakeChoice = {
  * points, and the pictures by name. Served to a model, so English.
  */
 export function carriedText(
+  card: QuotedCard,
   carried: ChoiceCarriedRecord | undefined,
   reader: "firstmate" | "crewmate" = "crewmate",
 ): string {
-  const lines = carriedLines(carried);
+  const lines = carriedLines(card, carried);
   // The first mate is served only the first pictures (`rowAttachments`); a crewmate gets the rest by path.
   const more = (carried?.pictures?.length ?? 0) - TURN_IMAGES_MAX;
   if (reader === "firstmate" && more > 0) lines.push(morePicturesOnChoiceHint(more));
   return lines.length ? `\n${CARRIED_WITH_CHOICE_LEAD}\n${lines.join("\n")}` : "";
-}
-
-/** `carriedText`'s lines without their lead, as a builder's brief lists them. */
-export function carriedLines(carried: ChoiceCarriedRecord | undefined): string[] {
-  if (!carried) return [];
-  return [
-    ...(carried.files ? [carried.files] : []),
-    ...pointedAtLines(carried.notes ?? []),
-    ...(carried.pictures?.length ? [`[attached: ${attachmentWords(carried.pictures)}]`] : []),
-  ];
 }
 
 /** How the wake for a browser the captain returned opens; a scripted stand-in recognizes it by it. */
@@ -800,7 +813,9 @@ function renderAutomaticChoice(
   // i18n-exempt: served to the crewmate, never shown to a person
   const where = mark.source === "task" ? "this task's" : "its project's";
   // i18n-exempt: served to the crewmate, never shown to a person
-  return `Card "${facts.card.title}": the app chose "${facts.choice.label}" (${facts.choice.id}) automatically under ${where} Decision cards setting, with every recommended answer; the user did not pick it. A note tells the user what was chosen, and the user may reply to change course: carry on with this choice until they do.${stillAsksText(facts)}${answersText(facts.choice, "host")}`;
+  const words = quotedWords(choiceCard(facts));
+  // i18n-exempt: served to the crewmate, never shown to a person
+  return `Card "${words(facts.card.title)}": the app chose "${words(facts.choice.label)}" (${facts.choice.id}) automatically under ${where} Decision cards setting, with every recommended answer; the user did not pick it. A note tells the user what was chosen, and the user may reply to change course: carry on with this choice until they do.${stillAsksText(facts)}${answersText(facts, "host")}`;
 }
 
 /** Beside a choice on an answer task's card: who has it already, and what keeps the task open. */
@@ -812,7 +827,7 @@ function stillAsksText(facts: Extract<WakeFacts, { kind: "card-choice" }>): stri
 
 function renderBrowserGone(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
   const ended = facts.browserGone === "quit" ? "stopped when Infinitary quit" : "had stopped";
-  return `${BROWSER_GONE_OPENING} "${facts.card.title}", but the browser that card named ${ended}, so the captain got no page and nothing the card asked for was done there. Nothing from that browser was kept, and any browser you have now is a newer one. If you still need the captain on the page, open the site again with ${browserCommand("open <url>")} and ask again on a new card with browser_handoff. If the card was about something whose outcome is unknown, such as a payment the site never confirmed, it still is: never submit, reload or resend it, and check where the site lists it, such as its bookings, before you ask. ${UNKNOWN_OUTCOME_WORDS}${answersText(facts.choice, facts.source)}`;
+  return `${BROWSER_GONE_OPENING} "${quotedWords(choiceCard(facts))(facts.card.title)}", but the browser that card named ${ended}, so the captain got no page and nothing the card asked for was done there. Nothing from that browser was kept, and any browser you have now is a newer one. If you still need the captain on the page, open the site again with ${browserCommand("open <url>")} and ask again on a new card with browser_handoff. If the card was about something whose outcome is unknown, such as a payment the site never confirmed, it still is: never submit, reload or resend it, and check where the site lists it, such as its bookings, before you ask. ${UNKNOWN_OUTCOME_WORDS}${answersText(facts, facts.source)}`;
 }
 
 /** The name the answer-missing wake goes out once for: the message, so one retry ever. */
@@ -1011,13 +1026,20 @@ function fromText(from: string | undefined, did: string): string {
 }
 
 /** A frame action's value, as the choice's author reads it. */
-function valueText(choice: WakeChoice): string {
-  return choice.value !== undefined ? `\nCard action value (JSON): ${choice.value}` : "";
+function valueText(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
+  const { value } = facts.choice;
+  return value !== undefined
+    ? `\nCard action value (JSON): ${quotedWords(choiceCard(facts))(value)}`
+    : "";
 }
 
 /** The answers a footer click carried, as the card's author reads them. */
-function answersText(choice: WakeChoice, source?: "chrome" | "frame" | "host"): string {
-  if (!choice.answers?.length) return "";
+function answersText(
+  facts: Extract<WakeFacts, { kind: "card-choice" }>,
+  source?: "chrome" | "frame" | "host",
+): string {
+  const { answers } = facts.choice;
+  if (!answers?.length) return "";
   const who =
     source === "frame"
       ? "The script submitted answers"
@@ -1025,7 +1047,7 @@ function answersText(choice: WakeChoice, source?: "chrome" | "frame" | "host"): 
         ? // i18n-exempt: served to the crewmate, never shown to a person
           "The recommended answers the app took"
         : "The user's answers";
-  return `\n${who} to the card's questions:\n${cardAnswerLines(choice.answers).join("\n")}`;
+  return `\n${who} to the card's questions:\n${quotedAnswerLines(choiceCard(facts), answers).join("\n")}`;
 }
 
 /**
@@ -1041,8 +1063,8 @@ const CARD_ACTION_UNDONE_WORDS: Record<CardActionUndone, string> = {
 };
 
 /** Marks a reader card's own words with the card's saved fence; others pass as written. */
-function readerCardWords(cardId: string, reader: true | undefined): (words: string) => string {
-  return (words) => (reader ? readerSavedLine(`card:${cardId}`, words) : words);
+function readerCardWords(id: string, reader: true | undefined): (words: string) => string {
+  return quotedWords({ id, reader: reader === true });
 }
 
 // i18n-exempt: the card-choice wake instructs the model, not the person who pressed it.
@@ -1059,7 +1081,8 @@ function answerReceipt(
   sent: { carried?: ChoiceCarriedRecord; readerCard?: true },
   open = "",
 ): string {
-  const words = readerCardWords(handoff.card.id, sent.readerCard);
+  const card: QuotedCard = { id: handoff.card.id, reader: sent.readerCard === true };
+  const words = quotedWords(card);
   return withReaderDataReminder(
     `[fm-op] ${JSON.stringify({
       ...handoff,
@@ -1071,7 +1094,7 @@ function answerReceipt(
       read: { tool: "tasks", arguments: { key: handoff.task.key || handoff.task.id } },
       ...(open ? { read_card: { tool: "open_work", arguments: { card: handoff.card.id } } } : {}),
       next: `This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report${open ? OWN_CARD_READ_WORDS : ","} closing offer and submitted answers before acting. Judge the choice by meaning, not its label: ${APPROVE_AND_BUILD}, ${START_THE_NEXT_STEP} and ${SAVE_AND_DEFER} are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, ${ABANDON}) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates.${open}${handoff.automatic ? ` ${AUTOMATIC_ANSWER_WORDS}` : ""}`,
-    })}${carriedText(sent.carried, "firstmate")}`,
+    })}${carriedText(card, sent.carried, "firstmate")}`,
   );
 }
 
@@ -1114,6 +1137,23 @@ export function stillAsksWords(asking: StillAsking): string {
   return `Your task stays open, since its card "${card.title}" (${card.id}) still asks the user. If this settled that question too, withdraw it with ${appTool("close_card")} when it is your card or draws your ask; otherwise leave it up. When nothing on this task asks the user any more, ${appTool("report")} with finished true.`;
 }
 
+/** A choice on a card with no effect, as its author reads it, with a reader card's own words marked. */
+function cardChoiceWords(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
+  const card = choiceCard(facts);
+  const words = quotedWords(card);
+  // The app's Decline (INF-3108) is the captain's no to every choice.
+  const declined = facts.choice.id === DECLINE_ACTION_ID ? ` ${DECLINE_WORDS}` : "";
+  if (facts.to === "firstmate") {
+    const about = `card "${words(facts.card.title)}"${facts.card.id ? ` (${facts.card.id})` : ""}${facts.card.taskId ? ` on task ${facts.card.taskId}` : ""}`;
+    return facts.source === "frame"
+      ? `[fm-op] a script chose "${words(facts.choice.label)}" (${facts.choice.id}) on ${about}.${valueText(facts)}${answersText(facts, facts.source)}`
+      : `[user]\n${words(facts.choice.label)}\nChoice on ${about}${facts.through ? `, ${fromWords(facts.through)}` : ""}.${declined}${declinedStepText(facts.declinedStep)}${facts.carriedOut ? ` ${CARRIED_OUT_WORDS}` : ""}${standingText(facts)}${valueText(facts)}${answersText(facts)}${carriedText(card, facts.choice.carried, "firstmate")}`;
+  }
+  if (facts.browserGone) return renderBrowserGone(facts);
+  if (facts.automatic) return renderAutomaticChoice(facts, facts.automatic);
+  return `Card "${words(facts.card.title)}": ${facts.source === "frame" ? "a script" : "the user"} chose "${words(facts.choice.label)}" (${facts.choice.id}).${fromText(facts.from, "chose it")}${declined}${facts.choice.draftOnly ? ` ${DRAFT_CHOICE_WORDS}` : ""}${facts.carriedOut ? ` ${CARRIED_OUT_ASKER_WORDS}` : ""}${stillAsksText(facts)}${valueText(facts)}${answersText(facts, facts.source)}${carriedText(card, facts.choice.carried)}`;
+}
+
 export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
   "card-action-undone": (facts) => {
     const words = readerCardWords(facts.card.id, facts.readerCard);
@@ -1143,19 +1183,7 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
       ` ${ANSWER_CHOSEN_WORDS}`,
     );
   },
-  "card-choice": (facts) => {
-    // The app's Decline (INF-3108) is the captain's no to every choice.
-    const declined = facts.choice.id === DECLINE_ACTION_ID ? ` ${DECLINE_WORDS}` : "";
-    if (facts.to === "firstmate") {
-      const about = `card "${facts.card.title}"${facts.card.id ? ` (${facts.card.id})` : ""}${facts.card.taskId ? ` on task ${facts.card.taskId}` : ""}`;
-      return facts.source === "frame"
-        ? `[fm-op] a script chose "${facts.choice.label}" (${facts.choice.id}) on ${about}.${valueText(facts.choice)}${answersText(facts.choice, facts.source)}`
-        : `[user]\n${facts.choice.label}\nChoice on ${about}${facts.through ? `, ${fromWords(facts.through)}` : ""}.${declined}${declinedStepText(facts.declinedStep)}${facts.carriedOut ? ` ${CARRIED_OUT_WORDS}` : ""}${standingText(facts)}${valueText(facts.choice)}${answersText(facts.choice)}${carriedText(facts.choice.carried, "firstmate")}`;
-    }
-    if (facts.browserGone) return renderBrowserGone(facts);
-    if (facts.automatic) return renderAutomaticChoice(facts, facts.automatic);
-    return `Card "${facts.card.title}": ${facts.source === "frame" ? "a script" : "the user"} chose "${facts.choice.label}" (${facts.choice.id}).${fromText(facts.from, "chose it")}${declined}${facts.choice.draftOnly ? ` ${DRAFT_CHOICE_WORDS}` : ""}${facts.carriedOut ? ` ${CARRIED_OUT_ASKER_WORDS}` : ""}${stillAsksText(facts)}${valueText(facts.choice)}${answersText(facts.choice, facts.source)}${carriedText(facts.choice.carried)}`;
-  },
+  "card-choice": (facts) => withReaderDataReminder(cardChoiceWords(facts)),
   "card-closed": (facts) =>
     facts.done
       ? `${ANSWER_DONE_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}). ${stillAsksWords(facts.done.stillAsks)}`
@@ -1181,14 +1209,20 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
       typedWords(crewmateTabLine(facts)),
       ...(facts.files ? [facts.files] : []),
     ].join("\n"),
-  "thread-reply": (facts) =>
-    [
-      threadReplyLead(facts),
-      typedWords(facts.words),
-      ...pointedAtLines(facts.notes ?? []),
-      ...(facts.files ? [facts.files] : []),
-      ...(facts.answers?.length ? [REPLY_SETTINGS_HEAD, ...cardAnswerLines(facts.answers)] : []),
-    ].join("\n"),
+  "thread-reply": (facts) => {
+    const card: QuotedCard = { id: facts.card.id, reader: facts.readerCard === true };
+    return withReaderDataReminder(
+      [
+        threadReplyLead(facts),
+        typedWords(facts.words),
+        ...quotedNoteLines(card, facts.notes ?? []),
+        ...(facts.files ? [facts.files] : []),
+        ...(facts.answers?.length
+          ? [REPLY_SETTINGS_HEAD, ...quotedAnswerLines(card, facts.answers)]
+          : []),
+      ].join("\n"),
+    );
+  },
   "browser-returned": (facts) => renderBrowserReturned(facts),
   "page-unanswered": (facts) => pageUnansweredWords(facts),
   "browser-slot-free": () => browserSlotFreeWords(),

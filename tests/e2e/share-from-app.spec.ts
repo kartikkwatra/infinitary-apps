@@ -208,7 +208,7 @@ async function publish(
   const pictures = await picturesOn(strip);
   if (evidence) await regionShot(card, join(evidence, `share-card-${id}.png`));
 
-  const button = page.getByRole("button", { name: shareWords("list"), exact: true });
+  const button = page.getByRole("button", { name: shareWords({ change: "list" }), exact: true });
   if (evidence && hero && launched)
     await heroShot(launched.app, page, { region: card, anchors: [button], name: hero });
   expect(hub.asked).toBe(0);
@@ -509,7 +509,7 @@ test("Community's Mine shows how each item stands, shares one and takes a shared
       const strip = cardBody(page, title).locator("[data-inf-call-share]");
       await clickInBody(strip.locator(`input[name="${SHARE_AGREEMENT_FIELD}"]`));
       await pressKey(
-        page.getByRole("button", { name: shareWords("withdraw"), exact: true }),
+        page.getByRole("button", { name: shareWords({ change: "withdraw" }), exact: true }),
         "Enter",
       );
       await expect.poll(() => hub.pulls.length, { timeout: 60_000 }).toBe(1);

@@ -113,6 +113,10 @@
       "phrases": ["commandCardsLinkInput", "commandCardsShare"]
     },
     {
+      "reason": "iPhone and iPad list Share a new version of what a card changed among the View menu's key commands, which a hardware keyboard's Command hold shows; Android reaches the note's own button by Tab and keeps no command list row for it.",
+      "phrases": ["commandCardsShareVersion"]
+    },
+    {
       "reason": "An iPad's Command hold lists the key that opens the review button's model menu; Android reaches the menu's arrow by Tab and gives it no key.",
       "phrases": ["commandCardsReviewModel"]
     },

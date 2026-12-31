@@ -93,6 +93,8 @@ import type { PersistentAsk, PersistentSelection } from "./session";
 export type EmittedAction = {
   id: string;
   label: string;
+  /** What follows the press, in the author's words (`CardAction.follows`). */
+  follows?: string;
   default?: boolean;
   effect?: CardEffect;
   danger?: boolean;
@@ -445,9 +447,10 @@ export type CrewmateToolDelegate = {
   /**
    * Its prompt names the crewmate's guides and leaves their text to the
    * `guide` command (`crewGuides.ts`). Absent, the prompt carries each text
-   * whole and the command is not bound.
+   * whole and the command is not bound. `"builder"` answers them for a
+   * builder, whose short prompt leaves more to them (`builderText.ts`).
    */
-  guides?: true;
+  guides?: true | "builder";
   /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
   tempDir?: string;
   /**

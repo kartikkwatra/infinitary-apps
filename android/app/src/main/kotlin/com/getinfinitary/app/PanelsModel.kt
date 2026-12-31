@@ -95,9 +95,20 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
         set(value) { if (value != field) { field = value; tellStates() } }
     var homeVisible = false
         set(value) { if (value != field) { field = value; tellStates() } }
-    /** The phone's project focus, which every page hears in its view as a computer window's panels do. */
-    var focus: String? = null
-        set(value) { if (value != field) { field = value; for (page in all()) page.setFocus(value) } }
+    private val heldFocus = mutableStateOf<String?>(null)
+    /**
+     * The phone's project focus, which every page hears in its view as a computer window's panels do. A panel set to other
+     * projects leaves the column under it ([PhonePanelOrder.offForFocus]) and its page runs on out of sight, so All projects
+     * brings it back in its place with its fold.
+     */
+    var focus: String?
+        get() = heldFocus.value
+        set(value) {
+            if (value == heldFocus.value) return
+            heldFocus.value = value
+            for (page in all()) page.setFocus(value)
+            tellStates()
+        }
     /** The status mark's presses on their way to the computer, by panel and button. */
     var pressing by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -123,7 +134,8 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     // State, so a card on Home drawn before the panels were read finds its panel and page once they are.
     private var personal by mutableStateOf<List<PhonePanel>>(emptyList())
     private var app by mutableStateOf<List<PhonePanel>>(emptyList())
-    private var layout = PhonePanelLayout()
+    // State, since a panel's projects can change while the panels, and so [panels], stay the same.
+    private var layout by mutableStateOf(PhonePanelLayout())
     private val libraries = mutableMapOf<String, Deferred<PhonePanelLibrary>>()
     private val appPanelFiles = mutableMapOf<String, Deferred<PhonePanelFiles>>()
     private val everyPanel: List<PhonePanel> get() = personal + app
@@ -148,20 +160,28 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     private var patient by mutableStateOf(true)
     private fun answered(page: PanelPage): Boolean = page.said != null || page.stand is PanelPage.Stand.CouldNotOpen || page.stand == PanelPage.Stand.Unresponsive
 
-    /** The panels the column draws: every panel, except one that decides for itself and has not said it shows. */
-    val drawn: List<PhonePanel> get() = panels.filter(::counts)
+    /**
+     * The panels the column draws: every panel, except one that decides for itself and has not said it shows, and one the
+     * project focus takes off.
+     */
+    val drawn: List<PhonePanel> get() = PhonePanelOrder.inFocus(panels, layout, focus).filter(::counts)
     /** The panels that decide for themselves and have not said they show: mounted out of sight until they do. */
     val undecided: List<PhonePanel> get() = panels.filterNot(::counts)
     private fun counts(panel: PhonePanel): Boolean = !panel.ownPresence || pages[panel.id]?.said == true
 
+    // Kept as values, so [release] can tell the session's handlers are still this model's.
+    private val onPush: (List<PhonePanelPush>) -> Unit = { pushes -> heard(pushes) }
+    private val onResync: () -> Unit = {
+        for (page in all()) page.resync()
+        scope.launch { read() }
+    }
+    private val onGrant: () -> Unit = { for (page in all()) page.regrant() }
+
     /** Hears the computer's pushes for as long as the model lives, and reads its panels and layout now. */
     suspend fun run() {
-        session.onPanelPush = { pushes -> heard(pushes) }
-        session.onPanelResync = {
-            for (page in all()) page.resync()
-            scope.launch { read() }
-        }
-        session.onPanelGrant = { for (page in all()) page.regrant() }
+        session.onPanelPush = onPush
+        session.onPanelResync = onResync
+        session.onPanelGrant = onGrant
         // What the phone holds became the computer's now again: the folded headers' pages catch up.
         scope.launch {
             merge(session.catchingUp, session.reach).collect { if (session.readsCurrent) for (page in pages.values) page.current() }
@@ -176,9 +196,14 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
         }
     }
 
-    /** The model's pages go: the workspace left. */
+    /**
+     * The model's pages go: the workspace left. The session outlives the window, and Android can end a closing window after
+     * the one that replaced it has started, so the handlers of the new window's model stay.
+     */
     fun release() {
-        session.onPanelPush = null; session.onPanelResync = null; session.onPanelGrant = null
+        if (session.onPanelPush === onPush) session.onPanelPush = null
+        if (session.onPanelResync === onResync) session.onPanelResync = null
+        if (session.onPanelGrant === onGrant) session.onPanelGrant = null
         for (page in all()) page.release()
         pages.clear(); cardPages.clear()
         scope.cancel()
@@ -407,7 +432,9 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     }
 
     private fun tellStates() {
-        for ((id, page) in pages) page.setState(collapsed = id in folded, shown = visible, active = active)
+        for ((id, page) in pages) {
+            page.setState(collapsed = id in folded, shown = visible && !PhonePanelOrder.offForFocus(id, layout, focus), active = active)
+        }
         for (page in cardPages.values) tellCard(page)
     }
 

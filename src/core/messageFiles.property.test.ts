@@ -27,14 +27,16 @@ function rng(seed: number): () => number {
   };
 }
 
-/** A base64 string whose decoded byte length is exact without allocating megabytes per case. */
+/** The largest file rule 1 tries, as whole base64 groups, then with one and two bytes more. */
+const GROUPS = Math.ceil((MESSAGE_FILES_MAX_BYTES + 2 * 1024 * 1024) / 3);
+const LARGEST = ["", "AA==", "AAA="].map((end) => "AAAA".repeat(GROUPS) + end);
+
+/**
+ * A base64 string whose decoded byte length is exact. It is a slice, which V8 keeps as a view of the
+ * largest: built for each case instead, the strings held over 2 GB before V8 collected them.
+ */
 function syntheticBase64(bytes: number): string {
-  const groups = Math.floor(bytes / 3);
-  const rem = bytes % 3;
-  const body = "AAAA".repeat(groups);
-  if (rem === 1) return `${body}AA==`;
-  if (rem === 2) return `${body}AAA=`;
-  return body;
+  return (LARGEST[bytes % 3] as string).slice(4 * (GROUPS - Math.floor(bytes / 3)));
 }
 
 describe("formal verification: message attached files", () => {

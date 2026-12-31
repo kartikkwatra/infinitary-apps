@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "hook-args",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A hook written with args now runs with them",
+      "body": "Claude Code lets a hook name a program and a separate list of arguments, its args. Infinitary ran the program without them, so a guard written that way never stopped anything. Your hooks and your projects' hooks now get each argument exactly as written, and Settings → General → Hooks shows them. A hook you turned on without its args shows Changed and stops every call it covers until you press Turn on again or turn it off. Hooks with args it cannot pass, or a shell other than bash, are listed as Not run with the reason, and an if rule is shown as not read.",
+      "picture": {
+        "dark": "hook-args-dark.webp",
+        "light": "hook-args-light.webp",
+        "alt": "Settings, General, Hooks: a python3 hook that is On, with its three arguments each in a box of its own above the file Infinitary keeps a copy of"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -451,7 +451,13 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   The gate starts the app in a process group of its own; afterwards it asks the app to quit and waits for it, stops outright whatever of that group, or whatever names the profile, is still running, reaps the app, and removes the profile only once nothing can write into it.
   Every launch runs the workflow's own copy of the gate and its probe: the signing job puts them in place of the source's once the app is packaged, and the publication job and the old-cask check before they launch anything, so a stable promoting an older alpha launches through the current gate while its app stays the alpha's.
 - **The Windows check in every release.**
-  The `windows` job calls `windows.yml` at the release's version on its one source commit, for both channels, a stable promotion included: it builds the unsigned Windows installer and the zip of the same app, checks the zip unpacks and answers `work version`, and installs and runs the installer on a fresh Windows 11 virtual machine (`docs/windows.md`, "The checks").
+  The `windows` job calls `windows.yml` at the release's version on its one source commit,
+  for both channels,
+  a stable promotion included:
+  it builds the unsigned Windows installer and the zip of the same app,
+  checks the zip unpacks and answers `work version`,
+  and installs and runs the installer on fresh hosted Windows machines (`docs/windows.md`,
+  "The checks").
   The upload and publication wait for it to succeed, so a failed Windows check holds an alpha or a stable.
   The upload job checks its own copy of the `windows-installer` artifact against the windows job's `sums` output and uploads the installer and the zip beside the Mac zip to the record and Cloudflare, never a tap; the publication job fetches both back from the record and Cloudflare before the builds file names them (`docs/windows.md`, "Published on every release").
 - **Linux in every release.**
@@ -535,7 +541,9 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   Every Mac check there - signature, Gatekeeper, launch and version, the disk image against the zip - still runs on the fetched copies, never replaced by a checksum.
   Only after every check passed does it switch the Homebrew casks, the old cask and the feeds; a rehearsal runs its tap and feed rehearsals on the handoff's own copies instead.
   The Apple signing material stays on the real Mac; the upload job holds the upload keys - the workflow token that writes, the storage keys and both tap tokens - and the virtual Mac holds only the tap tokens and storage keys its switch steps write with (`tests/release-workflows-resolve.test.ts`, "pins which machine holds which key").
-  Rerunning only the upload or publication job reuses the signing job's handoff from whichever attempt produced it; rerunning the signing job hands off anew, and the record's immutable adoption still decides which bytes publish.
+  Rerunning only the upload or publication job reuses the signing job's handoff from whichever attempt produced it;
+  a signing job run again hands over the zip an earlier attempt of the run kept ("The update check" below),
+  and the record's immutable adoption still decides which bytes publish.
   The handoff and upload code lives in the workflow itself, though promoting an alpha cut before ARM64 Linux release publication is refused early in `resolve` with a message asking for a new alpha first.
 - **Signing steps that overlap (INF-3193, INF-17887).**
   The signed app's signature, launch, data-folder and run-work gates run while Apple notarizes it: the job archives and submits the app in the background, and both only read it.
@@ -546,7 +554,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   so it need not wait for the rest:
   the `zip` job reads the run every half minute until it lists a zip artifact made since the signing job's latest execution started,
   then hands its id to the update check (`scripts/release-zip.mjs`).
-  The upload job checks that the zip the update check tested is the one the signing job handed over; when the signing job ran again after its zip passed the update check, the upload job refuses and asks for every job to run again.
+  The upload job checks that the zip the update check tested is the one the signing job handed over, and refuses any other.
 - **Notarization survives a dropped connection to Apple.**
   The app and the disk image are each notarized through the workflow's own `scripts/notarize.ts`, so a release that builds an older commit notarizes the same way.
   It uploads the archive, saves the submission ID Apple assigns, reads that submission until Apple accepts or rejects it, then staples the ticket and validates it.
@@ -1197,6 +1205,19 @@ In an alpha, one that fails runs once more in a new virtual Mac (`update-again`;
 It is the release's only update check: the rehearsal that ran before signing repeated only its first checks, so INF-2498's plan removed it.
 
 - The handoff's zip must be the one the signing job handed over, and the upload job publishes only the zip the update check tested.
+- GitHub's Re-run failed jobs keeps an update check that passed, and a rebuilt zip never has the same bytes.
+  So a signing job run again hands over the newest zip an earlier attempt of the same run kept (`findKeptZip`,
+  `scripts/release-zip.mjs`),
+  after that zip passes the signature,
+  Gatekeeper,
+  launch,
+  version and source checks again;
+  the disk image is built from it,
+  and this attempt's own rebuild is dropped.
+  The record's zip still comes first, and a kept zip of another version, which only Re-run all jobs can leave, is not used.
+  GitHub holds that zip for 7 days; after that, a signing job run again hands over its rebuild, which the upload refuses until every job runs again.
+  To release a new build of the same commit, cut a new alpha.
+  `tests/release-zip-rerun.bounded.test.ts` tries every order of reruns up to three attempts.
 - The release must be newer than the version alpha subscribers have, or the check stops before installing anything and names both versions.
 - The installed app must trust the local feed and offer the release on Alpha without downloading anything before consent.
 - A real streaming turn through a local custom connection is running when the installed app takes the update; the release's own signed zip must replace it natively, the app must restart on its own as the new version on Alpha, with a valid signature and its direct receipt.

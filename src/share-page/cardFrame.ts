@@ -2,6 +2,7 @@ import {
   type FrameAnnotationTarget,
   type FramePicture,
   frameMessageSchema,
+  selectedWords,
 } from "@shared/plugins/bridge";
 import { FRAME_SANDBOX } from "@shared/plugins/containment";
 import { buildFrameDocument, type FrameTheme } from "@shared/plugins/frameDocument";
@@ -107,11 +108,15 @@ export type FrameEvents = {
   link: (href: string) => void;
   /** A picture was pressed: the page opens its viewer. */
   picture: (index: number, pictures: FramePicture[]) => void;
-  /** Words were selected, or a part picked while pointing. `focus` says the person asked to write a note now. */
+  /**
+   * Words were selected, or a part picked while pointing. `focus` says the person asked to write a note now, and `words`
+   * are those selected, which a note on the app's own lines does not quote.
+   */
   annotate: (
     target: FrameAnnotationTarget,
     focus: boolean,
     box: { top: number; bottom: number; left: number; right: number },
+    words: string | undefined,
   ) => void;
   /** A press in the card, or its selection cleared, which closes the page's "Add a note" offer. */
   pressed: () => void;
@@ -311,9 +316,12 @@ export class CardFrame {
       case "image":
         this.options.events.picture(message.index, message.pictures);
         break;
-      case "annotate":
-        this.options.events.annotate(message.target, message.focus, message.box);
+      case "annotate": {
+        // A shared note keeps only the words picked: what stood around them is never sealed into it.
+        const { drawn: _drawn, ...target } = message.target;
+        this.options.events.annotate(target, message.focus, message.box, selectedWords(message));
         break;
+      }
       case "pointer-down":
       case "selection-cleared":
         this.options.events.pressed();

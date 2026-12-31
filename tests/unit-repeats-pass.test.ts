@@ -306,7 +306,7 @@ describe("the reader round", () => {
     );
     expect(runs).toEqual([
       ["src/core/a.test.ts", "tests/zeta.test.ts"],
-      ...Array(3).fill(["tests/edited.test.ts"]),
+      ...new Array(3).fill(["tests/edited.test.ts"]),
     ]);
   });
 });

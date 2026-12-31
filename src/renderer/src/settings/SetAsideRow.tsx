@@ -23,6 +23,7 @@ const folderId = ({ deviceId, move }: Pick<SetAsidePlace, "deviceId" | "move">) 
  */
 export function SetAsideRow() {
   const save = useSettingSave(() => window.infinitary.retention.setAside());
+  const { value, refresh } = save;
   const [asking, setAsking] = useState<string | null>(null);
   // The last copy a Remove was pressed for, and its line then.
   const [removed, setRemoved] = useState<{ id: string; index: number } | null>(null);
@@ -43,9 +44,8 @@ export function SetAsideRow() {
 
   // A size still being measured is read again: the read itself waits for it a while, so this never spins.
   useEffect(() => {
-    if (save.value === null || save.value.some((folder) => folder.bytes === null))
-      void save.refresh();
-  }, [save.value, save.refresh]);
+    if (value === null || value.some((folder) => folder.bytes === null)) void refresh();
+  }, [value, refresh]);
 
   useLayoutEffect(() => {
     if (asking !== null && keep.current) focusWithRing(keep.current);

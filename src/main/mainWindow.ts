@@ -31,6 +31,7 @@ import {
   markMainWindow,
   openMainWindows,
 } from "./windows";
+import type { WindowWaits } from "./windowWaits";
 
 /**
  * The app's main window (docs/translucent-window.md, docs/keyboard.md): how
@@ -60,6 +61,8 @@ export type MainWindowStart = {
   /** What every app page learns from its preload's argv before its first paint. */
   pageArguments: () => string[];
   keyReminders: KeyReminderStore;
+  /** Notes when the window's page stops answering (docs/freeze-recorder.md, "A window's own waits"). */
+  waits: Pick<WindowWaits, "watchPage">;
 };
 
 function createMainWindow(start: MainWindowStart): BrowserWindow {
@@ -73,6 +76,7 @@ function createMainWindow(start: MainWindowStart): BrowserWindow {
     isRelease,
     pageArguments,
     keyReminders,
+    waits,
   } = start;
   const windowMaterial = mainWindowMaterial({
     platform: hostPlatform(),
@@ -112,6 +116,7 @@ function createMainWindow(start: MainWindowStart): BrowserWindow {
   const chromiumPlatform = app.commandLine.getSwitchValue("ozone-platform");
   launchMarks.mark("windowCreated");
   followRendererRecovery(win.webContents);
+  waits.watchPage(win.webContents);
   followWindowSize(win, shell.preferences);
   if (windowMaterial.kind === "translucent") followWindowMaterial(win, shell.preferences);
   if (desktop.windowControls === "app") followWindowState(win);

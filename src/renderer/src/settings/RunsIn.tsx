@@ -3,6 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
 import {
+  CLOUD,
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
   isGuest,
@@ -65,8 +66,9 @@ export function ProjectRunsIn({
 /**
  * A project's Runs in (design skill `components/devices/RunsIn`;
  * docs/worker-environments.md, "In the app"): whether its next task's
- * commands run in a working copy on the computer, in a local container or in a
- * virtual machine. A value this build does not know stays shown, as an option of its own.
+ * commands run in a working copy on the computer, in a local container, or
+ * in a virtual machine. A cloud sandbox is a place Runs on names instead. A
+ * value this build does not know stays shown, as an option of its own.
  */
 export function RunsInControl({
   repo,
@@ -78,7 +80,8 @@ export function RunsInControl({
   onChoose: (runsIn: RunsIn) => void;
 }) {
   const chosen = repo.runsIn ?? null;
-  const unknown = chosen !== null && !runsInSchema.safeParse(chosen).success;
+  // A first mate from before Runs on named a cloud sandbox still sends one here, shown and not offered.
+  const unknown = chosen !== null && (chosen === CLOUD || !runsInSchema.safeParse(chosen).success);
   const option = (runtime: ContainerRuntime) => {
     const fact = apps?.find((each) => each.runtime === runtime);
     const mark = fact ? containerAppMark(fact) : "";
@@ -88,6 +91,7 @@ export function RunsInControl({
     <select
       aria-label={m.settingsProjectsRunsIn()}
       className="fm-runs-on"
+      data-runs-in=""
       value={chosen ?? ""}
       onChange={(event) => onChoose(runsInSchema.parse(event.target.value || null))}
     >

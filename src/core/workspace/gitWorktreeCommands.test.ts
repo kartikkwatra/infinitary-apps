@@ -20,9 +20,12 @@ vi.mock("./gitProcess", () => ({
 }));
 // Resolve real aliases without leaving filesystem callbacks pending when the
 // test observes admission order at the next event-loop turn.
-vi.mock("node:fs/promises", async () => {
+vi.mock("node:fs/promises", async (importOriginal) => {
   const { realpathSync } = await import("node:fs");
-  return { realpath: async (path: string) => realpathSync(path) };
+  return {
+    ...(await importOriginal<typeof import("node:fs/promises")>()),
+    realpath: async (path: string) => realpathSync(path),
+  };
 });
 vi.mock("../hostEnv", () => ({
   // The app's own git, which the runner starts without asking its version first.

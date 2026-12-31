@@ -937,6 +937,41 @@ select.fm-runs-on {
   color: var(--warn);
 }
 
+.fm-any-device {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line-1);
+}
+
+.fm-devices-panel .fm-any-device {
+  margin-top: 14px;
+  padding: 12px 0 0;
+}
+
+.fm-any-device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.fm-any-device-title {
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+
+.fm-any-device .fm-devices-panel-say {
+  margin: 0;
+}
+
+.fm-any-device .fm-devices-panel-say[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.fm-any-device [data-any-device-now]:not(:empty) {
+  margin-top: 6px;
+}
+
 .fm-devices-panel .fm-browser-here {
   display: flex;
   flex-wrap: wrap;

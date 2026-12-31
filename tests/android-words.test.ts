@@ -69,17 +69,16 @@ describe("a regenerated Android words file", () => {
   });
 
   it("follows an import's other name for PhoneMessages", () => {
-    // PlayListingCapture.kt imports PhoneMessages as Words and calls the sample photo card's title through it; it is
-    // test code no part runs, so it reaches every part. The change is that message's line written again.
-    const capture =
-      "android/app/src/androidTest/kotlin/com/getinfinitary/app/store/PlayListingCapture.kt";
-    const sources = new Map([[capture, readFileSync(capture, "utf8")]]);
+    // AppInFrontTest.kt imports PhoneMessages as Words and calls the sample photo card's words through it; it is the
+    // store dialog part's own test, so it reaches that part. The change is that message's line written again.
+    const part = "android/app/src/androidTest/kotlin/com/getinfinitary/app/store/AppInFrontTest.kt";
+    const sources = new Map([[part, readFileSync(part, "utf8")]]);
     const after = phoneFile(ANDROID_MESSAGES);
     const at = after
       .split("\n")
-      .findIndex((line) => line.includes("fun `phoneSampleCardPhotoTitle`("));
+      .findIndex((line) => line.includes("fun `phoneSampleCardPhotoBody`("));
     const diff = rewritten(after, at + 1);
-    expect(androidWordsReach(diff, after, sources, ANDROID_MESSAGES)).toEqual(every);
+    expect(androidWordsReach(diff, after, sources, ANDROID_MESSAGES)).toEqual(["store-dialog"]);
   });
 
   it("follows a function reference to a message, and still reaches no part for one the file never names", () => {

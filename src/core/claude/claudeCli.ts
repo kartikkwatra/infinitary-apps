@@ -10,7 +10,7 @@ import { hostEnv, loginPathCapture } from "../hostEnv";
 import { unpackedAsarPath } from "../plainFs";
 import { hostPlatform, hostPlatformProfile } from "../platform";
 import { homeFolders } from "../userBin";
-import { readClaudePersonEnv, withClaudePersonEnv, withoutProxyAddresses } from "./claudePersonEnv";
+import { readClaudePersonEnv, withClaudePersonEnv, withoutPrivateValues } from "./claudePersonEnv";
 import { isDefaultClaudeConfigDir } from "./claudeQuota";
 
 /**
@@ -474,8 +474,8 @@ export function claudeEnvFor(
   delete env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
   if (ownFolder !== undefined) env.CLAUDE_CONFIG_DIR = ownFolder;
   // Ambient credentials would silently serve a key the user never connected
-  // here. The machine login, and a token command an organization or the
-  // person set up for Claude Code with the address it is sent to
+  // here. The machine login, and a token command or an address with its own
+  // key an organization or the person set up for Claude Code
   // (laid over this environment by `carriedAccess` in `claudeAccess.ts`), are
   // the only credential sources a run of ours may have.
   delete env.ANTHROPIC_API_KEY;
@@ -528,7 +528,7 @@ export const runClaude: RunClaude = async (args, configDir, options = {}) => {
     await readClaudePersonEnv(),
   );
   const env = withoutAwsEnvironment({ ...clientEnv, ...options.env });
-  const shown = withoutProxyAddresses(env);
+  const shown = withoutPrivateValues(env);
   return new Promise<ClaudeRunResult>((resolve, reject) => {
     const child = spawn(executable, args, {
       stdio: ["pipe", "pipe", "pipe"],

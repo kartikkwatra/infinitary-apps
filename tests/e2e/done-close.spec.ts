@@ -104,6 +104,7 @@ test("the first mate's own close holds for an open pull request, and the captain
     expect(toolResults().find((text) => text.includes(proofHold))).toContain(`#${PULL}`);
     await expect.poll(detail).toMatchObject({ status: "active" });
 
+    const askedBefore = github.branchesAsked().length;
     await promptInput(page).fill(`${CLOSE_ON_WORDS_MARKER}${TITLE}`);
     await pressKey(promptInput(page), "Enter");
     await expect
@@ -125,7 +126,8 @@ test("the first mate's own close holds for an open pull request, and the captain
     expect(
       github.requests().filter((request) => request.startsWith(`PATCH /repos/o/r/pulls/${PULL}`)),
     ).toEqual([]);
-    expect(github.requests()).toContain(`GET /repos/o/r/pulls/${PULL}`);
+    // The close asks for the task's own pull request by its branch (docs/forge.md, "A requested merge").
+    expect(github.branchesAsked().slice(askedBefore)).toContain(branch);
   } finally {
     await launched.close();
   }

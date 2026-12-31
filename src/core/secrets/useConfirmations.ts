@@ -14,6 +14,8 @@ export class UseConfirmations {
     private readonly host: {
       /** The task Allow for this task would cover, for a waiting use that may offer it (`UseDescription.forTask`). */
       forTask: (request: string) => string | undefined;
+      /** The project For this project would cover, while it may be given (`ProtectedSecrets.offersProject`). */
+      forProject: (request: string) => string | undefined;
       shortReadEligible: (request: string) => boolean | undefined;
       readEpoch: () => number;
     },
@@ -54,26 +56,41 @@ export class UseConfirmations {
    * One confirmation for the ticked rows of a Secrets card listing several
    * uses (docs/secrets.md, "Uses that wait together"): a proof for each use,
    * in order, bound to that use's own digest as `confirmUse` binds it, or as
-   * `confirmTaskUse` does for `task`, and with `authority` one more for the
+   * `confirmTaskUse` and `confirmProjectUse` do for `task` and `project`, and with `authority` one more for the
    * exact next authority that saves them. Each is spent once by its own
    * owner, and none is made unless every one is still live once the system
-   * confirmed the person. A use not eligible for its task's allowance makes
-   * nothing.
+   * confirmed the person. A use not eligible for its task's or project's yes
+   * makes nothing.
    */
   async confirmUses(
     uses: readonly { request: string; digest: string; expires: number }[],
-    kind: "once" | "task",
+    kind: "once" | "task" | "project",
     reason: ConfirmReason,
     authority?: { digest: string; expires: number },
   ): Promise<{ uses: LocalProof[]; authority?: LocalProof } | undefined> {
     if (uses.length === 0) return undefined;
     if (kind === "task" && uses.some(({ request }) => this.host.forTask(request) === undefined))
       return undefined;
-    const subjects = uses.map(({ request, digest, expires }) =>
-      kind === "task"
-        ? { subject: `task-use:${request}`, digest: this.taskUseDigest(request, digest), expires }
-        : { subject: `use:${request}`, digest, expires },
-    );
+    if (
+      kind === "project" &&
+      uses.some(({ request }) => this.host.forProject(request) === undefined)
+    )
+      return undefined;
+    const subjects = uses.map(({ request, digest, expires }) => {
+      if (kind === "task")
+        return {
+          subject: `task-use:${request}`,
+          digest: this.taskUseDigest(request, digest),
+          expires,
+        };
+      if (kind === "project")
+        return {
+          subject: `project-use:${request}`,
+          digest: this.projectUseDigest(request, digest),
+          expires,
+        };
+      return { subject: `use:${request}`, digest, expires };
+    });
     const proofs = await this.ready?.local.confirmEach(
       authority ? [...subjects, { subject: "authority", ...authority }] : subjects,
       reason,
@@ -109,6 +126,33 @@ export class UseConfirmations {
   taskUseDigest(request: string, digest: string): string {
     return sha256(
       canonical({ digest, kind: "task-use", task: this.host.forTask(request) ?? null }),
+    );
+  }
+
+  /**
+   * Ask the system to confirm the person for this use and for its project's
+   * yes (docs/secrets.md, "For this project"); the proof passes `approve`
+   * once, which runs this use and grants the yes once it began.
+   */
+  async confirmProjectUse(
+    request: string,
+    digest: string,
+    expires: number,
+    reason: ConfirmReason,
+  ): Promise<LocalProof | undefined> {
+    if (this.host.forProject(request) === undefined) return undefined;
+    return this.ready?.local.confirm(
+      `project-use:${request}`,
+      this.projectUseDigest(request, digest),
+      expires,
+      reason,
+    );
+  }
+
+  /** What a project yes's confirmation binds: the use's digest and the project it covers. */
+  projectUseDigest(request: string, digest: string): string {
+    return sha256(
+      canonical({ digest, kind: "project-use", project: this.host.forProject(request) ?? null }),
     );
   }
 

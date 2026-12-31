@@ -5,9 +5,7 @@
 # sweep, which ends what the command started, and starts the runtime's client
 # as WORKENV_CLIENT.
 #
-# A shell keeps exporting a variable it was given when a script sets it again,
-# so each name here is one --env refuses: any other would replace the value
-# the caller sent under it.
+# Every name here is one --env refuses, as exec-arguments.sh says.
 # shellcheck disable=SC2034
 WORKENV_RUNTIME=$1
 WORKENV_STATE=$2
@@ -16,55 +14,8 @@ if [ "$3" != exec ]; then
   exit 64
 fi
 shift 3
-WORKENV_FAILURE_FILE=
-WORKENV_NAMES=
-
-# Every argument is this script's own words, so none needs escaping.
-fail() {
-  if [ -n "$WORKENV_FAILURE_FILE" ]; then printf '%s' "$1" >"$WORKENV_FAILURE_FILE"; else printf '%s\n' "$1" >&2; fi
-  exit 125
-}
-refused() { fail "{\"kind\":\"spec\",\"field\":\"$1\",\"message\":\"$2\"}"; }
-lost() { fail "{\"kind\":\"provider\",\"message\":\"$1\",\"retry\":$2}"; }
-
-while :; do
-  case $1 in
-    --env)
-      case $2 in '' | [0-9]* | *[!A-Za-z0-9_]*) refused env "this is not a variable's name" ;; esac
-      WORKENV_NAMES="$WORKENV_NAMES $2"
-      shift 2
-      ;;
-    --failure-file)
-      WORKENV_FAILURE_FILE=$2
-      shift 2
-      ;;
-    *) break ;;
-  esac
-done
-WORKENV_ID=$1
-if [ -z "$WORKENV_ID" ] || [ "$2" != -- ] || [ $# -lt 3 ]; then
-  echo "exec takes an id, -- and a command" >&2
-  exit 64
-fi
-shift 2
-
-for WORKENV_NAME in $WORKENV_NAMES; do
-  # Names the runtime's own program reads: one set for the command would steer the program instead.
-  case $WORKENV_NAME in
-    DOCKER_* | BUILDKIT_* | PODMAN_* | CONTAINER_* | CONTAINERS_* | REGISTRY_* | LD_* | DYLD_* | XDG_* | TART_* | WORKENV_* | \
-      NODE_OPTIONS | PATH | HOME | TMPDIR | SSH_AUTH_SOCK)
-      refused "env.$WORKENV_NAME" "this name steers the driver"
-      ;;
-    # Names a shell sets for itself, here and inside, whatever the caller sent.
-    IFS | PWD | OLDPWD | SHLVL | _ | OPTIND | OPTERR | PPID | RANDOM | SRANDOM | LINENO | EPOCHSECONDS | EPOCHREALTIME | \
-      HISTCMD | COMP_WORDBREAKS | PS1 | PS2 | PS4 | POSIXLY_CORRECT | SHELLOPTS | \
-      BASH | BASHOPTS | BASHPID | BASH_VERSION | BASH_VERSINFO | BASH_ARGV0 | BASH_COMMAND | BASH_SUBSHELL)
-      refused "env.$WORKENV_NAME" "a shell sets this name itself"
-      ;;
-  esac
-  eval "WORKENV_SET=\${$WORKENV_NAME+yes}"
-  [ -n "$WORKENV_SET" ] || refused "env.$WORKENV_NAME" "it has no value here"
-done
+# shellcheck source=worker-environments/drivers/exec-arguments.sh
+. "${0%/*}/../exec-arguments.sh"
 
 # The name and the files are the ledger's (ledger.ts, nameOf and FileLedger).
 WORKENV_CONTAINER=workenv-$(printf %s "$WORKENV_ID" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-32)

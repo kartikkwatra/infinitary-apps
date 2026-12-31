@@ -627,12 +627,17 @@ export function providerFencesReaders(id: string): boolean {
 }
 
 /**
- * Whether the provider's backend sends a crewmate's commands into its task's
- * container (docs/worker-environments.md, "In the app"). Antigravity's
- * program runs its own on the computer, so such a task never routes there.
+ * Whether a backend sends a crewmate's commands into its task's environment,
+ * whichever kind it is (docs/worker-environments.md, "In the app").
+ * Antigravity's program runs its own on the computer.
  */
-export function providerEntersContainers(id: string): boolean {
-  return backendForProvider(id) !== "antigravity";
+export function backendEnters(backend: BackendId): boolean {
+  return backend !== "antigravity";
+}
+
+/** The same by a provider's id, so that a task is never routed to a model that could not work there. */
+export function providerEnters(id: string): boolean {
+  return backendEnters(backendForProvider(id));
 }
 
 /** Providers whose accounts ride Pi's in-process runtime. */

@@ -33,7 +33,7 @@ Picking one swaps the two; the menu offers only numbers that land in that very p
   Ember: `#0d0705`, `#2a1609`, `#22140c`, `#fbefe6`, `#c7a892`, `#ffa257` accent, `#7fdcff` hot, `#ff8a70` cool.
   Daylight: `#e4e9f3` ground and `#f7f9fc` glow with no stars, white tiles, `#151b2b` words, `#4d5a75` muted, `#0e8fd0`, `#d97a1f`, `#7254c9`.
 - Every look has the Infinitary hexagon top-left, the name top-right when given, and the foot: "getinfinitary.com" and "Wrapped 2026" (or the record's dates) in mono muted.
-- Tiles: the title "My 2026" at 92 px, then a wide accent lead tile with its value huge in ink and the week's finished tasks as bars, a white tile with the second number, three small tiles in cool, hot and tile with a line, a bar of models' crew time with the top four and Others, and a day grid of the period.
+- Tiles: the title "My 2026" at 92 px, then a wide accent lead tile with its value huge in ink and the week's finished tasks as bars, a white tile with the second number, three small tiles in cool, hot and tile with a line, a bar of models' crew time with the top four and Others, every part named in a legend that shrinks as a whole, from 30 px, until it clears the day grid, and a day grid of the period.
 - Year ring: one line per drawn day around a circle, longer for more finished tasks, the months around it, the lead number centered with "One line per day" under it, and three numbers below in color.
 - Crew orbit: "Infinitary Wrapped 2026" on top, orbit ellipses with up to 40 crew marks, Peak crew huge bottom-left as "crewmates working / at the same time", and three numbers below.
 - A label is sentence case in the reading font, 34 px muted; a value's unit is drawn smaller beside it, so the longest run always reads "23 days".

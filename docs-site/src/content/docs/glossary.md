@@ -73,7 +73,7 @@ See [Keyboard](/keyboard/#command-search).
 ### Computer that runs work
 
 Another computer you added that does your projects' work, with no window open there and with its own subscriptions.
-**Runs on**, in Settings → **Projects**, picks the computer for each project.
+**Runs on**, in Settings → **Projects**, picks the computer, or a cloud sandbox, for each project.
 See [Your other computers](/your-other-computers/#a-computer-that-runs-work).
 
 ### Computer where your first mate lives
@@ -207,6 +207,7 @@ See [Knowledge](/knowledge/#tell-your-first-mate-about-yourself).
 
 A card a crewmate brings before it builds something bigger, asking only the decisions that are yours to make.
 **Approve and build** starts the work, and **Save and defer** keeps the plan for later.
+Press **Reopen the plan** on a saved plan, or ask for it, and the same card comes back with your earlier answers picked.
 See [What you can ask for](/what-you-can-ask-for/#a-plan-before-building).
 
 ### Private sites

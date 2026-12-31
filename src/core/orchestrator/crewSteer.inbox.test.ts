@@ -12,6 +12,7 @@ import {
   fakeQueuedSteerCrewmate,
   intentOf,
   reboot,
+  saysStoppedAsItGoes,
   served,
 } from "../../../tests/helpers/crewHarness";
 import { idleLadderHarness, settle } from "../../../tests/helpers/idleLadderHarness";
@@ -20,29 +21,6 @@ import { JobStore } from "../storage/jobStore";
 import { RESTART_REPLAY_NOTE, renderWake, type WakeFacts } from "./wakes";
 
 fakeCrewTimersEachTest();
-
-/** A Claude client stops its background tasks as its session is let go, and says so (`ClaudeRollingSession.close`). */
-function saysStoppedAsItGoes(
-  crewmate: ReturnType<typeof fakeCrewmate>,
-  tasks: { id: string; description: string }[],
-): void {
-  const goes = crewmate.dispose.getMockImplementation();
-  crewmate.dispose.mockImplementation(() => {
-    crewmate.emit({
-      type: "background_work_changed",
-      count: 0,
-      tasks: tasks.map((task) => ({
-        ...task,
-        ended: {
-          status: "stopped",
-          by: "close",
-          output: { path: `/private/tmp/claude-501/tasks/${task.id}.output` },
-        },
-      })),
-    });
-    goes?.();
-  });
-}
 
 describe("the durable inbox (design A)", () => {
   const { clock, hostClock, clockedSetup } = idleLadderHarness();

@@ -164,14 +164,6 @@ export async function refuseLinksWithin(cwd: string): Promise<void> {
 const leadsOut = (cwd: string, name: string) =>
   new Error(`The git folder of ${cwd} holds a link at ${name}, so the app writes nothing there.`);
 
-/** `https://name:token@host/path` as `https://host/path`, wherever it stands in `text`; an SSH address keeps its user name, which is no secret. */
-export function withoutSignIn(text: string): string {
-  // Up to the last @ before the path, since a password can hold one.
-  return text
-    .replace(/(https?:\/\/)[^/]*@/gi, "$1")
-    .replace(/([a-z][a-z0-9+.-]*:\/\/[^/:@]*):[^/]*@/gi, "$1@");
-}
-
 /** The repository between `dir` and the clone's `top`, such as a submodule's checkout. */
 async function repositoryInside(
   top: string,

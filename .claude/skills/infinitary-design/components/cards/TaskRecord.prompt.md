@@ -49,6 +49,7 @@ A Dropped work record has only Start again in its next slot unless a replacement
 |---|---|---|---|
 | Backlog | Drop task | `Start` | - |
 | Backlog, started before | Drop task | `Close as done`, `Start` | - |
+| Backlog, a saved plan | Drop task | `Close as done`, `Reopen the plan` | - |
 | Starting | empty | `Starting`, unavailable | Still starting. You can keep working. after 15 seconds, or Checking whether it started if contact is lost. |
 | Backlog, could not start | Drop task | `Try again` | - (the bar says Could not start and the concrete reason between its buttons) |
 | Backlog or Queued, blocked | Drop task | `Start`, disabled | Waiting on FI3-6 (a dropped dependency: A task it waits on was dropped, Ask your first mate about its dependencies before starting.) |
@@ -67,6 +68,7 @@ Before the work starts it drops the record and the task never starts; once start
 The record whose Drop task was confirmed closes once the host accepts the drop, as it does on Start; the task stays dropped on its record, which the Tasks panel opens again with `Start again`.
 A row no host operation can end - the first mate's own decision and operation rows - leaves the end slot empty.
 The next slot holds the one primary: `Start` on work that waits for your word - on request, held or not, with no parts - and, disabled, on blocked work.
+On a plan you saved it reads `Reopen the plan`, since that press brings its card back and builds nothing; the button names what it does wherever the task's Start is drawn, the task board's menu and the phone's included.
 Once Start is accepted the next slot reads `Starting` and is unavailable, and Drop task, queue and unqueue cannot race it.
 The record whose Start was pressed closes on that acceptance, not when the crewmate begins; a refusal keeps it open with the inline line under the row.
 `Continue` on Interrupted work; `Show the card` while a decision card waits, which brings that card forward and writes nothing.

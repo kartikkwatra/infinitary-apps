@@ -1,0 +1,11 @@
+reviewed ar/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed de/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed es/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed fr/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed ja/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed ko/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed pt-br/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed ru/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed vi/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed zh-hans/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c
+reviewed zh-hant/manage-in-your-organization.md #run-your-organizations-hooks read=bc99d3c8daaa7c0c lines=097a4fe9,959ea86c

@@ -2,6 +2,7 @@ import { createDecipheriv, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
+import { workingCountsOf } from "@shared/nowPanel";
 import {
   type PhonePushGlance,
   phonePushCardSchema,
@@ -109,6 +110,20 @@ describe("glanceOf", () => {
     const glance = glanceOf({ ...home.board, tasks }, home.cards, AT);
     expect(glance.tasks.map((task) => task.id)).toEqual(["t-2", "t-4", "t-7"]);
     expect(glance.working).toBe(6);
+  });
+
+  // Issue #1174, the maintainers' change request: the widget's working total is the header's, with a task waiting for
+  // a time on the board (t-2, which was working and listed).
+  it("counts a task waiting for a time as the header does, and gives it no working row", () => {
+    const home = focus();
+    const workPosture = { state: "active" as const, reason: "timed-wait" as const };
+    const tasks = home.board.tasks.map((task) =>
+      task.id === "t-2" ? { ...task, updatedAt: AT, workPosture } : task,
+    );
+    const glance = glanceOf({ ...home.board, tasks }, home.cards, AT);
+    expect(glance.working).toBe(5);
+    expect(glance.working).toBe(workingCountsOf(tasks).working);
+    expect(glance.tasks.map((task) => task.id)).not.toContain("t-2");
   });
 
   // INF-7418's review of the combined version: a task resting at Working's end, waiting on others (t-11) or put off by

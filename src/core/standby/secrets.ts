@@ -40,10 +40,15 @@ export type StandbySecretsOwner = {
     seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T,
   ) => Promise<T | "unavailable">;
   /**
-   * The confirmed locks (`Authority.standbyLocks`): `unset` before the list
-   * moved into the owner's record, undefined while Secrets are not open.
+   * The confirmed locks (`Authority.standbyLocks`): `unset` while the owner's
+   * record holds no list, undefined while Secrets are not open.
    */
   standbyLocks: () => Promise<StandbyLockEntry[] | "unset" | undefined>;
+  /**
+   * For a record that holds no list: which of the lock file's locks count,
+   * once the owner saved them; undefined when it could not.
+   */
+  trustStandbyLocks: (file: readonly StandbyLockEntry[]) => Promise<StandbyLockEntry[] | undefined>;
   /** The confirmed locks replaced; true once the owner saved them. */
   saveStandbyLocks: (locks: readonly StandbyLockEntry[]) => Promise<boolean>;
   /** Takes the copy's values; `replaceOwn` only on the captain's word over values of this computer's own. */
@@ -97,8 +102,8 @@ export type StandbySecretsState = "none" | "asking" | "kept";
  * The locks live in the Secrets owner's protected record, never only in a
  * file a program running as the captain could write: the home seals to the
  * locks that record holds. `STANDBY_LOCKS_FILE` is written beside it for
- * versions from before, and read once, when the record does not hold the
- * list yet.
+ * versions from before, and read only while the record holds no list: before
+ * its first, and after an older version saved the record without it.
  */
 export class StandbySecrets {
   private readonly asking = new Map<string, { request: string; timer?: NodeJS.Timeout }>();
@@ -321,9 +326,10 @@ export class StandbySecrets {
 
   /**
    * The locks the owner's protected record holds; undefined while Secrets
-   * are not open here or the list cannot be saved. A record from before the
-   * list moved there takes the record's lock file once, as it stands at this
-   * update: from then on a change to that file seals to nothing.
+   * are not open here or the list cannot be saved. Where the record holds
+   * none, the owner says which locks of the record's lock file count: only
+   * those it held before, or all of them where it keeps no marks of a list
+   * (`ConfirmedLocks`).
    */
   private async confirmedLocks(): Promise<StandbyLockEntry[] | undefined> {
     const secrets = this.options.secrets;
@@ -334,10 +340,10 @@ export class StandbySecrets {
     for (const lock of readStandbyLocks(this.options.userData).locks)
       if (isLockKey(lock.key) && (lock.pq === undefined || isHalfKey(lock.pq)))
         byDevice.set(lock.device, lock);
-    const trusted = [...byDevice.values()];
-    if (!(await secrets.saveStandbyLocks(trusted))) return undefined;
-    // i18n-exempt: a developer log line.
-    this.options.log(`kept ${trusted.length} confirmed lock(s) in Secrets`);
+    const trusted = await secrets.trustStandbyLocks([...byDevice.values()]);
+    if (trusted)
+      // i18n-exempt: a developer log line.
+      this.options.log(`kept ${trusted.length} of ${byDevice.size} lock(s) in Secrets`);
     return trusted;
   }
 

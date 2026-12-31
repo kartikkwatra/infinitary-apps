@@ -14,6 +14,9 @@ For ad hoc questions over the record, a plugin queries the published, versioned 
 
 Use a read whenever a surface displays something the core already owns and must stay current while it is open.
 Do not copy app data into a feature's own table, store slice, shell-store field or `localStorage` to display it later: subscribe to the read, and add a catalog entry if none serves the shape.
+A menu that asks for its rows as it opens is the one exception:
+it keeps its last answer for the card through `useMenuRead` ([`../src/renderer/src/cards/useMenuRead.ts`](../src/renderer/src/cards/useMenuRead.ts)),
+only to open on while it asks again.
 Do not add a bespoke IPC channel plus a hand-rolled poll or event listener for one panel: declare the channel once as a catalog entry with its invalidation, and every surface gets coalescing, delta folding and resync.
 Do not persist a derived flag ("needs you", "ready", a count) beside the facts it derives from; compute it in the read.
 Do not let a frame or panel compose SQL over tables: the `sql` read reaches only the published views the plugin was granted.

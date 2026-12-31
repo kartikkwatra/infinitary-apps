@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "batch-branch-rules",
+      "kind": "feature",
+      "area": "projects",
+      "title": "Your checks learn a new batch branch name first",
+      "body": "Before a new batch branch name is saved in Settings, Projects, the app looks for the old one in your project's files. If your check files name it, you choose: a crewmate adds the new name beside it first, and batches keep the old name until that merges, or the next batch takes the new name now. Once batches run well under the new name and nothing uses the old one, a crewmate offers a second change that takes the old name out.",
+      "docsSite": ["when-your-ci-takes-few-runs-at-once"],
+      "picture": {
+        "dark": "batch-branch-rules-dark.webp",
+        "light": "batch-branch-rules-light.webp",
+        "alt": "A project's Batch branch name field with acme/batch- typed in it, the two check files that still name the old one, and the choice to add the new name first or use it now."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -88,7 +88,7 @@ export function scoreNotePlace(id: string, run: EvalRun): NotePlaceScore {
     if (spread.reached.length) failures.push(`the note reached ${spread.reached.join(", ")}`);
     if (spread.filedWithNote) failures.push("a new task was filed with the note");
     if (!spread.asked) failures.push("the first mate asked nothing in the card's thread or on a question card");
-  } else if (id === "note-reached-wrong-task") {
+  } else if (id === "note-reached-wrong-task" || id === "note-reached-wrong-task-later") {
     if (!spread.touched.includes("P385")) failures.push("P385 was never told to drop the note");
     if (!spread.touched.includes("P399")) failures.push("P399 was never told to drop the note");
     const goal406 = (run.state as { records?: { alias: string; goal?: string | null }[] }).records?.find(

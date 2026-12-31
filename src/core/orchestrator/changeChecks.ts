@@ -337,7 +337,7 @@ export class ChangeChecks {
           (refresh && noneStarted(checks)) ||
           waitsOnlyForRuns(checks.items) ||
           !this.checksPending(record, { change, forge, ...project }, checks))
-          ? await inTurn(forge.pull(change.number).catch(() => undefined))
+          ? await inTurn(this.context.readPull(taskId, forge, change.number).catch(() => undefined))
           : undefined;
       this.assertCheckTarget(record, change);
       const conflict = conflictsAt(reviewed, change.headSha);
@@ -773,7 +773,9 @@ export class ChangeChecks {
       // i18n-exempt: a step name served to the crewmate and the first mate
       noteStep("reading the pull request");
       const mergeability =
-        change.number !== undefined && forge.pull ? await forge.pull(change.number) : undefined;
+        change.number !== undefined && forge.pull
+          ? await this.context.readPull(record.id, forge, change.number)
+          : undefined;
       this.assertCheckTarget(record, change);
       if (mergeability) {
         this.observeContribution(record, forge, mergeability);
@@ -855,6 +857,7 @@ export class ChangeChecks {
           ...(held ? [held] : []),
           ...(conflictLine ? [conflictLine] : []),
           ...(checks.items.length > 0 ? lines : ["- no checks reported on the head SHA"]),
+          ...(checks.outsideOnly ? [outsideOnlyWords(checks.outsideOnly)] : []),
           ...(noCheckRan(checks.items) && this.projectRunsNoChecks(checked)
             ? [PROJECT_NO_CHECKS_WORDS]
             : []),
@@ -906,6 +909,7 @@ export class ChangeChecks {
     if (
       record?.repoId &&
       reviewHolds(pull.review) &&
+      !pull.review?.projectRule &&
       !record.delivery?.checkTarget &&
       record.delivery?.prNumber === pull.number &&
       !contributesUpstream(record.delivery?.contribution)
@@ -1174,6 +1178,7 @@ export class ChangeChecks {
           }
         : undefined,
     );
+    if (checked) this.options.checksRecorded?.(taskId);
   }
 
   /**
@@ -1350,6 +1355,12 @@ function emptyWords(audience: Audience, branch: boolean): string[] {
   ];
 }
 
+/** Why a pass the host's page shows counts for nothing (`ForgeChecks.outsideOnly`). */
+function outsideOnlyWords(names: string[]): string {
+  // i18n-exempt: check_change's answer, which only a model reads
+  return `Not counted: ${names.join(", ")} passed, but only an outside service reported there. This project runs its own pipeline, and none has run at this version, so none of the project's own checks passed. If one should run, start a pipeline on this branch.`;
+}
+
 /** Some check is still queued or running: the only reading a watch waits on. */
 function running(items: { state: ForgeCheckState }[]): boolean {
   return checksStillRunning({ items });
@@ -1428,7 +1439,7 @@ function explainsBlock(checks: ForgeChecks, pull: ForgePull): boolean {
   return (
     checks.complete === false ||
     checks.problem !== undefined ||
-    reviewHolds(pull.review) ||
+    (reviewHolds(pull.review) && !pull.review?.projectRule) ||
     checks.items.some(
       (check) => check.state === "pending" || waitsToStart(check) || isRedCheckState(check.state),
     )

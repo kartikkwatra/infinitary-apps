@@ -7,6 +7,7 @@
   "allowDetailHereRows": "هذه الأماكن نفسها، من أي مهمة، حتى تزيلها من الإعدادات",
   "allowDetailMore": "يسألك مجددًا عند {amount}",
   "allowDetailNoLimit": "تكتمل دون أن تسألك مجددًا",
+  "allowDetailProject": "أي مهمة في {project}، حتى تُنهيه من الإعدادات",
   "allowDetailShort": {
     "plural": "uses",
     "zero": "هذه القراءة بعينها، حتى {uses} مرة",
@@ -35,6 +36,7 @@
   "allowReachAlwaysAction": "يشمل كل استخدام لهذا الإجراء، من أي مهمة، حتى تزيله من الإعدادات.",
   "allowReachAlwaysActions": "يشمل كل استخدام لهذه الإجراءات، من أي مهمة، حتى تزيله من الإعدادات.",
   "allowReachAlwaysSecret": "يشمل أي برنامج في أي مهمة، حتى توقفه من الإعدادات.",
+  "allowReachEachProject": "يشمل أي برنامج في أي مهمة من مشروع كل صف محدد، حتى تُنهيه من الإعدادات.",
   "allowReachEachTask": "يشمل أي برنامج في مهمة كل صف محدد، حتى تُغلق تلك المهمة.",
   "allowReachHere": "يشمل {place}، من أي مهمة، حتى تزيله من الإعدادات.",
   "allowReachHereChanges": "يشمل أي إضافة أو تغيير في {project}، من أي مهمة، حتى تزيله من الإعدادات.",
@@ -42,6 +44,7 @@
   "allowReachHereRows": "يشمل الطلبات المحددة وما يليها في الأماكن نفسها، من أي مهمة، حتى تزيله من الإعدادات.",
   "allowReachMore": "يشمل هذه المهمة وأجزاءها، حتى {amount}.",
   "allowReachNoLimit": "يشمل هذه المهمة وأجزاءها، حتى تُغلق المهمة.",
+  "allowReachProjectSecret": "يشمل أي برنامج في أي مهمة من {project}، حتى تُنهيه من الإعدادات.",
   "allowReachRequest": "يشمل هذا الطلب وحده.",
   "allowReachRun": "يشمل هذا التشغيل وحده.",
   "allowReachShort": {
@@ -67,9 +70,11 @@
   "allowReachTickedRuns": "يشمل كل تشغيل محدد، هذه المرة فقط.",
   "allowRowAlways": "دائمًا",
   "allowRowAlwaysHere": "دائمًا هنا",
+  "allowRowEachProject": "لكل مشروع",
   "allowRowEachTask": "لكل مهمة",
   "allowRowMore": "{amount} إضافية",
   "allowRowNoLimit": "بلا حد لهذه المهمة",
+  "allowRowProject": "لهذا المشروع",
   "allowRowShort": {
     "plural": "minutes",
     "zero": "لمدة {minutes} دقيقة",
@@ -114,6 +119,9 @@
   "allowWhyAsksEach": "ضبطتَ هذا السر في الإعدادات ليسأل كل مرة.",
   "allowWhyEnded": "انتهى سماحك السابق لهذه المهمة.",
   "allowWhyEndedChanged": "انتهى سماحك لهذه المهمة عندما تغيّر الإجراء.",
+  "allowWhyEndedProject": "انتهى سماحك السابق لهذا المشروع.",
+  "allowWhyEndedProjectPolicy": "أوقفت سياسة المسؤول لديك سماحك لهذا المشروع.",
+  "allowWhyEndedProjectSettings": "أنهيتَ سماحك لهذا المشروع من الإعدادات.",
   "allowWhyEndedRule": "انتهى سماحك لهذه المهمة عندما غيّرتَ قاعدة هذا الإجراء في الإعدادات.",
   "allowWhyEndedSettings": "أنهيتَ سماحك لهذه المهمة من الإعدادات.",
   "allowWhyFirst": "لم تطلب هذه المهمة ذلك من قبل.",
@@ -127,10 +135,13 @@
     "other": "لم تطلب هذه المهمة ذلك من قبل. سماحك اليوم لـ {count} مهمة أخرى شمل تلك المهام فقط."
   },
   "allowWhyOnce": "كان آخر سماح منك لهذه المهمة «هذه المرة فقط».",
+  "allowWhyOnlyAnswers": "يُطلب إذنك فقط لأن هذه المهمة لم يكن مسموحًا لها في الأصل بتغيير أي شيء.",
   "allowWhyOtherComputer": "شمل سماحك لهذه المهمة حاسوبًا آخر.",
   "allowWhyOtherPlace": "شمل سماحك لهذه المهمة مكانًا آخر.",
   "allowWhyOtherRequest": "لم يشمل سماحك لهذه المهمة هذا الطلب.",
+  "allowWhyOtherRequestProject": "لم يشمل سماحك لهذا المشروع هذا الطلب.",
   "allowWhyOtherSecret": "شمل سماحك لهذه المهمة سرًا آخر.",
   "allowWhyReplaced": "استُبدل هذا السر بعد سماحك لهذه المهمة.",
+  "allowWhyReplacedProject": "استُبدل هذا السر بعد سماحك لهذا المشروع.",
   "allowWhyReviewed": "لم تمرره المراجعة التلقائية، لذلك يسألك."
 }

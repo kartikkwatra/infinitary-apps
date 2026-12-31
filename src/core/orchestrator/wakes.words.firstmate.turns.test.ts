@@ -126,6 +126,22 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
       words:
         "[fm-op] crewmate 61's turn on task 479823ee \"Restructure the wakes file\" failed: This request exceeds the context window. Shorten it before trying again.. Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as infinitary-crew-axi steer, starts it in a new conversation from its brief; infinitary-task-axi update task INF-12 unstick restart starts one now.",
     },
+    {
+      // Outside issues #2815 and #3701: its length is not what ended it.
+      name: "a conversation the provider refuses to summarize, after one fresh start",
+      wake: {
+        facts: {
+          kind: "turn-failed",
+          task: TASK,
+          crewmate: "crewmate 61",
+          error: "Summarization failed: 400 status code (no body)",
+          conversationFull: "INF-12",
+          summaryRefused: true,
+        },
+      },
+      words:
+        '[fm-op] crewmate 61\'s turn on task 479823ee "Restructure the wakes file" failed: Summarization failed: 400 status code (no body). The provider refuses to summarize its conversation, so it has to be replaced: whatever wakes it next, such as infinitary-crew-axi steer, starts it in a new conversation from its brief; infinitary-task-axi update task INF-12 unstick restart starts one now.',
+    },
   ],
   "commit-failed": [
     {

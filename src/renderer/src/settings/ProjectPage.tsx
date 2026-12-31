@@ -1,10 +1,4 @@
 import {
-  BATCH_BRANCH_NAME_MAX,
-  BATCH_BRANCH_PREFIX,
-  BATCH_CODE_EXAMPLE,
-  batchBranchName,
-} from "@shared/batchBranchName";
-import {
   BATCH_GAP_CHOICES,
   BATCH_GAP_WORDS,
   keepsCommits,
@@ -33,6 +27,7 @@ import {
   reviewGateOn,
 } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
+import { CLOUD } from "@shared/runsIn";
 import type { DeviceSignIns } from "@shared/signIns";
 import {
   AUTONOMY_SWITCH_NAME,
@@ -48,10 +43,13 @@ import { Button, GroupedPills, Input, Switch } from "../design";
 import { useFirstMatePlace, useHereAs } from "../devices/useFirstMatePlace";
 import { AccountChoice, choosableAccounts } from "./AccountChoice";
 import { AddProject } from "./AddProject";
+import { BatchBranchField } from "./BatchBranchField";
 import { BatchHoldPanel, BatchWaitPanel } from "./BatchHoldPanel";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { MoveRepository } from "./MoveRepository";
+import { PolicyRow } from "./PolicyRow";
 import { ProjectAccounts } from "./ProjectAccounts";
+import { RunsOnRows } from "./ProjectCloud";
 import { ProjectCostLimit } from "./ProjectCostLimit";
 import { ProjectFileFaults } from "./ProjectFileFaults";
 import {
@@ -72,7 +70,6 @@ import {
   PROJECT_ROW_WORDS,
 } from "./projectsWords";
 import { RemoveProject } from "./RemoveProject";
-import { RowTitle } from "./RowTitle";
 import { ProjectRunsIn } from "./RunsIn";
 import { RunsOnControl, runsOnDescription } from "./RunsOn";
 import { ROW_GAP, SETTINGS_TOP_PAD_PX, SettingError } from "./settingRows";
@@ -576,6 +573,7 @@ function RepositoryPanel({
             words={words}
             actions={panelActions}
             withName
+            projectId={into?.id ?? null}
             projectRows={several ? null : projectRows}
             move={{ targets: moveTargets, ownOffered: members.length > 1 }}
           />
@@ -616,6 +614,7 @@ function RepositorySettings({
   words,
   actions,
   withName,
+  projectId = null,
   projectRows,
   move,
 }: {
@@ -625,6 +624,8 @@ function RepositorySettings({
   actions: ProjectPageActions;
   /** Details holds the repository's own Name: in a project of several. */
   withName: boolean;
+  /** The project a connection's Use on names; none for the personal workspace. */
+  projectId?: string | null;
   /** The project's own rows, for a project of one repository. */
   projectRows?: ReactNode;
   /** Where its Move line can take it; the personal workspace has none. */
@@ -889,23 +890,31 @@ function RepositorySettings({
   );
   const costLimit = !personal && repo.costLimit !== undefined;
   // A home from before containers sends no value, and would refuse one.
-  const runsIn = !personal && repo.runsIn !== undefined;
+  const runsIn = !personal && repo.runsIn !== undefined && repo.runsOn !== CLOUD;
   const tasks = (
     <>
-      {computers && (
-        <PolicyRow
-          title={m.settingsRunsOnLabel()}
-          note={here(runsOnDescription(repo))}
-          control={
-            <RunsOnControl
-              repo={repo}
-              computers={computers}
-              onChoose={(deviceId) => actions.onRunsOn(repo.id, deviceId)}
-            />
-          }
+      {personal ? (
+        computers && (
+          <PolicyRow
+            title={m.settingsRunsOnLabel()}
+            note={here(runsOnDescription(repo))}
+            error={runsOnRefusal}
+            control={
+              <RunsOnControl repo={repo} computers={computers} cloud={false} onChoose={() => {}} />
+            }
+          />
+        )
+      ) : (
+        <RunsOnRows
+          key={repo.id}
+          repo={repo}
+          projectId={projectId}
+          computers={computers}
+          here={here}
+          error={runsOnRefusal}
+          onChoose={(place) => actions.onRunsOn(repo.id, place)}
         />
       )}
-      <SettingError error={runsOnRefusal} surface="runs-on" />
       {runsIn && (
         <PolicyRow
           title={m.settingsProjectsRunsIn()}
@@ -1475,142 +1484,5 @@ function ContributorDisclosure({
         </form>
       )}
     </>
-  );
-}
-
-/**
- * What a project's batch branches are named (docs/forge.md, "A project's batch branch name").
- * The home reads the project's branches before it takes a name, so the field saves for itself
- * and keeps the typed name with the reason beside it when the home refuses.
- */
-function BatchBranchField({ repo }: { repo: RepoView }) {
-  const saved = batchBranchName(repo);
-  const [draft, setDraft] = useState(saved);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => setDraft(saved), [saved]);
-  const name = draft.trim() || BATCH_BRANCH_PREFIX;
-  const changed = name !== saved;
-  const save = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await window.infinitary.repos.configure(repo.id, {
-        batchBranch: name === BATCH_BRANCH_PREFIX ? null : name,
-      });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <form
-      data-batch-branch={repo.id}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (changed && !saving) void save();
-      }}
-    >
-      <PolicyRow
-        title={m.settingsProjectsBatchBranch()}
-        note={m.settingsProjectsBatchBranchNote()}
-        line={
-          // No batch gets a refused name's branch, so only the reason shows until it changes.
-          !error && (
-            <>
-              <div style={{ overflowWrap: "anywhere" }}>
-                {m.settingsProjectsBatchBranchPreview({ branch: `${name}${BATCH_CODE_EXAMPLE}` })}
-              </div>
-              {changed && (
-                <div style={{ overflowWrap: "anywhere" }}>
-                  {m.settingsProjectsBatchBranchChecks({ before: saved, name })}
-                </div>
-              )}
-            </>
-          )
-        }
-        wrapsBesideControl
-        control={
-          <span style={{ display: "flex", gap: "var(--space-2)" }}>
-            <Input
-              aria-label={m.settingsProjectsBatchBranch()}
-              value={draft}
-              placeholder={BATCH_BRANCH_PREFIX}
-              maxLength={BATCH_BRANCH_NAME_MAX}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setError(null);
-              }}
-              style={{ width: 220 }}
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="secondary"
-              disabled={!changed || saving}
-              pending={saving}
-            >
-              {m.settingsProjectsFolderSave()}
-            </Button>
-          </span>
-        }
-      />
-      <SettingError error={error} surface="batch-branch" />
-    </form>
-  );
-}
-
-function PolicyRow({
-  title,
-  note,
-  line,
-  error,
-  control,
-  wrapsBesideControl,
-}: {
-  title: string;
-  /** What the setting does, in the info mark beside its name. */
-  note?: string | undefined;
-  /** What a person needs before touching it, such as when it was turned off, always in view. */
-  line?: ReactNode;
-  /** Why the last press on its control was not made. */
-  error?: string | undefined;
-  control: ReactNode;
-  /**
-   * Words that can run long wrap beside the control, which keeps its place at
-   * the row's end until the words would be narrower than the Keyboard tab's
-   * rows allow (INF-2114: Require pull request checks names when and by whom).
-   */
-  wrapsBesideControl?: boolean;
-}) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        padding: "10px 0",
-        borderTop: "1px solid var(--line-1)",
-        flexWrap: "wrap",
-      }}
-    >
-      <div
-        style={{
-          minWidth: 0,
-          ...(wrapsBesideControl ? { flex: "1 1 calc(var(--space-9) * 2)" } : {}),
-        }}
-      >
-        <RowTitle title={title} note={note} />
-        {line && <div style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>{line}</div>}
-      </div>
-      {control}
-      {error && (
-        <div style={{ flexBasis: "100%" }}>
-          <SettingError error={error} />
-        </div>
-      )}
-    </div>
   );
 }

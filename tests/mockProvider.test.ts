@@ -714,8 +714,13 @@ describe("the mock crewmate sends a scripted call as the command its session is 
     title: "Which bolts don't fit?",
     body: '<p>It\'s 3 of "40" bolts: `M8`, $HOME and C:\\keel.</p>\n<p>\u6771\u4eac</p>',
     actions: [
-      { id: "swap", label: "Swap them", default: true },
-      { id: "keep", label: "Keep them" },
+      {
+        id: "swap",
+        label: "Swap them",
+        default: true,
+        follows: "The three bolts are swapped today.",
+      },
+      { id: "keep", label: "Keep them", follows: "Nothing changes until you ask." },
     ],
     asking: true,
   };

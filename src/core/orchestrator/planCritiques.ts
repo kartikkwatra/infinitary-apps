@@ -73,8 +73,11 @@ export function planCardVersion(card: {
 /**
  * Whether a card is a ready plan its captain may have critiqued: an open
  * answer task's decision that is a plan (its task's shape, or parts it
- * declares), asks nothing more, is no design-only preview, and has exactly
- * one default and no host effect, so its one choice is the approval.
+ * declares), is no design-only preview, and has exactly one default and no
+ * host effect, so its one choice is the approval. Parts settle it whatever
+ * the planner declared in `asking`: pressing that default approves them and
+ * answers the card's question at once. With no parts, `asking` means the
+ * card only asks.
  */
 export function isReadyPlanCard(
   task: TaskRecord | undefined,
@@ -87,8 +90,9 @@ export function isReadyPlanCard(
 ): boolean {
   if (task?.kind !== "work" || TaskService.isClosed(task)) return false;
   if (deliverableOf(task) !== "answer" || task.shape?.kind === "review") return false;
-  if (task.shape?.kind !== "plan" && !card.planParts?.length) return false;
-  if (card.asking || card.designOnly) return false;
+  const parts = Boolean(card.planParts?.length);
+  if (task.shape?.kind !== "plan" && !parts) return false;
+  if (card.designOnly || (card.asking && !parts)) return false;
   const actions = card.actions ?? [];
   return (
     actions.filter((action) => action.default).length === 1 &&
@@ -118,7 +122,8 @@ function carriesCritique(critique: PlanCritique | undefined, cardId: string | un
  * A crewmate's card as it goes up, with the plan's Critique button and block
  * when it is a ready plan; its version is what the planner declared, read
  * before the host added anything. A critiqued card revised into anything
- * else, such as one that asks a question, still says what the critique found.
+ * else, such as one that only asks a question, still says what the critique
+ * found.
  */
 export function withPlanCritique<C extends { body: string; actions: EmittedAction[] }>(
   tasks: Tasks,
@@ -147,8 +152,8 @@ function withBuildSettings(declared: PlanCardInput, actions: EmittedAction[]): E
 /**
  * Keep the plan card up now and its version, which the Critique press and
  * block read; a revision that is no ready plan any more takes `shown` back,
- * so nothing critiques a card that asks a question, and keeps `drawnOn`, so
- * the block stays and follows a critique still running.
+ * so nothing critiques a card that only asks a question, and keeps
+ * `drawnOn`, so the block stays and follows a critique still running.
  */
 export function keepPlanShown(
   tasks: Tasks,

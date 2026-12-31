@@ -80,7 +80,7 @@ async function raised(given: Raised) {
     title: "Pick the readings store",
     body: given.body ?? PLAN_BODY,
     actions: (given.actions ?? [
-      { id: "build", label: "Build it", default: true },
+      { id: "build", label: "Build it", follows: "Its author takes it from here.", default: true },
       { id: "not-now", label: "Not now", declines: true },
     ]) as never,
   });
@@ -100,7 +100,7 @@ async function revised(h: Awaited<ReturnType<typeof raised>>, body: string) {
     title: "Pick the readings store",
     body,
     actions: [
-      { id: "build", label: "Build it", default: true },
+      { id: "build", label: "Build it", follows: "Its author takes it from here.", default: true },
       { id: "not-now", label: "Not now", declines: true },
     ] as never,
   });
@@ -214,7 +214,12 @@ describe("a crewmate's decision card under the Decision cards setting", () => {
       title: "Pick the readings store",
       body: JSON_BODY,
       actions: [
-        { id: "build", label: "Build it", default: true },
+        {
+          id: "build",
+          label: "Build it",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
         { id: "not-now", label: "Not now", declines: true },
       ] as never,
       reply: "JSON files are simpler here, so the card now recommends them.",
@@ -298,8 +303,18 @@ describe("a crewmate's decision card under the Decision cards setting", () => {
 <label><input type="radio" name="show" value="other" data-inf-write-in> Something else</label>
 </fieldset>`,
       actions: [
-        { id: "abandon", label: "Abandon", declines: true },
-        { id: "build", label: "Approve and build", default: true },
+        {
+          id: "abandon",
+          label: "Abandon",
+          follows: "Its author takes it from here.",
+          declines: true,
+        },
+        {
+          id: "build",
+          label: "Approve and build",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
       ],
       parts: [
         {

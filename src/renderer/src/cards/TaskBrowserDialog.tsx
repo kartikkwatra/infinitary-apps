@@ -4,7 +4,7 @@ import {
   TASK_BROWSER_DIALOG_TEXT_MAX,
 } from "@shared/taskBrowser";
 import type React from "react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Input } from "../design";
 
 /**
@@ -38,6 +38,9 @@ export function TaskBrowserDialog({
   const title = useId();
   const message = useId();
 
+  // Reads the page as focus goes back, never as the dialog opened: an area
+  // drawn again since would leave focus nowhere.
+  const focusPage = useCallback(() => page.current?.focus({ preventScroll: true }), [page]);
   useLayoutEffect(() => {
     const node = panel.current;
     const active = document.activeElement;
@@ -47,9 +50,9 @@ export function TaskBrowserDialog({
     }
     // Before the panel leaves the document, so focus never falls to the window's fallback.
     return () => {
-      if (node?.contains(document.activeElement)) page.current?.focus({ preventScroll: true });
+      if (node?.contains(document.activeElement)) focusPage();
     };
-  }, [page]);
+  }, [page, focusPage]);
 
   const answer = async (accept: boolean) => {
     if (off !== null || answering !== null) return;

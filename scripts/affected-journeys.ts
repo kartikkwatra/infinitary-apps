@@ -338,6 +338,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "claude-seat-runout.spec.ts",
       "live-voice-call.spec.ts",
       "main-thread-freeze.spec.ts",
+      "memory-limit.spec.ts",
       "priority-notice.spec.ts",
       "project-focus.spec.ts",
       "rebuild-first-in-line.spec.ts",
@@ -366,6 +367,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     specs: [
       "antigravity-on-computers.spec.ts",
       "forge-signin-reads.spec.ts",
+      "memory-limit.spec.ts",
       "run-work-command.spec.ts",
       "run-work-folder.spec.ts",
       "run-work-ssh.spec.ts",
@@ -668,8 +670,35 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     paths: ["src/core/connection/connectionContacts.ts", "src/core/connection/connectionCuts.ts"],
     specs: [
       "antigravity-on-computers.spec.ts",
+      "memory-limit.spec.ts",
       "run-work-command.spec.ts",
       "run-work-folder.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach githubForge.ts by import but not the owners only it
+    // imports: through tests/helpers/placedHome.ts, and the two deliveries
+    // through src/core/forge/index.ts.
+    paths: [
+      "src/core/forge/providers/github/mergeRules.ts",
+      "src/core/forge/providers/github/merges.ts",
+      "src/core/forge/providers/github/projects.ts",
+      "src/core/forge/providers/github/pulls.ts",
+      "src/core/forge/providers/github/teamQueueFiles.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "bitbucket-delivery.spec.ts",
+      "gitlab-delivery.spec.ts",
+      "memory-limit.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
       "run-work-tasks.spec.ts",
       "run-work-update.spec.ts",
       "run-work.spec.ts",

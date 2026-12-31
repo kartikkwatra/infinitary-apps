@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "release-rerun-keeps-tested-zip",
+      "reason": "Running a release's failed jobs again hands over the Mac zip its update check already tested instead of a rebuild the upload refuses; only how releases are published changes."
+    }
+  ]
+}

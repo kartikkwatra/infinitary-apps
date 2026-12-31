@@ -302,16 +302,18 @@ export type UsageRollup = {
 };
 
 /**
- * Each account's month spend as folded through one ledger row
- * (`UsageStore.monthlySpend`): the sums over the rows up to `through` dated
- * from `first` to `until`.
+ * Each account's spend from one moment as folded through one ledger row
+ * (`UsageStore.foldedSpend`): the sums over the rows up to `through` dated
+ * from that moment to `until`.
  */
-type MonthFold = {
-  first: number;
+type SpendFold = {
   through: number;
   until: number;
   accounts: ReadonlyMap<string, AccountSpend>;
 };
+
+/** The periods read side by side: a day's, a week's and a month's. */
+const KEPT_FOLDS = 3;
 
 const UNCOUNTED = ["input", "output", "cache_read", "cache_write"]
   .map((column) => `${column} IS NULL`)
@@ -327,12 +329,12 @@ function spendOf(rows: string): string {
   GROUP BY account_id`;
 }
 
-/** The month up to `now`, through ledger row `through`. */
-const MONTH_ROWS = spendOf(
+/** A period up to `now`, through ledger row `through`. */
+const PERIOD_ROWS = spendOf(
   // i18n-exempt: SQL, never shown to a person
   "id <= @through AND account_id IS NOT NULL AND at >= @first AND at <= @now",
 );
-/** The month's rows written since the last read, whatever their date. */
+/** The period's rows written since the last read, whatever their date. */
 const NEW_ROWS = spendOf(
   // i18n-exempt: SQL, never shown to a person
   "id > @after AND id <= @through AND account_id IS NOT NULL AND at >= @first AND at <= @now",
@@ -341,11 +343,6 @@ const NEW_ROWS = spendOf(
 const DUE_ROWS = spendOf(
   // i18n-exempt: SQL, never shown to a person
   "id <= @after AND account_id IS NOT NULL AND at > @until AND at <= @now",
-);
-/** A spending budget's period up to `now`. */
-const PERIOD_ROWS = spendOf(
-  // i18n-exempt: SQL, never shown to a person
-  "account_id IS NOT NULL AND at >= @first AND at <= @now",
 );
 // i18n-exempt: SQL, never shown to a person
 const NEWEST_ROW = "SELECT COALESCE(MAX(id), 0) AS newest FROM usage_events";
@@ -388,8 +385,8 @@ export class UsageStore {
     if (this.options.folds) foldUsageDays(this.db);
   }
 
-  /** The month spend as `monthlySpend` last read it, which the next read adds to. */
-  private month: MonthFold | undefined;
+  /** Each period's spend as `foldedSpend` last read it, by its first moment, the newest read last. */
+  private readonly folds = new Map<number, SpendFold>();
 
   /**
    * Each account's spend this calendar month, local time, up to `now`
@@ -397,23 +394,38 @@ export class UsageStore {
    * reads it), null when none is priced, and how many records had no price or
    * no token counts, never read as free.
    *
-   * The quota stamp reads it on every allowance refresh, and a whole month's
-   * read holds the main thread for as long as the month's rows take to read
-   * from disk (docs/usage.md, "A pay-per-use account's month"). So a read
-   * adds to the last one only the rows written since and the rows it held
-   * that have come due since, and reads the whole month again only when the
-   * month's first moment moved (a new month or another time zone), the clock
-   * went back or the ledger lost rows. Each row counts once because `record` is
-   * the ledger's one writer and never changes or deletes a row, and
-   * `AUTOINCREMENT` ids only rise.
+   * The quota stamp reads it on every allowance refresh.
    */
   monthlySpend(now: number): AccountSpend[] {
     const date = new Date(now);
-    const first = new Date(date.getFullYear(), date.getMonth(), 1).getTime();
+    return this.foldedSpend(new Date(date.getFullYear(), date.getMonth(), 1).getTime(), now);
+  }
+
+  /**
+   * Each account's spend from `first` to `now`, both included, counted as
+   * `monthlySpend` counts its month: a spending budget's period
+   * (docs/quota.md, "A spending budget"), read again as each reply on a
+   * budgeted account is recorded.
+   */
+  spendBetween(first: number, now: number): AccountSpend[] {
+    return this.foldedSpend(first, now);
+  }
+
+  /**
+   * A whole month's read holds the main thread for as long as the month's
+   * rows take to read from disk (docs/usage.md, "A pay-per-use account's
+   * month"). So a read adds to the last one only the rows written since and
+   * the rows it held that have come due since, and reads the whole period
+   * again only when the period's first moment moved (a new one or another
+   * time zone), the clock went back or the ledger lost rows. Each row counts
+   * once because `record` is the ledger's one writer and never changes or
+   * deletes a row, and `AUTOINCREMENT` ids only rise.
+   */
+  private foldedSpend(first: number, now: number): AccountSpend[] {
     const { newest } = prepared(this.db, NEWEST_ROW).get() as { newest: number };
-    const kept = this.month;
+    const kept = this.folds.get(first);
     const accounts = new Map<string, AccountSpend>();
-    if (kept && kept.first === first && kept.until <= now && kept.through <= newest) {
+    if (kept && kept.until <= now && kept.through <= newest) {
       for (const [account, spend] of kept.accounts) accounts.set(account, spend);
       const since = { after: kept.through, through: newest, first, until: kept.until, now };
       for (const part of prepared(this.db, NEW_ROWS).all(since) as AccountSpend[])
@@ -421,28 +433,24 @@ export class UsageStore {
       for (const part of prepared(this.db, DUE_ROWS).all(since) as AccountSpend[])
         addSpend(accounts, part);
     } else {
-      const month = { through: newest, first, now };
-      for (const part of prepared(this.db, MONTH_ROWS).all(month) as AccountSpend[])
+      const period = { through: newest, first, now };
+      for (const part of prepared(this.db, PERIOD_ROWS).all(period) as AccountSpend[])
         addSpend(accounts, part);
     }
     // A read inside a transaction can see rows a rollback takes back, and a
     // later write takes their ids again: a fold kept from that read would
     // hold rows the ledger lost and pass over the rows that took their ids.
-    if (!this.db.inTransaction) this.month = { first, through: newest, until: now, accounts };
+    if (!this.db.inTransaction) {
+      this.folds.delete(first);
+      this.folds.set(first, { through: newest, until: now, accounts });
+      for (const oldest of this.folds.keys()) {
+        if (this.folds.size <= KEPT_FOLDS) break;
+        this.folds.delete(oldest);
+      }
+    }
     return [...accounts.values()]
       .sort((a, b) => (a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0))
       .map((spend) => ({ ...spend }));
-  }
-
-  /**
-   * Each account's spend from `first` to `now`, both included, counted as
-   * `monthlySpend` counts its month: a spending budget's period
-   * (docs/quota.md, "A spending budget").
-   */
-  spendBetween(first: number, now: number): AccountSpend[] {
-    return (prepared(this.db, PERIOD_ROWS).all({ first, now }) as AccountSpend[])
-      .map((row) => ({ ...row, cost: row.cost ?? null }))
-      .sort((a, b) => (a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0));
   }
 
   /** Writes one response's usage and answers the rows it wrote, one per served model. */

@@ -3,6 +3,7 @@ import { currentDirection, setCurrentLanguage } from "./current.ts";
 import {
   formatDate,
   formatDateTime,
+  formatDaysAgo,
   formatLanguageDate,
   formatNumber,
   formatTime,
@@ -43,6 +44,14 @@ describe("in another language", () => {
     expect(formatDate(AT, { month: "long", day: "numeric", timeZone: "UTC" })).toBe("11. November");
     setCurrentLanguage("ja");
     expect(formatDate(AT, { month: "long", day: "numeric", timeZone: "UTC" })).toBe("11月11日");
+  });
+
+  // INF-18860: a project's line in Settings read "Dernière utilisation : today".
+  it("names today and yesterday in that language's own words", () => {
+    setCurrentLanguage("de");
+    expect([0, 1].map(formatDaysAgo)).toEqual(["heute", "gestern"]);
+    setCurrentLanguage("en");
+    expect([0, 1].map(formatDaysAgo)).toEqual(["today", "yesterday"]);
   });
 
   it("picks Arabic's six plural forms and runs right to left", () => {

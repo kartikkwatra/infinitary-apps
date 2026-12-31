@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "working-copy-in-use-kept",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A working copy in use on Windows keeps all its files",
+      "body": "When the app cleans up a finished task’s working copy that a program is still using, it now leaves every file in place, says so in the feed and tries again later. Before, on Windows, it deleted the files the program did not have open, and any that git ignores were gone for good.",
+      "noPicture": "The only thing to see is one line of text in the feed.",
+      "noDocsSite": "No page describes how the app cleans up working copies.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

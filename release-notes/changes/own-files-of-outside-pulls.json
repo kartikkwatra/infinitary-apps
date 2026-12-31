@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-files-of-outside-pulls",
+      "reason": "Internal: this project's label for outside pull requests that edit checks, and the workflow that starts their reviewed checks, now go by the files a pull request itself changes, not by files main changed that GitHub still lists for it. Nothing a person using the app sees changes."
+    }
+  ]
+}

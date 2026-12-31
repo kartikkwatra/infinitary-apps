@@ -99,8 +99,10 @@ test("Play and a picture on a card open on the first press after focus sat in th
     // A plain click in the panel, then command search opened and closed back into it. The press
     // on the card's title first puts focus in the window's own page: closing the viewer gave the
     // card's frame focus by the shell's move, so the page would go on naming the card.
+    const title = shownCard(page, DEMO_CARD_TITLE).locator("[data-card-title]");
+    await bringIntoView(title);
+    await pressPointer(page, title);
     await bringIntoView(play);
-    await pressPointer(page, shownCard(page, DEMO_CARD_TITLE).locator("[data-card-title]"));
     await pressPointer(page, query);
     await expect.poll(() => pageNamesPanelFrame(page)).toBe(true);
     await pressWindowKey(app, "k", ["meta"]);

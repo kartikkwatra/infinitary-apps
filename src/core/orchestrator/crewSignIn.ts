@@ -1,6 +1,13 @@
 import { type CutOff, isAuthFailureMessage } from "@shared/authFailure";
-import { type ClaudeAccessSource, claudeAccessRefusedText } from "@shared/claudeAccess";
+import {
+  type ClaudeAccessSource,
+  claudeAccessRefusedText,
+  type GatewayRefusal,
+} from "@shared/claudeAccess";
 import { isCustomApiProvider } from "@shared/customApi";
+import { gatewayRefusalText, gatewayWayText } from "@shared/gatewayRefusal";
+import * as m from "@shared/i18n/messages.generated";
+import { type SaidPart, wordSaid } from "@shared/i18n/said";
 import { PROVIDER_CATALOG } from "@shared/providers";
 import type { ControlProfile } from "../session/session";
 
@@ -49,19 +56,29 @@ export function signInProvider(
  * that is where the captain signs in again (docs/helper.md, "Its own
  * sign-ins"); this Mac's own account is not the one that lapsed. Claude access
  * set up for Claude Code (`access`) is renewed where the person renews it for
- * Claude Code, never with a sign-in here.
+ * Claude Code, never with a sign-in here. An address in those settings that
+ * refused the request (`gateway`) is named with its own words.
  */
 export function signInCardText(facts: {
   where: string | undefined;
+  /** `where` as a fact, for the words that are in the catalog. */
+  whereSaid?: SaidPart | undefined;
   provider: string | undefined;
   label: string | undefined;
   access: ClaudeAccessSource | undefined;
+  gateway: GatewayRefusal | undefined;
 }): string {
-  const { where, provider, label, access } = facts;
+  const { where, provider, label, access, gateway } = facts;
   const crewmate = where ? `The crewmate ${where}` : "The crewmate";
   if (provider && isCustomApiProvider(provider)) {
     const connection = label ? `${label}, your custom connection` : "its custom connection";
     return `${crewmate} could not reach ${connection}. In Settings → Intelligence, press Edit on ${label ? "it" : "that connection"}${where ? ` ${where}` : ""}, then Save to check it again.`;
+  }
+  if (gateway) {
+    const words = { refusal: gatewayRefusalText(gateway), way: gatewayWayText(gateway) };
+    return facts.whereSaid
+      ? m.cardGatewayCrewThere({ ...words, where: wordSaid(facts.whereSaid) ?? "" })
+      : m.cardGatewayCrew(words);
   }
   if (access) return claudeAccessRefusedText(crewmate, access, where);
   const name = PROVIDER_CATALOG.find((entry) => entry.id === provider)?.name;

@@ -528,11 +528,13 @@ export class KnowledgeService {
       this.store = this.deps.dir ? KnowledgeStore.open(this.deps.dir) : KnowledgeStore.inMemory();
       return this.store;
     } catch (error) {
-      this.failure =
+      const failure =
         error instanceof KnowledgeUnavailableError
           ? error
           : new KnowledgeUnavailableError("unreadable");
-      throw this.failure;
+      // A check that could not run says nothing of the collection, so the next call tries again.
+      if (failure.reason !== "unchecked") this.failure = failure;
+      throw failure;
     }
   }
 

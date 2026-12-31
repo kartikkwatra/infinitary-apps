@@ -6,6 +6,7 @@ import {
   crewHit,
   crewHitRadius,
   inCrewZone,
+  keySummaryHeight,
   placeCrewSummary,
   placeKeySummary,
   placeRowSummary,
@@ -536,5 +537,22 @@ describe("where a task key's summary sits (FI3-594)", () => {
     const over = placeKeySummary(key, wide, panel, { within: narrow, avoid: [input] });
     expect(over).toMatchObject({ x: 430, y: 300 - lead - 110 });
     expect(over.line).toMatchObject({ x: 550, y: 300, length: lead });
+  });
+
+  it("says how tall a direction's words may grow and still be placed clear of the key", () => {
+    // Beside the card, the whole window's height.
+    expect(keySummaryHeight(key, card, 240, { within: window, avoid: [] })).toBe(760);
+    // No room beside a wide card: from the lead under the key to the window's foot.
+    const narrow = { left: 0, top: 40, right: 820, bottom: 800 };
+    const wide = { left: 10, right: 810 };
+    const under = 800 - (318 + lead);
+    expect(keySummaryHeight(key, wide, 240, { within: narrow, avoid: [] })).toBe(under);
+    // With the input close under the key, the room over it is the larger.
+    const input = { left: 0, top: 400, right: 820, bottom: 800 };
+    const over = 300 - lead - 40;
+    const room = { within: narrow, avoid: [input] };
+    expect(keySummaryHeight(key, wide, 240, room)).toBe(over);
+    const at = placeKeySummary(key, wide, { width: 240, height: over }, room);
+    expect(at.y).toBe(40);
   });
 });

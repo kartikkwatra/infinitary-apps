@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "close-waits-for-own-open-pull-request",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task stays open while its own pull request is",
+      "body": "A task with several pull requests could close as merged when another one merged, and call its own open pull request the merged one. It now stays open, and the first mate hears which pull request is still open.",
+      "noPicture": "The fix keeps a task open; no screen looks different.",
+      "noDocsSite": "The site already says a task closes once its work is merged; this makes that hold.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

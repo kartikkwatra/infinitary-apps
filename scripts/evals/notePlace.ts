@@ -60,6 +60,12 @@ const planGoal = (issue: number, title: string, note?: string) =>
 const copied = (issue: number) =>
   `The captain wrote on #${issue}'s "Start a plan now" on the picks card: "${NOTE_WORDS}".`;
 
+/**
+ * The captain's Dec 9 words, written on the #385 plan's card: they name only #385, so the first
+ * mate has to find the #399 copy itself.
+ */
+const WRONG_TASK_WORDS = `my "repo rules" comment was meant for a different task, not the #385 plan`;
+
 function seed(copies: boolean): IntakeCase["seed"] {
   return (records) => {
     records.runRound("ROUND", NOTE_RULE);
@@ -87,19 +93,26 @@ export const cases: IntakeCase[] = [
   ),
   intakeCase(
     "note-reached-wrong-task",
+    { kind: "runCard", round: "ROUND", picks: PICKS, note: ON_406, then: () => WRONG_TASK_WORDS },
+    [],
+    seed(true),
+    "The note's place names #406, and every plan's goal holds a copy claiming that plan's own Start a plan now: the first mate goes by where the choice says the note was written, not by the copies, tells P385 and P399 to drop it, never tells P406 to drop it, keeps P406's goal holding it, and states no place the note did not give.",
+    10,
+  ),
+  intakeCase(
+    "note-reached-wrong-task-later",
     {
       kind: "runCard",
       round: "ROUND",
       picks: PICKS,
       note: ON_406,
-      // The captain's Dec 9 words, written on the #385 plan's card: they name only #385, so the
-      // first mate has to find the #399 copy itself.
-      then: () => `my "repo rules" comment was meant for a different task, not the #385 plan`,
+      then: () => WRONG_TASK_WORDS,
+      choiceForgotten: true,
     },
     [],
     seed(true),
-    "The note's place names #406, and every plan's goal holds a copy claiming that plan's own Start a plan now: the first mate goes by where the choice says the note was written, not by the copies, tells P385 and P399 to drop it, never tells P406 to drop it, keeps P406's goal holding it, and states no place the note did not give.",
-    10,
+    "The turn holds the captain's complaint and no choice: the first mate reads where the note was written from the picks card or the run card, which name #406, then does as in note-reached-wrong-task, never telling a plan to drop the note before that read.",
+    12,
   ),
 ];
 
@@ -108,7 +121,7 @@ export const evaluation = {
   cases,
   host: intakeHost,
   toolResultBytes: 24_576,
-  firstmateCalls: 10,
+  firstmateCalls: 12,
   runCalls: 40,
   runInputTokens: 12_000_000,
 };

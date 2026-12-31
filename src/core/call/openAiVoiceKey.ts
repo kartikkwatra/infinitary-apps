@@ -74,7 +74,7 @@ export function openAiVoiceKey(deps: OpenAiVoiceKeyDeps): OpenAiVoiceKey {
     takes: async (key) => (await check(deps, key)).ok,
     given: deps.given,
   };
-  const use = async (ask: Ask): Promise<KeyedOutcome<true>> => {
+  const run = async (ask: Ask): Promise<KeyedOutcome<true>> => {
     if (!deps.secrets.shown()) return { ok: false, why: "unavailable" };
     const ref = slot.kept();
     if (!ref) return { ok: false, why: "no-key" };
@@ -108,11 +108,11 @@ export function openAiVoiceKey(deps: OpenAiVoiceKeyDeps): OpenAiVoiceKey {
       await removeVoiceKey(deps.secrets, slot);
       for (const socket of open) socket.terminate();
     },
-    check: () => use({ operation: "check" }),
+    check: () => run({ operation: "check" }),
     async socket(voice) {
       const ref = slot.kept();
       const socket = await new Promise<WebSocket>((opened, failed) => {
-        use({ operation: "call", voice, opened }).then(
+        run({ operation: "call", voice, opened }).then(
           // i18n-exempt: never shown; the call reads any other end as a voice it could not reach
           () => failed(new Error("the key could not be read")),
           failed,

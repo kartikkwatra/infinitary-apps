@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { SourceOutput } from "./bringOutput";
 import type { BoundSource } from "./bringSource";
 import { canonical } from "./custody";
-import type { ProtectedSecrets, UseDescription } from "./protected";
+import type { ProtectedSecrets } from "./protected";
 import type { RecipientFacts } from "./recipient";
 import { type ElsewhereUse, type PreparedUse, validInjection } from "./requests";
+import type { UseDescription } from "./useDescription";
 
 export type PreparedBringUnlock = {
   request: string;
