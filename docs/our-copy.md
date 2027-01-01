@@ -158,7 +158,9 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 
 ## Changes only developers see
 
-- The Arch, Ubuntu and Fedora packages' launcher (`packaging/linux/launcher/infinitary`) starts the app in its own folder rather than in `/opt/infinitary`, so our copy in the home folder starts itself.
+- The Arch,
+  Ubuntu and Fedora packages' launcher (`packaging/linux/launcher/infinitary`) starts the app in its own folder rather than in `/opt/infinitary`,
+  so our copy in the home folder starts itself.
   `tests/own-install.integration.test.ts` runs our installer with that launcher and fails its commands one at a time.
 - Parts of large files moved into files of their own, with no change in behavior: `src/core/placed/loadClaims.ts`, `src/core/placed/runUse.ts` and `src/shared/personal/waitContracts.ts`.
 - `src/main/host/linuxFreshAuthentication.test.ts` never asks the system's polkit, which opened a password prompt where Infinitary is installed.
@@ -182,7 +184,13 @@ The script starts the other four directly, so a crewmate runs a temporary copy o
 
 ## Installing the desktop package
 
-After each merge, the package is built from `main` and installed on both of our computers: the work computer, which runs tasks for the home computer, then the home computer, where the first mate lives, once the work computer is healthy.
+After each merge,
+the package is built from `main` and installed on both of our computers:
+the work computer,
+which runs tasks for the home computer,
+then the home computer,
+where the first mate lives,
+once the work computer is healthy.
 Both run Arch Linux on x64 and take the same version, so either can use the package the other built.
 A crewmate does it, with no administrator password and nobody at either computer.
 
