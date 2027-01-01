@@ -3,6 +3,7 @@ package com.getinfinitary.app
 import android.app.Application
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.StandInComputer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,6 +46,19 @@ class PhoneSmallPhoneRowScreensTest : PhoneScreenFixture() {
             }
         }
         compose.mainClock.autoAdvance = true
+    }
+
+    /** The owner's report that a new card moved the pager under the card on a 360 dp phone, and reading it moved it back. */
+    @Test @Config(qualifiers = "w360dp-h780dp-xxhdpi") fun newCardsLeaveThePagerBesideTheBoxOnA360DpPhone() {
+        inReach(StandInComputer(), cards = newCards())
+        until { showing("card-new") }
+        compose.waitForIdle()
+        assertTrue("The pill stands in the row", showing("card-pager-pill"))
+        val pill = bounds("card-pager-pill")
+        val box = bounds("message-box")
+        assertTrue("The pill and the box share one row: $pill, $box", pill.top < box.bottom && box.top < pill.bottom)
+        assertFalse("The box reads its shortest hint whole", wordsCut(PhoneMessages.`shellPromptMessageShortest`()))
+        picture("home-narrow-phone-new-cards")
     }
 
     @Test fun aPillTooWideLeavesThePagerUnderTheCard() {

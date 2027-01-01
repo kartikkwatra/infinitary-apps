@@ -391,6 +391,12 @@ fun MessageBox(
                 ) { Icon(PhoneIcons.close, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp)) }
             }
         }
+        // Beside the pill the capsule is too narrow for a call's controls, so its row stands above, over the whole width.
+        val callAbove = besideRest && !onItsSide && (onCall.on || onCall.elsewhere != null)
+        if (callAbove) Box(
+            Modifier.fillMaxWidth().floating(haze, RoundedCornerShape(24.dp), palette, frosted, over)
+                .border(1.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(24.dp)).padding(horizontal = PhoneTheme.space2),
+        ) { CallRow(session, onCall, Modifier.fillMaxWidth()) }
         Column(
             Modifier.padding(start = besideStart)
                 .then(if (besideRest && beside != null) Modifier.onGloballyPositioned { capsule ->
@@ -433,8 +439,15 @@ fun MessageBox(
                             besideRest -> PhoneMessages.`phoneComposerAskPlaceholder`()
                             else -> PhoneMessages.`phoneComposerPlaceholder`()
                         }
-                        // Interrupt takes the field's end, so beside it shorter words stand where those would not fit whole.
-                        FittingHint(if (interruptible == null) listOf(hint) else listOf(hint, PhoneMessages.`shellPromptMessageShortest`()))
+                        // Interrupt takes the field's end, and the pill most of a narrow phone's row, so there shorter words
+                        // stand where those would not fit whole. Beside Call the hint keeps its own words, cut short, or
+                        // none where not even the shortest would fit.
+                        val shortest = PhoneMessages.`shellPromptMessageShortest`()
+                        val besideCall = besideRest && callInSendsPlace
+                        FittingHint(
+                            if (interruptible == null && (!besideRest || besideCall)) listOf(hint) else listOf(hint, shortest),
+                            least = shortest.takeIf { besideCall },
+                        )
                     }
                     BasicTextField(
                         state = field,
@@ -465,7 +478,7 @@ fun MessageBox(
                 // A phone on its side has no height to spare, so there the call's row stands beside the words.
                 if (onItsSide) CallRow(session, onCall, Modifier.width(260.dp))
             }
-            if (!onItsSide) CallRow(session, onCall)
+            if (!onItsSide && !callAbove) CallRow(session, onCall)
         }
         onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, onCall.elsewhere?.device, call, session.call::dismissProblem) }
         val line = when {

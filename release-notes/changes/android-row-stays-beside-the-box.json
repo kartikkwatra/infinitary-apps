@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "android-row-stays-beside-the-box",
+      "kind": "fix",
+      "area": "cards",
+      "title": "On a narrow Android phone the arrows stay beside the message box",
+      "body": "On an Android phone as narrow as a Galaxy S23, the card arrows and count now stay beside the message box when new cards arrive and during a call. Before, they moved under the card and back. During a call, End and Mute now stand just above the message box.",
+      "noPicture": "This computer's own build; no release picture is published from it.",
+      "noDocsSite": "The change stays in this computer's own build and is not sent to the project the docs site describes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
