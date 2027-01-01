@@ -26,7 +26,7 @@ defaults:
 jobs:
   build:
     name: Manual request · Build the patched app and prove its install (Mac)
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - id: checkout
