@@ -555,8 +555,8 @@ fun PhoneWorkspace(
         val compact = maxWidth < PhoneLayout.REGULAR_WIDTH.dp || onItsSide
         // The answer alone is read here: the pill's width changes as "N new" comes with a new card, and read in the
         // composition it laid all of Home out again for it (docs/android/ui-thread.md).
-        val rowFits by remember(chrome, contentWidth, call.onAnywhere) {
-            derivedStateOf { chrome.pillWidth + PhoneTheme.space2.value + (if (call.onAnywhere) CALL_BOX_LEAST else BOX_LEAST) <= contentWidth - 2 * PhoneTheme.space4.value }
+        val rowFits by remember(chrome, contentWidth) {
+            derivedStateOf { chrome.pillWidth + PhoneTheme.space2.value + BOX_LEAST <= contentWidth - 2 * PhoneTheme.space4.value }
         }
         val beside = onHome && !wide && compact && rowFits && pages is PhonePages.Pages.Column && homeStage.isNotEmpty() && !maximized
             && !PhonePages.composerOnTop(pages, room, choices)
@@ -564,7 +564,6 @@ fun PhoneWorkspace(
         val keyboardMoving = imeUp || ime.getBottom(density) > 0
         SideEffect {
             chrome.beside = beside
-            chrome.boxLeast = if (call.onAnywhere) CALL_BOX_LEAST else BOX_LEAST
             chrome.keyboardUp = keyboardMoving
             chrome.panelsReadable = shown == PhoneTab.Panels && !wide && compact
             chrome.haze = haze

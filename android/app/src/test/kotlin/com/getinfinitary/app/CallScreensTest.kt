@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -103,6 +104,38 @@ class CallScreensTest : PhoneScreenFixture() {
         hearsNow(computer, 1, null)
         until { showing("call-start") }
         compose.onNodeWithTag("other-call-row").assertDoesNotExist()
+    }
+
+    /**
+     * The owner's report that the pager moved under the card and back on a 360 dp phone: during a call, with cards still
+     * new, the pill stays beside the box and the call's row stands above them, End and Mute whole.
+     */
+    @Test @Config(qualifiers = "w360dp-h780dp-xxhdpi") fun aCallOnANarrowPhoneKeepsThePagerBesideTheBox() {
+        phoneCallSound = { _, _ -> Silence }
+        val computer = StandInComputer(OFFERS + mapOf(
+            PhoneRequest.`liveVoice`.raw to StandInComputer.json(mapOf("state" to "ready")),
+            PhoneRequest.`callStart`.raw to StandInComputer.json(mapOf("started" to true, "callId" to CALL)),
+        ))
+        val session = inReach(computer, cards = newCards(), changes = listOf(PhoneContract.callsOffered))
+        until { computer.answer(); session.homeOffersCalls.value && showing("card-new") }
+        compose.waitForIdle()
+        whole("call-start")
+        picture("call-start-narrow-phone")
+        compose.onNodeWithTag("call-start").performClick()
+        until {
+            computer.answer()
+            says(computer, "kind" to "state", "state" to "live")
+            session.call.shown.value.stage == PhoneCall.Stage.Live && showing("call-row")
+        }
+        compose.waitForIdle()
+        val pill = bounds("card-pager-pill")
+        val box = bounds("message-box")
+        val row = bounds("call-row")
+        assertTrue("The pill and the box share one row: $pill, $box", pill.top < box.bottom && box.top < pill.bottom)
+        assertTrue("The call's row stands above them: $row, $pill, $box", row.bottom <= box.top && row.bottom <= pill.top)
+        assertTrue("The call's row spans past the pill: $row, $pill", row.left < pill.right)
+        whole("call-end"); whole("call-mute")
+        picture("call-narrow-phone")
     }
 
     /** The same report: a call on a device the computer names none for still shows, and End waits while the computer is out of reach. */
@@ -443,6 +476,8 @@ class CallScreensTest : PhoneScreenFixture() {
     }
 
     /** On the screen with no part of it cut off. */
+    private fun bounds(tag: String) = compose.onNode(hasTestTag(tag), useUnmergedTree = true).getBoundsInRoot()
+
     private fun whole(tag: String) {
         val node = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
         val seen = node.boundsInRoot

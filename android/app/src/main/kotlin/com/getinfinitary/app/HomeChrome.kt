@@ -80,8 +80,6 @@ class HomeChrome {
     var pillWidth by mutableFloatStateOf(0f)
     /** The pill's room for the pager with the count and "N new" in it, which the pager keeps while Undo is there. */
     var restingPager = 0f
-    /** The least width the message box keeps beside the pill now, in dp. */
-    var boxLeast = BOX_LEAST
     /**
      * The message box's capsule at rest, in dp: its top within the bottom row and its height. The pill stands level with
      * it and as tall, never with the lines above or under it, such as a call's words or its notice.
@@ -278,16 +276,12 @@ private const val PILL_PADDING = 4f
 private const val PILL_NEW_OVERLAP = 14f
 
 /**
- * The least width the message box keeps beside the pill, in dp: the send button and a few letters of the short hint. Where the pill
- * leaves less, as on a small phone with "N new", the pager stays under the card above a full-width box.
+ * The least width the message box keeps beside the pill, in dp, low enough that a 360 dp phone holds the row with
+ * "N new": a pill of about 225 leaves the box 95 there, and the rest is room for a longer count. Where the pill leaves
+ * less, as on a 320 dp phone with "N new", the pager stays under the card above a full-width box. A call's row is not
+ * counted: it stands above the row, over the whole width.
  */
-internal const val BOX_LEAST = 104f
-
-/**
- * The least width the box keeps beside the pill during a call, in dp: its row holds End, the time, the call's words such as
- * Muted and Mute, which [BOX_LEAST] leaves no room to read on a small phone.
- */
-internal const val CALL_BOX_LEAST = 200f
+internal const val BOX_LEAST = 72f
 
 /**
  * The pager under Home's card: a row under it, or, while the stage runs over the bottom row ([HomeChrome.overRow]), the room the row
@@ -334,7 +328,7 @@ internal fun PagerPlace(shows: Boolean, count: String?, undoInPill: Boolean, pag
         if (shows && haze != null) Row(
             Modifier.align(Alignment.TopStart).wrapContentHeight(Alignment.Top, unbounded = true)
                 .offset { IntOffset(0, ((chrome.boxTop - chrome.ride * span) * density).roundToInt()) }
-                .padding(start = PhoneTheme.space4, end = if (undoInPill) PhoneTheme.space4 + PhoneTheme.space2 + chrome.boxLeast.dp else 0.dp)
+                .padding(start = PhoneTheme.space4, end = if (undoInPill) PhoneTheme.space4 + PhoneTheme.space2 + BOX_LEAST.dp else 0.dp)
                 .graphicsLayer { alpha = if (moves) 1f else 1f - fold * (1f - chrome.ride) }
                 // Keyboard focus moving to the pill, hidden or not, brings the chrome back.
                 .onFocusChanged { if (it.hasFocus) chrome.showAll() }

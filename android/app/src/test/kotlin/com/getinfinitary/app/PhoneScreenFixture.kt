@@ -29,6 +29,7 @@ import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
+import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -38,7 +39,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -90,6 +95,15 @@ abstract class PhoneScreenFixture {
      * the Conversation"), so a test of the last turn on Home's fixture focuses the box first.
      */
     protected fun focusTheBox() { compose.onNode(hasTestTag("message-input")).requestFocus() }
+
+    /** Three cards made from the Home fixture's chart card, the first two new, so the pager reads "2 new". */
+    protected fun newCards(): JsonElement = JsonArray((1..3).map { at ->
+        JsonObject(StandInComputer.home.list[0].jsonObject + mapOf(
+            "id" to JsonPrimitive("c-$at"), "title" to JsonPrimitive("Tide table $at"), "lifecycleId" to JsonPrimitive("life-$at"),
+            "offerId" to JsonPrimitive("offer-$at"), "currentUpdateId" to JsonPrimitive("update-$at"),
+            "currentUpdateSeen" to JsonPrimitive(at == 3),
+        ))
+    })
 
     protected fun showing(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
