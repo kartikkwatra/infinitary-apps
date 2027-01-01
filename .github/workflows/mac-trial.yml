@@ -1,0 +1,108 @@
+name: Trial Mac build
+
+on:
+  push:
+    branches: [tmp/try-mac-build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-trial
+  cancel-in-progress: true
+
+env:
+  VERSION: 0.8.25
+  BUILD: 1
+  EVIDENCE: ${{ github.workspace }}/mac-trial-evidence
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Branch push · Build and start our copy (Mac)
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/electron-download
+      - name: Name the machine
+        run: mkdir -p "$EVIDENCE"; { sw_vers; uname -m; node --version; } | tee "$EVIDENCE/machine.txt"
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          INFINITARY_RELEASE_VERSION: ${{ env.VERSION }}
+        run: pnpm build
+      - uses: ./.github/actions/electron-builder-tools
+      - uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
+        with:
+          go-version-file: tailscale-helper/go.mod
+          cache: false
+      - run: node scripts/build-tailscale.ts
+      - name: Package the universal app, signed without a certificate
+        run: |
+          pnpm exec electron-builder --mac dir --universal --publish never \
+            -c.mac.sign=./scripts/sign-trial-mac.mjs -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false \
+            -c.extraMetadata.version="$VERSION" -c.extraMetadata.infinitaryPatchedBuild="$BUILD" \
+            -c.mac.bundleShortVersion="$VERSION" -c.mac.bundleVersion="$VERSION"
+      - name: Zip the app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/mac-universal/Infinitary.app "Infinitary-$VERSION.$BUILD-mac.zip"
+          shasum -a 256 "Infinitary-$VERSION.$BUILD-mac.zip" | tee "$EVIDENCE/sha256.txt"
+          ls -l Infinitary-*-mac.zip
+          mkdir app-parts && split -b 48m "Infinitary-$VERSION.$BUILD-mac.zip" app-parts/part-
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mac-trial-app
+          path: app-parts
+          retention-days: 14
+      - name: Check the structure
+        if: ${{ !cancelled() }}
+        run: scripts/verify-app.sh dist/mac-universal/Infinitary.app 2>&1 | tee "$EVIDENCE/structure.txt"
+      - name: Check the signature
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            codesign --verify --deep --strict --verbose=2 dist/mac-universal/Infinitary.app
+            codesign -dvvv --entitlements - dist/mac-universal/Infinitary.app
+            codesign -dvvv "dist/mac-universal/Infinitary.app/Contents/MacOS/Infinitary Background"
+          } 2>&1 | tee "$EVIDENCE/signature.txt"
+      - name: Read our build number from the packaged app
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm dlx @electron/asar@3.4.1 extract-file dist/mac-universal/Infinitary.app/Contents/Resources/app.asar package.json
+          node -p 'const p = require("./package.json"); JSON.stringify({ version: p.version, patchedBuild: p.infinitaryPatchedBuild })' | tee "$EVIDENCE/stamp.txt"
+          git checkout package.json
+      - name: Start the unpacked zip and ask its version
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          mkdir -p "$RUNNER_TEMP/opened" && ditto -x -k Infinitary-*-mac.zip "$RUNNER_TEMP/opened"
+          scripts/check-app-launch.sh "$RUNNER_TEMP/opened/Infinitary.app" "$VERSION" 2>&1 | tee "$EVIDENCE/launch.txt"
+      - name: Photograph its window
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: node scripts/mac-trial-shot.mjs "$RUNNER_TEMP/opened/Infinitary.app/Contents/MacOS/Infinitary" "$EVIDENCE" 2>&1 | tee "$EVIDENCE/window.txt"
+      - name: Ask Gatekeeper about a downloaded copy
+        if: ${{ !cancelled() }}
+        run: |
+          cp -R "$RUNNER_TEMP/opened/Infinitary.app" "$RUNNER_TEMP/Downloaded.app"
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" "$RUNNER_TEMP/Downloaded.app"
+          { spctl --status; spctl --assess --type execute --verbose=4 "$RUNNER_TEMP/Downloaded.app" || true; } 2>&1 | tee "$EVIDENCE/gatekeeper.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mac-trial-evidence
+          path: |
+            mac-trial-evidence
+            test-results
+          if-no-files-found: ignore
