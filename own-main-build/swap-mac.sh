@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puts a signed build in place of the installed copy at once, closing and reopening its window,
-# keeps the old copy, and goes back to it if the new one does not stay up. install-mac.mjs starts it.
+# keeps the old copy, and goes back to it if the new one does not stay up. install-mac.sh starts it.
 # macOS's own /bin/bash is 3.2, so nothing newer is used here.
 #
 #   swap-mac.sh --staged <app> --target <app> [--fallback <app>] [--also <app>]...

@@ -137,13 +137,14 @@ jobs:
           mkdir out
           ditto -c -k --sequesterRsrc --keepParent dist/mac-universal/Infinitary.app "out/$ZIP"
           (cd out && shasum -a 256 "$ZIP" | tee "$ZIP.sha256")
+          cp own-main-build/install-mac.sh own-main-build/swap-mac.sh packaging/entitlements.plist out/
       - name: Install it on this machine as the person's Mac would
         timeout-minutes: 15
         env:
           ZIP: ${{ steps.version.outputs.zip }}
         run: |
           mkdir -p "$RUNNER_TEMP/Applications"
-          node own-main-build/install-mac.mjs "out/$ZIP" "out/$ZIP.sha256" \
+          /bin/bash out/install-mac.sh "out/$ZIP" "out/$ZIP.sha256" \
             --applications "$RUNNER_TEMP/Applications" --foreground
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

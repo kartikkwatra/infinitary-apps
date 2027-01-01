@@ -1,6 +1,6 @@
 // electron-builder's mac.sign hook for our copy's Mac build: an ad-hoc signature, made without
 // looking up any certificate, because Apple silicon refuses an app whose fuses changed after
-// signing. The Mac that installs it signs it again with its own (install-mac.mjs).
+// signing. The Mac that installs it signs it again with its own (install-mac.sh).
 import { createRequire } from "node:module";
 import { releaseSignOptions } from "../scripts/sign-release-mac.mjs";
 export async function sign(configuration) {
