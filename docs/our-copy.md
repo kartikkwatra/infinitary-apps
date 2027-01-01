@@ -158,6 +158,8 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 
 ## Changes only developers see
 
+- The Arch, Ubuntu and Fedora packages' launcher (`packaging/linux/launcher/infinitary`) starts the app in its own folder rather than in `/opt/infinitary`, so our copy in the home folder starts itself.
+  `tests/own-install.integration.test.ts` runs our installer with that launcher and fails its commands one at a time.
 - Parts of large files moved into files of their own, with no change in behavior: `src/core/placed/loadClaims.ts`, `src/core/placed/runUse.ts` and `src/shared/personal/waitContracts.ts`.
 - `src/main/host/linuxFreshAuthentication.test.ts` never asks the system's polkit, which opened a password prompt where Infinitary is installed.
 - `tests/browser/languageSweep.ts` skips the top bar's Wrapped button, which shows in December only and made two browser tests fail in every other month.
@@ -180,28 +182,46 @@ The script starts the other four directly, so a crewmate runs a temporary copy o
 
 ## Installing the desktop package
 
-After each merge, the package is built from `main` and installed on both of our computers: the home computer, where the first mate lives, and the work computer, which runs tasks for it.
+After each merge, the package is built from `main` and installed on both of our computers: the work computer, which runs tasks for the home computer, then the home computer, where the first mate lives, once the work computer is healthy.
 Both run Arch Linux on x64 and take the same version, so either can use the package the other built.
+A crewmate does it, with no administrator password and nobody at either computer.
 
-1. Read the installed build with `pacman -Q infinitary-bin`, and build with the next number.
-2. Wait for a moment when no task is working on that computer and none of its heavy runs is going, since the install stops Infinitary and its crew.
-3. Stop the background service with `systemctl --user stop <service>`, which is Infinitary's orderly stop.
-   On the home computer the service is `com.getinfinitary.infinitary.run.service`, and on the work computer `com.getinfinitary.infinitary.work.service`.
-4. Install the package: `sudo pacman -U <package file>`.
-5. Start the service again with `systemctl --user start <service>`, also when the install failed.
-6. Quit and reopen Infinitary's window, since an open window keeps running the old version.
-7. Check that `pacman -Q infinitary-bin` and Settings, General, Version show the new build, and that the service is active.
+The app we run is a copy of the package's folder at `~/.local/share/infinitary-app/app`, with the copy before it beside it as `app.prev`.
+The user service, the menu entry and the command in `~/.local/bin` start that copy.
+The system `infinitary-bin` package stays installed for its dependencies and its polkit policy, which only root can put in place.
+
+1. Read the installed build in Settings, General, Version, and build with the next number.
+2. Run `own-main-build/install-patched.sh <package file>` on the computer to update.
+   It does not wait for tasks to finish: 60 seconds after it starts, it stops Infinitary and every task working there.
+3. After the service is back, read `~/.local/share/infinitary-app/install-result`.
+   `install.log` beside it says what happened.
+4. Open a Secrets confirmation and check that it appears.
    On the work computer, also check that it reconnected to the home computer and that its System resource scheduler switch still reads on.
 
-A terminal Infinitary opened belongs to the service that step 3 stops, and closes with it.
-So on the home computer one script runs steps 3 to 5 as a system unit of its own (`systemd-run`), which finishes without the terminal.
-The script asks for the administrator password once and is kept beside the packages, outside this repository, because it names one package file.
-Only the person can enter that password, so on the home computer the install is their step.
-On the work computer a crewmate builds the package and runs the steps.
+The script checks and unpacks the package first, and changes nothing that runs when it finds a reason to refuse:
+
+- a dependency is not installed;
+- a file outside the app's folder, such as the polkit policy, is new or changed, or the package has an install script;
+- a library the app needs is missing;
+- the package's launcher always starts `/opt/infinitary`, as builds before this page's way of installing do, or its version is not the package's.
+
+The first three need root, and the script says so: install that package with `sudo pacman -U <package file>` once, then run the script again.
+
+The rest runs as a user unit of its own, `infinitary-install`, so it finishes after the service it stops has closed the terminal or task that started it.
+It closes this profile's open window, stops the service in its orderly way, copies the saved data, swaps the folders in one rename and starts the new copy.
+The copy counts as healthy when the service runs the new program, reports connected and still runs a minute later.
+Otherwise, or when a step fails, the unit puts the old copy and the saved data back and starts it.
+What the new copy left of that data is kept in `data-failed`, and the refused copy in `app.failed`.
+`install-result` reads `installed <version>`, `rolled back from <version>: …`, `not installed: …` or `failed: …`; only the last may leave Infinitary stopped.
+A crewmate tells the person only when the result is not `installed`.
+Reopen Infinitary's window afterwards, since the install closed it.
+
+The saved data it copies is the database, its write log, the saved-data format marker and the knowledge database; on the work computer, its work records.
+Anything the new copy wrote elsewhere stays after a return.
 
 The app's update check compares the three-number version, so its notice still offers the next upstream release, with a command to copy.
-That command, like any system update that finds a newer `infinitary-bin`, replaces our package with one that has none of our patches.
-The release goes into `main` first instead ("Taking a new upstream release").
+That command, like any system update, changes only the system package, which our service and menu entry do not start.
+The release goes into `main` first all the same ("Taking a new upstream release").
 
 ## Releasing the Android app
 
