@@ -16,8 +16,10 @@ export type FocusModeStack = {
    * to that one, never on to a card that arrived meanwhile.
    */
   focusPeek: { opened: string; from: string } | null;
-  /** Cards that ask nothing and arrived while on: off the stack. */
+  /** Cards that ask nothing, new or already open when focus came on: off the stack. */
   focusHeldCardIds: string[];
+  /** Notes kept on the stack until read: an author's answer, and a card a refused press brought back. */
+  focusKeptCardIds: string[];
   /** Cards that ask something and arrived while on, in the order they came. */
   focusAskedCardIds: string[];
   focusOffer: FocusOffer | null;
@@ -25,6 +27,7 @@ export type FocusModeStack = {
 
 export const NO_FOCUS_MODE: FocusModeStack = {
   focusHeldCardIds: [],
+  focusKeptCardIds: [],
   focusAskedCardIds: [],
   focusOffer: null,
   focusPeek: null,
@@ -57,24 +60,74 @@ function reachingStage(prev: Before, cards: Card[]): Set<string> {
   return new Set(first.map((card) => card.id));
 }
 
+/** The cards whose author's answer this snapshot brings. */
+function answeredIn(prev: Before, cards: Card[]): Set<string> {
+  const waited = new Set(
+    prev.cards.filter((card) => card.awaiting !== undefined).map((card) => card.id),
+  );
+  return new Set(
+    cards
+      .filter((card) => waited.has(card.id) && card.awaiting === undefined)
+      .map((card) => card.id),
+  );
+}
+
 /**
- * The cards focus mode holds in this snapshot. Only an arrival is taken: a
- * card the window already had, put aside or away with its author included,
- * comes back as it would with focus off, and one the captain wrote under is
- * held no longer.
+ * The notes that stay on the stack until the captain has read them. Held, an
+ * answer to their own words or the reason a press was refused would reach
+ * nobody.
  */
-export function heldByFocusMode(prev: Before, cards: Card[], on: boolean): string[] {
+export function keptByFocusMode(
+  prev: Before & { unreadCardIds: readonly string[] },
+  cards: Card[],
+  on: boolean,
+): string[] {
   if (!on) return [];
-  const reaching = reachingStage(prev, cards);
-  const held = new Set(prev.focusHeldCardIds);
+  const before = new Set(prev.focusKeptCardIds);
+  const unread = new Set(prev.unreadCardIds);
+  const answered = answeredIn(prev, cards);
   return cards
     .filter(
-      (card) =>
-        focusModeHolds(card) &&
-        onStage(card) &&
-        card.awaiting === undefined &&
-        (held.has(card.id) || reaching.has(card.id)),
+      ({ id }) => answered.has(id) || prev.returning?.has(id) || (before.has(id) && unread.has(id)),
     )
+    .map((card) => card.id);
+}
+
+/**
+ * The cards focus mode holds in this snapshot: every card on the stage that
+ * asks nothing, whenever it came, so the list, the pager and the focus column
+ * name only what waits on the captain. What they are reading stays, with the
+ * card a peek goes back to, a card waiting for its author's answer, and the
+ * ones `keptByFocusMode` names.
+ */
+export function heldByFocusMode(
+  prev: Before,
+  cards: Card[],
+  next: {
+    on: boolean;
+    kept: readonly string[];
+    /** The entry in front before this snapshot. */
+    frontId: string | undefined;
+    holdsBack: (card: Card) => boolean;
+  },
+): string[] {
+  if (!next.on) return [];
+  const reaching = reachingStage(prev, cards);
+  const held = new Set(prev.focusHeldCardIds);
+  const peek = prev.focusPeek;
+  const stays = new Set([
+    ...next.kept,
+    next.frontId,
+    ...(peek && peek.opened === next.frontId ? [peek.from] : []),
+  ]);
+  return cards
+    .filter((card) => {
+      if (!focusModeHolds(card) || !onStage(card) || card.awaiting !== undefined) return false;
+      if (held.has(card.id) || reaching.has(card.id)) return true;
+      // One put aside is off the stack already, and one the project focus
+      // holds back is counted once that lets it through.
+      return !stays.has(card.id) && !card.minimized && !next.holdsBack(card);
+    })
     .map((card) => card.id);
 }
 
@@ -89,6 +142,9 @@ export function focusModeAfter(
     /** The cards now on the stack, held views left out. */
     onStack: readonly Card[];
     held: string[];
+    kept: string[];
+    /** Cards marked new after this snapshot. */
+    unread: readonly string[];
     on: boolean;
     /** The card shown before this snapshot, whose answer needs no chime. */
     shownId: string | undefined;
@@ -100,11 +156,15 @@ export function focusModeAfter(
   if (!next.on) {
     const released = prev.focusHeldCardIds ?? [];
     const before = prev.focusOffer?.why === "off" ? prev.focusOffer.ids : [];
-    const ids = (released.length > 0 ? released : before).filter((id) => byId.has(id));
+    // Only news is listed: a note read before focus came on is back on the stack, unannounced.
+    const ids = (
+      released.length > 0 ? released.filter((id) => next.unread.includes(id)) : before
+    ).filter((id) => byId.has(id));
     return {
       // Empty here, and the same array as before when nothing was held, so a
       // pass that changes nothing writes nothing (`applyHold`).
       focusHeldCardIds: next.held,
+      focusKeptCardIds: next.kept,
       focusAskedCardIds: [],
       focusOffer: ids.length > 0 ? { why: "off", ids } : null,
       focusPeek: null,
@@ -113,11 +173,8 @@ export function focusModeAfter(
   }
   const reaching = reachingStage(prev, next.cards);
   const wasHeld = new Set(prev.focusHeldCardIds);
-  const waited = new Set(
-    prev.cards.filter((card) => card.awaiting !== undefined).map((card) => card.id),
-  );
-  const answered = (card: Card) =>
-    waited.has(card.id) && card.awaiting === undefined && card.id !== next.shownId;
+  const answers = answeredIn(prev, next.cards);
+  const answered = (card: Card) => answers.has(card.id) && card.id !== next.shownId;
   // Read from every card, not the stack: one the project focus holds back is
   // named once it comes onto the stack, when it no longer counts as arriving.
   const arrived = next.cards
@@ -137,11 +194,13 @@ export function focusModeAfter(
   const offering =
     next.onStack.length === 0 &&
     next.held.length > 0 &&
-    (next.hadCard || prev.focusOffer?.why === "finished");
+    // Opened with notes alone, the window offers them too, rather than an empty stage.
+    (next.hadCard || !prev.cardsSeeded || prev.focusOffer?.why === "finished");
   const peek = prev.focusPeek ?? null;
   return {
     focusPeek: next.onStack.some((card) => card.id === peek?.opened) ? peek : null,
     focusHeldCardIds: next.held,
+    focusKeptCardIds: next.kept,
     focusAskedCardIds: [...new Set([...stillAsking, ...arrived])],
     focusOffer: offering ? { why: "finished", ids: next.held } : null,
     asking: arrived.filter((id) => onStack.has(id)).length,

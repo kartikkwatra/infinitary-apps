@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "focus-mode-older-notes",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Focus mode takes older notes out of the card list",
+      "body": "While focus is on, Open cards lists only the cards that ask you something, and the card you are reading. Notes that were already open wait with the held ones. Turn focus off and they are back in the list.",
+      "noPicture": "This computer's own build; no release picture is published from it.",
+      "noDocsSite": "The change stays in this computer's own build and is not sent to the project the docs site describes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
