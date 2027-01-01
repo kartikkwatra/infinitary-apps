@@ -901,7 +901,6 @@
         ],
         "issues": [
           "data-gate-title vertical overflow",
-          "span vertical overflow",
           "span vertical overflow"
         ]
       },
@@ -1012,7 +1011,6 @@
         ],
         "issues": [
           "data-gate-title vertical overflow",
-          "span vertical overflow",
           "span vertical overflow",
           "span vertical overflow",
           "span vertical overflow"
@@ -1693,7 +1691,6 @@
           "data-gate-title vertical overflow",
           "span text: Create your own panel",
           "span text: Tell your first mate what this should show",
-          "span vertical overflow",
           "span vertical overflow",
           "span vertical overflow",
           "span vertical overflow"

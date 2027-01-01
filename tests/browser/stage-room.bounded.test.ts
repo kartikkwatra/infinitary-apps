@@ -1,7 +1,7 @@
 import { SMALLEST_WINDOW } from "@shared/smallestWindow";
 import { afterEach, expect, test } from "vitest";
-import { CARD_LEAD_AIR, CARD_MAX_HEIGHT } from "../../src/renderer/src/design/cards/ResponseCard";
 import { lastTurnLane, lastTurnRise } from "../../src/renderer/src/app/promptGeometry";
+import { CARD_LEAD_AIR, CARD_MAX_HEIGHT } from "../../src/renderer/src/design/cards/ResponseCard";
 import styles from "../../src/renderer/src/design/styles.css?inline";
 
 /**

@@ -55,6 +55,9 @@ export function inspectScreen(root: Element, authored: ReadonlySet<string> = new
       el.closest("[hidden], [inert]")
     )
       continue;
+    // The top bar draws this button in December only, so what it overflows
+    // would hold the ledger true in one month of the year.
+    if (el.closest("[data-wrapped-door]")) continue;
     const style = doc.defaultView?.getComputedStyle(el);
     if (!style) throw new Error("No layout window");
     // Accessible-only crew names are clipped to zero ink, even with a nonempty layout box.

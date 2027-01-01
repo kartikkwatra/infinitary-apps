@@ -158,6 +158,7 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 
 - Parts of large files moved into files of their own, with no change in behavior: `src/core/placed/loadClaims.ts`, `src/core/placed/runUse.ts` and `src/shared/personal/waitContracts.ts`.
 - `src/main/host/linuxFreshAuthentication.test.ts` never asks the system's polkit, which opened a password prompt where Infinitary is installed.
+- `tests/browser/languageSweep.ts` skips the top bar's Wrapped button, which shows in December only and made two browser tests fail in every other month.
 - `own-main-build/` holds the desktop build, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package
