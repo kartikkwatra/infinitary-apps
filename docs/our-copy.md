@@ -216,6 +216,7 @@ The script checks and unpacks the package first, and changes nothing that runs w
 - the package's launcher always starts `/opt/infinitary`, as builds before this page's way of installing do, or its version is not the package's.
 
 The first three need root, and the script says so: install that package with `sudo pacman -U <package file>` once, then run the script again.
+A polkit policy that differs only in the words its prompt shows is no reason to refuse: the installed words stay until someone installs that package with pacman.
 
 The rest runs as a user unit of its own, `infinitary-install`, so it finishes after the service it stops has closed the terminal or task that started it.
 It closes this profile's open window, stops the service after asking the run to stop, as the app's own Stop does, copies the saved data, swaps the folders in one rename and starts the new copy.

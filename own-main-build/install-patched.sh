@@ -38,6 +38,12 @@ say() { echo "$(date '+%F %T') $*"; }
 die() { say "$*" >&2; exit 1; }
 needs_root() { die "Nothing was changed. This install needs the administrator password: $*"; }
 
+# A polkit policy without the words its prompt shows. The app asks polkit by the
+# action's id, and what polkit answers rests on the rest of the file.
+unworded() {
+  sed -E '/^[[:space:]]*<(description|message)( [^<>]*)?>[^<>]*<\/(description|message)>[[:space:]]*$/d' "$1"
+}
+
 unit_property() { systemctl --user show "$SERVICE" -p "$1" --value; }
 
 find_service() {
@@ -98,6 +104,14 @@ prepare() {
     case $rel in
     .PKGINFO | .MTREE | .BUILDINFO | opt/infinitary/*) continue ;;
     usr/share/doc/* | usr/share/licenses/* | usr/share/icons/* | usr/share/applications/*) continue ;;
+    usr/share/polkit-1/actions/*)
+      # New words alone are not worth the password; the installed ones stay.
+      if [[ -f $SYSTEM/$rel ]] && ! cmp -s "$file" "$SYSTEM/$rel" &&
+        cmp -s <(unworded "$file") <(unworded "$SYSTEM/$rel"); then
+        say "The password prompt keeps its earlier words until this package is once installed with pacman."
+        continue
+      fi
+      ;;
     usr/bin/*)
       # A command into the app's folder gets its own copy in ~/.local/bin.
       [[ -L $file && $(readlink "$file") == /opt/infinitary/* ]] && continue

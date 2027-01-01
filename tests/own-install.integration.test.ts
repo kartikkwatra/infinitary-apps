@@ -378,15 +378,41 @@ describe.runIf(linux)("installing our own copy into the home folder", () => {
     }
   });
 
+  it("installs with no password over a policy that differs only in its prompt's words", async () => {
+    const box = await computer();
+    const policy = "usr/share/polkit-1/actions/app.infinitary.secrets.approve.policy";
+    try {
+      // The words the 0.8.22 packages installed.
+      const older = read(join(box.system, policy))
+        .replace(
+          /<description>.*<\/description>/,
+          "<description>Confirm access to Infinitary secrets</description>",
+        )
+        .replace(
+          /<message>.*<\/message>/,
+          "<message>Confirm the Secrets request shown in Infinitary</message>",
+        );
+      put(join(box.system, policy), older);
+      const outcome = await box.install(build({ version: "0.8.25" }));
+      expect(outcome.output).toMatch(/prompt keeps its earlier words/);
+      expect(box.result()).toBe("installed 0.8.25.1-1");
+      expect(read(join(box.system, policy))).toBe(older);
+    } finally {
+      box.dispose();
+    }
+  });
+
   const needsRoot: [string, (box: { w: string }, root: string) => void, RegExp][] = [
     ["a missing dependency", (box) => put(join(box.w, "missing"), "libnew\n"), /install libnew/],
     [
-      "a changed file outside the app's folder",
-      (_, root) =>
-        put(
-          join(root, "usr/share/polkit-1/actions/app.infinitary.secrets.approve.policy"),
-          "new\n",
-        ),
+      "a policy that answers differently",
+      (_, root) => {
+        const policy = join(
+          root,
+          "usr/share/polkit-1/actions/app.infinitary.secrets.approve.policy",
+        );
+        put(policy, read(policy).replace("<allow_active>auth_self<", "<allow_active>yes<"));
+      },
       /app\.infinitary\.secrets\.approve\.policy is new or changed/,
     ],
     [
