@@ -150,7 +150,8 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 
 - **Readable cards and small text:** cards take the theme's card surface and small grey text is darker in light themes, since the grey was hard to read.
   Read [A card's fill, small grey text and left edge](android/card-readability.md).
-- **Arrows stay beside the message box:** on a phone as narrow as 360 dp, new cards and calls no longer move the card arrows and count under the card, and a call's controls stand above the message box.
+- **Arrows stay beside the message box:** new cards and calls no longer move the card arrows and count under the card on a phone as narrow as 360 dp.
+  A call's controls stand above the message box instead.
   Upstream's row switches between the two places, which reads as the layout changing on its own.
   Read [Reading a card nearly full screen](android/reading-nearly-full-screen.md).
 
