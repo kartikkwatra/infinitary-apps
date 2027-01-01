@@ -206,7 +206,7 @@ The system `infinitary-bin` package stays installed for its dependencies and its
 4. On the work computer, check that it reconnected to the home computer and that its System resource scheduler switch still reads on.
 
 Once, on each computer's first copy in the home folder, someone at that computer also opens a Secrets confirmation and checks that it appears.
-Later installs need no such check, since the script refuses a package whose polkit policy differs from the installed one.
+Later installs need no such check, since the script refuses a package whose polkit policy would answer differently from the installed one.
 
 The script checks and unpacks the package first, and changes nothing that runs when it finds a reason to refuse:
 
