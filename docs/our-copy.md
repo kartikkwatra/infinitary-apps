@@ -150,9 +150,6 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 
 - **Readable cards and small text:** cards take the theme's card surface and small grey text is darker in light themes, since the grey was hard to read.
   Read [A card's fill, small grey text and left edge](android/card-readability.md).
-- **Wide tables, switched off:** the app carries a redraw that turns a table too wide for the phone into a block per row, or lets it scroll sideways.
-  It is off, so tables show as upstream draws them.
-  Read [A card's wide tables](android/card-tables.md).
 
 Android patches change the Android app only; the iPhone and iPad app stays as upstream has it, apart from files generated from shared code.
 
