@@ -30,6 +30,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 - **What:** with side-by-side views on, a maximized card keeps the list of waiting cards at its left.
   The message box sits lower, so cards are taller, and a panel open on one side no longer takes room from the other.
+  A key hint there stands beside the pager, so it covers no count.
 - **Why:** a wide window left much of itself empty, and a maximized card hid what else was waiting.
 - **How:** `maximizedList` (`src/renderer/src/app/stage/viewColumns.ts`) keeps the list only where the card still gets its room.
   Read [Renderer](renderer.md), "Maximized cards".
@@ -159,6 +160,9 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 - Parts of large files moved into files of their own, with no change in behavior: `src/core/placed/loadClaims.ts`, `src/core/placed/runUse.ts` and `src/shared/personal/waitContracts.ts`.
 - `src/main/host/linuxFreshAuthentication.test.ts` never asks the system's polkit, which opened a password prompt where Infinitary is installed.
 - `tests/browser/languageSweep.ts` skips the top bar's Wrapped button, which shows in December only and made two browser tests fail in every other month.
+- `src/core/storage/taskSearchWords.test.ts` reads recent tasks by today's date, since upstream's fixed date passed on January 1, 2027.
+- `src/core/orchestrator/buildMenu.bounded.test.ts` and `tests/outside-start.bounded.test.ts` let go of each finished case, since each passed a worker's 2 GiB limit.
+- `src/core/forge/providers/github/manyRuns.bounded.test.ts` gives its longest case a minute, since it takes seven times as long after `buildMenu.bounded.test.ts` in the same worker.
 - `own-main-build/` holds the desktop build, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package

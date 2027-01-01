@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { type StartFacts, startChecks, startVerdict } from "../scripts/intake/start-checks.mjs";
 import {
@@ -572,7 +573,10 @@ describe("the whole script over every order of events", () => {
             if (broken.length > 0 && wrong.length < 5)
               wrong.push(`${order.join(", ")}: ${broken.join(", ")}`);
             // Two orders that leave GitHub the same go on the same way, so only one is followed.
-            const state = shapeOf(after);
+            // The last event's worlds go nowhere, and a shape is kept by its hash, so the file holds
+            // no more than its share of memory (docs/test-cohorts/file-memory-share.md).
+            if (depth === depths - 1) continue;
+            const state = createHash("sha256").update(shapeOf(after)).digest("base64");
             if (seen.has(state)) continue;
             seen.add(state);
             next.push({ world: after, told: order });

@@ -53,7 +53,8 @@ describe("the tasks search's word rules (INF-8383 part 1)", () => {
     tasks.close("long", { status: "done", reason: "finished", actor: "host" });
     const { matches } = selectClosedTasks(db, {
       text: "检索",
-      recentFrom: Date.parse("2027-01-01T00:00:00.000Z"),
+      // Later than the close above: a task closed since then is listed as recent, with no snippet.
+      recentFrom: Date.now() + 86_400_000,
       limit: 50,
     });
     expect(matches.long?.snippet).toMatch(/^….{0,16}检索功能/);

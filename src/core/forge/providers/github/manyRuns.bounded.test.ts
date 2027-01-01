@@ -336,6 +336,7 @@ describe("a log of a finished job already listed", () => {
     };
   }
 
+  // After a file that builds hundreds of whole apps in the same worker, this takes seven times as long.
   it("is the log the ordinary reads give, in every order of reads, sign-ins and reruns", async () => {
     const orders = (length: number): string[][] =>
       length === 0 ? [[]] : orders(length - 1).flatMap((rest) => EVENTS.map((e) => [...rest, e]));
@@ -361,7 +362,7 @@ describe("a log of a finished job already listed", () => {
       expect(refused, order.join(", ")).toBe(await w.cold(foreign));
       expect(refused).toContain("The job belongs to a different workflow run.");
     }
-  });
+  }, 60_000);
 
   // Past a rerun the run is read again, which GitHub does not count while unchanged, then the job.
   it.each([
