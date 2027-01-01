@@ -195,8 +195,10 @@ The system `infinitary-bin` package stays installed for its dependencies and its
    It does not wait for tasks to finish: 60 seconds after it starts, it stops Infinitary and every task working there.
 3. After the service is back, read `~/.local/share/infinitary-app/install-result`.
    `install.log` beside it says what happened.
-4. Open a Secrets confirmation and check that it appears.
-   On the work computer, also check that it reconnected to the home computer and that its System resource scheduler switch still reads on.
+4. On the work computer, check that it reconnected to the home computer and that its System resource scheduler switch still reads on.
+
+Once, on each computer's first copy in the home folder, someone at that computer also opens a Secrets confirmation and checks that it appears.
+Later installs need no such check, since the script refuses a package whose polkit policy differs from the installed one.
 
 The script checks and unpacks the package first, and changes nothing that runs when it finds a reason to refuse:
 
@@ -208,13 +210,13 @@ The script checks and unpacks the package first, and changes nothing that runs w
 The first three need root, and the script says so: install that package with `sudo pacman -U <package file>` once, then run the script again.
 
 The rest runs as a user unit of its own, `infinitary-install`, so it finishes after the service it stops has closed the terminal or task that started it.
-It closes this profile's open window, stops the service in its orderly way, copies the saved data, swaps the folders in one rename and starts the new copy.
+It closes this profile's open window, stops the service after asking the run to stop, as the app's own Stop does, copies the saved data, swaps the folders in one rename and starts the new copy.
 The copy counts as healthy when the service runs the new program, reports connected and still runs a minute later.
 Otherwise, or when a step fails, the unit puts the old copy and the saved data back and starts it.
 What the new copy left of that data is kept in `data-failed`, and the refused copy in `app.failed`.
 `install-result` reads `installed <version>`, `rolled back from <version>: …`, `not installed: …` or `failed: …`; only the last may leave Infinitary stopped.
 A crewmate tells the person only when the result is not `installed`.
-Reopen Infinitary's window afterwards, since the install closed it.
+Once the service is healthy again, the unit opens the window it closed, from the copy that runs.
 
 The saved data it copies is the database, its write log, the saved-data format marker and the knowledge database; on the work computer, its work records.
 Anything the new copy wrote elsewhere stays after a return.

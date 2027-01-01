@@ -71,7 +71,7 @@ prepare() {
   grep -qE "^ExecStart=\"?($SYSTEM/opt/infinitary|$APP)/" "$UNIT_FILE" ||
     die "$SERVICE starts neither the system package nor $APP; nothing was changed."
 
-  info=$(bsdtar -xOf "$package" .PKGINFO) || die "Not a package: $package"
+  info=$(tar -xOf "$package" .PKGINFO) || die "Not a package: $package"
   grep -qx 'pkgname = infinitary-bin' <<<"$info" || die "Not an infinitary-bin package: $package"
   version=$(sed -n 's/^pkgver = //p' <<<"$info")
 
@@ -88,7 +88,7 @@ prepare() {
 
   rm -rf "$PACKAGED" "$NEW"
   mkdir -p "$PACKAGED" # and $ROOT, which the unit finds made
-  bsdtar -xf "$package" -C "$PACKAGED" || die "Could not unpack $package; nothing was changed."
+  tar -xf "$package" -C "$PACKAGED" || die "Could not unpack $package; nothing was changed."
   [[ ! -e $PACKAGED/.INSTALL ]] || needs_root "the package runs an install script"
 
   # Everything the package puts outside its own folder must already be here,
@@ -156,6 +156,7 @@ close_windows() {
   done < <(find /proc/[0-9]*/exe -maxdepth 0 \( -lname "$APP/infinitary" -o -lname "$PREV/infinitary" \
     -o -lname "$SYSTEM/opt/infinitary/infinitary" \) 2>/dev/null)
   ((${#open[@]})) || return 0
+  WINDOW_CLOSED=yes
   say "Closed ${#open[@]} open Infinitary window(s)."
   for pid in "${open[@]}"; do
     for _ in $(seq 30); do
@@ -163,6 +164,35 @@ close_windows() {
       sleep 1
     done
   done
+}
+
+# In a unit of its own, so the window outlives this one and gets the session's
+# display from the user's systemd.
+reopen_window() {
+  [[ $WINDOW_CLOSED == yes ]] || return 0
+  systemd-run --user --collect --quiet "$1/resources/launcher/infinitary" ||
+    say "Could not open Infinitary's window again."
+}
+
+# The first mate's run takes a stop signal with no request as another
+# program's, and the third within an hour leaves it stopped (docs/run.md,
+# "A stop nobody asked for"). The request is renamed into place, since the run
+# takes away a half-written one.
+stop_service() {
+  local record="" pid="" started="" request=$DATA/run-stop-for.json
+  if [[ $KIND == run && -f $DATA/run.json ]]; then
+    record=$(<"$DATA/run.json")
+    pid=$(grep -o '"pid":[0-9]*' <<<"$record" | head -n1) || true
+    pid=${pid#*:}
+    started=$(grep -o '"startedAt":"[^"]*"' <<<"$record" | head -n1) || true
+    if [[ -n $started && $pid == "$(unit_property MainPID)" ]]; then
+      if ! (umask 077 && printf '{"at":"%s","pid":%s,%s}\n' "$(date -u +%FT%T.%3NZ)" "$pid" "$started" >"$request.install" &&
+        mv -f "$request.install" "$request"); then
+        say "Could not tell the run that this stop is asked."
+      fi
+    fi
+  fi
+  systemctl --user stop "$SERVICE"
 }
 
 # The files a newer version may move to a format an older one refuses: the
@@ -262,7 +292,7 @@ roll_back() {
   # Still here only when the swap's last move failed.
   [[ ! -d $NEW ]] || old=$NEW
   say "Going back to the copy that ran before."
-  again systemctl --user stop "$SERVICE" || ok=no
+  again stop_service || ok=no
   if [[ $STARTED == yes ]]; then
     # The new version may have changed the data; keep what it left beside it.
     again rm -rf "$aside"
@@ -310,11 +340,13 @@ finish() {
   if [[ $DONE == yes ]]; then
     echo "installed $VERSION" >"$RESULT"
     say "Installed $VERSION."
+    reopen_window "$APP"
     exit 0
   fi
   say "The install of $VERSION did not finish (status $status)."
   if roll_back; then
     echo "rolled back from $VERSION: the copy that ran before runs again" >"$RESULT"
+    reopen_window "$OLD"
   else
     echo "failed: $VERSION did not install and going back did not fully work; read $LOG" >"$RESULT"
   fi
@@ -337,12 +369,12 @@ install_unit() {
   # that went back.
   [[ $FIRST == no ]] || rm -rf "$APP"
 
-  SWAPPED=no STARTED=no DONE=no
+  SWAPPED=no STARTED=no DONE=no WINDOW_CLOSED=no
   trap finish EXIT
   trap 'exit 1' TERM INT HUP
   close_windows
   say "Stopping $SERVICE."
-  systemctl --user stop "$SERVICE"
+  stop_service
   copy_data
   # The app folder is replaced in one rename, so it is never missing.
   if [[ $FIRST == yes ]]; then

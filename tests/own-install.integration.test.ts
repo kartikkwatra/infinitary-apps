@@ -1,9 +1,11 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
+  openSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   realpathSync,
@@ -24,7 +26,12 @@ const script = join(repo, "own-main-build/install-patched.sh");
 const linux = process.platform === "linux";
 
 type Kind = "run" | "work";
-type Package = { version: string; stays?: boolean; edit?: (root: string) => void };
+type Package = {
+  version: string;
+  stays?: boolean;
+  connects?: boolean;
+  edit?: (root: string) => void;
+};
 
 const put = (path: string, text: string, mode = 0o644) => {
   mkdirSync(dirname(path), { recursive: true });
@@ -34,12 +41,13 @@ const put = (path: string, text: string, mode = 0o644) => {
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 
 /** The package's tree, with the real launcher and a program that only waits. */
-function packageTree(root: string, { version, stays = true, edit }: Package) {
+function packageTree(root: string, { version, stays = true, connects = true, edit }: Package) {
   const app = join(root, "opt/infinitary");
   const launcher = readFileSync(join(repo, "packaging/linux/launcher/infinitary"), "utf8");
   put(join(app, "resources/launcher/infinitary"), launcher.replace("@VERSION@", version), 0o755);
   put(join(app, "version"), version);
   if (!stays) put(join(app, "does-not-stay"), "");
+  if (!connects) put(join(app, "does-not-connect"), "");
   copyFileSync(realpathSync("/usr/bin/sleep"), join(app, "infinitary"));
   chmodSync(join(app, "infinitary"), 0o755);
   mkdirSync(join(root, "usr/bin"), { recursive: true });
@@ -61,7 +69,9 @@ function build(spec: Package) {
   const folder = scratchDir("own-install-package-");
   packageTree(join(folder, "tree"), spec);
   const file = join(folder, "infinitary-bin.pkg.tar");
-  execFileSync("bsdtar", ["-cf", file, "-C", join(folder, "tree"), "."]);
+  // Named as a package names them, with no leading "./".
+  const tree = join(folder, "tree");
+  execFileSync("tar", ["-cf", file, "-C", tree, ...readdirSync(tree)]);
   return file;
 }
 
@@ -72,6 +82,9 @@ shift
 [[ $1 != --quiet ]] || shift
 echo "$*" >>"$W/systemctl.log"
 stop() {
+  # What the run could read of who asks it to stop, as the signal arrives.
+  [[ ! -s $W/pid ]] || echo "$(cat "$W/pid") $(cat "$DATA_DIR/run-stop-for.json" 2>/dev/null)" >>"$W/stopped"
+  rm -f "$DATA_DIR/run-stop-for.json"
   [[ ! -s $W/pid ]] || { kill "$(cat "$W/pid")" 2>/dev/null; while [[ -e /proc/$(cat "$W/pid")/exe ]]; do :; done; }
   : >"$W/pid"
 }
@@ -107,8 +120,10 @@ start)
   echo $pid >>"$W/spawned"
   for ((i = 0; i < 2000; i++)); do [[ $(readlink /proc/$pid/exe) == "$folder/infinitary" ]] && break; done
   echo $pid >"$W/pid"
+  step=connected
+  [[ ! -e $folder/does-not-connect ]] || step=starting
   if [[ $SERVICE_NAME == *.run.* ]]; then
-    echo "{\\"pid\\":$pid,\\"progress\\":{\\"step\\":\\"connected\\"}}" >"$DATA_DIR/run.json"
+    echo "{\\"pid\\":$pid,\\"startedAt\\":\\"start-$pid\\",\\"progress\\":{\\"step\\":\\"$step\\"},\\"agent\\":true}" >"$DATA_DIR/run.json"
   else
     echo '{"version":1,"inReach":true}' >"$DATA_DIR/work/home-reach.json"
   fi
@@ -117,11 +132,15 @@ esac
 `;
 
 const SYSTEMD_RUN = `#!/usr/bin/env bash
-# Runs the unit at once, with the failing commands first on its PATH.
+# Runs the unit at once, with the failing commands first on its PATH. A unit
+# with no name is the window opened again, which is only noted.
+unit=
 while [[ $1 == --* ]]; do
+  [[ $1 != --unit=* ]] || unit=$1
   [[ $1 != --setenv=* ]] || export "\${1#--setenv=}"
   shift
 done
+[[ -n $unit ]] || { echo "$*" >>"$W/windows"; exit 0; }
 PATH=$W/failing:$PATH "$@" || true
 `;
 
@@ -225,6 +244,9 @@ async function computer(kind: Kind = "run") {
     ],
     result: () => read(join(root, "install-result")).trim(),
     log: () => read(join(w, "systemctl.log")),
+    /** Each stopped process with the stop request it could read. */
+    stops: () => read(join(w, "stopped")).split("\n").filter(Boolean),
+    windows: () => read(join(w, "windows")).split("\n").filter(Boolean),
     dispose: () => {
       for (const process_ of read(join(w, "spawned")).split("\n").filter(Boolean)) {
         try {
@@ -311,6 +333,44 @@ describe.runIf(linux)("installing our own copy into the home folder", () => {
         `${app}/resources/launcher/infinitary`,
       );
     } finally {
+      box.dispose();
+    }
+  });
+
+  it("asks the run to stop before each stop, on the way in and on the way back", async () => {
+    const box = await computer();
+    try {
+      await box.install(build({ version: "0.8.25", connects: false }));
+      expect(box.result()).toMatch(/^rolled back/);
+      const stops = box.stops().map((line) => {
+        const [pid, request] = line.split(" ");
+        return { pid: Number(pid), request: request && JSON.parse(request) };
+      });
+      expect(stops).toHaveLength(2);
+      for (const { pid, request } of stops) {
+        expect(request).toMatchObject({ pid, startedAt: `start-${pid}` });
+      }
+    } finally {
+      box.dispose();
+    }
+  });
+
+  it.each([
+    { stays: true, copy: "home/.local/share/infinitary-app/app" },
+    { stays: false, copy: "system/opt/infinitary" },
+  ])("opens the window it closed again from the copy that runs: %o", async ({ stays, copy }) => {
+    const box = await computer();
+    put(join(box.data, "window-open"), "");
+    // A window of this profile: the app's program holding one of its files.
+    const window = spawn(join(box.system, "opt/infinitary/infinitary"), ["300"], {
+      stdio: [openSync(join(box.data, "window-open"), "r"), "ignore", "ignore"],
+    });
+    try {
+      await box.install(build({ version: "0.8.25", stays }));
+      expect(window.signalCode).toBe("SIGTERM");
+      expect(box.windows()).toEqual([join(box.w, copy, "resources/launcher/infinitary")]);
+    } finally {
+      window.kill("SIGKILL");
       box.dispose();
     }
   });
