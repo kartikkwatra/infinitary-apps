@@ -19,6 +19,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 ### Focus mode
 
 - **What:** a moon control beside the project pill, or Ctrl+Shift+D (⇧⌘D on a Mac), holds cards that ask nothing, with no sound or notification.
+  Notes already open leave the card list too, so it shows only what asks something and the card being read.
   Cards that ask something are named beside the shown card with one chime.
   Both side panels close meanwhile.
 - **Why:** a note that arrives while you work on a card breaks your attention and needs nothing from you.

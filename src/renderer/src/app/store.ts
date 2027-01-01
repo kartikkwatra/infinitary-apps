@@ -39,7 +39,7 @@ import { startCardDrafts } from "./cardDrafts";
 import { readCardsAgain } from "./cardsReadAgain";
 import { type ComposerSlice, composerSlice, mainInputHeld, mainSendWaits } from "./composer";
 import { keepWordsByFirstMate } from "./firstMateWords";
-import { focusMode } from "./focusMode";
+import { followFocusMode } from "./focusModeHold";
 import { followPolicy } from "./followPolicy";
 import { followOverlayLending } from "./lendDraft";
 import { type MenuReadSlice, menuReadSlice } from "./menuReads";
@@ -608,8 +608,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     window.infinitary.cards.onCards((cards) => get().applyCards(cards));
     // The project focus holds other projects' cards back (docs/project-focus.md "The card stack").
     projectFocus.subscribe(() => get().applyHold());
-    // Focus mode holds arrivals that ask nothing (docs/project-focus.md, "Focus mode").
-    focusMode.subscribe(() => get().applyHold());
+    followFocusMode(get, useShellStore.subscribe);
     window.infinitary.cards.onThread((thread) => get().applyThread(thread.cardId, thread.messages));
     // Each open card's unsent draft follows every window (./cardDrafts.ts).
     startCardDrafts(get, set, useShellStore.subscribe);

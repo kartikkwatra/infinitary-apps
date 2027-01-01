@@ -84,6 +84,7 @@ import { giveFocusBack, takeFocusFromFrame } from "../../plugins/frames/frameFoc
 import { ConversationCard } from "../ConversationCard";
 import { type CardStage, lendCardStage, notifyCardStage } from "../cardStage";
 import { dictationKeyTakenByPointer } from "../dictationKey";
+import { useFocusMode } from "../focusMode";
 import { useCommandKeys } from "../keyHints";
 import { oncePressesHeard, pressesSoFar } from "../presses";
 import { pressedAway } from "../pressLedger";
@@ -272,6 +273,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const shown = stackOf({ cards, heldBackCardIds, records });
   const index = Math.min(cardIndex, shown.length - 1);
   const pagerNews = usePagerNews(shown, index);
+  const focusModeOn = useFocusMode().on;
   const pressedAwayKey = useShellStore((s) => JSON.stringify(pressedAway(s.presses)));
   const pressedAwayIds = useMemo(() => JSON.parse(pressedAwayKey) as string[], [pressedAwayKey]);
   const layout = useShellLayout();
@@ -1423,6 +1425,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       ? listLines(
           { cards, heldBackCardIds, records },
           cardsPutAside({ cards, letThroughCardIds, letThroughFocus }),
+          focusModeOn,
         )
       : null;
   const workingIds = lines

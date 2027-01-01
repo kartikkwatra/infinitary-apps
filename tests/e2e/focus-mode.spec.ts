@@ -6,6 +6,7 @@ import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import type { StoodInNotification } from "../../src/main/host/notificationCenterStandIn";
 import { STOOD_IN_NOTIFICATIONS } from "../../src/main/host/notificationCenterStandIn";
+import { MAXIMIZE_LABEL } from "../../src/renderer/src/design/cards/cardSizeWords";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
@@ -61,6 +62,34 @@ function seedReading(userDataDir: string): void {
       createdAt: Date.now(),
       actions: [{ id: "go", label: "Use this window", default: true }],
     });
+  } finally {
+    db.close();
+  }
+}
+
+const OLDER_NOTE = "The survey notes came back";
+const OLDER_DECISION = "Pick the mooring";
+
+/** A note and a decision already open before focus mode is turned on. */
+function seedOlderCards(userDataDir: string): void {
+  const db = openDatabase(userDataDir);
+  try {
+    const cards = new CardStore(db);
+    for (const [id, title, actions] of [
+      ["older-note", OLDER_NOTE, []],
+      ["older-decision", OLDER_DECISION, [{ id: "go", label: "Go ahead", default: true }]],
+    ] as const)
+      cards.upsert({
+        id,
+        author: "firstmate",
+        meta: "firstmate",
+        title,
+        body: "<p>Written before focus mode came on.</p>",
+        priority: 10,
+        status: "ready",
+        createdAt: Date.now(),
+        actions: [...actions],
+      });
   } finally {
     db.close();
   }
@@ -254,6 +283,55 @@ test("focus stays on through a relaunch and turning it off brings held cards bac
   } finally {
     await second.close();
     await mockProvider?.close();
+  }
+});
+
+/**
+ * The captain's ask about the Open cards list: in focus mode it names only
+ * what waits on them, whenever each note came.
+ */
+test("focus mode leaves notes that were already open out of the card list", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-focus-older-notes-");
+  seedReading(userDataDir);
+  seedOlderCards(userDataDir);
+  const launched = await launchApp({ userDataDir });
+  const { page, app } = launched;
+  const listed = page.locator("[data-card-list-rows] [data-list-index]");
+  const count = page.locator("[data-focus-count]");
+  try {
+    await resizeWindow(app, page, { width: 1680, height: 900 });
+    await showCard(page, READING);
+    await shownEntry(page).getByRole("button", { name: MAXIMIZE_LABEL, exact: true }).click();
+    await expect(page.locator("[data-card-layer][data-card-maximized]")).toBeVisible();
+    await expect(listed).toHaveCount(3);
+    await stageAtRest(page);
+    if (evidence) await windowShot(page, join(evidence, "older-notes-before.png"));
+
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(listed).toHaveCount(2);
+    await expect(listed.filter({ hasText: OLDER_NOTE })).toHaveCount(0);
+    await expect(count).toHaveAttribute("data-focus-count", "1");
+    await expect(shownCard(page, READING)).toBeVisible();
+    await stageAtRest(page);
+    if (evidence) await windowShot(page, join(evidence, "older-notes-after.png"));
+
+    // Opened from the held ones it is listed while read, and no longer once left.
+    await count.click();
+    await page
+      .locator("[data-focus-panel] [data-focus-row]")
+      .filter({ hasText: OLDER_NOTE })
+      .click();
+    await expect(shownCard(page, OLDER_NOTE)).toBeVisible();
+    await expect(listed).toHaveCount(3);
+    await listed.filter({ hasText: OLDER_DECISION }).click();
+    await expect(shownCard(page, OLDER_DECISION)).toBeVisible();
+    await expect(listed).toHaveCount(2);
+
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(listed).toHaveCount(3);
+  } finally {
+    await launched.close();
   }
 });
 

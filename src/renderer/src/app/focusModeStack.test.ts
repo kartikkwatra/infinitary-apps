@@ -1,7 +1,7 @@
 import type { Card } from "@shared/cards";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { describe, expect, it } from "vitest";
-import { reconcileStack, type StackState, stackOf } from "./stack";
+import { listLines, reconcileStack, type StackState, stackOf } from "./stack";
 import { card, DECIDE } from "./storeTestKit";
 
 /**
@@ -143,8 +143,66 @@ describe("focus mode on the card stack", () => {
     expect([redrawn.asking, redrawn.state.focusAskedCardIds]).toEqual([0, []]);
   });
 
-  it("holds nothing that was waiting before the window had it", () => {
+  const ids = (state: StackState) => stackOf(state).map((entry) => entry.id);
+
+  it("leaves only the cards that ask on the stack, notes open before it came on included", () => {
+    const before = apply(EMPTY, [note, reading, merged, first], false);
+    const on = apply(
+      { ...before.state, cardIndex: 1, unreadCardIds: [] },
+      before.state.cards,
+      true,
+    );
+    expect(ids(on.state)).toEqual(["launch", "gate"]);
+    expect(on.state.focusHeldCardIds).toEqual(["note", "merged"]);
+    expect([on.asking, on.shown]).toEqual([0, "launch"]);
+    // Read before, they are back with nothing said of them.
+    const off = apply(on.state, before.state.cards, false);
+    expect(ids(off.state)).toEqual(["note", "launch", "merged", "gate"]);
+    expect([off.state.focusOffer, off.state.unreadCardIds, off.shown]).toEqual([
+      null,
+      [],
+      "launch",
+    ]);
+  });
+
+  it("holds what was already open when the window opens with it on", () => {
     const seeded = apply(EMPTY, [note, reading], true);
-    expect(seeded.state.focusHeldCardIds).toEqual([]);
+    expect(ids(seeded.state)).toEqual(["launch"]);
+    expect(seeded.state.focusHeldCardIds).toEqual(["note"]);
+    const notes = apply(EMPTY, [note, merged], true);
+    expect(notes.state.focusOffer).toEqual({ why: "finished", ids: ["note", "merged"] });
+  });
+
+  it("keeps the note being read until the captain moves off it", () => {
+    const all = [note, reading, first];
+    const on = apply(apply(EMPTY, all, false).state, all, true);
+    const onNote = apply(
+      { ...on.state, cardIndex: 0, heldBackCardIds: [], focusHeldCardIds: [] },
+      all,
+      true,
+    );
+    expect([onNote.shown, ids(onNote.state)]).toEqual(["note", ["note", "launch", "gate"]]);
+    const moved = apply({ ...onNote.state, cardIndex: 2 }, all, true);
+    expect([moved.shown, ids(moved.state)]).toEqual(["gate", ["launch", "gate"]]);
+  });
+
+  it("keeps an answer to the captain's own words until it is read", () => {
+    const waiting: Card = { ...note, awaiting: "answer", sentBackAt: 5 };
+    const asked = apply(EMPTY, [reading, waiting], true);
+    const answered = apply(asked.state, [reading, note], true);
+    const later = apply(answered.state, [reading, note, first], true);
+    expect(ids(later.state)).toEqual(["launch", "note", "gate"]);
+    expect(later.state.unreadCardIds).toContain("note");
+    const read = apply({ ...later.state, unreadCardIds: ["gate"] }, later.state.cards, true);
+    expect(ids(read.state)).toEqual(["launch", "gate"]);
+  });
+
+  it("counts no note that is put aside or that the project focus holds back", () => {
+    const all: Card[] = [reading, { ...note, minimized: true }, merged];
+    const on = apply(EMPTY, all, true, (entry) => entry.id === "merged");
+    expect(on.state.focusHeldCardIds).toEqual([]);
+    expect(
+      listLines(on.state, [all[1] as Card, { ...first, minimized: true }], true).aside,
+    ).toEqual([{ ...first, minimized: true }]);
   });
 });
