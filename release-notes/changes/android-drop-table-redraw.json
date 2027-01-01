@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-drop-table-redraw",
+      "reason": "Removes code that was already switched off: the Android card-table redraw never ran, so nobody using Infinitary sees any difference."
+    }
+  ]
+}
