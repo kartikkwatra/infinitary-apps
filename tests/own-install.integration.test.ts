@@ -134,13 +134,13 @@ esac
 const SYSTEMD_RUN = `#!/usr/bin/env bash
 # Runs the unit at once, with the failing commands first on its PATH. A unit
 # with no name is the window opened again, which is only noted.
-unit=
+unit= given=
 while [[ $1 == --* ]]; do
   [[ $1 != --unit=* ]] || unit=$1
-  [[ $1 != --setenv=* ]] || export "\${1#--setenv=}"
+  [[ $1 != --setenv=* ]] || { export "\${1#--setenv=}"; given+="\${1#--setenv=} "; }
   shift
 done
-[[ -n $unit ]] || { echo "$*" >>"$W/windows"; exit 0; }
+[[ -n $unit ]] || { echo "$given$*" >>"$W/windows"; exit 0; }
 PATH=$W/failing:$PATH "$@" || true
 `;
 
@@ -368,7 +368,10 @@ describe.runIf(linux)("installing our own copy into the home folder", () => {
     try {
       await box.install(build({ version: "0.8.25", stays }));
       expect(window.signalCode).toBe("SIGTERM");
-      expect(box.windows()).toEqual([join(box.w, copy, "resources/launcher/infinitary")]);
+      // On the installed profile, whatever home the user's systemd has.
+      expect(box.windows()).toEqual([
+        `HOME=${box.home} XDG_CONFIG_HOME=${join(box.home, ".config")} ${join(box.w, copy, "resources/launcher/infinitary")}`,
+      ]);
     } finally {
       window.kill("SIGKILL");
       box.dispose();

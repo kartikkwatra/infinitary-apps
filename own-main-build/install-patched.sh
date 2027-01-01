@@ -167,10 +167,12 @@ close_windows() {
 }
 
 # In a unit of its own, so the window outlives this one and gets the session's
-# display from the user's systemd.
+# display from the user's systemd. That would also give it that systemd's home
+# folder, not the profile installed here, which a rehearsal changes.
 reopen_window() {
   [[ $WINDOW_CLOSED == yes ]] || return 0
-  systemd-run --user --collect --quiet "$1/resources/launcher/infinitary" ||
+  systemd-run --user --collect --quiet "--setenv=HOME=$HOME" "--setenv=XDG_CONFIG_HOME=${DATA%/infinitary}" \
+    "$1/resources/launcher/infinitary" ||
     say "Could not open Infinitary's window again."
 }
 
