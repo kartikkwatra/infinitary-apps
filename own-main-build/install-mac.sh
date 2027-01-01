@@ -158,8 +158,8 @@ fi
 args=(--staged "$app" --target "$target" --requirement "$requirement"
   --keep "$HOME/Library/Application Support/infinitary-patched")
 [ "$target" = "$system" ] && args+=(--fallback "$own")
-agent=$HOME/Library/LaunchAgents/$APP_ID.work.plist
-if [ -f "$agent" ]; then
+for agent in "$HOME/Library/LaunchAgents/$APP_ID".*plist; do
+  [ -f "$agent" ] || continue
   args+=(--agent "$agent")
   # A copy the background work keeps for itself is replaced too.
   program=$(plutil -extract ProgramArguments.0 raw -o - "$agent")
@@ -169,7 +169,7 @@ if [ -f "$agent" ]; then
       [ "$kept" = "$target" ] || args+=(--also "$kept")
       ;;
   esac
-fi
+done
 # The folder this runs from may be removed while the swap still runs.
 cp "$here/swap-mac.sh" "$work/swap-mac.sh"
 cd "$work"

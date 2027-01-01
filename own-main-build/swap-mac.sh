@@ -4,12 +4,12 @@
 # macOS's own /bin/bash is 3.2, so nothing newer is used here.
 #
 #   swap-mac.sh --staged <app> --target <app> [--fallback <app>] [--also <app>]...
-#               [--agent <plist>] --requirement <text> --keep <dir>
+#               [--agent <plist>]... --requirement <text> --keep <dir>
 #               [--check <seconds>]
 set -u
 
-staged= target= fallback= agent= requirement= keep=
-also=()
+staged= target= fallback= requirement= keep=
+also=() agents=()
 check_s=30 quit_s=60
 while [ $# -gt 0 ]; do
   case $1 in
@@ -17,7 +17,7 @@ while [ $# -gt 0 ]; do
     --target) target=$2 ;;
     --fallback) fallback=$2 ;;
     --also) also+=("$2") ;;
-    --agent) agent=$2 ;;
+    --agent) agents+=("$2") ;;
     --requirement) requirement=$2 ;;
     --keep) keep=$2 ;;
     --check) check_s=$2 ;;
@@ -30,8 +30,7 @@ done
 
 APP_ID=com.getinfinitary.infinitary
 domain=gui/$(id -u)
-label= agent_was_loaded= window_was_open=
-[ -n "$agent" ] && label=$(basename "$agent" .plist)
+loaded=() window_was_open=
 
 say() { echo "$(date '+%H:%M:%S') $*"; }
 
@@ -50,20 +49,37 @@ every_target() { echo "$target"; [ ${#also[@]} -gt 0 ] && printf '%s\n' "${also[
 any_window() { every_target | while read -r app; do window_pids "$app"; done; }
 any_process() { every_target | while read -r app; do pids_in "$app"; done; }
 
-agent_loaded() { [ -n "$label" ] && launchctl print "$domain/$label" >/dev/null 2>&1; }
+label_of() { basename "$1" .plist; }
+agent_loaded() { launchctl print "$domain/$(label_of "$1")" >/dev/null 2>&1; }
 stop_agent() {
-  launchctl bootout "$domain/$label" 2>/dev/null
-  for _ in $(seq 1 30); do agent_loaded || return 0; sleep 1; done
+  launchctl bootout "$domain/$(label_of "$1")" 2>/dev/null
+  for _ in $(seq 1 30); do agent_loaded "$1" || return 0; sleep 1; done
   return 1
 }
 # launchd refuses a bootstrap until it has let the label go.
 start_agent() {
-  for _ in $(seq 1 30); do launchctl bootstrap "$domain" "$agent" 2>/dev/null && return 0; sleep 1; done
+  for _ in $(seq 1 30); do launchctl bootstrap "$domain" "$1" 2>/dev/null && return 0; sleep 1; done
   return 1
 }
+stop_agents() {
+  local agent
+  for agent in ${loaded[@]+"${loaded[@]}"}; do
+    agent_loaded "$agent" || continue
+    stop_agent "$agent" || return 1
+  done
+}
+start_agents() {
+  local agent ok=0
+  for agent in ${loaded[@]+"${loaded[@]}"}; do
+    agent_loaded "$agent" || start_agent "$agent" || ok=1
+  done
+  return $ok
+}
 
+# Everything from the bundle, not the window alone: the app also leaves processes of its own
+# running behind the window, such as its `run`.
 quit_all() {
-  for pid in $(any_window); do kill -TERM "$pid" 2>/dev/null; done
+  for pid in $(any_process); do kill -TERM "$pid" 2>/dev/null; done
   for _ in $(seq 1 "$quit_s"); do [ -z "$(any_process)" ] && return 0; sleep 1; done
   return 1
 }
@@ -72,7 +88,7 @@ quit_all() {
 open_window() { open -g -n "$target"; }
 
 restart_as_before() {
-  [ -n "$agent_was_loaded" ] && ! agent_loaded && start_agent
+  start_agents
   [ -n "$window_was_open" ] && open_window
   return 0
 }
@@ -81,10 +97,10 @@ codesign --verify --strict -R "=$requirement" "$staged" ||
   { echo "RESULT: unchanged: the staged build does not carry this Mac's signature"; exit 1; }
 
 [ -n "$(any_window)" ] && window_was_open=1
-if agent_loaded; then
-  agent_was_loaded=1
-  stop_agent || { echo "RESULT: unchanged: the work's agent would not stop"; exit 1; }
-fi
+for agent in ${agents[@]+"${agents[@]}"}; do
+  agent_loaded "$agent" && loaded+=("$agent")
+done
+stop_agents || { restart_as_before; echo "RESULT: unchanged: a background agent would not stop"; exit 1; }
 quit_all || { restart_as_before; echo "RESULT: unchanged: Infinitary did not quit"; exit 1; }
 
 # An update the makers' copy had staged would be applied over ours at the next quit.
@@ -95,7 +111,7 @@ rm -rf "$HOME/Library/Caches/$APP_ID.ShipIt"
 mkdir -p "$keep"
 backup() { echo "$keep/previous-$1/Infinitary.app"; }
 replaced=() # "index:path" of each copy already swapped, for going back
-plist_backup=
+plist_backups=() # "saved copy:agent" of each agent file rewritten
 
 go_back() {
   for entry in ${replaced[@]+"${replaced[@]}"}; do
@@ -104,7 +120,9 @@ go_back() {
     [ -d "$app" ] && mv "$app" "$keep/failed.app"
     [ -d "$(backup "$index")" ] && mv "$(backup "$index")" "$app"
   done
-  [ -n "$plist_backup" ] && cp "$plist_backup" "$agent"
+  for entry in ${plist_backups[@]+"${plist_backups[@]}"}; do
+    cp "${entry%%:*}" "${entry#*:}"
+  done
 }
 
 put() { # index, path
@@ -122,15 +140,18 @@ if [ "$status" = 2 ] && [ -n "$fallback" ]; then
   refused=$target target=$fallback
   put 0 "$target"
   status=$?
-  if [ "$status" = 0 ] && [ -n "$agent" ]; then
-    program=$(plutil -extract ProgramArguments.0 raw -o - "$agent")
-    case $program in
-      "$refused"/*)
-        plist_backup=$keep/agent.plist
-        cp "$agent" "$plist_backup"
-        plutil -replace ProgramArguments.0 -string "$target${program#"$refused"}" "$agent"
-        ;;
-    esac
+  if [ "$status" = 0 ]; then
+    for agent in ${agents[@]+"${agents[@]}"}; do
+      program=$(plutil -extract ProgramArguments.0 raw -o - "$agent")
+      case $program in
+        "$refused"/*)
+          saved=$keep/$(label_of "$agent").plist
+          cp "$agent" "$saved"
+          plist_backups+=("$saved:$agent")
+          plutil -replace ProgramArguments.0 -string "$target${program#"$refused"}" "$agent"
+          ;;
+      esac
+    done
   fi
   [ "$status" = 0 ] && say "the copy at $refused is left as it was; open Infinitary from $target from now on"
 fi
@@ -150,17 +171,17 @@ fi
 
 # The window is opened even where none was, to see the new copy stay up.
 healthy=1
-[ -n "$agent_was_loaded" ] && ! start_agent && healthy=
+start_agents || healthy=
 open_window || healthy=
 sleep "$check_s"
 [ -n "$(window_pids "$target")" ] || healthy=
-if [ -n "$agent_was_loaded" ]; then
-  launchctl print "$domain/$label" 2>/dev/null | grep -q 'state = running' || healthy=
-fi
+for agent in ${loaded[@]+"${loaded[@]}"}; do
+  launchctl print "$domain/$(label_of "$agent")" 2>/dev/null | grep -q 'state = running' || healthy=
+done
 
 if [ -z "$healthy" ]; then
   say "the new copy did not stay up; going back"
-  agent_loaded && stop_agent
+  stop_agents
   quit_all || for pid in $(any_process); do kill -KILL "$pid" 2>/dev/null; done
   go_back
   restart_as_before
