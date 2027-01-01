@@ -28,6 +28,9 @@ const reading: Extract<ResourceObservation, { status: "sampled" }> = {
     memoryPressure: "normal",
   },
 };
+/** What the reading leaves past the margin, and the margin: a tenth of the memory installed. */
+const FREE = Math.floor(13.6 * GIB);
+const MARGIN = 2.4 * GIB;
 const under = (memoryPressure: "warning" | "critical"): typeof reading => ({
   ...reading,
   memory: { ...reading.memory, memoryPressure },
@@ -98,13 +101,16 @@ describe("the room a line says it has left", () => {
   it("leaves out what a running run declares, though its programs use far less yet", async () => {
     const f = setup();
     f.observe();
-    expect(f.line.snapshot().room?.memoryBytes).toBe(Math.floor(13.6 * GIB));
+    // 13.6 GiB past the margin, and the margin's 2.4 GiB may hold what a run is not reserved.
+    expect(f.line.snapshot().room?.memoryBytes).toBe(Math.floor(FREE + MARGIN));
     await f.claim({ cpu: 4, memoryBytes: 6 * GIB });
     f.observe();
     const room = f.line.snapshot().room;
     expect(room?.cpu).toBeCloseTo(14 * 0.9 * 0.8 - 4);
-    // The reading already leaves out the 45,040 KiB its recorded process holds.
-    expect(room?.memoryBytes).toBe(Math.floor(13.6 * GIB) - 6 * GIB + 45_040 * 1024);
+    // 60% of the 6 GiB is reserved. The reading already leaves out the 45,040 KiB its
+    // recorded process holds.
+    const reserved = Math.ceil(0.6 * 6 * GIB);
+    expect(room?.memoryBytes).toBe(Math.floor(FREE - reserved + 45_040 * 1024 + MARGIN));
   });
 
   it("is not said while the line would start nothing for it", async () => {

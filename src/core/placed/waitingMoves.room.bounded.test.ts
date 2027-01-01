@@ -16,7 +16,8 @@ import { ALL, GIB, MINUTE, OTHER, ROOM, waitingWorld, worldRecord } from "./wait
  * oldest run going there ending, the oldest move on its way reaching the end of its turn, or the
  * oldest run whose task landed claiming there. After each event the sweep looks at both lines, with
  * three tasks due to move. The programs use nothing yet, the state in which only the declarations
- * tell that the room is taken.
+ * tell that the room is taken. The line reserves 60% of what each run declares and keeps the rest
+ * of the largest one free, in its margin first, so together they take that much of the room.
  */
 const NOW = Date.parse("2026-12-22T10:00:00Z");
 const EVENTS = ["small", "large", "ends", "lands", "joins"] as const;
@@ -52,7 +53,15 @@ const add = (all: readonly LoadDemand[]): LoadDemand => ({
   cpu: all.reduce((sum, one) => sum + one.cpu, 0),
   memoryBytes: all.reduce((sum, one) => sum + one.memoryBytes, 0),
 });
-const fits = (sum: LoadDemand) => sum.cpu <= ALL.cpu + 1e-9 && sum.memoryBytes <= ALL.memoryBytes;
+/** The reading's own margin: a tenth of 24 GiB. */
+const MARGIN = 2.4 * GIB;
+const fits = (all: readonly LoadDemand[]) => {
+  const sum = add(all);
+  const rest = Math.max(0, ...all.map((one) => one.memoryBytes * 0.4)) - MARGIN;
+  return (
+    sum.cpu <= ALL.cpu + 1e-9 && sum.memoryBytes * 0.6 + Math.max(0, rest) <= ALL.memoryBytes + 1
+  );
+};
 
 function sequences(length: number): Event[][] {
   if (length === 0) return [[]];
@@ -96,11 +105,10 @@ async function play(
   const onWay = () => w.asked.filter((move) => w.tasks.get(move.taskId)?.shape?.computer_move);
   const landed: string[] = [];
   /** What the runs going there and the tasks sent there without a run yet declare together. */
-  const together = () =>
-    add([
-      ...running().map((run) => run.demand),
-      ...[...onWay().map((move) => move.taskId), ...landed].map(demandOf),
-    ]);
+  const together = () => [
+    ...running().map((run) => run.demand),
+    ...[...onWay().map((move) => move.taskId), ...landed].map(demandOf),
+  ];
   const outcome = { beside: 0, refused: 0 };
   const seen: string[] = [];
   const look = async () => {
@@ -147,7 +155,7 @@ async function play(
       if (next) await claim(next, demandOf(next));
     }
     await look();
-    expect(fits(add(running().map((run) => run.demand))), `${seen}: runs past the room`).toBe(true);
+    expect(fits(running().map((run) => run.demand)), `${seen}: runs past the room`).toBe(true);
   }
   line.dispose();
   await line.written();

@@ -77,29 +77,23 @@ describe("batch-checks.yml", () => {
     expect(Object.values(batch.jobs).some((job) => job.uses?.endsWith("/phone.yml"))).toBe(false);
   });
 
-  // The fork's owner chose to merge without the two fresh Windows 11 checks,
-  // which no machine there can run, and to keep the installer's build and the
-  // Windows-only tests; the project itself keeps them all.
-  it("leaves out only the fresh Windows 11 checks, and only on the fork", () => {
+  // The fork has no Windows machine of its own: every Windows job its batch
+  // runs, the installer's check included, must take one of GitHub's.
+  it("runs every Windows check on GitHub's machines on the fork", () => {
     const { jobs } = workflow(".github/workflows/windows.yml");
-    const runs = (repository: string) => {
-      const hosted = workflowValue(String(batch.jobs.windows!.with!.hosted), {
-        github: { repository },
-      });
-      const inputs = { hosted, update_check: false, tests: "" };
-      // A called workflow reads its caller's event and name.
-      const contexts = {
-        inputs,
-        github: { event_name: "workflow_dispatch", workflow: "batch" },
-        needs: { build: { result: "success" } },
-      };
-      return Object.keys(jobs).filter((id) => {
-        const condition = jobs[id]!.if;
-        return condition === undefined || workflowValue(String(condition), contexts);
-      });
+    // A called workflow reads its caller's event and name.
+    const contexts = {
+      inputs: { hosted: false, update_check: false, tests: "", ...batch.jobs.windows!.with },
+      github: { event_name: "workflow_dispatch", workflow: "batch" },
+      needs: { build: { result: "success" } },
+      vars: {},
     };
-    expect(runs("kartikkwatra/infinitary-apps")).toEqual(["build", "tests"]);
-    expect(runs("infinitary-labs/infinitary-apps")).toEqual(["build", "tests", "check"]);
+    const runs = Object.entries(jobs).filter(
+      ([, job]) => job.if === undefined || workflowValue(String(job.if), contexts),
+    );
+    expect(runs.map(([id]) => id)).toEqual(["build", "tests", "check"]);
+    for (const [id, job] of runs)
+      expect(workflowString(String(job["runs-on"]), contexts), id).toBe("windows-2025");
   });
 
   // INF-2507, and the captain on INF-2508: "the e2e journey + browser tests

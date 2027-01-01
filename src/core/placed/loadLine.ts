@@ -65,7 +65,7 @@ import {
 } from "./loadOrder";
 import { oncePerTask, type RunningGroup } from "./loadPass";
 import { LoadPlaces } from "./loadPlaces";
-import { askOf, moved, raisedReserves, reserveOf } from "./loadReserve";
+import { askOf, moved, raisedReserves, reserveOf, roomForOne } from "./loadReserve";
 import { RESTART_PLACES_FILE, RestartPlaces } from "./loadRestartPlaces";
 import {
   CANCEL_GRACE_MS,
@@ -1345,10 +1345,7 @@ export class LoadLine {
     const diskHolds = disk?.held(UNPLACED_TASK) !== undefined;
     this.spare =
       remaining && !diskHolds
-        ? {
-            cpu: Math.max(0, remaining.cpu),
-            memoryBytes: Math.max(0, Math.floor(roomBeside(remaining.memoryBytes, lowered))),
-          }
+        ? roomForOne(remaining, { margin, underCeiling, lowered, installed })
         : undefined;
     for (const entry of entries) this.journal(entry);
   }

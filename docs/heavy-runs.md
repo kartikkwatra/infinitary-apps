@@ -792,9 +792,10 @@ It deletes only the captain's explicit picks, after reading each owner's status 
 ## What a run reserves
 
 A declaration is a guess made before the run, and most are well over what the run uses (INA-42).
-So the line reserves 60% of the memory a run declares and all of its processors (`MEMORY_RESERVED_SHARE`, `src/core/placed/loadLine.ts`), the captain's choice, on every system.
+So the line reserves 60% of the memory a run declares and all of its processors (`MEMORY_RESERVED_SHARE`, `src/core/placed/loadReserve.ts`), the captain's choice, on every system.
 Nothing is learned from earlier runs: how much a command takes depends on what it is given, such as how many tests it runs, so another run of it says little.
 A run that goes past its reservation takes its whole declaration, or what it uses plus the greater of 256 MiB and a tenth where that is more, from that reading on.
+On Windows that goes by the memory it holds, not what it only committed, which the free memory still shows as free; the crew's ceiling counts what it committed.
 A reservation is never a limit on the program, and is never lowered while its run goes on, since a run between two peaks needs its memory again.
 What the line refuses is judged by the declaration alone, a lone run starts by its declaration, and the order runs start in goes by declarations too.
 Every start leaves room for the most any one running run is reserved below its declaration, its own included, so one run can take its declaration back.
@@ -1280,7 +1281,8 @@ It reads the home's resource feed, looks the lines over at most every 15 seconds
   Its room is what its own line says it would give one more run beside its running ones (`LoadSnapshot.room`,
   `load-room.md`),
   by the arithmetic it admits with ("Capacity and pressure"):
-  a run that just started keeps all it declares,
+  the most one more run could declare and start there (`roomForOne`, `src/core/placed/loadReserve.ts`),
+  less what its running runs reserve,
   and a crew memory ceiling counts.
   A line says no room while its scheduler is off,
   its work area's disk is low with a run going there,

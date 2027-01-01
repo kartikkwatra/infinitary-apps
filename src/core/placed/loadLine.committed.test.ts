@@ -129,9 +129,10 @@ describe("the line on a Windows PC, whose ceiling counts committed memory (#3556
   });
 
   // Formal verification, bounded check. The rule: whenever the line starts a run beside others
-  // running, the larger of what each running run declared and had committed at the newest
-  // reading, what an ended run's processes still hold committed, and the new run's declaration
-  // together stay within the ceiling. Every sequence of four of these steps, on the real line.
+  // running, the larger of what each running run is reserved and had committed at the newest
+  // reading, what an ended run's processes still hold committed, and the most any one run may
+  // still take back of its request together stay within the ceiling. A run is reserved 60% of
+  // what it declares, and all of it once its resident memory passes that. Every sequence of four of these steps, on the real line.
   it("never starts a run beside others past what is left of the ceiling", async () => {
     type Step = { claim: number } | "grow newest" | "leave helper" | "end oldest";
     const steps: Step[] = [
@@ -160,11 +161,18 @@ describe("the line on a Windows PC, whose ceiling counts committed memory (#3556
         // A run with no other running is started whatever else holds memory, so none waits forever.
         if (!fresh.length || running.size < 2) return;
         startedBeside += before ? 1 : 0;
+        let takesBack = 0;
         let held = [...helpers.values()].reduce((sum, bytes) => sum + bytes, 0);
         for (const pid of running) {
           const run = claimed.get(pid);
-          held += Math.max(run?.declared ?? 0, run?.committed ?? 0);
+          const { declared, committed } = run ?? { declared: 0, committed: 0 };
+          const grown = committed === WHOLE.committedBytes;
+          const share = Math.ceil(declared * 0.6);
+          const reserved = grown && WHOLE.residentBytes > share ? declared : share;
+          held += Math.max(reserved, committed);
+          takesBack = Math.max(takesBack, declared - reserved);
         }
+        held += takesBack;
         // The first of two started in one pass may have started alone, past what a helper holds.
         if (before) expect(held, JSON.stringify(order)).toBeLessThanOrEqual(CEILING);
       };

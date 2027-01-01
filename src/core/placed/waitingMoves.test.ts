@@ -98,6 +98,23 @@ describe("a run on GitHub", () => {
   });
 });
 
+describe("a run sent to another computer", () => {
+  it("keeps a waiting task from moving there until that run is over", async () => {
+    let holds = true;
+    const w = waitingWorld({
+      start: NOW,
+      overrides: { sentTo: (computerId) => holds && computerId === OTHER },
+    });
+    w.waits({ taskId: "ledger", demand: { cpu: 2, memoryBytes: GIB }, joined: waited(90) });
+    await w.look();
+    expect(w.asked).toEqual([]);
+    holds = false;
+    w.clock.now += MINUTE;
+    await w.look();
+    expect(w.asked.map((move) => move.to)).toEqual([OTHER]);
+  });
+});
+
 /**
  * The plan replaced the line's move card only for the moves the app makes, so
  * a task it could not settle is still offered there; the review of that change

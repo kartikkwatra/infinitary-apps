@@ -507,7 +507,7 @@ describe("ending a slowing that failed", () => {
     const { host, calls, files, applyLate } = await started(
       { late: `MemoryMax=${10 * GIB}` },
       {
-        "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\n`,
+        "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\nSwapTotal:      ${4 * 1024 * 1024} kB\n`,
       },
     );
     await liftCrew(HEAVY, 8 * GIB, host);
@@ -519,7 +519,8 @@ describe("ending a slowing that failed", () => {
     const groups = crewGroups();
     if (groups.kind !== "on") throw new Error("Expected the crew slice");
     expect(groups.ceilingBytes).toBe(10 * GIB);
-    expect(groups.swapMaxBytes).toBe(1.25 * GIB);
+    // Half of the computer's swap, which is under a third of the lower ceiling.
+    expect(groups.swapMaxBytes).toBe(2 * GIB);
     expect(crewLifted(groups, host.read)).toBe(true);
     calls.length = 0;
     await liftCrew(HEAVY, 7 * GIB, host);
