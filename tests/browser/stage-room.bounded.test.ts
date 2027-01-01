@@ -1,5 +1,7 @@
+import { SMALLEST_WINDOW } from "@shared/smallestWindow";
 import { afterEach, expect, test } from "vitest";
 import { CARD_LEAD_AIR, CARD_MAX_HEIGHT } from "../../src/renderer/src/design/cards/ResponseCard";
+import { lastTurnLane, lastTurnRise } from "../../src/renderer/src/app/promptGeometry";
 import styles from "../../src/renderer/src/design/styles.css?inline";
 
 /**
@@ -14,6 +16,8 @@ import styles from "../../src/renderer/src/design/styles.css?inline";
  * - from 1,248 px tall the room is exactly what it was;
  * - our message box stands lower than the release's (docs/renderer.md, "Short
  *   windows"), so a card never gets less room than the release's shares give.
+ * - at the smallest window the last message over the box leaves the card no
+ *   less than the release's does, so a tall draft never hides the whole body.
  * The room is the card's, and what the air over its title leaves of it.
  */
 const FROM = 400;
@@ -86,4 +90,14 @@ test("a card's room follows the window at every height", () => {
   const releaseEarlier = roomOf({ ...RELEASE_SHARES, "--stage-squeeze": EARLIER });
   expect(release(832).card - releaseEarlier(832).card).toBeCloseTo(112, 1);
   expect(now(832).card - release(832).card).toBeCloseTo(20, 1);
+});
+
+test("the last message leaves a card at the smallest window no less room than the release's does", () => {
+  // The release hides 32 px of the message's lane in the air over the box.
+  const round = [44];
+  const release = roomOf({ ...RELEASE_SHARES, "--prompt-rise": `${lastTurnLane(round) - 32}px` });
+  const now = roomOf({ "--prompt-rise": `${lastTurnRise(round)}px` });
+  expect(now(SMALLEST_WINDOW.height).card).toBeGreaterThanOrEqual(
+    release(SMALLEST_WINDOW.height).card - LAYOUT_ROUNDING,
+  );
 });

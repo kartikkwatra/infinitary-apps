@@ -712,6 +712,7 @@ Half a pixel for each pixel keeps a taller window from ever giving a card less r
 The air gives way in proportion, all of it together: the 46px between the top bar and the stack (`--stage-yield-top`) and 12 of the 24px under the input (`--prompt-floor`).
 Inside the card, 4 of the 10px between the head's line and the title go with them (`--stage-yield-lead`).
 At every height a card reaches 34px into the air above the input (`--stage-yield-lane`), which leaves 12px between the card's pager and the message box.
+A page under 712px gives the card up to 6 of those 12px, all of them from 700px down, so a tall draft under the last message never hides the whole body.
 The card's cap (`CARD_MAX_HEIGHT`),
 the input's foot and the stage's centre (`STAGE_TOP`) read those variables,
 so a card on a laptop's window reads nearly to the top bar and to the message box,

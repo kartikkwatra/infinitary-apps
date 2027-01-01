@@ -33,8 +33,10 @@
      and 12 of the 24px under the input. */
   --stage-yield-top: calc(var(--stage-squeeze) * 46 / 144);
   /* How far a card reaches into the 46px the cap leaves between the pager and
-     the input: all but 12px, at every height, so it never yields more. */
-  --stage-yield-lane: 34px;
+     the input: all but 12px. A page under 712px gives up to 6 of those too,
+     so a tall draft under the last turn still leaves the card's body in
+     sight; Chromium never draws a body with no pixel in sight. */
+  --stage-yield-lane: calc(34px + clamp(0px, (712px - 100vh) / 2, 6px));
   /* Beside those shares, inside the card: 4 of the 10px between the head's
      line and the title, so a 960px page and any shorter one keeps 6px. */
   --stage-yield-lead: calc(var(--stage-squeeze) * 4 / 144);

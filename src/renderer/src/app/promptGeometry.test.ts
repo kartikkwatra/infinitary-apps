@@ -6,13 +6,14 @@ import {
   PROMPT_HEIGHT,
   promptShellMax,
   STAGE_LIFT,
+  stageYieldLane,
 } from "./promptGeometry";
 
 function edges(height: number, shell: number) {
   const rise = shell - PROMPT_HEIGHT;
   // The stage's centre (`STAGE_TOP`) drops by half of the 96 px of air the
-  // floor no longer takes, and of the 34 px a card reaches into its own.
-  const drop = (96 - PROMPT_FLOOR + 34) / 2;
+  // floor no longer takes, and of how far a card reaches into its own.
+  const drop = (96 - PROMPT_FLOOR + stageYieldLane(height)) / 2;
   return {
     frameBottom: height / 2 - STAGE_LIFT + drop - rise / 2 + MATE_FRAME / 2,
     shellTop: height - PROMPT_FLOOR - shell,
