@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -100,11 +101,14 @@ internal fun interruptFromField(event: KeyEvent, session: PhoneSession, field: T
 
 /** The empty box's hint: the first of [hints] that fits whole, or the last, cut, when none does. */
 @Composable
-internal fun FittingHint(hints: List<String>) {
+internal fun FittingHint(hints: List<String>, least: String? = null) {
     val style = PhoneFonts.body
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
-        val hint = hints.firstOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth } ?: hints.last()
-        Text(hint, style = style, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        fun fits(words: String) = measurer.measure(words, style, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+        val hint = hints.firstOrNull(::fits) ?: hints.last()
+        // Where not even `least` fits, a cut hint would be a letter or two: it is drawn clear, and still names the field to TalkBack.
+        val color = if (least != null && !fits(least)) Color.Transparent else LocalPalette.current.muted
+        Text(hint, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

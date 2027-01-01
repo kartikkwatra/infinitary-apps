@@ -71,7 +71,8 @@ the swipe's reason pill shows or its menu is open;
 while the reach line shows only the bottom row steps aside,
 and while the pill is away the card's bar shows the count.
 TalkBack and the other tools still get the rest row, the pill beside the short box.
-Where the pill would leave the box under 104 dp, as on a 320 dp phone with "N new", the pager stays under the card above a whole-width box (`BOX_LEAST`).
+Where the pill would leave the box under 72 dp, as on a 320 dp phone with "N new", the pager stays under the card above a whole-width box (`BOX_LEAST`);
+a 360 dp phone keeps the row, where "N new" leaves the box about 95 dp.
 While Swipe to decide holds a choice for Undo,
 the pill shows Undo with its ring between the chevrons and keeps its width (`HomeChrome.restingPager`),
 without the choice's name and "N new",
@@ -79,10 +80,12 @@ so the card and the box stay where they are as a choice lands;
 TalkBack still says the choice.
 At rest with nothing typed the box draws no Send and the field no gap after its words,
 so the short hint reads whole beside a pill with "N new" on a 412 dp phone;
-on narrower phones,
-or beside Call,
-the hint ends in an ellipsis and the row keeps the reading room.
-During a call the box keeps 200 dp, room for End, the time, the call's words and Mute (`CALL_BOX_LEAST`).
+where it would not, as on a 360 dp phone with "N new", the box reads "message".
+Beside Call on narrower phones the hint ends in an ellipsis and the row keeps the reading room;
+where not even "message" would fit, as on a 360 dp phone with "N new" beside Call, the box shows Call alone.
+During a call, this phone's or another device's, the call's row (End, the time or the call's words, Mute) stands above the pill and the box at rest, over the whole width,
+so a call never moves the pager;
+focused, the box takes the whole row and holds the call's row again.
 A turn of the phone moves no words.
 A wide window, an open foldable, the stylus's box at the top and a maximized card take none of this on Home:
 the pager stays under the card,
