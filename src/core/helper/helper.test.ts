@@ -12,7 +12,7 @@ import { HOME_ARRIVE_ORDER } from "@shared/homeMove";
 import * as m from "@shared/i18n/messages.generated";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { LOCAL_YES_DOOR_FILE } from "@shared/localYes";
-import { WORK_UPDATE_ORDER } from "@shared/workUpdate";
+import { WORK_DOWNLOAD_ORDER, WORK_UPDATE_ORDER } from "@shared/workUpdate";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { claudeOnComputer } from "../../../tests/helpers/computerClaude";
@@ -985,6 +985,37 @@ describe("running work for a home", () => {
     expect(atReporting.at(-1)).toBe("usage-reporting");
     await expect.poll(() => steps().at(-1)).toBe("dialing-home");
     expect(steps()).toContain("crew-job");
+  });
+
+  // The intent of installing our own Mac builds (docs/our-copy.md): the makers' updater must not
+  // replace our copy, and a home on a newer release sends its work the makers' app.
+  it("changes nothing when its home orders an update of a patched copy", async () => {
+    const at = await joined();
+    const replaced = join(at.dataDir, "replaced-copy");
+    const started = startHelper({
+      dataDir: at.dataDir,
+      patchedCopy: true,
+      say: () => {},
+      update: async () => {
+        writeFileSync(replaced, "the makers' app\n");
+        return { restarts: true };
+      },
+    });
+    if (!started.ok) throw new Error(started.reason);
+    runs.push(started.run);
+    await expect.poll(() => started.run.state().contact).toBe("in-reach");
+    const download = {
+      url: "https://downloads.example.test/Infinitary-0.8.26-mac.zip",
+      sha256: "0".repeat(64),
+    };
+    expect(await at.connection().ask(at.deviceId, WORK_DOWNLOAD_ORDER, [download])).toEqual({
+      fallback: "failed",
+      received: 0,
+    });
+    await expect(at.connection().ask(at.deviceId, WORK_UPDATE_ORDER, [])).rejects.toThrow(
+      "patched copy",
+    );
+    expect(existsSync(replaced)).toBe(false);
   });
 
   it("closes the work socket under managed policy and finishes an admitted local update", async () => {

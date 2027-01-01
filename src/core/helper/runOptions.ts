@@ -172,6 +172,12 @@ export type StartHelperOptions = {
    */
   sourceRun?: string;
   /**
+   * This Mac runs a patched copy (a fork's own build), which only its own
+   * installer replaces: the home's update and download orders change nothing,
+   * or the makers' release would take the patched copy's place.
+   */
+  patchedCopy?: boolean;
+  /**
    * Builds the home's source here when the home asks (`buildSourceHere`),
    * unless a test stands in its own.
    */

@@ -1,0 +1,168 @@
+#!/bin/bash
+# Puts a signed build in place of the installed copy at once, closing and reopening its window,
+# keeps the old copy, and goes back to it if the new one does not stay up. install-mac.mjs starts it.
+# macOS's own /bin/bash is 3.2, so nothing newer is used here.
+#
+#   swap-mac.sh --staged <app> --target <app> [--fallback <app>] [--also <app>]...
+#               [--agent <plist>] --requirement <text> --keep <dir>
+#               [--check <seconds>]
+set -u
+
+staged= target= fallback= agent= requirement= keep=
+also=()
+check_s=30 quit_s=60
+while [ $# -gt 0 ]; do
+  case $1 in
+    --staged) staged=$2 ;;
+    --target) target=$2 ;;
+    --fallback) fallback=$2 ;;
+    --also) also+=("$2") ;;
+    --agent) agent=$2 ;;
+    --requirement) requirement=$2 ;;
+    --keep) keep=$2 ;;
+    --check) check_s=$2 ;;
+    *) echo "RESULT: unchanged: unknown option $1"; exit 2 ;;
+  esac
+  shift 2
+done
+[ -d "$staged" ] && [ -n "$target" ] && [ -n "$requirement" ] && [ -n "$keep" ] ||
+  { echo "RESULT: unchanged: missing an option"; exit 2; }
+
+APP_ID=com.getinfinitary.infinitary
+domain=gui/$(id -u)
+label= agent_was_loaded= window_was_open=
+[ -n "$agent" ] && label=$(basename "$agent" .plist)
+
+say() { echo "$(date '+%H:%M:%S') $*"; }
+
+# Every process running from a bundle.
+pids_in() { ps -axo pid=,comm= | while read -r pid comm; do case $comm in "$1"/*) echo "$pid" ;; esac; done; }
+# The window alone: the background work runs the same executable, with `work run`.
+window_pids() {
+  ps -axww -o pid=,command= | while read -r pid command; do
+    case $command in
+      *" work run"*) ;;
+      "$1/Contents/MacOS/Infinitary" | "$1/Contents/MacOS/Infinitary -"*) echo "$pid" ;;
+    esac
+  done
+}
+every_target() { echo "$target"; [ ${#also[@]} -gt 0 ] && printf '%s\n' "${also[@]}"; }
+any_window() { every_target | while read -r app; do window_pids "$app"; done; }
+any_process() { every_target | while read -r app; do pids_in "$app"; done; }
+
+agent_loaded() { [ -n "$label" ] && launchctl print "$domain/$label" >/dev/null 2>&1; }
+stop_agent() {
+  launchctl bootout "$domain/$label" 2>/dev/null
+  for _ in $(seq 1 30); do agent_loaded || return 0; sleep 1; done
+  return 1
+}
+# launchd refuses a bootstrap until it has let the label go.
+start_agent() {
+  for _ in $(seq 1 30); do launchctl bootstrap "$domain" "$agent" 2>/dev/null && return 0; sleep 1; done
+  return 1
+}
+
+quit_all() {
+  for pid in $(any_window); do kill -TERM "$pid" 2>/dev/null; done
+  for _ in $(seq 1 "$quit_s"); do [ -z "$(any_process)" ] && return 0; sleep 1; done
+  return 1
+}
+
+restart_as_before() {
+  [ -n "$agent_was_loaded" ] && ! agent_loaded && start_agent
+  [ -n "$window_was_open" ] && open -g "$target"
+  return 0
+}
+
+codesign --verify --strict -R "=$requirement" "$staged" ||
+  { echo "RESULT: unchanged: the staged build does not carry this Mac's signature"; exit 1; }
+
+[ -n "$(any_window)" ] && window_was_open=1
+if agent_loaded; then
+  agent_was_loaded=1
+  stop_agent || { echo "RESULT: unchanged: the work's agent would not stop"; exit 1; }
+fi
+quit_all || { restart_as_before; echo "RESULT: unchanged: Infinitary did not quit"; exit 1; }
+
+# An update the makers' copy had staged would be applied over ours at the next quit.
+launchctl remove "$APP_ID.ShipIt" 2>/dev/null
+rm -rf "$HOME/Library/Caches/$APP_ID.ShipIt"
+
+# Old copies are kept outside any Applications folder, where macOS would offer them as apps.
+mkdir -p "$keep"
+backup() { echo "$keep/previous-$1/Infinitary.app"; }
+replaced=() # "index:path" of each copy already swapped, for going back
+plist_backup=
+
+go_back() {
+  for entry in ${replaced[@]+"${replaced[@]}"}; do
+    index=${entry%%:*} app=${entry#*:}
+    rm -rf "$keep/failed.app"
+    [ -d "$app" ] && mv "$app" "$keep/failed.app"
+    [ -d "$(backup "$index")" ] && mv "$(backup "$index")" "$app"
+  done
+  [ -n "$plist_backup" ] && cp "$plist_backup" "$agent"
+}
+
+put() { # index, path
+  rm -rf "$keep/previous-$1"
+  mkdir -p "$keep/previous-$1" "$(dirname "$2")"
+  if [ -d "$2" ]; then mv "$2" "$(backup "$1")" || return 2; fi
+  replaced+=("$1:$2")
+  ditto "$staged" "$2"
+}
+
+put 0 "$target"
+status=$?
+if [ "$status" = 2 ] && [ -n "$fallback" ]; then
+  say "macOS refused to replace $target, so the build goes to $fallback"
+  refused=$target target=$fallback
+  put 0 "$target"
+  status=$?
+  if [ "$status" = 0 ] && [ -n "$agent" ]; then
+    program=$(plutil -extract ProgramArguments.0 raw -o - "$agent")
+    case $program in
+      "$refused"/*)
+        plist_backup=$keep/agent.plist
+        cp "$agent" "$plist_backup"
+        plutil -replace ProgramArguments.0 -string "$target${program#"$refused"}" "$agent"
+        ;;
+    esac
+  fi
+  [ "$status" = 0 ] && say "the copy at $refused is left as it was; open Infinitary from $target from now on"
+fi
+n=1
+for app in ${also[@]+"${also[@]}"}; do
+  [ "$status" = 0 ] || break
+  put "$n" "$app"
+  status=$?
+  n=$((n + 1))
+done
+if [ "$status" != 0 ]; then
+  go_back
+  restart_as_before
+  echo "RESULT: unchanged: macOS refused to replace the app"
+  exit 1
+fi
+
+# The window is opened even where none was, to see the new copy stay up.
+healthy=1
+[ -n "$agent_was_loaded" ] && ! start_agent && healthy=
+open -g "$target" || healthy=
+sleep "$check_s"
+[ -n "$(window_pids "$target")" ] || healthy=
+if [ -n "$agent_was_loaded" ]; then
+  launchctl print "$domain/$label" 2>/dev/null | grep -q 'state = running' || healthy=
+fi
+
+if [ -z "$healthy" ]; then
+  say "the new copy did not stay up; going back"
+  agent_loaded && stop_agent
+  quit_all || for pid in $(any_process); do kill -KILL "$pid" 2>/dev/null; done
+  go_back
+  restart_as_before
+  echo "RESULT: went back: the new copy did not stay up, and the one before it is in place"
+  exit 1
+fi
+[ -z "$window_was_open" ] && for pid in $(window_pids "$target"); do kill -TERM "$pid" 2>/dev/null; done
+echo "RESULT: installed $(plutil -extract CFBundleShortVersionString raw -o - "$target/Contents/Info.plist") at $target"
