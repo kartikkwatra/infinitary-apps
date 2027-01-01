@@ -3,6 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { LOST_ANSWER } from "@shared/lostAnswer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { focusMode } from "./focusMode";
+import { followFocusMode } from "./focusModeHold";
 import { noteNativeFocusPress } from "./presses";
 import { PRESS_WAIT_MS } from "./pressLedger";
 import { stackOf } from "./stack";
@@ -120,7 +121,7 @@ describe("a press the home refuses", () => {
     expect(state().cardActionErrors.first).toBeUndefined();
   });
 
-  it("brings a note back in focus mode, which holds only notes that arrive", async () => {
+  it("brings a note back in focus mode until its refusal is read", async () => {
     const { answers, cards } = shown();
     const note = { ...merge("note"), actions: [] };
     state().applyCards([note, ...cards]);
@@ -133,6 +134,24 @@ describe("a press the home refuses", () => {
     expect(stackIds()).toContain("note");
     expect(state().focusHeldCardIds).toEqual([]);
     expect(state().cardActionErrors.note).toBe(REFUSAL);
+  });
+
+  it("lets a note go in focus mode once the captain pages off it", () => {
+    vi.spyOn(focusMode, "isOn").mockReturnValue(true);
+    vi.spyOn(focusMode, "subscribe").mockReturnValue(() => {});
+    let stop = () => {};
+    followFocusMode(useShellStore.getState, (listener) => {
+      stop = useShellStore.subscribe(listener);
+    });
+    const note = { ...merge("note"), actions: [] };
+    state().applyCards([merge("first"), note, merge("second")]);
+    expect(stackIds()).toEqual(["first", "second"]);
+    state().focusCard("note");
+    expect(stackIds()).toEqual(["first", "note", "second"]);
+    state().nextCard();
+    expect([shownId(), stackIds()]).toEqual(["second", ["first", "second"]]);
+    expect(state().focusHeldCardIds).toEqual(["note"]);
+    stop();
   });
 
   it("does not name a returned decision as one that just arrived in focus mode", async () => {

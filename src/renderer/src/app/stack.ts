@@ -3,8 +3,14 @@ import { type Card, onStage } from "@shared/cards";
 import type { RestartLock } from "@shared/channels/secrets";
 import type { PanelCardHeight, PanelCardWidth, StoreValue } from "@shared/personal/contracts";
 import type { CardView } from "@shared/preferences";
+import { focusModeHolds } from "@shared/projectFocus";
 import { arrivedInBrowser } from "../cards/browserRequest";
-import { type FocusModeStack, focusModeAfter, heldByFocusMode } from "./focusModeStack";
+import {
+  type FocusModeStack,
+  focusModeAfter,
+  heldByFocusMode,
+  keptByFocusMode,
+} from "./focusModeStack";
 
 /**
  * The window's card stack as a pure model (docs/renderer.md): the entries it
@@ -682,15 +688,19 @@ export type ListLines = { entries: StackEntry[]; aside: Card[] };
  * What the list view draws (docs/renderer.md, "The list view"): every entry
  * of the stack, in the stack's own order and nothing else, so the list and
  * the pager agree; then, folded at its foot, the cards put aside that the
- * project focus lets through, newest first.
+ * project focus lets through, newest first. In focus mode the fold keeps to
+ * the cards that ask something, as the rows above it do.
  */
 export function listLines(
   s: Pick<StackState, "cards" | "heldBackCardIds" | "records">,
   putAside: readonly Card[],
+  focusModeOn: boolean,
 ): ListLines {
   return {
     entries: stackOf(s),
-    aside: [...putAside].sort((a, b) => b.createdAt - a.createdAt),
+    aside: putAside
+      .filter((card) => !focusModeOn || !focusModeHolds(card))
+      .sort((a, b) => b.createdAt - a.createdAt),
   };
 }
 
@@ -722,9 +732,18 @@ export function reconcileStack(
   const active = stackEntry(prev);
   const prevShownIds = stackOf(prev).map((card) => card.id);
   const before = returning ? { ...prev, returning } : prev;
+  const focusKept = sameIds(
+    prev.focusKeptCardIds ?? [],
+    keptByFocusMode(before, cards, focusModeOn),
+  );
   const focusHeld = sameIds(
     prev.focusHeldCardIds ?? [],
-    heldByFocusMode(before, cards, focusModeOn),
+    heldByFocusMode(before, cards, {
+      on: focusModeOn,
+      kept: focusKept,
+      frontId: active?.id,
+      holdsBack,
+    }),
   );
   const heldBack = sameIds(
     prev.heldBackCardIds,
@@ -854,6 +873,8 @@ export function reconcileStack(
     cards,
     onStack: shown.filter((entry) => !isHeldEntry(entry)),
     held: focusHeld,
+    kept: focusKept,
+    unread,
     on: focusModeOn,
     shownId: active?.id,
     hadCard: stackOf(prev).some((entry) => !isHeldEntry(entry)),

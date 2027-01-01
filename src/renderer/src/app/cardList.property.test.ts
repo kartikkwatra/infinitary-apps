@@ -167,7 +167,7 @@ describe("the list's order", () => {
         listOpen: false,
       });
       const s = useShellStore.getState();
-      const { entries, aside } = listLines(s, cardsPutAside(s));
+      const { entries, aside } = listLines(s, cardsPutAside(s), false);
       const onStack = cards.filter((item) => !item.minimized).map((item) => item.id);
       const held = records.map(() => "record:task-1");
       expect(new Set(entries.map((entry) => entry.id))).toEqual(new Set([...held, ...onStack]));
