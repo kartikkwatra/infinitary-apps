@@ -68,9 +68,12 @@ quit_all() {
   return 1
 }
 
+# A new instance always: the background work runs the same bundle, and a plain `open` would reach it.
+open_window() { open -g -n "$target"; }
+
 restart_as_before() {
   [ -n "$agent_was_loaded" ] && ! agent_loaded && start_agent
-  [ -n "$window_was_open" ] && open -g "$target"
+  [ -n "$window_was_open" ] && open_window
   return 0
 }
 
@@ -148,7 +151,7 @@ fi
 # The window is opened even where none was, to see the new copy stay up.
 healthy=1
 [ -n "$agent_was_loaded" ] && ! start_agent && healthy=
-open -g "$target" || healthy=
+open_window || healthy=
 sleep "$check_s"
 [ -n "$(window_pids "$target")" ] || healthy=
 if [ -n "$agent_was_loaded" ]; then
